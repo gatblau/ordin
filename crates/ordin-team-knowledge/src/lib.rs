@@ -10,23 +10,38 @@
 //! Tables live in the Journal's datastore, module `team_knowledge` ([`TeamKnowledgeService::migrations`]).
 #![forbid(unsafe_code)]
 
+mod carrier;
+mod carrier_move;
 mod error;
 mod files;
 mod git;
 mod model;
 mod ports;
+mod server_carrier;
+mod server_items;
 mod service;
 mod sink;
 mod store;
 mod sync;
 mod team_agents;
+mod team_memory;
 mod team_sync;
 mod team_ws;
 mod text;
 
+/// Desktops for the tests of the program that carries their workspaces (`apps/server`).
+#[cfg(feature = "test-support")]
+#[path = "tests/support.rs"]
+#[allow(clippy::duplicate_mod)] // the crate's own tests load it too
+pub mod test_support;
 #[cfg(test)]
 mod tests;
 
+pub use carrier::{
+    CarrierError, CarrierRef, CarrierRevision, CarrierStatus, Carriers, MoveOutcome, Received,
+    ReceivedItem, ShareBatch, SharedItem, SharedItemKind, TeamCarrier, TeamRoleOrGitAccess,
+    WakeReason,
+};
 pub use error::{
     TeamError, ALL_CODES, TEAM_WS_AGENT_NEEDS_IT, TEAM_WS_AGENT_PACK_MISSING, TEAM_WS_AGENT_UNSAFE,
 };
@@ -44,4 +59,5 @@ pub use ordin_memory_service::{
 };
 pub use ports::*;
 pub use service::{TeamKnowledgeService, CHECK_INTERVAL, MODULE};
+pub use team_memory::SharedTeamMemory;
 pub use team_sync::SyncTiming;

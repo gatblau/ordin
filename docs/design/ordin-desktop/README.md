@@ -2,8 +2,8 @@
 
 > **Mode:** draft
 > **Generated from:** inline context — the user's decisions of January 2026
-> **Revision:** 0.99.23
-> **Last updated:** 2026-12-23
+> **Revision:** 0.99.26
+> **Last updated:** 2026-12-24
 > **Status:** Draft
 
 ## Orientation

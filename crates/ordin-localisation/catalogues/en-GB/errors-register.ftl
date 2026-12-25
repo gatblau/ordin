@@ -1,0 +1,29 @@
+# ordin-register, Register Service: the architecture register
+error-rgs-filter-field-unknown = That field can't be used to narrow the list.
+error-rgs-filter-operator = That way of narrowing the list doesn't fit this field.
+error-rgs-unknown-type = That kind of item isn't in the register.
+error-rgs-unknown-field = That field hasn't been added for this kind of item. Add it first.
+error-rgs-field-kind = That value doesn't fit the field.
+error-rgs-relation-not-allowed = Those two items can't be linked that way.
+error-rgs-core-field-value = That value is not one of the choices for this field.
+error-rgs-core-field-not-for-type = This kind of item does not have that field.
+error-rgs-date-range = The end date cannot be before the start date.
+error-rgs-report-param = That report cannot be run with those settings.
+error-rgs-validity = The link's end date cannot be before its start date.
+error-rgs-relation-cardinality = That link already exists, or that item cannot have another one of this kind.
+error-rgs-parent-not-allowed = That item can't sit under that one.
+error-rgs-parent-loop = An item can't sit under one of its own parts.
+error-rgs-not-found = That item is no longer in the register.
+error-rgs-version-stale = This item changed since you opened it. Reopen it to see the latest.
+error-rgs-state-transition = That change can't be made to this item now.
+error-rgs-conflicts-unresolved = Some items were changed by you and by someone else. Choose what to keep, then publish.
+error-rgs-resolve-incomplete = Choose what to keep for every field that differs.
+error-rgs-not-connected = This register isn't shared with a team yet.
+error-rgs-role-refused = You can read this team's register but not change it.
+error-rgs-permission = This agent isn't allowed to do that in the register.
+error-rgs-store = Ordin couldn't save the register on this computer. Free some space and try again.
+# ordin-register-runtime, Register Runtime: the shared register on the team server
+error-rrt-invalid = Some of these changes break the register's rules, so none was shared. Correct them and publish again.
+error-rrt-not-found = That item isn't in the shared register.
+error-rrt-relation-end-missing = A link points at an item the shared register doesn't have. Publish that item too.
+error-rrt-stale-base = Someone published newer changes to some of these items. Pull them, choose what to keep, then publish again.

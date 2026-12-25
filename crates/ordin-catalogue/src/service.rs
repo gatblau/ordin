@@ -95,8 +95,19 @@ pub(crate) struct Inner {
     /// The rows of one team source share one clone (CAT-TA-6): their fetches take this lock,
     /// keyed by the clone's path, one at a time.
     pub clone_locks: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
+    /// Where the local copy of a server-carried team workspace is; unbound in a build without them.
+    pub team_mirrors: std::sync::OnceLock<Arc<dyn TeamMirrors>>,
     /// The parts the last ingest of each repository withheld (CAT-MY-5).
     pub withheld: Mutex<HashMap<AgentRepositoryId, Vec<Withheld>>>,
+}
+
+/// The local copies of team workspaces that no Git host carries (TeamCarrier.md, the team server
+/// carrier). A team source on such a host is read from this copy: nothing is fetched over the
+/// network and no sign-in is used.
+#[async_trait::async_trait]
+pub trait TeamMirrors: Send + Sync {
+    /// The bare repository holding `repository` of `host`; `None` for a host that is a Git host.
+    async fn mirror(&self, host: &str, repository: &str) -> Option<PathBuf>;
 }
 
 /// A part the last ingest of a repository did not offer, and why (CAT-MY-5).
@@ -136,9 +147,16 @@ impl CatalogueService {
                 backoff: Mutex::new(HashMap::new()),
                 pending_health: Mutex::new(HashMap::new()),
                 clone_locks: Mutex::new(HashMap::new()),
+                team_mirrors: std::sync::OnceLock::new(),
                 withheld: Mutex::new(HashMap::new()),
             }),
         }
+    }
+
+    /// Binds the lookup of server-carried team workspaces' local copies, once; a later call leaves
+    /// the first in place.
+    pub fn install_team_mirrors(&self, mirrors: Arc<dyn TeamMirrors>) {
+        let _ = self.inner.team_mirrors.set(mirrors);
     }
 
     pub fn subscribe(&self) -> broadcast::Receiver<CatalogueNotice> {

@@ -25,6 +25,8 @@
   import { makeKey, SCREEN_IDS } from './screens';
   import { sharingOffered, type WorkspaceShare } from './workspace-share.svelte';
   import { syncLine } from '../views/fixed/team.svelte';
+  import { carrierLine } from '../views/fixed/team-servers.svelte';
+  import MoveTeamWorkspaceDialog from '../views/fixed/MoveTeamWorkspaceDialog.svelte';
 
   interface Props {
     backend: BackendState;
@@ -78,6 +80,9 @@
     <div class="shared-card" role="group" aria-label={t('tree-shared')} tabindex="-1" onkeydown={(e) => { if (e.key === 'Escape') share.showing = false; }}>
       <p>{t('team-ws-header', { folder: share.folder })}</p>
       <p>{t('team-ws-shared-with', { folder: share.folder })}</p>
+      <!-- spec: ordin-desktop/components/ScreensModule#SM-TSV-2
+      -->
+      {#if share.carrier !== null}<p data-testid="team-ws-carrier">{carrierLine(share.carrier)}</p>{/if}
     </div>
   {/if}
   {#if share.sharing}
@@ -86,6 +91,21 @@
       {workspaceName}
       onsignin={() => openScreen(app, app.local.id, null, makeKey(SCREEN_IDS.settings, 'sign-ins'))}
       onclose={() => (share.sharing = false)}
+    />
+  {/if}
+  {#if share.moving !== null}
+    <MoveTeamWorkspaceDialog
+      handle={backend.handle}
+      workspaceId={c.workspaceId}
+      {workspaceName}
+      to={share.moving}
+      teams={share.teams}
+      onmoved={() => {
+        c.announcer.say(t('team-ws-moved'));
+        void c.load().then(() => share.loadCarrier(app.stores.all()));
+      }}
+      onsignin={() => openScreen(app, app.local.id, null, makeKey(SCREEN_IDS.settings, 'sign-ins'))}
+      onclose={() => (share.moving = null)}
     />
   {/if}
   {#if share.leaving}

@@ -265,8 +265,142 @@ Feature: Team Server
 
 - **Performance:** `team_sync.publish` of 100 changes under 300 ms p95; a published change reaches a connected member within 5 s on a local network; `team_sync.pull` page of 500 items under 500 ms p95; 50 paired desktops per team, 20 teams per server in the single shape.
 - **Security:** every command reached only through the Remote API with a paired desktop key (hashed on the server, TLS 1.3); membership and role checked per call on the server; every query filtered by `team_id`; content is data, never instructions; no administrator rights needed to install, start, pair or update (the `make check` journey runs as an unprivileged user); no organisation identity provider required.
-- **Observability:** log fields `team_id`, `function`, `revision`, `desktop_pairing_id`, `correlation_id` (never content); metrics `team_change_sets_total{function,outcome}`, `team_apply_seconds{function}`, `team_feed_lag_seconds`, `team_retention_rows_deleted_total`; spans `team.apply`, `team.pull`, `team.retention`, `team.backup`.
+- **Observability:** log fields `team_id`, `function`, `revision`, `desktop_pairing_id`, `correlation_id` (never content). The log events are `team.applied`, `team.change_set_refused`, `team.pull`, `team.retention`, `team.retention_failed`, `team.workspace_moved`, `team.created`, `team.invited`, `team.invitation_refused`, `team.member_joined`, `team.role_set`, `team.member_removed`, `team.store_failed` and `team.remote_api_failed`. It exports no metric and no span: both belong to the agent profile (Metrics.md, Tracing.md).
 
 ## Gaps
 
 None.
+
+## Amendment 2026-12-23 — Members tied to their pairings (TS-PG-1 to TS-PG-3) (ADR-151 note of 2026-12-23; Approved)
+
+> Approved by the user 2026-12-23 (plan 48, option b; a removal ends the pairing only at its last team). derivedFromHld: 0.99.24. The Remote API, Identity and the Organisation Profile now keep their tables in this server's PostgreSQL database (RemoteApi.md RAPI-PG-1 to RAPI-PG-5), so a membership can refer to its pairing and a removal ends both together.
+
+- **TS-PG-1 — migration 2 of module `team_server` (PostgreSQL).** It runs after `remote_api` step 1 (registration order, RemoteApi.md RAPI-PG-2). Migration 1 has never been deployed, but is left unchanged so the step stays reviewable on its own:
+
+```sql
+-- module team_server, migration 2 (PostgreSQL): "memberships and invitations refer to pairings"
+ALTER TABLE team_core.memberships
+  ADD CONSTRAINT memberships_pairing_fk FOREIGN KEY (desktop_pairing_id)
+  REFERENCES remote_api.desktop_pairings(id) ON DELETE RESTRICT;
+ALTER TABLE team_core.invitations
+  ADD CONSTRAINT invitations_pairing_fk FOREIGN KEY (desktop_pairing_id)
+  REFERENCES remote_api.desktop_pairings(id) ON DELETE RESTRICT;
+```
+
+  `ON DELETE RESTRICT`: the Remote API's history pruning (`PruneParticipant`) deletes only `ended` pairings, and a removal ends a pairing only after deleting its last membership (TS-PG-2), so pruning never meets a referenced row; if it does, the prune transaction fails with `RAPI_DATASTORE` and keeps every row. Rollback: forward-only; the step adds two constraints and changes no row.
+- **TS-PG-2 — member removal is one transaction.** `remove(team, caller, target)` runs, in one transaction on the shared pool: (1) the last-owner check, as today; (2) `DELETE FROM team_core.memberships WHERE team_id = $1 AND desktop_pairing_id = $2` (none deleted → `TSRV_NOT_A_MEMBER`); (3) `SELECT count(*) FROM team_core.memberships WHERE desktop_pairing_id = $2`; (4) when that count is 0, `RemoteApi::end_pairing_in(&mut tx, target)`, which ends the pairing and deletes its pending code; (5) commit. Any failure in steps 2 to 5 rolls back the whole transaction: the membership and the pairing both stay. After commit, the Remote API's 2 s key-cache reload refuses the desktop's key and ends its stream (RAPI-TS-3). A pairing that still belongs to another team stays paired and loses only this team's events.
+- **TS-PG-3 — `setup team remove` reaches this method**, through the control socket when the server runs and in-process otherwise (SRV-TS-2); its output is unchanged.
+
+```gherkin
+Feature: Members tied to their pairings (TS-PG)
+
+  Scenario: Happy path — removing a member's only membership ends the pairing
+    Given pairing P1 is a member of team T1 only
+    When an owner removes P1 from T1
+    Then P1's membership is gone, P1's pairing is "ended", and P1's next command answers SVC_UNAUTHENTICATED within 2 s
+
+  Scenario: Edge case — a member of two teams
+    Given pairing P1 is a member of teams T1 and T2
+    When an owner of T1 removes P1 from T1
+    Then P1 stays paired, keeps receiving T2's events, and receives no further event of T1
+
+  Scenario: Error path — a failure halfway keeps both
+    Given pairing P1 is a member of team T1 only
+    When the removal transaction fails after ending the pairing and before commit
+    Then P1's membership of T1 and P1's pairing are both still in place
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-24 — Files, page size, refusal details, start and restore (TS-WR-1 to TS-WR-5) (ADR-151)
+
+> Written 2026-12-24 with the code of the team profile, in the direction code to spec; **approved by the user 2026-12-24**. derivedFromHld: 0.99.24. Each item states what the built Team Server does where the text above was silent or read differently.
+
+- **TS-WR-1 — files.** The bytes of `team_sync.put_file` and `team_sync.get_file` travel as ServiceApi.md SVC-WR-1 states. `ORDIN_TEAM_MAX_FILE_BYTES` above 50 MiB counts as 50 MiB, since no larger file fits a command.
+- **TS-WR-2 — a page is bounded by size too.** A pull page ends at 500 items or before the item that would take the contents past 8 MiB (8,388,608 bytes), whichever comes first. A page always holds at least one item, so an item is never left out, and `next` is set whenever more items remain.
+- **TS-WR-3 — refusal details.** `oldest`, `moved_to` and `sha256` of the *Error Table* reach the desktop in the fields of 2C wire W-TS-1.
+- **TS-WR-4 — start and callers.** `open` takes the program's shared PostgreSQL pool, not a URL (SRV-PG-1). The program's one migration registry runs the Team Server's steps; `open` runs none and only checks the database. A setup command calls with `CallOrigin::LocalScreens`. The answer of `team.invite` leaves `pairing_line` out while the server has no listening address.
+- **TS-WR-5 — backup and restore.** The setup command makes the backup itself, whether or not the server runs. It reads the highest revision of each team and the whole database from one snapshot, writes `<name>.dump` and `<name>.files.tar` with mode `0600`, and gives the `.dump` its name last. A restore replaces everything the server's database user owns in the database, in one transaction: it drops every object that user owns outside the system schemas and the extensions, runs the dump, and commits only when the whole dump was read. A failure leaves the database as it was. A backup of an earlier version therefore restores over a newer database, and the next start applies the later migration steps again. `<data root>/run/restored` then holds the time of the restore, which the next start hands to the Remote API (RAPI-WR-7). Backup and restore need the PostgreSQL 18 client programs `pg_dump`, `pg_restore` and `psql` on the server.
+
+```gherkin
+Feature: Pages, details and restore (TS-WR)
+
+  Scenario: Happy path — pages of large items
+    Given a team whose four items do not fit one page together
+    When another member pulls from revision 0 until no cursor is returned
+    Then every item arrives once and no page's contents pass 8 MiB unless the page holds one item
+
+  Scenario: Happy path — a backup of an earlier version
+    Given a backup made before a migration step was added
+    When it is restored into a database that holds that step
+    Then the server starts and the backup's teams are listed
+
+  Scenario: Error path — a workspace that moved
+    Given a workspace marked as moved to "https://example.com/acme/platform.git"
+    When a member publishes to it
+    Then the answer is TSRV_WORKSPACE_MOVED with moved_to "https://example.com/acme/platform.git"
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-24 — A kept version keeps its file (TS-RT-1, TS-RT-2) (ADR-151)
+
+> User decision 2026-12-24: a kept earlier version keeps its file. derivedFromHld: 0.99.25. Internal Logic 11 already said so, but the versions table recorded no file, so the rule could not be met.
+
+- **TS-RT-1 — migration 3 of module `team_server` (PostgreSQL).** A replaced version records the file it named. Internal Logic 6 copies `file_sha256` with the rest of the current row.
+
+```sql
+-- module team_server, migration 3 (PostgreSQL): "replaced versions record their file"
+ALTER TABLE team_workspace.item_versions ADD COLUMN file_sha256 CHAR(64);
+```
+
+  Rollback: forward-only; the step adds one column that may be null and changes no row. A version written before this step names no file.
+- **TS-RT-2 — which files the daily retention deletes.** A file is deleted when it was stored before the cutoff and neither a current item nor a kept version names it. Versions past the cutoff are deleted first, so a file goes in the same run as the last version that named it. A file stored after the cutoff is kept even when nothing names it, because a file is uploaded before the change set that names it.
+
+```gherkin
+Feature: A kept version keeps its file (TS-RT)
+
+  Scenario: Happy path — the file of a kept version
+    Given a file stored 500 days ago whose item was replaced today
+    When the daily retention runs
+    Then the replaced version's file can still be read
+
+  Scenario: Edge case — the version goes, and its file with it
+    Given a file stored 500 days ago that only a version replaced 401 days ago names
+    When the daily retention runs
+    Then the version and the file are both removed
+
+  Scenario: Edge case — an upload waiting for its publish
+    Given a file stored today that no item names
+    When the daily retention runs
+    Then the file is kept
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-24 (2) — A workspace that returns, and what the text left open (TS-WR-6 to TS-WR-13) (ADR-151)
+
+> **Status: Approved by the user 2026-12-25.** derivedFromHld: 0.99.26. TS-WR-6 is new behaviour; the others state what was built where the text above was silent.
+
+- **TS-WR-6 — a workspace that returns.** `to` of `team_sync.mark_moved` is optional. Without it an owner's call sets `carrier_state = active` and `moved_to = NULL`, and the workspace takes changes again. A `publish` never does this.
+- **TS-WR-7 — who the caller is.** Every method takes the call's `CallOrigin`. `LocalScreens`, the setup commands on the server's own computer, has the right of an owner.
+- **TS-WR-8 — a member's computer name.** `team.members` gives the `computer_name` of the member's pairing record.
+- **TS-WR-9 — the activity page.** `team.activity` gives 100 rows a page, newest first, with the fields of `team_core.activity`; `next` is the revision of the last row.
+- **TS-WR-10 — a change set without a workspace.** A change set of the function `workspace` or `memory` without `workspace_id` is refused with `SVC_INPUT_INVALID`.
+- **TS-WR-11 — a workspace's name.** It is the `name` in the content of the change set's item of kind `description`, and is empty until one arrives.
+- **TS-WR-12 — reasons of a refusal.** `PolicyRefusal` carries `reasons`: for each refused item, its id and the rule it breaks.
+- **TS-WR-13 — where a workspace went.** `team_sync.workspaces` gives `moved_to` for a workspace whose state is `moved`.
+
+```gherkin
+  Scenario: Happy path — an owner brings a workspace back
+    Given a workspace marked moved
+    When an owner calls team_sync.mark_moved without to
+    Then the workspace is active and a member's publish is accepted
+
+  Scenario: Error path — a member brings a workspace back
+    Given a workspace marked moved
+    When a member calls team_sync.mark_moved without to
+    Then the answer is TSRV_ROLE_REFUSED and the workspace stays moved
+```
+
+**Gaps:** None.

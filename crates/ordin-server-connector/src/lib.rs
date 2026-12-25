@@ -18,10 +18,12 @@ mod command;
 mod conn;
 mod connector;
 mod error;
+mod files;
 mod log;
 mod pairing;
 mod store;
 mod supervisor;
+mod teams;
 mod tls;
 mod types;
 mod version;
@@ -29,6 +31,9 @@ mod wire;
 
 pub use connector::ServerConnector;
 pub use error::{ConnectorError, ALL_CODES};
+pub use files::FileCallError;
+pub use ordin_service_api::ServiceError;
+pub use teams::{TeamMembershipView, TeamServerView};
 pub use types::{
     ConnectorConfig, ServerEvent, ServerEventSender, StandIn, DEFAULT_READ_CACHE_BYTES,
 };

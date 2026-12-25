@@ -5,7 +5,6 @@ use std::pin::Pin;
 use std::time::Duration;
 
 use futures::StreamExt;
-use ordin_types::prelude::*;
 use ordin_types::text::normalise_text;
 use ordin_types::wire::{ContentRef, StartUpSubject};
 use serde::de::DeserializeOwned;

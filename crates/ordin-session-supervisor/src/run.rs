@@ -358,6 +358,7 @@ impl RunTask {
     }
 
     /// C.1–C.2 (with J.7.1 and the ADR-111 `run_starting` call).
+    #[allow(clippy::result_large_err)] // a decision, not an error: boxing it would only move the copy
     async fn start(&mut self, rx: &mut UnboundedReceiver<Control>) -> Result<RunHandle, Outcome> {
         let run_id = self.run_id();
         let local = is_local(self.l.kind);

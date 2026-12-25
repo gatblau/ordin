@@ -562,12 +562,18 @@ impl CatalogueService {
         }
         let github = Arc::clone(&self.inner.deps.github);
         let handle = tokio::runtime::Handle::current();
-        let (host, repository, branch) = (
-            row.host.clone(),
-            row.repository.clone(),
-            row.protected_branch.clone(),
-        );
+        let (host, branch) = (row.host.clone(), row.protected_branch.clone());
         let path = PathBuf::from(&row.clone_path);
+        // SPEC-GAP-7: CAT-TA-2 fetches a team source from its Git host. A workspace a team server
+        // carries has none: its agents are read from this computer's copy of it.
+        let mirror = match (&row.team_folder, self.inner.team_mirrors.get()) {
+            (Some(_), Some(mirrors)) => mirrors.mirror(&row.host, &row.repository).await,
+            _ => None,
+        };
+        let url = match mirror {
+            Some(mirror) => mirror.to_string_lossy().into_owned(),
+            None => git::remote_url(&row.host, &row.repository),
+        };
         let clone_lock = row
             .team_folder
             .is_some()
@@ -583,12 +589,7 @@ impl CatalogueService {
                     .map(|c| (c.username, c.token.expose().to_owned()))
                     .map_err(credential_failure)
             };
-            git::fetch_branch(
-                &path,
-                &git::remote_url(&host, &repository),
-                &branch,
-                &credentials,
-            )
+            git::fetch_branch(&path, &url, &branch, &credentials)
         })
         .await;
         let head = match fetched {

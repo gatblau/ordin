@@ -145,6 +145,16 @@ impl TeamPush for DesktopTeamPush {
     ) -> Result<PublishedCopyId, PushError> {
         self.push.publish_copy_standing(req, standing).await
     }
+    // spec: ordin-desktop/components/PushService#PSH-SY-2
+    async fn propose_team_sync(&self, p: TeamSyncProposal) -> Result<ApprovalId, PushError> {
+        self.push.propose_team_sync(p).await
+    }
+    async fn withdraw_team_sync(&self, ws: WorkspaceId) -> Result<(), PushError> {
+        self.push.withdraw_team_sync(ws).await
+    }
+    async fn standing_approved(&self, standing: ApprovalId) -> bool {
+        self.push.standing_approved(standing).await
+    }
 }
 
 pub struct DesktopTeamWorkspaces {

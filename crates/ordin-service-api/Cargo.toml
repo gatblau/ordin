@@ -13,10 +13,19 @@ minutes = []
 # SVC-AB-1, SVC-AB-2); turned on by the desktop's `authoring` switch. Without it the catalogue,
 # `schema.gen.json` and `types.gen.ts` hold none of them.
 authoring = []
+# The seventeen `register` rows and their types (ServiceApi.md SVC-RG-1); turned on by the desktop's
+# `register` switch. Without it the catalogue, `schema.gen.json` and `types.gen.ts` hold none of them.
+register = []
+# The thirteen rows of the remote modules `team`, `team_sync` and `team_memory` and their types
+# (ServiceApi.md SVC-TS-1); turned on by the server's `team-profile` switch. Without it the catalogue,
+# `schema.gen.json` and `types.gen.ts` hold none of them.
+team-workspace = []
 
 [dependencies]
 ordin-types = { workspace = true, features = ["schema"] }
 async-trait = { workspace = true }
+# The dates of `register.history` (SVC-RG-1).
+chrono = { workspace = true }
 # `catch_unwind` on the command future and the bounded concurrent reference checks (Internal Logic 3, 10.4).
 futures = { workspace = true }
 schemars = { workspace = true }

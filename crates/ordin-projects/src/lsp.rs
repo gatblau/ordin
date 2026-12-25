@@ -842,75 +842,6 @@ impl ProjectService {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn a_frame_survives_the_trip() {
-        let mut bytes = Vec::new();
-        write_frame(&mut bytes, &json!({"a": 1})).await.unwrap();
-        assert!(bytes.starts_with(b"Content-Length: 7\r\n\r\n"));
-        let mut reader = BufReader::new(bytes.as_slice());
-        assert_eq!(
-            read_frame(&mut reader).await.unwrap(),
-            Some(json!({"a": 1}))
-        );
-        assert_eq!(read_frame(&mut reader).await.unwrap(), None);
-    }
-
-    #[tokio::test]
-    async fn a_malformed_frame_is_refused() {
-        for bytes in [
-            &b"no colon here\r\n\r\n"[..],
-            b"Content-Length: x\r\n\r\n",
-            b"Other: 1\r\n\r\n",
-            b"Content-Length: 99999999999\r\n\r\n",
-            b"Content-Length: 3\r\n\r\nnot",
-            b"Content-Length: 30\r\n\r\nshort",
-            b"Content-Length: 3\r\n",
-        ] {
-            let mut reader = BufReader::new(bytes);
-            assert!(read_frame(&mut reader).await.is_err());
-        }
-    }
-
-    // spec: ordin-desktop/components/ProjectService#PROJ-PATH-1
-    #[test]
-    fn a_document_has_one_key_whatever_form_its_uri_takes() {
-        for uri in [
-            "file:///C:/x/main.go",
-            "file:///c:/x/main.go",
-            "file:///c%3A/x/main.go",
-            "file:///C%3a/x/main.go",
-        ] {
-            assert_eq!(
-                document_key(uri),
-                document_key("file:///C:/x/main.go"),
-                "{uri}"
-            );
-        }
-        assert_eq!(
-            document_key("file:///tmp/a%20b/c.rs"),
-            "file:///tmp/a%20b/c.rs"
-        );
-        assert_ne!(
-            document_key("file:///C:/x/a.go"),
-            document_key("file:///D:/x/a.go")
-        );
-        assert_eq!(document_key("untitled:1"), "untitled:1");
-    }
-
-    #[test]
-    fn uris_and_paths_are_inverses() {
-        let uri = uri_of(Path::new("/tmp/a b/c.rs"));
-        assert_eq!(uri, "file:///tmp/a%20b/c.rs");
-        assert_eq!(path_of(&uri).unwrap(), Path::new("/tmp/a b/c.rs"));
-        assert!(path_of("http://x").is_none());
-        assert!(path_of("file:///a%zz").is_none());
-    }
-}
-
 /// Where the TypeScript helper finds TypeScript (PRJ-LHC-9).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum TsServer {
@@ -1008,4 +939,73 @@ pub(crate) async fn toolchain_lacks_helper(
     output.is_ok_and(|out| {
         !out.status.success() && String::from_utf8_lossy(&out.stderr).contains(RUSTUP_NO_COMPONENT)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_frame_survives_the_trip() {
+        let mut bytes = Vec::new();
+        write_frame(&mut bytes, &json!({"a": 1})).await.unwrap();
+        assert!(bytes.starts_with(b"Content-Length: 7\r\n\r\n"));
+        let mut reader = BufReader::new(bytes.as_slice());
+        assert_eq!(
+            read_frame(&mut reader).await.unwrap(),
+            Some(json!({"a": 1}))
+        );
+        assert_eq!(read_frame(&mut reader).await.unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn a_malformed_frame_is_refused() {
+        for bytes in [
+            &b"no colon here\r\n\r\n"[..],
+            b"Content-Length: x\r\n\r\n",
+            b"Other: 1\r\n\r\n",
+            b"Content-Length: 99999999999\r\n\r\n",
+            b"Content-Length: 3\r\n\r\nnot",
+            b"Content-Length: 30\r\n\r\nshort",
+            b"Content-Length: 3\r\n",
+        ] {
+            let mut reader = BufReader::new(bytes);
+            assert!(read_frame(&mut reader).await.is_err());
+        }
+    }
+
+    // spec: ordin-desktop/components/ProjectService#PROJ-PATH-1
+    #[test]
+    fn a_document_has_one_key_whatever_form_its_uri_takes() {
+        for uri in [
+            "file:///C:/x/main.go",
+            "file:///c:/x/main.go",
+            "file:///c%3A/x/main.go",
+            "file:///C%3a/x/main.go",
+        ] {
+            assert_eq!(
+                document_key(uri),
+                document_key("file:///C:/x/main.go"),
+                "{uri}"
+            );
+        }
+        assert_eq!(
+            document_key("file:///tmp/a%20b/c.rs"),
+            "file:///tmp/a%20b/c.rs"
+        );
+        assert_ne!(
+            document_key("file:///C:/x/a.go"),
+            document_key("file:///D:/x/a.go")
+        );
+        assert_eq!(document_key("untitled:1"), "untitled:1");
+    }
+
+    #[test]
+    fn uris_and_paths_are_inverses() {
+        let uri = uri_of(Path::new("/tmp/a b/c.rs"));
+        assert_eq!(uri, "file:///tmp/a%20b/c.rs");
+        assert_eq!(path_of(&uri).unwrap(), Path::new("/tmp/a b/c.rs"));
+        assert!(path_of("http://x").is_none());
+        assert!(path_of("file:///a%zz").is_none());
+    }
 }

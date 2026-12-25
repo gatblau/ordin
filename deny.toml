@@ -73,10 +73,9 @@ ignore = [
   # selects it only on nightly; 5.0.0 only with an explicit avx512 cfg or target flags. ordin builds on stable
   # (rust-toolchain.toml) with neither. 4.1.3 comes through async-nats → nkeys → ed25519-dalek, which requires ^4.
   { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek: AVX-512 backend only, never selected on stable without avx512 flags; remove when ed25519-dalek accepts a fixed release" },
-  # Accepted by the user, 2026-12-22 (plan 45 Phase 8): unsound only in DiffBinaryFile::data(); no ordin crate
-  # reads a binary diff (no DiffBinaryFile, binary callback or .binary() call in the tree). The fix needs git2 0.22
-  # or later, outside the seven crates' ^0.21.0. Remove when they move to a fixed git2.
-  { id = "RUSTSEC-2026-0706", reason = "git2 0.21.0: DiffBinaryFile::data() may pass a null pointer; no ordin code reads binary diffs; remove when git2 moves past 0.21" },
+  # Accepted by the user, 2026-12-22 (plan 46, FU-002): an "unsound" notice. The fix is only in git2 0.22.0, a
+  # breaking upgrade across seven crates; no ordin code calls DiffBinaryFile::data(), the one affected function.
+  { id = "RUSTSEC-2026-0706", reason = "git2 0.21.0: DiffBinaryFile::data() may pass a null pointer to from_raw_parts; ordin never calls it; remove when git2 moves to 0.22 or later" },
 ]
 yanked = "deny"
 

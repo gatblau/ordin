@@ -80,7 +80,7 @@ impl Env {
             browser: None,
         };
         let identity = Arc::new(
-            IdentityService::new(config, Some(pool.clone()))
+            IdentityService::new(config, Some(pool.clone().into()))
                 .await
                 .unwrap(),
         );

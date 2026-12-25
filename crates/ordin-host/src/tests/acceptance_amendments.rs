@@ -557,6 +557,7 @@ fn recall_of(facts: Vec<FactView>) -> RecallResult {
             more_found_pending: false,
             unchecked_sources: false,
         },
+        team_unavailable: false,
     }
 }
 

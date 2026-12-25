@@ -354,6 +354,18 @@ pub const ALLOWED: &[AllowedCrate] = &[
             "ordin-knowledge-query-client",
         ]),
     },
+    // spec: ordin-desktop/components/ArchitectureTest#ARCH-RG-1
+    AllowedCrate {
+        name: "ordin-register",
+        phase: 5,
+        programs: p(true, false, false, false),
+        deps: AllowedDeps::List(&[
+            "ordin-journal",
+            "ordin-approval",
+            "ordin-mcp-front",
+            "ordin-server-connector",
+        ]),
+    },
     AllowedCrate {
         name: "ordin-craft-toolkit",
         phase: 5,
@@ -437,6 +449,14 @@ pub const ALLOWED: &[AllowedCrate] = &[
             "ordin-journal",
         ]),
     },
+    // spec: ordin-desktop/components/ArchitectureTest#ARCH-RG-1
+    // The team profile of the ordin server only; never a dependency of the desktop program.
+    AllowedCrate {
+        name: "ordin-team-server",
+        phase: 6,
+        programs: p(false, true, false, false),
+        deps: AllowedDeps::List(&["ordin-journal", "ordin-remote-api", "ordin-service-api"]),
+    },
     AllowedCrate {
         name: "ordin-workspaces",
         phase: 6,
@@ -503,6 +523,14 @@ pub const ALLOWED: &[AllowedCrate] = &[
             "ordin-journal",
             "ordin-telemetry",
         ]),
+    },
+    // spec: ordin-desktop/components/ArchitectureTest#ARCH-RG-1
+    // The team profile's register function: it depends on the team server, never the reverse.
+    AllowedCrate {
+        name: "ordin-register-runtime",
+        phase: 7,
+        programs: p(false, true, false, false),
+        deps: AllowedDeps::List(&["ordin-journal", "ordin-service-api", "ordin-team-server"]),
     },
     AllowedCrate {
         name: "ordin-knowledge",
@@ -609,6 +637,20 @@ pub const ALLOWED: &[AllowedCrate] = &[
             "ordin-workspaces",
             "ordin-identity",
             "ordin-journal",
+        ]),
+    },
+    // spec: ordin-desktop/components/ArchitectureTest#ARCH-RG-1
+    // The team profile's knowledge function: it depends on the team server, never the reverse.
+    AllowedCrate {
+        name: "ordin-team-knowledge-server",
+        phase: 8,
+        programs: p(false, true, false, false),
+        deps: AllowedDeps::List(&[
+            "ordin-journal",
+            "ordin-service-api",
+            "ordin-team-server",
+            "ordin-knowledge",
+            "ordin-confluence",
         ]),
     },
     AllowedCrate {

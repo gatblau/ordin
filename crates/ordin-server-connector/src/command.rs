@@ -4,8 +4,7 @@
 use std::time::Instant;
 
 use bytes::Bytes;
-use ordin_service_api::CommandMeta;
-use ordin_service_api::Effect;
+use ordin_service_api::{CommandMeta, Effect, MAX_TEAM_FILE_BODY_BYTES, MAX_TEXT_SAVE_BODY_BYTES};
 use ordin_types::domain::server::ServerConnectionState;
 use ordin_types::encoding::b64url_encode;
 use ordin_types::BackendId;
@@ -29,7 +28,18 @@ pub(crate) fn bearer(key: &[u8; 32]) -> HeaderValue {
 
 /// The most response bytes a reply is read up to: 8 MiB (a command reply is small; a page of a list is
 /// the largest and is bounded by the Service API's own page limits).
-const MAX_REPLY_BYTES: usize = 8 * 1024 * 1024;
+pub(crate) const MAX_REPLY_BYTES: usize = 8 * 1024 * 1024;
+
+/// The reply limit of one command: a team's file and a page of a team's items are larger than
+/// [`MAX_REPLY_BYTES`].
+// spec: ordin-desktop/components/ServerConnector#SC-WR-1
+fn reply_limit(command: &str) -> usize {
+    match command {
+        "team_sync.get_file" => MAX_TEAM_FILE_BODY_BYTES,
+        "team_sync.pull" | "register_shared.pull" => MAX_TEXT_SAVE_BODY_BYTES,
+        _ => MAX_REPLY_BYTES,
+    }
+}
 
 impl ServerConnector {
     /// Sends one command to the server behind `backend`; the reply bytes are returned unchanged for the
@@ -173,7 +183,12 @@ impl Inner {
             return Err(ConnectorError::KeyRefused);
         }
         let remaining = deadline.saturating_duration_since(Instant::now());
-        let body = match tokio::time::timeout(remaining, read_body(response)).await {
+        let body = match tokio::time::timeout(
+            remaining,
+            read_body(response, reply_limit(meta.name)),
+        )
+        .await
+        {
             Err(_) => return Err(ConnectorError::Deadline),
             Ok(Err(e)) => return Err(e),
             Ok(Ok(body)) => body,
@@ -203,14 +218,17 @@ impl Inner {
     }
 }
 
-/// Reads a whole body up to [`MAX_REPLY_BYTES`]; a lost connection → `Unreachable`, an over-long body →
+/// Reads a whole body up to `limit`; a lost connection → `Unreachable`, an over-long body →
 /// `BadAnswer`.
-pub(crate) async fn read_body(mut response: reqwest::Response) -> Result<Bytes, ConnectorError> {
+pub(crate) async fn read_body(
+    mut response: reqwest::Response,
+    limit: usize,
+) -> Result<Bytes, ConnectorError> {
     let mut out = Vec::new();
     loop {
         match response.chunk().await {
             Ok(Some(chunk)) => {
-                if out.len() + chunk.len() > MAX_REPLY_BYTES {
+                if out.len() + chunk.len() > limit {
                     return Err(ConnectorError::BadAnswer);
                 }
                 out.extend_from_slice(&chunk);

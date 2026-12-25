@@ -152,6 +152,7 @@ async fn an_agent_profile_client_over_postgres_reads_nothing() {
         .unwrap(),
     );
     let agent = KnowledgeQueryClient::new(KnowledgeClientDeps {
+        team_servers: None,
         journal: Arc::clone(&journal),
         identity: None,
         http: reqwest::Client::new(),

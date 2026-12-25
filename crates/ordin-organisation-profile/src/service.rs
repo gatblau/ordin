@@ -11,7 +11,6 @@ use ordin_types::domain::agents::{RemoteAgent, RemoteAgentStatus};
 use ordin_types::time::Timestamp;
 use ordin_types::{CodedError as _, OrganisationProfileId, RemoteAgentId};
 use sha2::{Digest as _, Sha256};
-use sqlx::SqlitePool;
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
@@ -47,8 +46,9 @@ pub trait Clock: Send + Sync {
 pub enum ProfileMode {
     /// Desktop and personal server.
     Read {
-        /// The SQLite pool of the Journal's `Datastore`, handed over by the program (D4, R20).
-        pool: sqlx::SqlitePool,
+        /// The pool of the Journal's `Datastore`, SQLite or PostgreSQL, handed over by the program
+        /// (D4, R20, OP-PG-1).
+        pool: crate::store::ProfilePool,
         data_root: std::path::PathBuf,
         http: reqwest::Client,
         /// Values a branded build carries (ADR-041); used when installer.json is absent.
@@ -88,7 +88,7 @@ struct StatusCell {
 }
 
 struct ReadState {
-    pool: SqlitePool,
+    pool: Arc<dyn store::ProfileStore>,
     data_root: PathBuf,
     http: reqwest::Client,
     installer: Mutex<InstallerSettings>,
@@ -135,7 +135,7 @@ impl OrganisationProfileService {
                 data_root,
                 http,
                 build_defaults,
-            } => (pool, data_root, http, build_defaults),
+            } => (store::open(pool), data_root, http, build_defaults),
         };
 
         // 1.2 Installer settings.
@@ -161,7 +161,7 @@ impl OrganisationProfileService {
         } else {
             ProfileState::NoAddress
         });
-        if let Some(row) = store::active_row(&pool).await? {
+        if let Some(row) = pool.active_row().await? {
             match load_cache(&row, &keys) {
                 Ok(document) => {
                     status.base = ProfileState::Active;
@@ -184,7 +184,7 @@ impl OrganisationProfileService {
                 ),
             }
         }
-        let agent_refs = refs_of(&store::list_agents(&pool).await?);
+        let agent_refs = refs_of(&pool.list_agents().await?);
 
         // 1.4 Publish.
         let (sender, _) = watch::channel(Arc::new(snapshot));
@@ -289,14 +289,14 @@ impl OrganisationProfileService {
 
     pub async fn remote_agents(&self) -> Result<Vec<RemoteAgent>, ProfileError> {
         match &self.inner.read {
-            Some(read) => store::list_agents(&read.pool).await,
+            Some(read) => read.pool.list_agents().await,
             None => Ok(Vec::new()),
         }
     }
 
     pub async fn remote_agent(&self, id: RemoteAgentId) -> Result<RemoteAgent, ProfileError> {
         match &self.inner.read {
-            Some(read) => store::get_agent(&read.pool, id).await,
+            Some(read) => read.pool.get_agent(id).await,
             None => Err(ProfileError::RemoteAgentNotFound),
         }
     }
@@ -350,7 +350,7 @@ impl OrganisationProfileService {
         let Some(read) = &self.inner.read else {
             return Err(ProfileError::RemoteAgentNotFound);
         };
-        let mut agent = store::get_agent(&read.pool, id).await?;
+        let mut agent = read.pool.get_agent(id).await?;
         let next = match (agent.status, to) {
             (RemoteAgentStatus::Withdrawn, _) => return Err(ProfileError::RemoteAgentWithdrawn),
             (RemoteAgentStatus::Listed, RemoteAgentStatus::Verified) => {
@@ -361,7 +361,7 @@ impl OrganisationProfileService {
             (current, _) => current,
         };
         if next != agent.status {
-            store::set_agent_status(&read.pool, id, next).await?;
+            read.pool.set_agent_status(id, next).await?;
             agent.status = next;
             tracing::info!(
                 component = COMPONENT,
@@ -594,7 +594,7 @@ impl Inner {
 
         // 2.5 the digest.
         let digest = digest_of(&document);
-        let active = store::active_row(&read.pool).await?;
+        let active = read.pool.active_row().await?;
         if let Some(row) = active.as_ref().filter(|r| r.document_digest == digest) {
             if matches!(
                 self.snapshot.borrow().source,
@@ -605,7 +605,7 @@ impl Inner {
             return self.reactivate(read, row, &document, &jws, &keys, new_etag);
         }
         // 2.6 a digest already recorded.
-        if let Some(existing) = store::row_by_digest(&read.pool, &digest).await? {
+        if let Some(existing) = read.pool.row_by_digest(&digest).await? {
             match existing.state.as_str() {
                 "failed_verification" => {
                     let reason = existing.refusal_reason.unwrap_or_default();
@@ -630,7 +630,7 @@ impl Inner {
                     return Ok(refused(&error, None));
                 }
                 // `fetched` or `verified`: an attempt that never finished; it is recorded afresh.
-                _ => store::delete_unfinished(&read.pool, &existing.id).await?,
+                _ => read.pool.delete_unfinished(&existing.id).await?,
             }
         }
 
@@ -638,27 +638,30 @@ impl Inner {
         let id = OrganisationProfileId::new();
         let fetched_at = self.clock.now();
         let cached_path = read.data_root.join(CACHE_FOLDER);
-        store::insert_fetched(
-            &read.pool,
-            id,
-            &jws,
-            &digest,
-            &cached_path.to_string_lossy(),
-            fetched_at,
-        )
-        .await?;
+        read.pool
+            .insert_fetched(
+                id,
+                &jws,
+                &digest,
+                &cached_path.to_string_lossy(),
+                fetched_at,
+            )
+            .await?;
 
         // 2.8, 3 verify.
         let active_version = active.as_ref().map(|r| r.profile_version.clone());
         match verify(&document, &jws, &keys, active_version.as_deref()) {
             Err((error, version)) => {
-                store::mark_failed(&read.pool, id, version.as_deref(), &error.refusal_reason())
+                read.pool
+                    .mark_failed(id, version.as_deref(), &error.refusal_reason())
                     .await?;
                 Ok(refused(&error, version.as_deref()))
             }
             Ok(verified) => {
                 let version = verified.document.profile_version.clone();
-                store::mark_verified(&read.pool, id, &version, self.clock.now()).await?;
+                read.pool
+                    .mark_verified(id, &version, self.clock.now())
+                    .await?;
                 // 2.9 activate.
                 self.activate(
                     read,
@@ -690,7 +693,7 @@ impl Inner {
         write_cache(&read.data_root, document, jws);
         // 4.2, 4.3 one transaction.
         let now = self.clock.now();
-        let counts = match store::activate(&read.pool, id, &parsed, now).await {
+        let counts = match read.pool.activate(id, &parsed, now).await {
             Ok(counts) => counts,
             Err(e) => {
                 if matches!(
@@ -714,7 +717,7 @@ impl Inner {
             withdrawn = counts.withdrawn,
             "profile.remote_agents.synced"
         );
-        if let Ok(agents) = store::list_agents(&read.pool).await {
+        if let Ok(agents) = read.pool.list_agents().await {
             *lock(&read.agent_refs) = refs_of(&agents);
         }
         // 4.4 the snapshot.

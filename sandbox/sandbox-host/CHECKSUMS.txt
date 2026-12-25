@@ -4,5 +4,5 @@
 # pinned in rust-toolchain.toml, `--locked`, path remapping, and the patched dependencies in
 # guest/patches/ (sorted code generation; no build environment embedded).
 # format: <sha256>  <path>
-6acf57b3172b1cd59146ae796a01f4b15a811602ae4da7cd1a58eebe9302090a  guest/pysandbox-guest.wasm
-c2f9791acf47b0a06854ad08407c04b98307798732f3cf22dd5e854ed56940f9  shell-guest/shsandbox-guest.wasm
+19caa192109940e8805b9c2d7402844a1c32608cab71711d66f16eee09263ff0  guest/pysandbox-guest.wasm
+57202518e90df566933fd7f1645be9becd7b9127d1216f80910f54afcd3318e4  shell-guest/shsandbox-guest.wasm

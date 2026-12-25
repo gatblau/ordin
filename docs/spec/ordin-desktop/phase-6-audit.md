@@ -667,9 +667,13 @@ Scope: the changes of 899e6ea1 (ADR-150, HLD 0.99.21) and a552253b (the §7.22 s
 ### Verdict
 
 **Passed; approved by the user 2026-12-21.** The one failing row (the renewal-shape scenario) was fixed in LeanixAdapter.md and re-checked. §7.22 step 2 (the adapter, renewal included) may go to code generation.
+
 ## Audit 2026-12-22 — Architecture register and team server (RegisterService, RegisterRuntime, TeamServer, TeamCarrier, TeamKnowledgeServer, RAPI-TS, SC-TS, SRV-TS, DSK-RG, SVC-RG, SVC-TS, SM-RG, SM-TS, MS-TS, TW-TC, ST-TS, ARCH-RG, EH-RG, DM-RG, CFG-TS, SA-RG, SA-TS, §7.23)
+
 > derivedFromHld: 0.99.22. ADR-151 (decision 128). Run by `/spec` on RFC 35's change, 2026-12-22.
+
 | Item | Result |
+|---|---|
 | Every entity has a complete data model | Pass (`register_*` SQLite tables; `team_core`, `team_workspace`, `team_memory`, `register_runtime`, `team_knowledge` PostgreSQL schemas; `team_carriers`; types in ST-TS-1) |
 | Every action has inputs, outputs, numbered steps and errors | Pass |
 | No banned phrases | Pass (searched the new files and every added line; remaining hits are identifiers: the core type `process`, "in-process") |
@@ -693,13 +697,22 @@ Scope: the changes of 899e6ea1 (ADR-150, HLD 0.99.21) and a552253b (the §7.22 s
 | `derivedFromHld` matches the HLD revision | Pass (0.99.22) |
 | Revision bump has a changelog line | Pass (99-changelog 2026-12-22) |
 | `make doc-ref-check` | Pass (0 dangling; three crate paths ahead of the build allow-listed with removal conditions) |
+
 ### Gaps
+
 - **G-RGS-1** — the full relation catalogue; closed by Playbook §7.23 step 1 before any register code.
 - **G-TKN-1** — front door trust for pairing-signed members (C-117); TeamKnowledgeServer.md stays Draft and §7.23 step 8 is blocked until it is closed.
+
+### Verdict
+
 **Passed with two gaps; awaiting the user's approval.** Every new spec and amendment is Draft. RegisterService.md is Approved-ready once G-RGS-1 is closed; TeamKnowledgeServer.md stays Draft until G-TKN-1 is closed. ADR-151 and HLD revision 0.99.22 await the user's review.
+
 ## Audit 2026-12-22 (catch-up) — DR-8 planning views (RegisterService, RegisterRuntime, SM-RG-2 and SM-RG-5 to SM-RG-7, EH-RG-1, DM-RG-1, ST-TS-1, SA-RG-7 and SA-RG-9 to SA-RG-12, §7.23)
+
 > derivedFromHld: 0.99.23. ADR-151 note of 2026-12-22 (DR-8). Run by `/spec` as a catch-up on the register design's decision DR-8 and RFC 35's criterion 9; the items below are those the change touches, and every other item of the audit above is unchanged.
+
 | Item | Result |
+|---|---|
 | Every entity has a complete data model | Pass (`register_items` gains eight typed columns with their checks and two partial indexes; `register_runtime.item_versions` gains `recorded_at`; `Criticality`, `RadarRing`, `RadarQuadrant`, `MaturityLevel` and the ten `Element` fields in ST-TS-1 and both Shared Contexts) |
 | Every action has inputs, outputs, numbered steps and errors | Pass (Internal Logic 5 and 15; the report table gives parameters, answers and limits for all ten reports) |
 | No banned phrases | Pass (searched every added line; the only hits are the identifier `process` of the core type and the fixed scale name "L4 Managed") |
@@ -716,14 +729,23 @@ Scope: the changes of 899e6ea1 (ADR-150, HLD 0.99.21) and a552253b (the §7.22 s
 | Every glossary term in the HLD glossary | Pass (7 terms added to 00-overview) |
 | Destructive schema changes surface rollback | Pass (columns are part of the unreleased first migration of a new module; forward-only) |
 | `make doc-ref-check` | see the run recorded in the hand-off |
+
 ### Gaps
+
 - **G-RGS-1** — the full relation catalogue; the twelve entries named in RegisterService.md are settled and the rest is closed by Playbook §7.23 step 1.
 - **G-RGS-2** — settled by the user on 22 Dec 2026 (the consuming application depends on the interface); no longer open.
 - **G-TKN-1** — unchanged.
+
+### Verdict
+
 **Passed with two gaps. Approved by the user 2026-12-22 in part:** ADR-151 with its DR-8 note, RegisterRuntime.md, TeamServer.md, TeamCarrier.md and every RFC 35 amendment to an existing spec except the Team Knowledge Server parts. **Still Draft:** RegisterService.md and Playbook §7.23, because each lists G-RGS-1 (the full relation catalogue, scheduled in §7.23 step 1) and plan mode forbids promoting a component spec with an open gap; TeamKnowledgeServer.md and the Team Knowledge Server parts of the amendments, because G-TKN-1 is open.
+
 ## Audit 2026-12-22 (catalogue) — the full relation catalogue (RegisterService.md Shared Context, RegisterRuntime.md, EH-RG-1, SA-RG-13 to SA-RG-17, §7.23 step 1)
+
 > derivedFromHld: 0.99.23. Run by `/spec` after the user's decision to write G-RGS-1 now.
+
 | Item | Result |
+|---|---|
 | Every core type has at least one allowed relation | Pass (all 12 appear in the 26-row table; the list is in *Shared Context*) |
 | The 12 settled rows are unchanged, with `consumed_by` and the three dependency kinds as stated | Pass (rows 1 to 12) |
 | Every added row has a dated assumption the user can overrule | Pass (rows 13 to 26 are SA-RG-13 to SA-RG-16; the cardinality rules are SA-RG-17) |
@@ -731,6 +753,13 @@ Scope: the changes of 899e6ea1 (ADR-150, HLD 0.99.21) and a552253b (the §7.22 s
 | Table-driven scenarios | Pass (26 accepted rows, 6 refused pairs, 4 cardinality cases in RegisterService.md; 5 rows in RegisterRuntime.md) |
 | Nothing invented outside the 12 types; no kind added to the dependency kinds | Pass |
 | `make doc-ref-check` | see the run recorded in the hand-off |
+
 ### Gaps
+
 - **G-TKN-1** — unchanged (front door trust for pairing-signed members, C-117).
+
+### Verdict
+
 **Passed with one gap.** G-RGS-1 and G-RGS-2 are settled, so RegisterService.md is promoted to Approved by the user 2026-12-22. Playbook §7.23 stays Draft because it still lists G-TKN-1, which blocks its step 8. TeamKnowledgeServer.md and the Team Knowledge Server parts of the amendments stay Draft.
+
+**Note 2026-12-24:** G-TKN-1 is closed by the user's decision (ADR-151 note of 2026-12-24) and TeamKnowledgeServer.md is Approved. The passages above record the state at their own dates.

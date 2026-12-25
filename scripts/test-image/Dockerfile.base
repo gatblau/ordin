@@ -1,16 +1,17 @@
-# The base of the test images `ordin-ci:1.96` and `ordin-rust:1.96`, which every server-side test and
+# The base of the test images `ordin-ci:1.101` and `ordin-rust:1.101`, which every server-side test and
 # the release gate (`make gate-record`) run in. Written 2026-12-07 after the originals, built by hand,
 # were lost to an image prune; it holds what `make check` needs. Local images, never pushed.
 #
 # Built on the server, then the two layers on top (Dockerfile.lsp, Dockerfile.ort), for each tag:
-#   docker build -f scripts/test-image/Dockerfile.base -t ordin-ci:1.96 .
-#   docker build -f scripts/test-image/Dockerfile.lsp --build-arg BASE=ordin-ci:1.96 -t ordin-ci:1.96 .
-#   docker build -f scripts/test-image/Dockerfile.ort --build-arg BASE=ordin-ci:1.96 -t ordin-ci:1.96 .
-#   docker tag ordin-ci:1.96 ordin-rust:1.96
+#   docker build -f scripts/test-image/Dockerfile.base -t ordin-ci:1.101 .
+#   docker build -f scripts/test-image/Dockerfile.lsp --build-arg BASE=ordin-ci:1.101 -t ordin-ci:1.101 .
+#   docker build -f scripts/test-image/Dockerfile.ort --build-arg BASE=ordin-ci:1.101 -t ordin-ci:1.101 .
+#   docker tag ordin-ci:1.101 ordin-rust:1.101
 # `ordin-rust` is the same image: it once lacked Node, and nothing relies on that.
 FROM node:24-trixie-slim AS node
 # Debian 13 (trixie): the prebuilt ONNX Runtime the memory service links needs glibc 2.38 and GCC 14's libstdc++.
-FROM rust:1.96-trixie
+# The newest published image; the pinned toolchain is installed below, whatever this one carries.
+FROM rust:1.100-trixie
 
 # Tauri's Linux libraries (the desktop crate builds and its tests run), whisper.cpp's CMake and Clang
 # (the minutes switch), the audio and D-Bus headers (dictation, keychain), the release scripts' tools,
@@ -29,12 +30,21 @@ RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
  && ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 
 # The pinned toolchain of rust-toolchain.toml, so no run downloads it, and cargo-deny for `make ci`.
-RUN rustup toolchain install 1.96.0 --profile minimal \
+RUN rustup toolchain install 1.101.0 --profile minimal \
       -c rustfmt -c clippy -c llvm-tools-preview -c rust-analyzer \
- && rustup default 1.96.0 \
+ && rustup default 1.101.0 \
  && cargo install --locked cargo-deny \
  && rm -rf /usr/local/cargo/registry /usr/local/cargo/git \
  && chmod -R a+rwX /usr/local/cargo /usr/local/rustup
+
+# pg_dump and pg_restore 18, which the team server's backup and restore run (Debian 13 has 17). The same
+# package source as the `postgres:18.6` image the tests use.
+RUN curl -fsSL -o /usr/share/keyrings/postgresql.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+ && echo "deb [signed-by=/usr/share/keyrings/postgresql.asc] https://apt.postgresql.org/pub/repos/apt trixie-pgdg main" \
+      > /etc/apt/sources.list.d/pgdg.list \
+ && apt-get update && apt-get install -y --no-install-recommends postgresql-client-18 \
+ && rm -rf /var/lib/apt/lists/* \
+ && pg_dump --version && pg_restore --version
 
 # The tests run as uid 1001 (the server's own user), with HOME and CARGO_HOME set by `docker run`.
 RUN useradd --uid 1001 --create-home ordin

@@ -56,6 +56,10 @@ ordin-hook-relay = { path = "crates/ordin-hook-relay" }
 ordin-crew-orchestrator = { path = "crates/ordin-crew-orchestrator" }
 ordin-sandbox = { path = "crates/ordin-sandbox" }
 ordin-memory-service = { path = "crates/ordin-memory-service" }
+ordin-register = { path = "crates/ordin-register" }
+ordin-register-runtime = { path = "crates/ordin-register-runtime" }
+ordin-team-server = { path = "crates/ordin-team-server" }
+ordin-team-knowledge-server = { path = "crates/ordin-team-knowledge-server" }
 ordin-craft-toolkit = { path = "crates/ordin-craft-toolkit" }
 ordin-confluence = { path = "crates/ordin-confluence" }
 ordin-projects = { path = "crates/ordin-projects" }
@@ -164,7 +168,6 @@ tokio = { version = "1", features = ["full"] }
 tokio-rustls = "0.26.6"
 tokio-tungstenite = "0.28.0"
 tokio-util = "0.7"
-tower = "0.5"
 tower-http = { version = "0.6", features = ["catch-panic"] }
 tracing = "0.1.44"
 tracing-appender = "0.2.5"

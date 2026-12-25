@@ -407,10 +407,12 @@ impl Env {
         let mock = MockServer::start().await;
         let key_file = dir.path().join("secrets.key");
         std::fs::write(&key_file, STANDARD.encode([7u8; 32])).expect("key file");
-        let seeding =
-            IdentityService::new(identity_config(dir.path(), &key_file), Some(pool.clone()))
-                .await
-                .expect("identity");
+        let seeding = IdentityService::new(
+            identity_config(dir.path(), &key_file),
+            Some(pool.clone().into()),
+        )
+        .await
+        .expect("identity");
         if options.microsoft {
             seed_credential(
                 &seeding,
@@ -437,9 +439,12 @@ impl Env {
         }
         drop(seeding);
         let identity = Arc::new(
-            IdentityService::new(identity_config(dir.path(), &key_file), Some(pool.clone()))
-                .await
-                .expect("identity"),
+            IdentityService::new(
+                identity_config(dir.path(), &key_file),
+                Some(pool.clone().into()),
+            )
+            .await
+            .expect("identity"),
         );
         if options.jira_token {
             identity

@@ -380,15 +380,21 @@ impl Stack {
         let key_file = dir.0.join("secrets.key");
         std::fs::write(&key_file, "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=")
             .expect("key file");
-        let seeding = IdentityService::new(identity_config(&dir.0, &key_file), Some(pool.clone()))
-            .await
-            .expect("identity");
+        let seeding = IdentityService::new(
+            identity_config(&dir.0, &key_file),
+            Some(pool.clone().into()),
+        )
+        .await
+        .expect("identity");
         seed_github(&pool, &seeding).await;
         drop(seeding);
         let identity = Arc::new(
-            IdentityService::new(identity_config(&dir.0, &key_file), Some(pool.clone()))
-                .await
-                .expect("identity with the sign-in"),
+            IdentityService::new(
+                identity_config(&dir.0, &key_file),
+                Some(pool.clone().into()),
+            )
+            .await
+            .expect("identity with the sign-in"),
         );
         let sharepoint = Arc::new(
             SharePointAdapter::new(SharePointDeps {

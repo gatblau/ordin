@@ -44,10 +44,19 @@ journeys = ["ordin-confluence/test-support", "ordin-sharepoint/test-support", "o
 # root instead of the keychain, for `make first-start-check` in a container with no keychain. Never named by a release
 # or local build.
 check-secrets = []
+# The architecture register (OrdinDesktop.md DSK-RG-1): the Register Service, its `register` tool and the
+# `register.*` commands (ServiceApi.md SVC-RG-1).
+register = ["dep:ordin-register", "ordin-service-api/register"]
+# Team workspaces through a team server (OrdinDesktop.md DSK-RG-1): the team server carrier and the three local
+# `team.*` commands (ServiceApi.md SVC-TS-1).
+team-workspace = ["team-knowledge", "ordin-service-api/team-workspace", "ordin-server-connector/team-workspace"]
+# Recall also searches the team's shared facts (MemoryService.md MS-TS-1).
+team-memory = ["team-workspace"]
 
 [dependencies]
 ordin-types = { workspace = true }
 ordin-service-api = { workspace = true }
+ordin-register = { workspace = true, optional = true }
 ordin-runtime-adapter = { workspace = true }
 ordin-journal = { workspace = true }
 ordin-organisation-profile = { workspace = true }

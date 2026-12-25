@@ -24,6 +24,8 @@
   import ErrorLine from '../ErrorLine.svelte';
   import { folderSizeLine, splitFolderAddress, type TeamController } from './team.svelte';
   import { accessPhrase } from './team-workspace.svelte';
+  import { teamChoice, teamKey, teamLine, teamsOnServers, type TeamOnServer } from './team-servers.svelte';
+  import { appOrNull } from './util';
 
   interface Props {
     controller: TeamController;
@@ -54,6 +56,32 @@
   /** SM-TW-SY-4: the local folders the person checked, by their link's id. */
   let copying = $state<Record<string, boolean>>({});
 
+  // SM-TSV-1: with a team server connected, the dialog asks first how the workspace is shared.
+  // spec: ordin-desktop/components/ScreensModule#SM-TSV-1
+  const app = appOrNull();
+  let teams = $state.raw<TeamOnServer[]>([]);
+  let through = $state<'repository' | 'server'>('repository');
+  let pickedTeam = $state('');
+
+  function goThrough(next: 'repository' | 'server'): void {
+    through = next;
+    choice = null;
+    preview = null;
+    pickedLink = '';
+    address = '';
+    addressInvalid = false;
+    pickedTeam = '';
+    c.error = null;
+    const only = teams.length === 1 ? teams[0] : undefined;
+    if (next === 'server' && only !== undefined) pickTeam(teamKey(only));
+  }
+
+  function pickTeam(value: string): void {
+    pickedTeam = value;
+    const team = teams.find((x) => teamKey(x) === value);
+    if (team !== undefined) void previewFor(teamChoice(team));
+  }
+
   // The workspace already shares knowledge: its own folder is the folder, shown and not changeable; the
   // own binding's link names it (TeamKnowledgeService.md TW-A step 2: "a `Link` to the bound link").
   // spec: ordin-desktop/components/TeamKnowledgeService#TW-A
@@ -73,7 +101,11 @@
     c.error = null;
     if (resultsOnly) void loadChoices();
     else if (ownLink !== null) void previewFor({ kind: 'link', source_link_id: ownLink });
-    else void c.loadCandidates();
+    else {
+      void c.loadCandidates();
+      // A team the person can only read cannot take a workspace.
+      if (app !== null) void teamsOnServers(app.stores.all()).then((all) => (teams = all.filter((x) => x.role !== 'reader')));
+    }
     return () => {
       if (opener instanceof HTMLElement) opener.focus();
     };
@@ -159,6 +191,28 @@
       {#if ownLink !== null}
         <p class="team-header">{t('team-header', { folder: ownFolderName })}</p>
       {:else}
+        {#if teams.length > 0}
+          <fieldset class="results">
+            <legend>{t('team-ws-share-through')}</legend>
+            <label class="radio">
+              <input type="radio" name="{headingId}-through" checked={through === 'repository'} onchange={() => goThrough('repository')} />
+              {t('team-ws-share-through-repository')}
+            </label>
+            <label class="radio">
+              <input type="radio" name="{headingId}-through" checked={through === 'server'} onchange={() => goThrough('server')} />
+              {t('team-ws-share-through-server')}
+            </label>
+          </fieldset>
+        {/if}
+        {#if through === 'server'}
+        <label>
+          {t('team-ws-pick-team')}
+          <select value={pickedTeam} onchange={(e) => pickTeam(e.currentTarget.value)}>
+            <option value=""></option>
+            {#each teams as team (teamKey(team))}<option value={teamKey(team)}>{teamLine(team)}</option>{/each}
+          </select>
+        </label>
+        {:else}
         <label>
           {t('team-share-dialog-pick')}
           <select bind:value={pickedLink} onchange={(e) => pick(e.currentTarget.value)}>
@@ -171,6 +225,7 @@
           <input type="text" bind:value={address} onchange={addressChosen} aria-invalid={addressInvalid} aria-describedby={addressInvalid ? `${headingId}-invalid` : undefined} />
         </label>
         {#if addressInvalid}<p id="{headingId}-invalid">{t('team-share-dialog-address-invalid')}</p>{/if}
+        {/if}
       {/if}
     {/if}
 
@@ -224,8 +279,12 @@
           </ul>
           <p>{t('team-ws-preview-knowledge', { facts: preview.knowledge.new_facts, pages: preview.knowledge.new_pages })}</p>
           {#if chosen !== null}<p>{t('team-ws-preview-results', { place: chosen.name })}</p>{/if}
-          <p>{t('team-ws-share-intro')}</p>
-          <p>{t('team-share-dialog-history')}</p>
+          {#if choice?.kind === 'team_server'}
+            <p>{t('team-ws-share-intro-server')}</p>
+          {:else}
+            <p>{t('team-ws-share-intro')}</p>
+            <p>{t('team-share-dialog-history')}</p>
+          {/if}
         </div>
       {/if}
     {/if}

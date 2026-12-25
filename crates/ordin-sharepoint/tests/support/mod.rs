@@ -227,10 +227,12 @@ async fn sign_in_service(
     sign_in: SignIn,
 ) -> IdentityService {
     if !matches!(sign_in, SignIn::Nobody) {
-        let seeding =
-            IdentityService::new(identity_config(dir.path(), key_file), Some(pool.clone()))
-                .await
-                .expect("identity");
+        let seeding = IdentityService::new(
+            identity_config(dir.path(), key_file),
+            Some(pool.clone().into()),
+        )
+        .await
+        .expect("identity");
         let id = ordin_types::CredentialId::new();
         let name = format!("credential/microsoft/{id}");
         let scopes: Vec<&str> = match sign_in {
@@ -293,9 +295,12 @@ async fn sign_in_service(
         .await
         .expect("credential meta");
     }
-    IdentityService::new(identity_config(dir.path(), key_file), Some(pool.clone()))
-        .await
-        .expect("identity")
+    IdentityService::new(
+        identity_config(dir.path(), key_file),
+        Some(pool.clone().into()),
+    )
+    .await
+    .expect("identity")
 }
 
 // ---- Graph shapes (SharePointAdapter.md, Graph surface and Example)

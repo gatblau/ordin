@@ -181,6 +181,9 @@ pub struct Modules {
     pub sharepoint: Option<Arc<SharePointAdapter>>,
     pub usage: Option<Arc<UsagePlanner>>,
     pub connector: Option<Arc<ServerConnector>>,
+    /// The Team Carrier's way to the team servers (DSK-RG-1), fed from step 4.
+    #[cfg(feature = "team-workspace")]
+    pub team_servers: Option<Arc<crate::hosts_team_server::DesktopTeamServers>>,
     pub rules: Option<Arc<RulesEngine>>,
     pub brand: Option<Arc<Brand>>,
     pub checker: Option<Arc<Checker>>,
@@ -223,6 +226,9 @@ pub struct Modules {
     pub obs: Option<Arc<ordin_obs::ObsRecorder>>,
     #[cfg(feature = "minutes")]
     pub minutes: Option<Arc<ordin_minutes::MinutesService>>,
+    /// Behind `register` (DSK-RG-1).
+    #[cfg(feature = "register")]
+    pub register: Option<ordin_register::RegisterService>,
     /// Row 3.44, behind `authoring` (plan 44 FU-007).
     #[cfg(feature = "authoring")]
     pub authoring: Option<crate::hosts_authoring::AuthoringModules>,
@@ -509,7 +515,7 @@ impl ModuleRunner {
         };
         let profile = OrganisationProfileService::start(
             ProfileMode::Read {
-                pool,
+                pool: pool.into(),
                 data_root: self.data_root(),
                 http: self.inputs.http.clone(),
                 build_defaults: self.inputs.installer_defaults.clone(),
@@ -578,7 +584,7 @@ impl ModuleRunner {
                 http: self.inputs.http.clone(),
                 browser: self.inputs.browser.clone(),
             },
-            pool,
+            pool.map(Into::into),
         )
         .await
         .map_err(failed(row))?;
@@ -986,6 +992,36 @@ impl ModuleRunner {
         Ok(())
     }
 
+    /// The Knowledge Query Client over the connected team servers. A workspace has no connections of its
+    /// own in this build, so no person's sign-in is ever asked for.
+    // spec: ordin-desktop/components/TeamKnowledgeServer#TKN-BD-7
+    #[cfg(feature = "team-workspace")]
+    fn team_knowledge_client(
+        &self,
+        row: Row,
+    ) -> Result<Arc<ordin_knowledge_query_client::KnowledgeQueryClient>, StartError> {
+        use ordin_knowledge_query_client::{
+            CompanySignIn, KnowledgeClientDeps, KnowledgeClientMode, KnowledgeQueryClient,
+        };
+        let client = KnowledgeQueryClient::new(KnowledgeClientDeps {
+            journal: self.journal(row)?,
+            identity: Some(earlier(&self.modules.identity, row)?),
+            http: self.inputs.http.clone(),
+            mode: KnowledgeClientMode::Person {
+                sign_in: CompanySignIn {
+                    issuer: String::new(),
+                    client_id: String::new(),
+                },
+            },
+            team_servers: Some(Arc::new(crate::hosts_team_server::TeamQuestions(earlier(
+                &self.modules.connector,
+                row,
+            )?))),
+        })
+        .map_err(failed(row))?;
+        Ok(Arc::new(client))
+    }
+
     /// Row 3.28 (SPEC-GAP-14).
     async fn memory_row(&mut self) -> Result<(), StartError> {
         let row = Row::MemoryService;
@@ -1017,6 +1053,8 @@ impl ModuleRunner {
             );
         }
         let memory = Arc::new(memory);
+        #[cfg(feature = "team-workspace")]
+        memory.set_knowledge_client(self.team_knowledge_client(row)?);
         let _ = self.late.memory.set(memory.clone());
         // spec: ordin-desktop/components/OrdinDesktop#DSK-MD-4
         let models = crate::memory_models::MemoryModels::start(crate::memory_models::ModelsDeps {
@@ -1415,6 +1453,11 @@ impl ModuleRunner {
         let journal = self.journal(row)?;
         let packages = earlier(&self.modules.packages, row)?;
         let projects = earlier(&self.modules.projects, row)?;
+        #[cfg(feature = "team-workspace")]
+        let team_servers = crate::hosts_team_server::DesktopTeamServers::new(earlier(
+            &self.modules.connector,
+            row,
+        )?);
         let service = ordin_team_knowledge::TeamKnowledgeService::new(
             ordin_team_knowledge::TeamKnowledgeDeps {
                 // spec: ordin-desktop/components/OrdinDesktop#DSK-TW-SY-5
@@ -1457,10 +1500,27 @@ impl ModuleRunner {
                 workflows: Arc::new(DesktopTeamWorkflows {
                     host: earlier(&self.modules.ordin_host, row)?,
                 }),
+                // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-1
+                #[cfg(feature = "team-workspace")]
+                servers: Some(team_servers.clone()),
+                #[cfg(not(feature = "team-workspace"))]
+                servers: None,
                 clones_dir: self.data_root().join("team-knowledge"),
             },
         );
         let _ = self.late.team_knowledge.set(service.clone());
+        #[cfg(feature = "team-workspace")]
+        {
+            earlier(&self.modules.catalogue, row)?.install_team_mirrors(Arc::new(
+                crate::hosts_team_server::DesktopTeamMirrors(Arc::downgrade(&service)),
+            ));
+            self.modules.team_servers = Some(team_servers);
+        }
+        // spec: ordin-desktop/components/MemoryService#MS-TS-1
+        #[cfg(feature = "team-memory")]
+        earlier(&self.modules.memory, row)?.set_team_memory(Arc::new(
+            ordin_team_knowledge::SharedTeamMemory::new(&service),
+        ));
         self.modules.team_knowledge = Some(service);
         Ok(())
     }
@@ -1589,6 +1649,25 @@ impl ModuleRunner {
             },
         ));
         self.modules.minutes = Some(service);
+        Ok(())
+    }
+
+    /// DSK-RG-1: the Register Service over the Journal, the Approval Service and the Server
+    /// Connector. `start` runs at step 4.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-1
+    #[cfg(feature = "register")]
+    fn register_row(&mut self) -> Result<(), StartError> {
+        let row = Row::Register;
+        let service = ordin_register::RegisterService::new(
+            (*self.journal(row)?).clone(),
+            earlier(&self.modules.approval, row)?,
+            earlier(&self.modules.connector, row)?,
+        )
+        .map_err(|e| StartError::ModuleFailed {
+            module: row.module(),
+            code: ordin_types::CodedError::code(&e).to_owned(),
+        })?;
+        self.modules.register = Some(service);
         Ok(())
     }
 
@@ -1840,6 +1919,11 @@ impl ModuleRunner {
                 earlier(&self.modules.authoring, Row::Authoring)?.provider
                     as Arc<dyn ordin_mcp_front::ToolProvider>,
             ),
+            #[cfg(feature = "register")]
+            Provider::Register => (
+                Row::Register,
+                earlier(&self.modules.register, Row::Register)?.tool_provider(),
+            ),
             #[allow(unreachable_patterns)]
             _ => {
                 return Err(StartError::ModuleFailed {
@@ -1969,6 +2053,8 @@ impl ModuleRunner {
                 team_knowledge: self.modules.team_knowledge.clone(),
                 #[cfg(feature = "minutes")]
                 minutes: self.modules.minutes.clone(),
+                #[cfg(feature = "register")]
+                register: self.modules.register.clone(),
                 #[cfg(feature = "authoring")]
                 authoring: self.modules.authoring.clone(),
             },
@@ -2067,6 +2153,8 @@ impl StepRunner for ModuleRunner {
                 Row::ObsRecorder => self.obs_row(),
                 #[cfg(feature = "minutes")]
                 Row::Minutes => self.minutes_row(),
+                #[cfg(feature = "register")]
+                Row::Register => self.register_row(),
                 #[cfg(feature = "authoring")]
                 Row::Authoring => self.authoring_row(),
                 Row::HomeSearch => self.home_row().await,

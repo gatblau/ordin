@@ -168,6 +168,9 @@ pub struct ApiModules {
     /// Row 3.41a, behind `minutes` (DSK-MIN-1).
     #[cfg(feature = "minutes")]
     pub minutes: Option<Arc<ordin_minutes::MinutesService>>,
+    /// Behind `register` (DSK-RG-1).
+    #[cfg(feature = "register")]
+    pub register: Option<ordin_register::RegisterService>,
     /// Row 3.44, behind `authoring` (plan 44 FU-007).
     #[cfg(feature = "authoring")]
     pub authoring: Option<crate::hosts_authoring::AuthoringModules>,
@@ -195,6 +198,11 @@ impl DesktopServiceApi {
             reference: None,
             held_by_run: None,
             can_start: None,
+            oldest: None,
+            moved_to: None,
+            sha256: None,
+            conflicts: None,
+            items: None,
         }
     }
 
@@ -202,7 +210,7 @@ impl DesktopServiceApi {
     // spec: ordin-desktop/cross-cutting/ErrorHandling#EH-HOLD-1
     fn module_error<E: CodedError>(&self, error: E) -> ServiceError {
         ServiceError {
-            held_by_run: error.held_by_run(),
+            held_by_run: error.held_by_run().map(Box::new),
             ..self.refuse(error.code(), error.repair())
         }
     }
@@ -1169,6 +1177,13 @@ mod ssh_keys;
 
 #[path = "service_api/minutes.rs"]
 mod minutes;
+// spec: ordin-desktop/components/ServiceApi#SVC-RG-1
+#[cfg(feature = "register")]
+mod register;
+// spec: ordin-desktop/components/ServiceApi#SVC-TS-1
+#[cfg(feature = "team-workspace")]
+#[path = "service_api/team_carrier.rs"]
+mod team_carrier;
 
 #[path = "service_api/leanix.rs"]
 mod leanix;
@@ -2194,6 +2209,92 @@ macro_rules! answer {
     ($api:expr, $ctx:expr, $input:expr, ordin_held_conversation) => {{
         let _ = $ctx;
         $api.ab_held_conversation($input)
+    }};
+    // The desktop's three `team.*` commands (SVC-TS-1), in `service_api/team_carrier.rs`.
+    ($api:expr, $ctx:expr, $input:expr, team_carrier) => {{
+        let _ = $ctx;
+        $api.tc_carrier($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, team_move) => {{
+        let _ = $ctx;
+        $api.tc_move($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, team_open_from_server) => {{
+        let _ = $ctx;
+        $api.tc_open_from_server($input).await
+    }};
+    // The `register.*` commands (SVC-RG-1; DSK-RG-1), in `service_api/register.rs`.
+    ($api:expr, $ctx:expr, $input:expr, register_status) => {{
+        let _ = $ctx;
+        $api.rg_status($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_search) => {{
+        let _ = $ctx;
+        $api.rg_search($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_get) => {{
+        let _ = $ctx;
+        $api.rg_get($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_neighbours) => {{
+        let _ = $ctx;
+        $api.rg_neighbours($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_history) => {{
+        let _ = $ctx;
+        $api.rg_history($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_report) => {{
+        let _ = $ctx;
+        $api.rg_report($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_declarations) => {{
+        let _ = $ctx;
+        $api.rg_declarations($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_upsert_element) => {{
+        let _ = $ctx;
+        $api.rg_upsert_element($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_upsert_relation) => {{
+        let _ = $ctx;
+        $api.rg_upsert_relation($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_delete) => {{
+        let _ = $ctx;
+        $api.rg_delete($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_declare_field) => {{
+        let _ = $ctx;
+        $api.rg_declare_field($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_resolve) => {{
+        let _ = $ctx;
+        $api.rg_resolve($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_connect_team) => {{
+        let _ = $ctx;
+        $api.rg_connect_team($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_publish) => {{
+        let _ = $ctx;
+        $api.rg_publish($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_pull) => {{
+        let _ = $ctx;
+        $api.rg_pull($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_set_access) => {{
+        let _ = $ctx;
+        $api.rg_set_access($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_access) => {{
+        let _ = $ctx;
+        $api.rg_access($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_confirm_deletion) => {{
+        let _ = $ctx;
+        $api.rg_confirm_deletion($input).await
     }};
     ($api:expr, $ctx:expr, $input:expr, $other:ident) => {{
         delegate!($api, $ctx, $input, $other)

@@ -8,6 +8,11 @@ publish.workspace = true
 [dependencies]
 ordin-types = { workspace = true }
 ed25519-dalek = { workspace = true }
+# `ProfileStore` is declared with `#[async_trait]` (OP-PG-1).
+async-trait = { workspace = true }
+# TIMESTAMPTZ and UUID columns of the PostgreSQL store (OP-PG-3).
+chrono = { workspace = true }
+uuid = { workspace = true }
 # `rustls` in the workspace entry brings the platform verifier: the system trust store (A-39).
 reqwest = { workspace = true }
 serde = { workspace = true }
@@ -22,5 +27,6 @@ tracing = { workspace = true }
 url = { workspace = true }
 
 [dev-dependencies]
+testcontainers = { workspace = true }
 tracing-subscriber = { workspace = true }
 wiremock = { workspace = true }

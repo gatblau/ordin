@@ -1,8 +1,8 @@
 # SPEC: Register Service
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved by the user 2026-12-22 (added 2026-12-22, ADR-151, decision 128)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved by the user 2026-12-22 (added 2026-12-22, ADR-151, decision 128); the amendment of 2026-12-23 (application portfolio view and matrix report, SA-RG-18 to SA-RG-22) was approved by the user 2026-12-24
 > **Mode:** greenfield
-> **derivedFromHld:** 0.99.23
+> **derivedFromHld:** 0.99.23; the amendment of 2026-12-23: 0.99.25 (decision 129)
 > **Crate:** `ordin-register` · **Build phase:** 5 · **Programs:** D · **Build switch:** `register`
 > **Dependencies:** MCP Front, Approval Service, Journal, Server Connector
 
@@ -55,6 +55,11 @@ pub enum RadarRing { None, Adopt, Trial, Assess, Hold }                     // d
 #[serde(rename_all = "snake_case")]
 pub enum RadarQuadrant { None, Techniques, Tools, Platforms, LanguagesAndFrameworks } // default None
 pub enum MaturityLevel { L0, L1, L2, L3, L4, L5 }   // wire "L0".."L5"; L0 Absent, L1 Initial, L2 Repeatable, L3 Defined, L4 Managed, L5 Optimising
+// Application portfolio core fields (amendment 2026-12-23, SA-RG-18)
+#[serde(rename_all = "snake_case")]
+pub enum FitLevel { Poor, Insufficient, Adequate, Excellent }             // ordered lowest to highest; no default
+#[serde(rename_all = "snake_case")]
+pub enum PortfolioQuadrant { Invest, Migrate, Tolerate, Eliminate }      // derived by the `portfolio` report, never stored
 #[serde(rename_all = "snake_case")]
 pub enum ExtraFieldKind { String, Enum, Number, Date, Boolean }
 pub struct ExtraFieldDecl { pub core_type: CoreType, pub key: FieldKey, pub kind: ExtraFieldKind,
@@ -82,6 +87,10 @@ pub struct Element { pub id: RegisterItemId, pub core_type: CoreType, pub name: 
     pub maturity_target: Option<MaturityLevel>,      // business_capability only; absent = no target
     pub maturity_assessed_on: Option<chrono::NaiveDate>, // business_capability only
     pub maturity_note: Option<String> /* ≤ 2,000 */, // business_capability only
+    pub business_fit: Option<FitLevel>,              // application only; absent = not assessed
+    pub technical_fit: Option<FitLevel>,             // application only; absent = not assessed
+    pub fit_assessed_on: Option<chrono::NaiveDate>,  // application only
+    pub fit_note: Option<String> /* ≤ 2,000 */,      // application only
     pub start: Option<chrono::NaiveDate>, pub end: Option<chrono::NaiveDate>, // initiative and objective only; end not before start
     pub extra: std::collections::BTreeMap<FieldKey, ExtraValue>,
     pub external_links: Vec<ExternalLink>, pub provenance: Provenance }
@@ -261,7 +270,7 @@ pub struct ElementOut { pub element: Element, pub meta: Option<ItemMeta> /* None
     pub tier: Tier, pub revision: Option<SharedRevision> }
 pub struct ReportRequest { pub tier: Tier, pub key: ReportKey, pub params: serde_json::Map<String, serde_json::Value> }
 #[serde(rename_all = "snake_case")] pub enum ReportKey { Inventory, Completeness, Landscape, Changes, LifecycleHorizon,
-    Radar, Roadmap, MaturityGap, DependencyImpact, Duplication }
+    Radar, Roadmap, MaturityGap, DependencyImpact, Duplication, Portfolio, Matrix }
 pub struct ReportAnswer { pub tier: Tier, pub revision: Option<SharedRevision>, pub figures: Vec<Figure> }
 pub struct Figure { pub key: String, pub label: String, pub value: serde_json::Value, pub drill_down: SearchRequest }
 // `ReportAnswer` also carries `truncated: bool` (true when a report stopped at its row limit)
@@ -292,6 +301,8 @@ Report parameters (`ReportRequest.params`), fixed per report (SA-RG-7, SA-RG-9).
 | `maturity_gap` | none | per capability: `maturity_current`, `maturity_target`, gap, `maturity_assessed_on`, and the score at each past change; the average current score and average gap per level of the hierarchy; the unassessed capabilities listed apart | 2,000 rows |
 | `dependency_impact` | `id` (required, an element), `steps` 1–6 (default 6) | every element reached downstream (the elements it depends on) and upstream (the elements that depend on it) along the dependency kinds, each with its distance, direction and `criticality`, and the single points of failure | 6 steps, 2,000 rows, nearest first then by id |
 | `duplication` | none | each capability supported by two or more applications, ranked by that count (highest first, then name), with the applications named | 2,000 rows |
+| `portfolio` | `as_of` (date, default today) | per `PortfolioQuadrant`, the applications assessed on both fits as of `as_of`, each with `business_fit`, `technical_fit`, `criticality`, `fit_assessed_on` and the number of business capabilities it `supports`; the applications not assessed on one or both fits listed apart | 2,000 rows |
+| `matrix` | `rows` and `columns` (core types, both required, may be the same type), `kinds` (relation kinds, optional; default every kind the catalogue allows between the two types), `cell`: `relation` (default) or `field:<core field or extra.key of the columns type>` | the row elements and the column elements, each ordered by name then id; for each pair joined by a relation of the chosen kinds, a cell naming the kinds and the relation ids, and with `cell = field:<name>` the column element's value of that field | 200 rows, 200 columns, 2,000 cells |
 
 Agent permission is stored per `(workspace_id, agent_instance_id)`: `RegisterAccess { None, Read, ReadAndEdit, ReadEditAndAskToPublish }`, set by `register.set_access`. Ordin (`ToolCaller::Ordin`) always has `ReadEditAndAskToPublish`.
 
@@ -338,7 +349,7 @@ Output (structured):
    | clean | connector import update | clean (content replaced, provenance `connector:<name>`) |
    | edited | connector import update | conflicting |
 
-5. **Upsert element.** Validate the core type, core fields and each extra field against `register_field_decls` (undeclared key → `RGS_UNKNOWN_FIELD`; wrong kind → `RGS_FIELD_KIND`; an enum value outside the declared values → `RGS_FIELD_KIND`). A `parent` on a type other than `business_capability` or `organisation`, or to another type, → `RGS_PARENT_NOT_ALLOWED`; a parent chain that would loop → `RGS_PARENT_LOOP`. Planning-view core fields: `criticality`, `radar_ring`, `radar_quadrant`, `maturity_current` and `maturity_target` take only the values their types list in Shared Context, and `radar_note` and `maturity_note` at most 2,000 characters; any other value → `RGS_CORE_FIELD_VALUE` at the field. A field the element's type does not have (`radar_ring`, `radar_quadrant`, `radar_note` outside `it_component`; the four `maturity_*` fields outside `business_capability`; `start` and `end` outside `initiative` and `objective`) → `RGS_CORE_FIELD_NOT_FOR_TYPE`; an `end` earlier than the `start` of the same element (the same day is allowed) → `RGS_DATE_RANGE`. An absent maturity score means *not assessed* and `L0` means *assessed as absent*; no step turns one into the other, and no coupling is enforced between `maturity_current` and `maturity_assessed_on`. A `maturity_target` below `maturity_current` is accepted. When `base` is given and differs from the item's current version → `RGS_VERSION_STALE`. In one SQLite transaction: write the item, append a row to `register_versions` with `recorded_at = now`, set provenance, apply the transition. Raise the Journal event `register_changed { id, state }`. If an agent publish card is pending, withdraw it (step 10).
+5. **Upsert element.** Validate the core type, core fields and each extra field against `register_field_decls` (undeclared key → `RGS_UNKNOWN_FIELD`; wrong kind → `RGS_FIELD_KIND`; an enum value outside the declared values → `RGS_FIELD_KIND`). A `parent` on a type other than `business_capability` or `organisation`, or to another type, → `RGS_PARENT_NOT_ALLOWED`; a parent chain that would loop → `RGS_PARENT_LOOP`. Planning-view core fields: `criticality`, `radar_ring`, `radar_quadrant`, `maturity_current`, `maturity_target`, `business_fit` and `technical_fit` take only the values their types list in Shared Context, and `radar_note`, `maturity_note` and `fit_note` at most 2,000 characters; any other value → `RGS_CORE_FIELD_VALUE` at the field. A field the element's type does not have (`radar_ring`, `radar_quadrant`, `radar_note` outside `it_component`; the four `maturity_*` fields outside `business_capability`; `business_fit`, `technical_fit`, `fit_assessed_on` and `fit_note` outside `application`; `start` and `end` outside `initiative` and `objective`) → `RGS_CORE_FIELD_NOT_FOR_TYPE`; an `end` earlier than the `start` of the same element (the same day is allowed) → `RGS_DATE_RANGE`. An absent maturity score means *not assessed* and `L0` means *assessed as absent*; no step turns one into the other, and no coupling is enforced between `maturity_current` and `maturity_assessed_on`. A `maturity_target` below `maturity_current` is accepted. An absent fit means *not assessed*; the two fits are set independently, and no coupling is enforced between them or with `fit_assessed_on` (SA-RG-19). When `base` is given and differs from the item's current version → `RGS_VERSION_STALE`. In one SQLite transaction: write the item, append a row to `register_versions` with `recorded_at = now`, set provenance, apply the transition. Raise the Journal event `register_changed { id, state }`. If an agent publish card is pending, withdraw it (step 10).
 6. **Upsert relation.** Both ends must exist in the local tier and not be `deleted`; the kind must be in `RELATION_CATALOGUE` for `(from.core_type, to.core_type)` → else `RGS_RELATION_NOT_ALLOWED`. `valid_to` before `valid_from` → `RGS_VALIDITY`. The cardinality rules of the catalogue table → `RGS_RELATION_CARDINALITY`. Then as step 5.
 7. **Delete.** A `new` item is marked removed at once. A `clean` or `edited` item becomes `deleted`; relations touching it become `deleted` in the same transaction.
 8. **Search and neighbours.** Local tier: build SQL from fixed fragments joined with `AND`; text search uses `register_fts MATCH ?` with the text quoted as an FTS5 string. Neighbours: recursive CTE from the item, following `register_relations` in the requested direction and kinds, depth ≤ 3, `LIMIT 501`; when 501 rows return, drop one and set `truncated = true`. A deeper walk along the dependency kinds is the `dependency_impact` report (step 15), never a larger `depth`. Shared tier: send `register_shared.read` through the Server Connector with a 10 s deadline; answers carry the shared revision. Every answer carries `tier` and, for shared, `revision`.
@@ -359,6 +370,8 @@ Output (structured):
     - `maturity_gap`: for each non-archived `business_capability` with `maturity_current` set: its current score, target, `maturity_assessed_on` and gap, where the gap is the target minus the current score when both are set and the target is higher, and 0 when both are set and the target is not higher; no gap when either is absent. The trend is one point for each version whose `maturity_current` is set and differs from the previous version's (the first set value counts), at that version's recorded date. Averages per level: level 0 is a capability with no parent, level 1 its children, and so on; each level's average current score covers its assessed capabilities and its average gap those with a gap, each to one decimal place, and `null` for a level with none. Capabilities with no `maturity_current` are listed apart as not assessed.
     - `dependency_impact`: a breadth-first walk from the element `id`. Downstream follows each relation of a dependency kind from the dependent to the dependency: from `from` to `to` for `depends_on` and `uses`, and from `to` to `from` for `consumed_by`; upstream follows it from the dependency to the dependent. A relation of any other kind is never followed. Each reached element is listed once at its shortest distance, `steps` at most, nearest first then by id; at 2,000 rows the walk stops and `truncated` is `true`. An element is a **single point of failure** when some element C, the starting element or any element reached, with `criticality` `mission_critical` or `high`, reaches it downstream by exactly one path of at most 6 steps that stays inside the listed elements; the row names C. The answer's figures count the downstream rows, the upstream rows and the single points of failure.
     - `duplication`: each capability with two or more distinct supporting applications, ranked by that count then by name, each with its applications named. A capability with one supporting application is not listed.
+    - `portfolio`: the applications as of `as_of` with both `business_fit` and `technical_fit` set, each placed in one quadrant (SA-RG-20). A fit is **high** when it is `adequate` or `excellent` and **low** when it is `poor` or `insufficient`; the quadrant is `invest` when both fits are high, `migrate` when the business fit is high and the technical fit low, `tolerate` when the business fit is low and the technical fit high, and `eliminate` when both are low. Each row carries the two fits, `criticality`, `fit_assessed_on` and the number of distinct business capabilities the application `supports` as of `as_of`; rows are ordered by quadrant (`invest`, `migrate`, `tolerate`, `eliminate`) then by name. An application with one or both fits absent is listed apart as not assessed, with the fit it has, if any. The answer's figures are the count in each quadrant and the not-assessed count; each quadrant figure's `SearchRequest` lists that quadrant's applications through `business_fit` and `technical_fit` filters with `one_of`; the filter grammar has no test for an absent value, so the not-assessed figure's `SearchRequest` lists every application, and its rows are the report's not-assessed list. Five figures in all.
+    - `matrix`: `rows` and `columns` must be core types, else `RGS_REPORT_PARAM` at the parameter; every kind in `kinds` must be allowed by `RELATION_CATALOGUE` for `(rows, columns)` or `(columns, rows)`, else `RGS_REPORT_PARAM` at `kinds`; `field:<name>` follows the rules of `landscape`'s `colour_by`, checked against the `columns` type, else `RGS_REPORT_PARAM` at `cell` (SA-RG-21). The row elements are every element of type `rows`, and the column elements every element of type `columns`, each ordered by name then id; at most 200 of each are taken and, when more exist, `truncated` is `true`. A cell joins row element R and column element C when a relation of one of `kinds` runs from R to C or from C to R; when `rows` equals `columns`, only a relation from R to C counts, so `depends_on` reads "the row depends on the column". A cell carries the kinds present, in catalogue order, and the relation ids; with `cell = field:<name>` it also carries C's value of the field, `null` when C has none. A pair with no such relation has no cell. At 2,000 cells the report stops, rows already filled are kept whole and `truncated` is `true`. The answer's figures are the number of rows, of columns and of cells; the rows figure's and the cells figure's `SearchRequest` list the elements of type `rows`, and the columns figure's those of type `columns`; a single cell has no figure, and selecting it opens its relations (ScreensModule.md SM-RG-9) (SA-RG-22). *Added 2026-12-25:* the answer also carries the choices a reader has beside the chosen ones: the cells figure's value has `kinds`, every kind the catalogue allows between the two types, in catalogue order and whatever `kinds` was asked for; the columns figure's value has `extra_fields`, the `key` and `label` of each extra field declared for the `columns` type. The **Relations** and **Cell shows** fields of SM-RG-9 are filled from them.
 16. **Retention.** Daily at the Journal's prune cycle: delete `register_versions` rows older than 400 days whose item has been published since (state `clean` at a later version) and which are not the newest version of their item; delete `removed` items older than 400 days.
 
 ## Data Model
@@ -437,7 +450,19 @@ CREATE VIRTUAL TABLE register_fts USING fts5(name, description, tags, content=''
 -- triggers keep register_fts in step with element rows of register_items on insert, update and delete
 ```
 
-Rollback: migration 1 only creates tables; it is forward-only (DatabaseMigrations.md). A release is undone by restoring the Journal's pre-migration copy (ADR-114).
+```sql
+-- module register, migration 2 (SQLite; amendment 2026-12-23, application portfolio)
+-- element rows of type application only, copied from body as in migration 1; NULL = not assessed or not an application
+ALTER TABLE register_items ADD COLUMN business_fit TEXT
+  CHECK (business_fit IS NULL OR business_fit IN ('poor','insufficient','adequate','excellent'));
+ALTER TABLE register_items ADD COLUMN technical_fit TEXT
+  CHECK (technical_fit IS NULL OR technical_fit IN ('poor','insufficient','adequate','excellent'));
+CREATE INDEX register_items_portfolio ON register_items(business_fit, technical_fit) WHERE core_type = 'application';
+```
+
+Migration 2 is a new step and leaves migration 1 unchanged (DatabaseMigrations.md, numbering rule). No row holds a fit before it runs, so it copies nothing. SQLite cannot add a table-level check to an existing table, so "fits only on element rows of type application" is enforced by step 5, which writes these columns only for an application element and `NULL` otherwise (SA-RG-18). The matrix report needs no column: it reads `rel_from`, `rel_to` and `rel_kind` through the existing indexes.
+
+Rollback: migrations 1 and 2 only create tables, columns and indexes; they are forward-only (DatabaseMigrations.md). A release is undone by restoring the Journal's pre-migration copy (ADR-114).
 
 ## Error Table
 
@@ -448,10 +473,10 @@ Rollback: migration 1 only creates tables; it is forward-only (DatabaseMigration
 | Element of an undeclared core type | 400 | `RGS_UNKNOWN_TYPE` | same shape |
 | Extra field not declared for the type | 400 | `RGS_UNKNOWN_FIELD` | same shape |
 | Extra value of the wrong kind or outside the enum | 400 | `RGS_FIELD_KIND` | same shape |
-| Core field value outside its values (`criticality`, radar ring or quadrant, maturity score other than L0 to L5), or a note over 2,000 characters | 400 | `RGS_CORE_FIELD_VALUE` | same shape, the field named |
+| Core field value outside its values (`criticality`, radar ring or quadrant, maturity score other than L0 to L5, business or technical fit other than poor, insufficient, adequate or excellent), or a note over 2,000 characters | 400 | `RGS_CORE_FIELD_VALUE` | same shape, the field named |
 | Core field set on a type that does not have it | 400 | `RGS_CORE_FIELD_NOT_FOR_TYPE` | same shape, the field named |
 | Initiative or objective `end` before `start` | 400 | `RGS_DATE_RANGE` | same shape |
-| Report parameter out of range, unknown, or a required one missing | 400 | `RGS_REPORT_PARAM` | same shape, the parameter named |
+| Report parameter out of range, unknown, or a required one missing (including a `matrix` relation kind the catalogue does not allow between the two types, or a `cell` field the columns type does not have) | 400 | `RGS_REPORT_PARAM` | same shape, the parameter named |
 | Relation kind not allowed between the two core types | 400 | `RGS_RELATION_NOT_ALLOWED` | same shape |
 | `valid_to` before `valid_from` | 400 | `RGS_VALIDITY` | same shape |
 | Allowed relation that breaks a cardinality rule (second provider of an interface, duplicate, self `replaces` or `depends_on`) | 400 | `RGS_RELATION_CARDINALITY` | same shape |
@@ -721,14 +746,132 @@ Feature: Register Service
     Given capability K1 supported by one application and capability K2 supported by three
     When the duplication report is asked
     Then only K2 is listed, with its three applications named
+
+  Scenario Outline: Portfolio places an application in its quadrant
+    Given application A with business_fit <business> and technical_fit <technical>
+    When the portfolio report is asked
+    Then A is in quadrant <quadrant>
+
+    Examples:
+      | business     | technical    | quadrant  |
+      | excellent    | adequate     | invest    |
+      | adequate     | insufficient | migrate   |
+      | poor         | excellent    | tolerate  |
+      | insufficient | poor         | eliminate |
+
+  Scenario: Portfolio lists an application with one fit as not assessed
+    Given application A with business_fit "adequate" and no technical_fit
+    When the portfolio report is asked
+    Then A is listed apart as not assessed, with its business fit
+    And the not-assessed figure counts 1
+
+  Scenario: Portfolio as of an earlier date reads history
+    Given application A had technical_fit "poor" on 2026-01-10 and was changed to "excellent" on 2026-06-01, with business_fit "adequate" throughout
+    When the portfolio report is asked with as_of 2026-03-01
+    Then A is in quadrant migrate
+
+  Scenario: Error path — a fit on a type that has none is refused
+    When an it_component is upserted with business_fit "adequate"
+    Then the upsert fails with RGS_CORE_FIELD_NOT_FOR_TYPE at business_fit
+
+  Scenario: Error path — a fit outside its values is refused
+    When an application is upserted with technical_fit "good"
+    Then the upsert fails with RGS_CORE_FIELD_VALUE at technical_fit
+
+  Scenario: Matrix cells name the joining relations
+    Given applications A1 and A2 and capabilities K1 and K2, with A1 supports K1 and A2 supports K1 and K2
+    When the matrix report is asked with rows application and columns business_capability
+    Then there are 2 rows, 2 columns and 3 cells
+    And the cell A1 × K2 is absent
+    And each cell names the kind supports and its relation id
+
+  Scenario: Matrix cell shows a field of the column element
+    Given application A uses IT component T whose radar_ring is "hold"
+    When the matrix report is asked with rows application, columns it_component and cell field:radar_ring
+    Then the cell A × T carries the value "hold"
+
+  Scenario: Matrix of one type reads in one direction
+    Given application A depends_on application B
+    When the matrix report is asked with rows application, columns application and kinds depends_on
+    Then the cell A × B is present and the cell B × A is absent
+
+  Scenario: Matrix stops at its limits
+    Given 250 applications and 10 capabilities
+    When the matrix report is asked with rows application and columns business_capability
+    Then 200 rows are returned and truncated is true
+
+  Scenario Outline: Error path — a matrix parameter is refused
+    When the matrix report is asked with <params>
+    Then it fails with RGS_REPORT_PARAM at <at>
+
+    Examples:
+      | params                                                         | at      |
+      | columns business_capability, no rows                           | rows    |
+      | rows application, columns business_capability, kinds uses      | kinds   |
+      | rows application, columns business_capability, cell field:fit  | cell    |
 ```
 
 ## Performance / Security / Observability
 
-- **Performance:** local `search` and depth-1 `neighbours` over 5,000 elements and 20,000 relations under 200 ms p95 on the control laptop (A-77); depth-3 `neighbours` under 500 ms p95; each of the ten reports over the same register under 1 s p95 *(chosen here)*; `import_change_set` of 5,000 rows under 10 s.
+- **Performance:** local `search` and depth-1 `neighbours` over 5,000 elements and 20,000 relations under 200 ms p95 on the control laptop (A-77); depth-3 `neighbours` under 500 ms p95; each of the twelve reports over the same register under 1 s p95 *(chosen here)*; `import_change_set` of 5,000 rows under 10 s.
 - **Security:** reached only through the Service API and the MCP Front; every agent action checked against `register_access`; filter fields checked against the model, values bound as parameters; element text is untrusted content (R-27, R-58) and is returned to models inside the MCP Front's data framing; the publish card cannot be turned off by a package, workflow or rule.
-- **Observability:** log fields `register.action`, `register.tier`, `register.items`, `register.revision`, `correlation_id`; metrics `register_tool_calls_total{action,outcome}`, `register_publish_total{outcome}`, `register_query_seconds{action,tier}`; spans `register.search`, `register.neighbours`, `register.publish`, `register.pull`, `register.import`.
+- **Observability:** log fields `register.action`, `register.tier`, `register.items`, `register.revision`, `correlation_id`; spans `register.search`, `register.neighbours`, `register.publish`, `register.pull`, `register.import`. It exports no metric: metrics belong to the agent profile (Metrics.md).
 
 ## Gaps
 
 None. *Settled, not open:* G-RGS-1, the full relation catalogue, was written into *Shared Context* on 22 Dec 2026 (user decision to write it now; rows 13 to 26 are assumptions SA-RG-13 to SA-RG-17). G-RGS-2, the direction of `consumed_by`, was closed by the user on 22 Dec 2026.
+
+## Amendment 2026-12-24 — What the text left open (RGS-WR-1 to RGS-WR-11) (ADR-151)
+
+> **Status: Approved by the user 2026-12-25.** derivedFromHld: 0.99.26. These assertions state what was built where the text above was silent; none changes what it says.
+
+- **RGS-WR-1 — shapes named without fields.**
+  - `ElementInput`, `RelationInput`: the fields of `Element` or `Relation`, with `id` optional (absent = create) and without `provenance`, which the service sets.
+  - `RelationOut { relation, meta: ItemMeta | null, tier, revision, conflict? }`, as `ElementOut`.
+  - `ElementDetail { element: ElementOut, relations: Vec<RelationOut>, conflict? }`: every live relation that touches the element, in both directions.
+  - `ConflictOut { theirs, theirs_revision, fields }`, present only on an item in conflict: the pulled or imported item (`null` when it was deleted there), its revision, and the fields that differ, for each of which `resolve` needs a choice.
+  - `HistoryAnswer { tier, id, versions: Vec<{ version, body, recorded_at, recorded_to }> }`.
+  - `ImportBatch { rows: Vec<ImportRow> }`; `ImportRow { scope, external_id, external_revision?, item }`; `item` is `element { fields }` or `relation { kind, from_external_id, to_external_id }`, whose ends are links of the same connector and scope.
+  - `ExportItem { id, body, links, last_exchanged }`: `last_exchanged` is the body of the version current at the link's last exchange.
+- **RGS-WR-2 — a newer shared revision.** `RegisterStatus` gains `newer_revision`, the revision another desktop published after the last pull, for the words of OrdinDesktop.md DSK-RG-1. The open register screen reads the status every few seconds and asks for the pull itself.
+- **RGS-WR-3 — rows added to the transition table of *Internal Logic* 4.**
+
+  | From | Event | To |
+  |---|---|---|
+  | (none) | pull: item arrives for the first time | clean |
+  | new | connector import update | new, with the import applied |
+  | new, conflicting | pull: a newer revision | conflicting, against the newest revision |
+  | new, edited | pull: the same content as here (a publish whose answer was lost) | clean |
+  | clean, deleted | pull: the item was deleted | removed |
+  | edited | pull: the item was deleted | conflicting; the other side is the deletion |
+
+- **RGS-WR-4 — extra fields.** A declaration names a core type, so none covers a relation: a relation's extra fields are checked for a well-formed key and value only. The id of a declaration is derived from its core type and key, so two desktops that declare the same field name the same item, and the second publish is refused as stale.
+- **RGS-WR-5 — a cursor this service did not issue** is refused with `RGS_FILTER_OPERATOR` at `cursor`.
+- **RGS-WR-6 — a search by draft state** also finds an element when a relation that starts from it is in one of the asked states.
+- **RGS-WR-7 — resolving a relation.** `resolve` takes a relation as it takes an element and answers the element the relation starts from. A field declaration is resolved by declaring the field again.
+- **RGS-WR-8 — publishing.**
+  - The changes sent also include, when they are local changes, the parent and the extra field declarations of a chosen element, and the relations of a deleted one.
+  - With nothing to send, the answer is `RGS_STATE_TRANSITION`.
+  - The author is the computer's name.
+  - An agent's request takes its workspace from the tool call.
+  - The message, the chosen items and the agent's name of a waiting request are kept in memory. A request still waiting when the program starts again is withdrawn with its card.
+  - A request whose send fails is marked refused, and its changes stay in the draft.
+- **RGS-WR-9 — an agent's name** on the card and the change set is "Ordin" for Ordin, and "an agent" for any other.
+- **RGS-WR-10 — connecting to another team.** An item with the other team's base revision keeps its content and becomes `new`. An item deleted for the other team is removed.
+- **RGS-WR-11 — the `changes` report** has three figures, `added`, `edited` and `deleted`, each with `count` and `rows`. A row is an element or a relation; field declarations are left out.
+
+```gherkin
+Feature: Register Service, what the text left open (RGS-WR)
+
+  Scenario: Edge case — a publish whose answer was lost
+    Given a publish of element E that the server applied and whose answer never arrived
+    When the desktop pulls
+    Then E is clean at the shared revision and nothing is in conflict
+
+  Scenario: Edge case — deleted there, edited here
+    Given a clean element E edited here
+    When a pull brings the deletion of E
+    Then E is conflicting and the other side is null
+```
+
+**Gaps:** None.

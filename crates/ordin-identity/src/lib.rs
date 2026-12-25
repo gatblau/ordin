@@ -33,6 +33,7 @@ pub use config::{
 pub use error::{CredError, ALL_CODES};
 pub use secret::{SecretBackendKind, SecretName, SecretStore, SecretString};
 pub use service::IdentityService;
+pub use store::CredentialPool;
 pub use types::{
     AccessToken, ClientCertificateView, ConfluenceTokenAccess, CredentialView, DesktopKeyStore,
     JiraAccess, JiraCredentialMethod, LeanixAccess, MailPasswordKind, PersonProfile,
@@ -44,7 +45,7 @@ pub use types::{
 pub const MODULE_NAME: &str = "identity";
 
 /// (version, description, SQL) — registered by the program with the Journal's MigrationRegistry as
-/// `ModuleMigrations { module: MODULE_NAME, sqlite: SQLITE_MIGRATIONS, postgres: &[] }`.
+/// `ModuleMigrations { module: MODULE_NAME, sqlite: SQLITE_MIGRATIONS, postgres: POSTGRES_MIGRATIONS }`.
 pub const SQLITE_MIGRATIONS: &[(i64, &str, &str)] = &[
     (
         1,
@@ -56,3 +57,12 @@ pub const SQLITE_MIGRATIONS: &[(i64, &str, &str)] = &[
     // step 3: ID-LX-5, added 2026-12-21 (the same widening rebuild for `leanix`).
     (3, "leanix credential kind", store::MIGRATION_3_SQL),
 ];
+
+/// The PostgreSQL steps (ID-PG-2), numbered on their own: step 1 is the shape SQLite reaches after
+/// its step 2. A team server registers them; nothing is migrated from SQLite.
+// spec: ordin-desktop/components/IdentityAndCredentials#ID-PG-2
+pub const POSTGRES_MIGRATIONS: &[(i64, &str, &str)] = &[(
+    1,
+    "credentials and credential meta",
+    store::POSTGRES_MIGRATION_1_SQL,
+)];

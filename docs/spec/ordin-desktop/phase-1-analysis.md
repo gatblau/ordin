@@ -961,8 +961,11 @@ A macOS build against the live LeanIX page and a Windows build against a stand-i
 | SA-LX-12 | Added, partly verified | Ordin's own copy of the page's renewal request, with the latest renewal pass substituted, returned 200 with a new pass and a new renewal pass; a read (`allFactSheets(first: 1) { totalCount }`) with the new pass returned 200 with data; a second renewal with the renewal pass Ordin had received also succeeded. *Held 2026-12-21 (§7.22 step 2a):* `client_id=local`, `grant_type=refresh_token`, `workspace` = the workspace name; `Content-Type` is the only required header; Ordin's request with these values and that one header returned 200, and a read with the new pass returned 200 with data. G-LX-1 closed. |
 
 ## Amendment 2026-12-22 — Register and team server (SA-RG-1 to SA-RG-17, SA-TS-1 to SA-TS-8) (ADR-151; Approved)
-> Approved by the user 2026-12-22. The Team Knowledge Server parts stay Draft until G-TKN-1 is closed. derivedFromHld: 0.99.23. ADR-151 (decision 128).
+
+> Approved by the user 2026-12-22. The Team Knowledge Server parts were approved 2026-12-24, when G-TKN-1 closed. derivedFromHld: 0.99.23. ADR-151 (decision 128).
+
 ### Assumptions
+
 | ID | Area | Assumption | Rationale | Impact if wrong |
 |---|---|---|---|---|
 | SA-RG-1 | Register model | The relation catalogue is a constant in `ordin-types`, shared by desktop and server; a new kind ships with a build. | One catalogue on both tiers; no runtime schema editing. | A team needing a new kind waits for a release. |
@@ -990,8 +993,31 @@ A macOS build against the live LeanIX page and a Windows build against a stand-i
 | SA-TS-6 | Feed | `team_revision` events carry no content; desktops pull. | Keeps events small and members' content out of the stream. | One extra round trip per change. |
 | SA-TS-7 | Backup | The operator schedules `setup backup` daily; ordin schedules nothing on a clock (ADR-011). | Nothing starts from a clock in ordin. | Without the schedule the recovery point is not met; Settings shows the last backup time. |
 | SA-TS-8 | Files | Large shared files use a content-addressed store on the server's disk with the Git carrier's size limit. | Same limits as Git. | — |
+
 ### Open Questions
+
 None blocking. The direction of `consumed_by` in the dependency walk (formerly G-RGS-2) was settled by the user on 22 Dec 2026: the consuming application depends on the interface. RFC open question 3 (front door trust) is C-117 and keeps TeamKnowledgeServer.md at Draft with G-TKN-1.
+
 ### Glossary (additions)
+
 The 17 terms added to HLD `00-overview.md` in revision 0.99.22: Architecture register, Register element, Register relation, Extra field, Local register, Shared register, Draft state, Register change set, Register tool, Register widget, Connector boundary, Team server, Team profile, Team role, Team carrier, Team revision, On-demand refresh.
+
 The 7 terms added in revision 0.99.23 (DR-8): Planning view, Technology radar, Maturity level, Criticality, Dependency kinds, Single point of failure, Duplication heat map.
+
+## Amendment 2026-12-23 — Application portfolio view and matrix report (SA-RG-18 to SA-RG-22) (Approved)
+
+> Approved by the user 2026-12-24. User request of 2026-12-23: add the application portfolio view to the register, and a matrix report with it. The HLD entries for this amendment (a user decision in `00-overview.md`, a note on ADR-151 in `09-decisions.md`, a changelog line and the glossary terms *Application portfolio*, *Business fit*, *Technical fit* and *Portfolio quadrant*) were written in revision 0.99.25 (decision 129; ADR-151 note of 2026-12-23, portfolio and matrix). derivedFromHld: 0.99.25.
+
+### Assumptions
+
+| ID | Area | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|---|
+| SA-RG-18 | Portfolio fields | An application gains four core fields: `business_fit` and `technical_fit` (each poor, insufficient, adequate or excellent, or absent when not assessed), `fit_assessed_on` (date) and `fit_note` (at most 2,000 characters). They are core fields, not extra fields, so every register shows the view with no set-up, as DR-8 does for the other planning views. A new register migration adds two columns for them. | DR-8's rule that a standard view's fields are core fields. | A register that scores fit differently keeps its own extra field, which the portfolio widget does not read. |
+| SA-RG-19 | Fit scale | **Settled by the user, 23 Dec 2026 (not an assumption): four levels.** The fit scale is fixed at four ordered levels with no middle value, so every assessed application falls on one side of each axis. An absent fit means *not assessed* and is never read as poor. The two fits are set independently, and neither is coupled with `fit_assessed_on`. | An even scale forces a choice; the maturity scale keeps absent apart from L0 the same way. | A team wanting five levels would need a new scale and widget. |
+| SA-RG-20 | Quadrants | A fit is high when adequate or excellent. Both fits high → **invest**; business high and technical low → **migrate**; business low and technical high → **tolerate**; both low → **eliminate**. The quadrant is computed by the report and never stored. | The usual tolerate, invest, migrate, eliminate reading of a two-fit portfolio. | Quadrants are read from stored fits, so a changed rule changes the view with no data change. |
+| SA-RG-21 | Matrix parameters | The matrix report takes two core types, optional relation kinds limited to those the catalogue allows between the two types, and an optional cell field of the columns type, checked by the rule of the landscape report's `colour_by`. When both axes are the same type, only relations from the row to the column count. | One rule for field names across reports; a same-type matrix such as "depends on" must read in one direction. | A field of the row type, or of the relation, would need a further `cell` choice. |
+| SA-RG-22 | Matrix limits | At most 200 rows, 200 columns and 2,000 cells; beyond that `truncated` is set. A single cell has no figure of its own, because the search grammar cannot list two named elements; selecting a cell opens the row element's card at its relations instead. | A 200 by 200 grid is the most a screen can read; 2,000 rows is every other report's limit. | Larger matrices need a filter on the axes. |
+
+### Open Questions
+
+None blocking.

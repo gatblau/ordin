@@ -11,6 +11,7 @@ use ordin_journal::{JournalError, JournalEvent};
 use ordin_service_api::{
     encode_for_transport, EventEnvelope, ServiceApiVersion, ServiceEvent, TransportEvent,
 };
+use ordin_types::prelude::EventKind;
 use ordin_types::time::Timestamp;
 use ordin_types::BackendId;
 use serde::Serialize;
@@ -186,6 +187,13 @@ impl Hub {
     /// Step 5: one event of a paired server.
     pub(crate) fn server_event(&self, backend: BackendId, envelope: Arc<EventEnvelope>) {
         let kind = envelope.event.kind();
+        // Not a journal event: it takes no part in the replay or the windows' order rule, and goes to
+        // the program's own modules only.
+        // spec: ordin-desktop/components/ServerConnector#SC-TS-3
+        if kind == EventKind::TeamRevision {
+            let _ = self.all.send(envelope);
+            return;
+        }
         let Some(encoded) = Self::encode(&envelope, kind.as_str()) else {
             return;
         };

@@ -2326,11 +2326,20 @@
       ]
     },
     "BackendProfile": {
-      "enum": [
-        "desktop",
-        "personal_server"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "desktop",
+            "personal_server"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "team",
+          "description": "A team-profile server (`team_servers()` lists the servers whose greeting names it).",
+          "type": "string"
+        }
+      ]
     },
     "BarArrangement": {
       "description": "Defined once, here; the block catalogue (part 2 §7) re-exports it (amended January 2026, decision 80: C-23).",
@@ -23540,6 +23549,24 @@
         }
       ]
     },
+    "RefusedItem": {
+      "description": "One refused item of a register change set.",
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "reason": {
+          "description": "The `RGS_` code of the rule it breaks.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "reason"
+      ],
+      "type": "object"
+    },
     "RefusedProgram": {
       "additionalProperties": false,
       "properties": {
@@ -26788,6 +26815,17 @@
           "description": "Stable code, never shown to the person (07 — Error handling).",
           "type": "string"
         },
+        "conflicts": {
+          "description": "The items someone else changed first; set only with `RRT_STALE_BASE` (RegisterRuntime.md\n*Error Table*).",
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "held_by_run": {
           "description": "The run whose task holds the item the command was refused on; set only with\n`FILE_MOVE_IN_USE` (2C wire W-HOLD-1).",
           "format": "uuid",
@@ -26796,9 +26834,37 @@
             "null"
           ]
         },
+        "items": {
+          "description": "The refused items with the reason for each; set only with `RRT_INVALID` and\n`RRT_RELATION_END_MISSING`.",
+          "items": {
+            "$ref": "#/$defs/RefusedItem"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "message": {
           "description": "One plain-language sentence in the person's locale, built by Localisation.",
           "type": "string"
+        },
+        "moved_to": {
+          "description": "Where the workspace went, as its owner stated it; set only with `TSRV_WORKSPACE_MOVED` (2C\nwire W-TS-1).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "oldest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TeamRevision"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The oldest team revision still held; set only with `TSRV_PULL_TOO_OLD` (2C wire W-TS-1)."
         },
         "reference": {
           "description": "The Diagnostics line identifier, shown as \"Reference r-81\" under an error that offers a repair\n(11 §6, UX-A70); never a path, token or internal state (2C wire §1, decision 80: C-30).",
@@ -26806,6 +26872,17 @@
             "string",
             "null"
           ]
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sha256Hex"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The file the team's store does not hold; set only with `TSRV_FILE_MISSING` (2C wire W-TS-1)."
         }
       },
       "required": [
@@ -27507,6 +27584,32 @@
             "kind",
             "level",
             "total_mb"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A team server's team has a newer revision; the modules that share with that team pull it. Sent\nby the Remote API of a team-profile server only, never written to a journal: its envelope's\n`seq` is the last journal sequence number received, and moves nothing (RemoteApi.md\nRAPI-TS-2).",
+          "properties": {
+            "function": {
+              "$ref": "#/$defs/TeamFunction"
+            },
+            "kind": {
+              "const": "team_revision",
+              "type": "string"
+            },
+            "revision": {
+              "$ref": "#/$defs/TeamRevision"
+            },
+            "team_id": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "team_id",
+            "revision",
+            "function"
           ],
           "type": "object"
         }
@@ -31145,6 +31248,30 @@
             "path"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A team of a connected team server.",
+          "properties": {
+            "backend": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "kind": {
+              "const": "team_server",
+              "type": "string"
+            },
+            "team_id": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "backend",
+            "team_id"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -31332,6 +31459,15 @@
         "bundle_kind"
       ],
       "type": "object"
+    },
+    "TeamFunction": {
+      "enum": [
+        "workspace",
+        "memory",
+        "knowledge",
+        "register"
+      ],
+      "type": "string"
     },
     "TeamHeld": {
       "properties": {
@@ -32494,6 +32630,11 @@
         "name"
       ],
       "type": "object"
+    },
+    "TeamRevision": {
+      "description": "A team server revision (TeamServer.md).",
+      "format": "int64",
+      "type": "integer"
     },
     "TeamRunOutcome": {
       "enum": [
@@ -45124,6 +45265,12 @@
         "$ref": "#/$defs/ServiceEvent"
       },
       "kind": "memory_alert"
+    },
+    {
+      "data": {
+        "$ref": "#/$defs/ServiceEvent"
+      },
+      "kind": "team_revision"
     }
   ]
 }

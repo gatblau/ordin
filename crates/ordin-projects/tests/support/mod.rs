@@ -282,13 +282,24 @@ impl ServerInstaller for StandInInstaller {
     }
 }
 
-/// The newest build of `tests/lsp_stand_in.rs`, beside this test binary. `None` before it has been
+/// The newest build of `tests/lsp_stand_in.rs`: beside this test binary, or, since Cargo 1.101 gives
+/// each test a folder of its own (`build/<package>/<hash>/out`), in one of the folders beside it. `None` before it has been
 /// built, which fails the language-server tests only.
 pub fn lsp_stand_in() -> Option<PathBuf> {
     let exe = std::env::current_exe().expect("the test binary");
-    let folder = exe.parent().expect("the deps folder");
-    std::fs::read_dir(folder)
-        .expect("the deps folder")
+    let folder = exe.parent().expect("the test's folder");
+    let folders: Vec<PathBuf> = match folder.ancestors().nth(2) {
+        Some(package) if folder.ends_with("out") => std::fs::read_dir(package)
+            .expect("the package's folder")
+            .flatten()
+            .map(|build| build.path().join("out"))
+            .collect(),
+        _ => vec![folder.to_path_buf()],
+    };
+    folders
+        .iter()
+        .filter_map(|folder| std::fs::read_dir(folder).ok())
+        .flatten()
         .flatten()
         .filter(|entry| {
             let name = entry.file_name().to_string_lossy().into_owned();
@@ -544,9 +555,12 @@ pub async fn fixture_with(signed_in: SignedIn) -> Fixture {
     let key_file = dir.0.join("secrets.key");
     std::fs::write(&key_file, [7u8; 32]).unwrap();
     let pool = store.sqlite().expect("SQLite").clone();
-    let first = IdentityService::new(identity_config(&data_root, &key_file), Some(pool.clone()))
-        .await
-        .expect("identity");
+    let first = IdentityService::new(
+        identity_config(&data_root, &key_file),
+        Some(pool.clone().into()),
+    )
+    .await
+    .expect("identity");
     if signed_in.github {
         seed(&pool, &first, "github", GITHUB_TOKEN).await;
     }
@@ -555,7 +569,7 @@ pub async fn fixture_with(signed_in: SignedIn) -> Fixture {
     }
     drop(first);
     let identity = Arc::new(
-        IdentityService::new(identity_config(&data_root, &key_file), Some(pool))
+        IdentityService::new(identity_config(&data_root, &key_file), Some(pool.into()))
             .await
             .expect("identity with the sign-ins"),
     );

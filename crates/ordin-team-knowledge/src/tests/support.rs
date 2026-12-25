@@ -44,6 +44,7 @@ use crate::service::TeamKnowledgeService;
 pub struct TempDir(PathBuf);
 
 impl TempDir {
+    #[allow(clippy::new_without_default)]
     pub fn new() -> TempDir {
         let dir = std::env::temp_dir().join(format!("ordin-tk-{}", uuid::Uuid::now_v7()));
         std::fs::create_dir_all(&dir).expect("temp dir");
@@ -426,6 +427,8 @@ impl TeamPages for FakePages {
 // ---------------------------------------------------------------- Push
 
 pub struct FakePush {
+    /// Set: a share under a standing approval reaches this host before the call returns.
+    pub sends_to: Mutex<Option<PathBuf>>,
     pub proposals: Mutex<Vec<TeamShareProposal>>,
     pub resent: Mutex<Vec<(TeamShareId, String)>>,
     pub withdrawn: Mutex<Vec<TeamShareId>>,
@@ -442,6 +445,7 @@ pub struct FakePush {
 impl Default for FakePush {
     fn default() -> Self {
         FakePush {
+            sends_to: Mutex::default(),
             proposals: Mutex::new(vec![]),
             resent: Mutex::new(vec![]),
             withdrawn: Mutex::new(vec![]),
@@ -470,8 +474,12 @@ impl TeamPush for FakePush {
         if let Some(e) = lock(&self.refuse).take() {
             return Err(e);
         }
-        // PSH-SY-1: a share under the standing approval answers that approval.
+        // PSH-SY-1: a share under the standing approval answers that approval, and is sent at once.
         let approval = p.standing.unwrap_or_default();
+        if let (Some(base), Some(_)) = (lock(&self.sends_to).as_ref(), p.standing) {
+            let host = Host { base: base.clone() };
+            push_to_host(&p.clone_path, &p.commit, &host, &p.branch);
+        }
         lock(&self.proposals).push(p);
         Ok(approval)
     }
@@ -508,6 +516,16 @@ impl TeamPush for FakePush {
     ) -> Result<PublishedCopyId, PushError> {
         lock(&self.standing_published).push((req, standing));
         Ok(PublishedCopyId::new())
+    }
+    async fn propose_team_sync(&self, p: TeamSyncProposal) -> Result<ApprovalId, PushError> {
+        lock(&self.sync_cards).push(p);
+        Ok(ApprovalId::new())
+    }
+    async fn withdraw_team_sync(&self, _ws: WorkspaceId) -> Result<(), PushError> {
+        Ok(())
+    }
+    async fn standing_approved(&self, _standing: ApprovalId) -> bool {
+        true
     }
 }
 
@@ -2000,6 +2018,7 @@ impl Rig {
             workflows: workflows.clone(),
             dashboards: dashboards.clone(),
             minutes: minutes.clone(),
+            servers: None,
             clones_dir: dir.path().join("data/team-knowledge"),
         });
         {
@@ -2036,6 +2055,16 @@ impl Rig {
 
     /// A second installation reading the same host (a colleague's computer).
     pub async fn colleague(&self, login: &str, name: &str) -> Rig {
+        self.colleague_with(login, name, None).await
+    }
+
+    /// As `colleague`, paired with team servers.
+    pub async fn colleague_with(
+        &self,
+        login: &str,
+        name: &str,
+        servers: Option<Arc<dyn crate::TeamServers>>,
+    ) -> Rig {
         let dir = TempDir::new();
         let journal = journal_in(dir.path()).await;
         let memory = Arc::new(FakeMemory::default());
@@ -2067,6 +2096,7 @@ impl Rig {
             workflows: workflows.clone(),
             dashboards: dashboards.clone(),
             minutes: minutes.clone(),
+            servers,
             clones_dir: dir.path().join("data/team-knowledge"),
         });
         {
@@ -2121,7 +2151,7 @@ impl Rig {
         self.share_scope(crate::store::ShareScope::All).await
     }
 
-    pub async fn share_scope(
+    pub(crate) async fn share_scope(
         &self,
         scope: crate::store::ShareScope,
     ) -> Result<TeamShareProposal, crate::TeamError> {
@@ -2211,4 +2241,63 @@ fn fake_place(id: PlaceId, name: &str) -> Place {
         kind: PlaceKind::WorkingCopy,
         added_at: Timestamp::now(),
     }
+}
+
+// ---------------------------------------------------------------- desktops of a team server
+
+pub fn desktop_ready(rig: &Rig) {
+    // The login comes from the carrier's own rule, not the seam.
+    lock(&rig.service.seams).login = None;
+    // A share under the standing approval reaches the Git host at once, as the Push Service does.
+    *lock(&rig.push.sends_to) = Some(rig.host.base.clone());
+}
+
+pub async fn idle(rig: &Rig, ws: WorkspaceId) {
+    for _ in 0..800 {
+        if rig.service.busy(ws).is_none() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    panic!("the long command did not end");
+}
+
+/// One share of the sync cycle. A Git share under the standing approval was sent, and its notice comes.
+pub async fn sync(rig: &Rig, ws: WorkspaceId) -> Result<(), crate::TeamError> {
+    let before = rig.push.count();
+    {
+        let guard = rig.service.workspace_lock(ws);
+        let _held = guard.lock().await;
+        rig.service.sync_share(ws).await?;
+    }
+    if rig.push.count() > before {
+        let p = rig.push.last();
+        rig.service
+            .on_notice(PushNotice::TeamShareSent {
+                share_id: p.share_id,
+                commit: p.commit.clone(),
+                pull_request: None,
+            })
+            .await;
+    }
+    Ok(())
+}
+
+pub async fn receive(rig: &Rig, ws: WorkspaceId) -> Result<(), crate::TeamError> {
+    let guard = rig.service.workspace_lock(ws);
+    let _held = guard.lock().await;
+    rig.service.sync_get(ws, true).await
+}
+
+/// The person said yes to keeping `ws` in step with its team.
+pub async fn agreed(rig: &Rig, ws: WorkspaceId) {
+    let status = rig.service.status(ws).await.expect("status");
+    let approval_id = status.last_share.expect("a share waits").approval_id;
+    rig.service
+        .on_notice(PushNotice::TeamSyncDecided {
+            workspace_id: ws,
+            approval_id,
+            approved: true,
+        })
+        .await;
 }

@@ -4455,3 +4455,11 @@ Feature: Recall with a team server (MS-TS-1)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-24 — Merging a team server's facts (MS-TS-2) (ADR-151)
+
+> Written 2026-12-24 with the code, in the direction code to spec; **approved by the user 2026-12-24**. derivedFromHld: 0.99.24. `team_memory.search` answers facts in order and gives no score, so MS-TS-1's "existing ranking score" cannot compare the two lists.
+
+- **MS-TS-2 — rank fusion.** The local list and the team's list are merged by rank fusion with the constant recall already uses for lists scored by different programs (60). At equal rank the local fact comes first. The merged list holds at most the limit of the recall. A team fact this computer holds is dropped from the team's list even when the person has forgotten it here. A question longer than 200 characters is cut to 200 for the team server. A recall restricted to named folders asks the team server only when the workspace's own folder is one of them. The recall log keeps the ids of local facts only.
+
+**Gaps:** None.

@@ -297,6 +297,31 @@ impl Core {
             let shutdown = self.shutdown_token.clone();
             tokio::spawn(async move { minutes.run(shutdown).await });
         }
+        // The Register Service's start (DSK-RG-1): retention runs until step 10.3 cancels the core's
+        // shutdown token, which is how it stops with the other modules.
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-1
+        #[cfg(feature = "register")]
+        if let Some(register) = m.register.clone() {
+            if let Err(error) = register.start(self.shutdown_token.clone()).await {
+                tracing::warn!(target: "ordin::desktop", code = error.code(), "register.start_failed");
+            }
+            // Every newer register revision a paired server announces reaches the service, which shows
+            // it in its status until the next pull; the open register view reads that and pulls.
+            if let Some(bridge) = &m.bridge {
+                let shutdown = self.shutdown_token.clone();
+                tokio::spawn(register_revisions(
+                    register,
+                    bridge.subscribe_all(),
+                    shutdown,
+                ));
+            }
+        }
+        // The team servers' feed is followed before the connector starts, so no event is missed.
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-1
+        #[cfg(feature = "team-workspace")]
+        if let (Some(servers), Some(bridge)) = (m.team_servers.clone(), m.bridge.clone()) {
+            servers.follow(&bridge);
+        }
         if let (Some(connector), Some(sender)) = (m.connector.clone(), m.server_events.clone()) {
             let cancel = self.connector_cancel.clone();
             tokio::spawn(async move {
@@ -733,6 +758,39 @@ struct ProjectsClaim(Arc<ordin_projects::ProjectService>);
 impl ordin_session_supervisor::CodingTaskClaim for ProjectsClaim {
     async fn claim(&self, task: ordin_types::CodingTaskId) -> bool {
         self.0.claim_requeued_run(task).await
+    }
+}
+
+/// Hands every `team_revision` event about a register to the Register Service (DSK-RG-1), until
+/// `shutdown` is cancelled or the bridge closes.
+// spec: ordin-desktop/components/OrdinDesktop#DSK-RG-1
+#[cfg(feature = "register")]
+pub(crate) async fn register_revisions(
+    register: ordin_register::RegisterService,
+    mut events: tokio::sync::broadcast::Receiver<Arc<ordin_service_api::EventEnvelope>>,
+    shutdown: CancellationToken,
+) {
+    use tokio::sync::broadcast::error::RecvError;
+    loop {
+        let envelope = tokio::select! {
+            () = shutdown.cancelled() => return,
+            received = events.recv() => match received {
+                Ok(envelope) => envelope,
+                // A missed revision comes with the next one, and the next pull reads them all.
+                Err(RecvError::Lagged(_)) => continue,
+                Err(RecvError::Closed) => return,
+            },
+        };
+        if let ordin_service_api::ServiceEvent::TeamRevision {
+            team_id,
+            revision,
+            function: ordin_types::domain::register::TeamFunction::Register,
+        } = &envelope.event
+        {
+            register
+                .team_revision(envelope.backend, *team_id, revision.0)
+                .await;
+        }
     }
 }
 

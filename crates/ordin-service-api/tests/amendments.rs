@@ -33,7 +33,10 @@ use support::*;
 // +1 after app.open_link (OrdinDesktop.md DSK-OL-1).
 // +8 with the LeanIX group (SVC-LX-1, SVC-LX-2).
 const ROWS: usize = (if cfg!(feature = "minutes") { 540 } else { 520 })
-    + if cfg!(feature = "authoring") { 11 } else { 0 };
+    + if cfg!(feature = "authoring") { 11 } else { 0 }
+    // The register rows (SVC-RG-1) and the remote team modules' rows (SVC-TS-1).
+    + if cfg!(feature = "register") { 18 } else { 0 }
+    + if cfg!(feature = "team-workspace") { 23 } else { 0 };
 
 const WS: &str = "0192a0f1-1111-7222-8333-444455556666";
 const OTHER: &str = "0192a0f1-2222-7333-8444-555566667777";
@@ -631,11 +634,16 @@ fn happy_path_the_update_commands_are_in_the_catalogue() {
         "setup.update_server",
     ]);
     // "39 groups" counts the catalogue's sections; the `CommandMeta.module` names are 48, and 49
-    // with the `minutes` rows (SVC-MIN-3); one more with `leanix` (SVC-LX-1).
-    assert_eq!(
-        every_group().len(),
-        if cfg!(feature = "minutes") { 50 } else { 49 }
-    );
+    // with the `minutes` rows (SVC-MIN-3); one more with `leanix` (SVC-LX-1), one with `register` (SVC-RG-1) and four with
+    // `team-workspace` (SVC-TS-1).
+    let switched = usize::from(cfg!(feature = "minutes"))
+        + usize::from(cfg!(feature = "register"))
+        + if cfg!(feature = "team-workspace") {
+            4
+        } else {
+            0
+        };
+    assert_eq!(every_group().len(), 49 + switched);
 }
 
 fn no_switch_desktop(answer: Value) -> Mock {

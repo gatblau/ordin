@@ -16,7 +16,8 @@
   import ErrorLine from '../ErrorLine.svelte';
   import { splitFolderAddress, splitRepositoryAddress, type ParsedFolder } from './team.svelte';
   import { accessPhrase, FOUND_MESSAGE, nameAllowed, openPreview, openWorkspace, REACH_MESSAGE, repositoryName, startChoice, startWorkspace } from './team-workspace.svelte';
-  import type { Handle } from './util';
+  import { openFromServer, teamLine, teamsOnServers, workspaceKey, workspacesOnServers, type WorkspaceOnServer } from './team-servers.svelte';
+  import { appOrNull, type Handle } from './util';
 
   interface Props {
     handle: Handle;
@@ -49,9 +50,38 @@
   const nameTaken = $derived(preview !== null && preview.name_in_use && name.trim() === preview.name.trim());
   const canOpen = $derived(preview !== null && !busy && !nameTaken && nameAllowed(name));
 
+  // SM-TSV-3: the workspaces of the connected team servers, beside the address of a repository.
+  // spec: ordin-desktop/components/ScreensModule#SM-TSV-3
+  const app = appOrNull();
+  let onServers = $state.raw<WorkspaceOnServer[]>([]);
+  let picked = $state('');
+
+  async function listServers(): Promise<void> {
+    if (app === null) return;
+    const states = app.stores.all();
+    onServers = await workspacesOnServers(states, await teamsOnServers(states));
+  }
+
+  async function openPicked(): Promise<void> {
+    const chosen = onServers.find((w) => workspaceKey(w) === picked);
+    if (chosen === undefined || busy) return;
+    busy = true;
+    const out = await openFromServer(handle, chosen);
+    busy = false;
+    if (!out.ok) {
+      error = out.error;
+      retry = () => void openPicked();
+      return;
+    }
+    error = null;
+    onclose();
+    onopened(out.value);
+  }
+
   onMount(() => {
     opener = document.activeElement;
     cancelButton?.focus();
+    void listServers();
     return () => {
       if (opener instanceof HTMLElement) opener.focus();
     };
@@ -141,7 +171,7 @@
     class="team-ws-dialog"
     onsubmit={(e) => {
       e.preventDefault();
-      void (start !== null ? startOne() : preview === null ? cont() : open());
+      void (start !== null ? startOne() : preview !== null ? open() : picked !== '' ? openPicked() : cont());
     }}
   >
     <h2 id={headingId} bind:this={heading} tabindex="-1">{t('team-ws-open-title')}</h2>
@@ -154,9 +184,26 @@
     {:else if start === 'read_only'}
       <p>{t('team-ws-start-read-only')}</p>
     {:else if preview === null}
+      {#if onServers.length > 0}
+        <label>
+          {t('team-ws-open-from-server')}
+          <select
+            value={picked}
+            onchange={(e) => {
+              picked = e.currentTarget.value;
+              if (picked === '') return;
+              address = '';
+              addressInvalid = false;
+            }}
+          >
+            <option value=""></option>
+            {#each onServers as w (workspaceKey(w))}<option value={workspaceKey(w)}>{`${w.name} · ${teamLine(w)}`}</option>{/each}
+          </select>
+        </label>
+      {/if}
       <label>
-        {t('team-ws-open-address')}
-        <input type="text" bind:value={address} aria-invalid={addressInvalid} aria-describedby={addressInvalid ? `${headingId}-invalid` : undefined} />
+        {t(onServers.length > 0 ? 'team-ws-open-address-or' : 'team-ws-open-address')}
+        <input type="text" bind:value={address} oninput={() => (picked = '')} aria-invalid={addressInvalid} aria-describedby={addressInvalid ? `${headingId}-invalid` : undefined} />
       </label>
       {#if addressInvalid}<p id="{headingId}-invalid">{t('team-ws-open-address-invalid')}</p>{/if}
     {:else}
@@ -192,6 +239,8 @@
         <button type="submit" class="go" disabled={busy || !nameAllowed(name)}>{t('team-ws-start-verb')}</button>
       {:else if start === 'read_only'}
         <!-- No main action: the person can only read this repository (SM-TW-ER-1). -->
+      {:else if preview === null && picked !== ''}
+        <button type="submit" class="go" disabled={busy}>{t('team-ws-open-verb')}</button>
       {:else if preview === null}
         <button type="submit" class="go" disabled={busy || address.trim() === ''}>{t('team-ws-open-continue')}</button>
       {:else}

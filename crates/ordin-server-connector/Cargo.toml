@@ -5,6 +5,12 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+default = []
+# The rows of the team modules in the command catalogue, which `team_servers()` and `send_named` send
+# (ServerConnector.md SC-TS-1). Without it no team server is listed.
+team-workspace = ["ordin-service-api/team-workspace"]
+
 [dependencies]
 ordin-types = { workspace = true }
 ordin-service-api = { workspace = true }
@@ -12,6 +18,8 @@ ordin-identity = { workspace = true }
 ordin-journal = { workspace = true }
 # The `DesktopKeyStore` trait is declared with `#[async_trait]`.
 async-trait = { workspace = true }
+# The bytes of `team_sync.put_file` and `team_sync.get_file`.
+base64 = { workspace = true }
 # Command bodies and replies travel as shared bytes.
 bytes = { workspace = true }
 # Chunks of the event stream are turned into a stream for `sse-stream`.

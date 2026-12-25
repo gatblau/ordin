@@ -1671,7 +1671,7 @@ None.
 
 ## Amendment 2026-12-22 — The team profile (SRV-TS-1 to SRV-TS-3) (ADR-151; Approved)
 
-> Approved by the user 2026-12-22. The Team Knowledge Server parts stay Draft until G-TKN-1 is closed. derivedFromHld: 0.99.22. ADR-151 (decision 128).
+> Approved by the user 2026-12-22. The Team Knowledge Server parts were approved 2026-12-24, when G-TKN-1 closed. derivedFromHld: 0.99.22. ADR-151 (decision 128).
 
 - **SRV-TS-1** A third profile, `team`, chosen at setup like `personal` and `agent`, built under the switch `team-profile`. It composes the Journal, Identity, the Remote API, the Service API, the Team Server, and, under their switches, the Register Runtime (`register-runtime`), the Team Knowledge Server (`team-knowledge-server`) and the team functions `team-workspace` and `team-memory`. It runs no harness, no hosted agent, no Channel Gateway and no triggers. Its store is PostgreSQL (`ORDIN_TEAM_DATABASE_URL`), single shape only.
 - **SRV-TS-2** Setup commands, run as the unprivileged service user: `setup profile team`, `setup listen` (as today), `setup team create NAME`, `setup team list`, `setup team invite TEAM --role owner|member|reader`, `setup team set-role TEAM COMPUTER_NAME ROLE`, `setup team remove TEAM COMPUTER_NAME`, `setup functions on|off workspace|memory|knowledge|register`, `setup backup`, `setup restore FILE`. None needs administrator rights or an organisation identity provider.
@@ -1694,5 +1694,28 @@ Feature: Team profile (SRV-TS)
     When a member calls register_shared.read
     Then the answer is TSRV_FUNCTION_OFF
 ```
+
+**Gaps:** None.
+
+## Amendment 2026-12-23 — The team profile's parts on PostgreSQL (SRV-PG-1) (ADR-151 note of 2026-12-23; Approved)
+
+> Approved by the user 2026-12-23 (plan 48, option b; a removal ends the pairing only at its last team). derivedFromHld: 0.99.24. SRV-TS-1 is unchanged in intent; this states which parts share its store.
+
+- **SRV-PG-1** SRV-TS-1's sentence "Its store is PostgreSQL (`ORDIN_TEAM_DATABASE_URL`), single shape only" reads: its store is one PostgreSQL database (`ORDIN_TEAM_DATABASE_URL`), single shape only, holding the Journal, the Team Server and the three parts the profile composes beside it — the Remote API, Identity and the Organisation Profile — each in its own schema (DatabaseMigrations.md DM-PG-1). `start_team` builds the Journal's `Datastore::Postgres`, passes it to the Remote API, passes its `PgPool` to Identity as `CredentialPool::Postgres` and to the Organisation Profile as `ProfilePool::Postgres`, and registers the modules' migrations with `remote_api` before `team_server`. `setup backup` therefore holds every table of the server in one `pg_dump`, and `setup restore` restores pairings and memberships together.
+
+**Gaps:** None.
+
+## Amendment 2026-12-24 — The team profile's seams (SRV-WR-1 to SRV-WR-8) (ADR-151)
+
+> Written 2026-12-24 with the code of the team profile, in the direction code to spec; **approved by the user 2026-12-24**. derivedFromHld: 0.99.24. Each item states what the built program does where the text above was silent.
+
+- **SRV-WR-1 — a profile this build does not hold.** `start`, `agent …` and `setup profile` for a profile whose parts are not in the build answer `SVC_NOT_IN_THIS_VERSION`, exit 1.
+- **SRV-WR-2 — `ServerEnv`.** It also holds the team database URL of CFG-TS-1, read before the server profile because the program opens its one datastore first, and, in a team build, the Team Server's retention, file store and largest file, the backup folder, `NOTIFY_SOCKET`, whether `WATCHDOG_USEC` is set, and the three values the secret store is chosen from.
+- **SRV-WR-3 — `server_profiles`.** The `profile` check admits `team` beside `personal` and `agent` on both engines; `shape` is empty for it, as for `personal`.
+- **SRV-WR-4 — control socket refusals.** A line that is not one `ControlRequest` is answered with `SERVER_CONTROL_REFUSED`. When the server answers but its Journal does not, `Health` answers `SERVER_HEALTH_TIMEOUT`.
+- **SRV-WR-5 — the server's name.** The name desktops see is the computer's host name. No setting changes it.
+- **SRV-WR-6 — team steps on the socket.** `SetupStep` gains `Team { action }`, with `create { name }`, `list`, `invite { team, role }`, `set_role { team, computer_name, role }` and `remove { team, computer_name }`, and `Functions { function, on }`. `setup profile team`, `setup backup` and `setup restore` never travel over the socket: the first is refused once a server runs, a backup is read from the database by the command, and a restore needs the server stopped.
+- **SRV-WR-7 — a failed backup or restore.** It is no named error: exit 70 and one sentence on standard error, naming the missing client program or the last line that program wrote.
+- **SRV-WR-8 — secrets.** `ORDIN_SECRETS_KEY_FILE` and `ORDIN_SECRETS_KEY_CREDENTIAL` apply to the team profile as they do to the personal one.
 
 **Gaps:** None.

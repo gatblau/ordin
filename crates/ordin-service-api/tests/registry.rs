@@ -28,7 +28,10 @@ use ordin_types::error_registry::{lookup, owns_prefix};
 // +1 after app.open_link (OrdinDesktop.md DSK-OL-1).
 // +8 with the LeanIX group (SVC-LX-1, SVC-LX-2).
 const ROWS: usize = (if cfg!(feature = "minutes") { 540 } else { 520 })
-    + if cfg!(feature = "authoring") { 11 } else { 0 };
+    + if cfg!(feature = "authoring") { 11 } else { 0 }
+    // The register rows (SVC-RG-1) and the remote team modules' rows (SVC-TS-1).
+    + if cfg!(feature = "register") { 18 } else { 0 }
+    + if cfg!(feature = "team-workspace") { 23 } else { 0 };
 
 #[test]
 fn every_code_is_registered_under_this_crate() {
@@ -142,6 +145,9 @@ fn budgets_follow_the_notes() {
         others,
         (if cfg!(feature = "minutes") { 518 } else { 500 })
             + if cfg!(feature = "authoring") { 10 } else { 0 }
+            // Every register row (SVC-RG-1); every team row but the seven `Transfer` ones (SVC-TS-1).
+            + if cfg!(feature = "register") { 18 } else { 0 }
+            + if cfg!(feature = "team-workspace") { 16 } else { 0 }
     );
 }
 
@@ -151,13 +157,23 @@ fn groups_by_build_switch_cover_the_catalogue() {
     let mut table: Vec<&str> = ALWAYS_ANSWERED_GROUPS.to_vec();
     table.extend(GROUPS_BY_SWITCH.iter().map(|(_, group)| *group));
     assert_eq!(ALWAYS_ANSWERED_GROUPS.len(), 39);
-    assert_eq!(GROUPS_BY_SWITCH.len(), 11);
+    // 12 with `leanix` (SVC-LX-1) and register (SVC-RG-1); 16 with team, team_sync, team_memory and
+    // register_shared (SVC-TS-1).
+    assert_eq!(GROUPS_BY_SWITCH.len(), 16);
     let mut table: BTreeSet<&str> = table.into_iter().collect();
-    // 49 names (SVC-MIN-3), 50 with `leanix` (SVC-LX-1); a build without `minutes` has no row of
-    // that group. The `leanix` rows are in every build's catalogue.
-    assert_eq!(table.len(), 50);
+    // 55 names; a build without `minutes`, `register` or `team-workspace` has no row of its groups. The
+    // `leanix` rows are in every build's catalogue.
+    assert_eq!(table.len(), 55);
     if !cfg!(feature = "minutes") {
         table.remove("minutes");
+    }
+    if !cfg!(feature = "register") {
+        table.remove("register");
+    }
+    if !cfg!(feature = "team-workspace") {
+        for group in ["team", "team_sync", "team_memory", "register_shared"] {
+            table.remove(group);
+        }
     }
     assert_eq!(table, modules);
 }
@@ -188,6 +204,8 @@ fn person_only_commands_are_catalogue_commands() {
         // Five more with the LeanIX commands only the person sends (SVC-LX-3).
         (if cfg!(feature = "minutes") { 68 } else { 61 })
             + if cfg!(feature = "authoring") { 4 } else { 0 }
+            // team.move and team.open_from_server (ScreensModule.md SM-TSV-2, SM-TSV-3).
+            + if cfg!(feature = "team-workspace") { 2 } else { 0 }
     );
     for name in PERSON_ONLY_COMMANDS {
         let meta = command(name).unwrap_or_else(|| panic!("{name} in the catalogue"));
@@ -200,8 +218,9 @@ fn schema_lists_every_command_and_event() {
     let schema = json_schemas();
     assert_eq!(schema["x-ordin-commands"].as_array().unwrap().len(), ROWS);
     // 22, and `ordin_turn_changed` (SVC-WK-1); 25 with `place_changed` (SVC-FO-7); 26 with
-    // `conversation_held_changed` (SVC-AB-3); 27 with `memory_alert` (SVC-MW-1).
-    assert_eq!(schema["x-ordin-events"].as_array().unwrap().len(), 27);
+    // `conversation_held_changed` (SVC-AB-3); 27 with `memory_alert` (SVC-MW-1); 28 with
+    // `team_revision` (SC-TS-3).
+    assert_eq!(schema["x-ordin-events"].as_array().unwrap().len(), 28);
     for name in [
         "Block",
         "ServiceEvent",

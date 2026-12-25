@@ -242,7 +242,7 @@ impl Harness {
             redirect: Some(mock.uri()),
         };
         crate::config::check_config(&config, true).expect("config");
-        match IdentityService::start(config, Some(pool), store, http).await {
+        match IdentityService::start(config, Some(pool.into()), store, http).await {
             Ok(service) => service,
             Err(e) => panic!("start: {e}"),
         }

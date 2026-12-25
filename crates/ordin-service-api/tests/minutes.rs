@@ -28,7 +28,14 @@ fn contract_twenty_local_commands_in_a_build_with_minutes() {
     // Eleven with authoring.show_run_folder (SVC-AB-10).
     // 532 with app.open_link (OrdinDesktop.md DSK-OL-1); 540 with the LeanIX group (SVC-LX-1, SVC-LX-2).
     let builder = if cfg!(feature = "authoring") { 11 } else { 0 };
-    assert_eq!(CATALOGUE.len(), 540 + builder);
+    // 18 with `register` (SVC-RG-1, SVC-RG-2) and 23 with `team-workspace` (SVC-TS-1).
+    let register = if cfg!(feature = "register") { 18 } else { 0 };
+    let team = if cfg!(feature = "team-workspace") {
+        23
+    } else {
+        0
+    };
+    assert_eq!(CATALOGUE.len(), 540 + builder + register + team);
     let rows: Vec<_> = CATALOGUE.iter().filter(|m| m.module == "minutes").collect();
     assert_eq!(rows.len(), 20);
     for meta in &rows {
@@ -65,7 +72,14 @@ fn contract_twenty_local_commands_in_a_build_with_minutes() {
     // 512 with app.open_link (OrdinDesktop.md DSK-OL-1); 518 with the six interactive LeanIX rows
     // (SVC-LX-1).
     let interactive_builder = if cfg!(feature = "authoring") { 10 } else { 0 };
-    assert_eq!(interactive, 518 + interactive_builder);
+    // Every register row (SVC-RG-1); every team row but the seven `Transfer` ones (SVC-TS-1).
+    let interactive_team = if cfg!(feature = "register") { 18 } else { 0 }
+        + if cfg!(feature = "team-workspace") {
+            16
+        } else {
+            0
+        };
+    assert_eq!(interactive, 518 + interactive_builder + interactive_team);
 }
 
 // spec: ordin-desktop/components/ServiceApi#SVC-MIN-3

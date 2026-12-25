@@ -31,6 +31,28 @@ pub const AUTHORING_SCHEMA_FILE: &str = "authoring.schema.gen.json";
 /// The `authoring` build's TypeScript: those types, `AuthoringCommands` and `AUTHORING_IPC_NAMES`.
 pub const AUTHORING_FILE: &str = "authoring.gen.ts";
 
+/// The `register` build's schema: its seventeen rows and the types only they reach (SVC-RG-1).
+pub const REGISTER_SCHEMA_FILE: &str = "register.schema.gen.json";
+/// The `register` build's TypeScript: those types, `RegisterCommands` and `REGISTER_IPC_NAMES`.
+pub const REGISTER_FILE: &str = "register.gen.ts";
+
+/// The `team-workspace` build's schema: the rows of the remote team modules and the types only they
+/// reach (SVC-TS-1).
+pub const TEAM_SERVER_SCHEMA_FILE: &str = "team-server.schema.gen.json";
+/// The `team-workspace` build's TypeScript: those types, `TeamServerCommands` and
+/// `TEAM_SERVER_IPC_NAMES`.
+pub const TEAM_SERVER_FILE: &str = "team-server.gen.ts";
+
+/// The modules the `team-workspace` switch adds.
+const TEAM_SERVER_MODULES: &[&str] = &["team.", "team_sync.", "team_memory.", "register_shared."];
+/// Its rows of `team_knowledge`, whose others are in every catalogue.
+const TEAM_KNOWLEDGE_ROWS: &[&str] = &[
+    "team_knowledge.sources",
+    "team_knowledge.add_source",
+    "team_knowledge.remove_source",
+    "team_knowledge.set_nightly_check",
+];
+
 /// The rows the `authoring` switch adds (ServiceApi.md SVC-AB-1, SVC-AB-2). The other `authoring.*`
 /// rows are in every catalogue, so the switch's rows are named one by one.
 const AUTHORING_ROWS: &[&str] = &[
@@ -55,6 +77,15 @@ pub fn generate() -> Vec<(&'static str, String)> {
     let (base, minutes) = split_minutes(json_schemas());
     // spec: ordin-desktop/components/ServiceApi#SVC-AB-1
     let (base, authoring) = split_rows(base, |n| AUTHORING_ROWS.contains(&n));
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-1
+    let (base, register) = split_rows(base, |n| n.starts_with("register."));
+    // spec: ordin-desktop/components/ServiceApi#SVC-TS-1
+    let (base, team_server) = split_rows(base, |n| {
+        TEAM_SERVER_MODULES
+            .iter()
+            .any(|module| n.starts_with(module))
+            || TEAM_KNOWLEDGE_ROWS.contains(&n)
+    });
     let mut files = vec![
         (SCHEMA_FILE, pretty(&base)),
         (TYPES_FILE, types_file(&base)),
@@ -73,6 +104,30 @@ pub fn generate() -> Vec<(&'static str, String)> {
                 &base,
                 "// The rows and types of a build with the `authoring` switch only (SVC-AB-1).\n",
                 ("AuthoringCommands", "AUTHORING_IPC_NAMES"),
+            ),
+        ));
+    }
+    if cfg!(feature = "register") {
+        files.push((REGISTER_SCHEMA_FILE, pretty(&register)));
+        files.push((
+            REGISTER_FILE,
+            switch_file(
+                &register,
+                &base,
+                "// The rows and types of a build with the `register` switch only (SVC-RG-1).\n",
+                ("RegisterCommands", "REGISTER_IPC_NAMES"),
+            ),
+        ));
+    }
+    if cfg!(feature = "team-workspace") {
+        files.push((TEAM_SERVER_SCHEMA_FILE, pretty(&team_server)));
+        files.push((
+            TEAM_SERVER_FILE,
+            switch_file(
+                &team_server,
+                &base,
+                "// The rows and types of a build with the `team-workspace` switch only (SVC-TS-1).\n",
+                ("TeamServerCommands", "TEAM_SERVER_IPC_NAMES"),
             ),
         ));
     }

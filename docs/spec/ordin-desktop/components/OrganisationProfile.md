@@ -1652,3 +1652,72 @@ None.
 ### Gaps
 
 None.
+
+## Amendment 2026-12-23 — The PostgreSQL store on a team server (OP-PG-1 to OP-PG-4) (ADR-151 note of 2026-12-23; Approved)
+
+> Approved by the user 2026-12-23 (plan 48, option b; a removal ends the pairing only at its last team). derivedFromHld: 0.99.24. Amends the *Data Model* sentence "No PostgreSQL variant": a team-profile server composes this service (the Remote API reads `listening_allowed` and `client_certificate_required` from it) and keeps its tables in the team server's PostgreSQL database. Nothing has been deployed: the PostgreSQL schema is version 1 of its own, with no upgrade path from SQLite and no data migration.
+
+- **OP-PG-1 — one store interface, two implementations.** Every read and write of `organisation_profiles` and `remote_agents` goes through one crate-private trait, `ProfileStore`, with two implementations, `SqliteProfileStore` and `PostgresProfileStore`. This crate keeps no Journal edge (2B-3): the program passes a crate-owned enum, `ProfilePool { Sqlite(sqlx::SqlitePool), Postgres(sqlx::PgPool) }`, built from the pool inside the Journal's `Datastore`. `OrganisationProfileService::start` takes `ProfilePool` in place of `sqlx::SqlitePool`; every other public item is unchanged, and no caller sees which engine is behind it. Internal Logic 1 to 9 behave the same on both. sqlx's any-database driver is not used.
+- **OP-PG-2 — migrations.** The crate adds `POSTGRES_MIGRATIONS: &[(i64, &str, &str)]` beside `SQLITE_MIGRATIONS`; the program registers `ModuleMigrations { module: MODULE_NAME, sqlite: SQLITE_MIGRATIONS, postgres: POSTGRES_MIGRATIONS }`.
+- **OP-PG-3 — the PostgreSQL schema, version 1.** Both tables in the schema `organisation_profile`; every `CHECK`, unique index and partial index of the SQLite tables is kept:
+
+```sql
+-- organisation_profile, PostgreSQL step 1: "create organisation_profiles and remote_agents"
+CREATE SCHEMA organisation_profile;
+CREATE TABLE organisation_profile.organisation_profiles (
+    id               UUID PRIMARY KEY,
+    profile_version  TEXT NOT NULL CHECK (char_length(profile_version) BETWEEN 1 AND 64),
+    signature        TEXT NOT NULL CHECK (char_length(signature) BETWEEN 1 AND 8192),
+    document_digest  CHAR(64) NOT NULL UNIQUE,
+    cached_path      TEXT NOT NULL CHECK (char_length(cached_path) BETWEEN 1 AND 4096),
+    state            TEXT NOT NULL CHECK (state IN ('fetched','verified','active','replaced','failed_verification')),
+    refusal_reason   TEXT CHECK (refusal_reason IS NULL OR char_length(refusal_reason) <= 500),
+    fetched_at       TIMESTAMPTZ NOT NULL,
+    verified_at      TIMESTAMPTZ,
+    activated_at     TIMESTAMPTZ,
+    CHECK ((state = 'failed_verification') = (refusal_reason IS NOT NULL)),
+    CHECK (state NOT IN ('active','replaced') OR (verified_at IS NOT NULL AND activated_at IS NOT NULL))
+);
+CREATE UNIQUE INDEX organisation_profiles_one_active ON organisation_profile.organisation_profiles (state) WHERE state = 'active';
+CREATE INDEX organisation_profiles_fetched ON organisation_profile.organisation_profiles (fetched_at DESC);
+CREATE TABLE organisation_profile.remote_agents (
+    id                     UUID PRIMARY KEY,
+    display_name           TEXT NOT NULL CHECK (char_length(display_name) BETWEEN 1 AND 120),
+    route                  TEXT NOT NULL CHECK (route IN ('http','slack')),
+    deployment_address     TEXT CHECK (deployment_address IS NULL OR char_length(deployment_address) <= 2048),
+    slack_account          TEXT CHECK (slack_account IS NULL OR char_length(slack_account) <= 80),
+    slack_channel          TEXT CHECK (slack_channel IS NULL OR char_length(slack_channel) <= 80),
+    identity_provider_ref  TEXT CHECK (identity_provider_ref IS NULL OR char_length(identity_provider_ref) <= 120),
+    status                 TEXT NOT NULL CHECK (status IN ('listed','enabled','verified','withdrawn')),
+    listed_at              TIMESTAMPTZ NOT NULL,
+    CHECK (route <> 'http'  OR (deployment_address IS NOT NULL AND identity_provider_ref IS NOT NULL
+                                AND slack_account IS NULL AND slack_channel IS NULL)),
+    CHECK (route <> 'slack' OR (slack_account IS NOT NULL AND slack_channel IS NOT NULL
+                                AND deployment_address IS NULL))
+);
+CREATE UNIQUE INDEX remote_agents_name_live ON organisation_profile.remote_agents (display_name) WHERE status <> 'withdrawn';
+```
+
+  The files under `<application data root>` (`installer.json`, `profile/active.json`, `profile/active.jws`) stay files on both engines; on a team server the data root is `ORDIN_DATA_DIR`, and `setup backup` includes it with the file store (SRV-TS-2).
+- **OP-PG-4 — tests.** Every store test runs twice, against a SQLite file and against `postgres:18.6` in testcontainers, from one shared test body per scenario.
+
+```gherkin
+Feature: Organisation Profile store on either engine (OP-PG)
+
+  Scenario: Happy path — activation on PostgreSQL
+    Given the service started over ProfilePool::Postgres
+    When a correctly signed profile is fetched and activated
+    Then organisation_profile.organisation_profiles holds exactly one row in state "active"
+
+  Scenario: Edge case — the desktop is unchanged
+    Given the service started over ProfilePool::Sqlite on an existing desktop database
+    When the profile tests run
+    Then every result equals the result before this amendment
+
+  Scenario: Error path — a second active row is refused on PostgreSQL
+    Given an active profile row
+    When a second row is written in state "active" outside the activation transaction
+    Then the unique index organisation_profiles_one_active refuses it and the service answers `PROF_DATASTORE_UNAVAILABLE`
+```
+
+**Gaps:** None.

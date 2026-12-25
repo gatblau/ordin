@@ -2792,3 +2792,21 @@ None.
 ## Amendment 2026-12-14 — The team documents folders on the wire (W-SY-4) (TeamKnowledgeService.md TW-SY-28; ServiceApi.md SVC-TW-SY-8; decision 117, revision 0.99.11; Approved)
 
 - **W-SY-4** `TeamDocumentsFolderView { key: string (36), place_id: PlaceId, name: string (1–120) }`; `TeamFolderCopied { key: string (36), name: string (1–120), copied_at: Timestamp, left_here: u32 }`. `TeamWorkspaceStatus` (WIRE-TW-3, W-SY-2) gains `documents_folders: TeamDocumentsFolderView[]` (0–100) and `folders_copied: TeamFolderCopied[]` (0–100). Additive, under W-ER-1's rule.
+
+## Amendment 2026-12-24 — The team server on the wire (W-TS-1 to W-TS-3) (TeamServer.md, RemoteApi.md RAPI-TS-2; ADR-151)
+
+> Written 2026-12-24 with the code of the team profile, in the direction code to spec; **approved by the user 2026-12-24**. derivedFromHld: 0.99.24. The Team Server's refusals carried details that `ServiceError` had no field for, and the event list had no `team_revision` row.
+
+- **W-TS-1 Refusal details.** `ServiceError` gains three optional fields, left out of the JSON when not set and read as not set when absent: `oldest: TeamRevision`, set only with `TSRV_PULL_TOO_OLD`; `moved_to: string`, set only with `TSRV_WORKSPACE_MOVED`, the place the workspace's owner stated in `team_sync.mark_moved`; `sha256: Sha256Hex`, set only with `TSRV_FILE_MISSING`. An older desktop ignores them.
+- **W-TS-2 The `team_revision` event.** `ServiceEvent` gains `team_revision { team_id: TeamId, revision: TeamRevision, function: TeamFunction }`. Only the Remote API of a team-profile server sends it. It is never written to a journal, so it has no journal sequence: its frame's `id:` is `<team_id>:<revision>`, and in the envelope the Server Connector passes on, `seq` holds the last journal sequence number received from that server. It moves no resume point and is never counted as a gap.
+- **W-TS-3 The greeting.** `BackendProfile` gains `team`, the profile a team server names in its greeting.
+
+**Gaps:** None.
+
+## Amendment 2026-12-24 (2) — The shared register's refusals on the wire (W-TS-4) (RegisterRuntime.md; ADR-151)
+
+> **Status: Approved by the user 2026-12-25.** derivedFromHld: 0.99.26. These assertions state what was built where the text above was silent; none changes what it says.
+
+- **W-TS-4 Refusal details.** `ServiceError` gains two more optional fields, under W-TS-1's rule: `conflicts: RegisterItemId[]`, set only with `RRT_STALE_BASE`; and the refused items with the reason for each, set only with `RRT_INVALID` and `RRT_RELATION_END_MISSING`.
+
+**Gaps:** None.

@@ -1,0 +1,1484 @@
+{
+  "$defs": {
+    "Page_TeamActivityRow": {
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/TeamActivityRow"
+          },
+          "type": "array"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Cursor"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Always serialised; `null` on the last page (the one `Option` not skipped when `None`)."
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "type": "object"
+    },
+    "RegisterSharedAnswer": {
+      "description": "The answer of `register_shared.read`: always the tier `shared`, at `revision`.",
+      "properties": {
+        "answer": {
+          "description": "The read's own answer, under its name."
+        },
+        "revision": {
+          "$ref": "#/$defs/TeamRevision"
+        },
+        "tier": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tier",
+        "revision",
+        "answer"
+      ],
+      "type": "object"
+    },
+    "RegisterSharedPage": {
+      "description": "One page of `register_shared.pull`: each item is a register change with the revision that wrote it.",
+      "properties": {
+        "items": {
+          "items": true,
+          "type": "array"
+        },
+        "next": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "revision": {
+          "$ref": "#/$defs/TeamRevision"
+        }
+      },
+      "required": [
+        "items",
+        "revision"
+      ],
+      "type": "object"
+    },
+    "RegisterSharedPublishInput": {
+      "additionalProperties": false,
+      "description": "`register_shared.publish`. The changes stay JSON: one that breaks a rule of the register is refused\nby the Register Runtime with its item and the rule (`RRT_INVALID`).",
+      "properties": {
+        "change_set": {
+          "$ref": "#/$defs/SharedChangeSet"
+        },
+        "team_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "team_id",
+        "change_set"
+      ],
+      "type": "object"
+    },
+    "RegisterSharedPublished": {
+      "description": "The answer of `register_shared.publish`; the register's revision is its team's.",
+      "properties": {
+        "revision": {
+          "$ref": "#/$defs/TeamRevision"
+        }
+      },
+      "required": [
+        "revision"
+      ],
+      "type": "object"
+    },
+    "RegisterSharedPullInput": {
+      "additionalProperties": false,
+      "description": "`register_shared.pull`.",
+      "properties": {
+        "cursor": {
+          "description": "`RegisterSharedPage.next` of the page before.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "since": {
+          "$ref": "#/$defs/TeamRevision"
+        },
+        "team_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "team_id",
+        "since"
+      ],
+      "type": "object"
+    },
+    "RegisterSharedReadInput": {
+      "additionalProperties": false,
+      "description": "`register_shared.read`: `request` is one of the register's reads, by its name (`search`, `get`,\n`neighbours`, `history`, `report`), and its limits are the runtime's own checks.",
+      "properties": {
+        "request": true,
+        "team_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "team_id",
+        "request"
+      ],
+      "type": "object"
+    },
+    "SharedChangeSet": {
+      "additionalProperties": false,
+      "description": "A register change set as it arrives: the changes stay JSON, so that one that breaks a rule is\nanswered with its item and the rule (`RRT_INVALID`), not as an unreadable request.",
+      "properties": {
+        "agent": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "author": {
+          "description": "1–120 characters.",
+          "type": "string"
+        },
+        "changes": {
+          "description": "1–2,000 changes, each a `RegisterChange`.",
+          "items": true,
+          "type": "array"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "message": {
+          "description": "1–500 characters.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "author",
+        "message",
+        "changes"
+      ],
+      "type": "object"
+    },
+    "SourceSpec": {
+      "description": "Where a team's knowledge is read from.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "branch": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "git",
+              "type": "string"
+            },
+            "url": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "url",
+            "branch"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "confluence",
+              "type": "string"
+            },
+            "site": {
+              "type": "string"
+            },
+            "space": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "site",
+            "space"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "share_point",
+              "type": "string"
+            },
+            "library": {
+              "type": "string"
+            },
+            "site": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "site",
+            "library"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SourceState": {
+      "oneOf": [
+        {
+          "enum": [
+            "ready",
+            "unreachable"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "reading",
+          "description": "The first read is not finished.",
+          "type": "string"
+        },
+        {
+          "const": "refused",
+          "description": "The source refuses the server, or is gone: nothing of it is answered.",
+          "type": "string"
+        }
+      ]
+    },
+    "TeamActivityInput": {
+      "additionalProperties": false,
+      "description": "`team.activity`.",
+      "properties": {
+        "cursor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Cursor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "team_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "team_id"
+      ],
+      "type": "object"
+    },
+    "TeamActivityRow": {
+      "description": "One row of `team.activity`.",
+      "properties": {
+        "agent": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "author": {
+          "type": "string"
+        },
+        "function": {
+          "$ref": "#/$defs/TeamFunction"
+        },
+        "items": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "replaced": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "revision": {
+          "$ref": "#/$defs/TeamRevision"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "revision",
+        "function",
+        "author",
+        "at",
+        "items",
+        "replaced"
+      ],
+      "type": "object"
+    },
+    "TeamCarrierInput": {
+      "additionalProperties": false,
+      "description": "`team.carrier`.",
+      "properties": {
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id"
+      ],
+      "type": "object"
+    },
+    "TeamCarrierRef": {
+      "description": "How a team workspace travels.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "folder": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "git_folder",
+              "type": "string"
+            },
+            "repository": {
+              "description": "The repository's web address.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "repository",
+            "folder"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "backend": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "kind": {
+              "const": "team_server",
+              "type": "string"
+            },
+            "server_name": {
+              "type": "string"
+            },
+            "team_id": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "backend",
+            "team_id",
+            "server_name"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TeamChange": {
+      "properties": {
+        "base": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TeamRevision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "content": {
+          "description": "`None` is a removal."
+        },
+        "file": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TeamFileRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "item_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "item_kind": {
+          "description": "`^[a-z_]{1,40}$`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "item_id",
+        "item_kind"
+      ],
+      "type": "object"
+    },
+    "TeamChangeSet": {
+      "description": "One change set sent to a team server: 1 to 2,000 changes of one function.",
+      "properties": {
+        "agent": {
+          "description": "At most 120 characters.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "author": {
+          "description": "1 to 120 characters: the person's display name as the desktop states it.",
+          "type": "string"
+        },
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/TeamChange"
+          },
+          "type": "array"
+        },
+        "function": {
+          "$ref": "#/$defs/TeamFunction"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "function",
+        "author",
+        "changes"
+      ],
+      "type": "object"
+    },
+    "TeamFact": {
+      "description": "One fact of `team_memory.search`.",
+      "properties": {
+        "fact": true,
+        "revision": {
+          "$ref": "#/$defs/TeamRevision"
+        },
+        "shared_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "shared_by": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "fact",
+        "shared_by",
+        "shared_at",
+        "revision"
+      ],
+      "type": "object"
+    },
+    "TeamFileRef": {
+      "properties": {
+        "bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sha256": {
+          "$ref": "#/$defs/Sha256Hex"
+        }
+      },
+      "required": [
+        "sha256",
+        "bytes"
+      ],
+      "type": "object"
+    },
+    "TeamIdInput": {
+      "additionalProperties": false,
+      "description": "`team.members`, `team_sync.workspaces`.",
+      "properties": {
+        "team_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "team_id"
+      ],
+      "type": "object"
+    },
+    "TeamInviteInput": {
+      "additionalProperties": false,
+      "description": "`team.invite`.",
+      "properties": {
+        "role": {
+          "$ref": "#/$defs/TeamRole"
+        },
+        "team_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "team_id",
+        "role"
+      ],
+      "type": "object"
+    },
+    "TeamInvited": {
+      "description": "The invitation `team.invite` made.",
+      "properties": {
+        "expires_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "invitation_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "pairing_line": {
+          "description": "Absent while the server has no listening address.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "invitation_id",
+        "expires_at"
+      ],
+      "type": "object"
+    },
+    "TeamKnowledgeAddSourceInput": {
+      "additionalProperties": false,
+      "description": "`team_knowledge.add_source`. The address is the Team Knowledge Server's own check\n(`TKN_SOURCE_INVALID`).",
+      "properties": {
+        "credential": {
+          "description": "The name of a credential the person who runs the server added there.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "readable_by_every_member": {
+          "type": "boolean"
+        },
+        "source": {
+          "$ref": "#/$defs/SourceSpec"
+        },
+        "team_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "team_id",
+        "source",
+        "readable_by_every_member"
+      ],
+      "type": "object"
+    },
+    "TeamKnowledgeNightlyInput": {
+      "additionalProperties": false,
+      "description": "`team_knowledge.set_nightly_check`.",
+      "properties": {
+        "on": {
+          "type": "boolean"
+        },
+        "team_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "team_id",
+        "on"
+      ],
+      "type": "object"
+    },
+    "TeamKnowledgeRemoveSourceInput": {
+      "additionalProperties": false,
+      "description": "`team_knowledge.remove_source`.",
+      "properties": {
+        "source_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "team_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "team_id",
+        "source_id"
+      ],
+      "type": "object"
+    },
+    "TeamKnowledgeSource": {
+      "properties": {
+        "credential": {
+          "description": "The name of the server's credential, never its token.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "documents": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "last_head": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "last_read_at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "left_out": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "readable_by_every_member": {
+          "type": "boolean"
+        },
+        "spec": {
+          "$ref": "#/$defs/SourceSpec"
+        },
+        "state": {
+          "$ref": "#/$defs/SourceState"
+        },
+        "stated_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "stated_by": {
+          "description": "The computer name of the owner who stated that every member may read it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "spec",
+        "readable_by_every_member",
+        "state",
+        "documents",
+        "left_out",
+        "stated_by",
+        "stated_at"
+      ],
+      "type": "object"
+    },
+    "TeamMember": {
+      "description": "One member of `team.members`.",
+      "properties": {
+        "computer_name": {
+          "type": "string"
+        },
+        "desktop_pairing_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "display_name": {
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/TeamRole"
+        }
+      },
+      "required": [
+        "desktop_pairing_id",
+        "computer_name",
+        "display_name",
+        "role"
+      ],
+      "type": "object"
+    },
+    "TeamMemorySearchInput": {
+      "additionalProperties": false,
+      "description": "`team_memory.search`.",
+      "properties": {
+        "limit": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "query": {
+          "type": "string"
+        },
+        "team_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "team_id",
+        "workspace_id",
+        "query",
+        "limit"
+      ],
+      "type": "object"
+    },
+    "TeamMine": {
+      "description": "One team of `team.mine`.",
+      "properties": {
+        "functions": {
+          "items": {
+            "$ref": "#/$defs/TeamFunction"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        },
+        "revision": {
+          "$ref": "#/$defs/TeamRevision"
+        },
+        "role": {
+          "$ref": "#/$defs/TeamRole"
+        },
+        "team_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "team_id",
+        "name",
+        "role",
+        "functions",
+        "revision"
+      ],
+      "type": "object"
+    },
+    "TeamMoveInput": {
+      "additionalProperties": false,
+      "description": "`team.move`.",
+      "properties": {
+        "to": {
+          "$ref": "#/$defs/TeamCarrierRef"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "to"
+      ],
+      "type": "object"
+    },
+    "TeamMoved": {
+      "description": "The answer of `team.move`.",
+      "properties": {
+        "copied_items": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "new_carrier": {
+          "$ref": "#/$defs/TeamCarrierRef"
+        }
+      },
+      "required": [
+        "copied_items",
+        "new_carrier"
+      ],
+      "type": "object"
+    },
+    "TeamOpenFromServerInput": {
+      "additionalProperties": false,
+      "description": "`team.open_from_server`.",
+      "properties": {
+        "backend": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "team_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "workspace_id": {
+          "description": "The workspace as the team server lists it.",
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "backend",
+        "team_id",
+        "workspace_id"
+      ],
+      "type": "object"
+    },
+    "TeamPullPage": {
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/TeamPulledItem"
+          },
+          "type": "array"
+        },
+        "next": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "revision": {
+          "$ref": "#/$defs/TeamRevision"
+        }
+      },
+      "required": [
+        "items",
+        "revision"
+      ],
+      "type": "object"
+    },
+    "TeamPulledItem": {
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "author": {
+          "type": "string"
+        },
+        "content": true,
+        "item_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "item_kind": {
+          "type": "string"
+        },
+        "revision": {
+          "$ref": "#/$defs/TeamRevision"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "item_id",
+        "item_kind",
+        "revision",
+        "author",
+        "at"
+      ],
+      "type": "object"
+    },
+    "TeamRemoveInput": {
+      "additionalProperties": false,
+      "description": "`team.remove`.",
+      "properties": {
+        "desktop_pairing_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "team_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "team_id",
+        "desktop_pairing_id"
+      ],
+      "type": "object"
+    },
+    "TeamRole": {
+      "enum": [
+        "owner",
+        "member",
+        "reader"
+      ],
+      "type": "string"
+    },
+    "TeamSetRoleInput": {
+      "additionalProperties": false,
+      "description": "`team.set_role`.",
+      "properties": {
+        "desktop_pairing_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/TeamRole"
+        },
+        "team_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "team_id",
+        "desktop_pairing_id",
+        "role"
+      ],
+      "type": "object"
+    },
+    "TeamSyncCarrierState": {
+      "enum": [
+        "active",
+        "moved"
+      ],
+      "type": "string"
+    },
+    "TeamSyncFile": {
+      "description": "The answer of `team_sync.get_file`: the bytes in base64.",
+      "properties": {
+        "bytes_b64": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "bytes_b64"
+      ],
+      "type": "object"
+    },
+    "TeamSyncGetFileInput": {
+      "additionalProperties": false,
+      "description": "`team_sync.get_file`.",
+      "properties": {
+        "sha256": {
+          "$ref": "#/$defs/Sha256Hex"
+        },
+        "team_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "team_id",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "TeamSyncMarkMovedInput": {
+      "additionalProperties": false,
+      "description": "`team_sync.mark_moved`. Without `to`, the workspace is back and takes changes again.",
+      "properties": {
+        "team_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "to": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "team_id",
+        "workspace_id"
+      ],
+      "type": "object"
+    },
+    "TeamSyncPublishInput": {
+      "additionalProperties": false,
+      "description": "`team_sync.publish`. The size and shape of the change set are the Team Server's own checks\n(`TSRV_CHANGE_SET_TOO_LARGE`).",
+      "properties": {
+        "change_set": {
+          "$ref": "#/$defs/TeamChangeSet"
+        },
+        "team_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "team_id",
+        "change_set"
+      ],
+      "type": "object"
+    },
+    "TeamSyncPublished": {
+      "description": "The answer of `team_sync.publish`.",
+      "properties": {
+        "replaced": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "revision": {
+          "$ref": "#/$defs/TeamRevision"
+        }
+      },
+      "required": [
+        "revision",
+        "replaced"
+      ],
+      "type": "object"
+    },
+    "TeamSyncPullInput": {
+      "additionalProperties": false,
+      "description": "`team_sync.pull`.",
+      "properties": {
+        "cursor": {
+          "description": "`TeamPullPage.next` of the page before.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "function": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TeamFunction"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "since": {
+          "$ref": "#/$defs/TeamRevision"
+        },
+        "team_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "team_id",
+        "since"
+      ],
+      "type": "object"
+    },
+    "TeamSyncPutFileInput": {
+      "additionalProperties": false,
+      "description": "`team_sync.put_file`.\n\nThe bytes travel in base64 inside the one JSON envelope, as `files.download`'s do; a file is at\nmost `MAX_TEAM_FILE_BYTES`.",
+      "properties": {
+        "bytes_b64": {
+          "type": "string"
+        },
+        "sha256": {
+          "$ref": "#/$defs/Sha256Hex"
+        },
+        "team_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "team_id",
+        "sha256",
+        "bytes_b64"
+      ],
+      "type": "object"
+    },
+    "TeamSyncWorkspace": {
+      "description": "One workspace of `team_sync.workspaces`.",
+      "properties": {
+        "carrier_state": {
+          "$ref": "#/$defs/TeamSyncCarrierState"
+        },
+        "moved_to": {
+          "description": "Where a moved workspace went, as its owner stated it; absent for an active one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "name",
+        "carrier_state"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "x-ordin-commands": [
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/TeamCarrierInput"
+      },
+      "ipc_name": "team_carrier",
+      "name": "team.carrier",
+      "rest_path": "/v1/team/carrier",
+      "result": {
+        "$ref": "#/$defs/TeamCarrierRef"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/TeamMoveInput"
+      },
+      "ipc_name": "team_move",
+      "name": "team.move",
+      "rest_path": "/v1/team/move",
+      "result": {
+        "$ref": "#/$defs/TeamMoved"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/TeamOpenFromServerInput"
+      },
+      "ipc_name": "team_open_from_server",
+      "name": "team.open_from_server",
+      "rest_path": "/v1/team/open_from_server",
+      "result": {
+        "$ref": "#/$defs/Workspace"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/Done"
+      },
+      "ipc_name": "team_mine",
+      "name": "team.mine",
+      "rest_path": "/v1/team/mine",
+      "result": {
+        "items": {
+          "$ref": "#/$defs/TeamMine"
+        },
+        "type": "array"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/TeamIdInput"
+      },
+      "ipc_name": "team_members",
+      "name": "team.members",
+      "rest_path": "/v1/team/members",
+      "result": {
+        "items": {
+          "$ref": "#/$defs/TeamMember"
+        },
+        "type": "array"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/TeamInviteInput"
+      },
+      "ipc_name": "team_invite",
+      "name": "team.invite",
+      "rest_path": "/v1/team/invite",
+      "result": {
+        "$ref": "#/$defs/TeamInvited"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/TeamSetRoleInput"
+      },
+      "ipc_name": "team_set_role",
+      "name": "team.set_role",
+      "rest_path": "/v1/team/set_role",
+      "result": {
+        "$ref": "#/$defs/Done"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/TeamRemoveInput"
+      },
+      "ipc_name": "team_remove",
+      "name": "team.remove",
+      "rest_path": "/v1/team/remove",
+      "result": {
+        "$ref": "#/$defs/Done"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/TeamActivityInput"
+      },
+      "ipc_name": "team_activity",
+      "name": "team.activity",
+      "rest_path": "/v1/team/activity",
+      "result": {
+        "$ref": "#/$defs/Page_TeamActivityRow"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/TeamSyncPublishInput"
+      },
+      "ipc_name": "team_sync_publish",
+      "name": "team_sync.publish",
+      "rest_path": "/v1/team_sync/publish",
+      "result": {
+        "$ref": "#/$defs/TeamSyncPublished"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/TeamSyncPullInput"
+      },
+      "ipc_name": "team_sync_pull",
+      "name": "team_sync.pull",
+      "rest_path": "/v1/team_sync/pull",
+      "result": {
+        "$ref": "#/$defs/TeamPullPage"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/TeamSyncPutFileInput"
+      },
+      "ipc_name": "team_sync_put_file",
+      "name": "team_sync.put_file",
+      "rest_path": "/v1/team_sync/put_file",
+      "result": {
+        "$ref": "#/$defs/Done"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/TeamSyncGetFileInput"
+      },
+      "ipc_name": "team_sync_get_file",
+      "name": "team_sync.get_file",
+      "rest_path": "/v1/team_sync/get_file",
+      "result": {
+        "$ref": "#/$defs/TeamSyncFile"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/TeamIdInput"
+      },
+      "ipc_name": "team_sync_workspaces",
+      "name": "team_sync.workspaces",
+      "rest_path": "/v1/team_sync/workspaces",
+      "result": {
+        "items": {
+          "$ref": "#/$defs/TeamSyncWorkspace"
+        },
+        "type": "array"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/TeamSyncMarkMovedInput"
+      },
+      "ipc_name": "team_sync_mark_moved",
+      "name": "team_sync.mark_moved",
+      "rest_path": "/v1/team_sync/mark_moved",
+      "result": {
+        "$ref": "#/$defs/Done"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/TeamMemorySearchInput"
+      },
+      "ipc_name": "team_memory_search",
+      "name": "team_memory.search",
+      "rest_path": "/v1/team_memory/search",
+      "result": {
+        "items": {
+          "$ref": "#/$defs/TeamFact"
+        },
+        "type": "array"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/RegisterSharedPublishInput"
+      },
+      "ipc_name": "register_shared_publish",
+      "name": "register_shared.publish",
+      "rest_path": "/v1/register_shared/publish",
+      "result": {
+        "$ref": "#/$defs/RegisterSharedPublished"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/RegisterSharedPullInput"
+      },
+      "ipc_name": "register_shared_pull",
+      "name": "register_shared.pull",
+      "rest_path": "/v1/register_shared/pull",
+      "result": {
+        "$ref": "#/$defs/RegisterSharedPage"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/RegisterSharedReadInput"
+      },
+      "ipc_name": "register_shared_read",
+      "name": "register_shared.read",
+      "rest_path": "/v1/register_shared/read",
+      "result": {
+        "$ref": "#/$defs/RegisterSharedAnswer"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/TeamIdInput"
+      },
+      "ipc_name": "team_knowledge_sources",
+      "name": "team_knowledge.sources",
+      "rest_path": "/v1/team_knowledge/sources",
+      "result": {
+        "items": {
+          "$ref": "#/$defs/TeamKnowledgeSource"
+        },
+        "type": "array"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/TeamKnowledgeAddSourceInput"
+      },
+      "ipc_name": "team_knowledge_add_source",
+      "name": "team_knowledge.add_source",
+      "rest_path": "/v1/team_knowledge/add_source",
+      "result": {
+        "$ref": "#/$defs/TeamKnowledgeSource"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/TeamKnowledgeRemoveSourceInput"
+      },
+      "ipc_name": "team_knowledge_remove_source",
+      "name": "team_knowledge.remove_source",
+      "rest_path": "/v1/team_knowledge/remove_source",
+      "result": {
+        "$ref": "#/$defs/Done"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/TeamKnowledgeNightlyInput"
+      },
+      "ipc_name": "team_knowledge_set_nightly_check",
+      "name": "team_knowledge.set_nightly_check",
+      "rest_path": "/v1/team_knowledge/set_nightly_check",
+      "result": {
+        "$ref": "#/$defs/Done"
+      },
+      "scope": "any"
+    }
+  ]
+}

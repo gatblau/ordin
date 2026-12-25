@@ -39,6 +39,8 @@ check:
 ## Run every check except the tests, in order, stopping at the first failure. CI runs this.
 ci:
 	cargo deny check licenses advisories sources
+	# The sandbox daemon has a lock file and a policy of its own.
+	$(MAKE) -C sandbox/sandbox-host deny
 	cd $(SCREENS) && npx license-checker-rseidelsohn --production --excludePrivatePackages --onlyAllow "MIT;Apache-2.0;BSD-3-Clause;ISC;0BSD;Apache-2.0 OR MIT;(MPL-2.0 OR Apache-2.0)"
 	cd $(SCREENS) && npm audit --omit=dev
 	cargo fmt --check
@@ -49,10 +51,16 @@ ci:
 	cargo clippy --workspace -- -D warnings
 	# The same with the minutes switch on: whisper.cpp needs CMake and Clang (plan 07 Phase 9, FU-007).
 	cargo clippy --workspace --features ordin-desktop/minutes -- -D warnings
+	# The register switch (OrdinDesktop.md DSK-RG-1).
+	cargo clippy -p ordin-desktop --features register -- -D warnings
+	# The team server switches (DSK-RG-1), and the server program's team profile (OrdinServer.md SRV-TS-1).
+	cargo clippy -p ordin-desktop -p ordin-server-connector --features ordin-desktop/team-memory,ordin-desktop/register --tests -- -D warnings
+	cargo clippy -p ordin-server -p ordin-remote-api -p ordin-team-server -p ordin-register-runtime -p ordin-team-knowledge-server --features ordin-server/team-profile --tests -- -D warnings
 	cargo run -p ordin-service-api --bin ordin-service-api-gen -- check $(SCREENS)
 	# The minutes build writes the same three files plus minutes.gen.ts and minutes.schema.gen.json (plan 07 FU-015);
-	# with authoring, authoring.gen.ts and authoring.schema.gen.json too (ServiceApi.md SVC-AB-1).
-	cargo run -p ordin-service-api --features minutes,authoring --bin ordin-service-api-gen -- check $(SCREENS)
+	# with authoring, authoring.gen.ts and authoring.schema.gen.json too (ServiceApi.md SVC-AB-1); with register,
+	# register.gen.ts and register.schema.gen.json (SVC-RG-1).
+	cargo run -p ordin-service-api --features minutes,authoring,register,team-workspace --bin ordin-service-api-gen -- check $(SCREENS)
 	cd $(SCREENS) && npx svelte-check
 	$(MAKE) ui-contract-check
 
@@ -65,7 +73,7 @@ ui-contract-check:
 	rm -rf $(UI_REQUESTS)
 	cd $(SCREENS) && ORDIN_UI_REQUESTS_DIR=$(UI_REQUESTS) npx vitest run
 	# With the minutes and agent builder rows: the screens send them to a backend that answers them (plan 07 FU-015).
-	cargo run -q -p ordin-service-api --features minutes,authoring --bin ordin-service-api-check-requests -- $(UI_REQUESTS) $(SCREENS)/tests/support/refused-on-purpose.txt
+	cargo run -q -p ordin-service-api --features minutes,authoring,register,team-workspace --bin ordin-service-api-check-requests -- $(UI_REQUESTS) $(SCREENS)/tests/support/refused-on-purpose.txt
 
 .PHONY: first-start-check
 ## Start the real core on an empty data root with the agents the release bundles
@@ -147,6 +155,11 @@ test:
 	cargo test --workspace
 	# The crates the minutes switch changes, built with it on (plan 07 Phase 9).
 	cargo test -p ordin-desktop -p ordin-host -p ordin-service-api -p ordin-dictation -p ordin-minutes -p ordin-obs --features ordin-desktop/minutes
+	# The crates the register switch changes, built with it on (DSK-RG-1).
+	cargo test -p ordin-desktop -p ordin-service-api --features ordin-desktop/register
+	# The same with the team server switches (DSK-RG-1), and the server program's team profile (SRV-TS-1).
+	cargo test -p ordin-desktop -p ordin-service-api -p ordin-server-connector --features ordin-desktop/team-memory,ordin-desktop/register
+	cargo test -p ordin-server -p ordin-remote-api -p ordin-team-server -p ordin-register-runtime -p ordin-team-knowledge-server --features ordin-server/team-profile
 
 .PHONY: harness-test
 ## Run the harness test job against the real Claude Code at the pinned version. Not in `check`:

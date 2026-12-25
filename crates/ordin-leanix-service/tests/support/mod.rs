@@ -195,7 +195,7 @@ impl Env {
                     http: reqwest::Client::new(),
                     browser: None,
                 },
-                Some(pool.clone()),
+                Some(pool.clone().into()),
             )
             .await
             .expect("identity"),

@@ -221,6 +221,9 @@ async fn start_wires_every_module_of_the_build_with_no_switch() {
             Provider::Projects,
             Provider::Knowledge,
             Provider::OrdinHost,
+            // DSK-RG-1 with `register`.
+            #[cfg(feature = "register")]
+            Provider::Register,
             // Row 3.44 with `authoring` (plan 44 FU-007).
             #[cfg(feature = "authoring")]
             Provider::Authoring,
@@ -266,6 +269,62 @@ async fn start_wires_every_module_of_the_build_with_no_switch() {
 
 // Integration stub (§6.4): construction records the order of 3.1–3.49 with the real modules; a
 // wiring step whose module is not built stops start naming the row.
+/// A register revision of the connected team reaches the Register Service's status; another team's, and
+/// another function's, do not.
+// spec: ordin-desktop/components/OrdinDesktop#DSK-RG-1
+#[cfg(feature = "register")]
+#[tokio::test]
+async fn a_newer_register_revision_shows_in_the_status() {
+    use ordin_service_api::{EventEnvelope, ServiceApiVersion, ServiceEvent};
+    use ordin_types::domain::register::{SharedRevision, TeamFunction, TeamRevision};
+    use ordin_types::{BackendId, TeamId};
+
+    let dir = TempDir::new("register-revision");
+    let runner = wire_all(&dir).await;
+    let register = runner.modules.register.clone().expect("the register");
+    let (backend, team) = (BackendId::new(), TeamId::new());
+    let journal = runner.modules.journal.clone().expect("the journal");
+    sqlx::query(
+        "INSERT OR REPLACE INTO register_settings (id, backend_id, team_id) VALUES (1, ?, ?)",
+    )
+    .bind(backend.to_string())
+    .bind(team.to_string())
+    .execute(journal.datastore().sqlite().expect("sqlite"))
+    .await
+    .unwrap();
+    let (events, received) = tokio::sync::broadcast::channel(8);
+    let stop = tokio_util::sync::CancellationToken::new();
+    let routing = tokio::spawn(crate::core::register_revisions(
+        register.clone(),
+        received,
+        stop,
+    ));
+    for (team_id, revision, function) in [
+        (team, 4, TeamFunction::Register),
+        (TeamId::new(), 9, TeamFunction::Register),
+        (team, 8, TeamFunction::Workspace),
+    ] {
+        let event = ServiceEvent::TeamRevision {
+            team_id,
+            revision: TeamRevision(revision),
+            function,
+        };
+        let sent = events.send(Arc::new(EventEnvelope {
+            api_version: ServiceApiVersion { major: 1, minor: 0 },
+            backend,
+            seq: 1,
+            at: ordin_types::time::Timestamp::now(),
+            event,
+        }));
+        assert!(sent.is_ok());
+    }
+    // The routing ends when the bridge closes, after everything sent before.
+    drop(events);
+    routing.await.unwrap();
+    let status = register.status().await.unwrap();
+    assert_eq!(status.newer_revision, Some(SharedRevision(4)));
+}
+
 #[tokio::test]
 async fn a_wiring_step_before_its_row_stops_start() {
     let dir = TempDir::new("early-step");

@@ -203,6 +203,12 @@
   <!-- SM-RAIL-1: Settings at the foot of the rail, opened where the person is (SM-OS-1). -->
   {#if answers(local, 'settings.get')}
     <div class="rail-foot">
+      <!-- SM-RG-1: the Register screen, opened from the side rail when the build has the register. -->
+      <!-- spec: ordin-desktop/components/ScreensModule#SM-RG-1
+      -->
+      {#if answers(local, 'register.status')}
+        <button type="button" class="rail-entry rail-register" onclick={() => openScreen(app, local.id, null, 'register')}>{t('rail-register')}</button>
+      {/if}
       <button type="button" class="rail-entry rail-settings" aria-pressed={settingsInFront} onclick={() => openScreen(app, local.id, null, SCREEN_IDS.settings)}>
         {t('rail-settings')}
       </button>

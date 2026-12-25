@@ -2,7 +2,6 @@
 //! and per added Error Table row, against a stand-in host (`wiremock`) serving a test zip of ten small
 //! files and `LICENSES.md`. No test reaches the network.
 
-use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};

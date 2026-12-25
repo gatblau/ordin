@@ -257,10 +257,28 @@ impl Fixture {
         Self::with_token_source(timings, |tokens| tokens as Arc<dyn TokenSource>).await
     }
 
+    /// A desktop with no connections of its own and these team servers.
+    pub async fn with_teams(teams: Arc<dyn TeamServersToAsk>) -> Fixture {
+        Self::build(
+            quick_timings(),
+            |tokens| tokens as Arc<dyn TokenSource>,
+            Some(teams),
+        )
+        .await
+    }
+
     /// As `with_timings`, with the client's `TokenSource` built around the fake.
     pub async fn with_token_source(
         timings: Timings,
         source: impl FnOnce(Arc<FakeTokens>) -> Arc<dyn TokenSource>,
+    ) -> Fixture {
+        Self::build(timings, source, None).await
+    }
+
+    async fn build(
+        timings: Timings,
+        source: impl FnOnce(Arc<FakeTokens>) -> Arc<dyn TokenSource>,
+        team_servers: Option<Arc<dyn TeamServersToAsk>>,
     ) -> Fixture {
         log_buffer();
         let dir = TempDir::new();
@@ -268,6 +286,7 @@ impl Fixture {
         let tokens = FakeTokens::new();
         let client = KnowledgeQueryClient::with_parts(
             KnowledgeClientDeps {
+                team_servers,
                 journal: Arc::clone(&journal),
                 identity: None,
                 http: reqwest::Client::new(),
@@ -303,6 +322,7 @@ impl Fixture {
         let journal = open_journal(&dir).await;
         let client = KnowledgeQueryClient::with_parts(
             KnowledgeClientDeps {
+                team_servers: None,
                 journal: Arc::clone(&journal),
                 identity: None,
                 http: reqwest::Client::new(),

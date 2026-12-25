@@ -737,6 +737,47 @@ fn leanix_of(row: &Row) -> LeanixAccess {
     }
 }
 
+/// A team server's own tokens for its knowledge sources, each under the fixed secret name
+/// `knowledge-source-<name>`. They are not accounts, so no `Credential` row is written; the Team
+/// Knowledge Server keeps the names. A token is never logged.
+// spec: ordin-desktop/components/TeamKnowledgeServer#TKN-BD-1
+impl IdentityService {
+    fn source_secret(&self, name: &str) -> Result<SecretName, CredError> {
+        if self.inner.program == Program::Desktop {
+            return fail(code::FLOW_NOT_OFFERED);
+        }
+        SecretName::new(&format!("knowledge-source-{name}"))
+    }
+
+    pub async fn save_source_token(
+        &self,
+        name: &str,
+        token: SecretString,
+    ) -> Result<(), CredError> {
+        let secret = self.source_secret(name)?;
+        self.inner
+            .secrets
+            .put(&secret, token.expose().as_bytes())
+            .await
+    }
+
+    /// `Ok(None)` when none is stored under the name.
+    pub async fn source_token(&self, name: &str) -> Result<Option<SecretString>, CredError> {
+        let secret = self.source_secret(name)?;
+        let Some(bytes) = self.inner.secrets.get(&secret).await? else {
+            return Ok(None);
+        };
+        let text =
+            String::from_utf8(bytes.to_vec()).or_else(|_| fail(code::SECRET_STORE_CORRUPT))?;
+        Ok(Some(SecretString::new(text)))
+    }
+
+    pub async fn remove_source_token(&self, name: &str) -> Result<(), CredError> {
+        let secret = self.source_secret(name)?;
+        self.inner.secrets.delete(&secret).await
+    }
+}
+
 fn log_completed(credential: &Credential, method: &str) {
     tracing::info!(
         target: "ordin_identity",

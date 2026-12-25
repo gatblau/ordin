@@ -206,19 +206,25 @@ impl Inner {
 
         let context = self.caller_context(&who, None);
         let guard = self.auth.mint(context.clone()).await?;
-        let outcome = as_recall_query(self.service.recall(guard.cx(correlation_id, None), &body))
-            .await
-            .map_err(map_call_error)?
-            .data;
+        // spec: ordin-desktop/components/MemoryService#MS-TS-1
+        let (local, team) = tokio::join!(
+            as_recall_query(self.service.recall(guard.cx(correlation_id, None), &body)),
+            self.team_search(&who, &input)
+        );
+        let outcome = local.map_err(map_call_error)?.data;
         drop(guard);
 
-        let abstained = outcome.abstained;
+        let mut abstained = outcome.abstained;
         let only = match place {
             MemoryPlace::Workspace(w) if !self.settings().use_everywhere => Some(w),
             _ => None,
         };
         let (mut facts, links) = self.map_outcome(outcome, &context, only).await?;
         suppress_deprecated(&mut facts, false);
+        let team = self
+            .team_step(team, &mut facts, usize::from(input.result_cap))
+            .await?;
+        abstained = abstained && team.ids.is_empty();
 
         let recall_id = if matches!(who, MemoryCaller::KnowledgeAgent { .. }) {
             MemoryRecallId(Uuid::nil())
@@ -253,7 +259,12 @@ impl Inner {
                 agent_instance_id: agent_of(&who),
                 recalled_at: Timestamp::now(),
                 wider: log_json,
-                facts: facts.iter().map(|f| f.id).collect(),
+                // The log refers to this computer's facts; a team fact has no row here.
+                facts: facts
+                    .iter()
+                    .map(|f| f.id)
+                    .filter(|id| !team.ids.contains(id))
+                    .collect(),
                 links: links_for_log(&links, &facts),
                 outside: outside_rows,
             };
@@ -281,6 +292,8 @@ impl Inner {
             searches = input.searches.as_ref().map_or(0, Vec::len),
             folders_named = input.folders.as_ref().map_or(0, Vec::len),
             links = links.len(),
+            team_facts = team.ids.len(),
+            team_unavailable = team.unavailable,
             correlation_id,
             "memory.recalled"
         );
@@ -292,6 +305,7 @@ impl Inner {
             wider,
             order,
             wider_status: status,
+            team_unavailable: team.unavailable,
         })
     }
 

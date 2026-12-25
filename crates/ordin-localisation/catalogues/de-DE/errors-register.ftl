@@ -1,0 +1,29 @@
+# ordin-register, Registerdienst: das Architekturregister
+error-rgs-filter-field-unknown = Mit diesem Feld lässt sich die Liste nicht eingrenzen.
+error-rgs-filter-operator = Diese Art, die Liste einzugrenzen, passt nicht zu diesem Feld.
+error-rgs-unknown-type = Diese Art von Eintrag gibt es im Register nicht.
+error-rgs-unknown-field = Dieses Feld wurde für diese Art von Eintrag noch nicht angelegt. Legen Sie es zuerst an.
+error-rgs-field-kind = Dieser Wert passt nicht zum Feld.
+error-rgs-relation-not-allowed = Diese beiden Einträge lassen sich so nicht verknüpfen.
+error-rgs-core-field-value = Dieser Wert gehört nicht zu den Auswahlmöglichkeiten für dieses Feld.
+error-rgs-core-field-not-for-type = Diese Art von Eintrag hat dieses Feld nicht.
+error-rgs-date-range = Das Enddatum darf nicht vor dem Startdatum liegen.
+error-rgs-report-param = Dieser Bericht lässt sich mit diesen Einstellungen nicht erstellen.
+error-rgs-validity = Das Enddatum der Verknüpfung darf nicht vor ihrem Startdatum liegen.
+error-rgs-relation-cardinality = Diese Verknüpfung gibt es schon, oder dieser Eintrag kann keine weitere dieser Art haben.
+error-rgs-parent-not-allowed = Dieser Eintrag kann nicht unter jenen gesetzt werden.
+error-rgs-parent-loop = Ein Eintrag kann nicht unter einem seiner eigenen Teile stehen.
+error-rgs-not-found = Dieser Eintrag ist nicht mehr im Register.
+error-rgs-version-stale = Dieser Eintrag wurde geändert, seit Sie ihn geöffnet haben. Öffnen Sie ihn erneut, um die neueste Fassung zu sehen.
+error-rgs-state-transition = Diese Änderung lässt sich im Moment nicht an diesem Eintrag vornehmen.
+error-rgs-conflicts-unresolved = Einige Einträge wurden von Ihnen und von jemand anderem geändert. Wählen Sie, was behalten werden soll, und veröffentlichen Sie dann.
+error-rgs-resolve-incomplete = Wählen Sie für jedes Feld, das sich unterscheidet, aus, was behalten werden soll.
+error-rgs-not-connected = Dieses Register ist noch nicht mit einem Team geteilt.
+error-rgs-role-refused = Sie können das Register dieses Teams lesen, aber nicht ändern.
+error-rgs-permission = Dieser Agent darf das im Register nicht tun.
+error-rgs-store = Ordin konnte das Register auf diesem Computer nicht speichern. Machen Sie etwas Speicherplatz frei und versuchen Sie es erneut.
+# ordin-register-runtime, Register Runtime: the shared register on the team server
+error-rrt-invalid = Einige dieser Änderungen verletzen die Regeln des Registers, deshalb wurde keine geteilt. Korrigieren Sie sie und veröffentlichen Sie erneut.
+error-rrt-not-found = Dieser Eintrag ist nicht im gemeinsamen Register.
+error-rrt-relation-end-missing = Eine Verknüpfung zeigt auf einen Eintrag, den das gemeinsame Register nicht hat. Veröffentlichen Sie auch diesen Eintrag.
+error-rrt-stale-base = Jemand hat neuere Änderungen an einigen dieser Einträge veröffentlicht. Holen Sie sie, wählen Sie, was bleiben soll, und veröffentlichen Sie dann erneut.

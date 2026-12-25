@@ -1,8 +1,8 @@
 # SPEC: Register Runtime
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved by the user 2026-12-22 (added 2026-12-22, ADR-151, decision 128)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved by the user 2026-12-22 (added 2026-12-22, ADR-151, decision 128); the amendment of 2026-12-23 (application fits, `portfolio` and `matrix` reports) was approved by the user 2026-12-24
 > **Mode:** greenfield
-> **derivedFromHld:** 0.99.23
+> **derivedFromHld:** 0.99.23; the amendment of 2026-12-23: 0.99.25 (decision 129)
 > **Crate:** `ordin-register-runtime` · **Build phase:** 7 · **Programs:** T · **Build switch:** `register-runtime`
 > **Dependencies:** Team Server, Remote API
 
@@ -77,6 +77,8 @@ pub struct Element { pub id: RegisterItemId, pub core_type: CoreType, pub name: 
     pub radar_ring: Option<RadarRing>, pub radar_quadrant: Option<RadarQuadrant>, pub radar_note: Option<String> /* ≤ 2,000 */, // it_component only
     pub maturity_current: Option<MaturityLevel>, pub maturity_target: Option<MaturityLevel>,
     pub maturity_assessed_on: Option<chrono::NaiveDate>, pub maturity_note: Option<String> /* ≤ 2,000 */, // business_capability only
+    pub business_fit: Option<FitLevel>, pub technical_fit: Option<FitLevel>,
+    pub fit_assessed_on: Option<chrono::NaiveDate>, pub fit_note: Option<String> /* ≤ 2,000 */, // application only
     pub start: Option<chrono::NaiveDate>, pub end: Option<chrono::NaiveDate>, // initiative and objective only; end not before start
     pub extra: std::collections::BTreeMap<FieldKey, ExtraValue>,
     pub external_links: Vec<ExternalLink>, pub provenance: Provenance }
@@ -156,7 +158,7 @@ Payments API is at revision 41 on the server → `409 {"code":"RRT_STALE_BASE","
 3. **Check every base in the transaction.** Inside the Team Server's transaction, `SELECT revision FROM register_runtime.items WHERE team_id = $1 AND id = ANY($2) FOR UPDATE`. A change with `base = None` whose id already exists, or with a base differing from the current revision, or a `Delete` of an unknown id, is a conflict. Any conflict → `PolicyRefusal { code: "RRT_STALE_BASE", items }`; the Team Server rolls back.
 4. **Apply.** Write each item with `revision` = the new team revision and `at` = the apply time; copy the previous row to `item_versions` with its own `at` as `recorded_at` and the apply time as `replaced_at`, so each version has a recorded interval (RegisterService.md step 9) for the reports that read a past date; a delete keeps a tombstone with `deleted = true`. Relations deleted with an element are tombstoned in the same transaction.
 5. **Pull.** Items of the team with `revision > since`, ordered by revision then id, 500 per page, with tombstones.
-6. **Read.** As RegisterService.md steps 8, 9 and 15 (all ten reports, the planning-view fields read from `body`) over the team's rows, excluding tombstones, using PostgreSQL full-text search for `text` and a recursive CTE for neighbours (`LIMIT 501`, `truncated`). Every answer carries `tier = shared` and the team's current revision.
+6. **Read.** As RegisterService.md steps 8, 9 and 15 (all twelve reports, including `portfolio` and `matrix`; the planning-view fields, the fits among them, read from `body`) over the team's rows, excluding tombstones, using PostgreSQL full-text search for `text` and a recursive CTE for neighbours (`LIMIT 501`, `truncated`). Every answer carries `tier = shared` and the team's current revision.
 7. **Retention.** The Team Server's daily retention removes `item_versions` older than its retention days; the shared register's current rows and tombstones are never removed.
 
 ## Data Model
@@ -185,7 +187,7 @@ CREATE TABLE register_runtime.item_versions (
 );
 ```
 
-The planning-view fields (criticality, radar, maturity, `start` and `end`) are read from `body` and have no column here; `recorded_at` gives each past version its recorded interval, which the `radar` and `maturity_gap` reports read. Rollback: new schema only; forward-only.
+The planning-view fields (criticality, radar, maturity, the application fits, `start` and `end`) are read from `body` and have no column here; `recorded_at` gives each past version its recorded interval, which the `radar` and `maturity_gap` reports read. Rollback: new schema only; forward-only.
 
 ## Error Table
 
@@ -243,6 +245,10 @@ Feature: Register Runtime
     When a member publishes a business capability with maturity_current "L6"
     Then the answer is RRT_INVALID naming that item with reason RGS_CORE_FIELD_VALUE, and the team revision is unchanged
 
+  Scenario: Error path — a change with a fit outside its values is refused
+    When a member publishes an application with business_fit "good"
+    Then the answer is RRT_INVALID naming that item with reason RGS_CORE_FIELD_VALUE, and the team revision is unchanged
+
   Scenario: Every read states its tier and revision
     When a member searches the shared register
     Then the answer carries tier "shared" and the current revision
@@ -252,8 +258,21 @@ Feature: Register Runtime
 
 - **Performance:** search and depth-1 neighbours over 5,000 elements and 20,000 relations under 500 ms p95 on a local network (A-77); publish of 500 changes under 1 s p95.
 - **Security:** only through the Remote API and the Team Server's membership checks; filters parsed and bound as parameters; element text is untrusted content.
-- **Observability:** metrics `register_runtime_publish_total{outcome}`, `register_runtime_conflicts_total`, `register_runtime_read_seconds{action}`; log fields `team_id`, `revision`, `items`, `conflicts`; spans `register_runtime.apply`, `register_runtime.read`.
+- **Observability:** log fields `team_id`, `revision`, `items`, `conflicts`; spans `register_runtime.apply`, `register_runtime.read`. It exports no metric: metrics belong to the agent profile (Metrics.md).
 
 ## Gaps
 
 None. (G-RGS-2 of RegisterService.md, the direction of `consumed_by`, was settled by the user on 22 Dec 2026 and applies to the shared tier's `dependency_impact` report as to the local one.)
+
+## Amendment 2026-12-24 — What the text left open (RRT-WR-1 to RRT-WR-6) (ADR-151)
+
+> **Status: Approved by the user 2026-12-25.** derivedFromHld: 0.99.26. These assertions state what was built where the text above was silent; none changes what it says.
+
+- **RRT-WR-1 — the message** of a register change set, 1 to 500 characters, is checked at the Service API and not kept.
+- **RRT-WR-2 — one item twice.** A change set that names an item twice is refused with `SVC_INPUT_INVALID`: it cannot be read as one change for each item.
+- **RRT-WR-3 — history.** The `version` of a history row is the shared revision that wrote it.
+- **RRT-WR-4 — `RegisterReadAnswer { tier, revision, answer }`.** `tier` is always `shared`. `answer` has the shape the local tier gives for the same read.
+- **RRT-WR-5 — a deleted item in a pull** is a `delete` change at the revision that deleted it. There is no separate `deleted` field.
+- **RRT-WR-6 — an item keeps its kind.** A relation or a field declaration written to the id of an item of another kind is refused with `RRT_INVALID` and `RGS_NOT_FOUND` for that item. An element there is refused with `RGS_CORE_FIELD_NOT_FOR_TYPE`. Without this one member could leave a row no other member can read.
+
+**Gaps:** None.

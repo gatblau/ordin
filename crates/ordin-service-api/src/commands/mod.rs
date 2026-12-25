@@ -54,6 +54,9 @@ pub mod plans;
 pub mod profile;
 pub mod projects;
 pub mod push;
+// spec: ordin-desktop/components/ServiceApi#SVC-RG-1
+#[cfg(feature = "register")]
+pub mod register;
 pub mod remote_agents;
 pub mod reports;
 pub mod runs;
@@ -62,6 +65,9 @@ pub mod setup;
 pub mod sharepoint;
 pub mod slack;
 pub mod team_knowledge;
+// spec: ordin-desktop/components/ServiceApi#SVC-TS-1
+#[cfg(feature = "team-workspace")]
+pub mod team_server;
 pub mod telegram;
 pub mod usage;
 pub mod voice;
@@ -130,6 +136,10 @@ pub struct ServiceHello {
 pub enum BackendProfile {
     Desktop,
     PersonalServer,
+    /// A team-profile server (`team_servers()` lists the servers whose greeting names it).
+    // spec: ordin-desktop/components/ServerConnector#SC-TS-1
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-TS-3
+    Team,
 }
 
 // ---- this program (OrdinDesktop.md) ----

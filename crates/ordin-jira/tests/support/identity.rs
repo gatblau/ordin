@@ -41,7 +41,7 @@ pub async fn identity(dir: &TempDir) -> Arc<IdentityService> {
         browser: None,
     };
     Arc::new(
-        IdentityService::new(config, Some(pool))
+        IdentityService::new(config, Some(pool.into()))
             .await
             .expect("the identity service starts"),
     )

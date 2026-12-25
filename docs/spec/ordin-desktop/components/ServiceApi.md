@@ -4694,9 +4694,13 @@ Feature: LeanIX commands only the person sends (SVC-LX-3)
   Scenario: Edge case — reading LeanIX state is open to callers other than the person
     Then PERSON_ONLY_COMMANDS does not contain "leanix.status", "leanix.access" or "leanix.changes"
 ```
+
 ## Amendment 2026-12-22 — Register and team commands (SVC-RG-1, SVC-TS-1) (ADR-151; Approved)
-> Approved by the user 2026-12-22. The Team Knowledge Server parts stay Draft until G-TKN-1 is closed. derivedFromHld: 0.99.22. ADR-151 (decision 128).
+
+> Approved by the user 2026-12-22. The Team Knowledge Server parts were approved 2026-12-24, when G-TKN-1 closed. derivedFromHld: 0.99.22. ADR-151 (decision 128).
+
 - **SVC-RG-1** A group **Register** (`RegisterService.md`) under build switch `register`. Every command is Local.
+
 | Command | Input | Result | Kind |
 |---|---|---|---|
 | `register.status` | `{}` | `RegisterStatus` | Read |
@@ -4716,16 +4720,68 @@ Feature: LeanIX commands only the person sends (SVC-LX-3)
 | `register.pull` | `{}` | `PullOutcome` | Change |
 | `register.set_access` | `{ workspace_id, agent_instance_id, level: "read" \| "read_and_edit" \| "read_edit_and_ask_to_publish" \| null }` | `{}` | Change |
 | `register.confirm_deletion` | `{ id, confirm }` | `{}` | Change |
+
 - **SVC-TS-1** A group **Team server** under `team-workspace`: `team.carrier`, `team.move`, `team.open_from_server` (TeamCarrier.md), Local; and the remote team modules `team`, `team_sync`, `team_memory`, `register_shared`, `team_knowledge`, Remote, answered only by a team-profile backend. A build without the switch answers `SVC_NOT_IN_THIS_VERSION`. Errors are the `RGS_`, `RRT_`, `TSRV_`, `TCAR_` and `TKN_` codes of EH-RG-1.
+
+```gherkin
 Feature: Register and team commands (SVC-RG, SVC-TS)
+
   Scenario: Happy path — register.search answers with its tier
     When register.search is called with tier local
     Then the answer's items carry tier "local"
+
   Scenario: Edge case — a build without the switch
     Given a desktop built without register
     When register.status is called
     Then the answer is SVC_NOT_IN_THIS_VERSION
+
   Scenario: Error path — team.move by a member who is not an owner
     When team.move is called
     Then the answer is TCAR_NOT_OWNER
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-24 — Files through a team server (SVC-WR-1) (ADR-151)
+
+> Written 2026-12-24 with the code of the team profile, in the direction code to spec; **approved by the user 2026-12-24**. derivedFromHld: 0.99.24. The specs gave `team_sync.put_file` and `team_sync.get_file` "bytes" without saying how bytes travel in a JSON command.
+
+- **SVC-WR-1 — file bytes.** `TeamSyncPutFileInput` is `{ team_id, sha256, bytes_b64 }` and `team_sync.get_file` answers `TeamSyncFile { bytes_b64 }`: the bytes travel in base64 inside the one JSON envelope, as those of `files.download` do. A file is at most `MAX_TEAM_FILE_BYTES` = 52,428,800 bytes (50 MiB). The body that carries one, the request of `put_file` and the reply of `get_file`, is at most `MAX_TEAM_FILE_BODY_BYTES`: the base64 length of the largest file plus 65,536 bytes for the envelope. This limit belongs to `team_sync.put_file` alone; every other command keeps the limit it had (LW-2, and 9 MiB for the text-saving commands and `team_sync.publish`).
+
+```gherkin
+Feature: Files through a team server (SVC-WR)
+
+  Scenario: Happy path — the largest file
+    Given two desktops that are members of the team "Platform"
+    When one puts a file of 52,428,800 bytes and the other gets it
+    Then the second desktop holds the same bytes
+
+  Scenario: Error path — one byte more
+    When a member puts a file of 52,428,801 bytes
+    Then the answer is TSRV_FILE_TOO_LARGE
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-24 — Team Carrier commands (SVC-TS-2) (ADR-151)
+
+> Written 2026-12-24 with the code, in the direction code to spec; **approved by the user 2026-12-24**. derivedFromHld: 0.99.24.
+
+- **SVC-TS-2 — inputs and who may send them.** `team_knowledge.share_workspace` and `team_knowledge.workspace_share_preview` take a further choice, `{ kind: "team_server", backend, team_id }`. `team.carrier { workspace_id }` answers the workspace's `CarrierRef`. `team.move { workspace_id, to }` has the budget `Transfer` and answers `{ copied_items, new_carrier }`. `team.open_from_server { backend, team_id, workspace_id }` answers the new workspace. `team.move` and `team.open_from_server` are person-only commands.
+
+**Gaps:** None.
+
+## Amendment 2026-12-24 (2) — Reading an agent's register level (SVC-RG-2) (ADR-151)
+
+> **Status: Approved by the user 2026-12-25.** derivedFromHld: 0.99.26. SVC-RG-1 could set an agent's level and not read it, so the choice of ScreensModule.md SM-RG-4 could not show the level in force.
+
+- **SVC-RG-2 — `register.access`** `{ workspace_id, agent_instance_id }` → `{ level: "read" | "read_and_edit" | "read_edit_and_ask_to_publish" | null }`, Read, Local, Interactive. `null` is no access. The screen offers no choice until the answer has arrived.
+
+```gherkin
+  Scenario: Happy path — the level in force
+    Given register.set_access gave an agent "read_and_edit"
+    When register.access is called for that agent and workspace
+    Then the answer's level is "read_and_edit"
+```
+
 **Gaps:** None.

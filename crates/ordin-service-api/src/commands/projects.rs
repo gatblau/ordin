@@ -335,42 +335,99 @@ macro_rules! input {
     };
 }
 
-input!(/// `projects.open` (`open_project`).
-    ProjectsOpenInput { place_id: PlaceId, workspace_id: WorkspaceId });
-input!(/// `projects.get` (SVC-SCR-4): `project(project_id)`.
-    ProjectsGetInput { project_id: ProjectId });
+input!(
+    /// `projects.open` (`open_project`).
+    ProjectsOpenInput {
+        place_id: PlaceId,
+        workspace_id: WorkspaceId
+    }
+);
+input!(
+    /// `projects.get` (SVC-SCR-4): `project(project_id)`.
+    ProjectsGetInput {
+        project_id: ProjectId
+    }
+);
 // spec: ordin-desktop/components/ServiceApi#SVC-CG-1
-input!(/// `projects.for_place` (ProjectService.md PRJ-CG-1): `project_for_place(place_id)`, `None` when the
+input!(
+    /// `projects.for_place` (ProjectService.md PRJ-CG-1): `project_for_place(place_id)`, `None` when the
     /// place is not open as a project.
-    ProjectsForPlaceInput { place_id: PlaceId });
+    ProjectsForPlaceInput { place_id: PlaceId }
+);
 // spec: ordin-desktop/components/ServiceApi#SVC-CG-1
 // spec: ordin-desktop/phase-2c-shared-types-wire#W-CG-8
-input!(/// `projects.workflow_branches` (PRJ-CG-4): the rows not removed and not brought in, newest first.
-    ProjectsWorkflowBranchesInput { project_id: ProjectId });
+input!(
+    /// `projects.workflow_branches` (PRJ-CG-4): the rows not removed and not brought in, newest first.
+    ProjectsWorkflowBranchesInput {
+        project_id: ProjectId
+    }
+);
 // spec: ordin-desktop/components/ServiceApi#SVC-CG-5
-input!(/// `projects.coding_task` (ProjectService.md PRJ-CG-9): one coding task, for the run screen's
+input!(
+    /// `projects.coding_task` (ProjectService.md PRJ-CG-9): one coding task, for the run screen's
     /// changes (ScreensModule.md SM-CG-7.1).
-    ProjectsCodingTaskInput { task_id: CodingTaskId });
-input!(/// `projects.bring_in_branch` (PRJ-CG-5); person only (SVC-CG-4).
-    ProjectsBringInBranchInput { project_id: ProjectId, branch: String });
-input!(/// `projects.push_branch` (PRJ-CG-6), always through the approval card; person only (SVC-CG-4).
-    ProjectsPushBranchInput { project_id: ProjectId, branch: String });
-input!(/// `projects.remove_branch` (PRJ-CG-7); person only (SVC-CG-4).
-    ProjectsRemoveBranchInput { project_id: ProjectId, branch: String, confirmed: bool });
-input!(/// `projects.close` (`close_project`).
-    ProjectsCloseInput { project_id: ProjectId });
-input!(/// `projects.status`.
-    ProjectsStatusInput { project_id: ProjectId });
+    ProjectsCodingTaskInput {
+        task_id: CodingTaskId
+    }
+);
+input!(
+    /// `projects.bring_in_branch` (PRJ-CG-5); person only (SVC-CG-4).
+    ProjectsBringInBranchInput {
+        project_id: ProjectId,
+        branch: String
+    }
+);
+input!(
+    /// `projects.push_branch` (PRJ-CG-6), always through the approval card; person only (SVC-CG-4).
+    ProjectsPushBranchInput {
+        project_id: ProjectId,
+        branch: String
+    }
+);
+input!(
+    /// `projects.remove_branch` (PRJ-CG-7); person only (SVC-CG-4).
+    ProjectsRemoveBranchInput {
+        project_id: ProjectId,
+        branch: String,
+        confirmed: bool
+    }
+);
+input!(
+    /// `projects.close` (`close_project`).
+    ProjectsCloseInput {
+        project_id: ProjectId
+    }
+);
+input!(
+    /// `projects.status`.
+    ProjectsStatusInput {
+        project_id: ProjectId
+    }
+);
 input!(/// `projects.diff`.
     ProjectsDiffInput { project_id: ProjectId, path: Option<String> });
 input!(/// `projects.history`.
     ProjectsHistoryInput { project_id: ProjectId, path: Option<String>, limit: u32 });
-input!(/// `projects.branches`.
-    ProjectsBranchesInput { project_id: ProjectId });
-input!(/// `projects.create_branch`.
-    ProjectsCreateBranchInput { project_id: ProjectId, name: String });
-input!(/// `projects.switch_branch`.
-    ProjectsSwitchBranchInput { project_id: ProjectId, name: String });
+input!(
+    /// `projects.branches`.
+    ProjectsBranchesInput {
+        project_id: ProjectId
+    }
+);
+input!(
+    /// `projects.create_branch`.
+    ProjectsCreateBranchInput {
+        project_id: ProjectId,
+        name: String
+    }
+);
+input!(
+    /// `projects.switch_branch`.
+    ProjectsSwitchBranchInput {
+        project_id: ProjectId,
+        name: String
+    }
+);
 // spec: ordin-desktop/components/ProjectService#PRJ-CP-1
 input!(/// `projects.commit`.
 ProjectsCommitInput {
@@ -390,16 +447,34 @@ ProjectsSaveFileInput {
     text: String,
     expected_hash: Option<Sha256Hex>,
 });
-input!(/// `projects.review`.
-    ProjectsReviewInput { project_id: ProjectId });
-input!(/// `projects.decide_entry`.
-    ProjectsDecideEntryInput { entry: ChangeSetEntryId, decision: EntryDecision });
-input!(/// `projects.undo_change` (SVC-FBR-1).
-    ProjectsUndoChangeInput { task: CodingTaskId, path: String });
-input!(/// `projects.merge_run` (SVC-FBR-1).
-    ProjectsMergeRunInput { task: CodingTaskId });
-input!(/// `projects.discard_run` (SVC-FBR-1).
-    ProjectsDiscardRunInput { task: CodingTaskId });
+input!(
+    /// `projects.review`.
+    ProjectsReviewInput {
+        project_id: ProjectId
+    }
+);
+input!(
+    /// `projects.decide_entry`.
+    ProjectsDecideEntryInput {
+        entry: ChangeSetEntryId,
+        decision: EntryDecision
+    }
+);
+input!(
+    /// `projects.undo_change` (SVC-FBR-1).
+    ProjectsUndoChangeInput {
+        task: CodingTaskId,
+        path: String
+    }
+);
+input!(
+    /// `projects.merge_run` (SVC-FBR-1).
+    ProjectsMergeRunInput { task: CodingTaskId }
+);
+input!(
+    /// `projects.discard_run` (SVC-FBR-1).
+    ProjectsDiscardRunInput { task: CodingTaskId }
+);
 input!(/// `projects.run_check`.
 ProjectsRunCheckInput {
     project_id: ProjectId,
@@ -407,12 +482,24 @@ ProjectsRunCheckInput {
     command: String,
     origin: CommandOrigin,
 });
-input!(/// `projects.git_host_settings`.
-    ProjectsGitHostSettingsInput { project_id: ProjectId });
-input!(/// `projects.set_git_host_approval`.
-    ProjectsSetGitHostApprovalInput { project_id: ProjectId, kind: String, approval_required: bool });
-input!(/// `projects.language_plugins`.
-    ProjectsLanguagePluginsInput {});
+input!(
+    /// `projects.git_host_settings`.
+    ProjectsGitHostSettingsInput {
+        project_id: ProjectId
+    }
+);
+input!(
+    /// `projects.set_git_host_approval`.
+    ProjectsSetGitHostApprovalInput {
+        project_id: ProjectId,
+        kind: String,
+        approval_required: bool
+    }
+);
+input!(
+    /// `projects.language_plugins`.
+    ProjectsLanguagePluginsInput {}
+);
 input!(/// `projects.configure_language`.
 ProjectsConfigureLanguageInput {
     language: String,
@@ -420,60 +507,125 @@ ProjectsConfigureLanguageInput {
     enabled: bool,
     server_settings: serde_json::Value,
 });
-input!(/// `projects.restart_language_server`.
-    ProjectsRestartLanguageServerInput { language: String });
+input!(
+    /// `projects.restart_language_server`.
+    ProjectsRestartLanguageServerInput { language: String }
+);
 // spec: ordin-desktop/components/ServiceApi#SVC-CG-1
 input!(/// `projects.set_language_server_path` (ProjectService.md PRJ-LSF-4): `path` absent or `null` clears it.
     ProjectsSetLanguageServerPathInput { language: String, path: Option<String> });
 // spec: ordin-desktop/components/ServiceApi#SVC-LH-1
-input!(/// `projects.check_language_helper` (ProjectService.md PRJ-LHC-1).
-    ProjectsCheckLanguageHelperInput { language: String });
-input!(/// `projects.install_language_helper` (ProjectService.md PRJ-LHC-3): person-only.
-    ProjectsInstallLanguageHelperInput { language: String });
-input!(/// `projects.language_servers_answer`.
-    ProjectsLanguageServersAnswerInput { project_id: ProjectId });
-input!(/// `projects.answer_language_servers`.
-    ProjectsAnswerLanguageServersInput { project_id: ProjectId, allowed: bool });
-input!(/// `projects.editor_open`.
-    ProjectsEditorOpenInput { project_id: ProjectId, path: String });
-input!(/// `projects.lsp_send`.
-    ProjectsLspSendInput { session: StreamId, message: serde_json::Value });
-input!(/// `projects.editor_close`.
-    ProjectsEditorCloseInput { session: StreamId });
-input!(/// `projects.ides`.
-    ProjectsIdesInput {});
-input!(/// `projects.set_ide_enabled`.
-    ProjectsSetIdeEnabledInput { ide_id: String, enabled: bool });
+input!(
+    /// `projects.check_language_helper` (ProjectService.md PRJ-LHC-1).
+    ProjectsCheckLanguageHelperInput { language: String }
+);
+input!(
+    /// `projects.install_language_helper` (ProjectService.md PRJ-LHC-3): person-only.
+    ProjectsInstallLanguageHelperInput { language: String }
+);
+input!(
+    /// `projects.language_servers_answer`.
+    ProjectsLanguageServersAnswerInput {
+        project_id: ProjectId
+    }
+);
+input!(
+    /// `projects.answer_language_servers`.
+    ProjectsAnswerLanguageServersInput {
+        project_id: ProjectId,
+        allowed: bool
+    }
+);
+input!(
+    /// `projects.editor_open`.
+    ProjectsEditorOpenInput {
+        project_id: ProjectId,
+        path: String
+    }
+);
+input!(
+    /// `projects.lsp_send`.
+    ProjectsLspSendInput {
+        session: StreamId,
+        message: serde_json::Value
+    }
+);
+input!(
+    /// `projects.editor_close`.
+    ProjectsEditorCloseInput { session: StreamId }
+);
+input!(
+    /// `projects.ides`.
+    ProjectsIdesInput {}
+);
+input!(
+    /// `projects.set_ide_enabled`.
+    ProjectsSetIdeEnabledInput {
+        ide_id: String,
+        enabled: bool
+    }
+);
 input!(/// `projects.open_in_ide`.
     ProjectsOpenInIdeInput { project_id: ProjectId, ide_id: String, path: Option<String> });
-input!(/// `projects.terminal_open`.
-    ProjectsTerminalOpenInput { project_id: ProjectId, cols: u16, rows: u16 });
+input!(
+    /// `projects.terminal_open`.
+    ProjectsTerminalOpenInput {
+        project_id: ProjectId,
+        cols: u16,
+        rows: u16
+    }
+);
 input!(/// `projects.terminal_input`.
     // SPEC-GAP-24: the ServiceApi.md row writes `bytes` untyped (which reads as `String`), while the
     // owner's `terminal_input(terminal, bytes: Vec<u8>)` takes bytes; the owner's type is restated, so
     // `bytes` is a JSON array of numbers and terminal control bytes are not refused as text.
     ProjectsTerminalInputInput { terminal: StreamId, bytes: Vec<u8> });
-input!(/// `projects.terminal_resize`.
-    ProjectsTerminalResizeInput { terminal: StreamId, cols: u16, rows: u16 });
-input!(/// `projects.terminal_close`.
-    ProjectsTerminalCloseInput { terminal: StreamId });
-input!(/// `projects.check_now` (`fetch_followed` for one original).
-    ProjectsCheckNowInput { repo_place: PlaceId, branch: String });
+input!(
+    /// `projects.terminal_resize`.
+    ProjectsTerminalResizeInput {
+        terminal: StreamId,
+        cols: u16,
+        rows: u16
+    }
+);
+input!(
+    /// `projects.terminal_close`.
+    ProjectsTerminalCloseInput { terminal: StreamId }
+);
+input!(
+    /// `projects.check_now` (`fetch_followed` for one original).
+    ProjectsCheckNowInput {
+        repo_place: PlaceId,
+        branch: String
+    }
+);
 input!(/// `projects.set_check_commands` (SA-CLOSE-03 of the owner; ServiceApi.md SA-CLOSE-07).
     ProjectsSetCheckCommandsInput { project_id: ProjectId, commands: Vec<String> });
 // spec: ordin-desktop/components/ServiceApi#SVC-CL-2
-input!(/// `projects.remote_branches` (SVC-CL-1 of the clone amendment).
-    ProjectsRemoteBranchesInput { address: String });
+input!(
+    /// `projects.remote_branches` (SVC-CL-1 of the clone amendment).
+    ProjectsRemoteBranchesInput { address: String }
+);
 input!(/// `projects.start_clone`: `parent` absent or `null` is the default folder (SVC-CL-2).
     ProjectsStartCloneInput { address: String, branch: String, parent: Option<String> });
-input!(/// `projects.clone_progress` (SVC-CL-3).
-    ProjectsCloneProgressInput { clone_id: CloneId });
-input!(/// `projects.cancel_clone` (SVC-CL-3).
-    ProjectsCancelCloneInput { clone_id: CloneId });
-input!(/// `projects.clone_removal_facts` (SVC-CL-4).
-    ProjectsCloneRemovalFactsInput { source_link_id: SourceLinkId });
-input!(/// `projects.delete_downloaded_copy` (SVC-CL-5).
-    ProjectsDeleteDownloadedCopyInput { path: String });
+input!(
+    /// `projects.clone_progress` (SVC-CL-3).
+    ProjectsCloneProgressInput { clone_id: CloneId }
+);
+input!(
+    /// `projects.cancel_clone` (SVC-CL-3).
+    ProjectsCancelCloneInput { clone_id: CloneId }
+);
+input!(
+    /// `projects.clone_removal_facts` (SVC-CL-4).
+    ProjectsCloneRemovalFactsInput {
+        source_link_id: SourceLinkId
+    }
+);
+input!(
+    /// `projects.delete_downloaded_copy` (SVC-CL-5).
+    ProjectsDeleteDownloadedCopyInput { path: String }
+);
 
 // ---- checks ----
 

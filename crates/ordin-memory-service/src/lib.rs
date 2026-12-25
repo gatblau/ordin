@@ -33,6 +33,7 @@ mod sql;
 mod stances;
 mod store;
 mod team;
+mod team_recall;
 mod things;
 mod topics;
 mod triples;

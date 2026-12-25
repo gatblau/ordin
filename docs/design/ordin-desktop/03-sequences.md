@@ -2542,7 +2542,7 @@ sequenceDiagram
 
 ### Sequence: Answer from team knowledge with on-demand refresh (*added in revision 0.99.22, ADR-151*)
 
-**Trigger:** the Knowledge Query Client of a member's desktop asks the team server a question. **Result:** a merged, ranked, sourced answer within 1 s, with **More found** until 5 s. **Error posture:** a source that cannot be checked is answered from the current graph and named as not refreshed; a document the member could not open at its source is withheld.
+**Trigger:** the Knowledge Query Client of a member's desktop asks the team server a question. **Result:** a merged, ranked, sourced answer within 1 s, with **More found** until 5 s. **Error posture:** a source that cannot be checked is answered from the current graph and named as not refreshed; a document with a restriction of its own, and every document of a source that refuses the server, is withheld.
 
 ```mermaid
 sequenceDiagram

@@ -216,7 +216,7 @@ impl Stack {
         let profile = Arc::new(
             OrganisationProfileService::start(
                 ProfileMode::Read {
-                    pool,
+                    pool: pool.into(),
                     data_root: data_root.clone(),
                     http: reqwest::Client::new(),
                     build_defaults: InstallerSettings::default(),

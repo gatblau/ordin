@@ -6,6 +6,13 @@ use ordin_types::{CodedError, RepairAction};
 /// Every code the registry gives this crate. The ADR-110 and ADR-112 codes are owned here but not
 /// returned by the first build (ADR-121 item 9).
 pub const ALL_CODES: &[&str] = &[
+    // spec: ordin-desktop/components/TeamCarrier#TCAR_NOT_TEAM
+    "TCAR_MOVED",
+    "TCAR_NOT_OWNER",
+    "TCAR_NOT_TEAM",
+    "TCAR_READ_ONLY",
+    "TCAR_SAME_CARRIER",
+    "TCAR_UNREACHABLE",
     "TEAM_ADOPT_INVALID",
     "TEAM_ADOPT_NOT_READ_ITEM",
     "TEAM_ADOPT_PERSONAL_DATA",
@@ -118,14 +125,15 @@ impl TeamError {
                 action: Some(RepairAction::SignInAgain),
                 can_start: None,
             },
-            "TEAM_REMOTE_UNREACHABLE" | "TEAM_SHARE_RACE" | "TEAM_DATASTORE_UNAVAILABLE" => {
-                TeamError {
-                    code,
-                    retryable: true,
-                    action: Some(RepairAction::TryAgain),
-                    can_start: None,
-                }
-            }
+            "TEAM_REMOTE_UNREACHABLE"
+            | "TEAM_SHARE_RACE"
+            | "TEAM_DATASTORE_UNAVAILABLE"
+            | "TCAR_UNREACHABLE" => TeamError {
+                code,
+                retryable: true,
+                action: Some(RepairAction::TryAgain),
+                can_start: None,
+            },
             _ => TeamError::permanent(code),
         }
     }

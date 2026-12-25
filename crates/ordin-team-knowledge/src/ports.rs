@@ -2,7 +2,7 @@
 //! Each keeps its owner's exact signature, so the program's implementation is a direct delegation
 //! (TeamKnowledgeService.md *Shared Context* §2 and the team workspace amendment's Shared Context 3).
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ordin_identity::{CredError, PersonProfile};
@@ -10,6 +10,9 @@ use ordin_knowledge::{KnowledgeError, TeamPageFile, TeamPageImport, TeamPageImpo
 use ordin_memory_service::{MemoryError, TeamExportPage, TeamImportBatch, TeamImportOutcome};
 use ordin_projects::{BranchReviewRules, GitCredential, GithubError, RepoPermission};
 use ordin_push::{PublishCopyRequest, PushError, PushNotice, TeamShareProposal, TeamSyncProposal};
+use ordin_types::domain::register::{
+    TeamChangeSet, TeamFunction, TeamPullPage, TeamRevision, TeamRole,
+};
 use ordin_types::domain::{
     FolderAccess, FolderGrant, Grantee, RunState, SourceLink, SourceLinkKind, WorkingCopyItem,
     Workspace,
@@ -18,8 +21,9 @@ use ordin_types::num::Sha256Hex;
 use ordin_types::time::Timestamp;
 use ordin_types::wire::workflow_file::AgentRepositoryRef;
 use ordin_types::{
-    AgentInstanceId, ApprovalId, DashboardId, KnowledgePageId, MemoryFactId, PlaceId,
-    PublishedCopyId, RunId, SourceLinkId, TeamGrantId, TeamShareId, WorkflowId, WorkspaceId,
+    AgentInstanceId, ApprovalId, BackendId, DashboardId, KnowledgePageId, MemoryFactId, PlaceId,
+    PublishedCopyId, RunId, ServerConnectionId, SourceLinkId, TeamGrantId, TeamId, TeamShareId,
+    WorkflowId, WorkspaceId,
 };
 use ordin_workspaces::{
     GrantDecision, LinkLocation, LocalFolderCopied, LocalFolderSurvey, NewPendingGrant,
@@ -91,6 +95,115 @@ pub trait TeamPush: Send + Sync {
         req: PublishCopyRequest,
         standing: ApprovalId,
     ) -> Result<PublishedCopyId, PushError>;
+    /// Raises a team workspace's standing card, or answers the one still waiting: the first share of
+    /// a workspace carried by a team server, which sends no Git commit.
+    // spec: ordin-desktop/components/PushService#PSH-SY-2
+    async fn propose_team_sync(&self, p: TeamSyncProposal) -> Result<ApprovalId, PushError>;
+    /// Withdraws the standing card still waiting, if any.
+    async fn withdraw_team_sync(&self, ws: WorkspaceId) -> Result<(), PushError>;
+    /// The standing approval is still an approved team-sync approval (PSH-SY-1).
+    async fn standing_approved(&self, standing: ApprovalId) -> bool;
+}
+
+/// The team servers this desktop is paired with, through the program over the Server Connector
+/// (TeamCarrier.md *Shared Context*; ServerConnector.md SC-TS-1 to SC-TS-3).
+// spec: ordin-desktop/components/TeamCarrier#TeamCarrier
+#[async_trait::async_trait]
+pub trait TeamServers: Send + Sync {
+    /// The connected team servers with this person's teams; a server that is not connected is absent.
+    async fn team_servers(&self) -> Vec<TeamServerHere>;
+    async fn publish(
+        &self,
+        backend: BackendId,
+        team: TeamId,
+        change_set: TeamChangeSet,
+    ) -> Result<TeamRevision, TeamServerCallError>;
+    async fn pull(
+        &self,
+        backend: BackendId,
+        team: TeamId,
+        since: TeamRevision,
+        cursor: Option<String>,
+    ) -> Result<TeamPullPage, TeamServerCallError>;
+    async fn upload(
+        &self,
+        backend: BackendId,
+        team: TeamId,
+        sha256: &Sha256Hex,
+        path: &Path,
+    ) -> Result<(), TeamServerCallError>;
+    async fn download(
+        &self,
+        backend: BackendId,
+        team: TeamId,
+        sha256: &Sha256Hex,
+        to: &Path,
+    ) -> Result<(), TeamServerCallError>;
+    async fn workspaces(
+        &self,
+        backend: BackendId,
+        team: TeamId,
+    ) -> Result<Vec<TeamServerWorkspace>, TeamServerCallError>;
+    /// `team_sync.mark_moved`; with no `to` the workspace is back and takes changes again.
+    async fn mark_moved(
+        &self,
+        backend: BackendId,
+        team: TeamId,
+        workspace: WorkspaceId,
+        to: Option<String>,
+    ) -> Result<(), TeamServerCallError>;
+    /// `team_memory.search`: the facts as shared, best first.
+    async fn search_memory(
+        &self,
+        backend: BackendId,
+        team: TeamId,
+        workspace: WorkspaceId,
+        query: &str,
+        limit: u32,
+    ) -> Result<Vec<serde_json::Value>, TeamServerCallError>;
+    /// The `team_revision` events of every connected team server.
+    fn feed(&self) -> tokio::sync::broadcast::Receiver<TeamFeed>;
+}
+
+/// One connected team server.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TeamServerHere {
+    pub connection: ServerConnectionId,
+    pub backend: BackendId,
+    pub name: String,
+    pub teams: Vec<TeamServerTeam>,
+    pub functions: Vec<TeamFunction>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TeamServerTeam {
+    pub team_id: TeamId,
+    pub team_name: String,
+    pub role: TeamRole,
+}
+
+/// One workspace a team server carries.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TeamServerWorkspace {
+    pub workspace_id: WorkspaceId,
+    pub name: String,
+    pub moved: bool,
+    /// Where it went, as its owner stated it.
+    pub moved_to: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TeamFeed {
+    pub backend: BackendId,
+    pub team_id: TeamId,
+    pub revision: TeamRevision,
+}
+
+/// A team server's own `TSRV_*` code, or the Server Connector's code when it was not reached.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TeamServerCallError {
+    pub code: String,
+    pub retryable: bool,
 }
 
 /// WorkspaceService (and WorkspaceService.md WS-TW-1 to WS-TW-7 for the team workspace).
@@ -547,6 +660,8 @@ pub struct TeamKnowledgeDeps {
     pub dashboards: Arc<dyn TeamDashboards>,
     /// TW-SY-31: the minutes a person chose to share travel in the team folder.
     pub minutes: Arc<dyn TeamMinutes>,
+    /// `None` with `team-workspace` off: only the Git carrier exists.
+    pub servers: Option<Arc<dyn TeamServers>>,
     /// `<data root>/team-knowledge`
     pub clones_dir: PathBuf,
 }

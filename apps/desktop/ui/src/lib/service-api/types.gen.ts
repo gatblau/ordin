@@ -575,7 +575,7 @@ export type Availability = ({
   kind: "unsafe";
 });
 
-export type BackendProfile = "desktop" | "personal_server";
+export type BackendProfile = (("desktop" | "personal_server") | "team");
 
 /** Defined once, here; the block catalogue (part 2 §7) re-exports it (amended January 2026, decision 80: C-23). */
 export type BarArrangement = "grouped" | "stacked";
@@ -6123,6 +6123,13 @@ export type RefreshOutcome = ({
   };
 });
 
+/** One refused item of a register change set. */
+export interface RefusedItem {
+  id: string;
+  /** The `RGS_` code of the rule it breaks. */
+  reason: string;
+}
+
 export interface RefusedProgram {
   name: string;
   publisher: string;
@@ -6938,12 +6945,22 @@ export interface ServiceError {
   can_start?: boolean | null;
   /** Stable code, never shown to the person (07 — Error handling). */
   code: string;
+  /** The items someone else changed first; set only with `RRT_STALE_BASE` (RegisterRuntime.md *Error Table*). */
+  conflicts?: string[] | null;
   /** The run whose task holds the item the command was refused on; set only with `FILE_MOVE_IN_USE` (2C wire W-HOLD-1). */
   held_by_run?: string | null;
+  /** The refused items with the reason for each; set only with `RRT_INVALID` and `RRT_RELATION_END_MISSING`. */
+  items?: RefusedItem[] | null;
   /** One plain-language sentence in the person's locale, built by Localisation. */
   message: string;
+  /** Where the workspace went, as its owner stated it; set only with `TSRV_WORKSPACE_MOVED` (2C wire W-TS-1). */
+  moved_to?: string | null;
+  /** The oldest team revision still held; set only with `TSRV_PULL_TOO_OLD` (2C wire W-TS-1). */
+  oldest?: (TeamRevision | null);
   /** The Diagnostics line identifier, shown as "Reference r-81" under an error that offers a repair (11 §6, UX-A70); never a path, token or internal state (2C wire §1, decision 80: C-30). */
   reference?: string | null;
+  /** The file the team's store does not hold; set only with `TSRV_FILE_MISSING` (2C wire W-TS-1). */
+  sha256?: (Sha256Hex | null);
 }
 
 export type ServiceEvent = ({
@@ -7068,6 +7085,11 @@ export type ServiceEvent = ({
   level: MemoryAlertLevel;
   total_mb: number;
   unit?: (MemoryAlertUnit | null);
+} | {
+  function: TeamFunction;
+  kind: "team_revision";
+  revision: TeamRevision;
+  team_id: string;
 });
 
 export interface ServiceHello {
@@ -8040,6 +8062,10 @@ export type TeamFolderChoice = ({
   kind: "new_folder";
   path: string;
   url: string;
+} | {
+  backend: string;
+  kind: "team_server";
+  team_id: string;
 });
 
 /** A linked local folder copied into the team workspace (W-SY-4). */
@@ -8087,6 +8113,8 @@ export interface TeamFolderStatus {
   review?: (ReviewState | null);
   set_by_company: boolean;
 }
+
+export type TeamFunction = "workspace" | "memory" | "knowledge" | "register";
 
 export interface TeamHeld {
   facts: number;
@@ -8405,6 +8433,9 @@ export interface TeamResultsOption {
   choice: TeamResultsChoice;
   name: string;
 }
+
+/** A team server revision (TeamServer.md). */
+export type TeamRevision = number;
 
 export type TeamRunOutcome = "completed" | "failed" | "stopped";
 

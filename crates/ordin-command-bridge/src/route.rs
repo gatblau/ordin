@@ -219,6 +219,11 @@ impl Inner {
             reference: None,
             held_by_run: None,
             can_start: None,
+            oldest: None,
+            moved_to: None,
+            sha256: None,
+            conflicts: None,
+            items: None,
         };
         let id = request_id.map_or(serde_json::Value::Null, |id| {
             serde_json::Value::String(id.to_string())

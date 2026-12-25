@@ -1,0 +1,29 @@
+# ordin-register, Servicio de registro: el registro de arquitectura
+error-rgs-filter-field-unknown = Ese campo no sirve para filtrar la lista.
+error-rgs-filter-operator = Esa forma de filtrar la lista no encaja con este campo.
+error-rgs-unknown-type = Ese tipo de elemento no está en el registro.
+error-rgs-unknown-field = Ese campo no se ha añadido para este tipo de elemento. Añádelo primero.
+error-rgs-field-kind = Ese valor no encaja en el campo.
+error-rgs-relation-not-allowed = Esos dos elementos no se pueden vincular de esa forma.
+error-rgs-core-field-value = Ese valor no es una de las opciones de este campo.
+error-rgs-core-field-not-for-type = Este tipo de elemento no tiene ese campo.
+error-rgs-date-range = La fecha de fin no puede ser anterior a la de inicio.
+error-rgs-report-param = Ese informe no se puede generar con esos ajustes.
+error-rgs-validity = La fecha de fin del vínculo no puede ser anterior a su fecha de inicio.
+error-rgs-relation-cardinality = Ese vínculo ya existe, o ese elemento no puede tener otro de este tipo.
+error-rgs-parent-not-allowed = Ese elemento no puede ir debajo de aquel.
+error-rgs-parent-loop = Un elemento no puede ir debajo de una de sus propias partes.
+error-rgs-not-found = Ese elemento ya no está en el registro.
+error-rgs-version-stale = Este elemento ha cambiado desde que lo abriste. Ábrelo de nuevo para ver la última versión.
+error-rgs-state-transition = Ahora mismo no se puede hacer ese cambio en este elemento.
+error-rgs-conflicts-unresolved = Algunos elementos los has cambiado tú y también otra persona. Elige qué conservar y luego publica.
+error-rgs-resolve-incomplete = Elige qué conservar en cada campo que sea distinto.
+error-rgs-not-connected = Este registro todavía no se comparte con un equipo.
+error-rgs-role-refused = Puedes leer el registro de este equipo, pero no cambiarlo.
+error-rgs-permission = Este agente no tiene permiso para hacer eso en el registro.
+error-rgs-store = Ordin no pudo guardar el registro en este ordenador. Libera espacio e inténtalo de nuevo.
+# ordin-register-runtime, Register Runtime: the shared register on the team server
+error-rrt-invalid = Algunos de estos cambios incumplen las reglas del registro, así que no se ha compartido ninguno. Corrígelos y vuelve a publicar.
+error-rrt-not-found = Ese elemento no está en el registro compartido.
+error-rrt-relation-end-missing = Un enlace apunta a un elemento que el registro compartido no tiene. Publica también ese elemento.
+error-rrt-stale-base = Alguien ha publicado cambios más recientes en algunos de estos elementos. Tráelos, elige qué conservar y vuelve a publicar.

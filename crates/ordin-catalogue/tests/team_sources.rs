@@ -612,3 +612,83 @@ async fn migration_migration_4_keeps_every_repository_and_part() {
     .await
     .is_err());
 }
+
+/// Answers one address with one local copy.
+struct OneMirror {
+    host: String,
+    at: PathBuf,
+}
+
+#[async_trait::async_trait]
+impl ordin_catalogue::TeamMirrors for OneMirror {
+    async fn mirror(&self, host: &str, _repository: &str) -> Option<PathBuf> {
+        (host == self.host).then(|| self.at.clone())
+    }
+}
+
+// A workspace a team server carries: its agents are read from this computer's copy, with no Git host.
+// spec: ordin-desktop/components/CatalogueService#CAT-TA-2
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_carried_workspaces_agents_are_read_from_its_local_copy() {
+    let env = Env::new(&[]).await;
+    let dir = tempfile_dir();
+    let repo = git2::Repository::init_bare(&dir).expect("the copy");
+    let files = under("agents/ordin/", &agents_repo(&["supplier-analyst"]));
+    let mut index = git2::Index::new().expect("index");
+    for (path, bytes) in &files {
+        let id = repo.blob(bytes).expect("blob");
+        index
+            .add(&git2::IndexEntry {
+                ctime: git2::IndexTime::new(0, 0),
+                mtime: git2::IndexTime::new(0, 0),
+                dev: 0,
+                ino: 0,
+                mode: 0o100644,
+                uid: 0,
+                gid: 0,
+                file_size: bytes.len() as u32,
+                id,
+                flags: 0,
+                flags_extended: 0,
+                path: path.clone().into_bytes(),
+            })
+            .expect("entry");
+    }
+    let tree = repo
+        .find_tree(index.write_tree_to(&repo).expect("tree"))
+        .expect("tree");
+    let by = git2::Signature::now("Asha", "asha@example.org").expect("signature");
+    repo.commit(Some("refs/heads/main"), &by, &by, "copy", &tree, &[])
+        .expect("commit");
+    let host = format!("{}.team-server", ordin_types::BackendId::new());
+    env.service
+        .install_team_mirrors(std::sync::Arc::new(OneMirror {
+            host: host.clone(),
+            at: dir.clone(),
+        }));
+    let repo = env
+        .service
+        .add_team_source(TeamAgentSource {
+            host,
+            repository: format!(
+                "{}/{}",
+                ordin_types::TeamId::new(),
+                ordin_types::WorkspaceId::new()
+            ),
+            branch: "main".into(),
+            folder: String::new(),
+        })
+        .await
+        .expect("the team source");
+    assert_eq!(repo.state, AgentRepositoryState::Cloned);
+    assert_eq!(repo.display_name, "Team agents — team server");
+    env.service
+        .find_part(repo.id, PartKind::WorkspaceProfile, AGENT, None)
+        .await
+        .expect("the agent");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+fn tempfile_dir() -> PathBuf {
+    std::env::temp_dir().join(format!("ordin-cat-mirror-{}", uuid::Uuid::now_v7()))
+}

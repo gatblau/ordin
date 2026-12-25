@@ -136,8 +136,10 @@ fn claude_wrapper(dir: &Path, stand_in: &str) -> PathBuf {
 fn hook_beside_the_program(exe_dir: &Path) {
     let exe = std::env::current_exe().expect("this test's path");
     let profile_dir = exe
-        .parent()
-        .and_then(Path::parent)
+        .ancestors()
+        // Cargo keeps tests under `build` since 1.101 and under `deps` before.
+        .skip_while(|d| !d.ends_with("build") && !d.ends_with("deps"))
+        .nth(1)
         .expect("target/<profile>")
         .to_path_buf();
     let target_dir = profile_dir.parent().expect("the target folder");

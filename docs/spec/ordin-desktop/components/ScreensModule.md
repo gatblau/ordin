@@ -10838,27 +10838,29 @@ Feature: Connecting LeanIX through the sign-in window (SM-LX-5)
 
 **Gaps:** None.
 
-## Amendment 2026-12-22 — Register view, widgets and team server screens (SM-RG-1 to SM-RG-7, SM-TS-1 to SM-TS-3) (ADR-151; Approved)
+## Amendment 2026-12-22 — Register view, widgets and team server screens (SM-RG-1 to SM-RG-7, SM-TSV-1 to SM-TSV-3) (ADR-151; Approved)
 
 > Approved by the user 2026-12-22. derivedFromHld: 0.99.23. ADR-151 (decision 128). UX: 11 §5.13a entries *The architecture register* and *Team server carrier*, UX-A111.
 
 - **SM-RG-1** **Register** screen, opened from the side rail under build switch `register`. Content: the element list widget. One main action: **Publish**, shown when a team is connected and `RegisterStatus.changes > 0`. ⋯ menu: **Pull from the team server**, **Connect to a team…**, **Declare an extra field…**, **Reports**, and one entry per connector that registered with the boundary. Header names the tier ("Your draft" or "Shared, revision N") with a switch between them.
-- **SM-RG-2** Twelve widgets: the eight below and the four planning widgets of SM-RG-5. Each is a Svelte component taking a tier and showing it with the revision in its header, reading only through the Service API: **Element list** (sortable, filterable table with draft-state badges), **Element card** (core fields, extra fields, lifecycle, relations, external links, provenance per value; opens in a pane), **Relation graph** (1–3 hops, filter by relation kind), **Landscape map** (capability hierarchy as nested boxes holding supporting applications, coloured by a chosen field), **Lifecycle timeline**, **Matrix** (two core types, cell = relation present or a chosen field), **Report figure** (drills down to an element list), **Change set review** (local changes before a publish or after an import, with **Keep mine**, **Take theirs** and **Edit** per conflicting field). A widget may appear in a conversation block, a report and the register screen.
+- **SM-RG-2** Twelve widgets: the eight below and the four planning widgets of SM-RG-5 (*amended 2026-12-23: thirteen, with the application portfolio of SM-RG-8; the Matrix reads the `matrix` report, SM-RG-9*). Each is a Svelte component taking a tier and showing it with the revision in its header, reading only through the Service API: **Element list** (sortable, filterable table with draft-state badges), **Element card** (core fields, extra fields, lifecycle, relations, external links, provenance per value; opens in a pane; *added 2026-12-25: each relation names the other element, read with one `register.neighbours` call of depth 1, and shows its id only when that call does not return it, as past the call's 500 relations; opening a card, from the element list or from a widget, moves the focus to it and scrolls it into view once it is drawn*), **Relation graph** (1–3 hops, filter by relation kind), **Landscape map** (capability hierarchy as nested boxes holding supporting applications, coloured by a chosen field), **Lifecycle timeline**, **Matrix** (two core types, cell = relation present or a chosen field), **Report figure** (drills down to an element list), **Change set review** (local changes before a publish or after an import, with **Keep mine**, **Take theirs** and **Edit** per conflicting field). A widget may appear in a conversation block, a report and the register screen.
 - **SM-RG-3** **Publish** opens the change set review with every change selected and a message field; the button reads **Publish N changes**. A refusal lists the conflicting items with **Pull from the team server**.
 - **SM-RG-4** Agent access: a workspace's agent settings gain **Architecture register** with the four levels, worded "No access", "Read", "Read and edit my draft", "Read, edit and ask to publish".
 - **SM-RG-5** Four planning widgets (DR-8 of the register design), each reading its report through `register.report` (RegisterService.md, *Public Interface* report table) and showing its tier and revision in its header:
-  - **Technology radar** (`radar` report): four sectors, one per `radar_quadrant` (Techniques, Tools, Platforms, Languages and frameworks), each with four rings from the centre, Adopt, Trial, Assess, Hold. Each IT component is a numbered mark with its name in the legend list beside the radar. A date field **As of** and an optional date field **Compare with** choose the two dates; with a second date each mark also carries a word, "New", "Moved in", "Moved out" or "Unchanged", never colour alone. Components with ring `none` are left off and counted under the radar ("N components have no ring").
+  - **Technology radar** (`radar` report): four sectors, one per `radar_quadrant` (Techniques, Tools, Platforms, Languages and frameworks), each with four rings from the centre, Adopt, Trial, Assess, Hold. Each technology component is a numbered mark with its name in the legend list beside the radar. A date field **As of** and an optional date field **Compare with** choose the two dates; with a second date each mark also carries a word, "New", "Moved in", "Moved out" or "Unchanged", never colour alone. Components with ring `none` are left off and counted under the radar ("N components have no ring").
   - **Roadmap** (`roadmap` report): time runs left to right over a chosen range (**From** and **To** date fields; default: the current year). One lane per objective, chosen from a **Show objectives** multi-select (default all), holds its initiatives as bars from `start` to `end`; below each initiative are the elements it `changes`, each drawn with its lifecycle phases; a `replaces` relation is an arrow from the old element's `phase_out` to the new element's `phase_in`. Undated initiatives are listed under the roadmap.
   - **Maturity assessment** (`maturity_gap` report): capabilities in their hierarchy, each with a bar for the current score, a marker for the target, the gap as a number, the assessed date, and a trend line with one point per past score. The scores are printed as "L2 Repeatable". Unassessed capabilities are listed apart under "Not assessed". An **Average per level** line shows the report's averages.
   - **Dependency map** (`dependency_impact` report): starting from one element chosen in the element list or card ("Show dependencies" in the card's ⋯ menu), the elements it depends on (downstream, one side) and the elements that depend on it (upstream, the other side), in layers by distance, up to the report's 6 steps, with a **Steps** control 1–6. Elements are coloured by `criticality` and carry its word; an element that is a single point of failure carries the mark and word "Single point of failure". When the report returns `truncated`, the header says "Showing the nearest 2,000".
-- **SM-RG-6** The **Landscape map** gains a **Colour by** control with four choices: a field (default **Criticality**), **Number of applications** (the duplication heat map), **Number of IT components** and **Maturity gap**. A measure colours each box in five classes with equal-width breaks from 0 to the highest value shown; a legend lists each class's range, each box prints its number, and a box with no value is drawn without colour and says "Not assessed". Selecting a box opens the element list behind its number (the supporting applications, or the IT components they use).
-- **SM-RG-7** Rules for the four planning widgets and the map measures, checked against 11 §4 and UX-A14: they are content in the register screen, so the screen's one main action stays **Publish** (shown only as SM-RG-1 says) and none of the four adds a button that changes the register; their date, range and **Colour by** controls choose what is shown and are fields in the widget's header, not actions; "Show dependencies" is an action of an element and so sits in the element card's ⋯ menu (UX-A14), never as a button on a row; nothing in them approves, sends or publishes; every colour, ring, marker and mark has its word in the legend and in the accessible name of its element, so no meaning rests on colour alone (11 §10); each widget draws at most the 2,000 rows its report returns.
-- **SM-TS-1** **Share as a team workspace…** asks first "Share through: the team's repository / a team server" when any team server is connected; with none, the dialogue is today's.
-- **SM-TS-2** A team workspace's details say "Shared through the team's repository" or "Shared through the team server *name*"; its ⋯ menu offers **Move to team server…** or **Move to repository…** to owners only.
-- **SM-TS-3** Settings › Servers lists team servers with each team and the person's role; **Open a team workspace…** lists a team server's workspaces beside repositories.
+- **SM-RG-6** The **Landscape map** gains a **Colour by** control with four choices: a field (default **Criticality**), **Number of applications** (the duplication heat map), **Number of technology components** and **Maturity gap**. A measure colours each box in five classes with equal-width breaks from 0 to the highest value shown; a legend lists each class's range, each box prints its number, and a box with no value is drawn without colour and says "Not assessed". Selecting a box opens the element list behind its number (the supporting applications, or the technology components they use).
+- **SM-RG-7** (*amended 2026-12-23: these rules also bind the application portfolio and the matrix, SM-RG-10*) Rules for the four planning widgets and the map measures, checked against 11 §4 and UX-A14: they are content in the register screen, so the screen's one main action stays **Publish** (shown only as SM-RG-1 says) and none of the four adds a button that changes the register; their date, range and **Colour by** controls choose what is shown and are fields in the widget's header, not actions; "Show dependencies" is an action of an element and so sits in the element card's ⋯ menu (UX-A14), never as a button on a row; nothing in them approves, sends or publishes; every colour, ring, marker and mark has its word in the legend and in the accessible name of its element, so no meaning rests on colour alone (11 §10); each widget draws at most the 2,000 rows its report returns.
+*(2026-12-24: the three assertions below were numbered SM-TS-1 to SM-TS-3, ids the text size amendment already uses; they are SM-TSV-1 to SM-TSV-3. Their text is unchanged.)*
+
+- **SM-TSV-1** **Share as a team workspace…** asks first "Share through: the team's repository / a team server" when any team server is connected; with none, the dialogue is today's.
+- **SM-TSV-2** A team workspace's details say "Shared through the team's repository" or "Shared through the team server *name*"; its ⋯ menu offers **Move to team server…** or **Move to repository…** to owners only.
+- **SM-TSV-3** Settings › Servers lists team servers with each team and the person's role; **Open a team workspace…** lists a team server's workspaces beside repositories.
 
 ```gherkin
-Feature: Register and team screens (SM-RG, SM-TS)
+Feature: Register and team screens (SM-RG, SM-TSV)
 
   Scenario: Happy path — each widget renders a fixture register
     Given a fixture register of 40 elements
@@ -10869,7 +10871,7 @@ Feature: Register and team screens (SM-RG, SM-TS)
     Then an element list opens filtered to that figure's elements
 
   Scenario: Technology radar places components and marks movement
-    Given IT components in rings and quadrants on two dates, one moved from Trial to Adopt
+    Given technology components in rings and quadrants on two dates, one moved from Trial to Adopt
     When the radar is shown As of the later date, compared with the earlier
     Then each component is in its sector and ring, the moved one is marked "Moved in", and components with ring none are counted below the radar and not drawn
 
@@ -10895,7 +10897,7 @@ Feature: Register and team screens (SM-RG, SM-TS)
     Examples:
       | choice                    | number |
       | Number of applications    | 2      |
-      | Number of IT components   | the count of distinct components those applications use |
+      | Number of technology components   | the count of distinct components those applications use |
 
   Scenario: Edge case — no team connected
     Then the register screen shows no Publish button
@@ -10904,5 +10906,61 @@ Feature: Register and team screens (SM-RG, SM-TS)
     When a publish is refused with two conflicts
     Then the screen lists the two items and offers Pull from the team server
 ```
+
+**Gaps:** None.
+
+## Amendment 2026-12-23 — Application portfolio view and matrix report (SM-RG-8 to SM-RG-10) (Approved)
+
+> Approved by the user 2026-12-24. derivedFromHld: 0.99.25 (decision 129). Amends SM-RG-2 and SM-RG-7 and changes no other assertion. Reports: RegisterService.md `portfolio` and `matrix` (amendment of 2026-12-23). UX: 11 §4 and UX-A14, as SM-RG-7.
+
+- **SM-RG-8** A fifth planning widget, **Application portfolio** (`portfolio` report), with SM-RG-5's tier and revision header. A square chart with **Business fit** on the vertical axis and **Technical fit** on the horizontal axis, each running Poor, Insufficient, Adequate, Excellent from the origin, divided into four labelled quadrants: **Invest** (top right), **Migrate** (top left), **Tolerate** (bottom right) and **Eliminate** (bottom left). Each assessed application is a numbered mark in the cell of its two fits, named in the legend list beside the chart with its quadrant word; the marks of one cell are laid side by side, never stacked over each other. A mark's shape and colour show its `criticality`, and its legend entry carries the word ("Mission critical"). A date field **As of** (default today) chooses the date. Applications with one or both fits absent are listed under the chart under "Not assessed", each with the fit it has. Selecting a mark or a list entry opens the element card. With SM-RG-2's widgets this makes thirteen.
+- **SM-RG-9** The **Matrix** widget (SM-RG-2) reads the `matrix` report instead of one `register.neighbours` call per row. Its header holds four fields: **Rows** and **Columns** (core types; default application and business capability), **Relations** (a multi-select of the kinds the catalogue allows between the two types; default all) and **Cell shows** (**Relation**, the default, or a field of the columns type). A cell joined by a relation prints its kinds in words ("Supports"), or with **Cell shows** set to a field, that field's value ("Hold"), with "No value" for an empty one; a pair with no relation is blank, and its accessible name says "Not related". When the report returns `truncated`, the header says "Showing the first 200 rows and 200 columns" or "Showing the first 2,000 cells". Selecting a cell opens the row element's card at its relations to that column element.
+- **SM-RG-10** SM-RG-7's rules apply to both widgets: they are content in the register screen, whose one main action stays **Publish**; **As of**, **Rows**, **Columns**, **Relations** and **Cell shows** are fields in the widget's header, not actions; neither widget adds a button that changes the register, approves, sends or publishes; every colour, shape and mark has its word in the legend and in its element's accessible name; each draws at most the rows its report returns.
+
+```gherkin
+Feature: Application portfolio and matrix widgets (SM-RG-8 to SM-RG-10)
+
+  Scenario: Portfolio places applications in quadrants and lists the unassessed
+    Given application A1 with business fit Excellent and technical fit Adequate, and application A2 with business fit Adequate and no technical fit
+    When the application portfolio is shown
+    Then A1 is a numbered mark in the Invest quadrant, named in the legend with the word "Invest"
+    And A2 is listed under "Not assessed" with its business fit
+
+  Scenario: Portfolio shows criticality in words
+    Given a mission-critical application in the Migrate quadrant
+    Then its mark's legend entry and accessible name say "Mission critical"
+
+  Scenario: Portfolio as of an earlier date
+    Given an application moved from Migrate to Invest on 2026-06-01
+    When As of is set to 2026-03-01
+    Then its mark is in the Migrate quadrant
+
+  Scenario: Matrix reads one report
+    When the matrix is shown with rows application and columns business capability
+    Then the widget makes one register.report call with key matrix and no register.neighbours call
+
+  Scenario: Matrix cell shows a field of the column element
+    Given application A uses Technology component T whose ring is Hold
+    When Rows is application, Columns is Technology component and Cell shows is Radar ring
+    Then the cell A × T prints "Hold" and a pair with no relation is blank, named "Not related"
+
+  Scenario: Edge case — matrix over its limit
+    Given 250 applications
+    When the matrix is shown with rows application
+    Then the header says "Showing the first 200 rows and 200 columns"
+
+  Scenario: Neither widget adds an action
+    Then the register screen's one main action is still Publish, and the portfolio and the matrix headers hold fields only
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-24 — Team server screens as built (SM-TSV-4 to SM-TSV-6) (ADR-151)
+
+> Written 2026-12-24 with the code, in the direction code to spec; **approved by the user 2026-12-24**. derivedFromHld: 0.99.24.
+
+- **SM-TSV-4 — when the choice is shown.** The "Share through" choice of SM-TSV-1 and the move of SM-TSV-2 are drawn only when the desktop's own greeting lists the group `team` and at least one connected team server has a team in which the person may share: role `owner` or `member` for sharing, role `owner` for a move. The team is chosen from a list that names each as "*team* · *server*"; with one team it is chosen already.
+- **SM-TSV-5 — who is an owner.** On a team server the owner is the team's `owner`. A repository has no owners, so **Move to team server…** is offered to a person who is `owner` of a team on the destination server, and the Team Carrier checks write access to the repository when the move runs (`TCAR_NOT_OWNER`).
+- **SM-TSV-6 — moving to a repository.** The dialogue takes the address of a repository or of a folder in it. The workspace moves to the repository's default branch; a branch named in the address is not used, as `CarrierRef` holds none.
 
 **Gaps:** None.

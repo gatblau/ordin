@@ -44,6 +44,8 @@ pub(crate) struct Binding {
     pub repository: String,
     pub branch: String,
     pub folder: String,
+    /// A server-carried workspace's server name, for the screens and cards.
+    pub shown: Option<String>,
     pub access: TeamAccess,
     pub enabled_at: Timestamp,
     pub last_checked_at: Option<Timestamp>,
@@ -60,7 +62,24 @@ pub(crate) struct Binding {
 
 impl Binding {
     /// "acme/supplier-team › knowledge" (the folder left out at the repository root).
+    /// The team server's address, when a team server carries the workspace.
+    pub fn server(&self) -> Option<crate::server_items::ServerAddress> {
+        crate::server_items::ServerAddress::parse(&self.host, &self.repository)
+    }
+
+    /// The repository, or the team server's name.
+    pub fn shown_name(&self) -> &str {
+        match &self.shown {
+            Some(name) => name,
+            None if self.server().is_some() => "your team server",
+            None => &self.repository,
+        }
+    }
+
     pub fn header_line(&self) -> String {
+        if self.server().is_some() {
+            return self.shown_name().to_owned();
+        }
         if self.folder.is_empty() {
             self.repository.clone()
         } else {
@@ -87,6 +106,10 @@ fn binding_of(row: &sqlx::sqlite::SqliteRow) -> Result<Binding, TeamError> {
         repository: row.try_get("repository")?,
         branch: row.try_get("branch")?,
         folder: row.try_get("folder")?,
+        shown: match from_json::<crate::carrier::CarrierRef>(row.try_get("carrier")?) {
+            Some(crate::carrier::CarrierRef::TeamServer { server_name, .. }) => Some(server_name),
+            _ => None,
+        },
         access: if access == "read_write" {
             TeamAccess::ReadWrite
         } else {
@@ -110,7 +133,7 @@ pub(crate) async fn binding(
     pool: &SqlitePool,
     ws: WorkspaceId,
 ) -> Result<Option<Binding>, TeamError> {
-    let row = sqlx::query("SELECT * FROM team_knowledge_bindings WHERE workspace_id = ?1")
+    let row = sqlx::query("SELECT b.*, c.carrier FROM team_knowledge_bindings b LEFT JOIN team_carriers c USING (workspace_id) WHERE b.workspace_id = ?1")
         .bind(ws.to_string())
         .fetch_optional(pool)
         .await?;
@@ -118,7 +141,7 @@ pub(crate) async fn binding(
 }
 
 pub(crate) async fn bindings(pool: &SqlitePool) -> Result<Vec<Binding>, TeamError> {
-    let rows = sqlx::query("SELECT * FROM team_knowledge_bindings ORDER BY enabled_at")
+    let rows = sqlx::query("SELECT b.*, c.carrier FROM team_knowledge_bindings b LEFT JOIN team_carriers c USING (workspace_id) ORDER BY b.enabled_at")
         .fetch_all(pool)
         .await?;
     rows.iter().map(binding_of).collect()
@@ -137,6 +160,32 @@ pub(crate) async fn insert_binding(pool: &SqlitePool, b: &Binding) -> Result<(),
     .bind(&b.folder)
     .bind(access_text(b.access))
     .bind(b.enabled_at.to_wire())
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// The workspace is carried from another place from now on; its records stay (TeamCarrier.md,
+/// Internal Logic 7 step d).
+pub(crate) async fn rebind(
+    pool: &SqlitePool,
+    ws: WorkspaceId,
+    to: &Binding,
+    link: SourceLinkId,
+) -> Result<(), TeamError> {
+    sqlx::query(
+        "UPDATE team_knowledge_bindings SET source_link_id = ?2, host = ?3, repository = ?4, branch = ?5, \
+         folder = ?6, access = ?7, access_checked_at = ?8, last_checked_commit = NULL, \
+         last_error_code = NULL WHERE workspace_id = ?1",
+    )
+    .bind(ws.to_string())
+    .bind(link.to_string())
+    .bind(&to.host)
+    .bind(&to.repository)
+    .bind(&to.branch)
+    .bind(&to.folder)
+    .bind(access_text(to.access))
+    .bind(now())
     .execute(pool)
     .await?;
     Ok(())
@@ -266,6 +315,7 @@ pub(crate) async fn delete_binding(pool: &SqlitePool, ws: WorkspaceId) -> Result
         "team_knowledge_items",
         "team_knowledge_problems",
         "team_knowledge_bindings",
+        "team_carriers",
     ] {
         sqlx::query(sqlx::AssertSqlSafe(format!(
             "DELETE FROM {table} WHERE workspace_id = ?1"
@@ -300,6 +350,7 @@ pub(crate) async fn delete_workspace(pool: &SqlitePool, ws: WorkspaceId) -> Resu
         ("team_knowledge_problems", "workspace_id"),
         ("team_knowledge_shares", "workspace_id"),
         ("team_knowledge_bindings", "workspace_id"),
+        ("team_carriers", "workspace_id"),
         ("team_knowledge_bundle_files", "folder_id"),
     ] {
         sqlx::query(sqlx::AssertSqlSafe(format!(

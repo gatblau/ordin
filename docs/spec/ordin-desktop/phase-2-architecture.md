@@ -834,7 +834,7 @@ None.
 
 ## Amendment 2026-12-22 — Register and team server rows (ADR-151; Approved)
 
-> Approved by the user 2026-12-22. The Team Knowledge Server parts stay Draft until G-TKN-1 is closed. derivedFromHld: 0.99.22. ADR-151 (decision 128).
+> Approved by the user 2026-12-22. The Team Knowledge Server parts were approved 2026-12-24, when G-TKN-1 closed. derivedFromHld: 0.99.22. ADR-151 (decision 128).
 
 | Component | Crate | Type | Phase | Dependencies | Complexity | Programs |
 |---|---|---|---|---|---|---|

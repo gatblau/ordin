@@ -66,6 +66,8 @@ pub enum Row {
     TeamKnowledge,
     #[cfg(feature = "minutes")]
     Minutes,
+    #[cfg(feature = "register")]
+    Register,
     HomeSearch,
     Setup,
     #[cfg(feature = "authoring")]
@@ -146,6 +148,10 @@ impl Row {
             // Team Knowledge Service.
             #[cfg(feature = "minutes")]
             Row::Minutes => "3.41a",
+            // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-1
+            // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-2
+            #[cfg(feature = "register")]
+            Row::Register => "3.41b",
             Row::HomeSearch => "3.42",
             Row::Setup => "3.43",
             #[cfg(feature = "authoring")]
@@ -223,6 +229,8 @@ impl Row {
             Row::TeamKnowledge => "ordin-team-knowledge",
             #[cfg(feature = "minutes")]
             Row::Minutes => "ordin-minutes",
+            #[cfg(feature = "register")]
+            Row::Register => "ordin-register",
             Row::HomeSearch => "ordin-home-search",
             Row::Setup => "ordin-setup",
             #[cfg(feature = "authoring")]
@@ -257,6 +265,8 @@ pub enum Provider {
     OrdinHost,
     #[cfg(feature = "authoring")]
     Authoring,
+    #[cfg(feature = "register")]
+    Register,
     #[cfg(feature = "telegram")]
     TelegramService,
     /// The LeanIX Service's `leanix` server (DSK-LX-1).
@@ -388,6 +398,9 @@ fn push_row(steps: &mut Vec<Step>, row: Row) {
         }
         #[cfg(feature = "authoring")]
         Row::Authoring => steps.push(RegisterProvider(Provider::Authoring)),
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-1
+        #[cfg(feature = "register")]
+        Row::Register => steps.push(RegisterProvider(Provider::Register)),
         #[cfg(feature = "telegram")]
         Row::TelegramService => steps.push(RegisterProvider(Provider::TelegramService)),
         _ => {}
@@ -462,6 +475,9 @@ pub fn rows() -> Vec<Row> {
     rows.push(TeamKnowledge);
     #[cfg(feature = "minutes")]
     rows.push(Minutes);
+    // DSK-RG-1: after the MCP Front, the Approval Service, the Journal and the Server Connector.
+    #[cfg(feature = "register")]
+    rows.push(Register);
     rows.extend([HomeSearch, Setup]);
     #[cfg(feature = "authoring")]
     rows.push(Authoring);
@@ -493,6 +509,7 @@ pub fn features() -> Vec<&'static str> {
         ("leanix", cfg!(feature = "leanix")),
         ("mail", cfg!(feature = "mail")),
         ("minutes", cfg!(feature = "minutes")),
+        ("register", cfg!(feature = "register")),
         ("sandbox", cfg!(feature = "sandbox")),
         ("slack", cfg!(feature = "slack")),
         ("team-knowledge", cfg!(feature = "team-knowledge")),
