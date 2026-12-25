@@ -1,7 +1,10 @@
-## The architecture register screens (ScreensModule.md SM-RG-1 to SM-RG-10). Drawn only by a build with
+## The architecture register screens (ScreensModule.md SM-RG-1 to SM-RG-11). Drawn only by a build with
 ## the `register` switch.
 
-rail-register = Architecture register
+tree-architecture = Architecture
+tree-architecture-show = Show the architecture views
+tree-architecture-hide = Hide the architecture views
+register-one-for-all = The same register in all your workspaces.
 register-heading = Architecture register
 register-tier-local = Your draft
 register-tier-shared = Shared, revision { $revision }
@@ -15,7 +18,6 @@ register-menu = More actions
 register-pull = Pull from the team server
 register-connect = Connect to a team…
 register-declare = Declare an extra field…
-register-reports = Reports
 register-close = Close
 
 ## Element list and card
@@ -77,6 +79,7 @@ register-ring-adopt = Adopt
 register-ring-trial = Trial
 register-ring-assess = Assess
 register-ring-hold = Hold
+register-quadrant-none = No quadrant
 register-quadrant-techniques = Techniques
 register-quadrant-tools = Tools
 register-quadrant-platforms = Platforms

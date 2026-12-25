@@ -5,10 +5,10 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RG-2
   import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
-  import type { ReportAnswer, ReportKey, SearchRequest, Tier } from '../../service-api/register.gen';
+  import type { Figure, ReportAnswer, ReportKey, SearchRequest, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
-  import { kebab, outcome } from './register-model';
+  import { CORE_TYPES, kebab, outcome } from './register-model';
   import WidgetHeader from './WidgetHeader.svelte';
 
   interface Props {
@@ -29,6 +29,12 @@
       error = got.error;
     });
   });
+  /** An inventory figure's key is `<core type>.<status>`; both are said in words, as the element list says them. */
+  const labelOf = (f: Figure): string => {
+    const [type, status] = f.key.split('.');
+    const known = CORE_TYPES.find((c) => c === type);
+    return report === 'inventory' && known !== undefined && (status === 'active' || status === 'archived') ? `${t(`register-type-${kebab(known)}`)} · ${t(`register-status-${status}`)}` : f.label;
+  };
   const shown = (value: unknown): string => (typeof value === 'number' ? String(value) : typeof value === 'object' && value !== null && 'count' in value ? String((value as { count: unknown }).count) : '');
 </script>
 
@@ -38,8 +44,8 @@
   <ul class="figures">
     {#each answer?.figures ?? [] as f (f.key)}
       <li>
-        <button type="button" class="figure" data-key={f.key} aria-label={t('register-figure-open', { label: f.label })} onclick={() => ondrill?.(f.drill_down)}>
-          <span class="number">{shown(f.value)}</span> <span class="label">{f.label}</span>
+        <button type="button" class="figure" data-key={f.key} aria-label={t('register-figure-open', { label: labelOf(f) })} onclick={() => ondrill?.(f.drill_down)}>
+          <span class="number">{shown(f.value)}</span> <span class="label">{labelOf(f)}</span>
         </button>
       </li>
     {/each}

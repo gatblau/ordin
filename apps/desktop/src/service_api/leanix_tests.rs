@@ -168,7 +168,7 @@ async fn env() -> Env {
                 http: reqwest::Client::new(),
                 browser: None,
             },
-            Some(pool),
+            Some(pool.into()),
         )
         .await
         .expect("identity"),
@@ -573,7 +573,8 @@ async fn end_to_end_a_lifecycle_change_is_checked_approved_and_applied_once() {
             .await
             .expect("status");
         state = out.structured.unwrap()["state"].clone();
-        if state != "waiting_for_you" {
+        // "applying" lasts while the one mutation is on its way.
+        if state != "waiting_for_you" && state != "applying" {
             break;
         }
         tokio::time::sleep(Duration::from_millis(25)).await;

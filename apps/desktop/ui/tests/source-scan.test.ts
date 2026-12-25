@@ -229,6 +229,9 @@ describe('icons — the whole window', () => {
       // Settings › LeanIX: Disconnect… is in the panel's ⋯ menu (SM-LX-5; ADR-149; Approved by the user).
       // spec: ordin-desktop/components/ScreensModule#SM-LX-5
       'src/lib/views/Settings/Leanix.svelte',
+      // The arrow that shows and hides the views under Architecture (SM-RG-11; the tree's own arrow, UX-A14).
+      // spec: ordin-desktop/components/ScreensModule#SM-RG-11
+      'src/lib/shell/ArchitectureTreeGroup.svelte',
       // The register screen's ⋯ (SM-RG-1) and the element card's ⋯ (SM-RG-7); Approved by the user 2026-12-22.
       // spec: ordin-desktop/components/ScreensModule#SM-RG-1
       // spec: ordin-desktop/components/ScreensModule#SM-RG-7

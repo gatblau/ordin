@@ -15,6 +15,19 @@ export const REGISTER_SCREEN = 'register';
 /** The commands every widget reads with; the screen is offered only when the backend answers them. */
 export const REGISTER_READS = ['register.status', 'register.search', 'register.get', 'register.neighbours', 'register.report'] as const;
 
+/** The planning views, in the order the workspace tree lists them; each opens as `register:<view>`. */
+// spec: ordin-desktop/components/ScreensModule#SM-RG-11
+export const REGISTER_VIEWS = [
+  { view: 'inventory', label: 'register-report-inventory' },
+  { view: 'landscape', label: 'register-landscape' },
+  { view: 'portfolio', label: 'register-portfolio' },
+  { view: 'matrix', label: 'register-report-matrix' },
+  { view: 'radar', label: 'register-radar' },
+  { view: 'roadmap', label: 'register-roadmap' },
+  { view: 'maturity', label: 'register-maturity' },
+] as const;
+export type RegisterView = (typeof REGISTER_VIEWS)[number]['view'];
+
 export const CORE_TYPES: readonly CoreType[] = [
   'application', 'it_component', 'business_capability', 'process', 'organisation', 'data_object',
   'interface', 'provider', 'technical_stack', 'initiative', 'objective', 'platform',

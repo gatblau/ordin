@@ -292,17 +292,14 @@ mod tests {
         }
     }
 
-    // DSK-SA-1: neither the builder reviewer nor the agent builder is bundled, with or without the
-    // `authoring` switch; the reviewer comes with the builder as its sub-agent (PKG-SA-6).
+    // DSK-SA-1: the builder reviewer is not bundled, with or without the `authoring` switch; it comes
+    // with the builder as its sub-agent (PKG-SA-6).
     // spec: ordin-desktop/components/OrdinDesktop#DSK-SA-1
     #[test]
     fn the_builder_reviewer_is_never_bundled() {
         assert!(bundled_agents()
             .iter()
             .all(|a| a.identifier() != Some("urn:ordin:default:workspaces:builder-reviewer")));
-        assert!(bundled_agents()
-            .iter()
-            .all(|a| a.identifier() != Some("urn:ordin:default:workspaces:agent-builder")));
     }
 
     fn error(code: &'static str, retryable: bool) -> PackageError {

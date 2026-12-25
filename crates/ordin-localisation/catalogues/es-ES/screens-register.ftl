@@ -1,7 +1,10 @@
-## Las pantallas del registro de arquitectura (ScreensModule.md SM-RG-1 a SM-RG-10). Solo las dibuja una compilación
+## Las pantallas del registro de arquitectura (ScreensModule.md SM-RG-1 a SM-RG-11). Solo las dibuja una compilación
 ## con el interruptor `register`.
 
-rail-register = Registro de arquitectura
+tree-architecture = Arquitectura
+tree-architecture-show = Mostrar las vistas de arquitectura
+tree-architecture-hide = Ocultar las vistas de arquitectura
+register-one-for-all = El mismo registro en todos tus espacios de trabajo.
 register-heading = Registro de arquitectura
 register-tier-local = Tu borrador
 register-tier-shared = Compartido, revisión { $revision }
@@ -15,7 +18,6 @@ register-menu = Más acciones
 register-pull = Traer del servidor del equipo
 register-connect = Conectar con un equipo…
 register-declare = Declarar un campo extra…
-register-reports = Informes
 register-close = Cerrar
 
 ## Element list and card
@@ -77,6 +79,7 @@ register-ring-adopt = Adoptar
 register-ring-trial = Probar
 register-ring-assess = Evaluar
 register-ring-hold = Aparcar
+register-quadrant-none = Sin cuadrante
 register-quadrant-techniques = Técnicas
 register-quadrant-tools = Herramientas
 register-quadrant-platforms = Plataformas

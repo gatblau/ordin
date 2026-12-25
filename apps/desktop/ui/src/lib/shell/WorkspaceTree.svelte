@@ -18,8 +18,10 @@
   import { lifecycleOf } from '../views/workspaces/lifecycle.svelte';
   import { autonomySwitchOf } from '../views/principles/autonomy-switch.svelte';
   import RenameWorkspace from '../views/workspaces/RenameWorkspace.svelte';
+  import { REGISTER_READS } from '../views/register/register-model';
   import { getApp } from './context';
   import AgentsTreeGroup from './AgentsTreeGroup.svelte';
+  import ArchitectureTreeGroup from './ArchitectureTreeGroup.svelte';
   import CodeTreeGroup from './CodeTreeGroup.svelte';
   import { workspacesWithCode } from './code-tree.svelte';
   import DashboardsTreeGroup from './DashboardsTreeGroup.svelte';
@@ -330,6 +332,8 @@
           <!-- SM-CG-1: Code, after Documents, while the workspace links a code repository and Code is shown. -->
           {#if answersAll(backend, ['workspaces.links', 'projects.for_place', 'files.list_folder'])}<CodeTreeGroup {backend} workspaceId={workspace.id} />{/if}
           {#if answers(backend, 'agents.list')}<AgentsTreeGroup {backend} workspaceId={workspace.id} />{/if}
+          <!-- SM-RG-11: Architecture, after Agents, when the build has the register. -->
+          {#if answersAll(backend, REGISTER_READS)}<ArchitectureTreeGroup {backend} workspaceId={workspace.id} />{/if}
           {#each GROUPS.slice(0, TEAM_AT).filter((g) => answersAll(backend, g.commands)) as group (group.screen)}
             {@render groupRow(backend, workspace.id, group)}
           {/each}

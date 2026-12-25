@@ -53,8 +53,13 @@
     const same = marks.filter((o) => o.quadrant === m.quadrant && o.ring === m.ring);
     return radarPoint(m.quadrant, m.ring, same.indexOf(m), same.length, SIZE);
   };
+  /** A component can have a ring and no quadrant: it has no place on the chart, and the legend says so. */
+  const quadrantWords = (m: Mark): string => {
+    const quadrant = QUADRANTS[m.quadrant];
+    return quadrant === undefined ? t('register-quadrant-none') : t(`register-quadrant-${kebab(quadrant)}`);
+  };
   const markWords = (m: Mark): string =>
-    `${m.n} ${m.name}, ${t(`register-quadrant-${kebab(QUADRANTS[m.quadrant] ?? '')}`)}, ${t(`register-ring-${kebab(RINGS[m.ring] ?? '')}`)}${m.movement !== null ? `, ${t(`register-move-${kebab(m.movement)}`)}` : ''}`;
+    `${m.n} ${m.name}, ${quadrantWords(m)}, ${t(`register-ring-${kebab(RINGS[m.ring] ?? '')}`)}${m.movement !== null ? `, ${t(`register-move-${kebab(m.movement)}`)}` : ''}`;
 </script>
 
 <section class="radar" aria-labelledby="register-radar-heading" data-widget="technology-radar">
@@ -72,7 +77,7 @@
       {/each}
       <line x1="0" y1={SIZE / 2} x2={SIZE} y2={SIZE / 2} class="axis" />
       <line x1={SIZE / 2} y1="0" x2={SIZE / 2} y2={SIZE} class="axis" />
-      {#each marks as m (m.id)}
+      {#each marks.filter((m) => m.quadrant >= 0) as m (m.id)}
         {@const p = place(m)}
         <g class="mark" data-id={m.id} aria-label={markWords(m)}>
           <circle cx={p.x} cy={p.y} r="9" />
@@ -82,7 +87,7 @@
     </svg>
     <ol class="legend">
       {#each marks as m (m.id)}
-        <li data-id={m.id} data-quadrant={QUADRANTS[m.quadrant]} data-ring={RINGS[m.ring]}>{m.n}. {m.name} · {t(`register-quadrant-${kebab(QUADRANTS[m.quadrant] ?? '')}`)} · {t(`register-ring-${kebab(RINGS[m.ring] ?? '')}`)}{#if m.movement !== null} · <span class="movement">{t(`register-move-${kebab(m.movement)}`)}</span>{/if}</li>
+        <li data-id={m.id} data-quadrant={QUADRANTS[m.quadrant]} data-ring={RINGS[m.ring]}>{m.n}. {m.name} · {quadrantWords(m)} · {t(`register-ring-${kebab(RINGS[m.ring] ?? '')}`)}{#if m.movement !== null} · <span class="movement">{t(`register-move-${kebab(m.movement)}`)}</span>{/if}</li>
       {/each}
     </ol>
   </div>

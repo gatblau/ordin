@@ -1,12 +1,14 @@
 <script lang="ts">
-  // The Register screen (SM-RG-1): the element list as its content, a header naming the tier with a
-  // switch between "Your draft" and the shared tier, one main action **Publish** shown only when a team
-  // is connected and there are local changes, and the ⋯ menu: Pull from the team server, Connect to a
-  // team…, Declare an extra field…, Reports. The planning widgets are content, not actions (SM-RG-7).
+  // The Architecture screens (SM-RG-1, SM-RG-11): without an instance, the element list; with one, the
+  // planning view it names. Each has a header with a switch between "Your draft" and the shared tier, one
+  // main action **Publish** shown only when a team is connected and there are local changes, and the ⋯
+  // menu: Pull from the team server, Connect to a team…, Declare an extra field…. The planning widgets are
+  // content, not actions (SM-RG-7).
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-1
   // spec: ordin-desktop/components/ScreensModule#SM-RG-3
   // spec: ordin-desktop/components/ScreensModule#SM-RG-7
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-11
   import { onMount, tick } from 'svelte';
 
   import { t } from '../../i18n/fluent';
@@ -14,7 +16,9 @@
   import type { RegisterStatus, SearchRequest, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import type { ScreenProps } from '../../shell/screens';
+  import { makeKey } from '../../shell/screens';
   import ErrorLine from '../ErrorLine.svelte';
+  import { appOrNull } from '../fixed/util';
   import ApplicationPortfolio from './ApplicationPortfolio.svelte';
   import ChangeSetReview from './ChangeSetReview.svelte';
   import ConnectTeamDialog from './ConnectTeamDialog.svelte';
@@ -24,13 +28,17 @@
   import ElementList from './ElementList.svelte';
   import LandscapeMap from './LandscapeMap.svelte';
   import MaturityAssessment from './MaturityAssessment.svelte';
-  import { everything, outcome } from './register-model';
+  import { everything, outcome, REGISTER_SCREEN, REGISTER_VIEWS } from './register-model';
   import RegisterMatrix from './RegisterMatrix.svelte';
   import ReportFigure from './ReportFigure.svelte';
   import RoadmapWidget from './RoadmapWidget.svelte';
   import TechnologyRadar from './TechnologyRadar.svelte';
 
-  let { backend }: ScreenProps = $props();
+  let { backend, instance }: ScreenProps = $props();
+  // The tab is drawn afresh for each key, so the view is fixed for the screen's life.
+  // svelte-ignore state_referenced_locally
+  const view = REGISTER_VIEWS.find((v) => v.view === instance) ?? null;
+  const app = appOrNull();
   // svelte-ignore state_referenced_locally
   const handle = backend.handle;
 
@@ -38,10 +46,11 @@
   let error = $state<ServiceError | null>(null);
   let tier = $state<Tier>('local');
   let menuOpen = $state(false);
-  let pane = $state<'none' | 'review' | 'connect' | 'declare' | 'reports'>('none');
+  let pane = $state<'none' | 'review' | 'connect' | 'declare'>('none');
   let request = $state<SearchRequest | undefined>(undefined);
   let open = $state<{ id: string; relatedTo: { id: string; name: string } | null } | null>(null);
   let card = $state<HTMLElement | null>(null);
+  let list = $state<HTMLElement | null>(null);
   let dependencies = $state<{ id: string; name: string } | null>(null);
 
   async function loadStatus(): Promise<void> {
@@ -85,6 +94,8 @@
     }
   }
   onMount(() => {
+    // A tab opened again after a restart has only its key, so the screen gives it the view's name.
+    if (view !== null) app?.screens.retitle(makeKey(REGISTER_SCREEN, view.view), t(view.label));
     void look();
     const timer = setInterval(() => void look(), LOOK_EVERY_MS);
     return () => clearInterval(timer);
@@ -112,9 +123,13 @@
     // Opened at a relation, the card has already moved the focus and the view to that relation.
     if (open?.relatedTo == null) card?.scrollIntoView?.({ block: 'nearest' });
   }
-  function drill(next: SearchRequest): void {
+  /** Lists the elements behind a figure under the view, and takes the person to them. */
+  async function drill(next: SearchRequest): Promise<void> {
     request = { ...next, tier };
-    pane = 'none';
+    open = null;
+    await tick();
+    list?.focus();
+    list?.scrollIntoView?.({ block: 'nearest' });
   }
 </script>
 
@@ -135,11 +150,11 @@
           <button type="button" role="menuitem" disabled={!connected} onclick={() => void pull()}>{t('register-pull')}</button>
           <button type="button" role="menuitem" onclick={() => choose('connect')}>{t('register-connect')}</button>
           <button type="button" role="menuitem" onclick={() => choose('declare')}>{t('register-declare')}</button>
-          <button type="button" role="menuitem" onclick={() => choose('reports')}>{t('register-reports')}</button>
         </div>
       {/if}
     </div>
   </header>
+  <p class="notice">{t('register-one-for-all')}</p>
   <ErrorLine {error} />
   {#if status?.newer_revision}<p class="notice" role="status">{t('register-newer', { revision: status.newer_revision })}</p>{/if}
   {#if (status?.conflicts ?? 0) > 0 && pane !== 'review'}
@@ -154,18 +169,34 @@
     <ConnectTeamDialog {handle} team={status?.team ?? null} onclose={() => (pane = 'none')} onconnected={() => { pane = 'none'; tried = 0; void loadStatus().then(pull); }} />
   {:else if pane === 'declare'}
     <DeclareFieldDialog {handle} onclose={() => (pane = 'none')} />
-  {:else if pane === 'reports'}
-    <ReportFigure {handle} {tier} report="inventory" ondrill={drill} />
-    <LandscapeMap {handle} {tier} ondrill={drill} />
-    <TechnologyRadar {handle} {tier} />
-    <RoadmapWidget {handle} {tier} />
-    <MaturityAssessment {handle} {tier} />
-    <ApplicationPortfolio {handle} {tier} onopen={(id) => void openCard(id)} />
-    <RegisterMatrix {handle} {tier} onopen={(id, relatedTo) => void openCard(id, relatedTo)} />
+  {/if}
+
+  {#if view !== null}
+    {#key stamp}
+      {#if view.view === 'inventory'}
+        <ReportFigure {handle} {tier} report="inventory" ondrill={(r) => void drill(r)} />
+      {:else if view.view === 'landscape'}
+        <LandscapeMap {handle} {tier} ondrill={(r) => void drill(r)} />
+      {:else if view.view === 'portfolio'}
+        <ApplicationPortfolio {handle} {tier} onopen={(id) => void openCard(id)} />
+      {:else if view.view === 'matrix'}
+        <RegisterMatrix {handle} {tier} onopen={(id, relatedTo) => void openCard(id, relatedTo)} />
+      {:else if view.view === 'radar'}
+        <TechnologyRadar {handle} {tier} />
+      {:else if view.view === 'roadmap'}
+        <RoadmapWidget {handle} {tier} />
+      {:else}
+        <MaturityAssessment {handle} {tier} />
+      {/if}
+    {/key}
   {/if}
 
   <div class="content">
-    {#key stamp}<ElementList {handle} {tier} request={request ?? everything(tier)} onopen={(item) => void openCard(item.element.id)} />{/key}
+    {#if view === null || request !== undefined}
+      <div class="list" bind:this={list} tabindex="-1">
+        {#key stamp}<ElementList {handle} {tier} request={request ?? everything(tier)} onopen={(item) => void openCard(item.element.id)} />{/key}
+      </div>
+    {/if}
     {#if open !== null}
       <aside class="pane" bind:this={card} tabindex="-1">
         <ElementCard {handle} {tier} id={open.id} relatedTo={open.relatedTo} ondrawn={drawn} ondependencies={(id, name) => (dependencies = { id, name })} />
@@ -195,6 +226,9 @@
     /* side by side where both fit, else the card below the list */
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
     gap: var(--space-md);
+  }
+  .list {
+    min-width: 0;
   }
   .notice {
     margin: 0;

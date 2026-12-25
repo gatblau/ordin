@@ -24,7 +24,7 @@ import RelationGraph from '../src/lib/views/register/RelationGraph.svelte';
 import ReportFigure from '../src/lib/views/register/ReportFigure.svelte';
 import RoadmapWidget from '../src/lib/views/register/RoadmapWidget.svelte';
 import TechnologyRadar from '../src/lib/views/register/TechnologyRadar.svelte';
-import { cellPoint, classes, classOf } from '../src/lib/views/register/register-model';
+import { cellPoint, classes, classOf, REGISTER_VIEWS } from '../src/lib/views/register/register-model';
 import { err, FakeTransport, hello, ok, R1_GROUPS, settle } from './support/fake-backend';
 import { loadWindowCatalogue } from './support/ssr';
 
@@ -208,16 +208,17 @@ describe('the thirteen widgets', () => {
 describe('drill down from a report figure', () => {
   // spec: ordin-desktop/components/ScreensModule#SM-RG-2
   it('opens an element list filtered to the figure', async () => {
-    const { tr, target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: null });
-    (target.querySelector('[aria-label="More actions"]') as HTMLButtonElement).click();
-    await flush();
-    buttonNamed('Reports', target)?.click();
-    await flush();
+    const { tr, target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: 'inventory' });
+    expect(target.querySelector('[data-widget="element-list"]')).toBeNull();
     tr.sent.length = 0;
     (target.querySelector('[data-widget="report-figure"] button.figure') as HTMLButtonElement).click();
     await flush();
     const searches = tr.sentOf('register.search').map((e) => e.input as { types: string[] });
     expect(searches.some((s) => s.types.length === 1 && s.types[0] === 'application')).toBe(true);
+    expect(words(target.querySelector('button.figure .label')?.textContent)).toBe('Application · Active');
+    // The list opens under the figure it explains, and takes the focus.
+    expect(target.querySelector('[data-widget="report-figure"]')).not.toBeNull();
+    expect(document.activeElement?.querySelector('[data-widget="element-list"]')).not.toBeNull();
   });
 });
 
@@ -231,6 +232,13 @@ describe('the planning widgets', () => {
     expect(words(kafka?.querySelector('.movement')?.textContent)).toBe('Moved in');
     expect(target.querySelectorAll('svg g.mark')).toHaveLength(2);
     expect(words(target.querySelector('[data-testid="radar-none"]')?.textContent)).toBe('3 components have no ring');
+  });
+
+  it('a component with a ring and no quadrant is named in the legend and not drawn', async () => {
+    const tr = transport((t) => t.on('register.report', () => report([figureFor('none.adopt', [{ id: id(2), name: 'Kafka' }], 'none')])));
+    const { target } = await draw(TechnologyRadar as Component<never>, {}, tr);
+    expect(words(target.querySelector(`li[data-id="${id(2)}"]`)?.textContent)).toBe('1. Kafka · No quadrant · Adopt');
+    expect(target.querySelectorAll('svg g.mark')).toHaveLength(0);
   });
 
   it('the roadmap draws the bar, the phases and the replacement arrow', async () => {
@@ -409,13 +417,10 @@ describe('the Register screen', () => {
       t.on('register.status', ok({ changes: 2, conflicts: 0, team: [SERVER, id(77)], shared_revision: 4, last_pull: null }));
       t.on('register.get', ok({ element: { ...FIXTURE[0], element: { ...FIXTURE[0]?.element, business_fit: 'adequate', technical_fit: 'poor', fit_assessed_on: '2026-12-01', fit_note: 'Ageing' } }, relations: [link] }));
     });
-    const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: null }, tr);
-    (target.querySelector('.menu-host > button') as HTMLButtonElement).click();
-    await flush();
-    buttonNamed('Reports', target)?.click();
-    await flush();
-    expect(Array.from(target.querySelectorAll('[data-default="true"]')).map((b) => words(b.textContent))).toEqual(['Publish']);
-    for (const widget of ['application-portfolio', 'matrix']) {
+    let target!: HTMLElement;
+    for (const [view, widget] of [['portfolio', 'application-portfolio'], ['matrix', 'matrix']] as const) {
+      ({ target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: view }, tr));
+      expect(Array.from(target.querySelectorAll('[data-default="true"]')).map((b) => words(b.textContent))).toEqual(['Publish']);
       const header = target.querySelector(`[data-widget="${widget}"] .widget-header`);
       expect(header?.querySelectorAll('input, select').length, widget).toBeGreaterThan(0);
       expect(header?.querySelectorAll('button'), widget).toHaveLength(0);
@@ -452,6 +457,22 @@ describe('the Register screen', () => {
       expect(seen).toHaveLength(1);
     } finally {
       Element.prototype.scrollIntoView = before;
+    }
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-11
+  it('draws one planning view per screen, and the element list without one', async () => {
+    const widgets: Record<string, string> = { inventory: 'report-figure', landscape: 'landscape-map', portfolio: 'application-portfolio', matrix: 'matrix', radar: 'technology-radar', roadmap: 'roadmap', maturity: 'maturity-assessment' };
+    expect(REGISTER_VIEWS.map((v) => v.view).sort()).toEqual(Object.keys(widgets).sort());
+    const drawn = (target: HTMLElement): (string | null)[] => Array.from(target.querySelectorAll('[data-widget]')).map((w) => w.getAttribute('data-widget'));
+    for (const { view } of REGISTER_VIEWS) {
+      const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: view });
+      expect(drawn(target), view).toEqual([widgets[view]]);
+    }
+    for (const instance of [null, 'no-such-view']) {
+      const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance });
+      expect(drawn(target)).toEqual(['element-list']);
+      expect(words(target.textContent)).toContain('The same register in all your workspaces.');
     }
   });
 

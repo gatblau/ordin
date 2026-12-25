@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use ordin_leanix::{CapturedPasses, SignInWindow, WindowError};
 use reqwest::Url;
-use secrecy::{ExposeSecret as _, SecretString};
+use secrecy::SecretString;
 use tokio::sync::mpsc;
 
 use super::*;

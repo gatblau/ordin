@@ -10842,7 +10842,7 @@ Feature: Connecting LeanIX through the sign-in window (SM-LX-5)
 
 > Approved by the user 2026-12-22. derivedFromHld: 0.99.23. ADR-151 (decision 128). UX: 11 §5.13a entries *The architecture register* and *Team server carrier*, UX-A111.
 
-- **SM-RG-1** **Register** screen, opened from the side rail under build switch `register`. Content: the element list widget. One main action: **Publish**, shown when a team is connected and `RegisterStatus.changes > 0`. ⋯ menu: **Pull from the team server**, **Connect to a team…**, **Declare an extra field…**, **Reports**, and one entry per connector that registered with the boundary. Header names the tier ("Your draft" or "Shared, revision N") with a switch between them.
+- **SM-RG-1** **Register** screen, opened from **Architecture** in the workspace tree (SM-RG-11; *amended 2026-12-25: before, from the side rail*) under build switch `register`. Content: the element list widget. One main action: **Publish**, shown when a team is connected and `RegisterStatus.changes > 0`. ⋯ menu: **Pull from the team server**, **Connect to a team…**, **Declare an extra field…**, and one entry per connector that registered with the boundary. Header names the tier ("Your draft" or "Shared, revision N") with a switch between them.
 - **SM-RG-2** Twelve widgets: the eight below and the four planning widgets of SM-RG-5 (*amended 2026-12-23: thirteen, with the application portfolio of SM-RG-8; the Matrix reads the `matrix` report, SM-RG-9*). Each is a Svelte component taking a tier and showing it with the revision in its header, reading only through the Service API: **Element list** (sortable, filterable table with draft-state badges), **Element card** (core fields, extra fields, lifecycle, relations, external links, provenance per value; opens in a pane; *added 2026-12-25: each relation names the other element, read with one `register.neighbours` call of depth 1, and shows its id only when that call does not return it, as past the call's 500 relations; opening a card, from the element list or from a widget, moves the focus to it and scrolls it into view once it is drawn*), **Relation graph** (1–3 hops, filter by relation kind), **Landscape map** (capability hierarchy as nested boxes holding supporting applications, coloured by a chosen field), **Lifecycle timeline**, **Matrix** (two core types, cell = relation present or a chosen field), **Report figure** (drills down to an element list), **Change set review** (local changes before a publish or after an import, with **Keep mine**, **Take theirs** and **Edit** per conflicting field). A widget may appear in a conversation block, a report and the register screen.
 - **SM-RG-3** **Publish** opens the change set review with every change selected and a message field; the button reads **Publish N changes**. A refusal lists the conflicting items with **Pull from the team server**.
 - **SM-RG-4** Agent access: a workspace's agent settings gain **Architecture register** with the four levels, worded "No access", "Read", "Read and edit my draft", "Read, edit and ask to publish".
@@ -10908,6 +10908,24 @@ Feature: Register and team screens (SM-RG, SM-TSV)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-25 — Architecture in the workspace tree (SM-RG-11) (Approved)
+
+> Asked for by the user 2026-12-25. derivedFromHld: 0.99.28 (decision 131, UX-A113). Amends SM-RG-1: the side rail entry and the ⋯ menu's **Reports** are removed.
+
+- **SM-RG-11** Under each workspace, after **Agents**, the tree holds **Architecture**, drawn only when the backend answers every command of the Register screen. Its row opens the element list (screen key `register`); its arrow shows and hides seven rows, in this order: **Inventory**, **Landscape map**, **Application portfolio**, **Matrix**, **Technology radar**, **Roadmap**, **Maturity assessment**. Each opens its own screen (`register:inventory`, `register:landscape`, `register:portfolio`, `register:matrix`, `register:radar`, `register:roadmap`, `register:maturity`) whose tab carries the view's name. Every one of these screens has SM-RG-1's header: the tier switch, **Publish** as the one main action on SM-RG-1's conditions, and the ⋯ menu. A view screen draws its one widget and no element list; selecting a figure or a box lists its elements under the widget, with the focus moved to that list, and selecting an element opens its card on the same screen. An unknown view opens the element list. The register is the person's and is the same in every workspace: every screen says "The same register in all your workspaces." The tree row has no count and no actions menu, and nothing in the tree publishes (UX-A14). The Inventory names each figure in words ("Technology component · Active"). A component with a ring and no quadrant is listed in the radar's legend as "No quadrant" and is not drawn. When the open tabs outgrow their row, the front tab is scrolled into view.
+
+```gherkin
+Feature: Architecture in the workspace tree (SM-RG-11)
+  Scenario: Happy path — a view opens as its own screen
+    Given a workspace open in the tree and a build with the register
+    When the person opens Architecture and chooses "Technology radar"
+    Then a tab named "Technology radar" opens holding the radar alone, beside the element list's tab
+  Scenario: Edge case — the elements behind a figure
+    Given the Inventory screen
+    When the person selects the figure for applications
+    Then the applications are listed under the figures on the same screen, with the focus on the list
+```
 
 ## Amendment 2026-12-23 — Application portfolio view and matrix report (SM-RG-8 to SM-RG-10) (Approved)
 

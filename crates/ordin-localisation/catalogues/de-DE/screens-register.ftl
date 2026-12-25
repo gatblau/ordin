@@ -1,7 +1,10 @@
-## Die Bildschirme des Architekturregisters (ScreensModule.md SM-RG-1 bis SM-RG-10). Wird nur von einem Build mit dem
+## Die Bildschirme des Architekturregisters (ScreensModule.md SM-RG-1 bis SM-RG-11). Wird nur von einem Build mit dem
 ## Schalter `register` angezeigt.
 
-rail-register = Architekturregister
+tree-architecture = Architektur
+tree-architecture-show = Architekturansichten anzeigen
+tree-architecture-hide = Architekturansichten ausblenden
+register-one-for-all = Dasselbe Register in allen Ihren Arbeitsbereichen.
 register-heading = Architekturregister
 register-tier-local = Ihr Entwurf
 register-tier-shared = Geteilt, Fassung { $revision }
@@ -15,7 +18,6 @@ register-menu = Weitere Aktionen
 register-pull = Vom Teamserver holen
 register-connect = Mit einem Team verbinden…
 register-declare = Zusätzliches Feld anlegen…
-register-reports = Berichte
 register-close = Schließen
 
 ## Element list and card
@@ -77,6 +79,7 @@ register-ring-adopt = Übernehmen
 register-ring-trial = Testen
 register-ring-assess = Bewerten
 register-ring-hold = Zurückstellen
+register-quadrant-none = Kein Quadrant
 register-quadrant-techniques = Verfahren
 register-quadrant-tools = Werkzeuge
 register-quadrant-platforms = Plattformen

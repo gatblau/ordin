@@ -1,7 +1,10 @@
-## Les écrans du registre d'architecture (ScreensModule.md SM-RG-1 à SM-RG-10). Affichés uniquement par une version
+## Les écrans du registre d'architecture (ScreensModule.md SM-RG-1 à SM-RG-11). Affichés uniquement par une version
 ## avec l'option `register`.
 
-rail-register = Registre d'architecture
+tree-architecture = Architecture
+tree-architecture-show = Afficher les vues d'architecture
+tree-architecture-hide = Masquer les vues d'architecture
+register-one-for-all = Le même registre dans tous vos espaces de travail.
 register-heading = Registre d'architecture
 register-tier-local = Votre brouillon
 register-tier-shared = Partagé, révision { $revision }
@@ -15,7 +18,6 @@ register-menu = Autres actions
 register-pull = Récupérer depuis le serveur de l'équipe
 register-connect = Se connecter à une équipe…
 register-declare = Déclarer un champ supplémentaire…
-register-reports = Rapports
 register-close = Fermer
 
 ## Element list and card
@@ -77,6 +79,7 @@ register-ring-adopt = Adopter
 register-ring-trial = Essayer
 register-ring-assess = Évaluer
 register-ring-hold = Suspendre
+register-quadrant-none = Aucun quadrant
 register-quadrant-techniques = Techniques
 register-quadrant-tools = Outils
 register-quadrant-platforms = Plateformes
