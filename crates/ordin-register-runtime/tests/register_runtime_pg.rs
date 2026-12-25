@@ -509,11 +509,11 @@ async fn the_dependency_impact_report_runs_on_the_shared_tier() {
     }
 }
 
-/// The ten reports of the local tier, each at the tier `shared` with the revision it was read at; the
-/// radar for a past date shows the components as they were.
+/// The twelve reports of the local tier, each at the tier `shared` with the revision it was read at; the
+/// radar and the portfolio for a past date show the elements as they were.
 // spec: ordin-desktop/components/RegisterRuntime#register_shared.read
 #[tokio::test(flavor = "multi_thread")]
-async fn the_ten_reports_answer_at_the_shared_revision() {
+async fn the_twelve_reports_answer_at_the_shared_revision() {
     let rig = Rig::new().await;
     let radar = |ring: &str| json!({ "radar_ring": ring, "radar_quadrant": "tools", "criticality": "high" });
     let (x, component) = element("it_component", "X", radar("trial"));
@@ -525,7 +525,7 @@ async fn the_ten_reports_answer_at_the_shared_revision() {
     let (app, billing) = element(
         "application",
         "Billing",
-        json!({ "lifecycle": [{ "phase": "active", "start": "2020-01-01" }] }),
+        json!({ "lifecycle": [{ "phase": "active", "start": "2020-01-01" }], "business_fit": "adequate", "technical_fit": "poor" }),
     );
     let (app2, ledger) = element("application", "Ledger", json!({}));
     let (goal, objective) = element("objective", "Grow", json!({}));
@@ -554,7 +554,14 @@ async fn the_ten_reports_answer_at_the_shared_revision() {
         .await
         .unwrap();
     let moved = element_at(x, "it_component", "X", radar("adopt"), Some(1));
-    assert_eq!(rig.publish(vec![moved]).await, Ok(2));
+    let renewed = element_at(
+        app,
+        "application",
+        "Billing",
+        json!({ "business_fit": "adequate", "technical_fit": "excellent" }),
+        Some(1),
+    );
+    assert_eq!(rig.publish(vec![moved, renewed]).await, Ok(2));
 
     let day = |ago: i64| (Utc::now() - Duration::days(ago)).date_naive().to_string();
     let year = json!({ "from": "2026-01-01", "to": "2026-12-31" });
@@ -569,6 +576,11 @@ async fn the_ten_reports_answer_at_the_shared_revision() {
         ("maturity_gap", json!({})),
         ("dependency_impact", json!({ "id": app })),
         ("duplication", json!({})),
+        ("portfolio", json!({})),
+        (
+            "matrix",
+            json!({ "rows": "application", "columns": "business_capability" }),
+        ),
     ];
     let mut reports = std::collections::HashMap::new();
     for (key, params) in answers {
@@ -587,7 +599,17 @@ async fn the_ten_reports_answer_at_the_shared_revision() {
         }
         reports.insert(key, report);
     }
-    assert_eq!(figure(&reports["changes"], "edited")["count"], json!(1));
+    assert_eq!(figure(&reports["changes"], "edited")["count"], json!(2));
+    let invest = &figure(&reports["portfolio"], "invest")["rows"];
+    assert_eq!(
+        (&invest[0]["id"], &invest[0]["capabilities"]),
+        (&json!(app), &json!(1))
+    );
+    assert_eq!(
+        figure(&reports["portfolio"], "not_assessed")["count"],
+        json!(1)
+    );
+    assert_eq!(figure(&reports["matrix"], "cells")["count"], json!(2));
     assert_eq!(reports["duplication"].figures[0].key, cap.to_string());
     assert!(reports["roadmap"]
         .figures
@@ -609,6 +631,15 @@ async fn the_ten_reports_answer_at_the_shared_revision() {
     );
     assert!(past.figures.iter().any(|f| f.key == "tools.trial"));
     assert!(!past.figures.iter().any(|f| f.key == "tools.adopt"));
+    let portfolio = rig
+        .report("portfolio", json!({ "as_of": day(5) }))
+        .await
+        .unwrap();
+    let migrate = &figure(&portfolio, "migrate")["rows"];
+    assert_eq!(
+        (&migrate[0]["id"], &migrate[0]["capabilities"]),
+        (&json!(app), &json!(1))
+    );
     let earlier = rig
         .report("radar", json!({ "as_of": day(20) }))
         .await
@@ -672,6 +703,10 @@ async fn a_broken_rule_refuses_the_change_set_and_names_the_item() {
     let cases = [
         (
             new("business_capability", json!({ "maturity_current": "L6" })),
+            "RGS_CORE_FIELD_VALUE",
+        ),
+        (
+            new("application", json!({ "business_fit": "good" })),
             "RGS_CORE_FIELD_VALUE",
         ),
         (new("spaceship", json!({})), "RGS_UNKNOWN_TYPE"),

@@ -160,6 +160,8 @@ pub enum ReportKey {
     MaturityGap,
     DependencyImpact,
     Duplication,
+    Portfolio,
+    Matrix,
 }
 
 impl CommandInput for ReportRequest {

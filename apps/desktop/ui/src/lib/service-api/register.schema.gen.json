@@ -197,6 +197,16 @@
     "Element": {
       "description": "A register element. The planning-view fields are absent on the types that do not have them.",
       "properties": {
+        "business_fit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FitLevel"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "core_type": {
           "$ref": "#/$defs/CoreType"
         },
@@ -229,6 +239,19 @@
           },
           "default": {},
           "type": "object"
+        },
+        "fit_assessed_on": {
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fit_note": {
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "id": {
           "format": "uuid",
@@ -346,6 +369,16 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "technical_fit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FitLevel"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -674,6 +707,16 @@
         "contains",
         "before",
         "after"
+      ],
+      "type": "string"
+    },
+    "FitLevel": {
+      "description": "How well an application fits, for the business or technically; ordered lowest to highest. There is\nno default: an absent fit means *not assessed* and is never read as poor.",
+      "enum": [
+        "poor",
+        "insufficient",
+        "adequate",
+        "excellent"
       ],
       "type": "string"
     },
@@ -1333,7 +1376,9 @@
         "roadmap",
         "maturity_gap",
         "dependency_impact",
-        "duplication"
+        "duplication",
+        "portfolio",
+        "matrix"
       ],
       "type": "string"
     },

@@ -7,14 +7,15 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RG-1
   // spec: ordin-desktop/components/ScreensModule#SM-RG-3
   // spec: ordin-desktop/components/ScreensModule#SM-RG-7
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
 
   import { t } from '../../i18n/fluent';
   import Icon from '../../icons/Icon.svelte';
-  import type { ElementOut, RegisterStatus, SearchRequest, Tier } from '../../service-api/register.gen';
+  import type { RegisterStatus, SearchRequest, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import type { ScreenProps } from '../../shell/screens';
   import ErrorLine from '../ErrorLine.svelte';
+  import ApplicationPortfolio from './ApplicationPortfolio.svelte';
   import ChangeSetReview from './ChangeSetReview.svelte';
   import ConnectTeamDialog from './ConnectTeamDialog.svelte';
   import DeclareFieldDialog from './DeclareFieldDialog.svelte';
@@ -24,6 +25,7 @@
   import LandscapeMap from './LandscapeMap.svelte';
   import MaturityAssessment from './MaturityAssessment.svelte';
   import { everything, outcome } from './register-model';
+  import RegisterMatrix from './RegisterMatrix.svelte';
   import ReportFigure from './ReportFigure.svelte';
   import RoadmapWidget from './RoadmapWidget.svelte';
   import TechnologyRadar from './TechnologyRadar.svelte';
@@ -38,7 +40,8 @@
   let menuOpen = $state(false);
   let pane = $state<'none' | 'review' | 'connect' | 'declare' | 'reports'>('none');
   let request = $state<SearchRequest | undefined>(undefined);
-  let open = $state<ElementOut | null>(null);
+  let open = $state<{ id: string; relatedTo: { id: string; name: string } | null } | null>(null);
+  let card = $state<HTMLElement | null>(null);
   let dependencies = $state<{ id: string; name: string } | null>(null);
 
   async function loadStatus(): Promise<void> {
@@ -91,6 +94,13 @@
     menuOpen = false;
     pane = next;
   }
+  /** Opens the element card from a widget. The card is below the widgets, so the focus moves to it. */
+  async function openCard(id: string, relatedTo: { id: string; name: string } | null = null): Promise<void> {
+    open = { id, relatedTo };
+    dependencies = null;
+    await tick();
+    card?.focus();
+  }
   function drill(next: SearchRequest): void {
     request = { ...next, tier };
     pane = 'none';
@@ -139,13 +149,15 @@
     <TechnologyRadar {handle} {tier} />
     <RoadmapWidget {handle} {tier} />
     <MaturityAssessment {handle} {tier} />
+    <ApplicationPortfolio {handle} {tier} onopen={(id) => void openCard(id)} />
+    <RegisterMatrix {handle} {tier} onopen={(id, relatedTo) => void openCard(id, relatedTo)} />
   {/if}
 
   <div class="content">
-    {#key stamp}<ElementList {handle} {tier} request={request ?? everything(tier)} onopen={(item) => { open = item; dependencies = null; }} />{/key}
+    {#key stamp}<ElementList {handle} {tier} request={request ?? everything(tier)} onopen={(item) => { open = { id: item.element.id, relatedTo: null }; dependencies = null; }} />{/key}
     {#if open !== null}
-      <aside class="pane">
-        <ElementCard {handle} {tier} id={open.element.id} ondependencies={(id, name) => (dependencies = { id, name })} />
+      <aside class="pane" bind:this={card} tabindex="-1">
+        <ElementCard {handle} {tier} id={open.id} relatedTo={open.relatedTo} ondependencies={(id, name) => (dependencies = { id, name })} />
         {#if dependencies !== null}<DependencyMap {handle} {tier} id={dependencies.id} name={dependencies.name} />{/if}
       </aside>
     {/if}
@@ -169,7 +181,8 @@
   }
   .content {
     display: grid;
-    grid-template-columns: 1fr auto;
+    /* side by side where both fit, else the card below the list */
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
     gap: var(--space-md);
   }
   .notice {

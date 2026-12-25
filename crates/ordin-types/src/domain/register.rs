@@ -408,6 +408,83 @@ impl MaturityLevel {
     }
 }
 
+/// How well an application fits, for the business or technically; ordered lowest to highest. There is
+/// no default: an absent fit means *not assessed* and is never read as poor.
+// spec: ordin-desktop/components/SharedTypes#ST-TS-1
+// spec: ordin-desktop/phase-1-analysis#SA-RG-19
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum FitLevel {
+    Poor,
+    Insufficient,
+    Adequate,
+    Excellent,
+}
+
+impl FitLevel {
+    /// Every level, lowest first.
+    pub const ALL: [FitLevel; 4] = [
+        FitLevel::Poor,
+        FitLevel::Insufficient,
+        FitLevel::Adequate,
+        FitLevel::Excellent,
+    ];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            FitLevel::Poor => "poor",
+            FitLevel::Insufficient => "insufficient",
+            FitLevel::Adequate => "adequate",
+            FitLevel::Excellent => "excellent",
+        }
+    }
+    /// High is adequate or excellent; low is poor or insufficient.
+    pub const fn is_high(self) -> bool {
+        matches!(self, FitLevel::Adequate | FitLevel::Excellent)
+    }
+}
+
+/// Where the application portfolio places an application. Computed from the two fits, never stored.
+// spec: ordin-desktop/components/SharedTypes#ST-TS-1
+// spec: ordin-desktop/phase-1-analysis#SA-RG-20
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum PortfolioQuadrant {
+    Invest,
+    Migrate,
+    Tolerate,
+    Eliminate,
+}
+
+impl PortfolioQuadrant {
+    /// Every quadrant, in the order the `portfolio` report lists them.
+    pub const ALL: [PortfolioQuadrant; 4] = [
+        PortfolioQuadrant::Invest,
+        PortfolioQuadrant::Migrate,
+        PortfolioQuadrant::Tolerate,
+        PortfolioQuadrant::Eliminate,
+    ];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            PortfolioQuadrant::Invest => "invest",
+            PortfolioQuadrant::Migrate => "migrate",
+            PortfolioQuadrant::Tolerate => "tolerate",
+            PortfolioQuadrant::Eliminate => "eliminate",
+        }
+    }
+    pub const fn of(business: FitLevel, technical: FitLevel) -> PortfolioQuadrant {
+        match (business.is_high(), technical.is_high()) {
+            (true, true) => PortfolioQuadrant::Invest,
+            (true, false) => PortfolioQuadrant::Migrate,
+            (false, true) => PortfolioQuadrant::Tolerate,
+            (false, false) => PortfolioQuadrant::Eliminate,
+        }
+    }
+}
+
 // spec: ordin-desktop/components/SharedTypes#ST-TS-1
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -652,6 +729,14 @@ pub struct Element {
     pub maturity_assessed_on: Option<NaiveDate>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub maturity_note: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub business_fit: Option<FitLevel>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub technical_fit: Option<FitLevel>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fit_assessed_on: Option<NaiveDate>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fit_note: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start: Option<NaiveDate>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

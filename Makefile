@@ -39,6 +39,8 @@ check:
 ## Run every check except the tests, in order, stopping at the first failure. CI runs this.
 ci:
 	cargo deny check licenses advisories sources
+	# The sandbox daemon has a lock file and a policy of its own.
+	$(MAKE) -C sandbox/sandbox-host deny
 	cd $(SCREENS) && npx license-checker-rseidelsohn --production --excludePrivatePackages --onlyAllow "MIT;Apache-2.0;BSD-3-Clause;ISC;0BSD;Apache-2.0 OR MIT;(MPL-2.0 OR Apache-2.0)"
 	cd $(SCREENS) && npm audit --omit=dev
 	cargo fmt --check

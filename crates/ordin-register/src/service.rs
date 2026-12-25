@@ -29,11 +29,18 @@ use crate::model::{
 use crate::shared::{is_shared, Waiting, DELETED};
 use crate::store::{self, Columns, Event, ItemRow, Stored, Write};
 
-const MIGRATIONS: &[MigrationStep] = &[(
-    1,
-    "create register tables",
-    include_str!("sql/sqlite_v1.sql"),
-)];
+const MIGRATIONS: &[MigrationStep] = &[
+    (
+        1,
+        "create register tables",
+        include_str!("sql/sqlite_v1.sql"),
+    ),
+    (
+        2,
+        "add application portfolio columns",
+        include_str!("sql/sqlite_v2.sql"),
+    ),
+];
 /// `register.draft_retention_days`.
 pub(crate) const RETENTION_DAYS: i64 = 400;
 /// `register_settings`: the server, the team, the last pulled revision and when.
@@ -1015,6 +1022,8 @@ pub(crate) fn columns(element: &Element) -> Columns {
         maturity_assessed_on: element
             .maturity_assessed_on
             .and_then(|d| enum_text(serde_json::to_value(d).ok()?)),
+        business_fit: element.business_fit.map(|f| f.as_str().into()),
+        technical_fit: element.technical_fit.map(|f| f.as_str().into()),
         start_date: element
             .start
             .and_then(|d| enum_text(serde_json::to_value(d).ok()?)),

@@ -61,6 +61,7 @@ export type DraftState = "new" | "clean" | "edited" | "deleted" | "conflicting";
 
 /** A register element. The planning-view fields are absent on the types that do not have them. */
 export interface Element {
+  business_fit?: (FitLevel | null);
   core_type: CoreType;
   criticality?: Criticality;
   /** At most 20,000 characters. */
@@ -68,6 +69,8 @@ export interface Element {
   end?: string | null;
   external_links?: ExternalLink[];
   extra?: Record<string, ExtraValue>;
+  fit_assessed_on?: string | null;
+  fit_note?: string | null;
   id: string;
   lifecycle?: LifecyclePhase[];
   maturity_assessed_on?: string | null;
@@ -87,6 +90,7 @@ export interface Element {
   subtype?: string | null;
   /** At most 30, each 1–40 characters. */
   tags?: string[];
+  technical_fit?: (FitLevel | null);
 }
 
 export interface ElementDetail {
@@ -171,6 +175,9 @@ export interface Filter {
 }
 
 export type FilterOp = "equals" | "one_of" | "contains" | "before" | "after";
+
+/** How well an application fits, for the business or technically; ordered lowest to highest. There is no default: an absent fit means *not assessed* and is never read as poor. */
+export type FitLevel = "poor" | "insufficient" | "adequate" | "excellent";
 
 export interface HistoryAnswer {
   id: string;
@@ -319,7 +326,7 @@ export interface ReportAnswer {
   truncated: boolean;
 }
 
-export type ReportKey = "inventory" | "completeness" | "landscape" | "changes" | "lifecycle_horizon" | "radar" | "roadmap" | "maturity_gap" | "dependency_impact" | "duplication";
+export type ReportKey = "inventory" | "completeness" | "landscape" | "changes" | "lifecycle_horizon" | "radar" | "roadmap" | "maturity_gap" | "dependency_impact" | "duplication" | "portfolio" | "matrix";
 
 /** `register.report`. */
 export interface ReportRequest {

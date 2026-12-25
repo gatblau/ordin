@@ -75,8 +75,10 @@ pub fn hook_binary() -> &'static PathBuf {
     BIN.get_or_init(|| {
         let exe = std::env::current_exe().expect("this test's path");
         let profile_dir = exe
-            .parent()
-            .and_then(|deps| deps.parent())
+            .ancestors()
+            // Cargo keeps tests under `build` since 1.101 and under `deps` before.
+            .skip_while(|d| !d.ends_with("build") && !d.ends_with("deps"))
+            .nth(1)
             .expect("target/<profile>")
             .to_path_buf();
         let target_dir = profile_dir

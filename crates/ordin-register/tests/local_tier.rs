@@ -3,16 +3,19 @@
 
 mod support;
 
+use ordin_journal::{
+    ApplyMode, Datastore, DatastoreConfig, MigrationRegistry, ModuleMigrations, MIGRATIONS,
+};
 use ordin_register::{
     Choice, Direction, FieldChoice, Filter, FilterOp, ImportBatch, ImportItem, ImportRow,
-    NeighboursRequest, RegisterAccess, ReportKey, SearchRequest,
+    NeighboursRequest, RegisterAccess, RegisterService, ReportKey, SearchRequest,
 };
 use ordin_types::domain::register::{
-    ConnectorName, CoreType, DraftState, ExtraFieldDecl, ExtraFieldKind, FieldKey, RelationKind,
-    Tier,
+    ConnectorName, CoreType, DraftState, ExtraFieldDecl, ExtraFieldKind, FieldKey, FitLevel,
+    RelationKind, Tier,
 };
 use serde_json::{json, Value};
-use support::{figure, Rig};
+use support::{figure, Rig, TempDir};
 
 fn connector() -> ConnectorName {
     ConnectorName("fixture".into())
@@ -88,6 +91,12 @@ async fn every_core_type_round_trips_with_every_field() {
             fields["maturity_target"] = json!("L4");
             fields["maturity_assessed_on"] = json!("2026-12-01");
             fields["maturity_note"] = json!("note");
+        }
+        if t == CoreType::Application {
+            fields["business_fit"] = json!("adequate");
+            fields["technical_fit"] = json!("poor");
+            fields["fit_assessed_on"] = json!("2026-12-01");
+            fields["fit_note"] = json!("note");
         }
         if matches!(t, CoreType::Initiative | CoreType::Objective) {
             fields["start"] = json!("2027-01-01");
@@ -770,6 +779,39 @@ mod tool {
     }
 
     #[tokio::test]
+    async fn the_report_action_answers_the_portfolio_and_the_matrix() {
+        let rig = Rig::new().await;
+        let provider = rig.service.tool_provider();
+        for (key_name, params, figures) in [
+            ("portfolio", json!({}), 5),
+            (
+                "matrix",
+                json!({"rows": "application", "columns": "business_capability"}),
+                3,
+            ),
+        ] {
+            let arguments = json!({"action": "report", "key": key_name, "params": params});
+            provider.check_arguments(&key(), &arguments).unwrap();
+            let answer = provider
+                .call(
+                    ctx(
+                        ToolCaller::Ordin,
+                        WorkspaceId::new(),
+                        AgentInstanceId::new(),
+                    ),
+                    &key(),
+                    arguments,
+                )
+                .await
+                .unwrap_or_else(|f| panic!("{key_name}: {}", f.code))
+                .structured
+                .unwrap();
+            let answer = answer.get("report").unwrap_or(&answer);
+            assert_eq!(answer["figures"].as_array().unwrap().len(), figures);
+        }
+    }
+
+    #[tokio::test]
     async fn the_argument_check_names_an_unknown_filter_field() {
         let rig = Rig::new().await;
         let provider = rig.service.tool_provider();
@@ -937,6 +979,160 @@ async fn resolve_needs_every_conflicting_field() {
         .await
         .unwrap_err();
     assert_eq!(error.code(), "RGS_STATE_TRANSITION");
+}
+
+// ---- the application's fit ----
+
+// spec: ordin-desktop/phase-1-analysis#SA-RG-18
+#[tokio::test]
+async fn a_fit_outside_its_values_or_on_another_type_is_refused() {
+    let rig = Rig::new().await;
+    let long = "x".repeat(2_001);
+    for (fields, code, at) in [
+        (
+            json!({"core_type": "it_component", "name": "a", "business_fit": "adequate"}),
+            "RGS_CORE_FIELD_NOT_FOR_TYPE",
+            "business_fit",
+        ),
+        (
+            json!({"core_type": "business_capability", "name": "a", "fit_note": "n"}),
+            "RGS_CORE_FIELD_NOT_FOR_TYPE",
+            "fit_note",
+        ),
+        (
+            json!({"core_type": "application", "name": "a", "technical_fit": "good"}),
+            "RGS_CORE_FIELD_VALUE",
+            "technical_fit",
+        ),
+        (
+            json!({"core_type": "application", "name": "a", "fit_assessed_on": "soon"}),
+            "RGS_CORE_FIELD_VALUE",
+            "fit_assessed_on",
+        ),
+        (
+            json!({"core_type": "application", "name": "a", "fit_note": long}),
+            "RGS_CORE_FIELD_VALUE",
+            "fit_note",
+        ),
+    ] {
+        let error = rig.element(fields.clone()).await.expect_err("refused");
+        assert_eq!((error.code(), error.at()), (code, Some(at)), "{fields}");
+    }
+    assert_eq!(rig.count("SELECT count(*) FROM register_items").await, 0);
+}
+
+// spec: ordin-desktop/phase-1-analysis#SA-RG-19
+#[tokio::test]
+async fn a_fit_is_kept_in_the_item_its_columns_and_its_history() {
+    let rig = Rig::new().await;
+    let app = |business: Value| json!({"core_type": "application", "name": "A", "business_fit": business});
+    let id = rig
+        .element(app(json!("adequate")))
+        .await
+        .unwrap()
+        .element
+        .id;
+    let read = rig.service.get(Tier::Local, id).await.unwrap();
+    assert_eq!(read.element.element.business_fit, Some(FitLevel::Adequate));
+    assert_eq!(
+        read.element.element.technical_fit, None,
+        "one fit does not set the other"
+    );
+    rig.edit(id, app(json!("excellent"))).await.unwrap();
+    let history = rig
+        .service
+        .history(Tier::Local, id, None, None)
+        .await
+        .unwrap();
+    let fits: Vec<&Value> = history
+        .versions
+        .iter()
+        .map(|v| &v.body["business_fit"])
+        .collect();
+    assert_eq!(fits, [&json!("adequate"), &json!("excellent")]);
+    assert_eq!(
+        rig.count("SELECT count(*) FROM register_items WHERE business_fit = 'excellent' AND technical_fit IS NULL")
+            .await,
+        1
+    );
+    // A filter finds it by its fit, and clearing the fit clears the column.
+    let mut search = SearchRequest::all(Tier::Local);
+    search.types = vec![CoreType::Application];
+    search.filters = vec![Filter {
+        field: "business_fit".into(),
+        op: FilterOp::OneOf,
+        value: json!(["adequate", "excellent"]),
+    }];
+    let found = rig.service.search(search.clone()).await.unwrap().items;
+    assert_eq!(found.len(), 1);
+    rig.edit(id, app(Value::Null)).await.unwrap();
+    assert!(rig.service.search(search).await.unwrap().items.is_empty());
+    assert_eq!(
+        rig.count("SELECT count(*) FROM register_items WHERE business_fit IS NOT NULL")
+            .await,
+        0
+    );
+}
+
+/// A register made before the portfolio existed gains the two columns and keeps its rows.
+// spec: ordin-desktop/cross-cutting/DatabaseMigrations#DM-RG-1
+#[tokio::test]
+async fn migration_2_over_a_register_at_migration_1() {
+    let dir = TempDir::new();
+    let store = Datastore::open(DatastoreConfig::Sqlite {
+        path: dir.0.join("journal.db"),
+        backup_dir: dir.0.join("backups"),
+    })
+    .await
+    .unwrap();
+    let pool = store.sqlite().unwrap().clone();
+    let all = RegisterService::migrations();
+    let first = ModuleMigrations {
+        module: all.module,
+        sqlite: &all.sqlite[..1],
+        postgres: all.postgres,
+    };
+    let apply = |register: ModuleMigrations| {
+        let store = store.clone();
+        async move {
+            let mut registry = MigrationRegistry::new();
+            registry.register(MIGRATIONS).unwrap();
+            registry.register(register).unwrap();
+            registry
+                .apply(&store, ApplyMode::ApplyPending)
+                .await
+                .unwrap();
+        }
+    };
+    let steps = || async {
+        sqlx::query_as::<_, (i64, String)>(
+            "SELECT version, checksum FROM schema_migrations WHERE module = 'register' ORDER BY version",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap()
+    };
+    apply(first).await;
+    let before = steps().await;
+    assert_eq!(before.len(), 1);
+    sqlx::query(
+        "INSERT INTO register_items (id, item_kind, core_type, body, state, version, provenance, updated_at, criticality) \
+         VALUES ('a', 'element', 'application', '{\"name\":\"A\"}', 'new', 1, 'local', '2026-12-01T00:00:00Z', 'high')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    apply(all).await;
+    let after = steps().await;
+    assert_eq!(after.iter().map(|s| s.0).collect::<Vec<_>>(), [1, 2]);
+    assert_eq!(after[0], before[0], "migration 1 is as it was");
+    let row: (String, Option<String>, Option<String>) = sqlx::query_as(
+        "SELECT criticality, business_fit, technical_fit FROM register_items WHERE id = 'a'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(row, ("high".to_owned(), None, None));
 }
 
 // ---- reports ----
@@ -1340,5 +1536,445 @@ fn every_code_is_registered_to_this_crate() {
             "ordin-register",
             "RGS"
         ));
+    }
+}
+
+// ---- the application portfolio ----
+
+fn app(name: &str, business: &str, technical: &str) -> Value {
+    json!({"core_type": "application", "name": name, "business_fit": business, "technical_fit": technical})
+}
+
+// spec: ordin-desktop/phase-1-analysis#SA-RG-20
+#[tokio::test]
+async fn portfolio_places_an_application_in_its_quadrant() {
+    let rig = Rig::new().await;
+    let fits = ["poor", "insufficient", "adequate", "excellent"];
+    for business in fits {
+        for technical in fits {
+            rig.element(app(&format!("{business}-{technical}"), business, technical))
+                .await
+                .unwrap();
+        }
+    }
+    let report = rig.report(ReportKey::Portfolio, json!({})).await.unwrap();
+    assert!(!report.truncated);
+    let keys: Vec<&str> = report.figures.iter().map(|f| f.key.as_str()).collect();
+    assert_eq!(
+        keys,
+        ["invest", "migrate", "tolerate", "eliminate", "not_assessed"]
+    );
+    for (name, quadrant) in [
+        ("excellent-adequate", "invest"),
+        ("adequate-insufficient", "migrate"),
+        ("poor-excellent", "tolerate"),
+        ("insufficient-poor", "eliminate"),
+    ] {
+        let named: Vec<&Value> = rows(&report, quadrant).iter().map(|r| &r["name"]).collect();
+        assert!(named.contains(&&json!(name)), "{name} in {quadrant}");
+    }
+    // Four in each, by name, and each figure's search lists the same applications.
+    for figure in report.figures.iter().filter(|f| f.key != "not_assessed") {
+        assert_eq!(figure.value["count"], json!(4), "{}", figure.key);
+        let listed: Vec<&str> = figure.value["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r["name"].as_str().unwrap())
+            .collect();
+        assert!(listed.is_sorted(), "{listed:?}");
+        let mut found: Vec<String> = rig
+            .service
+            .search(figure.drill_down.clone())
+            .await
+            .unwrap()
+            .items
+            .into_iter()
+            .map(|e| e.element.name)
+            .collect();
+        found.sort();
+        assert_eq!(found, listed, "{}", figure.key);
+    }
+}
+
+// spec: ordin-desktop/phase-1-analysis#SA-RG-19
+#[tokio::test]
+async fn portfolio_lists_an_application_with_one_fit_as_not_assessed() {
+    let rig = Rig::new().await;
+    let a = rig
+        .element(json!({"core_type": "application", "name": "A", "business_fit": "adequate"}))
+        .await
+        .unwrap()
+        .element
+        .id;
+    let mut archived = app("Old", "poor", "poor");
+    archived["status"] = json!("archived");
+    rig.element(archived).await.unwrap();
+    let report = rig.report(ReportKey::Portfolio, json!({})).await.unwrap();
+    assert_eq!(figure(&report, "not_assessed")["count"], json!(1));
+    let listed = rows(&report, "not_assessed");
+    assert_eq!(listed[0]["id"], json!(a));
+    assert_eq!(listed[0]["business_fit"], json!("adequate"));
+    assert_eq!(listed[0]["technical_fit"], Value::Null);
+    assert_eq!(
+        figure(&report, "eliminate")["count"],
+        json!(0),
+        "an archived application is left out"
+    );
+}
+
+#[tokio::test]
+async fn portfolio_as_of_an_earlier_date_reads_history() {
+    let rig = Rig::new().await;
+    rig.set_today("2026-01-10");
+    let mut first = app("A", "adequate", "poor");
+    first["criticality"] = json!("mission_critical");
+    first["fit_assessed_on"] = json!("2026-01-09");
+    let a = rig.element(first).await.unwrap().element.id;
+    let k1 = rig.el("business_capability", "K1").await;
+    let k2 = rig.el("business_capability", "K2").await;
+    rig.relate("supports", a, k1).await.unwrap();
+    rig.set_today("2026-06-01");
+    rig.edit(a, app("A", "adequate", "excellent"))
+        .await
+        .unwrap();
+    rig.relate("supports", a, k2).await.unwrap();
+
+    let then = rig
+        .report(ReportKey::Portfolio, json!({"as_of": "2026-03-01"}))
+        .await
+        .unwrap();
+    let row = rows(&then, "migrate")[0];
+    assert_eq!(row["id"], json!(a));
+    assert_eq!(row["criticality"], json!("mission_critical"));
+    assert_eq!(row["fit_assessed_on"], json!("2026-01-09"));
+    assert_eq!(row["capabilities"], json!(1), "only K1 was supported then");
+    let now = rig.report(ReportKey::Portfolio, json!({})).await.unwrap();
+    assert_eq!(rows(&now, "invest")[0]["capabilities"], json!(2));
+    let before = rig
+        .report(ReportKey::Portfolio, json!({"as_of": "2025-12-31"}))
+        .await
+        .unwrap();
+    assert!(before.figures.iter().all(|f| f.value["count"] == json!(0)));
+    for params in [json!({"as_of": "soon"}), json!({"at": "2026-03-01"})] {
+        let error = rig.report(ReportKey::Portfolio, params).await.unwrap_err();
+        assert_eq!(error.code(), "RGS_REPORT_PARAM");
+    }
+}
+
+// ---- the matrix ----
+
+fn cells(report: &ordin_register::ReportAnswer) -> &Vec<Value> {
+    figure(report, "cells")["cells"].as_array().unwrap()
+}
+
+fn cell(
+    report: &ordin_register::ReportAnswer,
+    row: ordin_types::RegisterItemId,
+    column: ordin_types::RegisterItemId,
+) -> Option<&Value> {
+    cells(report)
+        .iter()
+        .find(|c| c["row"] == json!(row) && c["column"] == json!(column))
+}
+
+// spec: ordin-desktop/phase-1-analysis#SA-RG-21
+#[tokio::test]
+async fn matrix_cells_name_the_joining_relations() {
+    let rig = Rig::new().await;
+    let a2 = rig.el("application", "A2").await;
+    let a1 = rig.el("application", "A1").await;
+    let k1 = rig.el("business_capability", "K1").await;
+    let k2 = rig.el("business_capability", "K2").await;
+    let first = rig.relate("supports", a1, k1).await.unwrap().relation.id;
+    rig.relate("supports", a2, k1).await.unwrap();
+    rig.relate("supports", a2, k2).await.unwrap();
+    let report = rig
+        .report(
+            ReportKey::Matrix,
+            json!({"rows": "application", "columns": "business_capability"}),
+        )
+        .await
+        .unwrap();
+    let names: Vec<&Value> = figure(&report, "rows")["elements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| &e["name"])
+        .collect();
+    assert_eq!(names, [&json!("A1"), &json!("A2")], "by name");
+    assert_eq!(figure(&report, "columns")["count"], json!(2));
+    assert_eq!(figure(&report, "cells")["count"], json!(3));
+    assert!(!report.truncated);
+    assert!(cell(&report, a1, k2).is_none());
+    let joined = cell(&report, a1, k1).unwrap();
+    assert_eq!(joined["kinds"], json!(["supports"]));
+    assert_eq!(joined["relations"], json!([first]));
+    assert!(joined.get("value").is_none(), "no field was asked for");
+    // The other way round: a relation from the column to the row joins them too.
+    let turned = rig
+        .report(
+            ReportKey::Matrix,
+            json!({"rows": "business_capability", "columns": "application", "kinds": ["supports"]}),
+        )
+        .await
+        .unwrap();
+    assert!(cell(&turned, k1, a1).is_some());
+}
+
+#[tokio::test]
+async fn matrix_names_several_kinds_in_catalogue_order() {
+    let rig = Rig::new().await;
+    let a = rig.el("application", "A").await;
+    let d = rig.el("data_object", "D").await;
+    rig.relate("creates", a, d).await.unwrap();
+    rig.relate("accesses", a, d).await.unwrap();
+    let ask = |params: Value| rig.report(ReportKey::Matrix, params);
+    let both = ask(json!({"rows": "application", "columns": "data_object"}))
+        .await
+        .unwrap();
+    let joined = cell(&both, a, d).unwrap();
+    assert_eq!(joined["kinds"], json!(["accesses", "creates"]));
+    assert_eq!(joined["relations"].as_array().unwrap().len(), 2);
+    let one = ask(json!({"rows": "application", "columns": "data_object", "kinds": ["creates"]}))
+        .await
+        .unwrap();
+    assert_eq!(cell(&one, a, d).unwrap()["kinds"], json!(["creates"]));
+    assert_eq!(
+        figure(&one, "cells")["kinds"],
+        json!(["accesses", "creates"]),
+        "the kinds a reader may choose are all still named"
+    );
+}
+
+#[tokio::test]
+async fn matrix_cell_shows_a_field_of_the_column_element() {
+    let rig = Rig::new().await;
+    let a = rig.el("application", "A").await;
+    let t = rig
+        .element(json!({"core_type": "it_component", "name": "T", "radar_ring": "hold"}))
+        .await
+        .unwrap()
+        .element
+        .id;
+    rig.relate("uses", a, t).await.unwrap();
+    rig.service
+        .declare_field(ExtraFieldDecl {
+            core_type: CoreType::ItComponent,
+            key: FieldKey("region".into()),
+            kind: ExtraFieldKind::String,
+            label: "Region".into(),
+            enum_values: vec![],
+        })
+        .await
+        .unwrap();
+    for (field, value) in [
+        ("radar_ring", json!("hold")),
+        ("subtype", Value::Null),
+        ("extra.region", Value::Null),
+    ] {
+        let report = rig
+            .report(
+                ReportKey::Matrix,
+                json!({"rows": "application", "columns": "it_component", "cell": format!("field:{field}")}),
+            )
+            .await
+            .unwrap();
+        assert_eq!(cell(&report, a, t).unwrap().get("value"), Some(&value));
+        assert_eq!(
+            figure(&report, "columns")["extra_fields"],
+            json!([{"key": "region", "label": "Region"}])
+        );
+    }
+}
+
+#[tokio::test]
+async fn matrix_of_one_type_reads_in_one_direction() {
+    let rig = Rig::new().await;
+    let a = rig.el("application", "A").await;
+    let b = rig.el("application", "B").await;
+    rig.relate("depends_on", a, b).await.unwrap();
+    let report = rig
+        .report(
+            ReportKey::Matrix,
+            json!({"rows": "application", "columns": "application", "kinds": ["depends_on"]}),
+        )
+        .await
+        .unwrap();
+    assert!(cell(&report, a, b).is_some());
+    assert!(cell(&report, b, a).is_none());
+}
+
+// spec: ordin-desktop/phase-1-analysis#SA-RG-22
+#[tokio::test]
+async fn matrix_stops_at_its_limits() {
+    let rig = Rig::new().await;
+    let mut apps = Vec::new();
+    for n in 0..250 {
+        apps.push(rig.el("application", &format!("a{n:03}")).await);
+    }
+    let mut caps = Vec::new();
+    for n in 0..10 {
+        caps.push(rig.el("business_capability", &format!("k{n}")).await);
+    }
+    let ask = || async {
+        rig.report(
+            ReportKey::Matrix,
+            json!({"rows": "application", "columns": "business_capability"}),
+        )
+        .await
+        .unwrap()
+    };
+    let report = ask().await;
+    assert!(report.truncated);
+    assert_eq!(figure(&report, "rows")["count"], json!(200));
+    assert_eq!(figure(&report, "columns")["count"], json!(10));
+    assert_eq!(figure(&report, "cells")["truncated"], json!(false));
+    // 21 rows of 100 cells: the first 20 are whole and the last is left out.
+    for n in 10..100 {
+        caps.push(rig.el("business_capability", &format!("k{n}")).await);
+    }
+    for a in &apps[..21] {
+        for k in &caps {
+            rig.relate("supports", *a, *k).await.unwrap();
+        }
+    }
+    let report = ask().await;
+    assert!(report.truncated);
+    assert_eq!(figure(&report, "rows")["count"], json!(20));
+    assert_eq!(figure(&report, "cells")["count"], json!(2_000));
+    assert_eq!(figure(&report, "cells")["truncated"], json!(true));
+}
+
+#[tokio::test]
+async fn a_matrix_parameter_is_refused() {
+    let rig = Rig::new().await;
+    for (params, at) in [
+        (json!({"columns": "business_capability"}), "rows"),
+        (json!({"rows": "application"}), "columns"),
+        (
+            json!({"rows": "service", "columns": "business_capability"}),
+            "rows",
+        ),
+        (
+            json!({"rows": "application", "columns": "business_capability", "kinds": ["uses"]}),
+            "kinds",
+        ),
+        (
+            json!({"rows": "application", "columns": "business_capability", "cell": "field:fit"}),
+            "cell",
+        ),
+        (
+            json!({"rows": "application", "columns": "business_capability", "cell": "field:radar_ring"}),
+            "cell",
+        ),
+        (
+            json!({"rows": "business_capability", "columns": "application", "cell": "field:parent"}),
+            "cell",
+        ),
+        (
+            json!({"rows": "application", "columns": "business_capability", "cell": "count"}),
+            "cell",
+        ),
+        (
+            json!({"rows": "application", "columns": "business_capability", "limit": 5}),
+            "limit",
+        ),
+    ] {
+        let error = rig
+            .report(ReportKey::Matrix, params.clone())
+            .await
+            .unwrap_err();
+        assert_eq!(
+            (error.code(), error.at()),
+            ("RGS_REPORT_PARAM", Some(at)),
+            "{params}"
+        );
+    }
+}
+
+/// RegisterService.md *Performance*: each report over 5,000 elements and 20,000 relations under 1 s p95.
+#[tokio::test]
+async fn portfolio_and_matrix_over_the_large_register() {
+    let rig = Rig::new().await;
+    let pool = rig.store.sqlite().unwrap();
+    let mut tx = pool.begin().await.unwrap();
+    let at = support::at("2026-12-01").to_wire();
+    let ids: Vec<String> = (0..5_000)
+        .map(|_| ordin_types::RegisterItemId::new().to_string())
+        .collect();
+    // Half are applications with both fits, half are capabilities; each application supports eight.
+    let mut items = Vec::new();
+    for (n, id) in ids.iter().enumerate() {
+        let core_type = ["application", "business_capability"][n % 2];
+        let mut body =
+            json!({"id": id, "core_type": core_type, "name": format!("e{n}"), "status": "active"});
+        if n % 2 == 0 {
+            body["business_fit"] = json!(["poor", "excellent"][n / 2 % 2]);
+            body["technical_fit"] = json!(["adequate", "insufficient"][n / 4 % 2]);
+        }
+        items.push((id.clone(), "element", Some(core_type), None, body));
+        if n % 2 == 0 {
+            for step in 0..8 {
+                let to = &ids[(n + 1 + step * 2) % 5_000];
+                let relation = ordin_types::RegisterItemId::new().to_string();
+                let body = json!({"id": relation, "kind": "supports", "from": id, "to": to});
+                items.push((
+                    relation,
+                    "relation",
+                    None,
+                    Some((id.clone(), to.clone())),
+                    body,
+                ));
+            }
+        }
+    }
+    items.sort_by_key(|i| i.1);
+    for (id, item_kind, core_type, ends, body) in &items {
+        let body = body.to_string();
+        sqlx::query(
+            "INSERT INTO register_items (id, item_kind, core_type, rel_kind, rel_from, rel_to, body, state, version, provenance, updated_at) \
+             VALUES (?,?,?,?,?,?,?,'new',1,'local',?)",
+        )
+        .bind(id)
+        .bind(item_kind)
+        .bind(core_type)
+        .bind(ends.as_ref().map(|_| "supports"))
+        .bind(ends.as_ref().map(|e| &e.0))
+        .bind(ends.as_ref().map(|e| &e.1))
+        .bind(&body)
+        .bind(&at)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO register_versions (item_id, version, body, recorded_at) VALUES (?,1,?,?)",
+        )
+        .bind(id)
+        .bind(&body)
+        .bind(&at)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    }
+    tx.commit().await.unwrap();
+    assert_eq!(items.len(), 25_000);
+    for (key, params) in [
+        (ReportKey::Portfolio, json!({})),
+        (
+            ReportKey::Matrix,
+            json!({"rows": "application", "columns": "business_capability"}),
+        ),
+    ] {
+        let mut elapsed = Vec::new();
+        for _ in 0..20 {
+            let started = std::time::Instant::now();
+            let report = rig.report(key, params.clone()).await.unwrap();
+            elapsed.push(started.elapsed());
+            assert!(report.truncated);
+        }
+        elapsed.sort();
+        println!("{key:?}: p50 {:?}, p95 {:?}", elapsed[9], elapsed[18]);
+        assert!(elapsed[18].as_millis() < 1_000, "{key:?} {:?}", elapsed[18]);
     }
 }

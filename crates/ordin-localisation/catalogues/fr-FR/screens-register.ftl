@@ -1,4 +1,4 @@
-## Les écrans du registre d'architecture (ScreensModule.md SM-RG-1 à SM-RG-7). Affichés uniquement par une version
+## Les écrans du registre d'architecture (ScreensModule.md SM-RG-1 à SM-RG-10). Affichés uniquement par une version
 ## avec l'option `register`.
 
 rail-register = Registre d'architecture
@@ -88,6 +88,31 @@ register-maturity-l3 = L3 Défini
 register-maturity-l4 = L4 Maîtrisé
 register-maturity-l5 = L5 Optimisé
 
+register-fit-poor = Faible
+register-fit-insufficient = Insuffisant
+register-fit-adequate = Adéquat
+register-fit-excellent = Excellent
+
+## Names of the fields
+register-field-description = Description
+register-field-status = Statut
+register-field-subtype = Sous-type
+register-field-owner-note = Responsable
+register-field-criticality = Criticité
+register-field-radar-ring = Anneau du radar
+register-field-radar-quadrant = Quadrant du radar
+register-field-radar-note = Note du radar
+register-field-maturity-current = Maturité actuelle
+register-field-maturity-target = Maturité cible
+register-field-maturity-assessed-on = Maturité évaluée le
+register-field-maturity-note = Note de maturité
+register-field-business-fit = Adéquation métier
+register-field-technical-fit = Adéquation technique
+register-field-fit-assessed-on = Adéquation évaluée le
+register-field-fit-note = Note d'adéquation
+register-field-start = Début
+register-field-end = Fin
+
 ## Relation graph and matrix
 register-graph = Liens autour de { $name }
 register-hops = Étapes
@@ -96,8 +121,27 @@ register-kind-all = Tous les types
 register-matrix = { $rows } par { $columns }
 register-matrix-rows = Lignes
 register-matrix-columns = Colonnes
-register-matrix-linked = Lié
-register-matrix-not-linked = Non lié
+register-matrix-relations = Relations
+register-matrix-cell-shows = La cellule affiche
+register-matrix-relation = Relation
+register-matrix-no-value = Aucune valeur
+register-matrix-not-related = Aucune relation
+register-matrix-first-rows = Affichage des 200 premières lignes et 200 premières colonnes
+register-matrix-first-cells = Affichage des 2 000 premières cellules
+register-relation-supports = Soutient
+register-relation-uses = Utilise
+register-relation-provided-by = Fourni par
+register-relation-consumed-by = Consommé par
+register-relation-owns = Possède
+register-relation-changes = Modifie
+register-relation-contributes-to = Contribue à
+register-relation-replaces = Remplace
+register-relation-depends-on = Dépend de
+register-relation-provides = Fournit
+register-relation-groups = Regroupe
+register-relation-accesses = Accède à
+register-relation-creates = Crée
+register-relation-carries = Transporte
 
 ## Landscape map
 register-landscape = Carte du paysage
@@ -163,6 +207,15 @@ register-average = Moyenne par niveau
 register-average-level = Niveau { $level } : score { $current }, écart { $gap }
 register-trend = Tendance
 
+## Application portfolio
+register-portfolio = Portefeuille d'applications
+register-portfolio-invest = Investir
+register-portfolio-migrate = Migrer
+register-portfolio-tolerate = Tolérer
+register-portfolio-eliminate = Éliminer
+register-portfolio-fit = { $fit } : { $level }
+register-portfolio-truncated = Affichage des 2 000 premières applications
+
 ## Dependency map
 register-dependencies = Dépendances de { $name }
 register-steps = Étapes
@@ -202,6 +255,8 @@ register-report-radar = Radar technologique
 register-report-roadmap = Feuille de route
 register-report-maturity-gap = Écarts de maturité
 register-report-dependency-impact = Dépendances
+register-report-portfolio = Portefeuille d'applications
+register-report-matrix = Matrice
 
 ## Connecting to a team, newer revisions and choices
 register-newer = Révision partagée plus récente : { $revision }

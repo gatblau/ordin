@@ -66,6 +66,10 @@ const CORE: &[(&str, FieldKind)] = &[
     ("maturity_target", FieldKind::Choice),
     ("maturity_assessed_on", FieldKind::Date),
     ("maturity_note", FieldKind::Text),
+    ("business_fit", FieldKind::Choice),
+    ("technical_fit", FieldKind::Choice),
+    ("fit_assessed_on", FieldKind::Date),
+    ("fit_note", FieldKind::Text),
     ("start", FieldKind::Date),
     ("end", FieldKind::Date),
 ];

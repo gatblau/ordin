@@ -6,8 +6,8 @@ use std::collections::{BTreeMap, HashMap};
 
 use super::{
     CoreType, Criticality, Element, ElementStatus, ExtraFieldDecl, ExtraFieldKind, ExtraValue,
-    FieldKey, LifecyclePhase, MaturityLevel, Provenance, RadarQuadrant, RadarRing, Relation,
-    RelationKind,
+    FieldKey, FitLevel, LifecyclePhase, MaturityLevel, Provenance, RadarQuadrant, RadarRing,
+    Relation, RelationKind,
 };
 use chrono::NaiveDate;
 use serde::de::DeserializeOwned;
@@ -24,6 +24,10 @@ pub fn has_radar(t: CoreType) -> bool {
 }
 pub fn has_maturity(t: CoreType) -> bool {
     t == CoreType::BusinessCapability
+}
+// spec: ordin-desktop/phase-1-analysis#SA-RG-18
+pub fn has_fit(t: CoreType) -> bool {
+    t == CoreType::Application
 }
 pub fn has_dates(t: CoreType) -> bool {
     matches!(t, CoreType::Initiative | CoreType::Objective)
@@ -51,6 +55,10 @@ pub const CORE_FIELDS: &[(&str, Option<HasField>)] = &[
     ("maturity_target", Some(has_maturity)),
     ("maturity_assessed_on", Some(has_maturity)),
     ("maturity_note", Some(has_maturity)),
+    ("business_fit", Some(has_fit)),
+    ("technical_fit", Some(has_fit)),
+    ("fit_assessed_on", Some(has_fit)),
+    ("fit_note", Some(has_fit)),
     ("start", Some(has_dates)),
     ("end", Some(has_dates)),
 ];
@@ -128,6 +136,7 @@ pub fn element(
     let criticality: Criticality = take(fields, "criticality")?.unwrap_or_default();
     let radar = has_radar(core_type);
     let maturity = has_maturity(core_type);
+    let fit = has_fit(core_type);
     let dates = has_dates(core_type);
     let start: Option<NaiveDate> = if dates { take(fields, "start")? } else { None };
     let end: Option<NaiveDate> = if dates { take(fields, "end")? } else { None };
@@ -180,6 +189,26 @@ pub fn element(
         },
         maturity_note: if maturity {
             text(fields, "maturity_note", 0, NOTE_MAX)?
+        } else {
+            None
+        },
+        business_fit: if fit {
+            take::<FitLevel>(fields, "business_fit")?
+        } else {
+            None
+        },
+        technical_fit: if fit {
+            take::<FitLevel>(fields, "technical_fit")?
+        } else {
+            None
+        },
+        fit_assessed_on: if fit {
+            take(fields, "fit_assessed_on")?
+        } else {
+            None
+        },
+        fit_note: if fit {
+            text(fields, "fit_note", 0, NOTE_MAX)?
         } else {
             None
         },

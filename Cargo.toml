@@ -166,7 +166,6 @@ tokio = { version = "1", features = ["full"] }
 tokio-rustls = "0.26.6"
 tokio-tungstenite = "0.28.0"
 tokio-util = "0.7"
-tower = "0.5"
 tower-http = { version = "0.6", features = ["catch-panic"] }
 tracing = "0.1.44"
 tracing-appender = "0.2.5"

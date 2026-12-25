@@ -553,7 +553,7 @@ impl ResolverPort for FakeResolver {
         lock(&self.log).push("resolver.build".to_owned());
         if self
             .build_failures
-            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
             .is_ok()
         {
             return Err(ResolveError::StoreWriteFailed { retryable: true });
@@ -781,7 +781,7 @@ impl InstallersPort for FakeInstallers {
         self.note("install", request);
         if self
             .install_failures
-            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
             .is_ok()
         {
             return Err(InstallError::WriteFailed { retryable: true });

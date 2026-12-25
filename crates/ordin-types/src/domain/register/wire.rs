@@ -193,6 +193,8 @@ pub enum ReportKey {
     MaturityGap,
     DependencyImpact,
     Duplication,
+    Portfolio,
+    Matrix,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -11,23 +11,33 @@
   import type { ElementDetail, Provenance, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
-  import { kebab, outcome } from './register-model';
+  import { fieldWords, kebab, kindWords, outcome } from './register-model';
   import WidgetHeader from './WidgetHeader.svelte';
 
   interface Props {
     handle: BackendHandle;
     tier: Tier;
     id: string;
+    /** The element whose relations to this one the card opens at (SM-RG-9). */
+    relatedTo?: { id: string; name: string } | null;
     ondependencies?: (id: string, name: string) => void;
   }
-  let { handle, tier, id, ondependencies }: Props = $props();
+  let { handle, tier, id, relatedTo = null, ondependencies }: Props = $props();
 
   let detail = $state<ElementDetail | null>(null);
+  /** The names of the elements one step away, by id. */
+  let names = $state<Map<string, string>>(new Map());
   let error = $state<ServiceError | null>(null);
   let menuOpen = $state(false);
 
   async function load(): Promise<void> {
-    const got = outcome(await handle.call('register.get', { tier, id }));
+    // A relation holds only the ids of its ends, so the names come with the elements one step away.
+    const [card, near] = await Promise.all([
+      handle.call('register.get', { tier, id }),
+      handle.call('register.neighbours', { tier, id, kinds: [], direction: 'both', depth: 1 }),
+    ]);
+    const got = outcome(card);
+    names = new Map((outcome(near).value?.elements ?? []).map((n) => [n.element.id, n.element.name]));
     detail = got.value;
     error = got.error;
   }
@@ -40,8 +50,14 @@
   const source = (p: Provenance): string =>
     p.source === 'connector' ? t('register-source-connector', { name: p.name }) : t(`register-source-${kebab(p.source)}`);
   const CORE = ['description', 'subtype', 'owner_note', 'criticality', 'radar_ring', 'radar_quadrant', 'radar_note',
-    'maturity_current', 'maturity_target', 'maturity_assessed_on', 'maturity_note', 'start', 'end'] as const;
+    'maturity_current', 'maturity_target', 'maturity_assessed_on', 'maturity_note',
+    'business_fit', 'technical_fit', 'fit_assessed_on', 'fit_note', 'start', 'end'] as const;
   const shown = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value));
+
+  let related = $state<HTMLUListElement | null>(null);
+  $effect(() => {
+    if (relatedTo !== null && detail?.element.element.id === id) related?.querySelector<HTMLElement>('.related')?.focus();
+  });
 </script>
 
 <section class="element-card" aria-labelledby="register-card-heading" data-widget="element-card">
@@ -63,9 +79,10 @@
     <h4>{t('register-card-fields')}</h4>
     <dl>
       {#each CORE as field (field)}
-        {#if e[field] !== undefined && e[field] !== null && e[field] !== ''}
-          <dt>{field}</dt>
-          <dd>{shown(e[field])}</dd>
+        {@const value = fieldWords(field, e[field])}
+        {#if value !== null}
+          <dt>{t(`register-field-${kebab(field)}`)}</dt>
+          <dd>{value}</dd>
         {/if}
       {/each}
     </dl>
@@ -86,8 +103,13 @@
     {/if}
     {#if detail.relations.length > 0}
       <h4>{t('register-card-relations')}</h4>
-      <ul>
-        {#each detail.relations as r (r.relation.id)}<li>{r.relation.kind} · {r.relation.from === e.id ? r.relation.to : r.relation.from}</li>{/each}
+      <ul bind:this={related}>
+        {#each detail.relations as r (r.relation.id)}
+          {@const other = r.relation.from === e.id ? r.relation.to : r.relation.from}
+          {@const chosen = other === relatedTo?.id}
+          <!-- svelte-ignore a11y_no_noninteractive_tabindex (only -1: a matrix cell moves the focus here) -->
+          <li class:related={chosen} tabindex={chosen ? -1 : undefined}>{kindWords([r.relation.kind])} · {chosen ? relatedTo?.name : (names.get(other) ?? other)}</li>
+        {/each}
       </ul>
     {/if}
     {#if (e.external_links ?? []).length > 0}
@@ -111,6 +133,9 @@
   }
   dd {
     margin: 0;
+  }
+  .related {
+    background: var(--color-accent-soft);
   }
   .hint {
     color: var(--color-text-muted);

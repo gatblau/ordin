@@ -48,7 +48,7 @@ docker run --rm --user \$(id -u):\$(id -g) --group-add \$(stat -c %g /var/run/do
   -v ~/.cache/ordin-gate/target:/tmp/target -v ~/.cache/ordin-gate/cargo-home:/tmp/cargo-home \
   -e CARGO_HOME=/tmp/cargo-home -e CARGO_TARGET_DIR=/tmp/target -e HOME=/tmp \
   -e DOCKER_HOST=unix:///var/run/docker.sock -v /var/run/docker.sock:/var/run/docker.sock \
-  --network host ordin-ci:1.96 make gate-record
+  --network host ordin-ci:1.101 make gate-record
 EOF
 }
 

@@ -1,4 +1,4 @@
-//! The ten reports (RegisterService.md *Public Interface* report table and *Internal Logic* 15).
+//! The twelve reports (RegisterService.md *Public Interface* report table and *Internal Logic* 15).
 //!
 //! Each report is a fixed function over one tier's items: the live elements (not deleted, not
 //! archived) and live relations, either as they are now or as of the end of a date. A tier loads its
@@ -11,13 +11,18 @@ use serde_json::{json, Map, Value};
 
 use super::wire::{end_of, Figure, Filter, FilterOp, ReportKey, ReportRequest, SearchRequest};
 use super::{
-    is_dependency_kind, rules, CoreType, Criticality, Element, ElementStatus, ExtraFieldDecl,
-    LifecyclePhaseName, MaturityLevel, RadarRing, RegisterRefusal, Relation, SharedRevision, Tier,
+    is_dependency_kind, relation_allowed, rules, CoreType, Criticality, Element, ElementStatus,
+    ExtraFieldDecl, FitLevel, LifecyclePhaseName, MaturityLevel, PortfolioQuadrant, RadarRing,
+    RegisterRefusal, Relation, SharedRevision, Tier, RELATION_CATALOGUE,
 };
 use crate::RegisterItemId;
 
 /// The row limit of every report that has one.
 pub const REPORT_ROWS: usize = 2_000;
+/// The most rows, and the most columns, of the `matrix` report.
+pub const MATRIX_SIDE: usize = 200;
+/// The most cells of the `matrix` report.
+pub const MATRIX_CELLS: usize = 2_000;
 /// Whether an element has a value for one field.
 type IsFilled = Box<dyn Fn(&Element) -> bool>;
 const MAX_STEPS: i64 = 6;
@@ -60,6 +65,17 @@ fn figure(
 
 fn element_ref(e: &Element) -> Value {
     json!({ "id": e.id, "name": e.name, "core_type": e.core_type })
+}
+
+/// An element's value of a core field, or of a declared one named `extra.<key>`; null when it has none.
+fn field_value(e: &Element, field: &str) -> Value {
+    let body = serde_json::to_value(e).unwrap_or(Value::Null);
+    match field.strip_prefix("extra.") {
+        Some(key) => body.pointer(&format!("/extra/{key}/value")),
+        None => body.get(field),
+    }
+    .cloned()
+    .unwrap_or(Value::Null)
 }
 
 /// The parameters a report takes; anything else is `RGS_REPORT_PARAM` at its name.
@@ -110,6 +126,20 @@ pub struct RecordedVersion {
     pub recorded_to: Option<DateTime<Utc>>,
 }
 
+/// One recorded version of a relation, with the interval it was current in.
+#[derive(Debug, Clone)]
+pub struct RecordedRelation {
+    pub relation: Relation,
+    pub recorded_at: DateTime<Utc>,
+    /// None for the current version.
+    pub recorded_to: Option<DateTime<Utc>>,
+}
+
+/// True when a version recorded from `from` to `to` was the current one at `at`.
+fn current_at(from: DateTime<Utc>, to: Option<DateTime<Utc>>, at: DateTime<Utc>) -> bool {
+    from <= at && to.is_none_or(|to| to > at)
+}
+
 /// One element or relation that differs between two shared revisions: its body at each of them, `None`
 /// where it did not exist or was deleted.
 #[derive(Debug, Clone)]
@@ -132,6 +162,8 @@ pub struct ReportInputs {
     pub declarations: Vec<ExtraFieldDecl>,
     /// Every version of the elements of [`ReportPlan::versions_of`], ordered by `recorded_at`.
     pub versions: Vec<RecordedVersion>,
+    /// Every version of the relations of [`ReportPlan::relation_versions_of`].
+    pub relation_versions: Vec<RecordedRelation>,
     /// The items of [`ReportPlan::changes_between`].
     pub differences: Vec<ItemDifference>,
 }
@@ -169,6 +201,29 @@ enum Plan {
         steps: usize,
     },
     Duplication,
+    Portfolio {
+        as_of: NaiveDate,
+    },
+    Matrix {
+        rows: CoreType,
+        columns: CoreType,
+        /// In catalogue order.
+        kinds: Vec<&'static str>,
+        cell: Option<Value>,
+    },
+}
+
+/// The kinds a matrix may show, in catalogue order: those from a row to a column and, between two
+/// types, those from a column to a row.
+fn matrix_kinds(rows: CoreType, columns: CoreType) -> Vec<&'static str> {
+    let mut kinds: Vec<&'static str> = Vec::new();
+    for (kind, _, _) in RELATION_CATALOGUE {
+        let joins = relation_allowed(kind, rows, columns) || relation_allowed(kind, columns, rows);
+        if joins && !kinds.contains(kind) {
+            kinds.push(kind);
+        }
+    }
+    kinds
 }
 
 impl ReportPlan {
@@ -262,14 +317,58 @@ impl ReportPlan {
                 only(p, &[])?;
                 Plan::Duplication
             }
+            ReportKey::Portfolio => {
+                only(p, &["as_of"])?;
+                Plan::Portfolio {
+                    as_of: date_param(p, "as_of")?.unwrap_or(today),
+                }
+            }
+            // spec: ordin-desktop/phase-1-analysis#SA-RG-21
+            ReportKey::Matrix => {
+                only(p, &["rows", "columns", "kinds", "cell"])?;
+                let side = |name: &str| {
+                    p.get(name)
+                        .and_then(|v| serde_json::from_value::<CoreType>(v.clone()).ok())
+                        .ok_or_else(|| RegisterRefusal::param(name))
+                };
+                let (rows, columns) = (side("rows")?, side("columns")?);
+                let mut kinds = matrix_kinds(rows, columns);
+                let chosen: Vec<String> = match p.get("kinds") {
+                    None | Some(Value::Null) => Vec::new(),
+                    Some(v) => serde_json::from_value(v.clone())
+                        .map_err(|_| RegisterRefusal::param("kinds"))?,
+                };
+                if chosen.iter().any(|k| !kinds.contains(&k.as_str())) {
+                    return Err(RegisterRefusal::param("kinds"));
+                }
+                // None chosen is every kind, as in `neighbours`.
+                if !chosen.is_empty() {
+                    kinds.retain(|k| chosen.iter().any(|c| c == k));
+                }
+                Plan::Matrix {
+                    rows,
+                    columns,
+                    kinds,
+                    cell: p.get("cell").cloned(),
+                }
+            }
         }))
     }
 
-    /// The core type whose recorded versions the report reads, if it reads any.
-    pub fn versions_of(&self) -> Option<CoreType> {
+    /// The core types whose recorded versions the report reads, if it reads any.
+    pub fn versions_of(&self) -> &'static [CoreType] {
         match self.0 {
-            Plan::Radar { .. } => Some(CoreType::ItComponent),
-            Plan::MaturityGap => Some(CoreType::BusinessCapability),
+            Plan::Radar { .. } => &[CoreType::ItComponent],
+            Plan::MaturityGap => &[CoreType::BusinessCapability],
+            Plan::Portfolio { .. } => &[CoreType::Application, CoreType::BusinessCapability],
+            _ => &[],
+        }
+    }
+
+    /// The relation kind whose recorded versions the report reads, if it reads any.
+    pub fn relation_versions_of(&self) -> Option<&'static str> {
+        match self.0 {
+            Plan::Portfolio { .. } => Some("supports"),
             _ => None,
         }
     }
@@ -299,6 +398,13 @@ impl ReportPlan {
             Plan::MaturityGap => Ok(inputs.maturity_gap()),
             Plan::DependencyImpact { id, steps } => inputs.dependency_impact(*id, *steps),
             Plan::Duplication => Ok(inputs.duplication()),
+            Plan::Portfolio { as_of } => Ok(inputs.portfolio(*as_of)),
+            Plan::Matrix {
+                rows,
+                columns,
+                kinds,
+                cell,
+            } => inputs.matrix(*rows, *columns, kinds, cell.as_ref()),
         }
     }
 }
@@ -323,7 +429,7 @@ impl ReportInputs {
         let at = end_of(date);
         self.versions
             .iter()
-            .filter(|v| v.recorded_at <= at && v.recorded_to.is_none_or(|to| to > at))
+            .filter(|v| current_at(v.recorded_at, v.recorded_to, at))
             .map(|v| &v.element)
             .filter(|e| e.status != ElementStatus::Archived)
             .map(|e| (e.id, e))
@@ -468,6 +574,16 @@ impl ReportInputs {
                 fields.push((
                     "maturity_target",
                     Box::new(|e: &Element| e.maturity_target.is_some()),
+                ));
+            }
+            if rules::has_fit(t) {
+                fields.push((
+                    "business_fit",
+                    Box::new(|e: &Element| e.business_fit.is_some()),
+                ));
+                fields.push((
+                    "technical_fit",
+                    Box::new(|e: &Element| e.technical_fit.is_some()),
                 ));
             }
             if rules::has_dates(t) {
@@ -616,17 +732,7 @@ impl ReportInputs {
                     json!(comps.len())
                 }
                 "maturity_gap" => gap(cap).map_or(Value::Null, |g| json!(g)),
-                field => {
-                    let field = field.trim_start_matches("field:");
-                    let body = serde_json::to_value(cap).unwrap_or(Value::Null);
-                    match field.strip_prefix("extra.") {
-                        Some(key) => body
-                            .pointer(&format!("/extra/{key}/value"))
-                            .cloned()
-                            .unwrap_or(Value::Null),
-                        None => body.get(field).cloned().unwrap_or(Value::Null),
-                    }
-                }
+                field => field_value(cap, field.trim_start_matches("field:")),
             };
             let applications: Vec<Value> = apps
                 .iter()
@@ -1054,6 +1160,228 @@ impl ReportInputs {
             .collect();
         (figures, truncated)
     }
+
+    /// The `portfolio` report: the four quadrants in order, then the applications not assessed.
+    // spec: ordin-desktop/phase-1-analysis#SA-RG-20
+    fn portfolio(&self, as_of: NaiveDate) -> (Vec<Figure>, bool) {
+        let elements = self.elements_as_of(as_of);
+        let at = end_of(as_of);
+        let is =
+            |id: &RegisterItemId, t: CoreType| elements.get(id).is_some_and(|e| e.core_type == t);
+        let mut supports: HashMap<RegisterItemId, HashSet<RegisterItemId>> = HashMap::new();
+        for r in self
+            .relation_versions
+            .iter()
+            .filter(|v| current_at(v.recorded_at, v.recorded_to, at))
+            .map(|v| &v.relation)
+        {
+            if r.kind.0 == "supports"
+                && is(&r.from, CoreType::Application)
+                && is(&r.to, CoreType::BusinessCapability)
+            {
+                supports.entry(r.from).or_default().insert(r.to);
+            }
+        }
+        let mut placed: BTreeMap<PortfolioQuadrant, Vec<&Element>> = BTreeMap::new();
+        let mut not_assessed = Vec::new();
+        for e in elements
+            .values()
+            .copied()
+            .filter(|e| e.core_type == CoreType::Application)
+        {
+            match (e.business_fit, e.technical_fit) {
+                (Some(business), Some(technical)) => placed
+                    .entry(PortfolioQuadrant::of(business, technical))
+                    .or_default()
+                    .push(e),
+                _ => not_assessed.push(e),
+            }
+        }
+        let row = |e: &Element| {
+            let mut v = element_ref(e);
+            v["business_fit"] = json!(e.business_fit);
+            v["technical_fit"] = json!(e.technical_fit);
+            v["criticality"] = json!(e.criticality);
+            v["fit_assessed_on"] = json!(e.fit_assessed_on);
+            v["capabilities"] = json!(supports.get(&e.id).map_or(0, HashSet::len));
+            v
+        };
+        let mut left = REPORT_ROWS;
+        let mut truncated = false;
+        // Each count is of every application; the rows stop at the report's limit.
+        let mut listed = |mut applications: Vec<&Element>| {
+            by_name(&mut applications);
+            let count = applications.len();
+            truncated |= count > left;
+            applications.truncate(left);
+            left -= applications.len();
+            let rows: Vec<Value> = applications.into_iter().map(row).collect();
+            json!({ "count": count, "rows": rows })
+        };
+        let mut figures = Vec::new();
+        for quadrant in PortfolioQuadrant::ALL {
+            let value = listed(placed.remove(&quadrant).unwrap_or_default());
+            let fits = |high: bool| {
+                let levels: Vec<FitLevel> = FitLevel::ALL
+                    .into_iter()
+                    .filter(|f| f.is_high() == high)
+                    .collect();
+                json!(levels)
+            };
+            use PortfolioQuadrant::{Invest, Migrate, Tolerate};
+            let mut search = self.drill(&[CoreType::Application]);
+            search.filters = vec![
+                Filter {
+                    field: "business_fit".into(),
+                    op: FilterOp::OneOf,
+                    value: fits(matches!(quadrant, Invest | Migrate)),
+                },
+                Filter {
+                    field: "technical_fit".into(),
+                    op: FilterOp::OneOf,
+                    value: fits(matches!(quadrant, Invest | Tolerate)),
+                },
+            ];
+            figures.push(figure(quadrant.as_str(), quadrant.as_str(), value, search));
+        }
+        figures.push(figure(
+            "not_assessed",
+            "Not assessed",
+            listed(not_assessed),
+            self.drill(&[CoreType::Application]),
+        ));
+        (figures, truncated)
+    }
+
+    /// The `matrix` report: its rows, its columns and the cells between them.
+    // spec: ordin-desktop/phase-1-analysis#SA-RG-21
+    // spec: ordin-desktop/phase-1-analysis#SA-RG-22
+    fn matrix(
+        &self,
+        rows: CoreType,
+        columns: CoreType,
+        kinds: &[&'static str],
+        cell: Option<&Value>,
+    ) -> Result<(Vec<Figure>, bool), RegisterRefusal> {
+        let field = match cell {
+            None | Some(Value::Null) => None,
+            Some(Value::String(s)) if s == "relation" => None,
+            Some(Value::String(s)) => Some(
+                s.strip_prefix("field:")
+                    .filter(|field| self.has_field(columns, field))
+                    .ok_or_else(|| RegisterRefusal::param("cell"))?,
+            ),
+            Some(_) => return Err(RegisterRefusal::param("cell")),
+        };
+        let snapshot = self.snapshot();
+        let mut truncated = false;
+        let mut side = |t: CoreType| {
+            let mut elements: Vec<&Element> = snapshot.of_type(t).collect();
+            by_name(&mut elements);
+            truncated |= elements.len() > MATRIX_SIDE;
+            elements.truncate(MATRIX_SIDE);
+            elements
+        };
+        let (mut row_elements, column_elements) = (side(rows), side(columns));
+        let place = |elements: &[&Element]| -> HashMap<RegisterItemId, usize> {
+            elements
+                .iter()
+                .enumerate()
+                .map(|(n, e)| (e.id, n))
+                .collect()
+        };
+        let (row_at, column_at) = (place(&row_elements), place(&column_elements));
+        // (row, column) → (position of the kind, relation id), so a cell reads in catalogue order.
+        let mut joined: BTreeMap<(usize, usize), Vec<(usize, RegisterItemId)>> = BTreeMap::new();
+        for r in snapshot.relations {
+            let Some(kind) = kinds.iter().position(|k| *k == r.kind.0) else {
+                continue;
+            };
+            let from_row = row_at.get(&r.from).zip(column_at.get(&r.to));
+            // Within one type only the row's own relations count, so the matrix reads in one direction.
+            let from_column = (rows != columns)
+                .then(|| row_at.get(&r.to).zip(column_at.get(&r.from)))
+                .flatten();
+            if let Some((row, column)) = from_row.or(from_column) {
+                joined
+                    .entry((*row, *column))
+                    .or_default()
+                    .push((kind, r.id));
+            }
+        }
+        // The rows filled before the limit are kept whole. A row that was not reached is left out, since
+        // its empty cells would read as "not related".
+        let cells_cut = joined.len() > MATRIX_CELLS;
+        if let Some((first_unfilled, _)) = joined.keys().nth(MATRIX_CELLS).copied() {
+            row_elements.truncate(first_unfilled);
+            joined.retain(|(row, _), _| *row < first_unfilled);
+        }
+        let cells: Vec<Value> = joined
+            .into_iter()
+            .map(|((row, column), mut relations)| {
+                relations.sort();
+                let ids: Vec<RegisterItemId> = relations.iter().map(|(_, id)| *id).collect();
+                let mut names: Vec<&str> = relations.iter().map(|(kind, _)| kinds[*kind]).collect();
+                names.dedup();
+                let mut v = json!({
+                    "row": row_elements[row].id,
+                    "column": column_elements[column].id,
+                    "kinds": names,
+                    "relations": ids,
+                });
+                if let Some(field) = field {
+                    v["value"] = field_value(column_elements[column], field);
+                }
+                v
+            })
+            .collect();
+        let list = |elements: &[&Element]| {
+            let listed: Vec<Value> = elements.iter().map(|e| element_ref(e)).collect();
+            json!({ "count": listed.len(), "elements": listed })
+        };
+        // The choices a reader has beside the chosen ones: the declared fields of the columns' type here,
+        // and every kind the catalogue allows between the two types with the cells.
+        let mut column_list = list(&column_elements);
+        column_list["extra_fields"] = self
+            .declarations
+            .iter()
+            .filter(|d| d.core_type == columns)
+            .map(|d| json!({ "key": d.key, "label": d.label }))
+            .collect();
+        Ok((
+            vec![
+                figure("rows", "Rows", list(&row_elements), self.drill(&[rows])),
+                figure("columns", "Columns", column_list, self.drill(&[columns])),
+                figure(
+                    "cells",
+                    "Cells",
+                    json!({ "count": cells.len(), "cells": cells, "truncated": cells_cut,
+                            "kinds": matrix_kinds(rows, columns) }),
+                    self.drill(&[rows]),
+                ),
+            ],
+            truncated || cells_cut,
+        ))
+    }
+
+    /// Whether elements of type `t` have the core field, or a declared one named `extra.<key>`.
+    fn has_field(&self, t: CoreType, field: &str) -> bool {
+        match field.strip_prefix("extra.") {
+            Some(key) => self
+                .declarations
+                .iter()
+                .any(|d| d.core_type == t && d.key.0 == key),
+            None if field == "parent" => rules::may_have_parent(t),
+            None => rules::CORE_FIELDS
+                .iter()
+                .any(|(name, has)| *name == field && has.is_none_or(|has| has(t))),
+        }
+    }
+}
+
+/// By name, then by id.
+fn by_name(elements: &mut [&Element]) {
+    elements.sort_by(|a, b| a.name.cmp(&b.name).then(a.id.cmp(&b.id)));
 }
 
 fn round2(x: f64) -> f64 {

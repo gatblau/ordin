@@ -420,6 +420,7 @@ impl RulesEngine {
 
     /// D.5–D.9. `Err` carries a fail-closed denial.
     #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::result_large_err)] // a decision, not an error: boxing it would only move the copy
     async fn checks(
         &self,
         call: &ToolCall,
@@ -886,6 +887,7 @@ impl RulesEngine {
 
     /// D.6a (RE-TA-4): an allow when the run holds a task approval for this key.
     // spec: ordin-desktop/components/RulesEngine#RE-TA-4
+    #[allow(clippy::result_large_err)] // a decision, not an error: boxing it would only move the copy
     async fn approved_for_task(
         &self,
         pool: &SqlitePool,
@@ -908,6 +910,7 @@ impl RulesEngine {
         }))
     }
 
+    #[allow(clippy::result_large_err)] // a decision, not an error: boxing it would only move the copy
     async fn approved_once(&self, approval: &str) -> Result<Once, Decided> {
         let unavailable =
             || fail_closed("app.approval", APPROVAL_DOWN, codes::APPROVAL_UNAVAILABLE);

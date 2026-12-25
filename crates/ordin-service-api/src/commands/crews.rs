@@ -105,6 +105,25 @@ no_rules!(
     CrewsCharterInput
 );
 
+/// The person's changed choice for a decision Ordin made (W-AU-4, SVC-AU-2): one of the offered
+/// options, 1-based, or their own words (1–500 characters).
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-AU-4
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ChangedChoice {
+    Option { option: u8 },
+    Other { text: String },
+}
+
+/// How a changed choice reached the member (W-AU-4, SVC-AU-2).
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-AU-4
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ChangeDelivery {
+    Told,
+    StepRedone,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -133,23 +152,4 @@ mod tests {
         let unknown = serde_json::json!({"crew_run_id": id, "force": true});
         assert!(serde_json::from_value::<CrewsStopInput>(unknown).is_err());
     }
-}
-
-/// The person's changed choice for a decision Ordin made (W-AU-4, SVC-AU-2): one of the offered
-/// options, 1-based, or their own words (1–500 characters).
-// spec: ordin-desktop/phase-2c-shared-types-wire#W-AU-4
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
-pub enum ChangedChoice {
-    Option { option: u8 },
-    Other { text: String },
-}
-
-/// How a changed choice reached the member (W-AU-4, SVC-AU-2).
-// spec: ordin-desktop/phase-2c-shared-types-wire#W-AU-4
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum ChangeDelivery {
-    Told,
-    StepRedone,
 }

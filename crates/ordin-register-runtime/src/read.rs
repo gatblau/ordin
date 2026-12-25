@@ -13,7 +13,7 @@ use ordin_types::domain::register::query::{
     check_filters, page_size, FieldKind, FieldRef, Resolved, NEIGHBOUR_DEPTH_MAX, NEIGHBOUR_ROW_CAP,
 };
 use ordin_types::domain::register::reports::{
-    ItemDifference, RecordedVersion, ReportInputs, ReportPlan, REPORT_ROWS,
+    ItemDifference, RecordedRelation, RecordedVersion, ReportInputs, ReportPlan, REPORT_ROWS,
 };
 use ordin_types::domain::register::wire::{
     end_of, Direction, ElementDetail, ElementOut, Filter, FilterOp, HistoryAnswer, HistoryVersion,
@@ -495,6 +495,7 @@ impl Reader<'_> {
             relations: Vec::new(),
             declarations: self.declarations().await?,
             versions: Vec::new(),
+            relation_versions: Vec::new(),
             differences: Vec::new(),
         };
         let rows: Vec<(String, Value)> = sqlx::query_as(
@@ -511,8 +512,12 @@ impl Reader<'_> {
                 inputs.relations.push(serde_json::from_value(body)?);
             }
         }
-        if let Some(core_type) = plan.versions_of() {
-            inputs.versions = self.versions(core_type).await?;
+        for core_type in plan.versions_of() {
+            let versions = self.versions(*core_type).await?;
+            inputs.versions.extend(versions);
+        }
+        if let Some(kind) = plan.relation_versions_of() {
+            inputs.relation_versions = self.relation_versions(kind).await?;
         }
         if let Some((from, to)) = plan.changes_between() {
             inputs.differences = self.differences(from, to).await?;
@@ -546,6 +551,33 @@ impl Reader<'_> {
             .map(|(body, recorded_at, recorded_to)| {
                 Ok(RecordedVersion {
                     element: serde_json::from_value(body)?,
+                    recorded_at,
+                    recorded_to,
+                })
+            })
+            .collect()
+    }
+
+    /// Every recorded version of the live relations of `kind`, oldest first.
+    async fn relation_versions(&mut self, kind: &str) -> Outcome<Vec<RecordedRelation>> {
+        let rows: Vec<(Value, DateTime<Utc>, Option<DateTime<Utc>>)> = sqlx::query_as(
+            "SELECT body, recorded_at, recorded_to FROM ( \
+               SELECT v.revision, v.body, v.recorded_at, v.replaced_at AS recorded_to \
+                 FROM register_runtime.item_versions v JOIN register_runtime.items i ON i.team_id = v.team_id AND i.id = v.id \
+                 WHERE i.team_id = $1 AND i.item_kind = 'relation' AND i.rel_kind = $2 AND NOT i.deleted AND NOT v.deleted \
+               UNION ALL \
+               SELECT revision, body, at, NULL FROM register_runtime.items \
+                 WHERE team_id = $1 AND item_kind = 'relation' AND rel_kind = $2 AND NOT deleted \
+             ) a ORDER BY recorded_at, revision",
+        )
+        .bind(self.team.0)
+        .bind(kind)
+        .fetch_all(&mut *self.conn)
+        .await?;
+        rows.into_iter()
+            .map(|(body, recorded_at, recorded_to)| {
+                Ok(RecordedRelation {
+                    relation: serde_json::from_value(body)?,
                     recorded_at,
                     recorded_to,
                 })

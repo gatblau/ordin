@@ -1,8 +1,10 @@
-//! The ten reports on the register's items (RegisterService.md *Internal Logic* 15). The figures are
+//! The twelve reports on the register's items (RegisterService.md *Internal Logic* 15). The figures are
 //! computed by `ordin_types::domain::register::reports`, which the shared tier uses too.
 
 use chrono::{DateTime, Utc};
-use ordin_types::domain::register::reports::{RecordedVersion, ReportInputs, ReportPlan};
+use ordin_types::domain::register::reports::{
+    RecordedRelation, RecordedVersion, ReportInputs, ReportPlan,
+};
 use ordin_types::domain::register::{CoreType, Tier};
 use ordin_types::time::Timestamp;
 
@@ -28,6 +30,7 @@ impl RegisterService {
             relations: Vec::new(),
             declarations: self.declarations().await?,
             versions: Vec::new(),
+            relation_versions: Vec::new(),
             differences: Vec::new(),
         };
         let rows = store::load_many(
@@ -43,8 +46,12 @@ impl RegisterService {
                 inputs.relations.push(serde_json::from_str(&row.body)?);
             }
         }
-        if let Some(core_type) = plan.versions_of() {
-            inputs.versions = self.recorded_versions(core_type).await?;
+        for core_type in plan.versions_of() {
+            let versions = self.recorded_versions(*core_type).await?;
+            inputs.versions.extend(versions);
+        }
+        if let Some(kind) = plan.relation_versions_of() {
+            inputs.relation_versions = self.recorded_relations(kind).await?;
         }
         let (figures, truncated) = plan.run(&inputs)?;
         tracing::info!(
@@ -73,9 +80,6 @@ impl RegisterService {
         .bind(core_type.as_str())
         .fetch_all(&self.inner.pool)
         .await?;
-        let time = |raw: String| -> Result<DateTime<Utc>, RegisterError> {
-            Ok(serde_json::from_value::<Timestamp>(serde_json::Value::String(raw))?.0)
-        };
         rows.into_iter()
             .map(|(body, at, to)| {
                 Ok(RecordedVersion {
@@ -86,4 +90,29 @@ impl RegisterService {
             })
             .collect()
     }
+
+    /// Every version of the live relations of `kind`, oldest first.
+    async fn recorded_relations(&self, kind: &str) -> Result<Vec<RecordedRelation>, RegisterError> {
+        let rows: Vec<(String, String, Option<String>)> = sqlx::query_as(
+            "SELECT v.body, v.recorded_at, v.recorded_to FROM register_versions v JOIN register_items i ON i.id = v.item_id \
+             WHERE i.item_kind = 'relation' AND i.rel_kind = ? AND i.state NOT IN ('deleted','removed') \
+             ORDER BY v.recorded_at, v.version",
+        )
+        .bind(kind)
+        .fetch_all(&self.inner.pool)
+        .await?;
+        rows.into_iter()
+            .map(|(body, at, to)| {
+                Ok(RecordedRelation {
+                    relation: serde_json::from_str(&body)?,
+                    recorded_at: time(at)?,
+                    recorded_to: to.map(time).transpose()?,
+                })
+            })
+            .collect()
+    }
+}
+
+fn time(raw: String) -> Result<DateTime<Utc>, RegisterError> {
+    Ok(serde_json::from_value::<Timestamp>(serde_json::Value::String(raw))?.0)
 }

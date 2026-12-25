@@ -32,6 +32,7 @@ mod text;
 /// Desktops for the tests of the program that carries their workspaces (`apps/server`).
 #[cfg(feature = "test-support")]
 #[path = "tests/support.rs"]
+#[allow(clippy::duplicate_mod)] // the crate's own tests load it too
 pub mod test_support;
 #[cfg(test)]
 mod tests;

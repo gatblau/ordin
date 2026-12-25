@@ -207,6 +207,8 @@ pub(crate) struct Columns {
     pub maturity_current: Option<i64>,
     pub maturity_target: Option<i64>,
     pub maturity_assessed_on: Option<String>,
+    pub business_fit: Option<String>,
+    pub technical_fit: Option<String>,
     pub start_date: Option<String>,
     pub end_date: Option<String>,
 }
@@ -236,13 +238,15 @@ pub(crate) async fn write(
     sqlx::query(
         "INSERT INTO register_items (id, item_kind, core_type, rel_kind, rel_from, rel_to, body, state, base_revision, \
          version, provenance, updated_at, criticality, radar_ring, radar_quadrant, maturity_current, maturity_target, \
-         maturity_assessed_on, start_date, end_date) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) \
+         maturity_assessed_on, business_fit, technical_fit, start_date, end_date) \
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) \
          ON CONFLICT(id) DO UPDATE SET core_type = excluded.core_type, rel_kind = excluded.rel_kind, \
          rel_from = excluded.rel_from, rel_to = excluded.rel_to, body = excluded.body, state = excluded.state, \
          base_revision = excluded.base_revision, version = excluded.version, provenance = excluded.provenance, \
          updated_at = excluded.updated_at, criticality = excluded.criticality, radar_ring = excluded.radar_ring, \
          radar_quadrant = excluded.radar_quadrant, maturity_current = excluded.maturity_current, \
          maturity_target = excluded.maturity_target, maturity_assessed_on = excluded.maturity_assessed_on, \
+         business_fit = excluded.business_fit, technical_fit = excluded.technical_fit, \
          start_date = excluded.start_date, end_date = excluded.end_date",
     )
     .bind(item.id.to_string())
@@ -263,6 +267,8 @@ pub(crate) async fn write(
     .bind(c.maturity_current)
     .bind(c.maturity_target)
     .bind(&c.maturity_assessed_on)
+    .bind(&c.business_fit)
+    .bind(&c.technical_fit)
     .bind(&c.start_date)
     .bind(&c.end_date)
     .execute(&mut **tx)

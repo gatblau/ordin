@@ -33,6 +33,7 @@
   }
   .controls {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--space-sm);
     margin-left: auto;
     align-items: center;

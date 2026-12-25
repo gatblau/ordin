@@ -5,6 +5,8 @@
 //! checked in one place (`store::transition`). Filters are parsed into typed values before any SQL is
 //! built, and every value is bound as a parameter. The crate owns the error prefix `RGS_`.
 #![forbid(unsafe_code)]
+// The register tool's futures nest deeper than the default 128 levels on Rust 1.98.
+#![recursion_limit = "256"]
 
 mod connector;
 mod error;
