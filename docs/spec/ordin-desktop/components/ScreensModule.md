@@ -10927,9 +10927,9 @@ Feature: Architecture in the workspace tree (SM-RG-11)
     Then the applications are listed under the figures on the same screen, with the focus on the list
 ```
 
-## Amendment 2026-12-26 — Architecture screens laid out again, and editing by hand (SM-RG-12 to SM-RG-15) (Draft)
+## Amendment 2026-12-26 — Architecture screens laid out again, and editing by hand (SM-RG-12 to SM-RG-15) (Approved)
 
-> Asked for by the user 2026-12-26. derivedFromHld: 0.99.29 (decision 132, UX-A114). Amends SM-RG-5 (the dependency map is also a screen; the roadmap's **Show objectives** is a single choice, All or one, and its range starts as this year and the next), SM-RG-6 (the first choice of **Colour by** is **Number of applications**; the measures are whole numbers, so the legend names each class by the whole numbers in it and leaves out a class with none, and a box prints its number in words, "4 applications"; "Not assessed" is in the legend only when a box has no value), SM-RG-9 (**Relations** is a list of tick boxes behind one field) and SM-RG-11 (nine rows; the screen's heading). Reports: RegisterService.md RGS-RV-1 to RGS-RV-4.
+> Asked for by the user 2026-12-26; approved by the user 2026-12-26. derivedFromHld: 0.99.29 (decision 132, UX-A114). Amends SM-RG-5 (the dependency map is also a screen; the roadmap's **Show objectives** is a single choice, All or one, and its range starts as this year and the next), SM-RG-6 (the first choice of **Colour by** is **Number of applications**; the measures are whole numbers, so the legend names each class by the whole numbers in it and leaves out a class with none, and a box prints its number in words, "4 applications"; "Not assessed" is in the legend only when a box has no value), SM-RG-9 (**Relations** is a list of tick boxes behind one field) and SM-RG-11 (nine rows; the screen's heading). Reports: RegisterService.md RGS-RV-1 to RGS-RV-4.
 
 - **SM-RG-12 Layout.** The architecture screens fill the width of the centre. A screen's heading is its view's name (the element list's is "Architecture register"), with "The same register in all your workspaces." under it. A widget's header holds its title and tier on the left and its fields on the right in one row, each with its label above it and 36 px high; where the heading already names the view, the widget's title is kept for assistive technology only. A chart scales to its column with its legend beside it, and above it where the two do not fit at 24rem each. A chosen element's card opens in a pane at the side, 24rem wide from 62rem of centre width and 28rem from 100rem, and below the view under that; it has a **Close the card** icon. A wide table or drawing scrolls inside its own box, and the matrix and the overlap heat map keep their first row and first column in view. A view with nothing to draw says what would appear there and how to add it. The **Inventory** draws one card per kind of element in use, in the groups Business, Applications and data, and Technology, with the active count, its share of the largest count as a bar, and "N archived" when there are any; the kinds with none are named in one line. The **Landscape map** draws each capability as a box that names up to eight of its applications, each opening its card, and a capability that holds others across the whole row with those inside it. The **Technology radar** names its rings and sectors on the chart. The **Roadmap** has a month axis, a line at today, a column for the names, each phase drawn from its start to the next one's, and a replacement arrow only when both its dates are set. The **Maturity assessment** draws every bar on one L0 to L5 scale with a line for the trend. Selecting a mark, a name or a bar's name in any of them opens that element's card.
 - **SM-RG-13 Adding, changing and deleting by hand**, on "Your draft" only. **Add an element…** is a plus in the screen's header and an entry of its ⋯ menu; it starts from the kind the view shows (landscape map and maturity assessment: business capability; radar: technology component; roadmap: initiative; overlap heat map: technical stack; else application). The element card's header has **Edit** as an icon; its ⋯ menu has **Edit…**, **Add a relation…**, **Show dependencies** and **Delete…**. The form fills the centre with **Save**, the one main action, and **Cancel**; **Publish**, the ⋯ menu and the tier switch are not usable while it is open. It holds the fields of the element's own kind, the lifecycle dates and the declared extra fields; the kind cannot change once the element exists; **Part of** offers the elements of the same kind except the element and those under it. **Save** sends the whole element with the version it was read at (`base`), so a change made meanwhile is refused with its own message and what the person typed stays in the form. After a save the card of the element opens. **Add a relation…** offers only the kinds the catalogue allows for the element, worded from both sides, then the other element. A relation in the card has **Remove the relation to [name]**. **Delete…** asks first, naming the element and how many relations go with it. An element in conflict is not edited here; the change set review settles it (SM-RG-2).
@@ -11109,6 +11109,54 @@ Feature: SM-KN-OB — embedded pages and links while typing
   Scenario: Accessibility — no violations with the list open
     When the list is open with three rows
     Then the automated accessibility check reports no violations
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — Target architectures and reference patterns on the architecture screens (SM-RG-16 to SM-RG-20) (ADR-151; UX-A115; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.30 (decision 133, UX-A115). Amends SM-RG-5 (the roadmap gains a field), SM-RG-11 (two more rows) and SM-RG-13 (the relations the form offers). Data: ServiceApi.md SVC-RG-3; reports `target_gap`, `pattern_check` and `roadmap` of RegisterService.md RGS-TP-9 to RGS-TP-12.
+
+- **SM-RG-16 Two rows and their screens.** After **Maturity assessment**, the tree's **Architecture** holds **Target architectures** (`register:targets`) and **Reference patterns** (`register:patterns`). Each has the header, the tier switch, the line "The same register in all your workspaces." and the layout of SM-RG-12, and **Publish** as its one main action on SM-RG-1's conditions. Each opens as a list: a target with its name, date, state in words ("Draft", "Agreed", "Superseded") and "14 of 22 done"; a pattern with its name, its number of roles and of applications that follow it. A review date in the past reads "Review was due on 1 March 2027". Archived ones are behind **Show archived**. With none, the screen says what would appear and offers how to add it: "A target architecture says what a part of your landscape should look like by a date. Add one to see what is still to do." On "Your draft", **Add a target…** or **Add a pattern…** is a plus in the header and an entry of the ⋯ menu. Forms follow SM-RG-13: **Save** and **Cancel**, `base` sent, typed text kept on a refusal.
+- **SM-RG-17 One target.** Choosing a target opens it on the same screen, with **All targets** to go back. From the top: name, date, state, scope, objectives, its stages on a line by date, each opening its own target; the counts in words ("14 done · 5 planned · 3 not planned"); **Timing problems**, one sentence each ("CRM Classic is to be retired, but Billing still depends on it."); the lines. A line shows its outcome ("Keep", "Introduce", "Change", "Replace", "Retire"), its item, its status in words ("Done", "Planned", "Not planned") with its initiatives, and, where the report gives a reason, "No dates recorded" or "No longer in the register".
+  - The target's ⋯ menu: **Edit…**, **Add a line…**, **Mark as agreed**, **Change back to draft**, **Mark as superseded**, **Archive**, **Delete…**. Only those its state allows are shown; **Add a line…** is hidden while it is agreed.
+  - A line's ⋯ menu: **Edit…**, **Choose initiatives…** (the suggestions first, none ticked), **Mark as done…** (date and note, on a change line without a wanted level), **Add to the register…** (on a proposed element: opens the element form with its type and name; after the save the line names the new element), **Remove the line**.
+  - Below the lines, **Initiatives that serve no agreed target** lists the `unassigned` figure.
+- **SM-RG-18 One pattern.** Choosing a pattern opens its roles, each with its name, "Required" or "Optional", its approved elements and its family; then a table of the applications that follow it against the roles, each cell in words: "Met", "Not approved", "Missing", "Not used", "Exception until 31 March 2027". The first row and column stay in view. Choosing a cell shows the elements behind it, and the reason of an exception. The pattern's ⋯ menu: **Edit…**, **Add a role…**, **Add an application…**, **Archive**, **Delete…**. The ⋯ menu of a cell: **Record an exception…** (reason and end date), **Remove the exception**, and on "Missing" or "Not approved" **Add to a target…**, which offers draft targets only and opens the line form with outcome **Change**, the application, and the note "[role] of [pattern]".
+- **SM-RG-19 Roadmap and relations.** The **Roadmap** gains a field **Target**: "None" (first) or one target. With one chosen, a vertical line with its name and date marks the target and each stage inside the range, a target outside it is named in one line above the axis, and only its initiatives are drawn. The relation form offers the four catalogue rows of RegisterService.md RGS-TP-1, "Improves" worded from both sides. A test reads the relation list the screens hold and the shared catalogue and fails on any difference in rows or order.
+- **SM-RG-20 Rules.** On the shared tier no entry that adds, changes or deletes is shown. Nothing on these screens approves, sends or publishes except **Publish**. No status, result or marker rests on colour alone: each has its word on the screen and in its accessible name. Every action is reached by keyboard, and a table cell's menu by Shift+F10 or the Menu key. A conflict on a record is settled in the change set review with **Keep mine**, **Take theirs** and **Edit** (`register.resolve_planning`). `RGS_SERVER_TOO_OLD` reads "Your team server needs updating before it can hold targets and patterns. Your draft is safe." Every text is in the four catalogues, and none names a company.
+
+```gherkin
+Feature: Target architectures and reference patterns on screen (SM-RG-16 to SM-RG-20)
+  Scenario: Happy path — progress of a target
+    Given a target of 22 lines with 14 met, 5 planned and 3 not planned
+    When the person opens Target architectures and chooses it
+    Then it reads "14 done · 5 planned · 3 not planned"
+  Scenario: Happy path — a gap becomes a line
+    Given an application with a missing role
+    When the person chooses Add to a target… on that cell, a draft target, and Save
+    Then the target has one new line to change that application, with the role and pattern in its note
+  Scenario: Happy path — markers on the roadmap
+    Given a target with two stages, all dated inside the roadmap's range
+    When the person chooses it in Target
+    Then three named markers are drawn, and with "None" the roadmap is drawn as before
+  Scenario: Edge case — nothing yet
+    Given a register with no target
+    When the person opens Target architectures
+    Then it says what would appear there and how to add it
+  Scenario: Edge case — a suggestion is not a choice
+    Given a line with one suggested initiative
+    When the person opens Choose initiatives…
+    Then the suggestion is listed first and is not ticked
+  Scenario: Edge case — keyboard only
+    When a person uses the keyboard alone
+    Then they can add a target, add a line, choose an initiative and record an exception
+  Scenario: Error path — an agreed target
+    Given an agreed target
+    Then Add a line… is not offered and Add to a target… does not list it
+  Scenario: Error path — an older team server
+    When a publish answers RGS_SERVER_TOO_OLD
+    Then the sentence of SM-RG-20 is shown and the draft is unchanged
 ```
 
 **Gaps:** None.

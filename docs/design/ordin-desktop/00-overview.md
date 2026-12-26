@@ -2,8 +2,8 @@
 
 > **Mode:** draft
 > **Generated from:** inline context — the user's decisions of January 2026 (see *Decision record* below)
-> **Revision:** 0.99.29
-> **Last updated:** 2026-12-14
+> **Revision:** 0.99.30
+> **Last updated:** 2026-12-26
 
 ## Summary
 
@@ -273,6 +273,7 @@ These are the user's decisions this draft is built on, quoted from the conversat
 130. Knowledge pages alongside a Markdown note app (2026-12-14): on RFC 33, items 5, 1 and 2 — a committed vault proves that reading, renaming and saving leave every byte ordin does not own unchanged; embedded pages are shown in place; the page editor offers pages and headings while a link is typed; image embeds stay as written for now (ADR-152, revision 0.99.27).
 131. Architecture in the workspace tree (2026-12-25): the user asked for the architecture register to be an item in the workspace, not one screen with everything on it. **Architecture** sits under each workspace, opens the element list, and lists each planning view as its own screen; **Publish** stays the one main action. It replaces decision 128's placing of the register in the side rail. The register itself is unchanged: one per person, the same in every workspace.
 132. The architecture screens after the first smoke test (2026-12-26): the user asked for the screens to be laid out again and to fill the width of the window, a better drawn inventory, landscape map and matrix, technologies under assessment and a radar per family, capability models linked with the maturity assessment, a dependency map and an overlap heat map to look at, and to "be able to manually edit the data in the register"; and for the rows of the workspace tree to be written the same way, none in capitals. Two views join the tree, **Dependency map** and **Overlap heat map**; elements and relations are added, changed and deleted by hand in the person's draft. The register's model does not change: a technology family is a technical stack, a capability model is a top-level capability and all that is part of it, and a technology under assessment is a component no application uses (ADR-151 note of 2026-12-26, revision 0.99.29).
+133. Target architectures and reference patterns (2026-12-26): the user asked whether the register would gain from storing reference or target architectures and how they serve transformation roadmaps, and chose "targets and reference patterns, plus the two missing links". The register holds dated **target architectures** with stages, a gap report and markers on the roadmap, and **reference patterns** that applications are checked against, with exceptions that end. An objective is linked to the capabilities it improves, and an initiative to the interfaces, data objects and platforms it changes. Both are records of their own beside the elements, so the twelve element types stay (ADR-151 note of 2026-12-26 on targets and patterns, revision 0.99.30). Comparing two draft targets is left for later.
 
 ## Glossary
 
@@ -710,6 +711,14 @@ These are the user's decisions this draft is built on, quoted from the conversat
 | Technology family | A technical stack seen as the group of technology components it `groups`; the radar can show one family, and the overlap heat map has a column per family (ADR-151). *Added in revision 0.99.29.* | Data: two databases and a cache |
 | Capability model | A business capability at the top level together with everything that is part of it; the landscape map, the maturity assessment and the overlap heat map can show one model (ADR-151). *Added in revision 0.99.29.* | Customer management, with Sales and Service under it |
 | Overlap heat map | A map of the capabilities against the technology families, each cell counting the different components of the family used by the applications that support the capability; two or more is an overlap (ADR-151). *Added in revision 0.99.29.* | Invoicing uses three databases |
+| Target architecture | What a named part of the landscape should look like by a date: a register record with lines, stages and a state, draft, agreed or superseded (ADR-151). *Added in revision 0.99.30.* | One customer platform by the end of 2028 |
+| Target line | One item of a target architecture with its intended outcome: keep, introduce, change, replace or retire (ADR-151). *Added in revision 0.99.30.* | Retire CRM Classic |
+| Intermediate stage | A target architecture that leads to a later one (ADR-151). *Added in revision 0.99.30.* | Two of the three customer systems retired by the end of 2027 |
+| Gap report | The lines of a target architecture that are done, planned or not planned, with its timing problems (ADR-151). *Added in revision 0.99.30.* | 14 of 22 done |
+| Reference pattern | A reusable description of how a kind of application is built, as roles with approved elements (ADR-151). *Added in revision 0.99.30.* | Customer-facing web application |
+| Pattern role | One part a reference pattern asks for, required or optional, with the elements approved for it (ADR-151). *Added in revision 0.99.30.* | Identity provider, required |
+| Pattern exception | A recorded reason why one application does not meet one pattern role, with the date it ends (ADR-151). *Added in revision 0.99.30.* | Own sign-in until 31 March 2027 |
+| Planning record | A register item that is a target architecture, a reference pattern or a part of either, and never an element (ADR-151). *Added in revision 0.99.30.* | A target line |
 | Application portfolio | A planning view that places applications by business fit against technical fit, as of a chosen date, in four quadrants (ADR-151). *Added in revision 0.99.25.* | An application in the Migrate quadrant |
 | Business fit | How well an application serves the business, on the fixed scale poor, insufficient, adequate, excellent; empty means not assessed; a core field of every application (ADR-151). *Added in revision 0.99.25.* | Adequate |
 | Technical fit | How sound an application is technically, on the same four-level scale as business fit; empty means not assessed (ADR-151). *Added in revision 0.99.25.* | Insufficient |

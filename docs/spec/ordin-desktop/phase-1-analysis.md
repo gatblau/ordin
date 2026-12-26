@@ -1021,3 +1021,29 @@ The 7 terms added in revision 0.99.23 (DR-8): Planning view, Technology radar, M
 ### Open Questions
 
 None blocking.
+
+## Amendment 2026-12-26 — Targets and patterns (SA-RG-23 to SA-RG-33) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.30 (decision 133). Each may be overruled by the user.
+
+### Assumptions
+
+| ID | Area | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|---|
+| SA-RG-23 | Catalogue: goals | An objective `improves` a business_capability. | The user asked for the link; the word reads from the goal to what it is for. | Another word is a changed catalogue row and four translations. |
+| SA-RG-24 | Agreeing | Any person who may publish can mark a target agreed; an agent, Ordin included, cannot change a target's state, confirm an initiative, mark a line done or record an exception. | A team of the register has no approver role; these four acts are a person's judgement. | A named approver needs a new team role. |
+| SA-RG-25 | Agreed targets | An agreed target is changed only after a person sets it back to draft; following its progress needs no reopening. | One clear step, and no write that changes a second record unseen. | A team that edits agreed targets often takes one more step. |
+| SA-RG-26 | No lifecycle dates | An element with no lifecycle phase does not meet an *introduce* or *replace* line and is shown "No dates recorded". | Counting it as done would overstate progress. | A register without dates shows little progress until they are added. |
+| SA-RG-27 | Proposed elements | Only an element can be proposed by type and name. A relation not yet in place is recorded in the register with a later `valid_from`. | Relations already carry a validity period. | Proposed relations need a new part of the line. |
+| SA-RG-28 | Roles | A role is met through `uses` or `depends_on` only, and only by a direct link. | The two kinds say what an application relies on. | A role met through another application reads as missing until an exception is recorded. |
+| SA-RG-29 | Dependents of a retirement | `dependent_left` looks at direct dependents of *retire* lines only. | A replaced item hands its dependents to its replacement; indirect ones are in the dependency map. | An indirect effect is not in the list. |
+| SA-RG-30 | Limits | 200 targets, 200 patterns, 1,000 lines for each target, 50 roles for each pattern. | A new target and all its lines fit the publish limit of 2,000 changes (SA-RG-5). | A larger target is split into stages. |
+| SA-RG-31 | Deleting a pattern in wide use | A pattern whose followings and exceptions pass 2,000 records is archived, or its followings are published as deleted first. | The publish limit of SA-RG-5. | Deleting takes two publishes. |
+| SA-RG-32 | Date of a report | `target_gap` and `pattern_check` answer for today only. | The need is what is left to do; past versions are kept, so an *as of* date can be added. | No past progress line until then. |
+| SA-RG-33 | Agents and suggestions | Suggestions come from `changes` relations alone, with no model call. | The same register gives the same list. | Work not linked to an element is not suggested. |
+
+### Open Questions
+
+None blocking.
+
+**Gaps:** None.

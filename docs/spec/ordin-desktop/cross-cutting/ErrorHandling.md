@@ -2911,3 +2911,35 @@ No sentence uses a word of EH-SEN-2's list or the word "company".
 Person-facing sentences follow 11 §6: no code, no "server error"; for example `RRT_STALE_BASE` → "Someone published newer changes to N items. Pull them, choose what to keep, then publish again." The four codes added for the planning fields and reports have these sentences: `RGS_CORE_FIELD_VALUE` is "That value is not one of the choices for this field."; `RGS_CORE_FIELD_NOT_FOR_TYPE` is "This kind of item does not have that field."; `RGS_DATE_RANGE` is "The end date cannot be before the start date."; `RGS_REPORT_PARAM` is "That report cannot be run with those settings."; `RGS_RELATION_CARDINALITY` (added with the full relation catalogue, 22 Dec 2026) is "That link already exists, or that item cannot have another one of this kind."
 
 **Gaps:** None.
+
+## Amendment 2026-12-26 — Codes for targets and patterns (EH-RG-2) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.30 (decision 133). Owner of the conditions: RegisterService.md RGS-TP-3 to RGS-TP-14. The registry rises by 9.
+
+| Code | Status | Retryable | Owner | Person-facing sentence |
+|---|---|---|---|---|
+| `RGS_PLANNING_REFERENCE` | 400 | no | Register Service | "Something this names isn't in the register, or isn't the right kind of item." |
+| `RGS_PLANNING_OUTCOME` | 400 | no | Register Service | "These details don't fit the outcome chosen for this line." |
+| `RGS_PLANNING_DUPLICATE` | 409 | no | Register Service | "This is already there. Change the existing one instead." |
+| `RGS_PLANNING_LIMIT` | 409 | no | Register Service | "This has reached the most it can hold. Remove something first." |
+| `RGS_STAGE_DATE` | 400 | no | Register Service | "A stage has to be dated before the target it leads to." |
+| `RGS_STAGE_LOOP` | 400 | no | Register Service | "These stages lead back to themselves. Choose another target to lead to." |
+| `RGS_TARGET_AGREED` | 409 | no | Register Service | "This target is agreed. Change it back to draft to edit it." |
+| `RGS_PERSON_ONLY` | 403 | no | Register Service | "Only you can do this. An agent can't do it for you." |
+| `RGS_SERVER_TOO_OLD` | 409 | no | Register Service | "Your team server needs updating before it can hold targets and patterns. Your draft is safe." |
+
+`RRT_INVALID` carries the first seven as reasons (RegisterRuntime.md RRT-TP-2, RRT-TP-3).
+
+```gherkin
+Feature: Codes for targets and patterns (EH-RG-2)
+  Scenario: Happy path — every code has a sentence in every language
+    Then each of the nine codes has a registry row and a sentence in en-GB, de-DE, es-ES and fr-FR
+  Scenario: Edge case — a reason from the team server
+    When RRT_INVALID arrives with reason RGS_TARGET_AGREED
+    Then the sentence of RGS_TARGET_AGREED is shown for that item
+  Scenario: Error path — not retried
+    When RGS_SERVER_TOO_OLD is returned
+    Then no retry is made
+```
+
+**Gaps:** None.

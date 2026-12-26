@@ -276,3 +276,89 @@ None. (G-RGS-2 of RegisterService.md, the direction of `consumed_by`, was settle
 - **RRT-WR-6 — an item keeps its kind.** A relation or a field declaration written to the id of an item of another kind is refused with `RRT_INVALID` and `RGS_NOT_FOUND` for that item. An element there is refused with `RGS_CORE_FIELD_NOT_FOR_TYPE`. Without this one member could leave a row no other member can read.
 
 **Gaps:** None.
+
+## Amendment 2026-12-26 — Planning records on the shared tier (RRT-TP-1 to RRT-TP-6) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.30 (decision 133, ADR-151 note of 2026-12-26 on targets and patterns). Types: SharedTypes.md ST-TP-1. Counterpart: RegisterService.md RGS-TP-1 to RGS-TP-14.
+
+A **planning record** is one of six kinds, `target`, `target_line`, `pattern`, `pattern_role`, `pattern_following` and `pattern_exception`, each with its own id. Its parent is a line's target, a role's or following's pattern, or an exception's following.
+
+- **RRT-TP-1 Publish.** A change set may hold `{ op: "upsert_planning", record, base }`; its `TeamChange` has `item_kind` = `planning`. A `delete` whose id is a planning record deletes that record. Planning records are applied in the same transaction, at the same revision and with the same refusal on a stale base as elements. A planning record written to the id of an element, relation or declaration, or the reverse, or to a record of another kind → `RRT_INVALID` with `RGS_NOT_FOUND`.
+- **RRT-TP-2 Checks.** Before any write, over the shared register and the change set together: the field, reference, line, stage, duplicate and limit rules of RegisterService.md RGS-TP-3 to RGS-TP-5 and RGS-TP-13, run by the same code. Each failure is `RRT_INVALID` with the record's id and its `RGS_` reason. A reference to a tombstoned item is accepted, as the desktop accepts one deleted later. A set that deletes a record and leaves a live child → `RRT_INVALID` with `RGS_PLANNING_REFERENCE` for the child.
+- **RRT-TP-3 An agreed target is fixed here too.** When the stored target is `agreed` and the set does not change the target itself, a line of it added, deleted or changed in a field RGS-TP-7 fixes → `RRT_INVALID` with `RGS_TARGET_AGREED` for the line. This stops an older draft from changing a target agreed since. The server cannot tell a person from an agent; RGS-TP-6 is the desktop's rule, and the publish card is the person's check.
+- **RRT-TP-4 `register_shared.pull_planning`** `{ team_id, since: SharedRevision, until: SharedRevision, cursor? }` → `{ items: Vec<SharedItem>, revision, next? }`, lowest role reader. It returns the planning records with `since < revision ≤ until`, tombstones as `delete` changes, ordered by revision then id. A page ends at 500 records or before 4 MiB of record JSON, whichever comes first, and always holds at least one record. `until` before `since` → `SVC_INPUT_INVALID`.
+- **RRT-TP-5 Older desktops.** `register_shared.pull` is unchanged and never returns a planning record, so a desktop built before this amendment pulls every element and relation as before. It stores a relation of catalogue rows 27 to 30 as it does any other. Its `changes` report on the shared tier may list planning records as rows.
+- **RRT-TP-6 Read.** `RegisterRead` gains `list_planning(ListPlanning)` and `get_planning { id }`; `history` takes a planning record's id; `report` takes `target_gap`, `pattern_check` and `roadmap` with `target`. Answers have the local tier's shape with `meta: null`. The `changes` report lists planning records with their kind in `item_kind`. *Today* is the server's date in UTC.
+
+```sql
+-- module register_runtime, migration 2 (PostgreSQL). Additive: no existing table changes.
+CREATE TABLE register_runtime.planning (
+  team_id UUID NOT NULL, id UUID NOT NULL,
+  record_kind TEXT NOT NULL CHECK (record_kind IN ('target','target_line','pattern','pattern_role','pattern_following','pattern_exception')),
+  parent_id UUID, subject_id UUID,
+  body JSONB NOT NULL,
+  revision BIGINT NOT NULL CHECK (revision >= 1), deleted BOOLEAN NOT NULL DEFAULT FALSE,
+  author TEXT NOT NULL, agent TEXT, at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (team_id, id),
+  CHECK ((record_kind IN ('target','pattern')) = (parent_id IS NULL))
+);
+CREATE INDEX rr_planning_rev ON register_runtime.planning (team_id, revision);
+CREATE INDEX rr_planning_parent ON register_runtime.planning (team_id, parent_id) WHERE NOT deleted;
+CREATE INDEX rr_planning_kind ON register_runtime.planning (team_id, record_kind) WHERE NOT deleted;
+CREATE TABLE register_runtime.planning_versions (
+  team_id UUID NOT NULL, id UUID NOT NULL, revision BIGINT NOT NULL, body JSONB NOT NULL,
+  deleted BOOLEAN NOT NULL, recorded_at TIMESTAMPTZ NOT NULL, replaced_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (team_id, id, revision)
+);
+```
+
+Retention follows *Internal Logic* 7: versions go, current rows and tombstones stay. Rollback: forward-only and additive.
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| A planning record breaks a rule | 400 | `RRT_INVALID` | `{"code":"RRT_INVALID","items":[{"id":…,"reason":"RGS_STAGE_DATE"}]}` |
+| A planning record's base is stale | 409 | `RRT_STALE_BASE` | `{"code":"RRT_STALE_BASE","conflicts":[…]}` |
+| Read of an unknown planning record | 404 | `RRT_NOT_FOUND` | same shape |
+
+```gherkin
+Feature: Planning records on the shared tier (RRT-TP-1 to RRT-TP-6)
+
+  Scenario: Happy path — two people edit two lines
+    Given a draft target with lines L1 and L2 at revision 40
+    When Ana publishes a change to L1 and then Ben publishes a change to L2, both from revision 40
+    Then both are published, at revisions 41 and 42
+
+  Scenario: Error path — two people edit one line
+    Given a draft target with line L1 at revision 40
+    When Ana and then Ben publish a change to L1, both from revision 40
+    Then Ben's answer is RRT_STALE_BASE listing L1 and nothing of his set is written
+
+  Scenario: Error path — a target agreed meanwhile
+    Given a target set to agreed at revision 41
+    When a member who last pulled at 40 publishes a new line for it
+    Then the answer is RRT_INVALID with RGS_TARGET_AGREED for that line
+
+  Scenario: Edge case — an older desktop pulls
+    Given a team register with elements, relations and a target
+    When a desktop asks register_shared.pull from 0
+    Then it receives every element and relation and no planning record
+
+  Scenario: Edge case — a page of long records
+    Given 500 patterns with descriptions of 20,000 characters
+    When they are pulled
+    Then no page holds more than 4 MiB of record JSON and all 500 arrive
+
+  Scenario: Reports agree on both tiers
+    Given the same fixture on the local and the shared tier
+    Then target_gap, pattern_check and roadmap with a target give the same figures for the same date
+
+  Scenario: A reader cannot publish a target
+    When a reader publishes a target
+    Then the answer is TSRV_ROLE_REFUSED
+```
+
+- **Performance:** `target_gap` for a target of 500 lines over 5,000 elements and 20,000 relations under 1 s p95 on a local network.
+- **Security:** the Team Server's membership and role checks come first; every query names `team_id`; ids and values are bound as parameters.
+- **Observability:** the existing log fields, with `planning_items`; span `register_runtime.pull_planning`.
+
+**Gaps:** None.

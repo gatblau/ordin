@@ -975,3 +975,62 @@ Feature: Shared types (ST-TS-1)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-26 — Planning records, and four rows of the relation catalogue (ST-TP-1, ST-TP-2) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.30 (decision 133, ADR-151 note of 2026-12-26 on targets and patterns). Owner of the rules: RegisterService.md RGS-TP-1 to RGS-TP-14.
+
+- **ST-TP-1 Planning records.** `ordin_types::domain::register` gains the types below. A **planning record** is a register item that is not an element, a relation or a field declaration. Each has a `RegisterItemId`. Text limits are in characters. `provenance` is `local` or `shared`, never a connector.
+
+```rust
+#[serde(rename_all = "snake_case")]
+pub enum PlanningKind { Target, TargetLine, Pattern, PatternRole, PatternFollowing, PatternException }
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum PlanningRecord { Target(Target), TargetLine(TargetLine), Pattern(Pattern), PatternRole(PatternRole),
+    PatternFollowing(PatternFollowing), PatternException(PatternException) }
+
+#[serde(rename_all = "snake_case")] pub enum TargetState { Draft, Agreed, Superseded }          // default Draft
+#[serde(rename_all = "snake_case")] pub enum Outcome { Keep, Introduce, Change, Replace, Retire }
+#[serde(rename_all = "snake_case")] pub enum RoleExpects { ItComponent, Application }
+
+pub struct Target { pub id: RegisterItemId, pub name: String /* 1–200 */, pub description: String /* ≤ 20,000 */,
+    pub scope: String /* ≤ 2,000 */, pub date: chrono::NaiveDate, pub state: TargetState, pub status: ElementStatus,
+    pub objectives: Vec<RegisterItemId> /* ≤ 20 */, pub leads_to: Option<RegisterItemId>,
+    pub owner_note: Option<String> /* ≤ 500 */, pub review_on: Option<chrono::NaiveDate>, pub provenance: Provenance }
+pub struct ProposedElement { pub core_type: CoreType, pub name: String /* 1–200 */ }
+pub struct LineDone { pub on: chrono::NaiveDate, pub note: String /* 1–2,000 */ }
+pub struct TargetLine { pub id: RegisterItemId, pub target: RegisterItemId, pub outcome: Outcome,
+    pub item: Option<RegisterItemId>, pub proposed: Option<ProposedElement>,            // exactly one of the two
+    pub item_name: String /* ≤ 500; written by the service */,
+    pub replacement: Option<RegisterItemId>, pub proposed_replacement: Option<ProposedElement>, // replace only, exactly one
+    pub wanted_maturity: Option<MaturityLevel>, pub done: Option<LineDone>,             // change only
+    pub initiatives: Vec<RegisterItemId> /* ≤ 20, confirmed by a person */, pub note: Option<String> /* ≤ 2,000 */,
+    pub provenance: Provenance }
+pub struct Pattern { pub id: RegisterItemId, pub name: String /* 1–200 */, pub description: String /* ≤ 20,000 */,
+    pub status: ElementStatus, pub owner_note: Option<String> /* ≤ 500 */, pub review_on: Option<chrono::NaiveDate>,
+    pub provenance: Provenance }
+pub struct PatternRole { pub id: RegisterItemId, pub pattern: RegisterItemId, pub name: String /* 1–120 */,
+    pub description: String /* ≤ 2,000 */, pub required: bool, pub expects: RoleExpects,
+    pub approved: Vec<RegisterItemId> /* ≤ 50 */, pub family: Option<RegisterItemId>, pub provenance: Provenance }
+pub struct PatternFollowing { pub id: RegisterItemId, pub pattern: RegisterItemId, pub application: RegisterItemId,
+    pub provenance: Provenance }
+pub struct PatternException { pub id: RegisterItemId, pub following: RegisterItemId, pub role: RegisterItemId,
+    pub reason: String /* 1–2,000 */, pub ends_on: chrono::NaiveDate, pub provenance: Provenance }
+```
+
+  `RegisterChange` gains `UpsertPlanning { record: PlanningRecord, base: Option<SharedRevision> }`, wire `op` = `upsert_planning`. The existing `Delete` also deletes a planning record. `ReportKey` gains `TargetGap` and `PatternCheck`. The field checks of RegisterService.md RGS-TP-3 to RGS-TP-5 live beside the element checks, so both tiers run the same code.
+- **ST-TP-2 Relation catalogue.** `RELATION_CATALOGUE` gains rows 27 to 30, after the 26 rows, which keep their order: `improves` objective → business_capability; `changes` initiative → interface; `changes` initiative → data_object; `changes` initiative → platform. All are many to many and may carry a validity period. `DEPENDENCY_KINDS` is unchanged.
+
+```gherkin
+Feature: Planning records and catalogue rows (ST-TP-1, ST-TP-2)
+  Scenario: Happy path — each kind of planning record round-trips
+    Given one record of each of the six kinds with every field set
+    When it is written as JSON and read back
+    Then it equals the original and its "kind" is the snake_case name
+  Scenario: Edge case — the first 26 rows keep their order
+    Then rows 1 to 26 of RELATION_CATALOGUE are unchanged and rows 27 to 30 are the four of ST-TP-2
+  Scenario: Error path — an unknown outcome
+    Then "upgrade" fails to deserialise as Outcome
+```
+
+**Gaps:** None.

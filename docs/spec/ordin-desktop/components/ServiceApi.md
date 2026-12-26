@@ -4812,3 +4812,35 @@ Feature: SVC-KOB-1
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-26 — Targets and patterns (SVC-RG-3, SVC-RG-4) (RegisterService.md RGS-TP-1 to RGS-TP-14; ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.30 (decision 133). Counterparts: RegisterService.md (owner); ScreensModule.md SM-RG-16 to SM-RG-20 (consumer); RegisterRuntime.md RRT-TP-4.
+
+- **SVC-RG-3** Four rows join the **Register** group of SVC-RG-1, Local, under build switch `register`:
+
+| Command | Input | Result | Kind |
+|---|---|---|---|
+| `register.list_planning` | `{ tier, kind, parent?, status?, cursor?, limit? }` | `Page<PlanningOut>` | Read |
+| `register.get_planning` | `{ tier, id }` | `PlanningDetail` | Read |
+| `register.upsert_planning` | `{ record: PlanningInput, base? }` | `PlanningOut` | Change |
+| `register.resolve_planning` | `{ id, choices }` | `PlanningOut` | Change |
+
+  `limit` is 0 to 200 and `choices` 1 to 200 entries, else `SVC_INPUT_INVALID` before the owner is called. `register.upsert_planning` passes `PlanningActor::Person`; the input has no field for the actor. `register.delete`, `register.history` and `register.publish` also take a planning record's id. `register.report` takes the keys `target_gap` and `pattern_check`. The types of SharedTypes.md ST-TP-1 are generated into the TypeScript types.
+- **SVC-RG-4** The remote module `register_shared` gains `pull_planning` (RegisterRuntime.md RRT-TP-4), answered only by a team-profile backend built with `register-runtime`.
+
+```gherkin
+Feature: Targets and patterns in the Service API (SVC-RG-3, SVC-RG-4)
+  Scenario: Happy path — a target is saved by the person
+    When register.upsert_planning is called with a target whose state is agreed
+    Then the answer holds the target with state agreed
+  Scenario: Edge case — a build without the switch
+    Given a desktop built without register
+    When register.list_planning is called
+    Then the answer is SVC_NOT_IN_THIS_VERSION
+  Scenario: Error path — too many choices
+    When register.resolve_planning is called with 201 choices
+    Then SVC_INPUT_INVALID is returned and the Register Service is not called
+```
+
+**Gaps:** None.

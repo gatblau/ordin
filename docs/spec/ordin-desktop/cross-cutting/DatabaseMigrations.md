@@ -372,3 +372,25 @@ None.
 - **DM-PG-1** The modules `remote_api`, `organisation_profile` and `identity` each gain a PostgreSQL step 1 beside their SQLite steps, in their own `ModuleMigrations` (`postgres:` no longer empty), each in a schema named after the module (RemoteApi.md RAPI-PG-3, OrganisationProfile.md OP-PG-3, IdentityAndCredentials.md ID-PG-3). `team_server` gains migration 2, its foreign keys to `remote_api.desktop_pairings` (TeamServer.md TS-PG-1); the team-profile program registers `remote_api` before `team_server`. Rules for every part that ships both engines: (1) one store interface per part with one implementation per engine; the part's callers never name the engine; (2) each engine's steps are numbered independently and a step on one engine need not exist on the other; (3) the same test suite runs against a SQLite file and against `postgres:18.6` in testcontainers; (4) sqlx's any-database driver is not used. No data is migrated from SQLite to PostgreSQL: nothing has been deployed, so each PostgreSQL schema is version 1. Rollback: every step only creates schemas, tables, indexes or constraints; forward-only.
 
 **Gaps:** None.
+
+## Amendment 2026-12-26 — Planning records of the register (DM-RG-2) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.30 (decision 133).
+
+- **DM-RG-2** `register` gains migration 3 (SQLite): the tables `register_planning`, `register_planning_versions` and `register_planning_conflicts`, their indexes, and the column `register_settings.last_planning_pull_revision` with default 0 (RegisterService.md, amendment of 2026-12-26). `register_runtime` gains migration 2 (PostgreSQL): `register_runtime.planning` and `register_runtime.planning_versions` with their indexes (RegisterRuntime.md, amendment of 2026-12-26). Both are additive and forward-only. No existing table is rebuilt, so the widening rebuild of rule 12a is not used, and the checksums of earlier steps do not change. Rollback restores the copy of step 7 on SQLite and the operator's database backup on PostgreSQL.
+
+```gherkin
+Feature: Planning record migrations (DM-RG-2)
+  Scenario: Happy path — both steps apply to a register in use
+    Given a register at the earlier version holding rows in every table
+    When the pending step runs
+    Then the new tables exist and every earlier row is unchanged
+  Scenario: Edge case — an empty register
+    When every step runs on a new database
+    Then the register is at version 3 on SQLite and 2 on PostgreSQL
+  Scenario: Error path — the step fails part-way
+    When a statement of the step fails
+    Then the transaction rolls back and the register stays at its earlier version
+```
+
+**Gaps:** None.

@@ -1756,3 +1756,14 @@ None. G-SY-1 is closed (CatalogueService.md CAT-TA-1 to CAT-TA-5).
 4. **Service API (SVC-KOB-1):** the two catalogue rows, the schema limits and regenerated TypeScript types. Gate: the Service API tests.
 5. **Screens (SM-KN-OB-1 to SM-KN-OB-7)** in `apps/desktop/ui`: the embedded block, the muted states, the link list in the what-you-see editor, the eight strings in the four catalogues. Gate: `npm test` in `apps/desktop/ui`, including the accessibility check.
 6. **Acceptance runs:** RFC 33 acceptance criteria 1 to 12 as integration and screen tests; `make doc-ref-check`.
+
+## 7.25 Target architectures and reference patterns (*added 2026-12-26, ADR-151; Approved by the user 2026-12-26*)
+
+> derivedFromHld: 0.99.30. Specs: SharedTypes.md ST-TP-1, ST-TP-2; RegisterService.md RGS-TP-1 to RGS-TP-14; RegisterRuntime.md RRT-TP-1 to RRT-TP-6; ServiceApi.md SVC-RG-3, SVC-RG-4; ScreensModule.md SM-RG-16 to SM-RG-20; ErrorHandling.md EH-RG-2; DatabaseMigrations.md DM-RG-2; phase-1-analysis.md SA-RG-23 to SA-RG-33. Depends on §7.23 steps 1 to 3 and the shared register. No new crate and no new dependency between crates.
+
+1. **Catalogue rows.** Rows 27 to 30 in `ordin-types` and in the screens' list, the test that compares the two, and the words of `improves` in four languages (ST-TP-2, RGS-TP-1, SM-RG-19). Gate: `cargo test -p ordin-types -p ordin-register`; the register tests of `apps/desktop/ui`.
+2. **Types, codes and the local tier.** ST-TP-1, EH-RG-2, `register` migration 3, and RGS-TP-2 to RGS-TP-8 and RGS-TP-13. Gate: `cargo test -p ordin-types -p ordin-register`, with migration 3 run on a register filled at version 2, and the answers of `search` and the thirteen reports compared before and after records are added.
+3. **Reports.** `target_gap`, `pattern_check` and `roadmap` with `target` (RGS-TP-9 to RGS-TP-12), in the code both tiers share. Gate: the scenario tables of RegisterService.md, one test for each row; the 500-line performance figure on the local tier.
+4. **Tool and Service API.** The three tool actions with their levels and `RGS_PERSON_ONLY`, SVC-RG-3, and the generated TypeScript. Gate: `cargo test -p ordin-register -p ordin-service-api`.
+5. **Shared tier.** `register_runtime` migration 2, RRT-TP-1 to RRT-TP-6, SVC-RG-4, and RGS-TP-14 with the older-server answers. Gate: `cargo test -p ordin-register-runtime -p ordin-register` against `postgres:18.6`, with the older desktop's pull and an older server each played by a test double.
+6. **Screens.** SM-RG-16 to SM-RG-20 in four languages. Gate: the register tests of `apps/desktop/ui`, the catalogue check, and a smoke test by the user before the full gate.

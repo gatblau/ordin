@@ -798,3 +798,40 @@ Scope: KnowledgeService.md KS-OB-1 to KS-OB-9; ServiceApi.md SVC-KOB-1; ScreensM
 ### Verdict
 
 **Passed; approved by the user 2026-12-14** ("approve, run /breakdown"): promoted KS-OB-1 to KS-OB-9, SVC-KOB-1, SM-KN-OB-1 to SM-KN-OB-7, §7.24, ADR-152 and UX-A112 from Draft to Approved.
+
+## Audit 2026-12-26 — Targets and patterns (ST-TP, RGS-TP, RRT-TP, SVC-RG-3, SVC-RG-4, SM-RG-16 to SM-RG-20, EH-RG-2, DM-RG-2, SA-RG-23 to SA-RG-33, §7.25)
+
+> derivedFromHld: 0.99.30. ADR-151 note of 2026-12-26 on targets and patterns. Run by `/spec`; the items below are those the change touches.
+
+| Item | Result |
+|---|---|
+| Every entity has a complete data model | Pass (six record types with limits in ST-TP-1; three SQLite and two PostgreSQL tables) |
+| Every action has inputs, outputs, steps and errors | Pass (RGS-TP-3 to RGS-TP-8, RGS-TP-14; RRT-TP-1 to RRT-TP-6) |
+| No banned phrases | Pass (every added line searched) |
+| At least three scenarios per amendment: happy, edge, error | Pass (all eight amendments that carry scenarios) |
+| Error tables of two rows or more | Pass (RegisterService.md nine rows, RegisterRuntime.md three) |
+| Every code used has a registry row | Pass (22 codes in the added text: 13 exist in ErrorHandling.md and the source registry, 9 are EH-RG-2) |
+| Cross-component contracts stated on both sides | Pass (`pull_planning`: RGS-TP-14 and RRT-TP-4; planning commands: SVC-RG-3 and SM-RG-16 to SM-RG-20; agreed target: RGS-TP-7 and RRT-TP-3) |
+| Build order is a valid DAG | Pass (no new crate or dependency) |
+| Configuration values | Not applicable (none added) |
+| Self-contained | Pass (the types are copied into RegisterService.md) |
+| Assumptions complete; open questions blocking only | Pass (SA-RG-23 to SA-RG-33; none open) |
+| Example input and output | Pass (RegisterService.md, `target_gap`) |
+| Security for every entry point | Pass (register tool, Service API, Remote API) |
+| Performance targets | Pass (`target_gap` and `pattern_check` locally, `target_gap` on the shared tier) |
+| Active locale (en-GB) | Pass |
+| Destructive schema changes | Pass (none; both steps are additive). The SQLite step was run on a new database after steps 1 and 2 and its check on parents refused both wrong rows. The PostgreSQL step has not been run; §7.25 step 5 runs it |
+| `derivedFromHld` on every amendment and equal to the HLD revision | Pass (0.99.30) |
+| No ADR-shaped paragraph in a spec body | Pass (the alternatives are in the ADR-151 note) |
+| Every glossary term in the HLD glossary | Pass (eight terms) |
+| Revision bump has a changelog line | Pass |
+| Every acceptance criterion of the change request traced | Pass (all 25: links, targets, gap report, patterns, publishing and access, migration, screens and speed) |
+| `make doc-ref-check` | Pass (0 dangling) |
+
+### Gaps
+
+None.
+
+### Verdict
+
+**Passed; approved by the user 2026-12-26** ("approve the drafts, then run /breakdown on the RFC"): promoted every amendment above, §7.25, the ADR-151 note and UX-A115 to Approved.

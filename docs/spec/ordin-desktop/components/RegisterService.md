@@ -876,9 +876,9 @@ Feature: Register Service, what the text left open (RGS-WR)
 
 **Gaps:** None.
 
-## Amendment 2026-12-26 — Reports for families, links and overlap (RGS-RV-1 to RGS-RV-4) (ADR-151; Draft)
+## Amendment 2026-12-26 — Reports for families, links and overlap (RGS-RV-1 to RGS-RV-4) (ADR-151; Approved)
 
-> Asked for by the user 2026-12-26. derivedFromHld: 0.99.29 (decision 132). Amends the `radar`, `dependency_impact`, `landscape`, `duplication` and `maturity_gap` rows of the report table and adds one report. Both tiers run the same report code, so every rule holds on the local and the shared tier.
+> Asked for by the user 2026-12-26; approved by the user 2026-12-26. derivedFromHld: 0.99.29 (decision 132). Amends the `radar`, `dependency_impact`, `landscape`, `duplication` and `maturity_gap` rows of the report table and adds one report. Both tiers run the same report code, so every rule holds on the local and the shared tier.
 
 - **RGS-RV-1 — `radar`** takes one more parameter, `family` (the id of a live `technical_stack`, optional): only the components that stack `groups` now are placed and counted. An id that is not a live technical stack → `RGS_NOT_FOUND`; a value that is not an id → `RGS_REPORT_PARAM`. Each placed row carries `in_use`: true when a `uses` relation to it was recorded and current at `as_of`. One more figure, `families`, lists the technical stacks by name then id, each with `count`, the number of components it groups.
 - **RGS-RV-2 — `dependency_impact`**: `id` is optional. Without it the report starts from the element that most others depend on directly, the lowest id among equals; with no dependency in the register it returns no figures. Two more figures: `start`, the element the report starts from with its `criticality` and `single_point_of_failure`; and `links`, each relation of a dependency kind between two listed elements as `from` (the one that depends), `to` (the one it depends on) and `kind`, at most 2,000, past which the answer is `truncated`.
@@ -904,5 +904,349 @@ Feature: Reports for families, links and overlap (RGS-RV-1 to RGS-RV-4)
     When the radar is read with the id of an application as family
     Then the report is refused with RGS_NOT_FOUND
 ```
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — Target architectures, reference patterns and four relation rows (RGS-TP-1 to RGS-TP-14) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.30 (decision 133, ADR-151 note of 2026-12-26 on targets and patterns). Assumptions: phase-1-analysis.md SA-RG-23 to SA-RG-33. Adds to *Shared Context*, *Public Interface*, *Internal Logic*, *Data Model* and *Error Table*; every rule above that is not named here is unchanged.
+
+### Shared context (SharedTypes.md ST-TP-1; copied)
+
+```rust
+pub enum PlanningKind { Target, TargetLine, Pattern, PatternRole, PatternFollowing, PatternException }
+pub enum PlanningRecord { Target(Target), TargetLine(TargetLine), Pattern(Pattern), PatternRole(PatternRole),
+    PatternFollowing(PatternFollowing), PatternException(PatternException) }           // serde tag "kind"
+pub enum TargetState { Draft, Agreed, Superseded }   pub enum Outcome { Keep, Introduce, Change, Replace, Retire }
+pub enum RoleExpects { ItComponent, Application }
+pub struct Target { id, name /* 1–200 */, description /* ≤ 20,000 */, scope /* ≤ 2,000 */, date: NaiveDate, state: TargetState,
+    status: ElementStatus, objectives: Vec<RegisterItemId> /* ≤ 20 */, leads_to: Option<RegisterItemId>,
+    owner_note: Option<String> /* ≤ 500 */, review_on: Option<NaiveDate>, provenance }
+pub struct ProposedElement { core_type: CoreType, name: String /* 1–200 */ }
+pub struct LineDone { on: NaiveDate, note: String /* 1–2,000 */ }
+pub struct TargetLine { id, target, outcome: Outcome, item: Option<RegisterItemId>, proposed: Option<ProposedElement>,
+    item_name: String /* ≤ 500 */, replacement: Option<RegisterItemId>, proposed_replacement: Option<ProposedElement>,
+    wanted_maturity: Option<MaturityLevel>, done: Option<LineDone>, initiatives: Vec<RegisterItemId> /* ≤ 20 */,
+    note: Option<String> /* ≤ 2,000 */, provenance }
+pub struct Pattern { id, name /* 1–200 */, description /* ≤ 20,000 */, status: ElementStatus, owner_note, review_on, provenance }
+pub struct PatternRole { id, pattern, name /* 1–120 */, description /* ≤ 2,000 */, required: bool, expects: RoleExpects,
+    approved: Vec<RegisterItemId> /* ≤ 50 */, family: Option<RegisterItemId>, provenance }
+pub struct PatternFollowing { id, pattern, application, provenance }
+pub struct PatternException { id, following, role, reason /* 1–2,000 */, ends_on: NaiveDate, provenance }
+```
+
+### Public interface
+
+```rust
+impl RegisterService {
+    pub async fn list_planning(&self, req: ListPlanning) -> Result<Page<PlanningOut>, RegisterError>;
+    pub async fn get_planning(&self, tier: Tier, id: RegisterItemId) -> Result<PlanningDetail, RegisterError>;
+    pub async fn upsert_planning(&self, record: PlanningInput, base: Option<u32>, by: PlanningActor) -> Result<PlanningOut, RegisterError>;
+    pub async fn resolve_planning(&self, id: RegisterItemId, choices: Vec<FieldChoice>) -> Result<PlanningOut, RegisterError>;
+}
+pub struct ListPlanning { pub tier: Tier, pub kind: PlanningKind, pub parent: Option<RegisterItemId>,
+    pub status: Option<ElementStatus> /* target and pattern only */, pub cursor: Option<String>, pub limit: u32 /* 1–200; 0 = 50 */ }
+pub enum PlanningActor { Person, Agent }              // the Service API passes Person; the register tool passes Agent, for Ordin too
+pub struct PlanningOut { pub record: PlanningRecord, pub meta: Option<ItemMeta>, pub tier: Tier, pub revision: Option<SharedRevision> }
+pub struct PlanningDetail { pub record: PlanningOut, pub children: Vec<PlanningOut>, pub names: Vec<PlanningName>,
+    pub conflict: Option<ConflictOut> }
+pub struct PlanningName { pub id: RegisterItemId, pub name: String, pub core_type: Option<CoreType> /* None = a relation */, pub gone: bool }
+```
+
+`PlanningInput` is a `PlanningRecord` with `id` optional (absent = create) and without `provenance` and `item_name`, which the service writes. A record's **parent** is: a line's `target`; a role's or a following's `pattern`; an exception's `following`. `children` holds a target's lines, or a pattern's roles, followings and their exceptions. `names` has one entry for each element or relation the record and its children name.
+
+| Tool action | Lowest level | Calls |
+|---|---|---|
+| `list_planning`, `get_planning` | `Read` | the matching read |
+| `upsert_planning` | `ReadAndEdit` | `upsert_planning(_, _, PlanningActor::Agent)` |
+
+`delete`, `history`, `publish`, `pull` and `status` take or count planning records with no new action.
+
+| Report | Parameters | Answer | Limits |
+|---|---|---|---|
+| `target_gap` | `target` (required, a live target) | as RGS-TP-9 and RGS-TP-10 | 2,000 rows per figure |
+| `pattern_check` | `pattern` and `application` (ids, both optional; default all) | as RGS-TP-12 | 2,000 rows |
+| `roadmap` | gains `target` (optional, a live target) | as RGS-TP-11 | unchanged |
+
+### Rules
+
+- **RGS-TP-1 Catalogue rows 27 to 30.** `improves` objective → business_capability ("the objective improves the capability"); `changes` initiative → interface, initiative → data_object, initiative → platform ("the initiative changes the …"). None is a dependency kind. The `roadmap` report lists every element an initiative `changes`, so the three new types appear with no rule of their own.
+- **RGS-TP-2 Kept apart.** Planning records are never elements. `search`, `get`, `neighbours`, `inventory`, `completeness`, `landscape`, `lifecycle_horizon`, `radar`, `maturity_gap`, `dependency_impact`, `duplication`, `technology_overlap`, `portfolio`, `matrix`, and `roadmap` without `target` give the same answer whether or not the register holds planning records. A connector neither imports nor exports them.
+- **RGS-TP-3 Upsert.** In this order, the first failure refusing the write:
+  1. An unknown field → `RGS_UNKNOWN_FIELD`; a text, list, date or enum value outside ST-TP-1 → `RGS_CORE_FIELD_VALUE` at the field.
+  2. An id that names nothing live in the local tier, or an item of the wrong type → `RGS_PLANNING_REFERENCE` at the field. Right types: `objectives` objective; `initiatives` initiative; `application` application; `approved` the type `expects` names; `family` a technical_stack when `expects` is `it_component` and a platform when it is `application`; `item` any element or relation; `pattern` a pattern whose status is active when a following is created; `role` a role of the pattern its `following` names. An id already stored in the same field of the record is accepted when its item has since been deleted.
+  3. The rules of RGS-TP-4 to RGS-TP-6.
+  4. `base` differs from the record's version → `RGS_VERSION_STALE`.
+
+  Then, in one SQLite transaction: write `item_name` (an element's name; for a relation, "from-name kind to-name"; for a proposed element, its name), write the record, append its version, and apply the transition of *Internal Logic* 4. Withdraw a pending publish card as *Internal Logic* 5 does. Raise `register_changed { id, state }`.
+- **RGS-TP-4 Lines.** Broken → `RGS_PLANNING_OUTCOME` at the field.
+  - Exactly one of `item` and `proposed` is set. `proposed` is allowed with `introduce` only.
+  - A relation as `item` is allowed with `keep`, `introduce` and `retire` only.
+  - `replace` needs exactly one of `replacement` and `proposed_replacement`, both ends being applications or both IT components, and never the same element. Every other outcome has neither.
+  - `wanted_maturity` is allowed with `change` on a business_capability only. `done` is allowed with `change` only, and not with `wanted_maturity`.
+  - A target holds one line for each `item`; a second → `RGS_PLANNING_DUPLICATE`.
+- **RGS-TP-5 Stages.** A target with `leads_to` is an **intermediate stage** of that target. Its `date` is before the date of the target it leads to; the same is checked for each stage that leads to a target whose date changes → `RGS_STAGE_DATE`. A chain that returns to its start → `RGS_STAGE_LOOP`. A `leads_to` that names a deleted target reads as none.
+- **RGS-TP-6 What only a person does.** With `PlanningActor::Agent`, a write that creates a target in a state other than `draft`, changes a target's `state`, changes a line's `done` or `initiatives`, or creates or changes an exception → `RGS_PERSON_ONLY`, and nothing is written. An agent's `delete` of an exception, or of an agreed target, is refused with the same code. An agent proposes initiatives in its answer; the person confirms them.
+- **RGS-TP-7 An agreed target is fixed.** While a target is `agreed`, these are refused with `RGS_TARGET_AGREED`: adding or deleting a line; changing a line's `outcome`, `item`, `proposed`, `replacement`, `proposed_replacement` or `wanted_maturity`; changing the target's `date`, `scope`, `leads_to` or `objectives`. Two things stay allowed: following progress (`done`, `initiatives`, `note`), and putting an element in place of a `proposed` one of the same core type. A person sets the state back to `draft` to change the rest. The write that sets a state may not also change a field this rule fixes.
+- **RGS-TP-8 Delete.** Deleting a target deletes its lines; a pattern, its roles, followings and their exceptions; a role or a following, its exceptions; all in one transaction. Deleting an element or relation leaves every planning record that names it as it is; `names` then gives `gone: true` with the stored `item_name`. An id absent from the local tier also reads as gone.
+- **RGS-TP-9 Gap report, status of a line.** Read when the report is asked for and never stored. *Today* is the report's date. An element **has reached** a lifecycle phase when that phase has a start on or before today. An item is **live** when it is not deleted and, for an element, not `archived`; a live relation is **in force** when today is within its validity period.
+
+  | Outcome | `met` when |
+  |---|---|
+  | `keep` | the element is live and has not reached `end_of_life`; the relation is in force |
+  | `introduce` | the element is live and has reached `active` and not `end_of_life`; the relation is in force; a `proposed` line is never met |
+  | `change` | with `wanted_maturity`: the capability is live and its `maturity_current` is at least that level; otherwise `done` is set and the element is not deleted |
+  | `replace` | the old element has reached `end_of_life`, is archived or is deleted, and the replacement is live and has reached `active` |
+  | `retire` | the element has reached `end_of_life`, is archived or is deleted; the relation is deleted or its `valid_to` is before today |
+
+  A line that is not met is `planned` when at least one of its `initiatives` is live, and `not_planned` otherwise. A line not met because its element has no lifecycle phase carries `reason: "no_dates"`; one whose element is deleted, `reason: "gone"`.
+
+  Figures: `summary` with `{ met, planned, not_planned, total }`; `lines`, one row per line ordered by status (`not_planned`, `planned`, `met`) then name, with the line's id, outcome, item, replacement, status, reason, confirmed initiatives with their dates, and at most 10 `suggestions`; `stages`, each stage that leads to the target, directly or through another, by date, with its id, name, date, `met` and `total`; `timing` and `unassigned` as RGS-TP-10. A **suggestion** is a live initiative, not yet confirmed for a `not_planned` line, that `changes` the line's element, its replacement, or an end of its relation, by name. A suggestion changes no status. Each figure's drill-down lists its elements by `id` (RGS-RV-4).
+- **RGS-TP-10 Timing and unassigned.** `timing` has one row for each problem of a line that is not met, with the line, the problem and the other item:
+
+  | Problem | When |
+  |---|---|
+  | `initiative_late` | a confirmed live initiative ends after the target's date |
+  | `initiative_undated` | a confirmed live initiative has no `start` or no `end` |
+  | `dependent_left` | for `retire` of an element: a live element depends on it directly by a relation of a dependency kind in force, has no `retire` or `replace` line in this target or a stage of it, and has no `end_of_life` on or before the target's date |
+  | `replacement_gap` | for `replace`: the old element has an `end_of_life` start, and the replacement is `proposed`, has no `active` start, or has one after it |
+
+  `unassigned` lists the live initiatives confirmed for no line of any agreed target, by name, in the same answer whichever target is asked for.
+- **RGS-TP-11 Roadmap of a target.** With `target`, the report draws only the initiatives confirmed for a line of that target or of a stage of it, and gains a figure `target`: its `id`, `name`, `date` and `stages` (each `id`, `name`, `date`), by date. An id that is no live target → `RGS_NOT_FOUND`.
+- **RGS-TP-12 Pattern check.** One row for each role of each active pattern, for each live application with a following of it, by pattern, application, then required roles first and by name. A role is linked through relations in force: `uses` from the application when `expects` is `it_component`, `depends_on` from the application when it is `application`. The first line that fits gives the result:
+
+  1. linked to a live element of `approved` → `met`
+  2. an exception for the following and role whose `ends_on` is today or later → `exception`, with its reason and date
+  3. linked to a live element that `family` `groups` → `not_approved`, naming the elements
+  4. `required` → `missing`
+  5. otherwise → `not_used`
+
+  Figures: `rows`, and `summary` with the count of each result. An application with no following is in no row. `pattern` or `application` naming nothing live of its type → `RGS_NOT_FOUND`.
+- **RGS-TP-13 Limits and duplicates.** 200 targets, 200 patterns, 1,000 lines for each target and 50 roles for each pattern, deleted ones left out → `RGS_PLANNING_LIMIT`. One live following for each pattern and application, and one live exception for each following and role → `RGS_PLANNING_DUPLICATE`. When a pull brings a second of either beside an unpublished local one, both are kept, the reports read the one with the lower id, and the server refuses the publish of the second.
+- **RGS-TP-14 Draft states, publish and pull.** Planning records follow *Internal Logic* 4, 9, 10, 12 and 16 and RGS-WR-3 and RGS-WR-8, each record on its own, so changes to two lines of one target never conflict. `RegisterStatus.changes` and `.conflicts` count them.
+  - **Publish** also sends, when they are local changes, a chosen record's parent, the elements and relations it names, and the children of a deleted record. The publish card names a record by its kind and name ("Target: One customer platform", "Target line: Retire CRM Classic").
+  - **Pull** first pulls as *Internal Logic* 11, to revision R. It then calls `register_shared.pull_planning { team_id, since: last_planning_pull_revision, until: R, cursor? }`, applies the pages parents first, and sets `last_planning_pull_revision` to R when the last page is applied. Its counts are added to `PullOutcome`. Connecting to another team sets it to 0. When the server's revision has gone back, both pulls start again from 0.
+  - **An older team server** answers `pull_planning` with `SVC_COMMAND_UNKNOWN` or `SVC_NOT_IN_THIS_VERSION`. The pull then ends as a success without planning records and leaves `last_planning_pull_revision` as it is. Before a publish that holds a planning record or a relation of rows 27 to 30, the service makes the same call with `since` and `until` equal to the last pulled revision; on either code it answers `RGS_SERVER_TOO_OLD` and sends nothing. The shared tier's planning reads and the two new reports answer the same code.
+
+### Example
+
+Input (tool `register`): `{"action":"report","tier":"local","key":"target_gap","params":{"target":"0194a000-0000-7000-8000-000000000001"}}`
+
+Output, shortened to two of its five figures and without `drill_down`:
+```json
+{"tier":"local","revision":null,"truncated":false,"figures":[
+ {"key":"summary","label":"Lines","value":{"met":2,"planned":1,"not_planned":1,"total":4}},
+ {"key":"timing","label":"Timing","value":[{"line":"0194a000-0000-7000-8000-000000000014","problem":"dependent_left","other":{"id":"0194a000-0000-7000-8000-000000000099","name":"Billing","core_type":"application"}}]}]}
+```
+
+### Data model
+
+```sql
+-- module register, migration 3 (SQLite). Additive: no existing table is rebuilt and no existing row changes.
+CREATE TABLE register_planning (
+  id TEXT PRIMARY KEY,                 -- RegisterItemId
+  record_kind TEXT NOT NULL CHECK (record_kind IN ('target','target_line','pattern','pattern_role','pattern_following','pattern_exception')),
+  parent_id TEXT,                      -- target of a line; pattern of a role or following; following of an exception; else NULL
+  subject_id TEXT,                     -- item of a line; application of a following; role of an exception; else NULL
+  body TEXT NOT NULL,                  -- JSON of the PlanningRecord
+  state TEXT NOT NULL CHECK (state IN ('new','clean','edited','deleted','conflicting','removed')),
+  base_revision INTEGER CHECK (base_revision IS NULL OR base_revision >= 1),
+  version INTEGER NOT NULL CHECK (version >= 1),
+  provenance TEXT NOT NULL CHECK (provenance IN ('local','shared')),
+  updated_at TEXT NOT NULL,
+  CHECK ((record_kind IN ('target','pattern')) = (parent_id IS NULL))
+);
+CREATE INDEX register_planning_kind ON register_planning(record_kind, state);
+CREATE INDEX register_planning_parent ON register_planning(parent_id, record_kind);
+CREATE INDEX register_planning_subject ON register_planning(subject_id);
+CREATE TABLE register_planning_versions (
+  record_id TEXT NOT NULL REFERENCES register_planning(id),
+  version INTEGER NOT NULL, body TEXT NOT NULL, recorded_at TEXT NOT NULL, recorded_to TEXT,
+  PRIMARY KEY (record_id, version)
+);
+CREATE TABLE register_planning_conflicts (
+  record_id TEXT PRIMARY KEY REFERENCES register_planning(id),
+  theirs TEXT NOT NULL,                -- JSON of the pulled record, or null when it was deleted there
+  theirs_revision INTEGER
+);
+ALTER TABLE register_settings ADD COLUMN last_planning_pull_revision INTEGER NOT NULL DEFAULT 0;
+```
+
+`parent_id` and `subject_id` have no foreign key: the item they name may be gone (RGS-TP-8), and RGS-TP-3 checks them. Retention is *Internal Logic* 16's. Rollback: forward-only and additive; a release is undone by restoring the Journal's pre-migration copy, as for migrations 1 and 2.
+
+### Error table
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| A record names an item that does not exist or is of the wrong type | 400 | `RGS_PLANNING_REFERENCE` | `{"code":"RGS_PLANNING_REFERENCE","message":"…"}`, the field named |
+| A line's fields do not fit its outcome | 400 | `RGS_PLANNING_OUTCOME` | same shape, the field named |
+| Second line for an item, following for an application, or exception for a role | 409 | `RGS_PLANNING_DUPLICATE` | same shape |
+| A limit of RGS-TP-13 reached | 409 | `RGS_PLANNING_LIMIT` | same shape |
+| A stage dated on or after the target it leads to | 400 | `RGS_STAGE_DATE` | same shape |
+| Stages that lead back to themselves | 400 | `RGS_STAGE_LOOP` | same shape |
+| A fixed part of an agreed target changed | 409 | `RGS_TARGET_AGREED` | same shape |
+| An agent did what only a person does | 403 | `RGS_PERSON_ONLY` | same shape |
+| The team server is older than planning records | 409 | `RGS_SERVER_TOO_OLD` | same shape |
+
+### Acceptance criteria
+
+```gherkin
+Feature: Target architectures and reference patterns (RGS-TP-1 to RGS-TP-14)
+
+  Scenario Outline: The four new catalogue rows
+    When a relation of kind <kind> runs from a <from> to a <to>
+    Then the outcome is <outcome>
+    Examples:
+      | kind     | from                | to                  | outcome                  |
+      | improves | objective           | business_capability | accepted                 |
+      | changes  | initiative          | interface           | accepted                 |
+      | changes  | initiative          | data_object         | accepted                 |
+      | changes  | initiative          | platform            | accepted                 |
+      | improves | business_capability | objective           | RGS_RELATION_NOT_ALLOWED |
+      | changes  | platform            | initiative          | RGS_RELATION_NOT_ALLOWED |
+
+  Scenario: The roadmap shows the new changed types
+    Given a dated initiative that changes an interface, a data object and a platform
+    When the roadmap is read for its dates
+    Then all three are listed under the initiative
+
+  Scenario: Happy path — a target with a line of each outcome
+    Given a target with a keep, an introduce, a change, a replace and a retire line
+    When it is saved, one line is edited twice, and it is read back
+    Then every field is as written and that line has three versions
+
+  Scenario Outline: When a line is met
+    Given a line <outcome> on an item that <condition>
+    When target_gap is read
+    Then the line's status is <status>
+    Examples:
+      | outcome   | condition                                                          | status      |
+      | keep      | is live with active started last year                              | met         |
+      | keep      | reached end_of_life yesterday                                      | not_planned |
+      | introduce | has active starting today                                          | met         |
+      | introduce | has active starting tomorrow                                       | not_planned |
+      | introduce | has no lifecycle phase                                             | not_planned |
+      | change    | has wanted_maturity L3 and maturity_current L3                     | met         |
+      | change    | has wanted_maturity L3 and no maturity_current                     | not_planned |
+      | change    | has done set by a person                                           | met         |
+      | change    | has no done                                                        | not_planned |
+      | replace   | reached end_of_life, with a replacement that reached active        | met         |
+      | replace   | reached end_of_life, with a replacement whose active is next month | not_planned |
+      | retire    | is deleted                                                         | met         |
+      | retire    | is active                                                          | not_planned |
+
+  Scenario: The counts add up
+    Given a target of 22 lines, 14 of them met, 5 of the others with a confirmed live initiative
+    Then summary is met 14, planned 5, not_planned 3, total 22
+
+  Scenario: A suggestion counts only once confirmed
+    Given a retire line on application A and an initiative that changes A
+    When target_gap is read
+    Then the initiative is a suggestion and the line is not_planned
+    When a person confirms the initiative for the line
+    Then the line is planned and has no suggestion
+
+  Scenario Outline: Timing problems
+    Given a target dated 2028-12-31 with <line>
+    Then timing holds <problem>, and holds nothing once <corrected>
+    Examples:
+      | line                                                                                 | problem            | corrected                                   |
+      | a line whose confirmed initiative ends 2029-03-31                                    | initiative_late    | it ends 2028-11-30                          |
+      | a line whose confirmed initiative has no end                                         | initiative_undated | it has a start and an end in 2028           |
+      | a retire line on A, and B depends_on A                                               | dependent_left     | B has a replace line in the target          |
+      | a replace line, old end_of_life 2028-06-01 and replacement active 2028-09-01         | replacement_gap    | the replacement is active from 2028-05-01   |
+
+  Scenario: Initiatives that serve no agreed target
+    Given initiative I1 confirmed for a line of an agreed target, I2 for a line of a draft target, and I3 for none
+    Then unassigned lists I2 and I3 and not I1
+
+  Scenario: The roadmap of a target
+    Given a target with two stages and an initiative confirmed for a line of one stage
+    When the roadmap is read with that target
+    Then the target figure holds three dates in order and only that initiative is drawn
+
+  Scenario: Existing reads do not see planning records
+    Given the answers of search and the thirteen reports on a fixture register
+    When targets with proposed elements, patterns, followings and exceptions are added
+    Then the answers are the same, except that changes also lists the new records
+
+  Scenario: Error path — stages out of order
+    Given target T dated 2028-12-31
+    When a stage of T is dated 2028-12-31
+    Then RGS_STAGE_DATE is returned and the draft is unchanged
+    When T is made to lead to one of its own stages
+    Then RGS_STAGE_LOOP is returned and the draft is unchanged
+
+  Scenario: Edge case — an element behind a line is deleted
+    Given a keep line on an element that is then deleted
+    Then the line stays, is not met with reason "gone", and its name is still given
+
+  Scenario: Error path — an agreed target is fixed, and its progress is not
+    Given an agreed target
+    When a line is added to it
+    Then RGS_TARGET_AGREED is returned
+    When a person marks a change line done
+    Then it is saved and the target is still agreed
+
+  Scenario Outline: Error path — what an agent may not do
+    Given an agent at the top level
+    When it <action>
+    Then RGS_PERSON_ONLY is returned and nothing is written
+    Examples:
+      | action                                |
+      | sets a target's state to agreed       |
+      | confirms an initiative for a line     |
+      | marks a line done                     |
+      | records an exception                  |
+
+  Scenario: An agent's levels
+    Given an agent at the level Read
+    Then get_planning answers and upsert_planning is refused with RGS_PERMISSION
+
+  Scenario: An agent's publish card names planning changes
+    Given an agent at the top level that drafted a target with two lines
+    When it asks to publish
+    Then the card lists the target and both lines by kind and name
+
+  Scenario Outline: Pattern check
+    Given an application that follows a pattern with a <need> role expecting <expects>, one approved element and a family
+    When the application is linked to <linked>
+    Then the role's result is <result>
+    Examples:
+      | need     | expects      | linked                                      | result       |
+      | required | it_component | the approved component by uses              | met          |
+      | required | it_component | another component of the family by uses     | not_approved |
+      | required | it_component | nothing                                     | missing      |
+      | optional | it_component | nothing                                     | not_used     |
+      | required | application  | the approved application by depends_on      | met          |
+      | required | application  | another application of the platform         | not_approved |
+      | required | application  | nothing                                     | missing      |
+      | optional | application  | nothing                                     | not_used     |
+
+  Scenario: An exception ends
+    Given a missing it_component role and a missing application role, each with an exception that ends on 2027-03-31
+    Then for both roles, on 2027-03-31 the result is exception, and on 2027-04-01 it is missing
+
+  Scenario: Edge case — an application that follows no pattern
+    Then pattern_check has no row for it
+
+  Scenario: Edge case — an older team server
+    Given a team server that answers pull_planning with SVC_COMMAND_UNKNOWN
+    When the desktop pulls
+    Then elements and relations are pulled and the pull succeeds
+    When it publishes a selection that holds a target
+    Then RGS_SERVER_TOO_OLD is returned and nothing is sent
+
+  Scenario: Migration 3 keeps everything
+    Given a register at migration 2 with elements, relations, declared fields, versions, links and conflicts
+    When migration 3 runs
+    Then every row of the existing tables is unchanged, a text search gives the same elements, and the checksums of migrations 1 and 2 are unchanged
+```
+
+### Performance, security and observability
+
+- **Performance:** with 5,000 elements, 20,000 relations and a target of 500 lines, `target_gap` answers under 500 ms p95 on the local tier; `pattern_check` over 200 followings under 1 s p95.
+- **Security:** reached only through the Service API and the MCP Front; the actor is set by the caller's route, never by an argument; ids and values are bound as parameters; the text of a record is untrusted content, returned to models inside the MCP Front's data framing.
+- **Observability:** the log fields of *Performance / Security / Observability* above, with `register.record_kind`; spans `register.upsert_planning` and `register.pull_planning`. Record text is never logged.
 
 **Gaps:** None.
