@@ -191,6 +191,8 @@ pub fn register_sandbox_marks() {
 use ordin_sandbox as ordin_sandbox_marks;
 
 #[cfg(not(feature = "sandbox"))]
+// Nothing sends a mark in such a build, so nothing calls these.
+#[allow(dead_code)]
 mod ordin_sandbox_marks {
     //! Without the sandbox there are no runs to mark; the same names keep one code path.
     use std::sync::Arc;

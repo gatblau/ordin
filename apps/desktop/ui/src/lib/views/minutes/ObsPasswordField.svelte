@@ -4,6 +4,8 @@
   //
   // spec: ordin-desktop/components/ScreensModule#SM-MIN-6
   import { t } from '../../i18n/fluent';
+  // spec: ordin-desktop/components/ScreensModule#SM-IB-1
+  import SaveButtons from '../SaveButtons.svelte';
 
   interface Props {
     onsave: (password: string) => Promise<boolean>;
@@ -12,8 +14,7 @@
   let { onsave, disabled = false }: Props = $props();
   let password = $state('');
 
-  async function save(event: SubmitEvent): Promise<void> {
-    event.preventDefault();
+  async function save(): Promise<void> {
     if (password === '') return;
     const sent = password;
     password = '';
@@ -21,12 +22,12 @@
   }
 </script>
 
-<form class="obs-password" onsubmit={(e) => void save(e)}>
+<form class="obs-password">
   <label>
     {t('minutes-obs-password')}
     <input type="password" autocomplete="off" data-testid="minutes-obs-password" bind:value={password} {disabled} />
   </label>
-  <button type="submit" data-testid="minutes-obs-save" disabled={disabled || password === ''}>{t('minutes-obs-save')}</button>
+  <SaveButtons main={false} testid="minutes-obs-save" verb={t('minutes-obs-save')} blocked={disabled || password === ''} onsave={save} />
 </form>
 
 <style>

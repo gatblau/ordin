@@ -335,8 +335,30 @@ impl CommandInput for RegisterSharedPullInput {
     }
 }
 
+/// `register_shared.pull_planning`: the planning records changed after `since` and up to `until`.
+// spec: ordin-desktop/components/RegisterRuntime#RRT-TP-4
+// spec: ordin-desktop/components/ServiceApi#SVC-RG-4
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct RegisterSharedPullPlanningInput {
+    pub team_id: TeamId,
+    pub since: TeamRevision,
+    pub until: TeamRevision,
+    /// `RegisterSharedPage.next` of the page before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
+}
+
+impl CommandInput for RegisterSharedPullPlanningInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        rules::range(self.since.0, 0, i64::MAX, "/since")?;
+        rules::range(self.until.0, self.since.0, i64::MAX, "/until")?;
+        rules::cursor_text(&self.cursor, "/cursor")
+    }
+}
+
 /// `register_shared.read`: `request` is one of the register's reads, by its name (`search`, `get`,
-/// `neighbours`, `history`, `report`), and its limits are the runtime's own checks.
+/// `neighbours`, `history`, `report`, `list_planning`, `get_planning`), and its limits are the runtime's own checks.
 // spec: ordin-desktop/components/RegisterRuntime#register_shared.read
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
@@ -417,7 +439,7 @@ pub struct RegisterSharedPublished {
     pub revision: TeamRevision,
 }
 
-/// One page of `register_shared.pull`: each item is a register change with the revision that wrote it.
+/// One page of `register_shared.pull` or `register_shared.pull_planning`: each item is a register change with the revision that wrote it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub struct RegisterSharedPage {

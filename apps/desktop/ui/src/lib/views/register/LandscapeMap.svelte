@@ -11,18 +11,19 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RG-14
   import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
-  import type { Figure, ReportAnswer, SearchRequest, Tier } from '../../service-api/register.gen';
+  import type { ReportAnswer, SearchRequest, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
   import EmptyView from './EmptyView.svelte';
   import ModelSelect from './ModelSelect.svelte';
+  import { landscapeSections } from './register-document';
   import { classOf, classes, CRITICALITIES, kebab, models, outcome, wholeClasses, within } from './register-model';
+  import { boxesUnder, type CapabilityBox, CHIPS, type ColourBy, COLOURS, colourWords, landscapeBoxes, landscapeWords } from './view-layouts';
   import WidgetHeader from './WidgetHeader.svelte';
 
   interface Props { handle: BackendHandle; tier: Tier; ondrill?: (request: SearchRequest) => void; onopen?: (id: string) => void }
   let { handle, tier, ondrill, onopen }: Props = $props();
-  const CHOICES = ['application_count', 'it_component_count', 'maturity_gap', 'field:criticality'] as const;
-  let colourBy = $state<(typeof CHOICES)[number]>('application_count');
+  let colourBy = $state<ColourBy>('application_count');
   let model = $state('');
   let answer = $state<ReportAnswer | null>(null);
   let error = $state<ServiceError | null>(null);
@@ -40,32 +41,25 @@
     };
   });
 
-  interface Named { id: string; name: string }
-  interface Box { id: string; name: string; figure: Figure; parent: string | null; value: unknown; applications: Named[] }
-  const every = $derived<Box[]>((answer?.figures ?? []).map((f) => {
-    const v = f.value as { parent: string | null; value: unknown; applications?: Named[] };
-    return { id: f.key, name: f.label, figure: f, parent: v.parent ?? null, value: v.value, applications: v.applications ?? [] };
-  }));
+  type Box = CapabilityBox;
+  const every = $derived(landscapeBoxes(answer));
   const boxes = $derived(within(every, model));
   const measure = $derived(colourBy !== 'field:criticality');
   const highest = $derived(Math.max(0, ...boxes.map((b) => (typeof b.value === 'number' ? b.value : 0))));
   const ranges = $derived(classes(highest));
   const legend = $derived(wholeClasses(highest));
-  const WORDS = { application_count: 'register-count-applications', it_component_count: 'register-count-components', maturity_gap: 'register-gap' } as const;
-  const children = (parent: string | null): Box[] => boxes.filter((b) => (parent === null ? b.parent === null || !boxes.some((o) => o.id === b.parent) : b.parent === parent));
-  const label = (choice: string): string => t(`register-colour-${kebab(choice.replace('field:', ''))}`);
-  const words = (b: Box): string => {
-    if (!measure) return typeof b.value === 'string' ? t(`register-criticality-${kebab(b.value)}`) : '';
-    if (typeof b.value !== 'number') return t('register-not-assessed');
-    return t(WORDS[colourBy as keyof typeof WORDS], { count: b.value, gap: b.value });
-  };
+  const children = (parent: string | null): Box[] => boxesUnder(boxes, parent);
+  const label = colourWords;
+  const words = (b: Box): string => landscapeWords(colourBy, b.value);
   const classAttr = (b: Box): string => {
     if (!measure) return typeof b.value === 'string' ? `crit-${b.value}` : 'unassessed';
     const c = classOf(typeof b.value === 'number' ? b.value : null, ranges);
     return c === null ? 'unassessed' : `class-${c.index}`;
   };
-  /** The applications a box names; the rest are behind its number. */
-  const CHIPS = 8;
+
+  /** What **Save as PDF…** writes of this view. */
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-29
+  export const sections = () => landscapeSections(boxes, colourBy);
 </script>
 
 {#snippet level(parent: string | null, depth: number)}
@@ -92,7 +86,7 @@
   <WidgetHeader id="register-landscape-heading" title={t('register-landscape')} {tier} revision={answer?.revision ?? null}>
     {#snippet controls()}
       <ModelSelect options={models(every)} bind:value={model} />
-      <label class="field">{t('register-colour-by')} <select name="colour" value={colourBy} onchange={(e) => (colourBy = e.currentTarget.value as (typeof CHOICES)[number])}>{#each CHOICES as c (c)}<option value={c}>{label(c)}</option>{/each}</select></label>
+      <label class="field">{t('register-colour-by')} <select name="colour" value={colourBy} onchange={(e) => (colourBy = e.currentTarget.value as ColourBy)}>{#each COLOURS as c (c)}<option value={c}>{label(c)}</option>{/each}</select></label>
     {/snippet}
   </WidgetHeader>
   <ErrorLine {error} />

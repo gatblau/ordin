@@ -191,3 +191,123 @@ impl RegisterAccess {
         }
     }
 }
+
+// ---- planning records (RGS-TP-1 to RGS-TP-14) ----
+
+/// A planning record as it is sent: the fields of a `PlanningRecord` with the id optional (absent =
+/// create), and without the provenance and the item's name, which the service writes.
+// spec: ordin-desktop/components/RegisterService#RGS-TP-3
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct PlanningInput {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<RegisterItemId>,
+    #[serde(flatten)]
+    pub fields: serde_json::Map<String, serde_json::Value>,
+}
+
+/// Who writes a planning record. The caller's route sets it, never an argument: the Service API is the
+/// person, the register tool is an agent, Ordin included.
+// spec: ordin-desktop/components/RegisterService#RGS-TP-6
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlanningActor {
+    Person,
+    Agent,
+}
+
+// ---- the register file, deleting many and extra fields ----
+
+/// The register as one file.
+// spec: ordin-desktop/components/RegisterService#RGS-IO-1
+#[derive(Debug, Clone, PartialEq)]
+pub struct RegisterFile {
+    pub bytes: Vec<u8>,
+    pub items: u32,
+}
+
+/// Names one preview of a register file.
+// spec: ordin-desktop/components/RegisterService#RGS-IO-2
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct ImportId(pub uuid::Uuid);
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct ImportPreview {
+    pub import_id: ImportId,
+    pub made_at: Timestamp,
+    pub added: u32,
+    pub changed: u32,
+    pub same: u32,
+    /// The first 500 added or changed, by kind then name.
+    pub rows: Vec<ImportRowOut>,
+    /// The first 500.
+    pub refused: Vec<ImportRefusal>,
+    pub refused_total: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct ImportRowOut {
+    pub id: RegisterItemId,
+    pub item_kind: String,
+    pub name: String,
+    pub change: ImportChange,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ImportChange {
+    Added,
+    Changed,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct ImportRefusal {
+    pub id: RegisterItemId,
+    pub name: String,
+    /// An `RGS_` code.
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct ImportDone {
+    pub added: u32,
+    pub changed: u32,
+}
+
+// spec: ordin-desktop/components/RegisterService#RGS-IO-4
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "scope", rename_all = "snake_case")]
+pub enum DeleteWhat {
+    /// 1–2,000 ids.
+    Items {
+        ids: Vec<RegisterItemId>,
+    },
+    Kinds {
+        types: Vec<ordin_types::domain::register::CoreType>,
+        targets: bool,
+        patterns: bool,
+    },
+    Everything,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct DeleteCount {
+    pub elements: u32,
+    pub relations: u32,
+    pub planning: u32,
+    pub fields: u32,
+}
+
+/// A declared extra field with the number of live elements that hold a value for it.
+// spec: ordin-desktop/components/RegisterService#RGS-IO-6
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct FieldUse {
+    pub decl: ordin_types::domain::register::ExtraFieldDecl,
+    pub elements: u32,
+}

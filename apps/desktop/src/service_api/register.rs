@@ -3,12 +3,21 @@
 //! of these methods is reached. The Service API's restated types and the service's own have one serde
 //! form, so each crosses with `restate`.
 
-use ordin_register::{ElementInput, RegisterAccess, RegisterError, RelationInput};
+use ordin_register::{
+    ElementInput, ImportId, PlanningActor, PlanningInput, RegisterAccess, RegisterError,
+    RelationInput,
+};
 use ordin_service_api::commands::register as api;
+use ordin_service_api::commands::SavedCopy;
 use ordin_service_api::{Done, RefusedItem, ServiceError};
 use ordin_types::domain::register::Provenance;
 
-use crate::service_api::DesktopServiceApi;
+use crate::service_api::{
+    DesktopServiceApi, DIALOG_CANCELLED, INPUT_INVALID, INTERNAL, PICKER_UNAVAILABLE,
+};
+
+/// The largest register file that is read (DSK-RG-4).
+const IMPORT_MAX_BYTES: u64 = 64 * 1024 * 1024;
 
 impl DesktopServiceApi {
     /// A refusal with the items it names: those in conflict, or those that break a rule.
@@ -159,6 +168,58 @@ impl DesktopServiceApi {
         Ok(Done {})
     }
 
+    pub(in crate::service_api) async fn rg_list_planning(
+        &self,
+        input: api::ListPlanningInput,
+    ) -> Result<api::PlanningPage, ServiceError> {
+        let page = self
+            .register()?
+            .list_planning(self.restate(input)?)
+            .await
+            .map_err(|e| self.module_error(e))?;
+        self.restate(page)
+    }
+
+    pub(in crate::service_api) async fn rg_get_planning(
+        &self,
+        input: api::RegisterItemInput,
+    ) -> Result<api::PlanningDetail, ServiceError> {
+        let detail = self
+            .register()?
+            .get_planning(input.tier, input.id)
+            .await
+            .map_err(|e| self.module_error(e))?;
+        self.restate(detail)
+    }
+
+    /// The person writes here, never an agent.
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-3
+    pub(in crate::service_api) async fn rg_upsert_planning(
+        &self,
+        input: api::UpsertPlanningInput,
+    ) -> Result<api::PlanningOut, ServiceError> {
+        let record: PlanningInput = self.restate(input.record)?;
+        let out = self
+            .register()?
+            .upsert_planning(record, input.base, PlanningActor::Person)
+            .await
+            .map_err(|e| self.module_error(e))?;
+        self.restate(out)
+    }
+
+    pub(in crate::service_api) async fn rg_resolve_planning(
+        &self,
+        input: api::ResolveInput,
+    ) -> Result<api::PlanningOut, ServiceError> {
+        let choices = self.restate(input.choices)?;
+        let out = self
+            .register()?
+            .resolve_planning(input.id, choices)
+            .await
+            .map_err(|e| self.module_error(e))?;
+        self.restate(out)
+    }
+
     pub(in crate::service_api) async fn rg_declare_field(
         &self,
         input: api::ExtraFieldDecl,
@@ -266,5 +327,160 @@ impl DesktopServiceApi {
             .await
             .map_err(|e| self.module_error(e))?;
         Ok(Done {})
+    }
+
+    // ---- the register file, deleting many, extra fields and the PDF ----
+
+    /// The register is read before the dialog opens, so the file holds it as it was when the person
+    /// asked.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-3
+    pub(in crate::service_api) async fn rg_export(
+        &self,
+        input: api::RegisterExportInput,
+    ) -> Result<api::RegisterExported, ServiceError> {
+        self.checked_name(&input.file_name)?;
+        let file = self
+            .register()?
+            .export_file()
+            .await
+            .map_err(|e| self.module_error(e))?;
+        let name = format!("{}.ordin-register.json", input.file_name);
+        let saved = self.save_bytes(&name, &file.bytes).await?;
+        Ok(api::RegisterExported {
+            saved_path: saved.saved_path,
+            items: file.items,
+        })
+    }
+
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-4
+    pub(in crate::service_api) async fn rg_read_import(
+        &self,
+        _input: Done,
+    ) -> Result<api::ImportPreview, ServiceError> {
+        let register = self.register()?;
+        let shell = self.handle(&self.modules.shell)?;
+        let title = self.words(ordin_localisation::id::REGISTER_IMPORT_PICK);
+        let filter = self.words(ordin_localisation::id::REGISTER_IMPORT_FILTER);
+        let path = shell
+            .pick_file_of(&title, &filter, &["json"])
+            .await
+            .map_err(|_| self.own_refusal(PICKER_UNAVAILABLE, true))?
+            .ok_or_else(|| self.own_refusal(DIALOG_CANCELLED, false))?;
+        let bytes = tokio::task::spawn_blocking(move || {
+            let size = std::fs::metadata(&path).ok()?.len();
+            (size <= IMPORT_MAX_BYTES).then(|| std::fs::read(&path).ok())?
+        })
+        .await
+        .ok()
+        .flatten()
+        .ok_or_else(|| self.module_error(RegisterError::ImportUnreadable))?;
+        let preview = register
+            .read_import(bytes)
+            .await
+            .map_err(|e| self.module_error(e))?;
+        self.restate(preview)
+    }
+
+    pub(in crate::service_api) async fn rg_apply_import(
+        &self,
+        input: api::ApplyImportInput,
+    ) -> Result<api::ImportDone, ServiceError> {
+        let done = self
+            .register()?
+            .apply_import(ImportId(input.import_id), input.update)
+            .await
+            .map_err(|e| self.module_error(e))?;
+        self.restate(done)
+    }
+
+    pub(in crate::service_api) async fn rg_count_deletion(
+        &self,
+        input: api::CountDeletionInput,
+    ) -> Result<api::DeleteCount, ServiceError> {
+        let count = self
+            .register()?
+            .count_deletion(self.restate(input.what)?)
+            .await
+            .map_err(|e| self.module_error(e))?;
+        self.restate(count)
+    }
+
+    pub(in crate::service_api) async fn rg_delete_many(
+        &self,
+        input: api::DeleteManyInput,
+    ) -> Result<api::DeleteCount, ServiceError> {
+        let deleted = self
+            .register()?
+            .delete_many(self.restate(input.what)?, self.restate(input.expect)?)
+            .await
+            .map_err(|e| self.module_error(e))?;
+        self.restate(deleted)
+    }
+
+    pub(in crate::service_api) async fn rg_field_use(
+        &self,
+        _input: Done,
+    ) -> Result<Vec<api::FieldUse>, ServiceError> {
+        let fields = self
+            .register()?
+            .field_use()
+            .await
+            .map_err(|e| self.module_error(e))?;
+        self.restate(fields)
+    }
+
+    pub(in crate::service_api) async fn rg_remove_field(
+        &self,
+        input: api::RemoveFieldInput,
+    ) -> Result<Done, ServiceError> {
+        self.register()?
+            .remove_field(input.core_type, input.key)
+            .await
+            .map_err(|e| self.module_error(e))?;
+        Ok(Done {})
+    }
+
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-5
+    pub(in crate::service_api) async fn rg_save_pdf(
+        &self,
+        input: api::SavePdfInput,
+    ) -> Result<SavedCopy, ServiceError> {
+        self.checked_name(&input.file_name)?;
+        let localisation = self.modules.localisation.clone();
+        let part_of = move |part: usize, parts: usize| match &localisation {
+            Some(words) => {
+                let args = [("part", part.to_string()), ("parts", parts.to_string())];
+                let args = args.map(|(name, n)| (name, ordin_localisation::ArgValue::Text(n)));
+                words.message(
+                    ordin_localisation::id::REGISTER_PDF_PART,
+                    &ordin_localisation::MessageArgs(args.to_vec()),
+                )
+            }
+            None => format!("{part} of {parts}"),
+        };
+        let document = input.document;
+        let bytes = tokio::task::spawn_blocking(move || {
+            crate::dashboard_export::render_register(&document, &part_of)
+        })
+        .await
+        .map_err(|_| self.refuse(INTERNAL, None))?;
+        self.save_bytes(&format!("{}.pdf", input.file_name), &bytes)
+            .await
+    }
+
+    fn checked_name(&self, file_name: &str) -> Result<(), ServiceError> {
+        if crate::shell::export_name_valid(file_name) {
+            Ok(())
+        } else {
+            Err(self.refuse(INPUT_INVALID, None))
+        }
+    }
+
+    /// A title of the file chooser, in the person's language.
+    fn words(&self, id: ordin_localisation::MessageId) -> String {
+        match &self.modules.localisation {
+            Some(words) => words.message(id, &ordin_localisation::MessageArgs::new()),
+            None => String::new(),
+        }
     }
 }

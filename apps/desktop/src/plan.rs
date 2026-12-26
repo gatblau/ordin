@@ -513,6 +513,8 @@ pub fn features() -> Vec<&'static str> {
         ("sandbox", cfg!(feature = "sandbox")),
         ("slack", cfg!(feature = "slack")),
         ("team-knowledge", cfg!(feature = "team-knowledge")),
+        ("team-memory", cfg!(feature = "team-memory")),
+        ("team-workspace", cfg!(feature = "team-workspace")),
         ("telegram", cfg!(feature = "telegram")),
     ] {
         if enabled {

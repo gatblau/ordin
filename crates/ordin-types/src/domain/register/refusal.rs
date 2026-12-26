@@ -22,6 +22,14 @@ pub enum RegisterRefusal {
     ParentNotAllowed,
     ParentLoop,
     NotFound,
+    PlanningReference { at: String },
+    PlanningOutcome { at: String },
+    PlanningDuplicate,
+    PlanningLimit,
+    StageDate,
+    StageLoop,
+    TargetAgreed,
+    WaitsLoop,
 }
 
 impl RegisterRefusal {
@@ -42,6 +50,14 @@ impl RegisterRefusal {
             RegisterRefusal::ParentNotAllowed => "RGS_PARENT_NOT_ALLOWED",
             RegisterRefusal::ParentLoop => "RGS_PARENT_LOOP",
             RegisterRefusal::NotFound => "RGS_NOT_FOUND",
+            RegisterRefusal::PlanningReference { .. } => "RGS_PLANNING_REFERENCE",
+            RegisterRefusal::PlanningOutcome { .. } => "RGS_PLANNING_OUTCOME",
+            RegisterRefusal::PlanningDuplicate => "RGS_PLANNING_DUPLICATE",
+            RegisterRefusal::PlanningLimit => "RGS_PLANNING_LIMIT",
+            RegisterRefusal::StageDate => "RGS_STAGE_DATE",
+            RegisterRefusal::StageLoop => "RGS_STAGE_LOOP",
+            RegisterRefusal::TargetAgreed => "RGS_TARGET_AGREED",
+            RegisterRefusal::WaitsLoop => "RGS_WAITS_LOOP",
         }
     }
 

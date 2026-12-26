@@ -30,7 +30,7 @@ fn check(
 }
 
 /// The Gherkin table "Every row of the relation catalogue is accepted", in its order.
-const ROWS: [(&str, CoreType, CoreType); 26] = [
+const ROWS: [(&str, CoreType, CoreType); 31] = [
     ("supports", Application, BusinessCapability),
     ("uses", Application, ItComponent),
     ("provided_by", Interface, Application),
@@ -57,12 +57,46 @@ const ROWS: [(&str, CoreType, CoreType); 26] = [
     ("carries", Interface, DataObject),
     ("changes", Initiative, BusinessCapability),
     ("changes", Initiative, Process),
+    ("improves", Objective, BusinessCapability),
+    ("changes", Initiative, Interface),
+    ("changes", Initiative, DataObject),
+    ("changes", Initiative, Platform),
+    ("waits_for", Initiative, Initiative),
 ];
 
 // spec: ordin-desktop/components/SharedTypes#ST-TS-1
+// spec: ordin-desktop/components/SharedTypes#ST-TP-2
+// spec: ordin-desktop/components/SharedTypes#ST-TP-4
 #[test]
-fn the_catalogue_is_the_26_rows_in_order() {
+fn the_catalogue_is_the_31_rows_in_order() {
     assert_eq!(RELATION_CATALOGUE, &ROWS[..]);
+}
+
+/// The desktop's screens keep a copy of the catalogue, for what the relation form offers.
+// spec: ordin-desktop/components/ScreensModule#SM-RG-19
+#[test]
+fn the_screens_list_the_same_rows_in_the_same_order() {
+    let model = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../apps/desktop/ui/src/lib/views/register/register-model.ts"
+    ))
+    .expect("the screens' relation list");
+    let (_, list) = model
+        .split_once("export const RELATIONS")
+        .expect("RELATIONS is in the file");
+    let (list, _) = list.split_once("];").expect("the list ends");
+    let shown: Vec<String> = list
+        .lines()
+        .skip(1)
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(str::to_owned)
+        .collect();
+    let expected: Vec<String> = RELATION_CATALOGUE
+        .iter()
+        .map(|(kind, from, to)| format!("['{kind}', '{}', '{}'],", from.as_str(), to.as_str()))
+        .collect();
+    assert_eq!(shown, expected);
 }
 
 // spec: ordin-desktop/components/SharedTypes#ST-TS-1
@@ -125,6 +159,10 @@ fn one_refused_pair_per_core_type() {
         ("provides", Application, Provider),
         ("groups", Application, Platform),
         ("made_up", Application, Application),
+        ("improves", BusinessCapability, Objective),
+        ("changes", Interface, Initiative),
+        ("changes", DataObject, Initiative),
+        ("changes", Platform, Initiative),
     ] {
         assert_eq!(
             check(kind, end(1, from), end(2, to), &[]),

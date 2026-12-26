@@ -6,27 +6,30 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { flushSync, mount, unmount, type Component } from 'svelte';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi, onTestFinished } from 'vitest';
 
 import { startApp } from '../src/lib/app/bootstrap';
 import { i18n } from '../src/lib/i18n/fluent';
 import { APP_KEY, type AppContext } from '../src/lib/shell/context';
 import ApplicationPortfolio from '../src/lib/views/register/ApplicationPortfolio.svelte';
 import ChangeSetReview from '../src/lib/views/register/ChangeSetReview.svelte';
-import ConnectTeamDialog from '../src/lib/views/register/ConnectTeamDialog.svelte';
+import ArchitectureRegister from '../src/lib/views/Settings/ArchitectureRegister.svelte';
 import DependencyMap from '../src/lib/views/register/DependencyMap.svelte';
 import OverlapMap from '../src/lib/views/register/OverlapMap.svelte';
 import ElementCard from '../src/lib/views/register/ElementCard.svelte';
+import ElementForm from '../src/lib/views/register/ElementForm.svelte';
 import ElementList from '../src/lib/views/register/ElementList.svelte';
 import LandscapeMap from '../src/lib/views/register/LandscapeMap.svelte';
 import LifecycleTimeline from '../src/lib/views/register/LifecycleTimeline.svelte';
 import MaturityAssessment from '../src/lib/views/register/MaturityAssessment.svelte';
 import RegisterAccess from '../src/lib/views/register/RegisterAccess.svelte';
 import RegisterMatrix from '../src/lib/views/register/RegisterMatrix.svelte';
+import ReferencePatterns from '../src/lib/views/register/ReferencePatterns.svelte';
 import RegisterScreen from '../src/lib/views/register/RegisterScreen.svelte';
 import RelationGraph from '../src/lib/views/register/RelationGraph.svelte';
 import ReportFigure from '../src/lib/views/register/ReportFigure.svelte';
 import RoadmapWidget from '../src/lib/views/register/RoadmapWidget.svelte';
+import TargetArchitectures from '../src/lib/views/register/TargetArchitectures.svelte';
 import TechnologyRadar from '../src/lib/views/register/TechnologyRadar.svelte';
 import { cellPoint, classes, classOf, models, months, radarPoint, REGISTER_VIEWS, RELATIONS, treeOrder, wholeClasses, within, yearsFrom } from '../src/lib/views/register/register-model';
 import { err, FakeTransport, hello, ok, R1_GROUPS, settle } from './support/fake-backend';
@@ -136,6 +139,7 @@ function transport(extra: (tr: FakeTransport) => void = () => undefined): FakeTr
     if (key === 'landscape') return params.colour_by === 'it_component_count' ? LANDSCAPE(3) : LANDSCAPE(2);
     return report([figureFor('application.active', 4, 'Applications')]);
   });
+  tr.on('register.list_planning', page([]));
   extra(tr);
   return tr;
 }
@@ -276,14 +280,19 @@ describe('the planning widgets', () => {
     expect(words(target.querySelector('.undated')?.textContent)).toBe('Someday');
   });
 
-  it('the maturity assessment shows score, target, gap, date and trend', async () => {
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-26
+  it('the maturity assessment shows score, target, gap, date and where the score stood before', async () => {
     const { target } = await draw(MaturityAssessment as Component<never>, {});
     const row = target.querySelector(`li[data-id="${id(3)}"]`);
     expect(words(row?.querySelector('.score')?.textContent)).toBe('L2 Repeatable');
     expect(words(row?.querySelector('.target-words')?.textContent)).toBe('Target L4 Managed');
     expect(words(row?.querySelector('.gap')?.textContent)).toBe('Gap 2');
     expect(words(row?.querySelector('.assessed')?.textContent)).toBe('Assessed 2027-03-10');
-    expect(row?.querySelector('.trend')?.getAttribute('data-points')).toBe('2');
+    expect(row?.querySelector('.earlier')?.getAttribute('data-level')).toBe('L1');
+    expect(words(row?.querySelector('.history')?.textContent)).toBe('Up from L1 Initial since 10 March 2027');
+    expect(words(row?.querySelector('.track')?.getAttribute('aria-label'))).toBe('Payments: L2 Repeatable. Earlier: L1 Initial (10 January 2027)');
+    expect(words(target.querySelector('.keys')?.textContent)).toBe('Target Earlier score');
+    expect(row?.querySelector('polyline')).toBeNull();
     expect(words(target.querySelector(`.unassessed li[data-id="${id(15)}"]`)?.textContent)).toBe('Never scored');
   });
 
@@ -480,7 +489,7 @@ describe('the Register screen', () => {
 
   // spec: ordin-desktop/components/ScreensModule#SM-RG-11
   it('draws one planning view per screen, and the element list without one', async () => {
-    const widgets: Record<string, string> = { inventory: 'report-figure', landscape: 'landscape-map', dependencies: 'dependency-map', overlap: 'overlap-map', portfolio: 'application-portfolio', matrix: 'matrix', radar: 'technology-radar', roadmap: 'roadmap', maturity: 'maturity-assessment' };
+    const widgets: Record<string, string> = { inventory: 'report-figure', landscape: 'landscape-map', dependencies: 'dependency-map', overlap: 'overlap-map', portfolio: 'application-portfolio', matrix: 'matrix', radar: 'technology-radar', roadmap: 'roadmap', maturity: 'maturity-assessment', targets: 'target-architectures', patterns: 'reference-patterns' };
     expect(REGISTER_VIEWS.map((v) => v.view).sort()).toEqual(Object.keys(widgets).sort());
     const drawn = (target: HTMLElement): (string | null)[] => Array.from(target.querySelectorAll('[data-widget]')).map((w) => w.getAttribute('data-widget'));
     for (const { view } of REGISTER_VIEWS) {
@@ -623,40 +632,18 @@ describe('the Register screen', () => {
     }
   });
 
-  // spec: ordin-desktop/components/ScreensModule#SM-RG-1
-  it('Connect to a team… lists the teams of the connected team servers that share a register', async () => {
-    const tr = transport((t) => {
-      t.on('servers.list', ok([{ server_connection_id: id(200), display_name: 'Studio server', address: 'https://studio', state: 'connected', backend: SERVER, as_of: null }]));
-      const local = t.replies.get('service.hello');
-      t.on('service.hello', (input, envelope) =>
-        envelope.backend === SERVER ? ok(hello(SERVER, ['service', 'team'])) : typeof local === 'function' ? local(input, envelope) : (local as never));
-      const team = (n: number, name: string, functions: string[]) => ({ team_id: id(n), name, role: 'member', functions, revision: 4 });
-      t.on('team.mine', ok([team(77, 'Platform', ['workspace', 'register']), team(78, 'Notes only', ['workspace'])]));
-      t.on('register.connect_team', statusWith({}));
-    });
-    let connected = 0;
-    const { target } = await draw(ConnectTeamDialog as Component<never>, { onclose: () => undefined, onconnected: () => (connected += 1) }, tr);
-    const labels = Array.from(target.querySelectorAll('fieldset label')).map((l) => words(l.textContent));
-    expect(labels).toHaveLength(1);
-    expect(labels[0]).toContain('Platform on');
-    expect(tr.sentOf('team.mine')[0]?.backend).toBe(SERVER);
-    expect(buttonNamed('Connect', target)?.disabled).toBe(true);
-    (target.querySelector('input[type="radio"]') as HTMLInputElement).click();
-    await flush();
-    buttonNamed('Connect', target)?.click();
-    await flush();
-    expect(tr.sentOf('register.connect_team')[0]?.input).toEqual({ backend: SERVER, team_id: id(77) });
-    expect(connected).toBe(1);
-  });
-
-  it('Connect to a team… is in the menu, and says what to do when no server shares a register', async () => {
-    const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: null });
-    (target.querySelector('.menu-host > button') as HTMLButtonElement).click();
-    await flush();
-    expect(buttonNamed('Pull from the team server', target)?.disabled).toBe(true);
-    buttonNamed('Connect to a team…', target)?.click();
-    await flush();
-    expect(words(target.querySelector('[role="dialog"]')?.textContent)).toContain('None of your team servers offers a shared register yet.');
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-27
+  it('the ⋯ menu offers no set-up, and Pull only with a team', async () => {
+    const menu = async (tr: FakeTransport): Promise<string[]> => {
+      const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: null }, tr);
+      (target.querySelector('.menu-host > button') as HTMLButtonElement).click();
+      await flush();
+      return Array.from(target.querySelectorAll('.menu-host [role="menuitem"]')).map((b) => words(b.textContent));
+    };
+    const alone = await menu(transport());
+    expect(alone.join()).not.toMatch(/team|field/i);
+    const shared = await menu(transport((t) => t.on('register.status', ok({ changes: 0, conflicts: 0, team: [SERVER, id(77)], shared_revision: 4, last_pull: null }))));
+    expect(shared).toContain('Pull from the team server');
   });
 
   it('an error from the register is drawn in its own words', async () => {
@@ -802,7 +789,7 @@ describe('adding, changing and deleting by hand', () => {
     (target.querySelector('button[aria-label="Add an element…"]') as HTMLButtonElement).click();
     await flush();
     expect((target.querySelector('[data-field="core_type"]') as HTMLSelectElement).value).toBe('initiative');
-    expect(Array.from(target.querySelectorAll('[data-default="true"]')).map((b) => words(b.textContent))).toEqual(['Save']);
+    expect(Array.from(target.querySelectorAll('[data-default="true"]')).map((b) => b.getAttribute('aria-label'))).toEqual(['Save']);
     type(target, 'name', 'Move to cloud');
     type(target, 'start', '2027-02-01');
     await submit(target, 'element-form');
@@ -843,7 +830,7 @@ describe('adding, changing and deleting by hand', () => {
     buttonNamed('Add a relation…', target)?.click();
     await flush();
     const kinds = target.querySelector('[data-field="kind"]') as HTMLSelectElement;
-    expect(Array.from(kinds.options).map((o) => words(o.textContent))).toEqual(['Choose…', 'Application – Supports – Invoicing', 'Initiative – Changes – Invoicing']);
+    expect(Array.from(kinds.options).map((o) => words(o.textContent))).toEqual(['Choose…', 'Application – Supports – Invoicing', 'Initiative – Changes – Invoicing', 'Objective – Improves – Invoicing']);
     await pick(kinds, 'in.supports.application');
     await pick(target.querySelector('[data-field="other"]') as HTMLSelectElement, id(1));
     await submit(target, 'relation-form');
@@ -873,5 +860,1106 @@ describe('adding, changing and deleting by hand', () => {
     const short: Record<string, string> = { App: 'application', Comp: 'it_component', Cap: 'business_capability', Proc: 'process', Org: 'organisation', Data: 'data_object', Intf: 'interface', Prov: 'provider', Stack: 'technical_stack', Init: 'initiative', Obj: 'objective', Plat: 'platform' };
     const catalogue = [...rust.matchAll(/^    \("([a-z_]+)", (\w+), (\w+)\),/gm)].map((m) => [m[1], short[m[2] ?? ''], short[m[3] ?? '']]);
     expect(RELATIONS.map((r) => [...r])).toEqual(catalogue);
+  });
+});
+
+// ---- the roadmap's order, and Settings › Architecture register (SM-RG-25, SM-RG-27) ----
+
+describe('the roadmap in order', () => {
+  const wait = (n: number, name: string, more: Record<string, unknown> = {}) => ({ relation: id(900 + n), id: id(n), name, start: '2027-01-01', end: '2027-06-30', drawn: true, clash: null, ...more });
+  const initiative = (n: number, name: string, start: string, end: string, more: Record<string, unknown> = {}) => ({ id: id(n), name, start, end, elements: [], replaces: [], waits_for: [], ...more });
+  const bill = { id: id(13), name: 'Billing', core_type: 'application', lifecycle: [] };
+  const first = initiative(60, 'Clean the data', '2027-01-01', '2027-06-30', { elements: [bill] });
+  const second = initiative(61, 'Move the data', '2027-04-01', '2027-09-30', {
+    elements: [bill, { ...bill, id: id(1), name: 'CRM' }],
+    waits_for: [wait(60, 'Clean the data', { clash: 'starts_early' }), wait(62, 'Hire', { start: null, end: null, drawn: false, clash: 'undated' }), wait(63, 'Tender', { drawn: false })],
+  });
+  const ORDER = report([
+    figureFor(id(11), { objective: id(11), initiatives: [first, second] }, 'Grow'),
+    figureFor(id(12), { objective: id(12), initiatives: [second] }, 'Save'),
+    figureFor('undated', []),
+  ]);
+  const ordered = (more: (t: FakeTransport) => void = () => undefined) => transport((t) => {
+    t.on('register.report', ORDER);
+    more(t);
+  });
+  const frame = (root: ParentNode, lane: number, n: number) => root.querySelector(`[data-lane="${id(lane)}"] .initiative[data-id="${id(n)}"]`) as HTMLElement;
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-25
+  it('says in words what each initiative waits for, in every lane, and draws one arrow', async () => {
+    const { target } = await draw(RoadmapWidget as Component<never>, { today: new Date('2027-05-01T00:00:00Z') }, ordered());
+    for (const lane of [11, 12]) {
+      expect(Array.from(frame(target, lane, 61).querySelectorAll('.order')).map((p) => words(p.textContent))).toEqual(['Starts before Clean the data ends', 'Waits for Hire, which has no end date', 'Waits for Tender, outside these dates']);
+    }
+    const arrows = Array.from(target.querySelectorAll('.waits g'));
+    expect(arrows.map((g) => [g.getAttribute('data-from'), g.getAttribute('data-to'), g.classList.contains('clash')])).toEqual([[id(60), id(61), true]]);
+    expect(words(arrows[0]?.getAttribute('aria-label'))).toBe('Move the data: Starts before Clean the data ends');
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-25
+  it('holds the items in the frame of what changes them, and folds them one by one or all at once', async () => {
+    const { target } = await draw(RoadmapWidget as Component<never>, { today: new Date('2027-05-01T00:00:00Z') }, ordered());
+    const f = frame(target, 11, 61);
+    const fold = f.querySelector('.fold') as HTMLButtonElement;
+    expect(words(fold.textContent)).toBe('Changes 2 items');
+    expect(f.querySelectorAll('.element')).toHaveLength(2);
+    expect(words(f.querySelector('.also')?.textContent)).toBe('Also changed by Clean the data');
+    fold.click();
+    await flush();
+    expect(fold.getAttribute('aria-expanded')).toBe('false');
+    expect(frame(target, 11, 61).querySelectorAll('.element')).toHaveLength(0);
+    expect(frame(target, 11, 60).querySelectorAll('.element')).toHaveLength(1);
+    const all = target.querySelector('[name="unfolded"]') as HTMLInputElement;
+    expect(all.checked).toBe(true);
+    all.click();
+    await flush();
+    expect(target.querySelectorAll('.element')).toHaveLength(0);
+    all.click();
+    await flush();
+    expect(target.querySelectorAll('.element').length).toBeGreaterThan(3);
+  });
+
+  // The Mac's web view gives a pressed button no focus: it goes to the nearest part around it that can take it,
+  // here the pane of the view. A menu that closed on that would be gone before the click.
+  it('a menu entry chosen with the mouse runs, as the Mac presses it', async () => {
+    const press = async (el: HTMLElement): Promise<void> => {
+      const kept = !el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+      if (!kept) el.parentElement?.closest<HTMLElement>('[tabindex]')?.focus();
+      await flush();
+      if (el.isConnected) el.click();
+      await flush();
+    };
+    const edited: string[] = [];
+    const { target } = await draw(RoadmapWidget as Component<never>, { today: new Date('2027-05-01T00:00:00Z'), onedit: (i: string) => edited.push(i) }, ordered());
+    target.tabIndex = -1;
+    const more = frame(target, 11, 61).querySelector('button[aria-haspopup="menu"]') as HTMLButtonElement;
+    await press(more);
+    await press(buttonNamed('Edit…', target) as HTMLButtonElement);
+    expect(edited).toEqual([id(61)]);
+    await press(more);
+    await press(more);
+    expect(target.querySelector('[role="menuitem"]')).toBeNull();
+    await press(more);
+    await press(buttonNamed('Add what it changes…', target) as HTMLButtonElement);
+    expect((target.querySelector('[data-testid="relation-form"] [data-field="kind"]') as HTMLSelectElement).value).toMatch(/^out\.changes\./);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-25
+  it('Waits for… opens the relation form with its kind filled; the team\'s register offers none', async () => {
+    const shownForms: (string | undefined)[] = [];
+    const before = Element.prototype.scrollIntoView;
+    onTestFinished(() => { Element.prototype.scrollIntoView = before; });
+    Element.prototype.scrollIntoView = function (this: Element): void { shownForms.push((this as HTMLElement).dataset.testid); };
+    const tr = ordered((t) => t.on('register.upsert_relation', ok({ relation: {}, meta: null, tier: 'local', revision: null })));
+    const { target } = await draw(RoadmapWidget as Component<never>, { today: new Date('2027-05-01T00:00:00Z'), onedit: () => undefined }, tr);
+    (frame(target, 11, 61).querySelector('button[aria-haspopup="menu"]') as HTMLButtonElement).click();
+    await flush();
+    expect(Array.from(target.querySelectorAll('[role="menuitem"]')).map((b) => words(b.textContent))).toEqual(['Edit…', 'Waits for…', 'Add what it changes…']);
+    buttonNamed('Waits for…', target)?.click();
+    await flush();
+    const kinds = target.querySelector('[data-testid="relation-form"] [data-field="kind"]') as HTMLSelectElement;
+    expect(kinds.value).toBe('out.waits_for.initiative');
+    // It is drawn above the chart, so it has to come into view by itself, and closing it goes back.
+    expect(shownForms).toEqual(['relation-form']);
+    expect((document.activeElement as HTMLElement).dataset.field).toBe('other');
+    target.querySelector<HTMLButtonElement>('[data-testid="relation-form"] button[aria-label="Cancel"]')?.click();
+    await flush();
+    expect(target.querySelector('[data-testid="relation-form"]')).toBeNull();
+    expect(document.activeElement?.closest<HTMLElement>('.initiative')?.dataset.id).toBe(id(61));
+    const shared = await draw(RoadmapWidget as Component<never>, { tier: 'shared', today: new Date('2027-05-01T00:00:00Z') }, ordered());
+    expect(shared.target.querySelector('.initiative button[aria-haspopup="menu"]')).toBeNull();
+  });
+});
+
+describe('export, import and delete', () => {
+  const menuOf = async (target: HTMLElement): Promise<string[]> => {
+    target.querySelector<HTMLButtonElement>('.screen-header [aria-haspopup="menu"]')?.click();
+    await flush();
+    return Array.from(target.querySelectorAll('.screen-header [role="menuitem"]')).map((b) => words(b.textContent));
+  };
+  const TEAM = ok({ changes: 0, conflicts: 0, team: [SERVER, id(77)], shared_revision: 4, last_pull: null });
+  const list = (tr: FakeTransport) => draw(RegisterScreen as Component<never>, { workspaceId: null, instance: null }, tr);
+  const press = async (name: string, root: ParentNode = document.body): Promise<void> => {
+    const b = buttonNamed(name, root);
+    if (b === undefined) throw new Error(`no button ${name} in ${words(root.textContent)}`);
+    b.click();
+    await flush();
+  };
+  const shared = async (target: HTMLElement): Promise<void> => {
+    await pick(target.querySelector('.tier-switch select') as HTMLSelectElement, 'shared');
+  };
+  const tickBox = async (box: HTMLInputElement | null | undefined): Promise<void> => {
+    box?.click();
+    await flush();
+  };
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-28
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-30
+  it('are in the menu of the element list only, and only Export and the PDF on the shared register', async () => {
+    const tr = transport((t) => t.on('register.status', TEAM));
+    const { target } = await list(tr);
+    expect(await menuOf(target)).toEqual(['Add an element…', 'Pull from the team server', 'Export…', 'Import…', 'Save as PDF…', 'Delete…']);
+    await menuOf(target);
+    await shared(target);
+    expect(await menuOf(target)).toEqual(['Pull from the team server', 'Export…', 'Save as PDF…']);
+    const view = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: 'radar' });
+    expect(await menuOf(view.target)).toEqual(['Add an element…', 'Save as PDF…']);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-28
+  it('exports the draft to a named file, says so on the shared register, and keeps the form when the chooser is closed', async () => {
+    const tr = transport((t) => {
+      t.on('register.status', TEAM);
+      t.on('register.export', err('DSK_DIALOG_CANCELLED', ''));
+    });
+    const { target } = await list(tr);
+    await shared(target);
+    await menuOf(target);
+    await press('Export…');
+    expect((target.querySelector('.planning-form input') as HTMLInputElement).value).toMatch(/^Architecture register \d+ \w+ \d{4}$/);
+    expect(words(target.textContent)).toContain('Keep it as you would any document of yours. It holds your draft, not the shared register.');
+    await press('Export', target);
+    expect(target.querySelector('.planning-form')).not.toBeNull();
+    expect(target.querySelector('.error-line')).toBeNull();
+    tr.on('register.export', ok({ items: 214, saved_path: 'Architecture register.json' }));
+    await press('Export', target);
+    expect(tr.sentOf('register.export').at(-1)?.input).toMatchObject({ file_name: expect.stringMatching(/^Architecture register/) });
+    expect(words(target.querySelector('.said')?.textContent)).toBe('Saved 214 items to Architecture register.json.');
+  });
+
+  const PREVIEW = { import_id: id(700), made_at: '2026-12-01T10:00:00Z', added: 38, changed: 4, same: 172, refused_total: 1,
+    rows: [{ id: id(701), item_kind: 'element', name: 'New CRM', change: 'added' }, { id: id(702), item_kind: 'element', name: 'Billing', change: 'changed' }], refused: [{ id: id(703), name: 'Loop', reason: 'RGS_PARENT_LOOP' }] };
+  // Scenario: Happy path — an import shows what it would do
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-28
+  it('an import shows what it would do, writes only when asked, and can show what came in', async () => {
+    const tr = transport((t) => {
+      t.on('register.read_import', ok(PREVIEW));
+      t.on('register.apply_import', ok({ added: 38, changed: 4 }));
+    });
+    const { target } = await list(tr);
+    await menuOf(target);
+    await press('Import…');
+    const text = words(target.textContent);
+    for (const part of ['The file was made on 1 December 2026.', '38 new · 4 changed · 172 the same', 'Nothing is deleted by an import.', 'New CRM', 'Billing', '1 item cannot be imported', "Loop An item can't sit under one of its own parts."]) expect(text).toContain(part);
+    expect(buttonNamed('Import 38 items', target)?.disabled).toBe(false);
+    expect(tr.sentOf('register.apply_import')).toHaveLength(0);
+    const update = target.querySelector<HTMLInputElement>('input[name="update"]');
+    expect(update?.checked).toBe(false);
+    await tickBox(update);
+    await press('Import 42 items', target);
+    expect(tr.sentOf('register.apply_import').at(-1)?.input).toEqual({ import_id: id(700), update: true });
+    expect(words(target.querySelector('.said')?.textContent)).toBe('Imported 42 items. Show the changes');
+    await press('Show the changes', target);
+    expect(target.querySelector('[data-widget="change-set-review"]')).not.toBeNull();
+    // With no team there is nowhere to publish to.
+    expect(target.querySelector('[data-widget="change-set-review"] .message')).toBeNull();
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-28
+  it('cannot import nothing', async () => {
+    const tr = transport((t) => t.on('register.read_import', ok({ ...PREVIEW, added: 0, changed: 0, rows: [], refused: [], refused_total: 0 })));
+    const { target } = await list(tr);
+    await menuOf(target);
+    await press('Import…');
+    expect(buttonNamed('Import 0 items', target)?.disabled).toBe(true);
+  });
+
+  // Scenario: Error path — a file of another kind
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-28
+  it('a file of another kind is refused in its own words, and a closed chooser draws nothing', async () => {
+    const tr = transport((t) => t.on('register.read_import', err('RGS_IMPORT_UNREADABLE', "That file isn't an architecture register, or it is damaged. Nothing was changed.")));
+    const { target } = await list(tr);
+    await menuOf(target);
+    await press('Import…');
+    expect(words(target.querySelector('.error-line')?.textContent)).toContain("That file isn't an architecture register");
+    expect(target.querySelector('.planning-form')).toBeNull();
+    tr.on('register.read_import', err('DSK_DIALOG_CANCELLED', ''));
+    await menuOf(target);
+    await press('Import…');
+    expect(target.querySelector('.error-line')).toBeNull();
+  });
+
+  const COUNT = { elements: 12, relations: 40, planning: 0, fields: 0 };
+  const deleting = async (extra: (t: FakeTransport) => void = () => undefined) => {
+    const tr = transport((t) => {
+      t.on('register.status', TEAM);
+      t.on('register.count_deletion', ok(COUNT));
+      t.on('register.delete_many', ok(COUNT));
+      extra(t);
+    });
+    const { target } = await list(tr);
+    await menuOf(target);
+    await press('Delete…');
+    return { tr, target, page: target.querySelector('[data-testid="delete-page"]') as HTMLElement };
+  };
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-28
+  it('deletes chosen items after showing the same numbers twice', async () => {
+    const { tr, target, page: p } = await deleting();
+    expect(buttonNamed('Delete 0 items', p)?.disabled).toBe(true);
+    expect(tr.sentOf('register.count_deletion')).toHaveLength(0);
+    const boxes = p.querySelectorAll<HTMLInputElement>('input[name="chosen"]');
+    await tickBox(boxes[0]);
+    await tickBox(boxes[1]);
+    expect((tr.sentOf('register.count_deletion').at(-1)?.input as { what: { ids: string[] } }).what).toMatchObject({ scope: 'items' });
+    expect((tr.sentOf('register.count_deletion').at(-1)?.input as { what: { ids: string[] } }).what.ids).toHaveLength(2);
+    expect(words(p.querySelector('.count')?.textContent)).toBe('Deletes 12 elements and 40 relations');
+    expect(words(p.textContent)).toContain('Your team’s register does not change until you publish.');
+    await press('Delete 52 items', p);
+    const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+    expect(words(dialog.textContent)).toContain('Delete 52 items? Deletes 12 elements and 40 relations');
+    expect(tr.sentOf('register.delete_many')).toHaveLength(0);
+    await press('Delete 52 items', dialog);
+    expect(tr.sentOf('register.delete_many').at(-1)?.input).toMatchObject({ expect: COUNT, what: { scope: 'items' } });
+    expect(words(target.querySelector('.said')?.textContent)).toBe('Deleted 52 items.');
+    expect(target.querySelector('[data-testid="delete-page"]')).toBeNull();
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-28
+  it('deletes whole kinds, each named with its count', async () => {
+    const { tr, page: p } = await deleting();
+    await tickBox(p.querySelector<HTMLInputElement>('input[value="kinds"]'));
+    expect(Array.from(p.querySelectorAll('.kinds li')).map((l) => words(l.textContent))).toEqual(['Application · 4']);
+    await tickBox(p.querySelector<HTMLInputElement>('input[name="kind"]'));
+    expect(tr.sentOf('register.count_deletion').at(-1)?.input).toEqual({ what: { scope: 'kinds', types: ['application'], targets: false, patterns: false } });
+  });
+
+  // Scenario: Error path — deleting everything by mistake
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-28
+  it('deletes everything only once the number of items is typed', async () => {
+    const { tr, page: p } = await deleting();
+    await tickBox(p.querySelector<HTMLInputElement>('input[value="everything"]'));
+    await press('Delete 52 items', p);
+    const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+    const verb = (): HTMLButtonElement => buttonNamed('Delete 52 items', dialog) as HTMLButtonElement;
+    expect(verb().disabled).toBe(true);
+    verb().click();
+    await flush();
+    expect(tr.sentOf('register.delete_many')).toHaveLength(0);
+    const typed = dialog.querySelector('input') as HTMLInputElement;
+    for (const [value, off] of [['51', true], ['52', false]] as const) {
+      typed.value = value;
+      typed.dispatchEvent(new Event('input', { bubbles: true }));
+      await flush();
+      expect(verb().disabled).toBe(off);
+    }
+    verb().click();
+    await flush();
+    expect(tr.sentOf('register.delete_many').at(-1)?.input).toEqual({ what: { scope: 'everything' }, expect: COUNT });
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-28
+  it('shows the new numbers when the register changed, and keeps the choice after an export', async () => {
+    const { tr, target, page: p } = await deleting((t) => {
+      t.on('register.delete_many', err('RGS_VERSION_STALE', ''));
+      t.on('register.export', ok({ items: 214, saved_path: 'Before.json' }));
+    });
+    await tickBox(p.querySelector<HTMLInputElement>('input[name="chosen"]'));
+    await press('Export first…', p);
+    await press('Export', p);
+    expect(words(p.textContent)).toContain('Saved 214 items to Before.json.');
+    expect(p.querySelector<HTMLInputElement>('input[name="chosen"]')?.checked).toBe(true);
+    tr.on('register.count_deletion', ok({ ...COUNT, elements: 13 }));
+    await press('Delete 52 items', p);
+    await press('Delete 52 items', document.querySelector('[role="dialog"]') as HTMLElement);
+    expect(words(p.querySelector('.count')?.textContent)).toBe('The register changed in the meantime. These are the new numbers. Deletes 13 elements and 40 relations');
+    expect(buttonNamed('Delete 53 items', p)).toBeDefined();
+    expect(target.querySelector('.error-line')).toBeNull();
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-28
+  it('a publish of more than 2,000 changes says how many go now', async () => {
+    const tr = transport((t) => t.on('register.status', ok({ changes: 5_312, conflicts: 0, team: [SERVER, id(77)], shared_revision: 4, last_pull: null })));
+    const { target } = await draw(ChangeSetReview as Component<never>, {}, tr);
+    expect(words(target.textContent)).toContain('Publishes 2,000 of 5,312 changes. Publish again for the rest.');
+    expect(buttonNamed('Publish 2,000 changes', target)).toBeDefined();
+    await tickBox(target.querySelector<HTMLInputElement>('input[type="checkbox"]'));
+    expect(buttonNamed('Publish 39 changes', target)).toBeDefined();
+  });
+});
+
+describe('Settings › Architecture register', () => {
+  const FIELD = { decl: { core_type: 'application', key: 'cost_centre', label: 'Cost centre', kind: 'enum', enum_values: ['North', 'South'] }, elements: 12 };
+  const FREE = { decl: { core_type: 'provider', key: 'region', label: 'Region', kind: 'string', enum_values: [] }, elements: 0 };
+  const settings = (more: (t: FakeTransport) => void = () => undefined) => transport((t) => {
+    t.on('register.field_use', ok([FREE, FIELD]));
+    t.on('register.declare_field', ok({}));
+    t.on('register.remove_field', ok({}));
+    t.on('register.pull', ok({ changes: 0, conflicts: 0, team: [SERVER, id(77)], shared_revision: 4, last_pull: null }));
+    more(t);
+  });
+  const withServer = (t: FakeTransport): void => {
+    t.on('servers.list', ok([{ server_connection_id: id(200), display_name: 'Studio server', address: 'https://studio', state: 'connected', backend: SERVER, as_of: null }]));
+    const local = t.replies.get('service.hello');
+    t.on('service.hello', (input, envelope) =>
+      envelope.backend === SERVER ? ok(hello(SERVER, ['service', 'team'])) : typeof local === 'function' ? local(input, envelope) : (local as never));
+    const team = (n: number, name: string, functions: string[]) => ({ team_id: id(n), name, role: 'member', functions, revision: 4 });
+    t.on('team.mine', ok([team(77, 'Platform', ['workspace', 'register']), team(78, 'Notes only', ['workspace'])]));
+    t.on('register.connect_team', () => {
+      t.on('register.status', ok({ changes: 0, conflicts: 0, team: [SERVER, id(77)], shared_revision: 4, last_pull: null }));
+      return ok({ changes: 0, conflicts: 0, team: [SERVER, id(77)], shared_revision: 4, last_pull: null });
+    });
+  };
+  const type = (root: ParentNode, field: string, value: string): void => {
+    const box = root.querySelector(`[data-field="${field}"]`) as HTMLInputElement;
+    box.value = value;
+    box.dispatchEvent(new Event(box.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+    flushSync();
+  };
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-27
+  it('without a team server it says so and opens Servers', async () => {
+    let opened = 0;
+    const { target } = await draw(ArchitectureRegister as Component<never>, { onservers: () => (opened += 1) }, settings());
+    expect(words(target.querySelector('[data-testid="register-team"]')?.textContent)).toContain('Your register is on this computer only. Connect a team server first.');
+    buttonNamed('Open Servers', target)?.click();
+    expect(opened).toBe(1);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-27
+  it('lists the teams that share a register, connects one, and then offers another only on request', async () => {
+    const tr = settings(withServer);
+    const { target } = await draw(ArchitectureRegister as Component<never>, { onservers: () => undefined }, tr);
+    const labels = Array.from(target.querySelectorAll('fieldset label')).map((l) => words(l.textContent));
+    expect(labels).toHaveLength(1);
+    expect(labels[0]).toContain('Platform on');
+    expect(buttonNamed('Connect', target)?.disabled).toBe(true);
+    (target.querySelector('input[type="radio"]') as HTMLInputElement).click();
+    await flush();
+    buttonNamed('Connect', target)?.click();
+    await flush();
+    expect(tr.sentOf('register.connect_team')[0]?.input).toEqual({ backend: SERVER, team_id: id(77) });
+    expect(tr.sentOf('register.pull')).toHaveLength(1);
+    expect(words(target.querySelector('[data-testid="register-team"]')?.textContent)).toMatch(/^Connected to Platform on .*Change team…$/);
+    expect(target.querySelector('fieldset')).toBeNull();
+    buttonNamed('Change team…', target)?.click();
+    await flush();
+    expect(target.querySelector('fieldset')).not.toBeNull();
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-27
+  it('lists the extra fields by kind with their use, and a field in use cannot be removed', async () => {
+    const tr = settings();
+    const { target } = await draw(ArchitectureRegister as Component<never>, { onservers: () => undefined }, tr);
+    const rows = Array.from(target.querySelectorAll('tbody tr'));
+    expect(rows.map((r) => Array.from(r.children).slice(0, 5).map((c) => words(c.textContent)))).toEqual([
+      ['Application', 'Cost centre', 'Choice', 'North, South', 'Used by 12 items'],
+      ['Supplier', 'Region', 'Text', '–', 'Not used'],
+    ]);
+    const open = async (n: number): Promise<HTMLButtonElement> => {
+      (rows[n]?.querySelector('button[aria-haspopup="menu"]') as HTMLButtonElement).click();
+      await flush();
+      return Array.from(target.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')).at(-1) as HTMLButtonElement;
+    };
+    const held = await open(0);
+    expect(held.getAttribute('aria-disabled')).toBe('true');
+    expect(words(held.textContent)).toContain('Used by 12 items');
+    held.click();
+    await flush();
+    expect(target.ownerDocument.querySelector('[role="alertdialog"]')).toBeNull();
+    held.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await flush();
+    (await open(1)).click();
+    await flush();
+    buttonNamed('Remove the field', target.ownerDocument)?.click();
+    await flush();
+    expect(tr.sentOf('register.remove_field').map((s) => s.input)).toEqual([{ core_type: 'provider', key: 'region' }]);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-27
+  it('fills the name in the register from the label, and an edit adds choices without losing one', async () => {
+    const tr = settings();
+    const { target } = await draw(ArchitectureRegister as Component<never>, { onservers: () => undefined }, tr);
+    const submit = async (): Promise<void> => {
+      target.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      await flush();
+    };
+    (target.querySelector('button[aria-label="Add a field…"]') as HTMLButtonElement).click();
+    await flush();
+    type(target, 'label', 'Año de Compra (2)');
+    expect((target.querySelector('[data-field="key"]') as HTMLInputElement).value).toBe('ano_de_compra_2');
+    await submit();
+    expect(tr.sentOf('register.declare_field')[0]?.input).toEqual({ core_type: 'application', key: 'ano_de_compra_2', label: 'Año de Compra (2)', kind: 'string', enum_values: [] });
+    (target.querySelector('tbody button[aria-haspopup="menu"]') as HTMLButtonElement).click();
+    await flush();
+    buttonNamed('Edit…', target)?.click();
+    await flush();
+    expect((target.querySelector('[data-field="key"]') as HTMLInputElement).disabled).toBe(true);
+    type(target, 'values', 'East\nNorth');
+    await submit();
+    expect(tr.sentOf('register.declare_field')[1]?.input).toMatchObject({ key: 'cost_centre', enum_values: ['North', 'South', 'East'] });
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-27
+  it('a kind without extra fields says in the form where to add one', async () => {
+    const { target } = await draw(ElementForm as Component<never>, { onclose: () => undefined, onsaved: () => undefined }, transport((t) => t.on('register.declarations', ok([]))));
+    expect(words(target.querySelector('[data-testid="extra-hint"]')?.textContent)).toBe('You can add fields of your own in Settings › Architecture register.');
+  });
+});
+
+// ---- target architectures and reference patterns (SM-RG-16 to SM-RG-20) ----
+
+const T1 = id(300);
+const [S1, S2] = [id(301), id(302)];
+const P1 = id(400);
+const planned = (record: Record<string, unknown>, state = 'clean') => ({ record, meta: { state, base_revision: null, version: 3 }, tier: 'local', revision: null });
+const targetRecord = (more: Record<string, unknown> = {}) => ({ kind: 'target', id: T1, name: 'One platform', date: '2027-12-31', description: '', scope: 'Selling', state: 'draft', status: 'active', objectives: [], leads_to: null, owner_note: null, review_on: null, ...more });
+const lineRecord = (n: number, more: Record<string, unknown> = {}) => ({ kind: 'target_line', id: id(310 + n), target: T1, outcome: 'retire', item: id(1), item_name: 'CRM Classic', initiatives: [], ...more });
+const lineRow = (n: number, more: Record<string, unknown> = {}) => ({ line: id(310 + n), name: 'CRM Classic', outcome: 'retire', item: named(1, 'CRM Classic'), proposed: null, replacement: null, proposed_replacement: null, status: 'not_planned', reason: 'no_dates', initiatives: [], suggestions: [{ id: id(10), name: 'Item 10', core_type: 'initiative' }], ...more });
+const LINES = [lineRecord(0), lineRecord(1, { outcome: 'change', item_name: 'Billing' }), lineRecord(2, { outcome: 'introduce', item: null, item_name: 'New CRM', proposed: { core_type: 'application', name: 'New CRM' } })];
+const GAP = report([
+  figureFor('summary', { met: 14, planned: 5, not_planned: 3, total: 22 }),
+  figureFor('lines', [
+    lineRow(0),
+    lineRow(1, { name: 'Billing', outcome: 'change', status: 'planned', reason: null, initiatives: [{ id: id(10), name: 'Item 10', core_type: 'initiative' }], suggestions: [] }),
+    lineRow(2, { name: 'New CRM', outcome: 'introduce', item: null, proposed: { core_type: 'application', name: 'New CRM' }, reason: null, suggestions: [] }),
+  ]),
+  figureFor('stages', [{ id: S1, name: 'First', date: '2027-03-31', met: 1, total: 2 }]),
+  figureFor('timing', [{ line: id(310), name: 'CRM Classic', problem: 'dependent_left', other: named(13, 'Billing') }]),
+  figureFor('unassigned', [{ id: id(22), name: 'Someday', core_type: 'initiative' }]),
+]);
+const roleRow = (n: number, name: string, result: string, more: Record<string, unknown> = {}) => ({ pattern: { id: P1, name: 'Web app' }, application: named(1, 'Shop'), following: id(420), role: { id: id(410 + n), name, required: true, expects: 'it_component' }, result, elements: [], exception: null, ...more });
+const CHECK = report([figureFor('rows', [
+  roleRow(0, 'Database', 'missing'),
+  roleRow(1, 'Queue', 'exception', { exception: { id: id(430), reason: 'Moving soon', ends_on: '2027-03-31' } }),
+  roleRow(2, 'Cache', 'met', { elements: [{ id: id(2), name: 'Redis', core_type: 'it_component' }] }),
+]), figureFor('summary', {})]);
+const roleRecord = (n: number, name: string) => ({ kind: 'pattern_role', id: id(410 + n), pattern: P1, name, description: '', required: true, expects: 'it_component', approved: [], family: null });
+const PATTERN = { kind: 'pattern', id: P1, name: 'Web app', description: '', status: 'active', owner_note: null, review_on: '2020-03-01' };
+
+const viewNode = (key: string, name: string, more: Record<string, unknown> = {}) => ({ key, id: key.startsWith('line:') ? null : key, name, core_type: 'application', line: null, outcome: null, status: null, today: true, target: true, context: true, ...more });
+const VIEW = report([
+  figureFor('nodes', [
+    viewNode(id(1), 'CRM Classic', { line: id(310), outcome: 'retire', status: 'not_planned', target: false, context: false }),
+    viewNode(id(13), 'Billing', { line: id(311), outcome: 'change', status: 'met', context: false }),
+    viewNode(`line:${id(312)}`, 'New CRM', { line: id(312), outcome: 'introduce', status: 'not_planned', today: false, context: false }),
+    viewNode(id(3), 'Invoicing', { core_type: 'business_capability' }),
+  ]),
+  figureFor('links', [
+    { from: id(1), to: id(3), kind: 'supports', relation: id(90), today: true, target: false, assumed: false },
+    { from: id(13), to: id(3), kind: 'supports', relation: id(91), today: true, target: true, assumed: false },
+  ]),
+], true);
+
+/** A register with a target, its lines, a pattern and one follower; `target` changes what the target holds. */
+const planning = (target: Record<string, unknown> = {}, extra: (t: FakeTransport) => void = () => undefined): FakeTransport => transport((t) => {
+  const patternParts = [roleRecord(0, 'Database'), roleRecord(1, 'Queue'), roleRecord(2, 'Cache'), { kind: 'pattern_following', id: id(420), pattern: P1, application: id(1) },
+    { kind: 'pattern_exception', id: id(430), following: id(420), role: id(411), reason: 'Moving soon', ends_on: '2027-03-31' },
+    { kind: 'pattern_link', id: id(440), pattern: P1, from: null, to: id(410), link: 'stores_in', label: null },
+    { kind: 'pattern_link', id: id(441), pattern: P1, from: id(411), to: id(410), link: 'sends_events', label: 'orders' }];
+  t.on('register.list_planning', (input) => {
+    const { kind } = input as { kind: string };
+    const all = [targetRecord(target), targetRecord({ id: id(303), name: 'Settled', state: 'agreed' }), PATTERN, ...patternParts];
+    return page(all.filter((r) => r.kind === kind).map((r) => planned(r)));
+  });
+  t.on('register.get_planning', (input) => ((input as { id: string }).id === P1
+    ? ok({ record: planned(PATTERN), children: patternParts.map((r) => planned(r)), names: [{ id: id(1), name: 'Shop', core_type: 'application', gone: false }] })
+    : ok({ record: planned(targetRecord(target)), children: LINES.map((l) => planned(l)), names: [{ id: id(1), name: 'CRM Classic', core_type: 'application', gone: false }] })));
+  t.on('register.upsert_planning', (input) => ok(planned({ id: T1, ...(input as { record: Record<string, unknown> }).record })));
+  t.on('register.delete', ok({}));
+  t.on('register.report', (input) => {
+    const { key, params } = input as { key: string; params: Record<string, unknown> };
+    if (key === 'target_gap') return GAP;
+    if (key === 'pattern_check') return CHECK;
+    if (key === 'target_view') return VIEW;
+    if (key !== 'roadmap' || params.target === undefined) return ROADMAP;
+    return report([figureFor('target', { id: T1, name: 'One platform', date: '2027-12-31', stages: [{ id: S1, name: 'First', date: '2027-03-31' }, { id: S2, name: 'Second', date: '2027-08-31' }] })]);
+  });
+  extra(t);
+});
+const onScreen = (view: string, tr: FakeTransport) => draw(RegisterScreen as Component<never>, { workspaceId: null, instance: view }, tr);
+const click = async (name: string, root?: ParentNode): Promise<void> => {
+  const b = buttonNamed(name, root);
+  if (b === undefined) throw new Error(`no button ${name} in ${words((root ?? document.body).textContent)}`);
+  b.click();
+  await flush();
+};
+/** Opens the ⋯ menu of `part` from the keyboard and returns its entries. */
+const menuOf = async (part: Element | null | undefined): Promise<HTMLButtonElement[]> => {
+  const b = part?.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]');
+  if (b?.getAttribute('aria-expanded') === 'false') b.click();
+  await flush();
+  return Array.from(part?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []);
+};
+const entries = async (part: Element | null | undefined): Promise<string[]> => (await menuOf(part)).map((b) => words(b.textContent));
+const fromMenu = async (part: Element | null | undefined, name: string): Promise<void> => {
+  (await menuOf(part)).find((b) => words(b.textContent) === name)?.click();
+  await flush();
+};
+const set = async (target: HTMLElement, field: string, value: string): Promise<void> => {
+  const box = target.querySelector<HTMLInputElement>(`[data-field="${field}"]`);
+  if (box === null) throw new Error(`no field ${field}`);
+  box.value = value;
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+  box.dispatchEvent(new Event('change', { bubbles: true }));
+  await flush();
+};
+const submit = async (target: HTMLElement): Promise<void> => {
+  target.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  await flush();
+};
+const recordsSent = (tr: FakeTransport): Record<string, unknown>[] => tr.sentOf('register.upsert_planning').map((e) => (e.input as { record: Record<string, unknown> }).record);
+
+describe('target architectures', () => {
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-16
+  it('lists the targets with their date, state and how much is done', async () => {
+    const { target } = await onScreen('targets', planning({ review_on: '2020-03-01' }));
+    const row = target.querySelector(`li[data-id="${T1}"]`);
+    expect(words(row?.textContent)).toBe('One platform 31 December 2027 Draft 14 of 22 done Review was due on 1 March 2020');
+    expect(words(target.textContent)).toContain('The same register in all your workspaces.');
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-16
+  it('with no target says what would appear and how to add it', async () => {
+    const { target } = await onScreen('targets', transport());
+    const empty = words(target.querySelector('[data-testid="empty-view"]')?.textContent);
+    expect(empty).toContain('A target architecture says what a part of your landscape should look like by a date. Add one to see what is still to do.');
+    expect(empty).toContain('Add a target…');
+    expect(target.querySelector('button[aria-label="Add a target…"]')).not.toBeNull();
+  });
+
+  // Scenario: Happy path — progress of a target
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-17
+  it('opens one with its counts, stages, timing problems, lines and the initiatives of no target', async () => {
+    const { target } = await onScreen('targets', planning());
+    await click('One platform', target);
+    expect(words(target.querySelector('[data-testid="target-counts"]')?.textContent)).toBe('14 done · 5 planned · 3 not planned');
+    expect(Array.from(target.querySelectorAll('.stages li')).map((s) => words(s.textContent))).toEqual(['First 31 March 2027 1 of 2 done', 'One platform 31 December 2027 14 of 22 done']);
+    expect(words(target.querySelector('.timing')?.textContent)).toBe('CRM Classic is to be retired, but Billing still depends on it.');
+    const rows = Array.from(target.querySelectorAll<HTMLTableRowElement>('tbody tr')).map((r) => words(Array.from(r.cells).map((c) => c.textContent).join(' ')));
+    expect(rows).toEqual(['Retire CRM Classic Not planned No dates recorded 1 suggestion', 'Change Billing Planned Item 10', 'Introduce New CRM Not in the register yet Not planned']);
+    expect(words(target.querySelector('[data-testid="unassigned"]')?.textContent)).toBe('Someday');
+    await click('All targets', target);
+    expect(target.querySelector('[data-widget="target-architectures"]')).not.toBeNull();
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-17
+  it('offers only what the state of a target allows', async () => {
+    const offered = async (state: string, tier = 'local') => {
+      const { target } = await draw(TargetArchitectures as Component<never>, { chosen: T1, tier }, planning({ state }));
+      return { of: await entries(target.querySelector('.widget-header')), line: await entries(target.querySelector(`tr[data-id="${id(311)}"]`)), menus: target.querySelectorAll('[aria-haspopup="menu"]').length };
+    };
+    expect(await offered('draft')).toMatchObject({ of: ['Edit…', 'Add a line…', 'Mark as agreed', 'Archive', 'Delete…'], line: ['Edit…', 'Choose initiatives…', 'Mark as done…', 'Remove the line'] });
+    expect(await offered('agreed')).toMatchObject({ of: ['Edit…', 'Change back to draft', 'Mark as superseded', 'Archive', 'Delete…'], line: ['Edit…', 'Choose initiatives…', 'Mark as done…'] });
+    expect((await offered('superseded')).of).toContain('Change back to draft');
+    // spec: ordin-desktop/components/ScreensModule#SM-RG-20
+    expect((await offered('draft', 'shared')).menus).toBe(0);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-17
+  it('sends a new state with the version it read, and keeps what the register refuses', async () => {
+    const tr = planning();
+    const { target } = await onScreen('targets', tr);
+    await click('One platform', target);
+    await fromMenu(target.querySelector('.widget-header'), 'Mark as agreed');
+    const sent = tr.sentOf('register.upsert_planning')[0]?.input as { base: number; record: Record<string, unknown> };
+    expect([sent.base, sent.record.id, sent.record.state, 'provenance' in sent.record]).toEqual([3, T1, 'agreed', false]);
+    // The target stays open after the change.
+    expect(target.querySelector('[data-widget="target-architecture"]')).not.toBeNull();
+    tr.on('register.upsert_planning', err('RGS_STAGE_DATE', 'A stage has to come before its target.'));
+    await fromMenu(target.querySelector('.widget-header'), 'Edit…');
+    await set(target, 'name', 'Typed');
+    await submit(target);
+    expect(words(target.textContent)).toContain('A stage has to come before its target.');
+    expect(target.querySelector<HTMLInputElement>('[data-field="name"]')?.value).toBe('Typed');
+  });
+
+  // Scenario: Edge case — a suggestion is not a choice
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-17
+  it('lists a suggested initiative first, not ticked', async () => {
+    const tr = planning({}, (t) => t.on('register.search', page([FIXTURE[21], FIXTURE[9]])));
+    const { target } = await onScreen('targets', tr);
+    await click('One platform', target);
+    await fromMenu(target.querySelector(`tr[data-id="${id(310)}"]`), 'Choose initiatives…');
+    const boxes = Array.from(target.querySelectorAll<HTMLInputElement>('[data-field="initiatives"] input[type="checkbox"]'));
+    expect(boxes.map((b) => [b.value, b.checked])).toEqual([[id(10), false], [id(22), false]]);
+    boxes[0]?.click();
+    await flush();
+    await submit(target);
+    expect(recordsSent(tr)[0]).toMatchObject({ id: id(310), initiatives: [id(10)] });
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-17
+  it('puts a new element in place of the one a line proposed', async () => {
+    const tr = planning({}, (t) => t.on('register.upsert_element', ok(FIXTURE[12])));
+    const { target } = await onScreen('targets', tr);
+    await click('One platform', target);
+    await fromMenu(target.querySelector(`tr[data-id="${id(312)}"]`), 'Add to the register…');
+    expect(target.querySelector<HTMLInputElement>('[data-field="name"]')?.value).toBe('New CRM');
+    expect(target.querySelector<HTMLSelectElement>('[data-field="core_type"]')?.disabled).toBe(true);
+    await submit(target);
+    expect(recordsSent(tr)[0]).toMatchObject({ id: id(312), item: id(13), proposed: null });
+  });
+
+  // Scenario: Edge case — keyboard only
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-20
+  it('adds a target and a line, and works each menu, from the keyboard', async () => {
+    const tr = planning();
+    const { target } = await onScreen('targets', tr);
+    target.querySelector<HTMLButtonElement>('button[aria-label="Add a target…"]')?.click();
+    await flush();
+    expect((document.activeElement as HTMLElement).dataset.field).toBe('name');
+    await set(target, 'name', 'Next');
+    await set(target, 'date', '2028-01-31');
+    await submit(target);
+    expect(recordsSent(tr)[0]).toMatchObject({ kind: 'target', name: 'Next', date: '2028-01-31', state: 'draft', status: 'active' });
+    // The new target opens. The arrow keys move in its menu; Escape closes it and gives the focus back.
+    const head = target.querySelector('.widget-header') as HTMLElement;
+    const items = await menuOf(head);
+    expect(document.activeElement).toBe(items[0]);
+    items[0]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(items[1]);
+    items[1]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await flush();
+    expect(document.activeElement).toBe(head.querySelector('[aria-haspopup="menu"]'));
+    await fromMenu(head, 'Add a line…');
+    await set(target, 'outcome', 'retire');
+    await set(target, 'item', id(1));
+    await submit(target);
+    expect(recordsSent(tr)[1]).toMatchObject({ kind: 'target_line', target: T1, outcome: 'retire', item: id(1), proposed: null });
+    // A line's menu opens by Shift+F10.
+    const row = target.querySelector(`tr[data-id="${id(310)}"]`);
+    row?.querySelector('button')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true }));
+    await flush();
+    expect(words(document.activeElement?.textContent)).toBe('Edit…');
+    expect(Array.from(target.querySelectorAll('button, select, input, a')).filter((x) => x.getAttribute('tabindex') === '-1')).toHaveLength(0);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-16
+  it('keeps Publish as the one main action, and hides it while a form is open', async () => {
+    const tr = planning({}, (t) => t.on('register.status', ok({ changes: 2, conflicts: 0, team: [SERVER, id(77)], shared_revision: 4, last_pull: null })));
+    const { target } = await onScreen('targets', tr);
+    const main = () => Array.from(target.querySelectorAll('[data-default="true"]')).map((b) => words(b.textContent) || b.getAttribute('aria-label'));
+    expect(main()).toEqual(['Publish']);
+    target.querySelector<HTMLButtonElement>('button[aria-label="Add a target…"]')?.click();
+    await flush();
+    expect(main()).toEqual(['Save']);
+  });
+});
+
+describe('the roadmap of a target', () => {
+  // Scenario: Happy path — markers on the roadmap
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-19
+  it('draws a named marker for the target and each stage, and none without a target', async () => {
+    const tr = planning();
+    const { target } = await draw(RoadmapWidget as Component<never>, { today: new Date('2027-05-01T00:00:00Z') }, tr);
+    const choice = target.querySelector<HTMLSelectElement>('select[name="target"]') as HTMLSelectElement;
+    expect(Array.from(choice.options).map((o) => words(o.textContent))).toEqual(['None', 'One platform', 'Settled']);
+    const before = words(target.querySelector('.chart')?.textContent);
+    expect(target.querySelectorAll('[data-marker]')).toHaveLength(0);
+    choice.value = T1;
+    choice.dispatchEvent(new Event('change', { bubbles: true }));
+    await flush();
+    expect(Array.from(target.querySelectorAll('[data-marker]')).map((m) => words(m.textContent))).toEqual(['First 31 March 2027', 'Second 31 August 2027', 'One platform 31 December 2027']);
+    const to = target.querySelector<HTMLInputElement>('input[name="to"]') as HTMLInputElement;
+    to.value = '2027-10-31';
+    to.dispatchEvent(new Event('input'));
+    await flush();
+    expect(target.querySelectorAll('[data-marker]')).toHaveLength(2);
+    expect(words(target.querySelector('[data-testid="outside"]')?.textContent)).toBe('Outside these dates: One platform (31 December 2027)');
+    choice.value = '';
+    choice.dispatchEvent(new Event('change', { bubbles: true }));
+    await flush();
+    expect(target.querySelectorAll('[data-marker]')).toHaveLength(0);
+    to.value = '2028-12-31';
+    to.dispatchEvent(new Event('input'));
+    await flush();
+    expect(words(target.querySelector('.chart')?.textContent)).toBe(before);
+  });
+});
+
+describe('reference patterns', () => {
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-18
+  it('lists the patterns, and opens one with its roles and its table in words', async () => {
+    const { target } = await onScreen('patterns', planning());
+    expect(words(target.querySelector(`li[data-id="${P1}"]`)?.textContent)).toBe('Web app 3 roles 1 application follows it Review was due on 1 March 2020');
+    await click('Web app', target);
+    expect(Array.from(target.querySelectorAll('[data-testid="roles"] .name')).map((r) => words(r.textContent))).toEqual(['Cache', 'Database', 'Queue']);
+    expect(Array.from(target.querySelectorAll('tbody td')).map((c) => words(c.textContent))).toEqual(['Met', 'Missing', 'Exception until 31 March 2027']);
+    await click('Met', target);
+    expect(words(target.querySelector('[data-testid="behind"]')?.textContent)).toBe('Shop, Cache: Met Redis');
+    await click('Exception until 31 March 2027', target);
+    expect(words(target.querySelector('[data-testid="behind"]')?.textContent)).toContain('Reason: Moving soon');
+  });
+
+  // Scenario: Happy path — a gap becomes a line. Scenario: Error path — an agreed target
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-18
+  it('turns a missing role into a line of a draft target', async () => {
+    const tr = planning();
+    const { target } = await onScreen('patterns', tr);
+    await click('Web app', target);
+    const cell = target.querySelector(`td[data-role="${id(410)}"]`);
+    cell?.querySelector('button')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true }));
+    await flush();
+    expect(await entries(cell)).toEqual(['Record an exception…', 'Add to a target…']);
+    await fromMenu(cell, 'Add to a target…');
+    const into = target.querySelector<HTMLSelectElement>('[data-field="target"]') as HTMLSelectElement;
+    // The agreed target is not offered.
+    expect(Array.from(into.options).map((o) => words(o.textContent))).toEqual(['Choose…', 'One platform']);
+    await set(target, 'target', T1);
+    await submit(target);
+    expect(recordsSent(tr)).toHaveLength(1);
+    expect(words(String(recordsSent(tr)[0]?.note))).toBe('Database of Web app');
+    expect(recordsSent(tr)[0]).toMatchObject({ kind: 'target_line', target: T1, outcome: 'change', item: id(1) });
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-18
+  it('records an exception, changes the one there is, and offers none on a met role', async () => {
+    const tr = planning();
+    const { target } = await draw(ReferencePatterns as Component<never>, { chosen: P1 }, tr);
+    expect(await entries(target.querySelector(`td[data-role="${id(412)}"]`))).toEqual([]);
+    await fromMenu(target.querySelector(`td[data-role="${id(410)}"]`), 'Record an exception…');
+    await set(target, 'reason', 'Later');
+    await set(target, 'ends_on', '2027-06-30');
+    await submit(target);
+    expect(recordsSent(tr)[0]).toEqual({ kind: 'pattern_exception', following: id(420), role: id(410), reason: 'Later', ends_on: '2027-06-30' });
+    const held = target.querySelector(`td[data-role="${id(411)}"]`);
+    expect(await entries(held)).toEqual(['Record an exception…', 'Remove the exception']);
+    await fromMenu(held, 'Record an exception…');
+    expect(target.querySelector<HTMLTextAreaElement>('[data-field="reason"]')?.value).toBe('Moving soon');
+    await submit(target);
+    expect(recordsSent(tr)[1]).toMatchObject({ id: id(430), ends_on: '2027-03-31' });
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-20
+  it('adds a pattern and a role, and nothing on the shared tier', async () => {
+    const tr = planning();
+    const { target } = await onScreen('patterns', tr);
+    target.querySelector<HTMLButtonElement>('button[aria-label="Add a pattern…"]')?.click();
+    await flush();
+    await set(target, 'name', 'Batch');
+    await submit(target);
+    expect(recordsSent(tr)[0]).toMatchObject({ kind: 'pattern', name: 'Batch', status: 'active' });
+    const shared = await draw(ReferencePatterns as Component<never>, { chosen: P1, tier: 'shared' }, planning());
+    expect(shared.target.querySelectorAll('[aria-haspopup="menu"]')).toHaveLength(0);
+    await fromMenu((await draw(ReferencePatterns as Component<never>, { chosen: P1 }, tr)).target.querySelector('.widget-header'), 'Add a block…');
+    const form = drawn.at(-1)?.target as HTMLElement;
+    await set(form, 'name', 'Search');
+    await submit(form);
+    expect(recordsSent(tr)[1]).toMatchObject({ kind: 'pattern_role', pattern: P1, name: 'Search', required: true, expects: 'it_component', approved: [], family: null });
+  });
+});
+
+describe('a pattern as a picture', () => {
+  const block = (target: ParentNode, key: string): HTMLElement => target.querySelector(`.blocks li[data-key="${key}"]`) as HTMLElement;
+  const at = (target: ParentNode, key: string): string => `${block(target, key).style.left} ${block(target, key).style.top}`;
+  const press = async (key: string): Promise<void> => {
+    document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    await flush();
+  };
+  const opened = async (more: Record<string, unknown> = {}, tr = planning()) => draw(ReferencePatterns as Component<never>, { chosen: P1, ...more }, tr);
+
+  // Scenario: Happy path — a pattern drawn from nothing
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-21
+  it('draws a block for each role and the application, and says each connection', async () => {
+    const { target } = await opened();
+    expect(Array.from(target.querySelectorAll('.blocks li strong')).map((b) => words(b.textContent)).sort()).toEqual(['Cache', 'Database', 'Queue', 'The application']);
+    expect(words(block(target, id(410)).textContent)).toBe('DatabaseService · Required');
+    expect(Array.from(target.querySelectorAll('.lines .said')).map((l) => words(l.textContent))).toEqual(['stores data in', 'orders']);
+    expect(Array.from(target.querySelectorAll('.in-words li')).map((l) => words(l.textContent))).toEqual(['The application stores data in Database', 'Queue sends events to Database (orders)']);
+    expect(words(target.querySelector('.heading')?.textContent)).toBe('Not connected yet');
+    expect(Array.from(target.querySelectorAll('.legend li')).map((l) => words(l.textContent))).toEqual(['The application', 'Service', 'sends events to', 'stores data in']);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-22
+  it('a pattern with no role shows the application and what to add', async () => {
+    const { target } = await opened({}, planning({}, (t) => t.on('register.get_planning', ok({ record: planned(PATTERN), children: [], names: [] }))));
+    expect(target.querySelectorAll('.blocks li')).toHaveLength(1);
+    expect(words(target.querySelector('[data-testid="picture-empty"]')?.textContent)).toBe('Add a block for each part an application of this kind needs, then connect them.');
+  });
+
+  // Scenario: Happy path — an application against the picture
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-21
+  it('shows an application against it without moving a block, and what is behind a result', async () => {
+    const { target } = await opened();
+    const before = [id(410), id(411), id(412)].map((k) => at(target, k));
+    const choice = target.querySelector<HTMLSelectElement>('select[name="shown-for"]') as HTMLSelectElement;
+    expect(Array.from(choice.options).map((o) => words(o.textContent))).toEqual(['The pattern', 'Shop']);
+    await pick(choice, id(1));
+    expect(words(block(target, 'application').querySelector('strong')?.textContent)).toBe('Shop');
+    expect(words(block(target, id(410)).textContent)).toContain('Missing');
+    expect(words(block(target, id(411)).textContent)).toContain('Exception until 31 March 2027');
+    expect([id(410), id(411), id(412)].map((k) => at(target, k))).toEqual(before);
+    expect(target.querySelectorAll('.picture [aria-haspopup="menu"]')).toHaveLength(0);
+    block(target, id(412)).querySelector('button')?.click();
+    await flush();
+    expect(words(target.querySelector('[data-testid="behind"]')?.textContent)).toBe('Shop, Cache: Met Redis');
+  });
+
+  // Scenario: Edge case — keyboard only
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-22
+  it('connects and moves a block from the keyboard, and Escape puts it back', async () => {
+    const { target, tr } = await opened();
+    expect(await entries(block(target, id(412)))).toEqual(['Edit…', 'Connect to…', 'Move', 'Remove the block']);
+    expect(await entries(block(target, 'application'))).toEqual(['Connect to…', 'Move']);
+    const start = at(target, id(412));
+    await fromMenu(block(target, id(412)), 'Move');
+    expect((document.activeElement as HTMLElement).dataset.stop).toBe(id(412));
+    await press('ArrowDown');
+    await press('ArrowDown');
+    expect(at(target, id(412))).not.toBe(start);
+    expect(words(target.querySelector('[data-testid="moving"]')?.textContent)).toContain('Cache is in column');
+    await press('Escape');
+    expect(at(target, id(412))).toBe(start);
+    expect(recordsSent(tr)).toHaveLength(0);
+    await fromMenu(block(target, id(412)), 'Move');
+    await press('ArrowRight');
+    await press('Enter');
+    expect(recordsSent(tr)[0]).toMatchObject({ kind: 'pattern_role', id: id(412), name: 'Cache', place: { column: 4, row: 0 } });
+    await fromMenu(block(target, id(412)), 'Connect to…');
+    expect(target.querySelector<HTMLSelectElement>('[data-field="from"]')?.value).toBe(id(412));
+    await set(target, 'to', 'application');
+    await set(target, 'link', 'runs_on');
+    await submit(target);
+    expect(recordsSent(tr)[1]).toEqual({ kind: 'pattern_link', pattern: P1, from: id(412), to: null, link: 'runs_on', label: null });
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-22
+  it('dragging a block saves its cell, and dragging from its edge opens the connection form', async () => {
+    const { target, tr } = await opened();
+    const pointer = (type: string, x: number, y: number): MouseEvent => new MouseEvent(type, { clientX: x, clientY: y, button: 0, bubbles: true });
+    const node = block(target, id(410)).querySelector('.node') as HTMLElement;
+    const [x, y] = [parseFloat(block(target, id(410)).style.left), parseFloat(block(target, id(410)).style.top)];
+    node.dispatchEvent(pointer('pointerdown', x + 90, y + 42));
+    node.dispatchEvent(pointer('pointermove', x + 90, y + 42 + 450));
+    node.dispatchEvent(pointer('pointerup', x + 90, y + 42 + 450));
+    await flush();
+    expect(recordsSent(tr)[0]).toMatchObject({ kind: 'pattern_role', id: id(410), place: { column: 1, row: 3 } });
+    const app = block(target, 'application');
+    const from = app.querySelector('.node') as HTMLElement;
+    const [ax, ay] = [parseFloat(app.style.left), parseFloat(app.style.top)];
+    from.dispatchEvent(pointer('pointerdown', ax + 178, ay + 42));
+    from.dispatchEvent(pointer('pointermove', x + 90, y + 42));
+    from.dispatchEvent(pointer('pointerup', x + 90, y + 42));
+    await flush();
+    expect([target.querySelector<HTMLSelectElement>('[data-field="from"]')?.value, target.querySelector<HTMLSelectElement>('[data-field="to"]')?.value]).toEqual(['application', id(410)]);
+  });
+
+  // Scenario: Error path — a connection that exists
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-22
+  it('turns, removes and changes a connection, and undoes what the register refuses', async () => {
+    const { target, tr } = await opened();
+    const line = target.querySelector(`.lines li[data-key="${id(441)}"]`) as HTMLElement;
+    line.querySelector<HTMLElement>('.said')?.click();
+    await flush();
+    expect(await entries(line)).toEqual(['Edit…', 'Turn round', 'Remove the connection']);
+    await fromMenu(line, 'Turn round');
+    expect(recordsSent(tr)[0]).toMatchObject({ kind: 'pattern_link', id: id(441), from: id(410), to: id(411) });
+    tr.on('register.upsert_planning', err('RGS_PLANNING_DUPLICATE', 'These two are already connected in this way.'));
+    const before = at(target, id(410));
+    await fromMenu(block(target, id(410)), 'Move');
+    await press('ArrowDown');
+    await press('Enter');
+    expect(words(target.textContent)).toContain('These two are already connected in this way.');
+    expect(at(target, id(410))).toBe(before);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-22
+  it('asks before a block with connections and exceptions goes, and clears every stored place', async () => {
+    const { target, tr } = await opened({}, planning({}, (t) => t.on('register.get_planning', ok({
+      record: planned({ ...PATTERN, application_place: { column: 2, row: 2 } }),
+      children: [{ ...roleRecord(0, 'Database'), place: { column: 0, row: 0 } }, roleRecord(1, 'Queue'), roleRecord(2, 'Cache'),
+        { kind: 'pattern_following', id: id(420), pattern: P1, application: id(1) }, { kind: 'pattern_exception', id: id(430), following: id(420), role: id(411), reason: 'Moving soon', ends_on: '2027-03-31' },
+        { kind: 'pattern_link', id: id(441), pattern: P1, from: id(411), to: id(410), link: 'sends_events', label: null }].map((r) => planned(r)), names: [],
+    }))));
+    await fromMenu(target.querySelector(`[data-testid="roles"] li[data-id="${id(411)}"]`), 'Remove the block');
+    expect(tr.sentOf('register.delete')).toHaveLength(0);
+    expect(words(target.querySelector('[role="alertdialog"]')?.textContent)).toContain('1 connection and 1 exception will be removed with it.');
+    await click('Remove the block', target.querySelector('[role="alertdialog"]') as ParentNode);
+    expect(tr.sentOf('register.delete')[0]?.input).toEqual({ id: id(411) });
+    await fromMenu(block(target, id(412)), 'Remove the block');
+    expect(tr.sentOf('register.delete')[1]?.input).toEqual({ id: id(412) });
+    await fromMenu(target.querySelector('.widget-header'), 'Tidy up');
+    expect(recordsSent(tr).map((r) => [r.kind, 'place' in r ? r.place : r.application_place])).toEqual([['pattern', null], ['pattern_role', null]]);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-30
+  it('offers no act on the shared tier, and zooms', async () => {
+    const { target } = await opened({ tier: 'shared' });
+    expect(target.querySelectorAll('.picture [aria-haspopup="menu"]')).toHaveLength(0);
+    expect(target.querySelector('.picture [role="region"]')?.getAttribute('aria-label')).toMatch(/Picture of/);
+    const wide = (): number => parseFloat((target.querySelector('.drawing') as HTMLElement).style.width);
+    const before = wide();
+    target.querySelector<HTMLButtonElement>('button[aria-label="Zoom in"]')?.click();
+    await flush();
+    expect(wide()).toBeCloseTo(before * 1.25);
+    target.querySelector<HTMLButtonElement>('button[aria-label="Fit"]')?.click();
+    await flush();
+    expect(wide()).toBeCloseTo(before);
+  });
+});
+
+describe('a target as a picture', () => {
+  const boxes = (target: ParentNode): Record<string, string> => Object.fromEntries(Array.from(target.querySelectorAll<HTMLElement>('.blocks li')).map((b) => [words(b.querySelector('strong')?.textContent), b.style.top]));
+
+  // Scenario: Happy path — today and target
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-23
+  it('switches between today, the target and both, and leaves each item where it is', async () => {
+    const tr = planning();
+    const { target } = await draw(TargetArchitectures as Component<never>, { chosen: T1 }, tr);
+    const inTarget = boxes(target);
+    expect(Object.keys(inTarget).sort()).toEqual(['Billing', 'Invoicing', 'New CRM']);
+    expect(words(target.querySelector(`.blocks li[data-key="${id(13)}"]`)?.textContent)).toContain('Change · Done');
+    expect(words(target.querySelector(`.blocks li[data-key="${id(3)}"]`)?.textContent)).toContain('Not part of this target');
+    expect(words(target.textContent)).toContain('Showing the first 150 items');
+    target.querySelector<HTMLInputElement>('input[value="today"]')?.click();
+    await flush();
+    const today = boxes(target);
+    expect(Object.keys(today).sort()).toEqual(['Billing', 'CRM Classic', 'Invoicing']);
+    expect(today.Billing).toBe(inTarget.Billing);
+    target.querySelector<HTMLInputElement>('input[value="both"]')?.click();
+    await flush();
+    expect(Object.keys(boxes(target))).toHaveLength(4);
+    expect(Array.from(target.querySelectorAll('.legend li')).map((l) => words(l.textContent))).toEqual(['Only today', 'Only in the target']);
+    expect(Array.from(target.querySelectorAll('.in-words li')).map((l) => words(l.textContent))).toEqual(['CRM Classic → Invoicing: Supports', 'Billing → Invoicing: Supports']);
+    const context = target.querySelector<HTMLInputElement>('input[name="context"]') as HTMLInputElement;
+    expect(context.checked).toBe(true);
+    context.click();
+    await flush();
+    expect(tr.sentOf('register.report').map((e) => e.input).filter((i) => (i as { key: string }).key === 'target_view').at(-1)).toMatchObject({ params: { target: T1, context: false } });
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-23
+  it('an item opens its card, and one with a line has the menu of the line', async () => {
+    const seen: string[] = [];
+    const { target } = await draw(TargetArchitectures as Component<never>, { chosen: T1, onopen: (one: string) => seen.push(one) }, planning());
+    const billing = target.querySelector(`.blocks li[data-key="${id(13)}"]`) as HTMLElement;
+    billing.querySelector<HTMLButtonElement>('.node')?.click();
+    expect(seen).toEqual([id(13)]);
+    expect(await entries(billing)).toEqual(['Edit…', 'Choose initiatives…', 'Mark as done…', 'Remove the line']);
+    expect(await entries(target.querySelector(`.blocks li[data-key="${id(3)}"]`))).toEqual([]);
+  });
+});
+
+describe('targets and patterns among the changes to publish', () => {
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-20
+  it('lists them by kind and name, and settles a conflict by their own command', async () => {
+    let settled = false;
+    const theirs = { ...lineRecord(0, { note: 'Theirs', initiatives: [id(10)] }) };
+    const tr = transport((t) => {
+      t.on('register.search', page([]));
+      t.on('register.get', ok({ element: FIXTURE[9], relations: [] }));
+      t.on('register.list_planning', (input) => {
+        const { kind, states } = input as { kind: string; states: string[] };
+        expect(states).toEqual(['new', 'edited', 'deleted', 'conflicting']);
+        if (kind === 'target') return page([planned(targetRecord(), 'edited')]);
+        return page(kind === 'target_line' ? [planned(lineRecord(0, { note: 'Mine' }), settled ? 'edited' : 'conflicting'), planned(lineRecord(1), 'deleted')] : []);
+      });
+      t.on('register.get_planning', ok({ record: planned(lineRecord(0, { note: 'Mine' }), 'conflicting'), children: [], names: [{ id: id(1), name: 'CRM Classic', core_type: 'application', gone: false }], conflict: { theirs, theirs_revision: 4, fields: ['initiatives', 'note'] } }));
+      t.on('register.resolve_planning', () => {
+        settled = true;
+        return ok(planned(lineRecord(0), 'edited'));
+      });
+      t.on('register.publish', err('RGS_SERVER_TOO_OLD', "Your team's shared register needs updating before it can hold targets and patterns. Your draft is safe."));
+    });
+    const { target } = await draw(ChangeSetReview as Component<never>, {}, tr);
+    const listed = Array.from(target.querySelectorAll('li > label')).map((l) => words(l.textContent));
+    expect(listed).toEqual(['Target: One platform · Changed', 'Target line: Retire CRM Classic · Needs a choice', 'Target line: Retire CRM Classic · Deleted']);
+    const groups = target.querySelectorAll('.choice');
+    expect(words(groups[0]?.textContent)).toBe('Initiatives Yours: – Theirs: Item 10 Keep mine Take theirs');
+    expect(words(groups[1]?.textContent)).toBe('Note Yours: Mine Theirs: Theirs Keep mine Take theirs Edit');
+    await click('Take theirs', groups[0] as ParentNode);
+    await click('Keep mine', groups[1] as ParentNode);
+    expect(tr.sentOf('register.resolve_planning')[0]?.input).toEqual({ id: id(310), choices: [{ field: 'initiatives', choice: { choice: 'take_theirs' } }, { field: 'note', choice: { choice: 'keep_mine' } }] });
+    expect(tr.sentOf('register.resolve')).toHaveLength(0);
+    // Scenario: Error path — an older team server
+    const message = target.querySelector('.message input') as HTMLInputElement;
+    message.value = 'Targets';
+    message.dispatchEvent(new Event('input'));
+    await flush();
+    (target.querySelectorAll('input[type="checkbox"]')[2] as HTMLInputElement).click();
+    await flush();
+    await click('Publish 2 changes', target);
+    expect(tr.sentOf('register.publish')[0]?.input).toEqual({ items: [T1, id(310)], message: 'Targets' });
+    expect(words(target.textContent)).toContain("Your team's shared register needs updating before it can hold targets and patterns. Your draft is safe.");
+    expect(target.querySelectorAll('li > label')).toHaveLength(3);
+  });
+});
+
+describe('the register as a PDF', () => {
+  type Sent = { file_name: string; document: { title: string; as_of: string; sections: { heading: string; parts: { part: string }[] }[] } };
+  const save = async (view: string | null, tr: FakeTransport, before: (target: HTMLElement) => Promise<void> = async () => undefined) => {
+    tr.on('register.save_pdf', ok({ saved_path: 'Report.pdf' }));
+    const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: view }, tr);
+    await before(target);
+    target.querySelector<HTMLButtonElement>('.screen-header [aria-haspopup="menu"]')?.click();
+    await flush();
+    await click('Save as PDF…', target);
+    for (let n = 0; n < 6; n++) await flush();
+    return { target, sent: tr.sentOf('register.save_pdf').at(-1)?.input as Sent | undefined, said: words(target.querySelector('.said')?.textContent) };
+  };
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-29
+  it.each(REGISTER_VIEWS.map((v) => v.view).filter((v) => v !== 'dependencies'))('the %s view saves what it shows under its own name, with the tier and the date', async (view) => {
+    const drawings = ['landscape', 'radar', 'roadmap', 'maturity'];
+    const { sent, said } = await save(view, planning({}, (t) => t.on('register.report', (input) => {
+      const { key, params } = input as { key: string; params: Record<string, unknown> };
+      const known: Record<string, unknown> = { radar: RADAR, roadmap: ROADMAP, maturity_gap: MATURITY, technology_overlap: OVERLAP, portfolio: PORTFOLIO, landscape: LANDSCAPE(2), target_gap: GAP, pattern_check: CHECK };
+      return (known[key] ?? (key === 'matrix' ? matrix(params.cell === 'relation' ? undefined : null) : report([figureFor('application.active', 4)]))) as ReturnType<typeof ok>;
+    })));
+    expect(said, view).toBe('Saved to Report.pdf.');
+    expect(sent?.document.title).toBe(sent?.file_name);
+    expect(sent?.document.as_of, view).toMatch(/^Your draft · \d+ \w+ \d{4}$/);
+    expect(sent?.document.sections.flatMap((s) => s.parts).some((p) => p.part === (drawings.includes(view) ? 'drawing' : 'table')), view).toBe(true);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-29
+  it('saves an open target with its picture as it is shown, and an open pattern with its picture', async () => {
+    const one = await save('targets', planning(), async (target) => {
+      await click('One platform', target);
+      target.querySelector<HTMLInputElement>('input[value="today"]')?.click();
+      await flush();
+    });
+    expect(one.sent?.document.sections.map((s) => s.heading)).toEqual(['Target: One platform']);
+    expect(JSON.stringify(one.sent)).toContain('Show: Today');
+    expect(JSON.stringify(one.sent?.document.sections[0]?.parts.find((p) => p.part === 'drawing'))).not.toContain('New CRM');
+    const two = await save('patterns', planning(), (target) => click('Web app', target));
+    expect(two.sent?.document.sections[0]).toMatchObject({ heading: 'Pattern: Web app' });
+    expect(two.sent?.document.sections[0]?.parts.some((p) => p.part === 'drawing')).toBe(true);
+  });
+
+  // Scenario: Happy path — a register report
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-29
+  it('the element list saves the register report, with a section for each target and pattern and their pictures', async () => {
+    const tr = planning({}, (t) => {
+      t.on('register.field_use', ok([{ decl: { core_type: 'application', key: 'region', label: 'Region', kind: 'string' }, elements: 2 }]));
+      t.on('register.report', (input) => {
+        const known: Record<string, unknown> = { inventory: report([figureFor('application.active', 4)]), landscape: LANDSCAPE(2), portfolio: PORTFOLIO, radar: RADAR, roadmap: ROADMAP, maturity_gap: MATURITY, target_gap: GAP, target_view: VIEW, pattern_check: CHECK };
+        return known[(input as { key: string }).key] as ReturnType<typeof ok>;
+      });
+    });
+    const { sent, said } = await save(null, tr);
+    expect(said).toBe('Saved to Report.pdf.');
+    expect(sent?.document.title).toBe('Architecture register');
+    expect(sent?.document.sections.map((s) => s.heading)).toEqual(['Inventory', 'Landscape map', 'Applications', 'Technology', 'Roadmap', 'Target: One platform', 'Target: One platform', 'Pattern: Web app', 'Maturity assessment', 'Extra fields']);
+    for (const s of sent?.document.sections.filter((x) => /^(Target|Pattern):/.test(x.heading)) ?? []) expect(s.parts.some((p) => p.part === 'drawing'), s.heading).toBe(true);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-29
+  it('leaves out what is empty, says when there is nothing, and draws nothing when the chooser is closed', async () => {
+    const empty = transport((t) => {
+      t.on('register.report', report([]));
+      t.on('register.field_use', ok([]));
+    });
+    const nothing = await save(null, empty);
+    expect(nothing.sent).toBeUndefined();
+    expect(nothing.said).toBe('There is nothing here to save yet.');
+    const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: 'radar' }, transport((t) => t.on('register.save_pdf', err('DSK_DIALOG_CANCELLED', ''))));
+    target.querySelector<HTMLButtonElement>('.screen-header [aria-haspopup="menu"]')?.click();
+    await flush();
+    await click('Save as PDF…', target);
+    expect(words(target.querySelector('.said')?.textContent)).toBe('');
+    expect(target.querySelector('.error-line')).toBeNull();
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-29
+  it('a part of the report that cannot be read stops the PDF with its own sentence', async () => {
+    const tr = transport((t) => {
+      t.on('register.field_use', ok([]));
+      t.on('register.report', (input) => ((input as { key: string }).key === 'radar' ? err('RGS_STORE', 'No room') : report([])));
+    });
+    const { target, sent, said } = await save(null, tr);
+    expect(sent).toBeUndefined();
+    expect(said).toBe('');
+    expect(target.querySelector('.error-line')).not.toBeNull();
   });
 });

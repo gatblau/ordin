@@ -256,18 +256,19 @@ fn extra(
                 .iter()
                 .find(|d| d.core_type == core_type && d.key == field_key)
                 .ok_or_else(|| RegisterRefusal::UnknownField { at: at.clone() })?;
-            if decl.kind != value.kind() {
+            if !fits(decl, &value) {
                 return Err(RegisterRefusal::FieldKind { at });
-            }
-            if let ExtraValue::Enum(choice) = &value {
-                if !decl.enum_values.contains(choice) {
-                    return Err(RegisterRefusal::FieldKind { at });
-                }
             }
         }
         out.insert(field_key, value);
     }
     Ok(out)
+}
+
+/// True when `decl` allows `value`: it is of the declared kind and, for a choice, one of its values.
+pub fn fits(decl: &ExtraFieldDecl, value: &ExtraValue) -> bool {
+    decl.kind == value.kind()
+        && !matches!(value, ExtraValue::Enum(choice) if !decl.enum_values.contains(choice))
 }
 
 /// Builds a relation from its input fields: `kind`, `from`, `to`, `description`, `valid_from`,
@@ -361,6 +362,28 @@ pub fn parent(
         }
     }
     Err(RegisterRefusal::ParentLoop)
+}
+
+/// Checks that initiative `from`, waiting for `to`, would not come to wait for itself. `waited_for`
+/// gives what an initiative waits for by the tier's live `waits_for` relations.
+// spec: ordin-desktop/components/RegisterService#RGS-TP-16
+// spec: ordin-desktop/components/RegisterService#RGS_WAITS_LOOP
+pub fn waits(
+    from: RegisterItemId,
+    to: RegisterItemId,
+    waited_for: impl Fn(RegisterItemId) -> Vec<RegisterItemId>,
+) -> Result<(), RegisterRefusal> {
+    let mut seen = std::collections::HashSet::new();
+    let mut next = vec![to];
+    while let Some(id) = next.pop() {
+        if id == from {
+            return Err(RegisterRefusal::WaitsLoop);
+        }
+        if seen.insert(id) {
+            next.extend(waited_for(id));
+        }
+    }
+    Ok(())
 }
 
 /// The id a field declaration has in the shared register, always the same for one core type and key.

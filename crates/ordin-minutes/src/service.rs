@@ -151,7 +151,11 @@ impl MinutesService {
         }
     }
 
-    pub async fn status(&self, workspace_id: WorkspaceId) -> Result<MinutesStatus, MinutesError> {
+    // spec: ordin-desktop/components/MinutesService#MIN-ST-1
+    pub async fn status(
+        &self,
+        workspace_id: Option<WorkspaceId>,
+    ) -> Result<MinutesStatus, MinutesError> {
         // SPEC-GAP-1: MinutesService.md checks the workspace against the Journal, which has no
         // workspace lookup (the workspaces are the Workspace Service's); `MIN_WORKSPACE_UNKNOWN`
         // is left to the desktop program, which checks before calling (plan 07 FU-011).

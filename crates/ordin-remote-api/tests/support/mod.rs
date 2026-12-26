@@ -230,7 +230,11 @@ pub struct Mock {
     pub only_groups: std::sync::OnceLock<&'static [&'static str]>,
     /// The code every command is refused with, when set.
     pub refuse: std::sync::OnceLock<&'static str>,
+    /// What a method answers, by its name: a result or a refusal's code; `None` leaves it as it is.
+    pub script: std::sync::OnceLock<Script>,
 }
+
+pub type Script = Box<dyn Fn(&str) -> Option<Result<Value, &'static str>> + Send + Sync>;
 
 fn every_group() -> &'static [&'static str] {
     static GROUPS: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
@@ -261,11 +265,17 @@ macro_rules! mock_methods {
                         CallOrigin::LocalScreens => None,
                     };
                     self.calls.lock().unwrap().push(Call { method: stringify!($method), computer_name });
-                    if let Some(code) = self.refuse.get() {
-                        return Err(serde_json::from_value(json!({ "code": code, "message": "The module's sentence." }))
-                            .expect("an error object"));
-                    }
-                    Ok(serde_json::from_value(default_result(stringify!($method)))
+                    let scripted = self.script.get().and_then(|script| script(stringify!($method)));
+                    let result = match (self.refuse.get(), scripted) {
+                        (Some(code), _) => Err(*code),
+                        (None, Some(scripted)) => scripted,
+                        (None, None) => Ok(default_result(stringify!($method))),
+                    };
+                    let result = result.map_err(|code| {
+                        serde_json::from_value::<ServiceError>(json!({ "code": code, "message": "The module's sentence." }))
+                            .expect("an error object")
+                    })?;
+                    Ok(serde_json::from_value(result)
                         .expect("result has the command's shape"))
                 }
             )*

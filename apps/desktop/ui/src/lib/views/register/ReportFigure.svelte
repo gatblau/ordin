@@ -8,11 +8,13 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RG-12
   import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
-  import type { CoreType, Figure, ReportAnswer, ReportKey, SearchRequest, Tier } from '../../service-api/register.gen';
+  import type { CoreType, ReportAnswer, ReportKey, SearchRequest, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
   import EmptyView from './EmptyView.svelte';
-  import { kebab, outcome, TYPE_GROUPS } from './register-model';
+  import { inventorySections } from './register-document';
+  import { kebab, outcome } from './register-model';
+  import { inventoryOf } from './view-layouts';
   import WidgetHeader from './WidgetHeader.svelte';
 
   interface Props {
@@ -34,17 +36,15 @@
     });
   });
   const typeWords = (type: CoreType): string => t(`register-type-${kebab(type)}`);
-  const numberOf = (f: Figure | undefined): number => (typeof f?.value === 'number' ? f.value : 0);
-  const at = (type: CoreType, status: string): Figure | undefined => answer?.figures.find((f) => f.key === `${type}.${status}`);
-  const groups = $derived(TYPE_GROUPS.map((g) => ({
-    id: g.id,
-    cards: g.types
-      .map((type) => ({ type, active: at(type, 'active'), archived: at(type, 'archived') }))
-      .filter((c) => numberOf(c.active) + numberOf(c.archived) > 0),
-  })).filter((g) => g.cards.length > 0));
-  const unused = $derived(TYPE_GROUPS.flatMap((g) => g.types).filter((type) => numberOf(at(type, 'active')) + numberOf(at(type, 'archived')) === 0));
-  const largest = $derived(Math.max(1, ...groups.flatMap((g) => g.cards.map((c) => numberOf(c.active)))));
+  const inventory = $derived(inventoryOf(answer));
+  const groups = $derived(inventory.groups);
+  const unused = $derived(inventory.unused);
+  const largest = $derived(Math.max(1, ...groups.flatMap((g) => g.cards.map((c) => c.active))));
   const shown = (value: unknown): string => (typeof value === 'number' ? String(value) : typeof value === 'object' && value !== null && 'count' in value ? String((value as { count: unknown }).count) : '');
+
+  /** What **Save as PDF…** writes of this view. */
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-29
+  export const sections = () => inventorySections(answer);
 </script>
 
 <section class="report-figure" aria-labelledby="register-report-heading" data-widget="report-figure">
@@ -60,12 +60,12 @@
         <ul class="cards">
           {#each g.cards as c (c.type)}
             <li class="card">
-              <button type="button" class="figure" data-key="{c.type}.active" aria-label={t('register-figure-count', { count: numberOf(c.active), label: typeWords(c.type) })} onclick={() => c.active && ondrill?.(c.active.drill_down)}>
-                <span class="number">{numberOf(c.active)}</span>
+              <button type="button" class="figure" data-key="{c.type}.active" aria-label={t('register-figure-count', { count: c.active, label: typeWords(c.type) })} onclick={() => c.activeFigure && ondrill?.(c.activeFigure.drill_down)}>
+                <span class="number">{c.active}</span>
                 <span class="label">{typeWords(c.type)}</span>
-                <span class="share" aria-hidden="true"><span style:inline-size="{(numberOf(c.active) / largest) * 100}%"></span></span>
+                <span class="share" aria-hidden="true"><span style:inline-size="{(c.active / largest) * 100}%"></span></span>
               </button>
-              {#if numberOf(c.archived) > 0}<button type="button" class="link archived" data-key="{c.type}.archived" onclick={() => c.archived && ondrill?.(c.archived.drill_down)}>{t('register-archived-count', { count: numberOf(c.archived) })}</button>{/if}
+              {#if c.archived > 0}<button type="button" class="link archived" data-key="{c.type}.archived" onclick={() => c.archivedFigure && ondrill?.(c.archivedFigure.drill_down)}>{t('register-archived-count', { count: c.archived })}</button>{/if}
             </li>
           {/each}
         </ul>

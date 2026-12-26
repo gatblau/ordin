@@ -68,12 +68,12 @@ mod with_the_switch {
     const GROUPS: &[&str] = &["team", "team_memory", "team_sync", "register_shared"];
 
     #[test]
-    fn the_nineteen_rows_are_served_to_paired_desktops() {
+    fn the_twenty_rows_are_served_to_paired_desktops() {
         let rows: Vec<_> = CATALOGUE
             .iter()
             .filter(|m| GROUPS.contains(&m.module))
             .collect();
-        assert_eq!(rows.len(), 19);
+        assert_eq!(rows.len(), 20);
         // The three rows of the carrier act on this desktop's own workspaces.
         let local: Vec<_> = rows
             .iter()
@@ -104,7 +104,7 @@ mod with_the_switch {
             ]
         );
         let transfers = rows.iter().filter(|m| m.budget == Budget::Transfer).count();
-        assert_eq!(transfers, 7);
+        assert_eq!(transfers, 8);
         assert_eq!(sent("team.mine", json!({}), GROUPS), Ok("team.mine"));
     }
 
@@ -169,6 +169,13 @@ mod with_the_switch {
             ),
             Err("SVC_INPUT_INVALID")
         );
+        // spec: ordin-desktop/components/RegisterRuntime#RRT-TP-4
+        let pull = |since: i64, until: i64| {
+            let input = json!({"team_id": team, "since": since, "until": until});
+            sent("register_shared.pull_planning", input, GROUPS)
+        };
+        assert_eq!(pull(3, 3), Ok("register_shared.pull_planning"));
+        assert_eq!(pull(3, 2), Err("SVC_INPUT_INVALID"));
     }
 
     #[test]

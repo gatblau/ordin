@@ -505,6 +505,20 @@
       ],
       "type": "object"
     },
+    "MinutesStatusInput": {
+      "additionalProperties": false,
+      "description": "`minutes.status`: everything it answers belongs to the computer; a given workspace is checked first.",
+      "properties": {
+        "workspace_id": {
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "MinutesStopInput": {
       "additionalProperties": false,
       "description": "`minutes.stop`.",
@@ -547,7 +561,7 @@
     },
     "MinutesWorkspaceInput": {
       "additionalProperties": false,
-      "description": "`minutes.status`, `minutes.import`, `minutes.jobs`, `minutes.record`.",
+      "description": "`minutes.import`, `minutes.jobs`, `minutes.record`.",
       "properties": {
         "workspace_id": {
           "format": "uuid",
@@ -880,7 +894,7 @@
     {
       "effect": "read",
       "input": {
-        "$ref": "#/$defs/MinutesWorkspaceInput"
+        "$ref": "#/$defs/MinutesStatusInput"
       },
       "ipc_name": "minutes_status",
       "name": "minutes.status",

@@ -60,6 +60,8 @@ pub(crate) enum Event {
     PullNewer,
     Resolve,
     ImportUpdate,
+    /// A register file brings an item that is not live here.
+    ImportAdd,
 }
 
 /// The table of *Internal Logic* 4. A pair not in it is `RGS_STATE_TRANSITION` and changes nothing.
@@ -90,6 +92,9 @@ pub(crate) fn transition(from: Option<Stored>, event: Event) -> Result<Stored, R
         // spec: ordin-desktop/components/RegisterService#RGS-WR-3
         (Some(Stored::Draft(New)), ImportUpdate) => Stored::Draft(New),
         (Some(Stored::Draft(Edited)), ImportUpdate) => Stored::Draft(Conflicting),
+        // spec: ordin-desktop/components/RegisterService#RGS-IO-3
+        (None | Some(Stored::Removed), ImportAdd) => Stored::Draft(New),
+        (Some(Stored::Draft(Deleted)), ImportAdd) => Stored::Draft(Edited),
         _ => return Err(RegisterError::StateTransition),
     };
     Ok(to)
@@ -373,7 +378,7 @@ mod tests {
         Some(Stored::Draft(Conflicting)),
         Some(Stored::Removed),
     ];
-    const EVENTS: [Event; 7] = [
+    const EVENTS: [Event; 8] = [
         LocalCreate,
         LocalEdit,
         LocalDelete,
@@ -381,9 +386,10 @@ mod tests {
         PullNewer,
         Resolve,
         ImportUpdate,
+        ImportAdd,
     ];
 
-    /// The table of Internal Logic 4, with the rows of RGS-WR-3; every other pair is refused.
+    /// The table of Internal Logic 4, with the rows of RGS-WR-3 and RGS-IO-3; every other pair is refused.
     fn expected(from: Option<Stored>, event: Event) -> Option<Stored> {
         let d = |s| Some(Stored::Draft(s));
         Some(match (from, event) {
@@ -401,6 +407,8 @@ mod tests {
             (f, ImportUpdate) if f == d(Clean) => Stored::Draft(Clean),
             (f, ImportUpdate) if f == d(New) => Stored::Draft(New),
             (f, ImportUpdate) if f == d(Edited) => Stored::Draft(Conflicting),
+            (None | Some(Stored::Removed), ImportAdd) => Stored::Draft(New),
+            (f, ImportAdd) if f == d(Deleted) => Stored::Draft(Edited),
             _ => return None,
         })
     }
@@ -421,6 +429,6 @@ mod tests {
                 }
             }
         }
-        assert_eq!(allowed, 19);
+        assert_eq!(allowed, 22);
     }
 }

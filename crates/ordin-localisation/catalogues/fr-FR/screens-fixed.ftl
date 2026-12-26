@@ -683,6 +683,7 @@ edit-not-saved-format = Cette page n'a pas pu être enregistrée comme page Conf
 # back without saving, asking first when something was changed. Escape is Cancel.
 edit-done = Terminé
 edit-cancel = Annuler
+edit-saving = Enregistrement…
 edit-discard-title = Abandonner vos modifications ?
 edit-discard-verb = Abandonner
 edit-keep-editing = Continuer à modifier

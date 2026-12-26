@@ -151,6 +151,33 @@ mod tests {
         assert_eq!(refusal.code, "SVC_NOT_IN_THIS_VERSION");
     }
 
+    // Scenario: Happy path — a default build
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-6
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-LX-3
+    #[test]
+    fn the_default_switches_hold_the_register_the_team_functions_and_leanix() {
+        let manifest = include_str!("../Cargo.toml");
+        let line = |key: &str| {
+            manifest
+                .lines()
+                .find(|l| l.starts_with(&format!("{key} = [")))
+                .unwrap_or_default()
+                .to_owned()
+        };
+        assert_eq!(
+            line("default"),
+            r#"default = ["team-knowledge", "minutes", "copilot", "sandbox", "register", "team-memory", "leanix"]"#
+        );
+        assert_eq!(line("team-memory"), r#"team-memory = ["team-workspace"]"#);
+        for (switch, group) in [
+            ("register", "register"),
+            ("team-workspace", "team"),
+            ("leanix", "leanix"),
+        ] {
+            assert_eq!(groups().contains(&group), switch_on(switch), "{group}");
+        }
+    }
+
     #[test]
     fn a_command_of_a_group_the_build_answers_passes_the_group_check() {
         let backend = BackendId::new();

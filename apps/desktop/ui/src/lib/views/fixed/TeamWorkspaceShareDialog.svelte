@@ -22,6 +22,8 @@
   import type { TeamFolderChoice, TeamResultsChoice, TeamResultsChoices, TeamWorkspaceSharePreview } from '../../service-api/types.gen';
   import { focusableIn, trapIndex } from '../../shell/focus';
   import ErrorLine from '../ErrorLine.svelte';
+  // spec: ordin-desktop/components/ScreensModule#SM-IB-1
+  import SaveButtons from '../SaveButtons.svelte';
   import { folderSizeLine, splitFolderAddress, type TeamController } from './team.svelte';
   import { accessPhrase } from './team-workspace.svelte';
   import { teamChoice, teamKey, teamLine, teamsOnServers, type TeamOnServer } from './team-servers.svelte';
@@ -182,7 +184,7 @@
     class="team-ws-dialog"
     onsubmit={(e) => {
       e.preventDefault();
-      void submit();
+      if (!resultsOnly) void submit();
     }}
   >
     <h2 id={headingId} bind:this={heading} tabindex="-1">{resultsOnly ? t('team-ws-results-label') : t('team-ws-share-title', { workspace: workspaceName })}</h2>
@@ -292,8 +294,12 @@
     <ErrorLine error={c.error} onretry={() => void c.retry?.()} {onsignin} />
 
     <div class="dialog-buttons">
-      <button type="button" bind:this={cancelButton} onclick={onclose}>{t('confirm-cancel')}</button>
-      <button type="submit" class="go" disabled={busy || options === null || chosen === null}>{resultsOnly ? t('engineering-save') : t('team-ws-share-verb')}</button>
+      {#if resultsOnly}
+        <SaveButtons bind:cancelButton verb={t('engineering-save')} blocked={options === null || chosen === null} onsave={submit} oncancel={onclose} />
+      {:else}
+        <button type="button" bind:this={cancelButton} onclick={onclose}>{t('confirm-cancel')}</button>
+        <button type="submit" class="go" disabled={busy || options === null || chosen === null}>{t('team-ws-share-verb')}</button>
+      {/if}
     </div>
   </form>
   </div>

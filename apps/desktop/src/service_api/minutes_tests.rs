@@ -255,6 +255,10 @@ async fn error_import_for_a_removed_workspace_is_workspace_unknown() {
         let reply = call(&api, name, json!({ "workspace_id": workspace.id })).await;
         assert_eq!(reply, Err("MIN_WORKSPACE_UNKNOWN".to_owned()), "{name}");
     }
+    // With no workspace named, the computer's own settings are answered.
+    // spec: ordin-desktop/components/ServiceApi#SVC-MIN-ST-1
+    let settings = call(&api, "minutes.status", json!({})).await;
+    assert_eq!(settings.unwrap()["settings"]["obs_port"], json!(4455));
     // No dialog was opened for a workspace that is gone.
     assert!(shell.filters.lock().unwrap().is_empty());
     // An unknown workspace is refused the same way.

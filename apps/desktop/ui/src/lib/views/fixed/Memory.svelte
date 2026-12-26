@@ -25,6 +25,8 @@
   import type { FactView, ServiceError, TermView } from '../../service-api/types.gen';
   import ConfirmDialog from '../ConfirmDialog.svelte';
   import ErrorLine from '../ErrorLine.svelte';
+  // spec: ordin-desktop/components/ScreensModule#SM-IB-1
+  import SaveButtons from '../SaveButtons.svelte';
   import AdoptControls from './AdoptControls.svelte';
   import FactLine from './FactLine.svelte';
   import ForgetEverythingDialog from './ForgetEverythingDialog.svelte';
@@ -199,6 +201,10 @@
     const label = renameDraft.trim();
     return label.length >= 1 && label.length <= WORD_LABEL_MAX && label !== wordLabel(term);
   };
+  async function saveCorrection(): Promise<void> {
+    const link = c.detail?.links.find((l) => l.id === correcting?.id);
+    if (link && correcting && (await c.correctLink(link, correcting))) correcting = null;
+  }
   async function saveRename(term: TermView): Promise<void> {
     if (!renameReady(term)) return;
     if (await c.renameWord(term, renameDraft.trim())) renaming = null;
@@ -688,11 +694,6 @@
           <form
             class="correct-link"
             aria-labelledby="memory-correct-heading"
-            onsubmit={(e) => {
-              e.preventDefault();
-              const link = c.detail?.links.find((l) => l.id === correcting?.id);
-              if (link && correcting) void c.correctLink(link, correcting).then((ok) => ok && (correcting = null));
-            }}
           >
             <h4 id="memory-correct-heading">{t('memory-link-correct-title')}</h4>
             <p>{t('memory-link-correct-help')}</p>
@@ -703,8 +704,7 @@
             <select bind:value={correcting.to} aria-label={t('memory-tab-things')}>
               {#each c.things as thing (thing.id)}<option value={thing.id}>{thing.name}</option>{/each}
             </select>
-            <button type="submit">{t('engineering-save')}</button>
-            <button type="button" onclick={() => (correcting = null)}>{t('confirm-cancel')}</button>
+            <SaveButtons main={false} verb={t('engineering-save')} onsave={saveCorrection} oncancel={() => (correcting = null)} />
           </form>
         {/if}
         {#if sameAsOpen}
@@ -759,8 +759,7 @@
                           if (e.key === 'Escape') renaming = null;
                         }}
                       />
-                      <button type="button" class="small primary" disabled={!renameReady(term)} onclick={() => void saveRename(term)}>{t('memory-correct-save')}</button>
-                      <button type="button" class="small" onclick={() => (renaming = null)}>{t('memory-correct-cancel')}</button>
+                      <SaveButtons small main={false} verb={t('memory-correct-save')} blocked={!renameReady(term)} onsave={() => saveRename(term)} oncancel={() => (renaming = null)} />
                     </p>
                     <ErrorLine error={c.errorOn(`word:${term.key}`)} />
                   {:else}

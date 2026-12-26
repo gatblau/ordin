@@ -51,10 +51,10 @@ ci:
 	cargo clippy --workspace -- -D warnings
 	# The same with the minutes switch on: whisper.cpp needs CMake and Clang (plan 07 Phase 9, FU-007).
 	cargo clippy --workspace --features ordin-desktop/minutes -- -D warnings
-	# The register switch (OrdinDesktop.md DSK-RG-1).
-	cargo clippy -p ordin-desktop --features register -- -D warnings
-	# The team server switches (DSK-RG-1), and the server program's team profile (OrdinServer.md SRV-TS-1).
-	cargo clippy -p ordin-desktop -p ordin-server-connector --features ordin-desktop/team-memory,ordin-desktop/register --tests -- -D warnings
+	# The desktop's tests with its default switches, the register and the team server among them (OrdinDesktop.md
+	# DSK-RG-6), then a desktop with none; and the server program's team profile (OrdinServer.md SRV-TS-1).
+	cargo clippy -p ordin-desktop -p ordin-server-connector --tests -- -D warnings
+	cargo clippy -p ordin-desktop --no-default-features -- -D warnings
 	cargo clippy -p ordin-server -p ordin-remote-api -p ordin-team-server -p ordin-register-runtime -p ordin-team-knowledge-server --features ordin-server/team-profile --tests -- -D warnings
 	cargo run -p ordin-service-api --bin ordin-service-api-gen -- check $(SCREENS)
 	# The minutes build writes the same three files plus minutes.gen.ts and minutes.schema.gen.json (plan 07 FU-015);
@@ -155,10 +155,10 @@ test:
 	cargo test --workspace
 	# The crates the minutes switch changes, built with it on (plan 07 Phase 9).
 	cargo test -p ordin-desktop -p ordin-host -p ordin-service-api -p ordin-dictation -p ordin-minutes -p ordin-obs --features ordin-desktop/minutes
-	# The crates the register switch changes, built with it on (DSK-RG-1).
-	cargo test -p ordin-desktop -p ordin-service-api --features ordin-desktop/register
-	# The same with the team server switches (DSK-RG-1), and the server program's team profile (SRV-TS-1).
-	cargo test -p ordin-desktop -p ordin-service-api -p ordin-server-connector --features ordin-desktop/team-memory,ordin-desktop/register
+	# A desktop with no switch on (DSK-RG-6), and the server program's team profile (SRV-TS-1). The register and the
+	# team server are in the workspace run above: they are on by default. Eight tests at a time: each starts the whole
+	# program, and more of them together pass a limit of 1,024 open files.
+	cargo test -p ordin-desktop --no-default-features -- --test-threads=8
 	cargo test -p ordin-server -p ordin-remote-api -p ordin-team-server -p ordin-register-runtime -p ordin-team-knowledge-server --features ordin-server/team-profile
 
 .PHONY: harness-test

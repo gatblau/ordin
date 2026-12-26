@@ -36,6 +36,8 @@
   import type { BackendState } from '../../store/backend-state.svelte';
   import ConfirmDialog from '../ConfirmDialog.svelte';
   import ErrorLine from '../ErrorLine.svelte';
+  // spec: ordin-desktop/components/ScreensModule#SM-IB-1
+  import SaveButtons from '../SaveButtons.svelte';
   import { folderSizeLine, splitFolderAddress, TeamController, teamErrorMessage } from './team.svelte';
   import TeamGrantCard from './TeamGrantCard.svelte';
   import { offersTeamWorkspace, PLACE_STATE_MESSAGE, TeamGrants, teamWorkspaceProblem } from './team-workspace.svelte';
@@ -493,10 +495,6 @@
             describing = false;
           }
         }}
-        onsubmit={(e) => {
-          e.preventDefault();
-          void saveDescriptions();
-        }}
       >
         <h3 id="team-describe-title" tabindex="-1">{t('team-describe')}</h3>
         {#each describeRows as row (row.path)}
@@ -507,8 +505,7 @@
         {/each}
         <p id="team-describe-help">{t('team-describe-help')}</p>
         <ErrorLine error={describeError} onretry={() => void saveDescriptions()} />
-        <button type="submit" data-default="true">{t('engineering-save')}</button>
-        <button type="button" onclick={() => (describing = false)}>{t('confirm-cancel')}</button>
+        <SaveButtons verb={t('engineering-save')} onsave={saveDescriptions} oncancel={() => (describing = false)} />
       </form>
     {/if}
     {#if teamDialog !== null}

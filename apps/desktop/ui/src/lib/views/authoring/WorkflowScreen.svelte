@@ -17,6 +17,8 @@
   import type { ScreenProps } from '../../shell/screens';
   import ConfirmDialog from '../ConfirmDialog.svelte';
   import ErrorLine from '../ErrorLine.svelte';
+  // spec: ordin-desktop/components/ScreensModule#SM-IB-1
+  import SaveButtons from '../SaveButtons.svelte';
   import Icon from '../../icons/Icon.svelte';
   import { appOrNull } from '../fixed/util';
   import { openScreen } from '../../shell/open-item';
@@ -617,8 +619,7 @@
         <input type="text" bind:value={c.changeNote} required />
       </label>
       <div class="actions">
-        <button type="button" data-default="true" disabled={c.changeNote.trim() === ''} onclick={() => void c.save()}>{t('doc-save')}</button>
-        <button type="button" onclick={() => c.cancel()}>{t('doc-cancel')}</button>
+        <SaveButtons verb={t('doc-save')} blocked={c.changeNote.trim() === ''} onsave={() => c.save()} oncancel={() => c.cancel()} />
         {#if c.askingDiscard}
           <span class="question" role="group" aria-label={t('doc-discard-question')}>
             {t('doc-discard-question')}

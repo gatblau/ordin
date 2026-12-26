@@ -54,7 +54,7 @@ pub mod updater;
 pub mod window;
 // The real construction covers the rows no build switch names, and row 3.41a of `team-knowledge`,
 // which is on by default (DSK-TW-1), the rows of `minutes` (3.16a, 3.16b, 3.41a; DSK-MIN-1), which
-// is on by default too (DSK-MIN-6), and row 3.44 of `authoring` (plan 44 FU-007); a build with another
+// is on by default too (DSK-MIN-6), the rows of `register`, `team-memory` and `leanix` (DSK-RG-6, DSK-LX-3), and row 3.44 of `authoring` (plan 44 FU-007); a build with another
 // switch has rows the runner does not construct yet.
 #[cfg(all(
     test,

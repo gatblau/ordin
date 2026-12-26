@@ -174,7 +174,7 @@ describe('The principles screen (SM-AU-3, SM-AU-4, SM-AU-12, SM-AU-13)', () => {
 
   it('reordering and adding enable Save, which sends both lists in their new order', async () => {
     const { target, transport } = await screen(['Cost first', 'Then speed'], [], (t) => t.on('workspaces.set_principles', view(['Then speed', 'Cost first'], ['No weekends'])));
-    const save = [...target.querySelectorAll<HTMLButtonElement>('.actions button')].find((b) => clean(b.textContent) === 'Save') as HTMLButtonElement;
+    const save = [...target.querySelectorAll<HTMLButtonElement>('.actions button')].find((b) => b.getAttribute('aria-label') === 'Save') as HTMLButtonElement;
     expect(save.disabled).toBe(true);
     (target.querySelectorAll('.list')[0]?.querySelectorAll<HTMLButtonElement>('button[aria-label="Move down"]')[0] as HTMLButtonElement).click();
     ([...target.querySelectorAll<HTMLButtonElement>('button.add')].find((b) => clean(b.textContent) === 'Add a boundary') as HTMLButtonElement).click();
@@ -195,7 +195,7 @@ describe('The principles screen (SM-AU-3, SM-AU-4, SM-AU-12, SM-AU-13)', () => {
     const { target } = await screen(['Cost first'], [], (t) => t.on('workspaces.set_principles', err('SVC_INPUT_INVALID', 'Each principle and boundary needs some words.')));
     ([...target.querySelectorAll<HTMLButtonElement>('button.add')].find((b) => clean(b.textContent) === 'Add a boundary') as HTMLButtonElement).click();
     await flush();
-    ([...target.querySelectorAll<HTMLButtonElement>('.actions button')].find((b) => clean(b.textContent) === 'Save') as HTMLButtonElement).click();
+    ([...target.querySelectorAll<HTMLButtonElement>('.actions button')].find((b) => b.getAttribute('aria-label') === 'Save') as HTMLButtonElement).click();
     await flush();
     expect(clean(target.querySelectorAll('.list')[1]?.textContent)).toContain('Each principle and boundary needs some words.');
     expect(clean(target.querySelectorAll('.list')[0]?.textContent)).not.toContain('Each principle and boundary needs some words.');
@@ -207,7 +207,7 @@ describe('The principles screen (SM-AU-3, SM-AU-4, SM-AU-12, SM-AU-13)', () => {
     const { target } = await screen(['Cost first', 'Then speed'], [], (t) => t.on('workspaces.set_principles', err('WS_DATASTORE_UNAVAILABLE', sentence)));
     (target.querySelectorAll('.list')[0]?.querySelectorAll<HTMLButtonElement>('button[aria-label="Move down"]')[0] as HTMLButtonElement).click();
     await flush();
-    const save = [...target.querySelectorAll<HTMLButtonElement>('.actions button')].find((b) => clean(b.textContent) === 'Save') as HTMLButtonElement;
+    const save = [...target.querySelectorAll<HTMLButtonElement>('.actions button')].find((b) => b.getAttribute('aria-label') === 'Save') as HTMLButtonElement;
     save.click();
     await flush();
     // Not tied to one list: drawn once, after both lists.

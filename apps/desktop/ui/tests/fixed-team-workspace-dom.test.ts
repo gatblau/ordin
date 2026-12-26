@@ -40,7 +40,7 @@ async function flush(): Promise<void> {
   }
 }
 const button = (label: string): HTMLButtonElement => {
-  const found = [...document.querySelectorAll('button')].filter((b) => clean(b.textContent) === label).pop();
+  const found = [...document.querySelectorAll('button')].filter((b) => (clean(b.textContent) || b.getAttribute('aria-label')) === label).pop();
   expect(found, `a button named ${label}`).toBeDefined();
   return found as HTMLButtonElement;
 };

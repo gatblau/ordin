@@ -5,6 +5,7 @@
   // made meanwhile is refused, never overwritten.
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-13
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-27
   import { onMount } from 'svelte';
 
   import type { BackendHandle } from '../../backend/backend';
@@ -12,6 +13,8 @@
   import type { CoreType, Element, ExtraFieldDecl, ExtraValue } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
+  // spec: ordin-desktop/components/ScreensModule#SM-IB-1
+  import SaveButtons from '../SaveButtons.svelte';
   import { CORE_TYPES, CRITICALITIES, elementsOf, FITS, kebab, LEVELS, outcome, PHASES, QUADRANTS, RINGS, within } from './register-model';
 
   interface Props {
@@ -19,15 +22,19 @@
     /** The element to change; absent to add one. */
     id?: string | null;
     type?: CoreType;
+    /** What a new element is called to begin with, and whether its type is settled: one a target proposes. */
+    name?: string;
+    typeFixed?: boolean;
     onclose: () => void;
     onsaved: (id: string) => void;
   }
-  let { handle, id = null, type = 'application', onclose, onsaved }: Props = $props();
+  let { handle, id = null, type = 'application', name: called = '', typeFixed = false, onclose, onsaved }: Props = $props();
 
   // svelte-ignore state_referenced_locally
   let core_type = $state<CoreType>(type);
   /** The text of every plain field, by its name in the register; empty is no value. */
-  let text = $state<Record<string, string>>({ status: 'active', criticality: 'none' });
+  // svelte-ignore state_referenced_locally
+  let text = $state<Record<string, string>>({ status: 'active', criticality: 'none', name: called });
   let phases = $state<Record<string, string>>({});
   let tags = $state('');
   let extra = $state<Record<string, string>>({});
@@ -141,10 +148,9 @@
   </label>
 {/snippet}
 
-<form class="element-form" aria-labelledby="register-form-title" data-testid="element-form" onsubmit={(e) => { e.preventDefault(); void save(); }}>
+<form class="element-form" aria-labelledby="register-form-title" data-testid="element-form">
   <div class="bar">
-    <button type="submit" data-default="true" disabled={!ready || saving || (text.name ?? '').trim() === ''}>{t('register-form-save')}</button>
-    <button type="button" onclick={onclose}>{t('register-form-cancel')}</button>
+    <SaveButtons verb={t('register-form-save')} blocked={!ready || (text.name ?? '').trim() === ''} {saving} onsave={save} oncancel={onclose} />
     <h3 id="register-form-title">{id === null ? t('register-add-title') : t('register-edit-title', { name: original?.name ?? '' })}</h3>
   </div>
   <ErrorLine {error} />
@@ -153,7 +159,7 @@
       <legend>{t('register-form-basics')}</legend>
       <div class="grid">
       <label class="field">{t('register-col-type')}
-        <select data-field="core_type" disabled={id !== null} value={core_type} onchange={(e) => (core_type = e.currentTarget.value as CoreType)}>{#each CORE_TYPES as c (c)}<option value={c}>{t(`register-type-${kebab(c)}`)}</option>{/each}</select>
+        <select data-field="core_type" disabled={id !== null || typeFixed} value={core_type} onchange={(e) => (core_type = e.currentTarget.value as CoreType)}>{#each CORE_TYPES as c (c)}<option value={c}>{t(`register-type-${kebab(c)}`)}</option>{/each}</select>
       </label>
       <label class="field double">{t('register-col-name')} <input type="text" maxlength="200" required data-field="name" bind:this={nameBox} bind:value={text.name} /></label>
       <label class="field wide">{t('register-field-description')} <textarea rows="3" maxlength="20000" data-field="description" bind:value={text.description}></textarea></label>
@@ -208,6 +214,8 @@
         {/each}
         </div>
       </fieldset>
+    {:else}
+      <p class="hint" data-testid="extra-hint">{t('register-form-extra-hint')}</p>
     {/if}
   {/if}
 </form>

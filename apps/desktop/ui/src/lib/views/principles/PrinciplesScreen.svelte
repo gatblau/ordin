@@ -16,6 +16,8 @@
   import { ScreenAreaState } from '../../shell/screen-area.svelte';
   import { makeKey, type ScreenProps } from '../../shell/screens';
   import ErrorLine from '../ErrorLine.svelte';
+  // spec: ordin-desktop/components/ScreensModule#SM-IB-1
+  import SaveButtons from '../SaveButtons.svelte';
   import { COUNTER_FROM, forgetPrinciplesModel, MAX_CHARS, PRINCIPLES_SCREEN, principlesModelOf, type ListName } from './principles-model.svelte';
 
   let { backend, workspaceId, instance }: ScreenProps = $props();
@@ -87,7 +89,7 @@
 
     {#if model.saveError !== null && model.saveError.list === null}<ErrorLine error={model.saveError.error} />{/if}
     <div class="actions">
-      <button type="button" data-default="true" disabled={!model.dirty || model.saving} onclick={() => void model.save()}>{t('principles-save')}</button>
+      <SaveButtons verb={t('principles-save')} blocked={!model.dirty} saving={model.saving} onsave={() => model.save()} />
     </div>
 
     {#if model.askingLeave}

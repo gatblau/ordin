@@ -9,6 +9,8 @@
   import type { BackendState } from '../../store/backend-state.svelte';
   import ConfirmDialog from '../ConfirmDialog.svelte';
   import ErrorLine from '../ErrorLine.svelte';
+  // spec: ordin-desktop/components/ScreensModule#SM-IB-1
+  import SaveButtons from '../SaveButtons.svelte';
   import { draftIsEditable, paragraphs, type EmailDraftController } from './mail-controller.svelte';
 
   interface Props {
@@ -50,17 +52,11 @@
     <h2 id="email-draft-heading" tabindex="-1" data-region-focus>{draft.subject}</h2>
     {#if draftedBy !== null}<p class="quiet">{draftedBy}</p>{/if}
     {#if editing}
-      <form
-        onsubmit={(e) => {
-          e.preventDefault();
-          void save();
-        }}
-      >
+      <form>
         <label>{t('block-email-to')} <input type="text" bind:value={to} /></label>
         <input type="text" aria-label={t('block-email-edit')} bind:value={subject} />
         <textarea rows="10" aria-label={t('block-email-edit')} bind:value={body}></textarea>
-        <button type="submit" disabled={c.busy}>{t('doc-save')}</button>
-        <button type="button" onclick={() => (editing = false)}>{t('doc-cancel')}</button>
+        <SaveButtons main={false} verb={t('doc-save')} saving={c.busy} onsave={save} oncancel={() => (editing = false)} />
       </form>
     {:else}
       <p>{t('block-email-to')}: {draft.to.join(', ')}</p>

@@ -12,7 +12,9 @@
   import ErrorLine from '../ErrorLine.svelte';
   import EmptyView from './EmptyView.svelte';
   import ModelSelect from './ModelSelect.svelte';
+  import { overlapSections } from './register-document';
   import { models, outcome, treeOrder, within } from './register-model';
+  import { type Named, overlapCapabilities, overlapCells, overlapColumns } from './view-layouts';
   import WidgetHeader from './WidgetHeader.svelte';
 
   let { handle, tier, onopen }: { handle: BackendHandle; tier: Tier; onopen?: (id: string) => void } = $props();
@@ -38,24 +40,21 @@
     };
   });
 
-  interface Named { id: string; name: string }
-  interface Capability extends Named { parent: string | null }
-  interface Cell { row: string; column: string | null; count: number; components: Named[] }
-  const value = <T,>(key: string): T | undefined => answer?.figures.find((f) => f.key === key)?.value as T | undefined;
-  const every = $derived(shows === 'technology' ? (value<{ elements: Capability[] }>('rows')?.elements ?? []) : []);
-  const cells = $derived(value<{ cells: Cell[] }>('cells')?.cells ?? []);
+  const every = $derived(shows === 'technology' ? overlapCapabilities(answer) : []);
+  const cells = $derived(overlapCells(answer));
   const at = $derived(new Map(cells.map((c) => [`${c.row}|${c.column ?? ''}`, c])));
   /** Only the capabilities with a component behind them; an empty row says nothing about overlap. */
   const rows = $derived(treeOrder(within(every, model)).map((r) => r.item).filter((c) => cells.some((x) => x.row === c.id)));
-  const columns = $derived<{ id: string | null; name: string }[]>([
-    ...(value<{ elements: Named[] }>('columns')?.elements ?? []).filter((c) => cells.some((x) => x.column === c.id)),
-    ...(value<{ no_family: boolean }>('columns')?.no_family ? [{ id: null, name: t('register-overlap-no-family') }] : []),
-  ]);
+  const columns = $derived(overlapColumns(answer));
   /** 1 is one technology; 2, 3 and 4 or more are drawn hotter. */
   const heat = (count: number): number => Math.min(count, 4);
   const open = $derived(chosen === null ? null : (at.get(`${chosen.row}|${chosen.column ?? ''}`) ?? null));
   const ranked = $derived(shows === 'application' ? (answer?.figures ?? []).map((f) => ({ id: f.key, name: f.label, ...(f.value as { count: number; applications: Named[] }) })) : []);
   const most = $derived(Math.max(1, ...ranked.map((r) => r.count)));
+
+  /** What **Save as PDF…** writes of this view. */
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-29
+  export const sections = () => overlapSections(shows === 'technology' ? { rows, columns, count: (row, column) => at.get(`${row}|${column ?? ''}`)?.count ?? 0 } : { ranked });
 </script>
 
 <section class="overlap" aria-labelledby="register-overlap-heading" data-widget="overlap-map">

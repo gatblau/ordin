@@ -1,4 +1,4 @@
-//! The thirteen reports (RegisterService.md *Public Interface* report table and *Internal Logic* 15).
+//! The sixteen reports (RegisterService.md *Public Interface* report table and *Internal Logic* 15).
 //!
 //! Each report is a fixed function over one tier's items: the live elements (not deleted, not
 //! archived) and live relations, either as they are now or as of the end of a date. A tier loads its
@@ -9,11 +9,12 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use chrono::{DateTime, Months, NaiveDate, Utc};
 use serde_json::{json, Map, Value};
 
+use super::planning::{link_name, own_name, PlanningKind, PlanningRecord};
 use super::wire::{end_of, Figure, Filter, FilterOp, ReportKey, ReportRequest, SearchRequest};
 use super::{
     is_dependency_kind, relation_allowed, rules, CoreType, Criticality, Element, ElementStatus,
     ExtraFieldDecl, FitLevel, LifecyclePhaseName, MaturityLevel, PortfolioQuadrant, RadarRing,
-    RegisterRefusal, Relation, SharedRevision, Tier, RELATION_CATALOGUE,
+    RegisterRefusal, Relation, SharedRevision, Tier, RELATION_CATALOGUE, WAITS_FOR,
 };
 use crate::RegisterItemId;
 
@@ -49,7 +50,7 @@ impl<'i> Snapshot<'i> {
     }
 }
 
-fn figure(
+pub(super) fn figure(
     key: impl Into<String>,
     label: impl Into<String>,
     value: Value,
@@ -63,7 +64,12 @@ fn figure(
     }
 }
 
-fn element_ref(e: &Element) -> Value {
+/// True when the relation's validity holds `on`.
+pub(super) fn in_force(r: &Relation, on: NaiveDate) -> bool {
+    r.valid_from.is_none_or(|from| from <= on) && r.valid_to.is_none_or(|to| to >= on)
+}
+
+pub(super) fn element_ref(e: &Element) -> Value {
     json!({ "id": e.id, "name": e.name, "core_type": e.core_type })
 }
 
@@ -178,6 +184,8 @@ pub struct ReportInputs {
     pub relation_versions: Vec<RecordedRelation>,
     /// The items of [`ReportPlan::changes_between`].
     pub differences: Vec<ItemDifference>,
+    /// Every live planning record, when [`ReportPlan::reads_planning`] says so.
+    pub planning: Vec<PlanningRecord>,
 }
 
 /// A report whose parameters have been checked.
@@ -208,6 +216,7 @@ enum Plan {
         from: NaiveDate,
         to: NaiveDate,
         objectives: Option<Vec<RegisterItemId>>,
+        target: Option<RegisterItemId>,
     },
     MaturityGap,
     DependencyImpact {
@@ -226,6 +235,18 @@ enum Plan {
         /// In catalogue order.
         kinds: Vec<&'static str>,
         cell: Option<Value>,
+    },
+    TargetGap {
+        target: RegisterItemId,
+    },
+    PatternCheck {
+        pattern: Option<RegisterItemId>,
+        application: Option<RegisterItemId>,
+    },
+    TargetView {
+        target: RegisterItemId,
+        /// With what the target's items are linked to.
+        context: bool,
     },
 }
 
@@ -301,7 +322,7 @@ impl ReportPlan {
                 }
             }
             ReportKey::Roadmap => {
-                only(p, &["from", "to", "objectives"])?;
+                only(p, &["from", "to", "objectives", "target"])?;
                 let from = date_param(p, "from")?.ok_or_else(|| RegisterRefusal::param("from"))?;
                 let to = date_param(p, "to")?.ok_or_else(|| RegisterRefusal::param("to"))?;
                 if from > to {
@@ -318,6 +339,7 @@ impl ReportPlan {
                     from,
                     to,
                     objectives,
+                    target: id_param(p, "target")?,
                 }
             }
             ReportKey::MaturityGap => {
@@ -374,6 +396,32 @@ impl ReportPlan {
                     cell: p.get("cell").cloned(),
                 }
             }
+            ReportKey::TargetGap => {
+                only(p, &["target"])?;
+                Plan::TargetGap {
+                    target: id_param(p, "target")?
+                        .ok_or_else(|| RegisterRefusal::param("target"))?,
+                }
+            }
+            ReportKey::PatternCheck => {
+                only(p, &["pattern", "application"])?;
+                Plan::PatternCheck {
+                    pattern: id_param(p, "pattern")?,
+                    application: id_param(p, "application")?,
+                }
+            }
+            ReportKey::TargetView => {
+                only(p, &["target", "context"])?;
+                Plan::TargetView {
+                    target: id_param(p, "target")?
+                        .ok_or_else(|| RegisterRefusal::param("target"))?,
+                    context: match p.get("context") {
+                        None | Some(Value::Null) => true,
+                        Some(Value::Bool(context)) => *context,
+                        Some(_) => return Err(RegisterRefusal::param("context")),
+                    },
+                }
+            }
         }))
     }
 
@@ -394,6 +442,21 @@ impl ReportPlan {
             Plan::Radar { .. } => Some("uses"),
             _ => None,
         }
+    }
+
+    /// True when the report reads the planning records.
+    pub fn reads_planning(&self) -> bool {
+        matches!(
+            self.0,
+            Plan::TargetGap { .. }
+                | Plan::TargetView { .. }
+                | Plan::PatternCheck { .. }
+                | Plan::Changes { .. }
+                | Plan::Roadmap {
+                    target: Some(_),
+                    ..
+                }
+        )
     }
 
     /// The two revisions the `changes` report compares.
@@ -421,7 +484,15 @@ impl ReportPlan {
                 from,
                 to,
                 objectives,
-            } => Ok(inputs.roadmap(*from, *to, objectives.as_deref())),
+                target,
+            } => {
+                let target = target.map(|id| inputs.target_roadmap(id)).transpose()?;
+                let only = target.as_ref().map(|(initiatives, _)| initiatives);
+                let (mut figures, truncated) =
+                    inputs.roadmap(*from, *to, objectives.as_deref(), only);
+                figures.extend(target.map(|(_, figure)| figure));
+                Ok((figures, truncated))
+            }
             Plan::MaturityGap => Ok(inputs.maturity_gap()),
             Plan::DependencyImpact { id, steps } => inputs.dependency_impact(*id, *steps),
             Plan::Duplication => Ok(inputs.duplication()),
@@ -433,6 +504,12 @@ impl ReportPlan {
                 kinds,
                 cell,
             } => inputs.matrix(*rows, *columns, kinds, cell.as_ref()),
+            Plan::TargetGap { target } => inputs.target_gap(*target),
+            Plan::PatternCheck {
+                pattern,
+                application,
+            } => inputs.pattern_check(*pattern, *application),
+            Plan::TargetView { target, context } => inputs.target_view(*target, *context),
         }
     }
 }
@@ -471,7 +548,10 @@ impl ReportInputs {
     }
 
     /// A search for exactly these elements.
-    fn drill_ids<'a>(&self, ids: impl IntoIterator<Item = &'a RegisterItemId>) -> SearchRequest {
+    pub(super) fn drill_ids<'a>(
+        &self,
+        ids: impl IntoIterator<Item = &'a RegisterItemId>,
+    ) -> SearchRequest {
         let mut search = SearchRequest::all(self.tier);
         let ids: Vec<_> = ids.into_iter().collect();
         // `one_of` takes at least one value, so no element is asked for as an id no element has.
@@ -506,7 +586,8 @@ impl ReportInputs {
 
     /// The `changes` report.
     // Three figures, `added`, `edited` and `deleted`, each with its count and its items; an item is an element
-    // or a relation. A field declaration is left out: it has no name or page to open.
+    // or a relation. A field declaration is left out: it has no name or page to open. A planning record is an
+    // item too, under its own kind.
     // spec: ordin-desktop/components/RegisterService#RGS-WR-11
     fn changes(&self) -> (Vec<Figure>, bool) {
         let mut rows: BTreeMap<&str, Vec<Value>> = BTreeMap::new();
@@ -525,9 +606,19 @@ impl ReportInputs {
             let body = d.after.as_ref().or(d.before.as_ref());
             let field = |name: &str| body.and_then(|b| b.get(name)).cloned();
             let mut row = json!({ "id": d.id, "item_kind": d.item_kind });
-            for name in ["name", "core_type", "kind", "from", "to"] {
+            let planning = body
+                .filter(|_| PlanningKind::parse(&d.item_kind).is_some())
+                .and_then(|b| serde_json::from_value::<PlanningRecord>(b.clone()).ok());
+            let fields: &[&str] = match &planning {
+                Some(record) => {
+                    row["name"] = json!(self.planning_name(record));
+                    &["outcome"]
+                }
+                None => &["name", "core_type", "kind", "from", "to"],
+            };
+            for name in fields {
                 if let Some(value) = field(name) {
-                    row[name] = value;
+                    row[*name] = value;
                 }
             }
             rows.entry(what).or_default().push(row);
@@ -549,6 +640,25 @@ impl ReportInputs {
         })
         .collect();
         (figures, truncated)
+    }
+
+    /// A planning record's name: its own, or the name of what it is about.
+    fn planning_name(&self, record: &PlanningRecord) -> String {
+        if let PlanningRecord::PatternLink(link) = record {
+            let named = |id| self.planning.iter().find(|r| r.id() == id);
+            return link_name(link, |id| named(id).and_then(own_name).map(str::to_owned));
+        }
+        if let Some(name) = own_name(record) {
+            return name.to_owned();
+        }
+        let about = record.subject();
+        let element = self.elements.iter().find(|e| Some(e.id) == about);
+        let role = self.planning.iter().find(|r| Some(r.id()) == about);
+        element
+            .map(|e| e.name.as_str())
+            .or_else(|| role.and_then(own_name))
+            .unwrap_or_default()
+            .to_owned()
     }
 
     fn inventory(&self) -> Vec<Figure> {
@@ -924,11 +1034,40 @@ impl ReportInputs {
         Ok((figures, truncated))
     }
 
+    /// What an initiative of the roadmap waits for, by name.
+    // spec: ordin-desktop/components/RegisterService#RGS-TP-16
+    fn waits_for(
+        &self,
+        snapshot: &Snapshot<'_>,
+        initiative: &Element,
+        drawn: &HashSet<RegisterItemId>,
+    ) -> Vec<Value> {
+        let mut others: Vec<(&Element, RegisterItemId)> = snapshot
+            .relations_of(WAITS_FOR)
+            .filter(|r| r.from == initiative.id && in_force(r, self.today))
+            .map(|r| (snapshot.elements[&r.to], r.id))
+            .collect();
+        others.sort_by(|a, b| (&a.0.name, a.0.id).cmp(&(&b.0.name, b.0.id)));
+        others
+            .into_iter()
+            .map(|(other, relation)| {
+                let clash = match (initiative.start, other.end) {
+                    (_, None) => Some("undated"),
+                    (Some(start), Some(end)) if start < end => Some("starts_early"),
+                    _ => None,
+                };
+                json!({ "relation": relation, "id": other.id, "name": other.name, "start": other.start,
+                    "end": other.end, "drawn": drawn.contains(&other.id), "clash": clash })
+            })
+            .collect()
+    }
+
     fn roadmap(
         &self,
         from: NaiveDate,
         to: NaiveDate,
         objectives: Option<&[RegisterItemId]>,
+        only: Option<&HashSet<RegisterItemId>>,
     ) -> (Vec<Figure>, bool) {
         let snapshot = self.snapshot();
         let mut under: BTreeMap<Option<RegisterItemId>, Vec<&Element>> = BTreeMap::new();
@@ -936,6 +1075,9 @@ impl ReportInputs {
         let mut rows = 0usize;
         let mut truncated = false;
         for initiative in snapshot.of_type(CoreType::Initiative) {
+            if only.is_some_and(|only| !only.contains(&initiative.id)) {
+                continue;
+            }
             let (Some(start), Some(end)) = (initiative.start, initiative.end) else {
                 undated.push(element_ref(initiative));
                 continue;
@@ -958,13 +1100,17 @@ impl ReportInputs {
                 under.entry(Some(goal)).or_default().push(initiative);
             }
         }
+        if let Some(wanted) = objectives {
+            under.retain(|objective, _| objective.is_some_and(|o| wanted.contains(&o)));
+        }
+        let drawn: HashSet<RegisterItemId> = under
+            .values()
+            .flatten()
+            .take(REPORT_ROWS)
+            .map(|i| i.id)
+            .collect();
         let mut figures = Vec::new();
         for (objective, initiatives) in under {
-            if let Some(wanted) = objectives {
-                if !objective.is_some_and(|o| wanted.contains(&o)) {
-                    continue;
-                }
-            }
             let mut listed = Vec::new();
             for initiative in initiatives {
                 if rows >= REPORT_ROWS {
@@ -1008,6 +1154,7 @@ impl ReportInputs {
                 v["end"] = json!(initiative.end);
                 v["elements"] = json!(elements);
                 v["replaces"] = json!(replaces);
+                v["waits_for"] = json!(self.waits_for(&snapshot, initiative, &drawn));
                 listed.push(v);
             }
             let (key, label) = match objective {

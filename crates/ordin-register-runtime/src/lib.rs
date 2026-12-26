@@ -26,6 +26,7 @@ use ordin_types::id::TeamChangeSetId;
 use ordin_types::{RegisterItemId, TeamId, TeamItemId};
 use serde_json::Value;
 use sqlx::{PgPool, Row};
+use tracing::Instrument as _;
 
 pub use error::{RegisterRuntimeError, ALL_CODES};
 
@@ -36,11 +37,21 @@ pub const PULL_PAGE: usize = 500;
 /// The most bytes of item bodies in one page of `pull`, so that a page stays under the reply limit.
 const PULL_PAGE_BYTES: i64 = 8 * 1024 * 1024;
 
-const MIGRATIONS: &[MigrationStep] = &[(
-    1,
-    "create the shared register",
-    include_str!("sql/postgres_v1.sql"),
-)];
+/// The same for a page of `pull_planning`.
+const PLANNING_PAGE_BYTES: i64 = 4 * 1024 * 1024;
+
+const MIGRATIONS: &[MigrationStep] = &[
+    (
+        1,
+        "create the shared register",
+        include_str!("sql/postgres_v1.sql"),
+    ),
+    (
+        2,
+        "add targets and patterns",
+        include_str!("sql/postgres_v2.sql"),
+    ),
+];
 
 /// The shared tier of the register.
 #[derive(Clone)]
@@ -114,13 +125,7 @@ impl RegisterRuntime {
     ) -> Result<SharedPullPage, RegisterRuntimeError> {
         self.team.authorise(team, origin, TeamRole::Reader).await?;
         self.team.require_function(TeamFunction::Register).await?;
-        let (after_revision, after_id) = match cursor {
-            Some(cursor) => cursor
-                .split_once(':')
-                .and_then(|(r, id)| Some((r.parse().ok()?, id.parse().ok()?)))
-                .ok_or_else(|| RegisterRuntimeError::of(error::INPUT_INVALID))?,
-            None => (since.0, uuid::Uuid::max()),
-        };
+        let (after_revision, after_id) = page_start(since, cursor)?;
         let mut tx = read::snapshot(&self.pool).await?;
         let revision = read::revision(&mut tx, team).await?;
         let rows = sqlx::query(
@@ -141,18 +146,7 @@ impl RegisterRuntime {
         .bind(PULL_PAGE_BYTES)
         .fetch_all(&mut *tx)
         .await?;
-        let found = rows.first().map_or(0, |r| r.get::<i64, _>("found_rows"));
-        let items = rows
-            .iter()
-            .map(shared_item)
-            .collect::<Result<Vec<_>, _>>()?;
-        let next = rows.last().filter(|_| found > rows.len() as i64).map(|r| {
-            format!(
-                "{}:{}",
-                r.get::<i64, _>("revision"),
-                r.get::<uuid::Uuid, _>("id")
-            )
-        });
+        let (items, next) = page_of(&rows)?;
         tracing::info!(target: "ordin::register_runtime", team_id = %team, revision = revision.0, items = items.len(), "register_runtime.pull");
         Ok(SharedPullPage {
             items,
@@ -160,6 +154,86 @@ impl RegisterRuntime {
             next,
         })
     }
+
+    /// `register_shared.pull_planning`: the planning records changed after `since` and up to `until`,
+    /// deleted ones included. `pull` never returns one, so an older desktop still pulls the rest.
+    // spec: ordin-desktop/components/RegisterRuntime#RRT-TP-4
+    // spec: ordin-desktop/components/RegisterRuntime#RRT-TP-5
+    pub async fn pull_planning(
+        &self,
+        team: TeamId,
+        origin: &CallOrigin,
+        since: SharedRevision,
+        until: SharedRevision,
+        cursor: Option<&str>,
+    ) -> Result<SharedPullPage, RegisterRuntimeError> {
+        let span = tracing::info_span!("register_runtime.pull_planning", team_id = %team);
+        async {
+            self.team.authorise(team, origin, TeamRole::Reader).await?;
+            self.team.require_function(TeamFunction::Register).await?;
+            let (after_revision, after_id) = page_start(since, cursor)?;
+            let mut tx = read::snapshot(&self.pool).await?;
+            let revision = read::revision(&mut tx, team).await?;
+            let rows = sqlx::query(
+                "WITH found AS ( \
+                   SELECT id, 'planning' AS item_kind, body, revision, deleted FROM register_runtime.planning \
+                   WHERE team_id = $1 AND (revision, id) > ($2, $3) AND revision <= $6 ORDER BY revision, id LIMIT $4 \
+                 ), measured AS ( \
+                   SELECT *, row_number() OVER page AS place, count(*) OVER () AS found_rows, \
+                     sum(octet_length(body::text)) OVER page AS body_bytes \
+                   FROM found WINDOW page AS (ORDER BY revision, id) \
+                 ) SELECT * FROM measured WHERE place = 1 OR (place < $4 AND body_bytes <= $5) \
+                 ORDER BY revision, id",
+            )
+            .bind(team.0)
+            .bind(after_revision)
+            .bind(after_id)
+            .bind(PULL_PAGE as i64 + 1)
+            .bind(PLANNING_PAGE_BYTES)
+            .bind(until.0)
+            .fetch_all(&mut *tx)
+            .await?;
+            let (items, next) = page_of(&rows)?;
+            tracing::info!(target: "ordin::register_runtime", revision = revision.0, planning_items = items.len(), "register_runtime.pull_planning");
+            Ok(SharedPullPage {
+                items,
+                revision,
+                next,
+            })
+        }
+        .instrument(span)
+        .await
+    }
+}
+
+/// Where a page of a pull starts: after the cursor's item, or after every item of `since`.
+fn page_start(
+    since: SharedRevision,
+    cursor: Option<&str>,
+) -> Result<(i64, uuid::Uuid), RegisterRuntimeError> {
+    match cursor {
+        Some(cursor) => cursor
+            .split_once(':')
+            .and_then(|(r, id)| Some((r.parse().ok()?, id.parse().ok()?)))
+            .ok_or_else(|| RegisterRuntimeError::of(error::INPUT_INVALID)),
+        None => Ok((since.0, uuid::Uuid::max())),
+    }
+}
+
+/// The items of a page and the cursor of the next one, when there is one.
+fn page_of(
+    rows: &[sqlx::postgres::PgRow],
+) -> Result<(Vec<SharedItem>, Option<String>), RegisterRuntimeError> {
+    let found = rows.first().map_or(0, |r| r.get::<i64, _>("found_rows"));
+    let items = rows.iter().map(shared_item).collect::<Result<_, _>>()?;
+    let next = rows.last().filter(|_| found > rows.len() as i64).map(|r| {
+        format!(
+            "{}:{}",
+            r.get::<i64, _>("revision"),
+            r.get::<uuid::Uuid, _>("id")
+        )
+    });
+    Ok((items, next))
 }
 
 fn shared_item(row: &sqlx::postgres::PgRow) -> Result<SharedItem, RegisterRuntimeError> {
@@ -179,6 +253,10 @@ fn shared_item(row: &sqlx::postgres::PgRow) -> Result<SharedItem, RegisterRuntim
                 relation: serde_json::from_value(body)?,
                 base,
             },
+            "planning" => RegisterChange::UpsertPlanning {
+                record: serde_json::from_value(body)?,
+                base,
+            },
             _ => RegisterChange::DeclareField {
                 decl: serde_json::from_value(body)?,
                 base,
@@ -195,6 +273,8 @@ fn team_change(change: Value) -> Option<TeamChange> {
     let (item_kind, id) = match change.get("op")?.as_str()? {
         "upsert_element" => ("element", text(change.pointer("/element/id"))?),
         "upsert_relation" => ("relation", text(change.pointer("/relation/id"))?),
+        // spec: ordin-desktop/components/RegisterRuntime#RRT-TP-1
+        "upsert_planning" => ("planning", text(change.pointer("/record/id"))?),
         "delete" => ("delete", text(change.get("id"))?),
         "declare_field" => (
             "field_decl",

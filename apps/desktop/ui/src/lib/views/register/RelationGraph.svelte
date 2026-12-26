@@ -14,7 +14,7 @@
 
   let { handle, tier, id, name }: { handle: BackendHandle; tier: Tier; id: string; name: string } = $props();
   const KINDS = ['supports', 'uses', 'provided_by', 'consumed_by', 'owns', 'changes', 'contributes_to', 'replaces',
-    'depends_on', 'provides', 'groups', 'accesses', 'creates', 'carries'];
+    'depends_on', 'provides', 'groups', 'accesses', 'creates', 'carries', 'improves', 'waits_for'];
 
   let depth = $state(1);
   let kind = $state('');

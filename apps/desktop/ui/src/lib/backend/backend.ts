@@ -150,6 +150,12 @@ export const WAITS_FOR_PERSON: ReadonlySet<string> = new Set([
   // The LeanIX sign-in window answers within 10 minutes; a build without leanix refuses them.
   'leanix.connect',
   'leanix.sign_in_again',
+  // SVC-RG-5: the register file and the PDF, and the two large writes.
+  'register.export',
+  'register.read_import',
+  'register.apply_import',
+  'register.delete_many',
+  'register.save_pdf',
 ]);
 
 function failure(code: string): CommandOutcome<never> {

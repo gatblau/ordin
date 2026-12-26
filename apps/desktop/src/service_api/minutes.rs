@@ -68,9 +68,12 @@ mod built {
         // spec: ordin-desktop/components/ServiceApi#SVC-MIN-1
         pub(in crate::service_api) async fn min_status(
             &self,
-            input: api::MinutesWorkspaceInput,
+            input: api::MinutesStatusInput,
         ) -> Result<api::MinutesStatus, ServiceError> {
-            self.minutes_workspace(input.workspace_id).await?;
+            // spec: ordin-desktop/components/ServiceApi#SVC-MIN-ST-1
+            if let Some(workspace) = input.workspace_id {
+                self.minutes_workspace(workspace).await?;
+            }
             self.minutes()?
                 .status(input.workspace_id)
                 .await

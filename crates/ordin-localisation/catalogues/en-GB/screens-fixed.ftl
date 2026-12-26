@@ -683,6 +683,7 @@ edit-not-saved-format = This page couldn't be saved as a Confluence page. Nothin
 # back without saving, asking first when something was changed. Escape is Cancel.
 edit-done = Done
 edit-cancel = Cancel
+edit-saving = Saving…
 edit-discard-title = Discard your changes?
 edit-discard-verb = Discard
 edit-keep-editing = Keep editing

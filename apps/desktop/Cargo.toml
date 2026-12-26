@@ -14,10 +14,13 @@ name = "ordin"
 path = "src/main.rs"
 
 # Build switches (OrdinDesktop.md amendment January 2026, DSK-UP-1; Playbook §9). `team-knowledge` (DSK-TW-1)
-# and `minutes` (DSK-MIN-6) are on by default, and so are `copilot` and `sandbox` (Release 2); every other switch is off by
-# default, and a shipped version's manifest lists the switches its release turns on.
+# and `minutes` (DSK-MIN-6) are on by default, and so are `copilot` and `sandbox` (Release 2), `register` and
+# `team-memory`, which turns on `team-workspace` (DSK-RG-6), and `leanix` (DSK-LX-3); every other switch is off by default, and a shipped
+# version's manifest lists the switches its release turns on.
 [features]
-default = ["team-knowledge", "minutes", "copilot", "sandbox"]
+# spec: ordin-desktop/components/OrdinDesktop#DSK-RG-6
+# spec: ordin-desktop/components/OrdinDesktop#DSK-LX-3
+default = ["team-knowledge", "minutes", "copilot", "sandbox", "register", "team-memory", "leanix"]
 sandbox = ["dep:ordin-sandbox"]
 dictation = ["dep:ordin-dictation"]
 copilot = ["dep:ordin-copilot-adapter"]
@@ -27,8 +30,7 @@ team-knowledge = ["dep:ordin-team-knowledge"]
 authoring = ["dep:ordin-authoring", "ordin-host/authoring", "ordin-service-api/authoring"]
 handover = ["mail", "slack", "dep:ordin-handover"]
 telegram = ["dep:ordin-telegram-adapter", "dep:ordin-telegram-service"]
-# LeanIX as an agent tool (OrdinDesktop.md DSK-LX-1, ADR-148): off by default, like every switch but
-# the four above.
+# LeanIX as an agent tool (OrdinDesktop.md DSK-LX-1, ADR-148), on by default (DSK-LX-3).
 leanix = ["dep:ordin-leanix", "dep:ordin-leanix-service", "dep:secrecy"]
 hosted-agents = ["dep:ordin-hosted-agent-adapter"]
 # Row 3.13a only; `ordin-knowledge-query-client` stays a normal dependency (the Memory Service needs it).

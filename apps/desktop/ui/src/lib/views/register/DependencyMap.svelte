@@ -9,11 +9,14 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RG-14
   import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
-  import type { CoreType, Element, ReportAnswer, Tier } from '../../service-api/register.gen';
+  import type { Element, ReportAnswer, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
   import EmptyView from './EmptyView.svelte';
-  import { elementsOf, kebab, kindWords, outcome } from './register-model';
+  import { pathOf } from './picture';
+  import { dependencySections } from './register-document';
+  import { elementsOf, outcome } from './register-model';
+  import { columnWords, dependencyDrawing, type DependencyNode, dependencySide, dependencyStart, NODE, nodeWords } from './view-layouts';
   import WidgetHeader from './WidgetHeader.svelte';
 
   interface Props {
@@ -48,64 +51,28 @@
     void elementsOf(handle, tier, ['application', 'it_component', 'interface']).then((got) => (choices = got.items));
   });
 
-  interface Row { id: string; name: string; core_type?: CoreType; distance: number; criticality: string; single_point_of_failure: boolean }
-  const value = <T,>(key: string): T | undefined => answer?.figures.find((f) => f.key === key)?.value as T | undefined;
-  const side = (key: string): Row[] => value<{ rows?: Row[] }>(key)?.rows ?? [];
-  const start = $derived(value<Row | null>('start') ?? null);
+  const start = $derived(dependencyStart(answer));
   const title = $derived(name ?? start?.name ?? '');
-  const empty = $derived(answer !== null && side('upstream').length === 0 && side('downstream').length === 0);
+  const empty = $derived(answer !== null && dependencySide(answer, 'upstream').length === 0 && dependencySide(answer, 'downstream').length === 0);
 
-  const WIDTH = 220;
-  const HEIGHT = 58;
-  const ACROSS = 80;
-  const DOWN = 14;
-  const TOP = 30;
-  interface Node { row: Row; column: number; x: number; y: number }
-  /** Columns by signed distance, each centred on the tallest. */
-  const drawing = $derived.by(() => {
-    const centre: Row = { id: start?.id ?? asked ?? '', name: title, core_type: start?.core_type, distance: 0, criticality: start?.criticality ?? 'none', single_point_of_failure: start?.single_point_of_failure ?? false };
-    const seen = new Set([centre.id]);
-    const columns = new Map<number, Row[]>([[0, [centre]]]);
-    for (const [key, sign] of [['downstream', 1], ['upstream', -1]] as const) {
-      for (const r of side(key)) {
-        // An element on both sides, as in a circle of dependencies, is drawn once.
-        if (seen.has(r.id)) continue;
-        seen.add(r.id);
-        const at = sign * r.distance;
-        columns.set(at, [...(columns.get(at) ?? []), r]);
-      }
-    }
-    const order = [...columns.keys()].sort((a, b) => a - b);
-    const tallest = Math.max(...[...columns.values()].map((c) => c.length));
-    const height = tallest * (HEIGHT + DOWN) - DOWN;
-    const nodes = new Map<string, Node>();
-    order.forEach((column, i) => {
-      const rows = columns.get(column) ?? [];
-      const offset = (height - (rows.length * (HEIGHT + DOWN) - DOWN)) / 2;
-      rows.forEach((row, n) => nodes.set(row.id, { row, column, x: i * (WIDTH + ACROSS), y: TOP + offset + n * (HEIGHT + DOWN) }));
-    });
-    return { nodes, order, width: order.length * (WIDTH + ACROSS) - ACROSS, height: height + TOP };
-  });
-  interface Link { from: string; to: string; kind: string }
-  const links = $derived((value<{ links?: Link[] }>('links')?.links ?? []).flatMap((l) => {
-    const a = drawing.nodes.get(l.from);
-    const b = drawing.nodes.get(l.to);
-    if (a === undefined || b === undefined) return [];
-    const [y1, y2] = [a.y + HEIGHT / 2, b.y + HEIGHT / 2];
-    // Forwards from the right edge to the next left edge; a link within a column, or backwards, loops round.
-    const path = b.x > a.x
-      ? `M${a.x + WIDTH},${y1} C${a.x + WIDTH + ACROSS / 2},${y1} ${b.x - ACROSS / 2},${y2} ${b.x - 2},${y2}`
-      : `M${a.x + WIDTH},${y1} C${a.x + WIDTH + ACROSS / 2},${y1} ${b.x + WIDTH + ACROSS / 2},${y2} ${b.x + WIDTH + 2},${y2}`;
-    return [{ ...l, path, words: `${a.row.name} → ${b.row.name}: ${kindWords([l.kind])}` }];
-  }));
+  type Node = DependencyNode;
+  const WIDTH = NODE.width;
+  const HEIGHT = NODE.height;
+  const ACROSS = NODE.across;
+  const drawing = $derived(dependencyDrawing(answer, asked, title));
+  const links = $derived(drawing.links);
   const sideNodes = (sign: number): Node[] => [...drawing.nodes.values()].filter((n) => Math.sign(n.column) === sign);
   const marker = $props.id();
+
+  /** What **Save as PDF…** writes of this view. */
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-29
+  export const sections = () => (answer === null || empty ? [] : dependencySections(drawing, title));
 </script>
 
 {#snippet node(n: Node)}
   <button type="button" class="node crit-{n.row.criticality}" class:spof={n.row.single_point_of_failure} class:start={n.column === 0} onclick={() => onopen?.(n.row.id)}>
     <strong>{n.row.name}</strong>
-    <span>{#if n.row.core_type}{t(`register-type-${kebab(n.row.core_type)}`)}{' · '}{/if}{t(`register-criticality-${kebab(n.row.criticality)}`)}</span>
+    <span>{nodeWords(n.row)}</span>
     {#if n.row.single_point_of_failure}<span class="spof-mark">⚠ {t('register-spof')}</span>{/if}
   </button>
 {/snippet}
@@ -130,10 +97,10 @@
       <div class="drawing" style:width="{drawing.width}px" style:height="{drawing.height}px">
         <svg width={drawing.width} height={drawing.height} aria-hidden="true">
           <defs><marker id="arrow-{marker}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" /></marker></defs>
-          {#each links as l (l.from + l.to + l.kind)}<path class="link-line" d={l.path} marker-end="url(#arrow-{marker})" data-from={l.from} data-to={l.to}><title>{l.words}</title></path>{/each}
+          {#each links as l (l.from + l.to + l.kind)}<path class="link-line" d={pathOf(l.points)} marker-end="url(#arrow-{marker})" data-from={l.from} data-to={l.to}><title>{l.words}</title></path>{/each}
         </svg>
         {#each drawing.order as column, i (column)}
-          <span class="column-name" style:left="{i * (WIDTH + ACROSS)}px" style:width="{WIDTH}px">{column === 0 ? '' : `${t(column < 0 ? 'register-upstream' : 'register-downstream')} · ${t('register-distance', { distance: Math.abs(column) })}`}</span>
+          <span class="column-name" style:left="{i * (WIDTH + ACROSS)}px" style:width="{WIDTH}px">{columnWords(column)}</span>
         {/each}
         {#each [['upstream', -1], ['start', 0], ['downstream', 1]] as const as [key, sign] (key)}
           <ul data-side={key} aria-label={key === 'start' ? title : t(`register-${key}`)}>

@@ -778,6 +778,94 @@ mod tool {
         );
     }
 
+    // Scenario Outline: Error path — what an agent may not do; Scenario: An agent's levels
+    // spec: ordin-desktop/components/RegisterService#RGS-TP-6
+    #[tokio::test]
+    async fn an_agent_reaches_targets_within_its_level_and_never_decides() {
+        let rig = Rig::new().await;
+        let provider = rig.service.tool_provider();
+        let (ws, agent) = (WorkspaceId::new(), AgentInstanceId::new());
+        let call = |arguments: Value| {
+            let provider = provider.clone();
+            async move {
+                provider.check_arguments(&key(), &arguments).unwrap();
+                provider
+                    .call(ctx(ToolCaller::Agent, ws, agent), &key(), arguments)
+                    .await
+                    .map(|out| out.structured.unwrap())
+                    .map_err(|f| f.code)
+            }
+        };
+        let app = rig.el("application", "A").await;
+        let work = rig.el("initiative", "I").await;
+        let target = rig.target("One platform", "2028-12-31").await;
+        let line = rig
+            .planned(
+                json!({"kind": "target_line", "target": target, "outcome": "change", "item": app}),
+            )
+            .await;
+        let pattern = rig.planned(json!({"kind": "pattern", "name": "P"})).await;
+        let role = rig
+            .planned(json!({"kind": "pattern_role", "pattern": pattern, "name": "R", "required": true, "expects": "it_component"}))
+            .await;
+        let following = rig
+            .planned(json!({"kind": "pattern_following", "pattern": pattern, "application": app}))
+            .await;
+        let draft = json!({"action": "upsert_planning", "record": {"kind": "target", "name": "Drafted", "date": "2028-12-31"}});
+
+        let read = Some(RegisterAccess::Read);
+        rig.service.set_access(ws, agent, read).await.unwrap();
+        let listed = call(json!({"action": "list_planning", "kind": "target"}))
+            .await
+            .unwrap();
+        assert_eq!(listed["items"][0]["record"]["name"], "One platform");
+        let got = call(json!({"action": "get_planning", "id": target}))
+            .await
+            .unwrap();
+        assert_eq!(got["children"][0]["record"]["item_name"], "A");
+        let gap = json!({"action": "report", "key": "target_gap", "params": {"target": target}});
+        assert_eq!(
+            call(gap).await.unwrap()["figures"]
+                .as_array()
+                .unwrap()
+                .len(),
+            5
+        );
+        assert_eq!(call(draft.clone()).await.unwrap_err(), "RGS_PERMISSION");
+
+        let top = Some(RegisterAccess::ReadEditAndAskToPublish);
+        rig.service.set_access(ws, agent, top).await.unwrap();
+        let drafted = call(draft).await.unwrap();
+        assert_eq!(drafted["record"]["state"], "draft");
+        let base = json!({"id": line, "kind": "target_line", "target": target, "outcome": "change", "item": app});
+        let with = |field: &str, value: Value| {
+            let mut record = base.clone();
+            record[field] = value;
+            record
+        };
+        for record in [
+            json!({"id": target, "kind": "target", "name": "One platform", "date": "2028-12-31", "state": "agreed"}),
+            with("initiatives", json!([work])),
+            with("done", json!({"on": "2027-01-01", "note": "n"})),
+            json!({"kind": "pattern_exception", "following": following, "role": role, "reason": "r", "ends_on": "2027-12-31"}),
+        ] {
+            let refused = call(json!({"action": "upsert_planning", "record": record})).await;
+            assert_eq!(refused.unwrap_err(), "RGS_PERSON_ONLY", "{record}");
+        }
+        rig.planned(json!({"id": target, "kind": "target", "name": "One platform", "date": "2028-12-31", "state": "agreed"}))
+            .await;
+        let exception = rig
+            .planned(json!({"kind": "pattern_exception", "following": following, "role": role, "reason": "r", "ends_on": "2027-12-31"}))
+            .await;
+        for id in [target, exception, following] {
+            let refused = call(json!({"action": "delete", "id": id})).await;
+            assert_eq!(refused.unwrap_err(), "RGS_PERSON_ONLY");
+        }
+        call(json!({"action": "delete", "id": drafted["record"]["id"]}))
+            .await
+            .unwrap();
+    }
+
     #[tokio::test]
     async fn the_report_action_answers_the_portfolio_and_the_matrix() {
         let rig = Rig::new().await;
@@ -1124,7 +1212,7 @@ async fn migration_2_over_a_register_at_migration_1() {
     .unwrap();
     apply(all).await;
     let after = steps().await;
-    assert_eq!(after.iter().map(|s| s.0).collect::<Vec<_>>(), [1, 2]);
+    assert_eq!(after.iter().map(|s| s.0).collect::<Vec<_>>(), [1, 2, 3]);
     assert_eq!(after[0], before[0], "migration 1 is as it was");
     let row: (String, Option<String>, Option<String>) = sqlx::query_as(
         "SELECT criticality, business_fit, technical_fit FROM register_items WHERE id = 'a'",
@@ -1194,6 +1282,42 @@ async fn radar_marks_movements_between_two_dates() {
         .code(),
         "RGS_REPORT_PARAM"
     );
+}
+
+// spec: ordin-desktop/components/RegisterService#RGS-TP-1
+#[tokio::test]
+async fn the_roadmap_lists_a_changed_interface_data_object_and_platform() {
+    let rig = Rig::new().await;
+    let i = rig.element(json!({"core_type": "initiative", "name": "I", "start": "2027-02-01", "end": "2027-09-30"})).await.unwrap().element.id;
+    let mut changed = Vec::new();
+    for core_type in ["interface", "data_object", "platform"] {
+        let to = rig.el(core_type, core_type).await;
+        rig.relate("changes", i, to).await.unwrap();
+        assert_eq!(
+            rig.relate("changes", to, i).await.unwrap_err().code(),
+            "RGS_RELATION_NOT_ALLOWED"
+        );
+        changed.push(json!(to));
+    }
+    let (o, c) = (
+        rig.el("objective", "O").await,
+        rig.el("business_capability", "C").await,
+    );
+    rig.relate("improves", o, c).await.unwrap();
+    let report = rig
+        .report(
+            ReportKey::Roadmap,
+            json!({"from": "2027-01-01", "to": "2027-12-31"}),
+        )
+        .await
+        .unwrap();
+    let elements = figure(&report, "no_objective")["initiatives"][0]["elements"]
+        .as_array()
+        .unwrap();
+    assert_eq!(elements.len(), 3);
+    for id in changed {
+        assert!(elements.iter().any(|e| e["id"] == id));
+    }
 }
 
 #[tokio::test]

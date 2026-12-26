@@ -12,7 +12,9 @@
   import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
   import EmptyView from './EmptyView.svelte';
+  import { portfolioSections } from './register-document';
   import { CRITICALITIES, FITS, PORTFOLIO, cellPoint, fieldWords, kebab, outcome } from './register-model';
+  import { type FitRow, portfolioRows } from './view-layouts';
   import WidgetHeader from './WidgetHeader.svelte';
 
   interface Props {
@@ -41,9 +43,9 @@
     };
   });
 
-  interface Row { id: string; name: string; business_fit: FitLevel | null; technical_fit: FitLevel | null; criticality: Criticality }
+  type Row = FitRow;
   interface Mark { n: number; row: Row; quadrant: (typeof PORTFOLIO)[number]; x: number; y: number; r: number }
-  const rowsOf = (key: string): Row[] => ((answer?.figures.find((f) => f.key === key)?.value as { rows: Row[] } | undefined)?.rows ?? []);
+  const rowsOf = (key: (typeof PORTFOLIO)[number] | 'not_assessed'): Row[] => portfolioRows(answer, key);
 
   const LEFT = 100;
   /** The strips above and below the grid that hold the quadrants' names, clear of every mark. */
@@ -93,6 +95,10 @@
     event.preventDefault();
     onopen?.(id);
   }
+
+  /** What **Save as PDF…** writes of this view. */
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-29
+  export const sections = () => portfolioSections(answer, as_of);
 </script>
 
 {#snippet shape(c: Criticality, x: number, y: number, r: number)}

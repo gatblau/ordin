@@ -5,9 +5,12 @@ use std::collections::{HashMap, HashSet};
 
 use chrono::{DateTime, Utc};
 use ordin_team_server::{ConflictPolicy, PolicyRefusal};
+use ordin_types::domain::register::planning::{
+    self, ItemType, PlanningContext, PlanningKind, PlanningRecord, TargetLine, TargetState,
+};
 use ordin_types::domain::register::{
     check_relation, rules, CoreType, Element, ExtraFieldDecl, LiveRelation, Provenance,
-    RegisterRefusal, Relation, RelationEnd, TeamChangeSet, TeamFunction, TeamRevision,
+    RegisterRefusal, Relation, RelationEnd, TeamChangeSet, TeamFunction, TeamRevision, WAITS_FOR,
 };
 use ordin_types::{RegisterItemId, TeamId, TeamItemId};
 use serde_json::{Map, Value};
@@ -23,6 +26,7 @@ pub(crate) struct RefuseOnStaleBase;
 enum Asked {
     Element(Map<String, Value>),
     Relation(Map<String, Value>),
+    Planning(Map<String, Value>),
     Declaration(Value),
     Delete,
 }
@@ -37,6 +41,7 @@ struct Change {
 enum Checked {
     Element(Element),
     Relation(Relation),
+    Planning(PlanningRecord),
     Declaration(ExtraFieldDecl),
     Delete,
 }
@@ -44,8 +49,15 @@ enum Checked {
 /// The current row of an item the change set names.
 struct Current {
     revision: i64,
+    /// `element`, `relation` or `field_decl`, or the kind of the planning record.
     item_kind: String,
     core_type: Option<String>,
+}
+
+impl Current {
+    fn planning(&self) -> bool {
+        PlanningKind::parse(&self.item_kind).is_some()
+    }
 }
 
 fn unreadable() -> PolicyRefusal {
@@ -74,6 +86,10 @@ fn read_changes(cs: &TeamChangeSet) -> Result<Vec<Change>, PolicyRefusal> {
                 (Some("upsert_relation"), "relation") => fields("relation")
                     .filter(own_id)
                     .map(Asked::Relation)
+                    .ok_or_else(unreadable)?,
+                (Some("upsert_planning"), "planning") => fields("record")
+                    .filter(own_id)
+                    .map(Asked::Planning)
                     .ok_or_else(unreadable)?,
                 (Some("declare_field"), "field_decl") => Asked::Declaration(
                     content
@@ -165,16 +181,21 @@ async fn validate(
     // An item keeps its kind: a relation written over an element would leave a row that is neither. An
     // element's kind is checked with its type below.
     // spec: ordin-desktop/components/RegisterRuntime#RRT-WR-6
+    // spec: ordin-desktop/components/RegisterRuntime#RRT-TP-1
     for change in changes {
-        let kind = match &change.asked {
-            Asked::Relation(_) => "relation",
-            Asked::Declaration(_) => "field_decl",
-            Asked::Element(_) | Asked::Delete => continue,
+        let Some(row) = current.get(&change.id) else {
+            continue;
         };
-        if current
-            .get(&change.id)
-            .is_some_and(|row| row.item_kind != kind)
-        {
+        let same = match &change.asked {
+            Asked::Relation(_) => row.item_kind == "relation",
+            Asked::Declaration(_) => row.item_kind == "field_decl",
+            Asked::Planning(fields) => {
+                fields.get("kind").and_then(Value::as_str) == Some(&row.item_kind)
+            }
+            Asked::Element(_) => !row.planning(),
+            Asked::Delete => true,
+        };
+        if !same {
             invalid.push((change.id, RegisterRefusal::NotFound.code()));
         }
     }
@@ -223,8 +244,9 @@ async fn validate(
                 match rules::element(change.id, fields, &declared, Provenance::Shared) {
                     Ok(element) => {
                         let same_type = current.get(&change.id).is_none_or(|row| {
-                            row.item_kind == "element"
-                                && row.core_type.as_deref() == Some(element.core_type.as_str())
+                            row.planning()
+                                || row.item_kind == "element"
+                                    && row.core_type.as_deref() == Some(element.core_type.as_str())
                         });
                         if !same_type {
                             invalid.push((change.id, "RGS_CORE_FIELD_NOT_FOR_TYPE"));
@@ -243,6 +265,15 @@ async fn validate(
             Asked::Relation(fields) => {
                 match rules::relation(change.id, fields, Provenance::Shared) {
                     Ok(relation) => Some(Checked::Relation(relation)),
+                    Err(refusal) => {
+                        invalid.push((change.id, refusal.code()));
+                        None
+                    }
+                }
+            }
+            Asked::Planning(fields) => {
+                match planning::record(change.id, fields, Provenance::Shared) {
+                    Ok(record) => Some(Checked::Planning(record)),
                     Err(refusal) => {
                         invalid.push((change.id, refusal.code()));
                         None
@@ -332,6 +363,78 @@ async fn validate(
         }
         live.push((relation.kind.0.clone(), relation.from, relation.to));
     }
+    // spec: ordin-desktop/components/RegisterRuntime#RRT-TP-7
+    let waiting: Vec<&Relation> = checked
+        .iter()
+        .flatten()
+        .filter_map(|c| match c {
+            Checked::Relation(r) if r.kind.0 == WAITS_FOR => Some(r),
+            _ => None,
+        })
+        .collect();
+    if !waiting.is_empty() {
+        let stored: Vec<(Uuid, Uuid)> = sqlx::query_as(
+            "SELECT rel_from, rel_to FROM register_runtime.items WHERE team_id = $1 \
+             AND item_kind = 'relation' AND NOT deleted AND rel_kind = $2 AND NOT (id = ANY($3))",
+        )
+        .bind(team.0)
+        .bind(WAITS_FOR)
+        .bind(&named)
+        .fetch_all(&mut *conn)
+        .await
+        .map_err(store)?;
+        let mut waits: HashMap<RegisterItemId, Vec<RegisterItemId>> = HashMap::new();
+        let stored = stored
+            .into_iter()
+            .map(|(from, to)| (RegisterItemId(from), RegisterItemId(to)))
+            .filter(|(from, to)| elements.0.contains_key(from) && elements.0.contains_key(to));
+        for (from, to) in stored.chain(waiting.iter().map(|r| (r.from, r.to))) {
+            waits.entry(from).or_default().push(to);
+        }
+        let waited_for = |id| waits.get(&id).cloned().unwrap_or_default();
+        for relation in waiting {
+            let named = invalid.iter().any(|(id, _)| *id == relation.id);
+            if let (false, Err(refusal)) =
+                (named, rules::waits(relation.from, relation.to, waited_for))
+            {
+                invalid.push((relation.id, refusal.code()));
+            }
+        }
+    }
+    let (records, deleted) = (
+        checked
+            .iter()
+            .flatten()
+            .filter_map(|c| match c {
+                Checked::Planning(record) => Some(record),
+                _ => None,
+            })
+            .collect::<Vec<_>>(),
+        changes
+            .iter()
+            .filter(|c| matches!(c.asked, Asked::Delete))
+            .filter(|c| current.get(&c.id).is_some_and(Current::planning))
+            .map(|c| c.id)
+            .collect::<Vec<_>>(),
+    );
+    if !records.is_empty() || !deleted.is_empty() {
+        let relations = checked.iter().flatten().filter_map(|c| match c {
+            Checked::Relation(r) => Some((r.id, ItemType::Relation)),
+            _ => None,
+        });
+        let own = elements
+            .0
+            .iter()
+            .map(|(id, (t, _))| (*id, ItemType::Element(*t)))
+            .chain(relations)
+            .collect();
+        for (id, reason) in validate_planning(conn, team, &records, &deleted, own).await? {
+            // One reason for each item: the first.
+            if !invalid.iter().any(|(named, _)| *named == id) {
+                invalid.push((id, reason));
+            }
+        }
+    }
     if !invalid.is_empty() {
         return Err(refused("RRT_INVALID", invalid));
     }
@@ -341,6 +444,122 @@ async fn validate(
     Ok(checked.into_iter().flatten().collect())
 }
 
+/// The planning records of the set against the shared register with the set applied: the rules the
+/// desktop checks too, and what an agreement fixed since the draft was made. `items` holds the live
+/// elements and the set's relations.
+// spec: ordin-desktop/components/RegisterRuntime#RRT-TP-2
+// spec: ordin-desktop/components/RegisterRuntime#RRT-TP-3
+async fn validate_planning(
+    conn: &mut PgConnection,
+    team: TeamId,
+    records: &[&PlanningRecord],
+    deleted: &[RegisterItemId],
+    mut items: HashMap<RegisterItemId, ItemType>,
+) -> Result<Vec<(RegisterItemId, &'static str)>, PolicyRefusal> {
+    // An item deleted from the shared register is still one a record may name.
+    let named: Vec<Uuid> = planning::named_items(records.iter().copied())
+        .into_iter()
+        .filter(|id| !items.contains_key(id))
+        .map(|id| id.0)
+        .collect();
+    let rows: Vec<(Uuid, String, Option<String>)> = sqlx::query_as(
+        "SELECT id, item_kind, core_type FROM register_runtime.items \
+         WHERE team_id = $1 AND id = ANY($2) AND item_kind IN ('element','relation')",
+    )
+    .bind(team.0)
+    .bind(&named)
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(store)?;
+    for (id, item_kind, t) in rows {
+        let item = match t.as_deref().and_then(core_type) {
+            Some(t) if item_kind == "element" => ItemType::Element(t),
+            _ => ItemType::Relation,
+        };
+        items.insert(RegisterItemId(id), item);
+    }
+
+    // The live records the set's are checked with: their own rows, what they name, what is beside them
+    // under one parent, and what is under a deleted one. The parent of a deleted record says whether an
+    // agreement holds it.
+    let near: Vec<Uuid> = records
+        .iter()
+        .flat_map(|r| r.records().into_iter().map(|(_, id)| id).chain([r.id()]))
+        .chain(deleted.iter().copied())
+        .map(|id| id.0)
+        .collect();
+    let roots: Vec<&str> = records
+        .iter()
+        .filter(|r| r.parent().is_none())
+        .map(|r| r.kind().as_str())
+        .collect();
+    let bodies: Vec<Value> = sqlx::query_scalar(
+        "SELECT body FROM register_runtime.planning p WHERE team_id = $1 AND NOT deleted \
+         AND (id = ANY($2) OR parent_id = ANY($2) OR record_kind = ANY($3) \
+           OR (record_kind = 'pattern_exception' AND subject_id = ANY($2)) \
+           OR (record_kind = 'pattern_link' AND ((body->>'from')::uuid = ANY($2) OR (body->>'to')::uuid = ANY($2))) \
+           OR id IN (SELECT parent_id FROM register_runtime.planning WHERE team_id = $1 AND id = ANY($2)))",
+    )
+    .bind(team.0)
+    .bind(&near)
+    .bind(&roots)
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(store)?;
+    let mut stored: HashMap<RegisterItemId, PlanningRecord> = HashMap::new();
+    for body in bodies {
+        let record: PlanningRecord = serde_json::from_value(body)
+            .map_err(|_| PolicyRefusal::of("TSRV_STORE", Vec::new()))?;
+        stored.insert(record.id(), record);
+    }
+    let mut after = stored.clone();
+    after.retain(|id, _| !deleted.contains(id));
+    after.extend(records.iter().map(|r| (r.id(), (*r).clone())));
+
+    let mut invalid = Vec::new();
+    // What a deletion leaves behind. A record of the set is refused by its own check below.
+    let written: HashSet<RegisterItemId> = records.iter().map(|r| r.id()).collect();
+    for left in after.values().filter(|r| !written.contains(&r.id())) {
+        if left.goes_with().iter().any(|id| deleted.contains(id)) {
+            let at = "parent".to_owned();
+            invalid.push((left.id(), RegisterRefusal::PlanningReference { at }.code()));
+        }
+    }
+
+    let context = PlanningContext::new(items, after.into_values());
+    // The line's target when it is agreed as stored and the set leaves the target itself alone.
+    let agreed = |line: &TargetLine| {
+        !written.contains(&line.target)
+            && !deleted.contains(&line.target)
+            && matches!(stored.get(&line.target),
+                Some(PlanningRecord::Target(t)) if t.state == TargetState::Agreed)
+    };
+    let line_of = |id: &RegisterItemId| match stored.get(id) {
+        Some(PlanningRecord::TargetLine(line)) => Some(line),
+        _ => None,
+    };
+    for record in records {
+        let previous = stored.get(&record.id());
+        let checked = context
+            .check(record, previous.as_slice())
+            .and_then(|()| match record {
+                PlanningRecord::TargetLine(line) if agreed(line) => {
+                    context.line_of_agreed(line_of(&line.id), Some(line))
+                }
+                _ => Ok(()),
+            });
+        if let Err(refusal) = checked {
+            invalid.push((record.id(), refusal.code()));
+        }
+    }
+    for line in deleted.iter().filter_map(line_of).filter(|l| agreed(l)) {
+        if let Err(refusal) = context.line_of_agreed(Some(line), None) {
+            invalid.push((line.id, refusal.code()));
+        }
+    }
+    Ok(invalid)
+}
+
 /// Copies the current row into the versions, with the interval it was current in.
 async fn keep_version(
     conn: &mut PgConnection,
@@ -348,18 +567,24 @@ async fn keep_version(
     ids: &[Uuid],
     at: DateTime<Utc>,
 ) -> Result<(), PolicyRefusal> {
-    sqlx::query(
+    // An id is in one of the two tables only.
+    for sql in [
         "INSERT INTO register_runtime.item_versions (team_id, id, revision, body, deleted, recorded_at, replaced_at) \
          SELECT team_id, id, revision, body, deleted, at, $3 FROM register_runtime.items \
          WHERE team_id = $1 AND id = ANY($2)",
-    )
-    .bind(team.0)
-    .bind(ids)
-    .bind(at)
-    .execute(conn)
-    .await
-    .map(drop)
-    .map_err(store)
+        "INSERT INTO register_runtime.planning_versions (team_id, id, revision, body, deleted, recorded_at, replaced_at) \
+         SELECT team_id, id, revision, body, deleted, at, $3 FROM register_runtime.planning \
+         WHERE team_id = $1 AND id = ANY($2)",
+    ] {
+        sqlx::query(sql)
+            .bind(team.0)
+            .bind(ids)
+            .bind(at)
+            .execute(&mut *conn)
+            .await
+            .map_err(store)?;
+    }
+    Ok(())
 }
 
 /// The set, its team and the revision it is written at.
@@ -403,6 +628,7 @@ impl Apply<'_> {
                 "field_decl",
                 serde_json::to_value(decl).map_err(unwritable)?,
             ),
+            Checked::Planning(record) => return self.write_planning(conn, record).await,
             Checked::Delete => return self.tombstone(conn, &[id.0]).await,
         };
         sqlx::query(
@@ -433,12 +659,46 @@ impl Apply<'_> {
 
     /// Marks the items deleted; the rows stay, so that a pull delivers the deletion.
     async fn tombstone(&self, conn: &mut PgConnection, ids: &[Uuid]) -> Result<(), PolicyRefusal> {
-        sqlx::query(
+        for sql in [
             "UPDATE register_runtime.items SET deleted = TRUE, revision = $3, author = $4, agent = $5, at = $6 \
              WHERE team_id = $1 AND id = ANY($2)",
+            "UPDATE register_runtime.planning SET deleted = TRUE, revision = $3, author = $4, agent = $5, at = $6 \
+             WHERE team_id = $1 AND id = ANY($2)",
+        ] {
+            sqlx::query(sql)
+                .bind(self.team.0)
+                .bind(ids)
+                .bind(self.revision)
+                .bind(&self.cs.author)
+                .bind(&self.cs.agent)
+                .bind(self.at)
+                .execute(&mut *conn)
+                .await
+                .map_err(store)?;
+        }
+        Ok(())
+    }
+
+    // spec: ordin-desktop/components/RegisterRuntime#RRT-TP-1
+    async fn write_planning(
+        &self,
+        conn: &mut PgConnection,
+        record: &PlanningRecord,
+    ) -> Result<(), PolicyRefusal> {
+        let body = serde_json::to_value(record)
+            .map_err(|_| PolicyRefusal::of("TSRV_STORE", Vec::new()))?;
+        sqlx::query(
+            "INSERT INTO register_runtime.planning (team_id, id, record_kind, parent_id, subject_id, body, \
+             revision, deleted, author, agent, at) VALUES ($1, $2, $3, $4, $5, $6, $7, FALSE, $8, $9, $10) \
+             ON CONFLICT (team_id, id) DO UPDATE SET parent_id = $4, subject_id = $5, body = $6, revision = $7, \
+             deleted = FALSE, author = $8, agent = $9, at = $10",
         )
         .bind(self.team.0)
-        .bind(ids)
+        .bind(record.id().0)
+        .bind(record.kind().as_str())
+        .bind(record.parent().map(|id| id.0))
+        .bind(record.subject().map(|id| id.0))
+        .bind(body)
         .bind(self.revision)
         .bind(&self.cs.author)
         .bind(&self.cs.agent)
@@ -468,7 +728,8 @@ impl ConflictPolicy for RefuseOnStaleBase {
             "register_runtime.apply",
             team_id = %team,
             revision = revision.0,
-            items = cs.changes.len()
+            items = cs.changes.len(),
+            planning_items = cs.changes.iter().filter(|c| c.item_kind == "planning").count()
         );
         async {
             let changes = read_changes(cs)?;
@@ -476,8 +737,11 @@ impl ConflictPolicy for RefuseOnStaleBase {
             // Internal Logic 3's lock, taken first so that the checks read what the writes replace.
             let current: HashMap<RegisterItemId, Current> =
                 sqlx::query_as::<_, (Uuid, i64, String, Option<String>)>(
-                    "SELECT id, revision, item_kind, core_type FROM register_runtime.items \
-                     WHERE team_id = $1 AND id = ANY($2) FOR UPDATE",
+                    "WITH held AS (SELECT id, revision, item_kind, core_type FROM register_runtime.items \
+                       WHERE team_id = $1 AND id = ANY($2) FOR UPDATE), \
+                     planned AS (SELECT id, revision, record_kind, NULL::text FROM register_runtime.planning \
+                       WHERE team_id = $1 AND id = ANY($2) FOR UPDATE) \
+                     SELECT * FROM held UNION ALL SELECT * FROM planned",
                 )
                 .bind(team.0)
                 .bind(&ids)
@@ -557,11 +821,18 @@ impl ConflictPolicy for RefuseOnStaleBase {
         conn: &mut PgConnection,
         cutoff: DateTime<Utc>,
     ) -> Result<u64, PolicyRefusal> {
-        sqlx::query("DELETE FROM register_runtime.item_versions WHERE replaced_at < $1")
-            .bind(cutoff)
-            .execute(conn)
-            .await
-            .map(|done| done.rows_affected())
-            .map_err(store)
+        let mut removed = 0;
+        for sql in [
+            "DELETE FROM register_runtime.item_versions WHERE replaced_at < $1",
+            "DELETE FROM register_runtime.planning_versions WHERE replaced_at < $1",
+        ] {
+            removed += sqlx::query(sql)
+                .bind(cutoff)
+                .execute(&mut *conn)
+                .await
+                .map_err(store)?
+                .rows_affected();
+        }
+        Ok(removed)
     }
 }

@@ -11,6 +11,7 @@
   import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
   import EmptyView from './EmptyView.svelte';
+  import { matrixSections } from './register-document';
   import { CORE_TYPES, fieldWords, fieldsOf, kebab, kindWords, outcome } from './register-model';
   import WidgetHeader from './WidgetHeader.svelte';
 
@@ -74,6 +75,16 @@
   const cells = $derived(new Map((cellFigure.cells ?? []).map((c) => [`${c.row}|${c.column}`, c])));
   const typeWords = (type: CoreType): string => t(`register-type-${kebab(type)}`);
   const words = (c: Cell): string => (shows === 'relation' ? kindWords(c.kinds) : (fieldWords(shows.replace('field:', ''), c.value) ?? t('register-matrix-no-value')));
+
+  /** What **Save as PDF…** writes of this view. */
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-29
+  export const sections = () => matrixSections({
+    title: t('register-matrix', { rows: typeWords(rowType), columns: typeWords(columnType) }), corner: typeWords(rowType), rows: rowItems, columns: columnItems,
+    cell: (row, column) => {
+      const c = cells.get(`${row}|${column}`);
+      return c === undefined ? '' : words(c);
+    },
+  });
 </script>
 
 <section class="matrix" aria-labelledby="register-matrix-heading" data-widget="matrix">

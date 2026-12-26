@@ -8,6 +8,9 @@
 //! bold, italic (Helvetica-Oblique) and code (Courier), lists with their bullets or numbers, tables
 //! and code blocks.
 
+#[cfg(feature = "register")]
+pub(super) mod register;
+
 use super::page::{plain, Block, Page, Run};
 use super::{Part, Sheet};
 
@@ -502,6 +505,15 @@ pub(super) fn write_page(page: &Page) -> Vec<u8> {
 
 /// The PDF file: catalogue, page tree, the five fonts, then each page and its content.
 fn assemble(contents: &[String]) -> Vec<u8> {
+    let pages: Vec<_> = contents
+        .iter()
+        .map(|content| (content.as_str(), PAGE_W, PAGE_H))
+        .collect();
+    assemble_sized(&pages)
+}
+
+/// [`assemble`] with each page's own width and height.
+fn assemble_sized(contents: &[(&str, f32, f32)]) -> Vec<u8> {
     let count = contents.len();
     let fonts = Font::ALL.len();
     // Objects: 1 catalogue, 2 page tree, 3 to 7 fonts, then a page and its content per page.
@@ -527,10 +539,10 @@ fn assemble(contents: &[String]) -> Vec<u8> {
         );
         resources.push_str(&format!("/{} {} 0 R ", font.name(), 3 + i));
     }
-    for (i, content) in contents.iter().enumerate() {
+    for (i, (content, page_w, page_h)) in contents.iter().enumerate() {
         objects.push(
             format!(
-                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {PAGE_W} {PAGE_H}] /Resources << /Font << {resources}>> >> /Contents {} 0 R >>",
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {page_w} {page_h}] /Resources << /Font << {resources}>> >> /Contents {} 0 R >>",
                 first_page + 1 + 2 * i
             )
             .into_bytes(),

@@ -327,9 +327,12 @@ fn features() -> Vec<&'static str> {
         ("leanix", cfg!(feature = "leanix")),
         ("mail", cfg!(feature = "mail")),
         ("minutes", cfg!(feature = "minutes")),
+        ("register", cfg!(feature = "register")),
         ("sandbox", cfg!(feature = "sandbox")),
         ("slack", cfg!(feature = "slack")),
         ("team-knowledge", cfg!(feature = "team-knowledge")),
+        ("team-memory", cfg!(feature = "team-memory")),
+        ("team-workspace", cfg!(feature = "team-workspace")),
         ("telegram", cfg!(feature = "telegram")),
     ]
     .into_iter()

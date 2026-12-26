@@ -31,7 +31,7 @@ pub const AUTHORING_SCHEMA_FILE: &str = "authoring.schema.gen.json";
 /// The `authoring` build's TypeScript: those types, `AuthoringCommands` and `AUTHORING_IPC_NAMES`.
 pub const AUTHORING_FILE: &str = "authoring.gen.ts";
 
-/// The `register` build's schema: its seventeen rows and the types only they reach (SVC-RG-1).
+/// The `register` build's schema: its thirty rows and the types only they reach (SVC-RG-1).
 pub const REGISTER_SCHEMA_FILE: &str = "register.schema.gen.json";
 /// The `register` build's TypeScript: those types, `RegisterCommands` and `REGISTER_IPC_NAMES`.
 pub const REGISTER_FILE: &str = "register.gen.ts";

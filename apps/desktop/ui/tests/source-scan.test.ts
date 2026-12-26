@@ -112,6 +112,39 @@ describe('icons — the whole window', () => {
     expect(markup(icon!.content)).toContain('aria-hidden="true" focusable="false"');
   });
 
+  // spec: ordin-desktop/components/ScreensModule#SM-IB-1
+  it('Save, Save token and Done are drawn as icons, and so is the Cancel beside them', () => {
+    const catalogue = Object.values(import.meta.glob('../../../../crates/ordin-localisation/catalogues/en-GB/*.ftl', { query: '?raw', import: 'default', eager: true }) as Record<string, string>).join('\n');
+    const named = (...verbs: string[]): Set<string> => new Set(Array.from(catalogue.matchAll(/^([a-z0-9-]+) = (.*)$/gm)).filter((m) => verbs.includes((m[2] ?? '').trim())).map((m) => m[1] ?? ''));
+    const [saves, cancels] = [named('Save', 'Save token', 'Done'), named('Cancel')];
+    expect(saves.size).toBeGreaterThan(5);
+    const wrong = (content: string): string[] => {
+      const buttons = Array.from(markup(content).matchAll(/<button\b[\s\S]*?<\/button>/g)).map((m) => {
+        const keys = Array.from(m[0].matchAll(/'([a-z0-9-]+)'/g)).map((k) => k[1] ?? '');
+        // Its own words outside any tag: an icon with its verb written beside it is no icon button's pair.
+        return { at: m.index, end: m.index + m[0].length, icon: /<Icon\b/.test(m[0]), save: keys.some((k) => saves.has(k)), cancel: keys.some((k) => cancels.has(k)) };
+      });
+      return buttons.flatMap((b, n) => {
+        const next = buttons[n + 1];
+        const mixed = b.save && next?.cancel && next.at - b.end < 40 && next.icon !== b.icon;
+        return [...(b.save && !b.icon ? [`words only at ${b.at}`] : []), ...(mixed ? [`a mixed pair at ${b.at}`] : [])];
+      });
+    };
+    // The rule finds what it is for.
+    expect(wrong("<button>{t('doc-save')}</button>")).toHaveLength(1);
+    expect(wrong("<button aria-label={t('edit-done')}><Icon name=\"check\" /></button><button>{t('edit-cancel')}</button>")).toHaveLength(1);
+    expect(wrong("<button aria-label={t('edit-done')}><Icon name=\"check\" /></button> <button aria-label={t('edit-cancel')}><Icon name=\"remove\" /></button>")).toEqual([]);
+    const found = svelte.flatMap((f) => {
+      // The question asked when a screen with unsaved changes is closed keeps its words.
+      const content = f.path === 'src/lib/views/principles/PrinciplesScreen.svelte' ? f.content.replace(/<div class="question" role="alertdialog"[\s\S]*?<\/div>/, '') : f.content;
+      return wrong(content).map((w) => `${f.path}: ${w}`);
+    });
+    expect(found).toEqual([]);
+    const pair = markup(svelte.find((f) => f.path === 'src/lib/views/SaveButtons.svelte')?.content ?? '');
+    expect(pair.indexOf('name="check"')).toBeGreaterThan(0);
+    expect(pair.indexOf('name="remove"')).toBeGreaterThan(pair.indexOf('name="check"'));
+  });
+
   it('every icon-only button is one of the six allowed kinds, with a non-empty aria-label and title', () => {
     // V8 *Accessibility*: a tree row's action and More actions, a document screen's More actions, a screen
     // tab's or conversation tab's Close, Hide the conversation and Dictate. Each lives in one of these files.
@@ -119,6 +152,9 @@ describe('icons — the whole window', () => {
     // pane's tools; each such file is listed with the decision that draws it.
     const allowed = new Set([
       'src/lib/shell/WorkspaceTree.svelte',
+      // Save or Done, and Cancel, at the end of every form (SM-IB-1, UX-A116; Approved 2026-12-26).
+      // spec: ordin-desktop/components/ScreensModule#SM-IB-1
+      'src/lib/views/SaveButtons.svelte',
       'src/lib/shell/DocumentsTreeGroup.svelte',
       'src/lib/shell/TreeFolder.svelte',
       'src/lib/shell/AgentsTreeGroup.svelte',
@@ -237,6 +273,16 @@ describe('icons — the whole window', () => {
       // spec: ordin-desktop/components/ScreensModule#SM-RG-7
       'src/lib/views/register/RegisterScreen.svelte',
       'src/lib/views/register/ElementCard.svelte',
+      // The ⋯ of a target, a line, a pattern, a role and a cell of the pattern table (SM-RG-17, SM-RG-18).
+      // spec: ordin-desktop/components/ScreensModule#SM-RG-17
+      // spec: ordin-desktop/components/ScreensModule#SM-RG-18
+      'src/lib/views/register/PlanningMenu.svelte',
+      // Zoom in, Zoom out and Fit at the corner of a picture (SM-RG-30; Approved by the user 2026-12-26).
+      // spec: ordin-desktop/components/ScreensModule#SM-RG-30
+      'src/lib/views/register/PictureView.svelte',
+      // The plus that adds an extra field (SM-RG-27; Approved by the user 2026-12-26).
+      // spec: ordin-desktop/components/ScreensModule#SM-RG-27
+      'src/lib/views/Settings/ArchitectureRegister.svelte',
     ]);
     const offenders: string[] = [];
     let seen = 0;

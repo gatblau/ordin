@@ -2,8 +2,8 @@
   // The Architecture screens (SM-RG-1, SM-RG-11): without an instance, the element list; with one, the
   // planning view it names. Each has a header with a switch between "Your draft" and the shared tier, one
   // main action **Publish** shown only when a team is connected and there are local changes, and the ⋯
-  // menu: Add an element…, Pull from the team server, Connect to a team…, Declare an extra field…. The
-  // planning widgets are content, not actions (SM-RG-7). **Add an element…** is also a plus in the header;
+  // menu: Add an element…, and Pull from the team server when a team is connected; connecting one, and extra
+  // fields, are in Settings › Architecture register (SM-RG-27). The planning widgets are content, not actions (SM-RG-7). **Add an element…** is also a plus in the header;
   // while its form or the edit form is open it fills the centre and **Publish** is not shown (SM-RG-13).
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-1
@@ -12,29 +12,39 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RG-11
   // spec: ordin-desktop/components/ScreensModule#SM-RG-12
   // spec: ordin-desktop/components/ScreensModule#SM-RG-13
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-16
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-27
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-28
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-29
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-30
   import { onMount, tick } from 'svelte';
 
-  import { t } from '../../i18n/fluent';
+  import { stripIsolates, t } from '../../i18n/fluent';
   import Icon from '../../icons/Icon.svelte';
-  import type { RegisterStatus, SearchRequest, Tier } from '../../service-api/register.gen';
+  import type { DocSection, ImportPreview, RegisterStatus, SearchRequest, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import type { ScreenProps } from '../../shell/screens';
   import ErrorLine from '../ErrorLine.svelte';
   import ApplicationPortfolio from './ApplicationPortfolio.svelte';
   import ChangeSetReview from './ChangeSetReview.svelte';
-  import ConnectTeamDialog from './ConnectTeamDialog.svelte';
-  import DeclareFieldDialog from './DeclareFieldDialog.svelte';
+  import DeletePage from './DeletePage.svelte';
   import DependencyMap from './DependencyMap.svelte';
   import ElementCard from './ElementCard.svelte';
   import ElementForm from './ElementForm.svelte';
   import ElementList from './ElementList.svelte';
+  import ExportForm from './ExportForm.svelte';
+  import ImportPage from './ImportPage.svelte';
   import LandscapeMap from './LandscapeMap.svelte';
   import MaturityAssessment from './MaturityAssessment.svelte';
   import OverlapMap from './OverlapMap.svelte';
-  import { everything, FIRST_TYPE, outcome, REGISTER_VIEWS } from './register-model';
+  import { dateWords, todayHere } from './planning-model';
+  import { cancelled, everything, fileNameOf, FIRST_TYPE, outcome, REGISTER_VIEWS } from './register-model';
+  import { registerReport } from './register-report';
+  import ReferencePatterns from './ReferencePatterns.svelte';
   import RegisterMatrix from './RegisterMatrix.svelte';
   import ReportFigure from './ReportFigure.svelte';
   import RoadmapWidget from './RoadmapWidget.svelte';
+  import TargetArchitectures from './TargetArchitectures.svelte';
   import TechnologyRadar from './TechnologyRadar.svelte';
 
   let { backend, instance }: ScreenProps = $props();
@@ -48,14 +58,28 @@
   let error = $state<ServiceError | null>(null);
   let tier = $state<Tier>('local');
   let menuOpen = $state(false);
-  let pane = $state<'none' | 'review' | 'connect' | 'declare'>('none');
+  let pane = $state<'none' | 'review'>('none');
   let request = $state<SearchRequest | undefined>(undefined);
   let open = $state<{ id: string; relatedTo: { id: string; name: string } | null } | null>(null);
   let card = $state<HTMLElement | null>(null);
   let list = $state<HTMLElement | null>(null);
+  let centre = $state<HTMLElement | null>(null);
   /** The form in the centre: `id` null adds an element, else it changes that one. */
   let form = $state<{ id: string | null } | null>(null);
   let dependencies = $state<{ id: string; name: string } | null>(null);
+  /** On the target and pattern screens: the record that is open, and whether one of their forms is. */
+  let record = $state<string | null>(null);
+  let planning = $state(false);
+  /** What the header's plus adds on these two screens; an element everywhere else. */
+  const ADDS: Partial<Record<string, string>> = { targets: 'register-target-add', patterns: 'register-pattern-add' };
+  // svelte-ignore state_referenced_locally
+  const adds = ADDS[view?.view ?? ''] ?? null;
+  /** A page of the element list that fills the centre. */
+  let page = $state.raw<{ kind: 'export' | 'delete' } | { kind: 'import'; preview: ImportPreview } | null>(null);
+  /** What the last export, import, deletion or PDF did, in words. */
+  let said = $state<string | null>(null);
+  let came = $state(false);
+  const editing = $derived(form !== null || planning || page !== null);
 
   async function loadStatus(): Promise<void> {
     const got = outcome(await handle.call('register.status', {}));
@@ -108,6 +132,64 @@
     pane = 'none';
     form = { id };
   }
+  function show(next: 'export' | 'delete'): void {
+    menuOpen = false;
+    pane = 'none';
+    said = null;
+    came = false;
+    page = { kind: next };
+  }
+  async function chooseImport(): Promise<void> {
+    menuOpen = false;
+    pane = 'none';
+    said = null;
+    came = false;
+    const got = outcome(await handle.call('register.read_import', {}));
+    error = cancelled(got.error) ? null : got.error;
+    if (got.value !== null) page = { kind: 'import', preview: got.value };
+  }
+  /** A page of the element list has done its work: the list is read again, and the words say what it did. */
+  async function done(words: string, change: 'none' | 'import' | 'delete'): Promise<void> {
+    page = null;
+    said = words;
+    came = change === 'import';
+    if (change !== 'none') {
+      open = null;
+      dependencies = null;
+      stamp += 1;
+      void loadStatus();
+    }
+    await tick();
+    list?.focus();
+  }
+
+  let widget = $state<{ sections: () => DocSection[] } | null>(null);
+  let writing = false;
+  /** Saves the view as it is shown, or the register report on the element list. */
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-29
+  async function savePdf(): Promise<void> {
+    menuOpen = false;
+    if (writing) return;
+    writing = true;
+    came = false;
+    error = null;
+    said = t('register-pdf-saving');
+    try {
+      const got = view === null ? await registerReport(handle, tier) : { sections: widget?.sections() ?? [], error: null };
+      if (got.error !== null || got.sections.length === 0) {
+        error = got.error;
+        said = got.error === null ? t('register-pdf-nothing') : null;
+        return;
+      }
+      const title = t(view?.label ?? 'register-heading');
+      const as_of = stripIsolates([t(tier === 'local' ? 'register-tier-local' : 'register-tier-shared', { revision: status?.shared_revision ?? 0 }), dateWords(todayHere())].join(' · '));
+      const sent = outcome(await handle.call('register.save_pdf', { file_name: fileNameOf(title), document: { title, as_of, sections: got.sections } }));
+      error = cancelled(sent.error) ? null : sent.error;
+      said = sent.value === null ? null : t('register-pdf-saved', { file: sent.value.saved_path });
+    } finally {
+      writing = false;
+    }
+  }
   /** Everything drawn is read again, and the saved element's card opens. */
   // spec: ordin-desktop/components/ScreensModule#SM-RG-13
   async function saved(id: string): Promise<void> {
@@ -115,6 +197,19 @@
     stamp += 1;
     void loadStatus();
     await openCard(id);
+  }
+  function add(): void {
+    if (adds === null) return edit(null);
+    menuOpen = false;
+    pane = 'none';
+    planning = true;
+  }
+  /** A target or a pattern changed: everything drawn is read again, and the focus stays on the screen. */
+  async function planned(): Promise<void> {
+    stamp += 1;
+    void loadStatus();
+    await tick();
+    centre?.focus();
   }
   function changed(what: 'relations' | 'deleted'): void {
     if (what === 'deleted') {
@@ -125,10 +220,6 @@
     void loadStatus();
   }
 
-  function choose(next: typeof pane): void {
-    menuOpen = false;
-    pane = next;
-  }
   /** The element whose card is still being read, and is brought into view once it is drawn. */
   let arriving: string | null = null;
   /** Opens the element card. It can be below what opened it, so the focus and the view move to it. */
@@ -161,26 +252,33 @@
   <header class="screen-header">
     <div class="title"><h2 id="register-heading">{t(view?.label ?? 'register-heading')}</h2><p class="notice small">{t('register-one-for-all')}</p></div>
     <label class="tier-switch">{t('register-tier-switch')}
-      <select bind:value={tier} disabled={form !== null} aria-label={t('register-tier-switch')}>
+      <select value={tier} onchange={(e) => (tier = e.currentTarget.value as Tier)} disabled={editing} aria-label={t('register-tier-switch')}>
         <option value="local">{t('register-tier-local')}</option>
         {#if connected}<option value="shared">{t('register-tier-shared', { revision: status?.shared_revision ?? 0 })}</option>{/if}
       </select>
     </label>
-    {#if tier === 'local' && form === null}<button type="button" class="icon-button" aria-label={t('register-add-element')} title={t('register-add-element')} onclick={() => edit(null)}><Icon name="plus" /></button>{/if}
-    {#if canPublish && form === null}<button type="button" data-default="true" class="publish" onclick={() => (pane = 'review')}>{t('register-publish')}</button>{/if}
-    {#if form === null}<div class="menu-host">
+    {#if tier === 'local' && !editing}<button type="button" class="icon-button" aria-label={t(adds ?? 'register-add-element')} title={t(adds ?? 'register-add-element')} onclick={add}><Icon name="plus" /></button>{/if}
+    {#if canPublish && !editing}<button type="button" data-default="true" class="publish" onclick={() => (pane = 'review')}>{t('register-publish')}</button>{/if}
+    {#if !editing}<div class="menu-host">
       <button type="button" class="icon-button" aria-label={t('register-menu')} title={t('register-menu')} aria-haspopup="menu" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><Icon name="more" /></button>
       {#if menuOpen}
         <div role="menu">
+          {#if tier === 'local' && adds !== null}<button type="button" role="menuitem" onclick={add}>{t(adds)}</button>{/if}
           {#if tier === 'local'}<button type="button" role="menuitem" onclick={() => edit(null)}>{t('register-add-element')}</button>{/if}
-          <button type="button" role="menuitem" disabled={!connected} onclick={() => void pull()}>{t('register-pull')}</button>
-          <button type="button" role="menuitem" onclick={() => choose('connect')}>{t('register-connect')}</button>
-          <button type="button" role="menuitem" onclick={() => choose('declare')}>{t('register-declare')}</button>
+          {#if connected}<button type="button" role="menuitem" onclick={() => void pull()}>{t('register-pull')}</button>{/if}
+          {#if view === null}
+            {#if tier === 'local' || connected}<hr />{/if}
+            <button type="button" role="menuitem" onclick={() => show('export')}>{t('register-export')}</button>
+            {#if tier === 'local'}<button type="button" role="menuitem" onclick={() => void chooseImport()}>{t('register-import')}</button>{/if}
+          {/if}
+          <button type="button" role="menuitem" onclick={() => void savePdf()}>{t('register-save-pdf')}</button>
+          {#if view === null && tier === 'local'}<button type="button" role="menuitem" class="danger" onclick={() => show('delete')}>{t('register-delete-many')}</button>{/if}
         </div>
       {/if}
     </div>{/if}
   </header>
   <ErrorLine {error} />
+  <p class="notice said" role="status">{said ?? ''}{#if came}{' '}<button type="button" onclick={() => (pane = 'review')}>{t('register-import-show')}</button>{/if}</p>
   {#if status?.newer_revision}<p class="notice" role="status">{t('register-newer', { revision: status.newer_revision })}</p>{/if}
   {#if (status?.conflicts ?? 0) > 0 && pane !== 'review'}
     <p class="notice" role="status">{t('register-conflicts', { count: status?.conflicts ?? 0 })} <button type="button" onclick={() => (pane = 'review')}>{t('register-conflicts-open')}</button></p>
@@ -188,40 +286,46 @@
 
   {#if pane === 'review'}
     {#key stamp}
-      <ChangeSetReview {handle} tier="local" onpublished={() => { pane = 'none'; stamp += 1; void loadStatus(); }} onresolved={() => void loadStatus()} onpull={() => void pull()} />
+      <ChangeSetReview {handle} tier="local" {connected} onpublished={() => { pane = 'none'; stamp += 1; void loadStatus(); }} onresolved={() => void loadStatus()} onpull={() => void pull()} />
     {/key}
-  {:else if pane === 'connect'}
-    <ConnectTeamDialog {handle} team={status?.team ?? null} onclose={() => (pane = 'none')} onconnected={() => { pane = 'none'; tried = 0; void loadStatus().then(pull); }} />
-  {:else if pane === 'declare'}
-    <DeclareFieldDialog {handle} onclose={() => (pane = 'none')} />
   {/if}
 
-  {#if form !== null}
+  {#if page?.kind === 'export'}
+    <ExportForm {handle} {tier} onclose={() => (page = null)} onsaved={(words) => void done(words, 'none')} />
+  {:else if page?.kind === 'import'}
+    <ImportPage {handle} preview={page.preview} onclose={() => (page = null)} onsaved={(words) => void done(words, 'import')} />
+  {:else if page?.kind === 'delete'}
+    <DeletePage {handle} {connected} onclose={() => (page = null)} ondeleted={(words) => void done(words, 'delete')} />
+  {:else if form !== null}
     <ElementForm {handle} id={form.id} type={view === null ? undefined : FIRST_TYPE[view.view]} onclose={() => (form = null)} onsaved={(id) => void saved(id)} />
   {:else}
   <div class="layout" class:with-card={open !== null}>
   <div class="main">
   {#if view !== null}
-    <div class="view" class:named={view.view !== 'matrix' && view.view !== 'dependencies'}>
+    <div class="view" bind:this={centre} tabindex="-1" class:named={view.view !== 'matrix' && view.view !== 'dependencies' && record === null}>
     {#key stamp}
       {#if view.view === 'inventory'}
-        <ReportFigure {handle} {tier} report="inventory" ondrill={(r) => void drill(r)} />
+        <ReportFigure bind:this={widget} {handle} {tier} report="inventory" ondrill={(r) => void drill(r)} />
       {:else if view.view === 'landscape'}
-        <LandscapeMap {handle} {tier} ondrill={(r) => void drill(r)} onopen={(id) => void openCard(id)} />
+        <LandscapeMap bind:this={widget} {handle} {tier} ondrill={(r) => void drill(r)} onopen={(id) => void openCard(id)} />
       {:else if view.view === 'dependencies'}
-        <DependencyMap {handle} {tier} onopen={(id) => void openCard(id)} />
+        <DependencyMap bind:this={widget} {handle} {tier} onopen={(id) => void openCard(id)} />
       {:else if view.view === 'overlap'}
-        <OverlapMap {handle} {tier} onopen={(id) => void openCard(id)} />
+        <OverlapMap bind:this={widget} {handle} {tier} onopen={(id) => void openCard(id)} />
       {:else if view.view === 'portfolio'}
-        <ApplicationPortfolio {handle} {tier} onopen={(id) => void openCard(id)} />
+        <ApplicationPortfolio bind:this={widget} {handle} {tier} onopen={(id) => void openCard(id)} />
       {:else if view.view === 'matrix'}
-        <RegisterMatrix {handle} {tier} onopen={(id, relatedTo) => void openCard(id, relatedTo)} />
+        <RegisterMatrix bind:this={widget} {handle} {tier} onopen={(id, relatedTo) => void openCard(id, relatedTo)} />
       {:else if view.view === 'radar'}
-        <TechnologyRadar {handle} {tier} onopen={(id) => void openCard(id)} />
+        <TechnologyRadar bind:this={widget} {handle} {tier} onopen={(id) => void openCard(id)} />
       {:else if view.view === 'roadmap'}
-        <RoadmapWidget {handle} {tier} onopen={(id) => void openCard(id)} />
+        <RoadmapWidget bind:this={widget} {handle} {tier} onopen={(id) => void openCard(id)} onedit={edit} onchanged={() => changed('relations')} />
+      {:else if view.view === 'targets'}
+        <TargetArchitectures bind:this={widget} {handle} {tier} bind:chosen={record} bind:adding={planning} onopen={(id) => void openCard(id)} onchanged={() => void planned()} />
+      {:else if view.view === 'patterns'}
+        <ReferencePatterns bind:this={widget} {handle} {tier} bind:chosen={record} bind:adding={planning} onopen={(id) => void openCard(id)} onchanged={() => void planned()} onedited={() => void loadStatus()} />
       {:else}
-        <MaturityAssessment {handle} {tier} onopen={(id) => void openCard(id)} />
+        <MaturityAssessment bind:this={widget} {handle} {tier} onopen={(id) => void openCard(id)} />
       {/if}
     {/key}
     </div>
@@ -233,7 +337,7 @@
     {/if}
     {#if dependencies !== null}<DependencyMap {handle} {tier} id={dependencies.id} name={dependencies.name} onopen={(id) => void openCard(id, null, true)} />{/if}
   </div>
-    {#if open !== null}
+    {#if open !== null && !planning}
       <aside class="pane" bind:this={card} tabindex="-1">
         {#key stamp}<ElementCard {handle} {tier} id={open.id} relatedTo={open.relatedTo} ondrawn={drawn} ondependencies={(id, name) => (dependencies = { id, name })} onedit={edit} onchanged={changed} onopen={(id) => void openCard(id)} onclose={() => { open = null; dependencies = null; }} />{/key}
       </aside>
@@ -298,6 +402,7 @@
     min-inline-size: 0;
   }
   /* Focused by the screen, not by the person: the view moves there, so no ring round the whole pane. */
+  .view:focus,
   .pane:focus,
   .list:focus {
     outline: none;
@@ -333,6 +438,15 @@
   .notice {
     margin: 0;
     color: var(--color-text-secondary);
+  }
+  .said:empty {
+    display: none;
+  }
+  hr {
+    inline-size: 100%;
+    margin: 0;
+    border: 0;
+    border-block-start: 1px solid var(--color-line);
   }
   .menu-host {
     position: relative;

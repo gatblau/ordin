@@ -360,6 +360,20 @@ macro_rules! answer {
             .map_err(|e| $api.register_error(e))?;
         $api.restate(page)
     }};
+    ($api:ident, $ctx:ident, $input:ident, register_shared_pull_planning) => {{
+        let page = $api
+            .register()?
+            .pull_planning(
+                $input.team_id,
+                &$ctx.origin,
+                SharedRevision($input.since.0),
+                SharedRevision($input.until.0),
+                $input.cursor.as_deref(),
+            )
+            .await
+            .map_err(|e| $api.register_error(e))?;
+        $api.restate(page)
+    }};
     ($api:ident, $ctx:ident, $input:ident, register_shared_read) => {{
         let request = serde_json::from_value($input.request)
             .map_err(|_| $api.refuse("SVC_INPUT_INVALID"))?;

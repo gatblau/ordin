@@ -396,7 +396,7 @@ describe('menus and icon buttons (SM-MIN-13 to SM-MIN-15)', () => {
 
 describe('Settings › Meeting minutes (SM-MIN-9)', () => {
   it('each change sends one minutes.change_settings and its answer replaces the view', async () => {
-    const { transport } = await draw(MeetingMinutes as Component<never>, { workspaceId: WS }, (tr) => {
+    const { transport } = await draw(MeetingMinutes as Component<never>, {}, (tr) => {
       tr.on('minutes.status', ok(status(READY)));
       tr.on('minutes.change_settings', (input) => ok(status(READY, { settings: { delete_recordings_after_save: true, obs_port: 4455, speech_model: 'recommended', ...(input as object) } })));
     });
@@ -410,11 +410,26 @@ describe('Settings › Meeting minutes (SM-MIN-9)', () => {
   });
 });
 
+// spec: ordin-desktop/components/ScreensModule#SM-MIN-ST-1
+describe('Settings › Meeting minutes needs no workspace (SM-MIN-ST-1)', () => {
+  it('names no workspace and shows the three cards', async () => {
+    const { transport } = await draw(MeetingMinutes as Component<never>, {}, (tr) => tr.on('minutes.status', ok(status(READY))));
+    expect(sentNamed(transport, 'minutes.status').map((e) => e.input)).toEqual([{}]);
+    for (const card of ['model', 'recordings', 'obs']) expect(byTest(`minutes-settings-${card}`)).not.toBeNull();
+  });
+
+  it('shows the error with Try again, never the heading alone', async () => {
+    await draw(MeetingMinutes as Component<never>, {}, (tr) => tr.on('minutes.status', err('MIN_STORE_FAILED', 'It could not be read.', { action: 'try_again' })));
+    expect(document.body.textContent).toContain('It could not be read.');
+    expect(document.body.textContent).toContain('Try again');
+  });
+});
+
 describe('the speech model chosen by the machine (SM-MIN-12)', () => {
   const SMALLER = { choice: 'smaller', file_name: 'ggml-small.bin', folder: '/Users/sam/Library/Ordin/models', present: false, size_mb: 488 };
 
   it('the recommendation is the default and names the model', async () => {
-    await draw(MeetingMinutes as Component<never>, { workspaceId: WS }, (tr) => {
+    await draw(MeetingMinutes as Component<never>, {}, (tr) => {
       tr.on('minutes.status', ok(status(READY, { recommended_model: 'smaller', model: SMALLER })));
     });
     const card = byTest('minutes-settings-model');
@@ -427,7 +442,7 @@ describe('the speech model chosen by the machine (SM-MIN-12)', () => {
   });
 
   it('picking the larger model on a computer it does not suit sends one change and shows the warning', async () => {
-    const { transport } = await draw(MeetingMinutes as Component<never>, { workspaceId: WS }, (tr) => {
+    const { transport } = await draw(MeetingMinutes as Component<never>, {}, (tr) => {
       tr.on('minutes.status', ok(status(READY, { recommended_model: 'smaller', model: SMALLER })));
       tr.on('minutes.change_settings', (input) =>
         ok(status(READY, { recommended_model: 'smaller', settings: { delete_recordings_after_save: false, obs_port: 4455, speech_model: 'recommended', ...(input as object) } })),
@@ -441,7 +456,7 @@ describe('the speech model chosen by the machine (SM-MIN-12)', () => {
   });
 
   it('no warning when the larger model is the one the computer suits', async () => {
-    await draw(MeetingMinutes as Component<never>, { workspaceId: WS }, (tr) => {
+    await draw(MeetingMinutes as Component<never>, {}, (tr) => {
       tr.on('minutes.status', ok(status(READY, { settings: { delete_recordings_after_save: false, obs_port: 4455, speech_model: 'larger' } })));
     });
     expect(byTest('minutes-settings-larger-slow')).toBeNull();

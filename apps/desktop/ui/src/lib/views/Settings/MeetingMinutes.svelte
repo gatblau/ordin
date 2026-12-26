@@ -5,11 +5,11 @@
   // minutes are saved, off by default) and **OBS** (the port, 1024–65535, and the password field of SM-MIN-6).
   // Each change sends one `minutes.change_settings`; its answer replaces the view.
   //
-  // `minutes.status` takes a workspace (SVC-MIN-1); the section reads it for the open workspace, else the
-  // first active one, and draws only its heading while there is none (plan 07 FU-018).
+  // These settings belong to the computer, so `minutes.status` is read with no workspace (SM-MIN-ST-1).
   //
   // spec: ordin-desktop/components/ScreensModule#SM-MIN-9
   // spec: ordin-desktop/components/ScreensModule#SM-MIN-12
+  // spec: ordin-desktop/components/ScreensModule#SM-MIN-ST-1
   import { onMount } from 'svelte';
 
   import type { ServiceError } from '../../backend/backend';
@@ -17,16 +17,12 @@
   import type { MinutesSettingsChange, MinutesStatus, SpeechModelSetting } from '../../service-api/minutes.gen';
   import type { BackendState } from '../../store/backend-state.svelte';
   import ErrorLine from '../ErrorLine.svelte';
-  import { appOrNull } from '../fixed/util';
   import ObsPasswordField from '../minutes/ObsPasswordField.svelte';
 
   interface Props {
     backend: BackendState;
-    /** The workspace to read the status for (the tests); else the open one, else the first. */
-    workspaceId?: string | null;
   }
-  let { backend, workspaceId = null }: Props = $props();
-  const app = appOrNull();
+  let { backend }: Props = $props();
 
   let status = $state.raw<MinutesStatus | null>(null);
   let error = $state<ServiceError | null>(null);
@@ -34,21 +30,13 @@
   let port = $state('');
   let busy = $state(false);
 
-  function workspace(): string | null {
-    if (workspaceId !== null) return workspaceId;
-    if (app !== null && app.shell.openBackend === backend.id && app.shell.openWorkspace !== null) return app.shell.openWorkspace;
-    return backend.workspaces[0]?.id ?? null;
-  }
-
   function show(next: MinutesStatus): void {
     status = next;
     port = String(next.settings.obs_port);
   }
 
   async function load(): Promise<void> {
-    const ws = workspace();
-    if (ws === null) return;
-    const out = await backend.handle.call('minutes.status', { workspace_id: ws });
+    const out = await backend.handle.call('minutes.status', {});
     if (out.kind === 'error') {
       error = out.error;
       return;

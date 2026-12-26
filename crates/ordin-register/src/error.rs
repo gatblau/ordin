@@ -28,7 +28,21 @@ pub const ALL_CODES: &[&str] = &[
     "RGS_NOT_CONNECTED",
     "RGS_ROLE_REFUSED",
     "RGS_PERMISSION",
+    "RGS_PLANNING_REFERENCE",
+    "RGS_PLANNING_OUTCOME",
+    "RGS_PLANNING_DUPLICATE",
+    "RGS_PLANNING_LIMIT",
+    "RGS_STAGE_DATE",
+    "RGS_STAGE_LOOP",
+    "RGS_TARGET_AGREED",
+    "RGS_PERSON_ONLY",
+    "RGS_SERVER_TOO_OLD",
     "RGS_STORE",
+    "RGS_WAITS_LOOP",
+    "RGS_IMPORT_UNREADABLE",
+    "RGS_IMPORT_TOO_NEW",
+    "RGS_IMPORT_STALE",
+    "RGS_FIELD_IN_USE",
 ];
 
 /// One refusal or failure. `at` names the field or parameter where the error table asks for it.
@@ -78,6 +92,34 @@ pub enum RegisterError {
     RoleRefused,
     #[error("the agent's level does not allow the action")]
     Permission,
+    #[error("names an item it cannot: {at}")]
+    PlanningReference { at: String },
+    #[error("does not fit the outcome: {at}")]
+    PlanningOutcome { at: String },
+    #[error("already there")]
+    PlanningDuplicate,
+    #[error("limit reached")]
+    PlanningLimit,
+    #[error("stage not before its target")]
+    StageDate,
+    #[error("stages loop")]
+    StageLoop,
+    #[error("the target is agreed")]
+    TargetAgreed,
+    #[error("only a person does this")]
+    PersonOnly,
+    #[error("the team server is older than planning records")]
+    ServerTooOld,
+    #[error("initiatives wait for each other")]
+    WaitsLoop,
+    #[error("not a register file")]
+    ImportUnreadable,
+    #[error("register file of a newer version")]
+    ImportTooNew,
+    #[error("the register changed since the preview")]
+    ImportStale,
+    #[error("extra field in use")]
+    FieldInUse,
     #[error("register store failed")]
     Store,
     /// The connector's, the team server's or the Approval Service's own code.
@@ -110,6 +152,20 @@ impl RegisterError {
             RegisterError::NotConnected => "RGS_NOT_CONNECTED",
             RegisterError::RoleRefused => "RGS_ROLE_REFUSED",
             RegisterError::Permission => "RGS_PERMISSION",
+            RegisterError::PlanningReference { .. } => "RGS_PLANNING_REFERENCE",
+            RegisterError::PlanningOutcome { .. } => "RGS_PLANNING_OUTCOME",
+            RegisterError::PlanningDuplicate => "RGS_PLANNING_DUPLICATE",
+            RegisterError::PlanningLimit => "RGS_PLANNING_LIMIT",
+            RegisterError::StageDate => "RGS_STAGE_DATE",
+            RegisterError::StageLoop => "RGS_STAGE_LOOP",
+            RegisterError::TargetAgreed => "RGS_TARGET_AGREED",
+            RegisterError::PersonOnly => "RGS_PERSON_ONLY",
+            RegisterError::ServerTooOld => "RGS_SERVER_TOO_OLD",
+            RegisterError::WaitsLoop => "RGS_WAITS_LOOP",
+            RegisterError::ImportUnreadable => "RGS_IMPORT_UNREADABLE",
+            RegisterError::ImportTooNew => "RGS_IMPORT_TOO_NEW",
+            RegisterError::ImportStale => "RGS_IMPORT_STALE",
+            RegisterError::FieldInUse => "RGS_FIELD_IN_USE",
             RegisterError::Store => "RGS_STORE",
             RegisterError::Server(refused) => refused.code,
         }
@@ -122,8 +178,16 @@ impl RegisterError {
             RegisterError::VersionStale
             | RegisterError::StateTransition
             | RegisterError::ConflictsUnresolved { .. }
-            | RegisterError::NotConnected => 409,
-            RegisterError::RoleRefused | RegisterError::Permission => 403,
+            | RegisterError::NotConnected
+            | RegisterError::PlanningDuplicate
+            | RegisterError::PlanningLimit
+            | RegisterError::TargetAgreed
+            | RegisterError::ImportStale
+            | RegisterError::FieldInUse
+            | RegisterError::ServerTooOld => 409,
+            RegisterError::RoleRefused | RegisterError::Permission | RegisterError::PersonOnly => {
+                403
+            }
             RegisterError::Store => 500,
             RegisterError::Server(refused) => ordin_types::error_registry::lookup(refused.code)
                 .and_then(|entry| entry.http_status)
@@ -149,7 +213,9 @@ impl RegisterError {
             | RegisterError::FieldKind { at }
             | RegisterError::CoreFieldValue { at }
             | RegisterError::CoreFieldNotForType { at }
-            | RegisterError::ReportParam { at } => Some(at),
+            | RegisterError::ReportParam { at }
+            | RegisterError::PlanningReference { at }
+            | RegisterError::PlanningOutcome { at } => Some(at),
             _ => None,
         }
     }
@@ -219,6 +285,14 @@ impl From<RegisterRefusal> for RegisterError {
             RegisterRefusal::ParentNotAllowed => RegisterError::ParentNotAllowed,
             RegisterRefusal::ParentLoop => RegisterError::ParentLoop,
             RegisterRefusal::NotFound => RegisterError::NotFound,
+            RegisterRefusal::PlanningReference { at } => RegisterError::PlanningReference { at },
+            RegisterRefusal::PlanningOutcome { at } => RegisterError::PlanningOutcome { at },
+            RegisterRefusal::PlanningDuplicate => RegisterError::PlanningDuplicate,
+            RegisterRefusal::PlanningLimit => RegisterError::PlanningLimit,
+            RegisterRefusal::StageDate => RegisterError::StageDate,
+            RegisterRefusal::StageLoop => RegisterError::StageLoop,
+            RegisterRefusal::TargetAgreed => RegisterError::TargetAgreed,
+            RegisterRefusal::WaitsLoop => RegisterError::WaitsLoop,
         }
     }
 }

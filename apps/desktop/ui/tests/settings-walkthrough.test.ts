@@ -156,9 +156,9 @@ describe('Sign-ins lists every service (finding 1, 16, 17)', () => {
     model.token = '   ';
     await model.saveGitlabToken();
     expect(t.transport.sentOf('identity.save_gitlab_token')).toEqual([]);
-    const out = text(clean(html(SignIns, { backend: t.state, model })));
-    expect(out).toContain('Paste a token first.');
-    expect(out).toContain('Save token');
+    const drawn = clean(html(SignIns, { backend: t.state, model }));
+    expect(text(drawn)).toContain('Paste a token first.');
+    expect(drawn).toContain('aria-label="Save token"');
   });
 
   it('Error path — an empty mail password is not sent and says so; Show becomes Hide (finding 46)', async () => {

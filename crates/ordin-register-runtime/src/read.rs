@@ -9,6 +9,7 @@ use std::collections::HashMap;
 
 use chrono::{DateTime, NaiveDate, Utc};
 use ordin_service_api::CallOrigin;
+use ordin_types::domain::register::planning::{named_items, names, ItemType};
 use ordin_types::domain::register::query::{
     check_filters, page_size, FieldKind, FieldRef, Resolved, NEIGHBOUR_DEPTH_MAX, NEIGHBOUR_ROW_CAP,
 };
@@ -17,8 +18,8 @@ use ordin_types::domain::register::reports::{
 };
 use ordin_types::domain::register::wire::{
     end_of, Direction, ElementDetail, ElementOut, Filter, FilterOp, HistoryAnswer, HistoryVersion,
-    NeighboursAnswer, NeighboursRequest, RegisterRead, RegisterReadAnswer, RegisterReadOf,
-    RelationOut, ReportAnswer, ReportRequest, SearchRequest,
+    ListPlanning, NeighboursAnswer, NeighboursRequest, PlanningDetail, PlanningOut, RegisterRead,
+    RegisterReadAnswer, RegisterReadOf, RelationOut, ReportAnswer, ReportRequest, SearchRequest,
 };
 use ordin_types::domain::register::{
     CoreType, ExtraFieldDecl, RegisterRefusal, SharedRevision, TeamFunction, TeamRole, Tier,
@@ -54,6 +55,18 @@ pub(crate) async fn revision(conn: &mut PgConnection, team: TeamId) -> Outcome<S
             .fetch_one(conn)
             .await?,
     ))
+}
+
+/// The body and the revision of a planning record.
+type PlanningRow = (Value, i64);
+
+fn planning_out((body, revision): PlanningRow) -> Outcome<PlanningOut> {
+    Ok(PlanningOut {
+        record: serde_json::from_value(body)?,
+        meta: None,
+        tier: Tier::Shared,
+        revision: Some(SharedRevision(revision)),
+    })
 }
 
 /// A bound value of an assembled statement.
@@ -439,26 +452,30 @@ impl Reader<'_> {
         to: Option<NaiveDate>,
     ) -> Outcome<HistoryAnswer> {
         type VersionRow = (i64, Value, DateTime<Utc>, Option<DateTime<Utc>>);
-        let known: Option<i32> = sqlx::query_scalar(
-            "SELECT 1 FROM register_runtime.items WHERE team_id = $1 AND id = $2 AND NOT deleted",
+        let planning: Option<bool> = sqlx::query_scalar(
+            "SELECT FALSE FROM register_runtime.items WHERE team_id = $1 AND id = $2 AND NOT deleted \
+             UNION ALL \
+             SELECT TRUE FROM register_runtime.planning WHERE team_id = $1 AND id = $2 AND NOT deleted",
         )
         .bind(self.team.0)
         .bind(id.0)
         .fetch_optional(&mut *self.conn)
         .await?;
-        if known.is_none() {
-            return Err(RegisterRuntimeError::of("RRT_NOT_FOUND"));
-        }
+        let (current, versions) = match planning {
+            Some(true) => ("planning", "planning_versions"),
+            Some(false) => ("items", "item_versions"),
+            None => return Err(RegisterRuntimeError::of("RRT_NOT_FOUND")),
+        };
         let from = from.map(|d| d.and_hms_opt(0, 0, 0).unwrap_or_default().and_utc());
-        let rows: Vec<VersionRow> = sqlx::query_as(
+        let rows: Vec<VersionRow> = sqlx::query_as(AssertSqlSafe(format!(
             "SELECT * FROM ( \
-               SELECT revision, body, recorded_at, replaced_at AS recorded_to FROM register_runtime.item_versions \
+               SELECT revision, body, recorded_at, replaced_at AS recorded_to FROM register_runtime.{versions} \
                  WHERE team_id = $1 AND id = $2 AND NOT deleted \
                UNION ALL \
-               SELECT revision, body, at, NULL FROM register_runtime.items WHERE team_id = $1 AND id = $2 \
+               SELECT revision, body, at, NULL FROM register_runtime.{current} WHERE team_id = $1 AND id = $2 \
              ) v WHERE ($3::timestamptz IS NULL OR recorded_to IS NULL OR recorded_to > $3) \
-             AND ($4::timestamptz IS NULL OR recorded_at <= $4) ORDER BY recorded_at, revision",
-        )
+             AND ($4::timestamptz IS NULL OR recorded_at <= $4) ORDER BY recorded_at, revision"
+        )))
         .bind(self.team.0)
         .bind(id.0)
         .bind(from)
@@ -480,6 +497,127 @@ impl Reader<'_> {
         })
     }
 
+    /// `list_planning`: the live planning records of one kind, by id.
+    // spec: ordin-desktop/components/RegisterRuntime#RRT-TP-6
+    async fn list_planning(&mut self, req: ListPlanning) -> Outcome<Page<PlanningOut>> {
+        req.check()?;
+        if !req.states.is_empty() {
+            // A shared record has no draft state, so none is in the states asked for.
+            return Ok(Page {
+                items: Vec::new(),
+                next_cursor: None,
+            });
+        }
+        let after = req
+            .cursor
+            .map(|cursor| {
+                serde_json::from_value::<Cursor>(Value::String(cursor))
+                    .ok()
+                    .and_then(|cursor| cursor.decode::<Uuid>().ok())
+                    .ok_or(RegisterRefusal::FilterOperator {
+                        at: "cursor".into(),
+                    })
+            })
+            .transpose()?;
+        let status = req.status.map(serde_json::to_value).transpose()?;
+        let limit = page_size(req.limit) as usize;
+        let mut rows: Vec<PlanningRow> = sqlx::query_as(
+            "SELECT body, revision FROM register_runtime.planning \
+             WHERE team_id = $1 AND record_kind = $2 AND NOT deleted AND ($3::uuid IS NULL OR parent_id = $3) \
+             AND ($4::text IS NULL OR body->>'status' = $4) AND ($5::uuid IS NULL OR id > $5) ORDER BY id LIMIT $6",
+        )
+        .bind(self.team.0)
+        .bind(req.kind.as_str())
+        .bind(req.parent.map(|p| p.0))
+        .bind(status.as_ref().and_then(Value::as_str))
+        .bind(after)
+        .bind(limit as i64 + 1)
+        .fetch_all(&mut *self.conn)
+        .await?;
+        let more = rows.len() > limit;
+        rows.truncate(limit);
+        let items = rows
+            .into_iter()
+            .map(planning_out)
+            .collect::<Outcome<Vec<_>>>()?;
+        Ok(Page {
+            next_cursor: items
+                .last()
+                .filter(|_| more)
+                .map(|last| Cursor::encode(&last.record.id().0)),
+            items,
+        })
+    }
+
+    /// `get_planning`: one record with what is under it and the names of what they name.
+    // spec: ordin-desktop/components/RegisterRuntime#RRT-TP-6
+    async fn get_planning(&mut self, id: RegisterItemId) -> Outcome<PlanningDetail> {
+        type Named = (
+            Uuid,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            bool,
+        );
+        let rows: Vec<PlanningRow> = sqlx::query_as(
+            "SELECT body, revision FROM register_runtime.planning \
+             WHERE team_id = $1 AND NOT deleted AND (id = $2 OR parent_id = $2 OR (record_kind = 'pattern_exception' \
+             AND (subject_id = $2 OR parent_id IN (SELECT id FROM register_runtime.planning WHERE team_id = $1 AND parent_id = $2)))) \
+             ORDER BY id",
+        )
+        .bind(self.team.0)
+        .bind(id.0)
+        .fetch_all(&mut *self.conn)
+        .await?;
+        let mut children = rows
+            .into_iter()
+            .map(planning_out)
+            .collect::<Outcome<Vec<_>>>()?;
+        let own = children
+            .iter()
+            .position(|out| out.record.id() == id)
+            .ok_or(RegisterRefusal::NotFound)?;
+        let record = children.remove(own);
+        let records = || std::iter::once(&record.record).chain(children.iter().map(|c| &c.record));
+        let ids = named_items(records());
+        let rows: Vec<Named> = sqlx::query_as(
+            "SELECT i.id, i.core_type, i.rel_kind, i.body->>'name', f.body->>'name', t.body->>'name', i.deleted \
+             FROM register_runtime.items i \
+             LEFT JOIN register_runtime.items f ON f.team_id = i.team_id AND f.id = i.rel_from \
+             LEFT JOIN register_runtime.items t ON t.team_id = i.team_id AND t.id = i.rel_to \
+             WHERE i.team_id = $1 AND i.id = ANY($2) AND i.item_kind IN ('element','relation')",
+        )
+        .bind(self.team.0)
+        .bind(ids.iter().map(|id| id.0).collect::<Vec<_>>())
+        .fetch_all(&mut *self.conn)
+        .await?;
+        let found = rows
+            .into_iter()
+            .map(|(id, core_type, kind, name, from, to, deleted)| {
+                let (name, item) = match core_type {
+                    Some(t) => (
+                        name.unwrap_or_default(),
+                        ItemType::Element(serde_json::from_value(Value::String(t))?),
+                    ),
+                    None => (
+                        [from, kind, to].map(Option::unwrap_or_default).join(" "),
+                        ItemType::Relation,
+                    ),
+                };
+                Ok((RegisterItemId(id), (name, item, !deleted)))
+            })
+            .collect::<Outcome<_>>()?;
+        let names = names(ids, records(), found);
+        Ok(PlanningDetail {
+            record,
+            children,
+            names,
+            conflict: None,
+        })
+    }
+
     async fn report(&mut self, req: ReportRequest) -> Outcome<ReportAnswer> {
         let plan = ReportPlan::parse(
             &ReportRequest {
@@ -497,6 +635,7 @@ impl Reader<'_> {
             versions: Vec::new(),
             relation_versions: Vec::new(),
             differences: Vec::new(),
+            planning: Vec::new(),
         };
         let rows: Vec<(String, Value)> = sqlx::query_as(
             "SELECT item_kind, body FROM register_runtime.items \
@@ -521,6 +660,18 @@ impl Reader<'_> {
         }
         if let Some((from, to)) = plan.changes_between() {
             inputs.differences = self.differences(from, to).await?;
+        }
+        if plan.reads_planning() {
+            let bodies: Vec<Value> = sqlx::query_scalar(
+                "SELECT body FROM register_runtime.planning WHERE team_id = $1 AND NOT deleted ORDER BY id",
+            )
+            .bind(self.team.0)
+            .fetch_all(&mut *self.conn)
+            .await?;
+            inputs.planning = bodies
+                .into_iter()
+                .map(serde_json::from_value)
+                .collect::<Result<_, _>>()?;
         }
         let (figures, truncated) = plan.run(&inputs)?;
         Ok(ReportAnswer {
@@ -596,10 +747,17 @@ impl Reader<'_> {
                SELECT id, revision, body, deleted FROM register_runtime.items WHERE team_id = $1 \
                UNION ALL \
                SELECT id, revision, body, deleted FROM register_runtime.item_versions WHERE team_id = $1 \
+               UNION ALL \
+               SELECT id, revision, body, deleted FROM register_runtime.planning WHERE team_id = $1 \
+               UNION ALL \
+               SELECT id, revision, body, deleted FROM register_runtime.planning_versions WHERE team_id = $1 \
+             ), kinds AS ( \
+               SELECT id, item_kind FROM register_runtime.items WHERE team_id = $1 AND item_kind IN ('element','relation') \
+               UNION ALL \
+               SELECT id, record_kind FROM register_runtime.planning WHERE team_id = $1 \
              ), touched AS ( \
-               SELECT i.id, i.item_kind FROM register_runtime.items i WHERE i.team_id = $1 \
-                 AND i.item_kind IN ('element','relation') \
-                 AND EXISTS (SELECT 1 FROM every e WHERE e.id = i.id AND e.revision > $2 AND e.revision <= $3) \
+               SELECT i.id, i.item_kind FROM kinds i \
+                 WHERE EXISTS (SELECT 1 FROM every e WHERE e.id = i.id AND e.revision > $2 AND e.revision <= $3) \
                ORDER BY i.id LIMIT $4 \
              ) SELECT t.id, t.item_kind, \
                (SELECT CASE WHEN e.deleted THEN NULL ELSE e.body END FROM every e \
@@ -658,6 +816,12 @@ impl RegisterRuntime {
                     RegisterReadOf::History(reader.history(id, from, to).await?)
                 }
                 RegisterRead::Report(req) => RegisterReadOf::Report(reader.report(req).await?),
+                RegisterRead::ListPlanning(req) => {
+                    RegisterReadOf::ListPlanning(reader.list_planning(req).await?)
+                }
+                RegisterRead::GetPlanning { id } => {
+                    RegisterReadOf::GetPlanning(Box::new(reader.get_planning(id).await?))
+                }
             };
             Ok(RegisterReadAnswer {
                 tier: Tier::Shared,

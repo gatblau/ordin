@@ -1195,6 +1195,10 @@ mod leanix_tests;
 #[path = "service_api/builder.rs"]
 mod builder;
 
+#[cfg(all(test, feature = "register"))]
+#[path = "service_api/register_tests.rs"]
+mod register_tests;
+
 #[cfg(all(test, feature = "authoring"))]
 #[path = "service_api/builder_tests.rs"]
 mod builder_tests;
@@ -2291,6 +2295,54 @@ macro_rules! answer {
     ($api:expr, $ctx:expr, $input:expr, register_access) => {{
         let _ = $ctx;
         $api.rg_access($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_list_planning) => {{
+        let _ = $ctx;
+        $api.rg_list_planning($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_get_planning) => {{
+        let _ = $ctx;
+        $api.rg_get_planning($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_upsert_planning) => {{
+        let _ = $ctx;
+        $api.rg_upsert_planning($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_resolve_planning) => {{
+        let _ = $ctx;
+        $api.rg_resolve_planning($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_export) => {{
+        let _ = $ctx;
+        $api.rg_export($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_read_import) => {{
+        let _ = $ctx;
+        $api.rg_read_import($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_apply_import) => {{
+        let _ = $ctx;
+        $api.rg_apply_import($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_count_deletion) => {{
+        let _ = $ctx;
+        $api.rg_count_deletion($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_delete_many) => {{
+        let _ = $ctx;
+        $api.rg_delete_many($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_field_use) => {{
+        let _ = $ctx;
+        $api.rg_field_use($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_remove_field) => {{
+        let _ = $ctx;
+        $api.rg_remove_field($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_save_pdf) => {{
+        let _ = $ctx;
+        $api.rg_save_pdf($input).await
     }};
     ($api:expr, $ctx:expr, $input:expr, register_confirm_deletion) => {{
         let _ = $ctx;

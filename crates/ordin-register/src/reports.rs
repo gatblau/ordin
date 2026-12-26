@@ -1,4 +1,4 @@
-//! The twelve reports on the register's items (RegisterService.md *Internal Logic* 15). The figures are
+//! The reports on the register's items (RegisterService.md *Internal Logic* 15). The figures are
 //! computed by `ordin_types::domain::register::reports`, which the shared tier uses too.
 
 use chrono::{DateTime, Utc};
@@ -10,6 +10,7 @@ use ordin_types::time::Timestamp;
 
 use crate::error::RegisterError;
 use crate::model::{RegisterRead, RegisterReadOf, ReportAnswer, ReportRequest};
+use crate::planning;
 use crate::service::RegisterService;
 use crate::store;
 
@@ -32,6 +33,7 @@ impl RegisterService {
             versions: Vec::new(),
             relation_versions: Vec::new(),
             differences: Vec::new(),
+            planning: Vec::new(),
         };
         let rows = store::load_many(
             &self.inner.pool,
@@ -52,6 +54,11 @@ impl RegisterService {
         }
         if let Some(kind) = plan.relation_versions_of() {
             inputs.relation_versions = self.recorded_relations(kind).await?;
+        }
+        if plan.reads_planning() {
+            let mut conn = self.inner.pool.acquire().await?;
+            let records = planning::load_many(&mut conn, planning::LIVE, &[]).await?;
+            inputs.planning = records.into_iter().map(|row| row.record).collect();
         }
         let (figures, truncated) = plan.run(&inputs)?;
         tracing::info!(

@@ -8,9 +8,13 @@
 // The register tool's futures nest deeper than the default 128 levels on Rust 1.98.
 #![recursion_limit = "256"]
 
+mod bulk;
 mod connector;
 mod error;
+mod file;
 mod model;
+mod parts;
+mod planning;
 mod provider;
 mod query;
 mod reports;

@@ -8,13 +8,16 @@ mod remote;
 use std::sync::Arc;
 
 use chrono::{DateTime, Duration, Utc};
+use ordin_approval::ApprovalService;
+use ordin_journal::{ApplyMode, MigrationRegistry, ModuleMigrations, MIGRATIONS};
 use ordin_register_runtime::{RegisterRuntime, RegisterRuntimeError, ALL_CODES, PULL_PAGE};
-use ordin_remote_api::TEAM_MAX_PAIRED_DESKTOPS;
+use ordin_remote_api::{RemoteApi, TEAM_MAX_PAIRED_DESKTOPS};
 use ordin_service_api::CallOrigin;
 use ordin_team_server::{TeamServer, TeamServerConfig};
 use ordin_types::domain::register::rules::declaration_id;
 use ordin_types::domain::register::wire::{
-    RegisterReadAnswer, RegisterReadOf, ReportAnswer, SharedChangeSet,
+    PlanningDetail, RegisterReadAnswer, RegisterReadOf, ReportAnswer, SharedChangeSet,
+    SharedPullPage,
 };
 use ordin_types::domain::register::{RegisterChange, SharedRevision, TeamFunction, TeamRole, Tier};
 use ordin_types::id::RegisterChangeId;
@@ -671,6 +674,9 @@ async fn relations_are_checked_against_the_catalogue() {
         ("provides", "provider", "it_component", true),
         ("groups", "technical_stack", "it_component", true),
         ("carries", "interface", "data_object", true),
+        ("improves", "objective", "business_capability", true),
+        ("changes", "initiative", "platform", true),
+        ("improves", "business_capability", "objective", false),
         ("owns", "application", "organisation", false),
     ];
     for (kind, from, to, accepted) in cases {
@@ -1028,6 +1034,709 @@ async fn retention_removes_only_old_replaced_versions() {
         .await
         .unwrap();
     assert_eq!(page.items.len(), 2);
+}
+
+// ---- planning records (RRT-TP-1 to RRT-TP-6) ----
+
+/// An upsert of a planning record; answers its id beside the change.
+fn plan(fields: Value) -> (RegisterItemId, Value) {
+    let id = RegisterItemId::new();
+    (id, plan_at(id, fields, None))
+}
+
+fn plan_at(id: RegisterItemId, fields: Value, base: Option<i64>) -> Value {
+    let mut record = json!({ "id": id });
+    record
+        .as_object_mut()
+        .unwrap()
+        .extend(fields.as_object().unwrap().clone());
+    json!({ "op": "upsert_planning", "record": record, "base": base })
+}
+
+fn target_named(name: &str) -> Value {
+    json!({ "kind": "target", "name": name, "date": "2028-12-31" })
+}
+
+fn retire(target: RegisterItemId, item: RegisterItemId) -> Value {
+    json!({ "kind": "target_line", "target": target, "outcome": "retire", "item": item, "item_name": "Old" })
+}
+
+fn delete(id: RegisterItemId, base: i64) -> Value {
+    json!({ "op": "delete", "id": id, "base": base })
+}
+
+impl Rig {
+    async fn pull_planning(&self, since: i64, until: i64, cursor: Option<&str>) -> SharedPullPage {
+        let (since, until) = (SharedRevision(since), SharedRevision(until));
+        self.runtime
+            .pull_planning(self.team, &me(self.ana), since, until, cursor)
+            .await
+            .unwrap()
+    }
+
+    /// The items a change set is refused for, with the rule each breaks.
+    async fn refused(&self, changes: Vec<Value>) -> Vec<(RegisterItemId, &'static str)> {
+        let before = self.revision().await;
+        let shown = format!("{changes:?}");
+        let refused = self.publish(changes).await.expect_err(&shown);
+        assert_eq!(refused.code, "RRT_INVALID", "{shown}");
+        assert_eq!(self.revision().await, before);
+        refused.items
+    }
+
+    async fn planning(&self, id: RegisterItemId) -> Outcome<PlanningDetail> {
+        match self
+            .read(json!({ "get_planning": { "id": id } }))
+            .await?
+            .answer
+        {
+            RegisterReadOf::GetPlanning(detail) => Ok(*detail),
+            other => panic!("{other:?}"),
+        }
+    }
+}
+
+/// Two applications and a draft target with a line on each, at revision 40.
+struct Planned {
+    a: RegisterItemId,
+    target: RegisterItemId,
+    lines: [RegisterItemId; 2],
+}
+
+async fn planned(rig: &Rig) -> Planned {
+    rig.at_revision(39).await;
+    let (a, one) = element("application", "Classic", json!({}));
+    let (b, two) = element("application", "Billing", json!({}));
+    let (target, three) = plan(target_named("One platform"));
+    let (l1, four) = plan(retire(target, a));
+    let (l2, five) = plan(retire(target, b));
+    // The order of a set does not matter.
+    assert_eq!(rig.publish(vec![five, four, three, one, two]).await, Ok(40));
+    Planned {
+        a,
+        target,
+        lines: [l1, l2],
+    }
+}
+
+fn noted(p: &Planned, line: usize, item: RegisterItemId, note: &str, base: i64) -> Value {
+    let mut fields = retire(p.target, item);
+    fields["note"] = json!(note);
+    plan_at(p.lines[line], fields, Some(base))
+}
+
+// Scenario: Happy path — two people edit two lines; Scenario: Error path — two people edit one line
+// spec: ordin-desktop/components/RegisterRuntime#RRT-TP-1
+#[tokio::test(flavor = "multi_thread")]
+async fn two_people_edit_the_lines_of_one_target() {
+    let rig = Rig::new().await;
+    let p = planned(&rig).await;
+    let ben = rig.join(TeamRole::Member).await;
+    let b = rig.planning(p.lines[1]).await.unwrap().names[0].id;
+    assert_eq!(
+        rig.publish(vec![noted(&p, 0, p.a, "Ana", 40)]).await,
+        Ok(41)
+    );
+    let his = vec![noted(&p, 1, b, "Ben", 40)];
+    assert_eq!(rig.publish_as(ben, his).await, Ok(42));
+
+    let (c, new) = element("application", "New", json!({}));
+    let both = vec![new, noted(&p, 0, p.a, "Ben", 40)];
+    let refused = rig.publish_as(ben, both).await.unwrap_err();
+    assert_eq!(
+        (refused.code, refused.conflicts),
+        ("RRT_STALE_BASE", vec![p.lines[0]])
+    );
+    let nothing = rig.read(json!({ "get": { "id": c } })).await.unwrap_err();
+    assert_eq!(nothing.code, "RRT_NOT_FOUND");
+
+    // The history of a record, as that of an element.
+    let RegisterReadOf::History(history) = rig
+        .read(json!({ "history": { "id": p.lines[0] } }))
+        .await
+        .unwrap()
+        .answer
+    else {
+        panic!()
+    };
+    let notes: Vec<(u32, &Value)> = history
+        .versions
+        .iter()
+        .map(|v| (v.version, &v.body["note"]))
+        .collect();
+    assert_eq!(notes, [(40, &Value::Null), (41, &json!("Ana"))]);
+
+    // The changes report names the record and says its kind.
+    let changes = rig
+        .report("changes", json!({ "from": 40, "to": 41 }))
+        .await
+        .unwrap();
+    let text = serde_json::to_string(&changes.figures).unwrap();
+    assert!(text.contains("\"item_kind\":\"target_line\""), "{text}");
+    assert!(text.contains(&p.lines[0].to_string()), "{text}");
+
+    // Retention removes what the change replaced, never the record.
+    assert_eq!(rig.count("planning_versions").await, 2);
+    rig.server
+        .retention(Utc::now() + Duration::days(402))
+        .await
+        .unwrap();
+    assert_eq!(
+        (
+            rig.count("planning").await,
+            rig.count("planning_versions").await
+        ),
+        (3, 0)
+    );
+}
+
+// Scenario: Error path — a target agreed meanwhile
+// spec: ordin-desktop/components/RegisterRuntime#RRT-TP-3
+#[tokio::test(flavor = "multi_thread")]
+async fn an_agreed_target_is_fixed_on_the_server_too() {
+    let rig = Rig::new().await;
+    let p = planned(&rig).await;
+    let mut agreed = target_named("One platform");
+    agreed["state"] = json!("agreed");
+    assert_eq!(
+        rig.publish(vec![plan_at(p.target, agreed.clone(), Some(40))])
+            .await,
+        Ok(41)
+    );
+    let (c, new) = element("application", "C", json!({}));
+    let (late, line) = plan(retire(p.target, c));
+    let fixed = "RGS_TARGET_AGREED";
+    assert_eq!(
+        rig.refused(vec![new.clone(), line.clone()]).await,
+        [(late, fixed)]
+    );
+    let mut kept = retire(p.target, p.a);
+    kept["outcome"] = json!("keep");
+    let kept = plan_at(p.lines[0], kept, Some(40));
+    assert_eq!(rig.refused(vec![kept]).await, [(p.lines[0], fixed)]);
+    let gone = delete(p.lines[1], 40);
+    assert_eq!(rig.refused(vec![gone]).await, [(p.lines[1], fixed)]);
+    // What an agreement leaves open, and a set that changes the target as well.
+    assert_eq!(rig.publish(vec![noted(&p, 0, p.a, "n", 40)]).await, Ok(42));
+    agreed["state"] = json!("superseded");
+    let reopened = plan_at(p.target, agreed, Some(41));
+    assert_eq!(rig.publish(vec![reopened, new, line]).await, Ok(43));
+}
+
+// Scenario: Happy path — a pattern with its connections
+// spec: ordin-desktop/components/RegisterRuntime#RRT-TP-7
+#[tokio::test(flavor = "multi_thread")]
+async fn a_pattern_travels_with_its_connections() {
+    let rig = Rig::new().await;
+    let (pattern, one) = plan(json!({ "kind": "pattern", "name": "Web service" }));
+    let role = |name: &str| {
+        plan(
+            json!({ "kind": "pattern_role", "pattern": pattern, "name": name, "required": true, "expects": "it_component" }),
+        )
+    };
+    let ((cache, two), (queue, three)) = (role("Cache"), role("Queue"));
+    let link = |from: Option<RegisterItemId>, to: Option<RegisterItemId>| {
+        plan(
+            json!({ "kind": "pattern_link", "pattern": pattern, "from": from, "to": to, "link": "calls" }),
+        )
+    };
+    let (calls, four) = link(Some(cache), Some(queue));
+    assert_eq!(rig.publish(vec![four, three, two, one]).await, Ok(1));
+    let page = rig.pull_planning(0, 1, None).await;
+    assert_eq!(page.items.len(), 4);
+    let detail = rig.planning(pattern).await.unwrap();
+    assert!(detail.children.iter().any(|c| c.record.id() == calls));
+
+    let (id, again) = link(Some(cache), Some(queue));
+    assert_eq!(
+        rig.refused(vec![again]).await,
+        [(id, "RGS_PLANNING_DUPLICATE")]
+    );
+    let (id, nowhere) = link(None, Some(RegisterItemId::new()));
+    assert_eq!(
+        rig.refused(vec![nowhere]).await,
+        [(id, "RGS_PLANNING_REFERENCE")]
+    );
+    // A role does not leave a connection to it behind.
+    let left = rig.refused(vec![delete(queue, 1)]).await;
+    assert_eq!(left, [(calls, "RGS_PLANNING_REFERENCE")]);
+    assert_eq!(
+        rig.publish(vec![delete(queue, 1), delete(calls, 1)]).await,
+        Ok(2)
+    );
+}
+
+// Scenario: Error path — two halves of a circle
+// spec: ordin-desktop/components/RegisterRuntime#RRT-TP-7
+#[tokio::test(flavor = "multi_thread")]
+async fn two_halves_of_a_circle() {
+    let rig = Rig::new().await;
+    let ((a, one), (b, two)) = (
+        element(
+            "initiative",
+            "A",
+            json!({ "start": "2027-01-01", "end": "2027-06-30" }),
+        ),
+        element(
+            "initiative",
+            "B",
+            json!({ "start": "2027-04-01", "end": "2027-12-31" }),
+        ),
+    );
+    rig.publish(vec![one, two]).await.unwrap();
+    let ((ana, first), (ben, second)) = (relation("waits_for", b, a), relation("waits_for", a, b));
+    assert_eq!(rig.publish(vec![first]).await, Ok(2));
+    assert_eq!(
+        rig.refused(vec![second.clone()]).await,
+        [(ben, "RGS_WAITS_LOOP")]
+    );
+    let range = json!({ "from": "2027-01-01", "to": "2027-12-31" });
+    let roadmap = rig.report("roadmap", range).await.unwrap();
+    let drawn = figure(&roadmap, "no_objective")["initiatives"].clone();
+    let waiting = drawn
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["id"] == json!(b))
+        .unwrap();
+    assert_eq!(waiting["waits_for"][0]["clash"], "starts_early");
+    // The other way round, once the first is gone in the same set.
+    assert_eq!(rig.publish(vec![delete(ana, 2), second]).await, Ok(3));
+}
+
+// Scenario: Edge case — an item comes back
+// spec: ordin-desktop/components/RegisterRuntime#RRT-TP-8
+#[tokio::test(flavor = "multi_thread")]
+async fn a_deleted_item_comes_back_on_its_last_revision() {
+    let rig = Rig::new().await;
+    let (id, new) = element("application", "CRM", json!({}));
+    let (target, goal) = plan(target_named("T"));
+    assert_eq!(rig.publish(vec![new, goal]).await, Ok(1));
+    assert_eq!(
+        rig.publish(vec![delete(id, 1), delete(target, 1)]).await,
+        Ok(2)
+    );
+    let back = |base: Option<i64>| {
+        let element =
+            json!({ "id": id, "core_type": "application", "name": "CRM", "status": "active" });
+        let element = json!({ "op": "upsert_element", "element": element, "base": base });
+        vec![element, plan_at(target, target_named("T"), base)]
+    };
+    for base in [None, Some(1)] {
+        assert_eq!(
+            rig.publish(back(base)).await.unwrap_err().code,
+            "RRT_STALE_BASE"
+        );
+    }
+    assert_eq!(rig.publish(back(Some(2))).await, Ok(3));
+    assert_eq!(rig.search(json!({})).await.unwrap(), ["CRM"]);
+    let view = rig
+        .report("target_view", json!({ "target": target }))
+        .await
+        .unwrap();
+    assert_eq!(figure(&view, "nodes"), &json!([]));
+}
+
+// spec: ordin-desktop/components/RegisterRuntime#RRT-TP-2
+#[tokio::test(flavor = "multi_thread")]
+async fn the_rules_of_planning_records_hold_over_the_register_and_the_set() {
+    let rig = Rig::new().await;
+    let p = planned(&rig).await;
+    let (pattern, one) = plan(json!({ "kind": "pattern", "name": "Web service" }));
+    let (role, two) = plan(
+        json!({ "kind": "pattern_role", "pattern": pattern, "name": "Cache", "required": true, "expects": "it_component" }),
+    );
+    let (following, three) =
+        plan(json!({ "kind": "pattern_following", "pattern": pattern, "application": p.a }));
+    let (exception, four) = plan(
+        json!({ "kind": "pattern_exception", "following": following, "role": role, "reason": "r", "ends_on": "2027-12-31" }),
+    );
+    assert_eq!(rig.publish(vec![four, three, two, one]).await, Ok(41));
+
+    let reference = "RGS_PLANNING_REFERENCE";
+    let staged =
+        |date: &str| json!({ "kind": "target", "name": "S", "date": date, "leads_to": p.target });
+    let unknown = RegisterItemId::new();
+    for (fields, reason) in [
+        (retire(p.target, unknown), reference),
+        (retire(unknown, p.a), reference),
+        (retire(p.target, p.a), "RGS_PLANNING_DUPLICATE"),
+        (
+            json!({ "kind": "target_line", "target": p.target, "outcome": "retire" }),
+            "RGS_PLANNING_OUTCOME",
+        ),
+        (staged("2029-01-01"), "RGS_STAGE_DATE"),
+        (
+            json!({ "kind": "pattern", "name": "" }),
+            "RGS_CORE_FIELD_VALUE",
+        ),
+        (
+            json!({ "kind": "pattern", "name": "P", "colour": "red" }),
+            "RGS_UNKNOWN_FIELD",
+        ),
+    ] {
+        let (id, change) = plan(fields);
+        assert_eq!(
+            rig.refused(vec![change.clone()]).await,
+            [(id, reason)],
+            "{change}"
+        );
+    }
+    // Two targets of one set that lead to each other.
+    let (x, y) = (RegisterItemId::new(), RegisterItemId::new());
+    let to = |id, next, date: &str| {
+        plan_at(
+            id,
+            json!({ "kind": "target", "name": "S", "date": date, "leads_to": next }),
+            None,
+        )
+    };
+    let looped = rig
+        .refused(vec![to(x, y, "2027-01-01"), to(y, x, "2027-06-01")])
+        .await;
+    assert!(
+        looped.iter().all(|(_, reason)| *reason == "RGS_STAGE_LOOP"),
+        "{looped:?}"
+    );
+    assert_eq!(looped.len(), 2);
+
+    // A deletion that leaves a record behind names what is left.
+    assert_eq!(
+        rig.refused(vec![delete(role, 41)]).await,
+        [(exception, reference)]
+    );
+    let mut left = rig.refused(vec![delete(p.target, 40)]).await;
+    left.sort_unstable();
+    let mut lines = p.lines.map(|line| (line, reference));
+    lines.sort_unstable();
+    assert_eq!(left, lines);
+
+    // An element deleted meanwhile is still one a line may name.
+    assert_eq!(rig.publish(vec![delete(p.a, 40)]).await, Ok(42));
+    assert_eq!(
+        rig.publish(vec![noted(&p, 0, p.a, "gone", 40)]).await,
+        Ok(43)
+    );
+    let detail = rig.planning(p.target).await.unwrap();
+    let gone = detail.names.iter().find(|n| n.id == p.a).unwrap();
+    assert_eq!((gone.gone, gone.name.as_str()), (true, "Old"));
+
+    // The whole target goes with its lines.
+    let whole = vec![
+        delete(p.target, 40),
+        delete(p.lines[0], 43),
+        delete(p.lines[1], 40),
+    ];
+    assert_eq!(rig.publish(whole).await, Ok(44));
+    assert_eq!(
+        rig.planning(p.target).await.unwrap_err().code,
+        "RRT_NOT_FOUND"
+    );
+    let tombstones = rig.pull_planning(43, 44, None).await.items;
+    assert_eq!(tombstones.len(), 3);
+    assert!(tombstones.iter().all(|item| item.deleted()));
+}
+
+/// A planning record over another item, and the reverse.
+// spec: ordin-desktop/components/RegisterRuntime#RRT-TP-1
+#[tokio::test(flavor = "multi_thread")]
+async fn a_planning_record_keeps_its_kind() {
+    let rig = Rig::new().await;
+    let p = planned(&rig).await;
+    let pattern = json!({ "kind": "pattern", "name": "P" });
+    for (id, change) in [
+        (p.a, plan_at(p.a, pattern.clone(), Some(40))),
+        (p.target, plan_at(p.target, pattern, Some(40))),
+        (
+            p.target,
+            element_at(p.target, "application", "A", json!({}), Some(40)),
+        ),
+        (
+            p.target,
+            json!({ "op": "upsert_relation", "base": 40, "relation": { "id": p.target, "kind": "depends_on", "from": p.a, "to": p.a } }),
+        ),
+    ] {
+        let refused = rig.refused(vec![change.clone()]).await;
+        assert_eq!(refused[0], (id, "RGS_NOT_FOUND"), "{change}");
+    }
+}
+
+// Scenario: Edge case — an older desktop pulls; Scenario: A reader cannot publish a target
+// spec: ordin-desktop/components/RegisterRuntime#RRT-TP-5
+#[tokio::test(flavor = "multi_thread")]
+async fn an_older_desktop_pulls_everything_else() {
+    let rig = Rig::new().await;
+    let p = planned(&rig).await;
+    let old = rig
+        .runtime
+        .pull(rig.team, &me(rig.ana), SharedRevision(0), None)
+        .await
+        .unwrap();
+    assert_eq!((old.items.len(), old.revision), (2, SharedRevision(40)));
+    assert!(old
+        .items
+        .iter()
+        .all(|i| matches!(i.change, RegisterChange::UpsertElement { .. })));
+    assert_eq!(rig.search(json!({})).await.unwrap().len(), 2);
+
+    assert_eq!(rig.pull_planning(0, 40, None).await.items.len(), 3);
+    assert!(rig.pull_planning(40, 40, None).await.items.is_empty());
+    assert_eq!(rig.publish(vec![noted(&p, 0, p.a, "n", 40)]).await, Ok(41));
+    assert!(
+        rig.pull_planning(39, 40, None).await.items.len() == 2,
+        "up to `until` only"
+    );
+
+    let reader = rig.join(TeamRole::Reader).await;
+    let (_, change) = plan(target_named("T"));
+    let refused = rig.publish_as(reader, vec![change]).await.unwrap_err();
+    assert_eq!(refused.code, "TSRV_ROLE_REFUSED");
+    let read = rig
+        .runtime
+        .pull_planning(
+            rig.team,
+            &me(reader),
+            SharedRevision(0),
+            SharedRevision(41),
+            None,
+        )
+        .await;
+    assert_eq!(read.unwrap().items.len(), 3);
+    let stranger = me(DesktopPairingId::new());
+    let refused = rig
+        .runtime
+        .pull_planning(
+            rig.team,
+            &stranger,
+            SharedRevision(0),
+            SharedRevision(41),
+            None,
+        )
+        .await;
+    assert_eq!(refused.unwrap_err().code, "TSRV_NOT_A_MEMBER");
+}
+
+// Scenario: Edge case — a page of long records
+// spec: ordin-desktop/components/RegisterRuntime#RRT-TP-4
+#[tokio::test(flavor = "multi_thread")]
+async fn a_page_of_long_records_stays_under_its_size() {
+    let rig = Rig::new().await;
+    // 200 patterns is the limit of one register, so half the records are targets, and the text is
+    // longer in bytes than in characters.
+    let long = "é".repeat(20_000);
+    let changes: Vec<Value> = (0..400)
+        .map(|n| {
+            let kind = ["pattern", "target"][n % 2];
+            let mut fields = json!({ "kind": kind, "name": format!("P{n}"), "description": long });
+            if kind == "target" {
+                fields["date"] = json!("2028-12-31");
+            }
+            plan(fields).1
+        })
+        .collect();
+    for (n, some) in changes.chunks(100).enumerate() {
+        assert_eq!(rig.publish(some.to_vec()).await, Ok(n as i64 + 1));
+    }
+    let mut found = std::collections::HashSet::new();
+    let (mut cursor, mut pages) = (None::<String>, 0);
+    loop {
+        let page = rig.pull_planning(0, 4, cursor.as_deref()).await;
+        let bytes: usize = page
+            .items
+            .iter()
+            .map(|item| match &item.change {
+                RegisterChange::UpsertPlanning { record, .. } => {
+                    found.insert(record.id());
+                    serde_json::to_vec(record).unwrap().len()
+                }
+                other => panic!("{other:?}"),
+            })
+            .sum();
+        assert!(bytes <= 4 * 1024 * 1024, "{bytes}");
+        pages += 1;
+        cursor = page.next;
+        if cursor.is_none() {
+            break;
+        }
+    }
+    assert_eq!(found.len(), 400);
+    assert!(pages > 1);
+    // The limit of a register is the server's rule too.
+    let (over, change) = plan(json!({ "kind": "pattern", "name": "One more" }));
+    assert_eq!(
+        rig.refused(vec![change]).await,
+        [(over, "RGS_PLANNING_LIMIT")]
+    );
+}
+
+// spec: ordin-desktop/components/RegisterRuntime#RRT-TP-6
+#[tokio::test(flavor = "multi_thread")]
+async fn planning_records_are_read_as_on_the_local_tier() {
+    let rig = Rig::new().await;
+    let p = planned(&rig).await;
+    let list = |more: Value| {
+        let mut request = json!({ "tier": "shared", "kind": "target_line" });
+        request
+            .as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        let rig = &rig;
+        async move {
+            match rig.read(json!({ "list_planning": request })).await?.answer {
+                RegisterReadOf::ListPlanning(page) => Ok::<_, RegisterRuntimeError>(page),
+                other => panic!("{other:?}"),
+            }
+        }
+    };
+    let first = list(json!({ "parent": p.target, "limit": 1 }))
+        .await
+        .unwrap();
+    assert_eq!(first.items.len(), 1);
+    assert_eq!(first.items[0].meta, None);
+    assert_eq!(
+        (first.items[0].tier, first.items[0].revision),
+        (Tier::Shared, Some(SharedRevision(40)))
+    );
+    let second = list(json!({ "limit": 1, "cursor": first.next_cursor.unwrap() }))
+        .await
+        .unwrap();
+    assert_eq!((second.items.len(), second.next_cursor), (1, None));
+    let none = list(json!({ "parent": RegisterItemId::new() }))
+        .await
+        .unwrap();
+    assert!(none.items.is_empty());
+    let active = list(json!({ "kind": "target", "status": "active" }))
+        .await
+        .unwrap();
+    assert_eq!(active.items.len(), 1);
+    let refused = list(json!({ "status": "active" })).await.unwrap_err();
+    assert_eq!(refused.code, "RGS_FILTER_FIELD_UNKNOWN");
+    let refused = list(json!({ "cursor": "x" })).await.unwrap_err();
+    assert_eq!(refused.code, "RGS_FILTER_OPERATOR");
+
+    let detail = rig.planning(p.target).await.unwrap();
+    assert_eq!((detail.children.len(), detail.names.len()), (2, 2));
+    assert!(detail.conflict.is_none());
+    assert_eq!(rig.planning(p.a).await.unwrap_err().code, "RRT_NOT_FOUND");
+
+    let params = json!({ "target": p.target });
+    let gap = rig.report("target_gap", params.clone()).await.unwrap();
+    assert_eq!(figure(&gap, "summary")["total"], 2);
+    let roadmap = json!({ "target": p.target, "from": "2027-01-01", "to": "2028-12-31" });
+    let roadmap = rig.report("roadmap", roadmap).await.unwrap();
+    assert_eq!(figure(&roadmap, "target")["name"], "One platform");
+    assert!(rig.report("pattern_check", json!({})).await.is_ok());
+    let unknown = json!({ "target": RegisterItemId::new() });
+    let refused = rig.report("target_gap", unknown).await.unwrap_err();
+    assert_eq!(refused.code, "RRT_NOT_FOUND");
+}
+
+/// Migration 2 over a register that holds rows: every earlier row stays as it was.
+#[tokio::test(flavor = "multi_thread")]
+async fn migration_2_keeps_every_earlier_row() {
+    let first = ModuleMigrations {
+        postgres: &RegisterRuntime::migrations().postgres[..1],
+        ..RegisterRuntime::migrations()
+    };
+    let server =
+        remote::Server::build_full(None, 4, 50, vec![TeamServer::migrations(), first]).await;
+    let pool = server.store.postgres().unwrap();
+    let team = uuid::Uuid::now_v7();
+    for (n, sql) in [
+        "INSERT INTO register_runtime.items (team_id, id, item_kind, core_type, body, search, revision, author, at) \
+         VALUES ($1, $2, 'element', 'application', '{\"name\":\"A\"}', to_tsvector('simple','A'), 3, 'Ana', now())",
+        "INSERT INTO register_runtime.item_versions (team_id, id, revision, body, deleted, recorded_at, replaced_at) \
+         VALUES ($1, $2, 2, '{\"name\":\"Before\"}', FALSE, now(), now())",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let id = uuid::Uuid::from_u128(n as u128 + 1);
+        sqlx::query(sql).bind(team).bind(id).execute(pool).await.unwrap();
+    }
+    let rows = || async {
+        let sql = "SELECT (SELECT json_agg(i)::text FROM register_runtime.items i) || \
+                   (SELECT json_agg(v)::text FROM register_runtime.item_versions v) || \
+                   (SELECT string_agg(checksum, ',') FROM schema_migrations WHERE module = 'register_runtime' AND version = 1)";
+        sqlx::query_scalar::<_, String>(sql)
+            .fetch_one(pool)
+            .await
+            .unwrap()
+    };
+    let before = rows().await;
+    let mut registry = MigrationRegistry::new();
+    for module in [
+        MIGRATIONS,
+        ApprovalService::migrations(),
+        ModuleMigrations {
+            module: ordin_organisation_profile::MODULE_NAME,
+            sqlite: ordin_organisation_profile::SQLITE_MIGRATIONS,
+            postgres: ordin_organisation_profile::POSTGRES_MIGRATIONS,
+        },
+        RemoteApi::migrations(),
+        TeamServer::migrations(),
+        RegisterRuntime::migrations(),
+    ] {
+        registry.register(module).unwrap();
+    }
+    registry
+        .apply(&server.store, ApplyMode::ApplyPending)
+        .await
+        .unwrap();
+    assert_eq!(rows().await, before);
+    let planning: i64 = sqlx::query_scalar("SELECT count(*) FROM register_runtime.planning")
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    assert_eq!(planning, 0);
+}
+
+/// Run alone: a target of 500 lines over 5,000 elements and 20,000 relations.
+#[tokio::test(flavor = "multi_thread")]
+async fn target_gap_over_the_large_register() {
+    let rig = Rig::new().await;
+    let ids: Vec<RegisterItemId> = (0..5_000).map(|_| RegisterItemId::new()).collect();
+    let mut changes: Vec<Value> = ids
+        .iter()
+        .enumerate()
+        .map(|(n, id)| {
+            let core_type = ["application", "it_component"][n % 2];
+            let dates = json!({ "lifecycle": [{ "phase": "active", "start": "2026-01-01" }] });
+            element_at(*id, core_type, &format!("E{n}"), dates, None)
+        })
+        .collect();
+    // Every application uses 8 components.
+    changes.extend((0..20_000usize).map(|n| {
+        let (from, to) = (
+            ids[(n % 2_500) * 2],
+            ids[((n * 7 + n / 2_500) % 2_500) * 2 + 1],
+        );
+        relation("uses", from, to).1
+    }));
+    for some in changes.chunks(2_000) {
+        rig.publish(some.to_vec()).await.unwrap();
+    }
+    let (target, one) = plan(target_named("T"));
+    let mut lines = vec![one];
+    lines.extend(
+        ids.iter()
+            .skip(1)
+            .step_by(2)
+            .take(500)
+            .map(|id| plan(retire(target, *id)).1),
+    );
+    rig.publish(lines).await.unwrap();
+    let mut times = Vec::new();
+    for _ in 0..20 {
+        let started = std::time::Instant::now();
+        rig.report("target_gap", json!({ "target": target }))
+            .await
+            .unwrap();
+        times.push(started.elapsed().as_millis());
+    }
+    times.sort_unstable();
+    println!("target_gap: {times:?} ms");
+    assert!(times[18] < 1_000, "p95 {} ms", times[18]);
 }
 
 #[test]

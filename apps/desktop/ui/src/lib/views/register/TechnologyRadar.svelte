@@ -14,7 +14,9 @@
   import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
   import EmptyView from './EmptyView.svelte';
-  import { QUADRANTS, RING_EDGES, RINGS, kebab, outcome, radarPoint } from './register-model';
+  import { radarSections } from './register-document';
+  import { QUADRANTS, RINGS, kebab, outcome } from './register-model';
+  import { quadrantWords, RADAR, radarEdge, type RadarMark, radarMarks, radarNone, radarPlace, ringWords } from './view-layouts';
   import WidgetHeader from './WidgetHeader.svelte';
 
   interface Props { handle: BackendHandle; tier: Tier; asOf?: string; compareWith?: string; onopen?: (id: string) => void }
@@ -44,40 +46,17 @@
     };
   });
 
-  interface Mark { n: number; id: string; name: string; quadrant: number; ring: number; movement: string | null; inUse: boolean }
-  const marks = $derived.by<Mark[]>(() => {
-    const all: Omit<Mark, 'n'>[] = [];
-    for (const f of answer?.figures ?? []) {
-      if (f.key === 'ring_none' || f.key === 'families') continue;
-      const [quadrant, ring] = f.key.split('.');
-      const q = QUADRANTS.indexOf(quadrant as (typeof QUADRANTS)[number]);
-      const r = RINGS.indexOf(ring as (typeof RINGS)[number]);
-      for (const row of (f.value as { id: string; name: string; movement?: string; in_use?: boolean }[]) ?? []) {
-        all.push({ id: row.id, name: row.name, quadrant: q, ring: r, movement: row.movement ?? null, inUse: row.in_use !== false });
-      }
-    }
-    // Numbered as the legend reads: sector by sector, from the centre outwards, those with no sector last.
-    const sector = (m: { quadrant: number }): number => (m.quadrant < 0 ? QUADRANTS.length : m.quadrant);
-    return all.sort((a, b) => sector(a) - sector(b) || a.ring - b.ring).map((m, i) => ({ ...m, n: i + 1 }));
-  });
-  const none = $derived(Number(answer?.figures.find((f) => f.key === 'ring_none')?.value ?? 0));
+  type Mark = RadarMark;
+  const marks = $derived(radarMarks(answer));
+  const none = $derived(radarNone(answer));
   const families = $derived((answer?.figures.find((f) => f.key === 'families')?.value ?? []) as { id: string; name: string; count: number }[]);
-  const SIZE = 420;
-  const edge = (r: number): number => (SIZE / 2) * (RING_EDGES[r] ?? 1);
-  const place = (m: Mark) => {
-    const same = marks.filter((o) => o.quadrant === m.quadrant && o.ring === m.ring);
-    return radarPoint(m.quadrant, m.ring, same.indexOf(m), same.length, SIZE);
-  };
+  const SIZE = RADAR;
+  const edge = radarEdge;
+  const place = (m: Mark) => radarPlace(marks, m);
   /** Each sector's name sits in the corner outside its quarter: the first is top right, then anticlockwise. */
   const CORNERS: readonly [x: number, y: number, anchor: 'start' | 'end'][] = [[SIZE + 20, 14, 'end'], [-20, 14, 'start'], [-20, SIZE - 4, 'start'], [SIZE + 20, SIZE - 4, 'end']];
-  /** A component can have a ring and no quadrant: it has no place on the chart, and the legend says so. */
-  const quadrantWords = (m: Mark): string => {
-    const quadrant = QUADRANTS[m.quadrant];
-    return quadrant === undefined ? t('register-quadrant-none') : t(`register-quadrant-${kebab(quadrant)}`);
-  };
-  const ringWords = (r: number): string => t(`register-ring-${kebab(RINGS[r] ?? '')}`);
   const markWords = (m: Mark): string =>
-    [`${m.n} ${m.name}`, quadrantWords(m), ringWords(m.ring), ...(m.inUse ? [] : [t('register-radar-not-in-use')]), ...(m.movement !== null ? [t(`register-move-${kebab(m.movement)}`)] : [])].join(', ');
+    [`${m.n} ${m.name}`, quadrantWords(m.quadrant), ringWords(m.ring), ...(m.inUse ? [] : [t('register-radar-not-in-use')]), ...(m.movement !== null ? [t(`register-move-${kebab(m.movement)}`)] : [])].join(', ');
   const sectors = $derived([...QUADRANTS.map((q, i) => ({ q: i, title: t(`register-quadrant-${kebab(q)}`) })), { q: -1, title: t('register-quadrant-none') }]
     .map((s) => ({ ...s, marks: marks.filter((m) => m.quadrant === s.q) })).filter((s) => s.marks.length > 0));
   function keyed(event: KeyboardEvent, id: string): void {
@@ -85,6 +64,10 @@
     event.preventDefault();
     onopen?.(id);
   }
+
+  /** What **Save as PDF…** writes of this view. */
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-29
+  export const sections = () => radarSections(answer, { as_of, compare_to, family: families.find((f) => f.id === family)?.name });
 </script>
 
 <section class="radar" aria-labelledby="register-radar-heading" data-widget="technology-radar">

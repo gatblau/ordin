@@ -1,12 +1,13 @@
 <script lang="ts">
   // Maturity assessment (SM-RG-5, SM-RG-14): the capabilities in their hierarchy on one L0–L5 scale, each
-  // with a bar for the current score, a marker for the target, the gap, the date and a trend line; the
-  // unassessed listed apart. **Capability model** narrows it to one model. A capability's name opens its
+  // with a bar for the current score, a marker for the target, the gap and the date. An earlier score is a
+  // hollow mark on the same bar, and words say when it changed (SM-RG-26); the unassessed listed apart. **Capability model** narrows it to one model. A capability's name opens its
   // card, where the person edits its scores.
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-5
   // spec: ordin-desktop/components/ScreensModule#SM-RG-12
   // spec: ordin-desktop/components/ScreensModule#SM-RG-14
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-26
   import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
   import type { MaturityLevel, ReportAnswer, Tier } from '../../service-api/register.gen';
@@ -14,7 +15,10 @@
   import ErrorLine from '../ErrorLine.svelte';
   import EmptyView from './EmptyView.svelte';
   import ModelSelect from './ModelSelect.svelte';
-  import { kebab, LEVELS, models, outcome, score, treeOrder, within } from './register-model';
+  import { maturitySections } from './register-document';
+  import { LEVELS, models, outcome, score, within } from './register-model';
+  import { dateWords } from './planning-model';
+  import { capabilitiesOf, earlierScore, historyWords, levelWords, maturityRows, type Score } from './view-layouts';
   import WidgetHeader from './WidgetHeader.svelte';
 
   let { handle, tier, onopen }: { handle: BackendHandle; tier: Tier; onopen?: (id: string) => void } = $props();
@@ -29,29 +33,24 @@
     });
   });
 
-  interface Row { maturity_current: MaturityLevel; maturity_target: MaturityLevel | null; gap: number | null; maturity_assessed_on: string | null; level: number; parent?: string | null; trend: { date: string; maturity: MaturityLevel }[] }
-  interface Capability { id: string; name: string; parent: string | null; row: Row | null }
-  const every = $derived<Capability[]>([
-    ...(answer?.figures ?? []).filter((f) => f.key !== 'levels' && f.key !== 'not_assessed').map((f) => ({ id: f.key, name: f.label, parent: (f.value as Row).parent ?? null, row: f.value as Row })),
-    ...((answer?.figures.find((f) => f.key === 'not_assessed')?.value ?? []) as { id: string; name: string; parent?: string | null }[]).map((u) => ({ id: u.id, name: u.name, parent: u.parent ?? null, row: null })),
-  ]);
+  type Row = Score;
+  const every = $derived(capabilitiesOf(answer));
   const chosen = $derived(within(every, model));
-  /** An unassessed capability above an assessed one is drawn as a heading, so the hierarchy stays readable. */
-  const rows = $derived.by(() => {
-    const byId = new Map(chosen.map((c) => [c.id, c]));
-    const above = new Set<string>();
-    for (const c of chosen) {
-      if (c.row === null) continue;
-      for (let p = c.parent; p !== null && !above.has(p); p = byId.get(p)?.parent ?? null) above.add(p);
-    }
-    return treeOrder(chosen).filter(({ item }) => item.row !== null || above.has(item.id));
-  });
+  const rows = $derived(maturityRows(chosen));
   const assessed = $derived(chosen.flatMap((c) => (c.row === null ? [] : [c.row])));
   const unassessed = $derived(chosen.filter((c) => c.row === null));
   const mean = (all: number[]): string => (all.length === 0 ? '–' : (Math.round((all.reduce((a, b) => a + b, 0) / all.length) * 10) / 10).toString());
   const levels = $derived((answer?.figures.find((f) => f.key === 'levels')?.value ?? []) as { level: number; average_current: number | null; average_gap: number | null }[]);
   const pct = (level: MaturityLevel): number => (score(level) / 5) * 100;
-  const line = (trend: Row['trend']): string => trend.map((p, n) => `${trend.length === 1 ? 50 : (n / (trend.length - 1)) * 96 + 2},${22 - score(p.maturity) * 4}`).join(' ');
+  const earlier = earlierScore;
+  const barWords = (name: string, r: Row): string => [
+    `${name}: ${levelWords(r.maturity_current)}`,
+    ...(r.trend.length > 1 ? [t('register-maturity-history', { scores: r.trend.slice(0, -1).map((p) => `${levelWords(p.maturity)} (${dateWords(p.date)})`).join(', ') })] : []),
+  ].join('. ');
+
+  /** What **Save as PDF…** writes of this view. */
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-29
+  export const sections = () => maturitySections(chosen);
 </script>
 
 <section class="maturity" aria-labelledby="register-maturity-heading" data-widget="maturity-assessment">
@@ -67,6 +66,10 @@
       <li><strong>{mean(assessed.map((r) => score(r.maturity_current)))}</strong> {t('register-maturity-mean')}</li>
       <li><strong>{mean(assessed.flatMap((r) => (r.gap === null ? [] : [r.gap])))}</strong> {t('register-maturity-mean-gap')}</li>
     </ul>
+    <ul class="keys">
+      <li><span class="key-target" aria-hidden="true"></span>{t('register-maturity-key-target')}</li>
+      {#if assessed.some((r) => earlier(r.trend) !== null)}<li><span class="key-earlier" aria-hidden="true"></span>{t('register-maturity-key-earlier')}</li>{/if}
+    </ul>
     <div class="scroll">
       <div class="scale" aria-hidden="true"><span></span><span class="marks">{#each LEVELS as l (l)}<span style:left="{pct(l)}%">{l}</span>{/each}</span></div>
       <ul class="rows">
@@ -75,18 +78,18 @@
           <li data-id={item.id} class:heading={r === null}>
             <button type="button" class="link name" style:padding-inline-start="{depth * 1.1}rem" onclick={() => onopen?.(item.id)}>{item.name}</button>
             {#if r !== null}
-              <span class="track">
+              {@const before = earlier(r.trend)}
+              {@const history = historyWords(r.trend)}
+              <span class="track" role="img" aria-label={barWords(item.name, r)} title={barWords(item.name, r)}>
                 {#each LEVELS as l (l)}<span class="tick" style:left="{pct(l)}%"></span>{/each}
                 {#if r.maturity_target && r.gap}<span class="to-go" style:left="{pct(r.maturity_current)}%" style:width="{pct(r.maturity_target) - pct(r.maturity_current)}%"></span>{/if}
                 <span class="bar level-{r.maturity_current}" style:width="{Math.max(1.5, pct(r.maturity_current))}%"></span>
                 {#if r.maturity_target}<span class="target" style:left="{pct(r.maturity_target)}%" aria-hidden="true"></span>{/if}
+                {#if before !== null}<span class="earlier" data-level={before} style:left="{pct(before)}%"></span>{/if}
               </span>
-              <span class="words"><span class="score">{t(`register-maturity-${kebab(r.maturity_current)}`)}</span>{#if r.maturity_target}<span class="target-words">{t('register-target', { level: t(`register-maturity-${kebab(r.maturity_target)}`) })}</span>{/if}</span>
+              <span class="words"><span class="score">{levelWords(r.maturity_current)}</span>{#if r.maturity_target}<span class="target-words">{t('register-target', { level: levelWords(r.maturity_target) })}</span>{/if}</span>
               <span class="words"><span>{#if r.gap !== null}<span class="gap" class:open={r.gap > 0}>{t('register-gap', { gap: r.gap })}</span>{/if}</span>{#if r.maturity_assessed_on}<span class="assessed">{t('register-assessed', { date: r.maturity_assessed_on })}</span>{/if}</span>
-              <svg class="trend" viewBox="0 0 100 24" role="img" aria-label="{t('register-trend')}: {r.trend.map((p) => `${p.maturity} ${p.date}`).join(', ')}" data-points={r.trend.length}>
-                <polyline points={line(r.trend)} />
-                {#each r.trend as p, n (p.date + n)}{@const xy = (line(r.trend).split(' ')[n] ?? '0,0').split(',')}<circle cx={xy[0]} cy={xy[1]} r="2.2" />{/each}
-              </svg>
+              <span class="words history">{history ?? ''}</span>
             {/if}
           </li>
         {/each}
@@ -126,10 +129,10 @@
   .scale,
   .rows li {
     display: grid;
-    grid-template-columns: minmax(9rem, 14rem) minmax(11rem, 1fr) 9.5rem 9rem 6rem;
+    grid-template-columns: minmax(9rem, 14rem) minmax(11rem, 1fr) 9.5rem 9rem 11rem;
     gap: var(--space-md);
     align-items: center;
-    min-inline-size: 49rem;
+    min-inline-size: 54rem;
   }
   .scale {
     font-size: 12px;
@@ -215,17 +218,41 @@
     font-weight: 600;
     color: var(--color-waiting-text);
   }
-  .trend {
-    inline-size: 100%;
-    block-size: 28px;
+  .history {
+    color: var(--color-text-secondary);
   }
-  .trend polyline {
-    fill: none;
-    stroke: var(--color-accent);
-    stroke-width: 1.5px;
+  .earlier,
+  .key-earlier {
+    box-sizing: border-box;
+    inline-size: 11px;
+    block-size: 11px;
+    border: 2px solid var(--color-text);
+    border-radius: 50%;
+    background: var(--color-background);
   }
-  .trend circle {
-    fill: var(--color-accent);
+  .earlier {
+    position: absolute;
+    inset-block-start: calc(50% - 5.5px);
+    margin-inline-start: -5.5px;
+  }
+  .keys {
+    display: flex;
+    gap: var(--space-md);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-size: 13px;
+  }
+  .keys li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-06);
+  }
+  .key-target {
+    inline-size: 4px;
+    block-size: 14px;
+    border-radius: 2px;
+    background: var(--color-text);
   }
   .average {
     margin: 0;

@@ -119,7 +119,7 @@ describe('Show as diagram (SM-WF-8)', () => {
     await flush();
     expect(toggle(target)).toBeUndefined();
     expect(target.querySelector('svg[role=img]')).toBeNull();
-    await press([...target.querySelectorAll<HTMLButtonElement>('button')].find((b) => clean(b.textContent) === 'Cancel'));
+    await press([...target.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.getAttribute('aria-label') === 'Cancel'));
     expect(clean(toggle(target)?.textContent)).toBe('Show as diagram');
   });
 });

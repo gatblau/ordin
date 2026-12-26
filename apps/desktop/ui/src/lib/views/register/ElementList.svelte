@@ -17,8 +17,11 @@
     tier: Tier;
     request?: SearchRequest;
     onopen?: (item: ElementOut) => void;
+    /** The chosen elements: given, each row has a tick box. */
+    ticked?: ReadonlySet<string>;
+    ontick?: (id: string, on: boolean) => void;
   }
-  let { handle, tier, request, onopen }: Props = $props();
+  let { handle, tier, request, onopen, ticked, ontick }: Props = $props();
 
   type Column = 'name' | 'core_type' | 'status' | 'state';
   let items = $state<ElementOut[]>([]);
@@ -67,6 +70,7 @@
     <table>
       <thead>
         <tr>
+          {#if ticked !== undefined}<th><input type="checkbox" aria-label={t('register-delete-all-shown')} checked={sorted.every((i) => ticked.has(i.element.id))} onchange={(e) => { for (const i of sorted) ontick?.(i.element.id, e.currentTarget.checked); }} /></th>{/if}
           {#each COLUMNS as c (c.id)}
             <th aria-sort={sortBy === c.id ? 'ascending' : 'none'}>
               <button type="button" class="link" aria-label={t('register-sort', { column: t(c.label) })} onclick={() => (sortBy = c.id)}>{t(c.label)}</button>
@@ -77,7 +81,10 @@
       <tbody>
         {#each sorted as item (item.element.id)}
           <tr data-id={item.element.id}>
-            <td><button type="button" class="link" onclick={() => onopen?.(item)}>{item.element.name}</button></td>
+            {#if ticked !== undefined}
+              <td><input type="checkbox" name="chosen" aria-label={item.element.name} checked={ticked.has(item.element.id)} onchange={(e) => ontick?.(item.element.id, e.currentTarget.checked)} /></td>
+              <td>{item.element.name}</td>
+            {:else}<td><button type="button" class="link" onclick={() => onopen?.(item)}>{item.element.name}</button></td>{/if}
             <td>{t(`register-type-${kebab(item.element.core_type)}`)}</td>
             <td>{t(`register-status-${kebab(item.element.status)}`)}</td>
             <td>{#if item.meta}<span class="badge state-{item.meta.state}">{t(`register-state-${kebab(item.meta.state)}`)}</span>{/if}</td>

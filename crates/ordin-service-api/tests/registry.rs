@@ -31,8 +31,8 @@ use ordin_types::error_registry::{lookup, owns_prefix};
 const ROWS: usize = (if cfg!(feature = "minutes") { 542 } else { 522 })
     + if cfg!(feature = "authoring") { 11 } else { 0 }
     // The register rows (SVC-RG-1) and the remote team modules' rows (SVC-TS-1).
-    + if cfg!(feature = "register") { 18 } else { 0 }
-    + if cfg!(feature = "team-workspace") { 23 } else { 0 };
+    + if cfg!(feature = "register") { 30 } else { 0 }
+    + if cfg!(feature = "team-workspace") { 24 } else { 0 };
 
 #[test]
 fn every_code_is_registered_under_this_crate() {
@@ -108,6 +108,20 @@ fn budgets_follow_the_notes() {
             "{name}"
         );
     }
+    #[cfg(feature = "register")]
+    for (name, budget) in [
+        // spec: ordin-desktop/components/ServiceApi#SVC-RG-5
+        ("register.export", Budget::WaitsForPerson),
+        ("register.read_import", Budget::WaitsForPerson),
+        ("register.apply_import", Budget::WaitsForPerson),
+        ("register.delete_many", Budget::WaitsForPerson),
+        ("register.save_pdf", Budget::WaitsForPerson),
+        ("register.count_deletion", Budget::Interactive),
+        ("register.field_use", Budget::Interactive),
+        ("register.remove_field", Budget::Interactive),
+    ] {
+        assert_eq!(command(name).unwrap().budget, budget, "{name}");
+    }
     let others = CATALOGUE
         .iter()
         .filter(|m| m.budget == Budget::Interactive)
@@ -147,8 +161,8 @@ fn budgets_follow_the_notes() {
         others,
         (if cfg!(feature = "minutes") { 520 } else { 502 })
             + if cfg!(feature = "authoring") { 10 } else { 0 }
-            // Every register row (SVC-RG-1); every team row but the seven `Transfer` ones (SVC-TS-1).
-            + if cfg!(feature = "register") { 18 } else { 0 }
+            // Every register row (SVC-RG-1); every team row but the eight `Transfer` ones (SVC-TS-1).
+            + if cfg!(feature = "register") { 25 } else { 0 }
             + if cfg!(feature = "team-workspace") { 16 } else { 0 }
     );
 }
@@ -255,6 +269,8 @@ fn the_window_never_times_out_exactly_the_commands_that_wait_for_the_person() {
         .filter(|name| cfg!(feature = "minutes") || !name.starts_with("minutes."))
         // SVC-AB-7: authoring.save_description is answered only by a build with `authoring`.
         .filter(|name| cfg!(feature = "authoring") || *name != "authoring.save_description")
+        // SVC-RG-5: the register's rows only in a build with `register`.
+        .filter(|name| cfg!(feature = "register") || !name.starts_with("register."))
         .collect();
     window.sort_unstable();
     let mut rows: Vec<&str> = CATALOGUE

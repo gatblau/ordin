@@ -31,7 +31,7 @@ pub use crate::events::MAX_EVENT_DATA_BYTES;
 
 /// The commands whose body may reach [`MAX_TEXT_SAVE_BODY_BYTES`] (the *body of* row, amended
 /// January 2026, ADR-109).
-const TEXT_SAVE_COMMANDS: [&str; 7] = [
+const TEXT_SAVE_COMMANDS: [&str; 8] = [
     "files.save_edit",
     "knowledge.save_edit",
     "projects.save_file",
@@ -42,6 +42,8 @@ const TEXT_SAVE_COMMANDS: [&str; 7] = [
     // A change set of up to 8 MiB (TeamServer.md Internal Logic 5).
     // spec: ordin-desktop/components/ServiceApi#SVC-TS-1
     "team_sync.publish",
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-5
+    "register.save_pdf",
 ];
 
 /// The command whose body may reach [`MAX_TEAM_FILE_BODY_BYTES`].

@@ -4,6 +4,7 @@
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 
+use super::planning::{PlanningKind, PlanningRecord};
 use super::{
     CoreType, DraftState, Element, ElementStatus, ItemMeta, LifecyclePhaseName, RegisterChange,
     Relation, RelationKind, SharedRevision, Tier,
@@ -196,6 +197,11 @@ pub enum ReportKey {
     TechnologyOverlap,
     Portfolio,
     Matrix,
+    // spec: ordin-desktop/components/SharedTypes#ST-TP-1
+    TargetGap,
+    PatternCheck,
+    // spec: ordin-desktop/components/SharedTypes#ST-TP-3
+    TargetView,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -239,6 +245,10 @@ pub enum RegisterRead {
         to: Option<NaiveDate>,
     },
     Report(ReportRequest),
+    ListPlanning(ListPlanning),
+    GetPlanning {
+        id: RegisterItemId,
+    },
 }
 
 // The tier, always shared, the revision, and the answer of the read asked for in the local tier's own shape.
@@ -259,6 +269,77 @@ pub enum RegisterReadOf {
     Neighbours(NeighboursAnswer),
     History(HistoryAnswer),
     Report(ReportAnswer),
+    ListPlanning(Page<PlanningOut>),
+    GetPlanning(Box<PlanningDetail>),
+}
+
+// ---- planning records (RegisterService.md RGS-TP-1 to RGS-TP-14) ----
+
+// spec: ordin-desktop/components/RegisterService#RGS-TP-2
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct ListPlanning {
+    pub tier: Tier,
+    pub kind: PlanningKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<RegisterItemId>,
+    /// Targets and patterns only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<ElementStatus>,
+    /// The local states listed, a deletion not yet published among them; empty lists what is live. A
+    /// shared record has no local state, so none is listed there.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub states: Vec<DraftState>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
+    /// 1–200; 0 = 50.
+    #[serde(default)]
+    pub limit: u32,
+}
+
+impl ListPlanning {
+    /// The status filter is for the two kinds that have a status.
+    pub fn check(&self) -> Result<(), super::RegisterRefusal> {
+        let has_status = matches!(self.kind, PlanningKind::Target | PlanningKind::Pattern);
+        if self.status.is_some() && !has_status {
+            return Err(super::RegisterRefusal::FilterFieldUnknown {
+                at: "status".into(),
+            });
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct PlanningOut {
+    pub record: PlanningRecord,
+    /// Local tier only.
+    pub meta: Option<ItemMeta>,
+    pub tier: Tier,
+    pub revision: Option<SharedRevision>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct PlanningDetail {
+    pub record: PlanningOut,
+    /// A target's lines, or a pattern's roles, connections, followings and their exceptions.
+    pub children: Vec<PlanningOut>,
+    /// One entry for each element or relation the record and its children name.
+    pub names: Vec<PlanningName>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conflict: Option<ConflictOut>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct PlanningName {
+    pub id: RegisterItemId,
+    pub name: String,
+    /// None = a relation, or an element that is gone without a trace.
+    pub core_type: Option<CoreType>,
+    pub gone: bool,
 }
 
 /// One pulled item. A deleted item is a `Delete` change at the revision that deleted it.

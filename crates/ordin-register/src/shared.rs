@@ -10,10 +10,11 @@ use async_trait::async_trait;
 use ordin_approval::ApprovalRequest;
 use ordin_journal::{EventSink, JournalEvent, NewJournalEntry};
 use ordin_server_connector::{TeamMembershipView, TeamServerView};
+use ordin_types::domain::register::planning::{link_name, own_name, Outcome, PlanningRecord};
 use ordin_types::domain::register::rules::declaration_id;
 use ordin_types::domain::register::{
-    DraftState, ExtraFieldDecl, Provenance, RegisterChange, RegisterChangeSet, SharedRevision,
-    TeamRole, Tier,
+    CoreType, DraftState, ExtraFieldDecl, FieldKey, Provenance, RegisterChange, RegisterChangeSet,
+    SharedRevision, TeamRole, Tier, WAITS_FOR,
 };
 use ordin_types::id::RegisterChangeId;
 use ordin_types::wire::approval::{AffectedItem, ApprovalAsker, ApprovalContent, RejectStyle};
@@ -27,13 +28,17 @@ use crate::connector::Content;
 use crate::error::RegisterError;
 use crate::model::{
     PublishAsker, PublishOutcome, PublishRequest, PullOutcome, RegisterRead, RegisterReadAnswer,
-    RegisterReadOf, RegisterStatus, SharedItem, SharedPullPage,
+    RegisterReadOf, RegisterStatus, ReportKey, SharedItem, SharedPullPage,
 };
+use crate::parts;
+use crate::planning::{self, PlanningRow};
 use crate::service::{differing_fields, lock, Inner, RegisterService};
 use crate::store::{self, Event, ItemRow, Stored};
 
 const READ_WAIT: Duration = Duration::from_secs(10);
 const SEND_WAIT: Duration = Duration::from_secs(30);
+/// The most changes of one change set.
+const CHANGES_MAX: usize = 2_000;
 /// `MESSAGE_TEXT_MAX` of the approval card.
 const CARD_TEXT_MAX: usize = 100_000;
 /// The most affected items a card names one by one.
@@ -62,6 +67,7 @@ pub(crate) struct Connected {
 /// The change set of a publish with the rows it was built from.
 struct Collected {
     rows: Vec<ItemRow>,
+    planning: Vec<PlanningRow>,
     changes: Vec<RegisterChange>,
 }
 
@@ -72,6 +78,10 @@ impl Collected {
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect())
+    }
+
+    fn count(&self) -> usize {
+        self.rows.len() + self.planning.len()
     }
 
     /// The local items behind the ids a refusal names.
@@ -88,7 +98,7 @@ impl Collected {
 }
 
 /// The id an item has in the shared register: its own, or a declaration's fixed one.
-fn shared_id(row: &ItemRow) -> Option<RegisterItemId> {
+pub(crate) fn shared_id(row: &ItemRow) -> Option<RegisterItemId> {
     if row.item_kind != "field_decl" {
         return Some(row.id);
     }
@@ -122,6 +132,51 @@ fn change_of(row: &ItemRow) -> Result<RegisterChange, RegisterError> {
             base,
         },
     })
+}
+
+fn planning_change(row: &PlanningRow) -> Result<RegisterChange, RegisterError> {
+    let base = row.base_revision.map(SharedRevision);
+    if row.state == Stored::Draft(DraftState::Deleted) {
+        return Ok(RegisterChange::Delete {
+            id: row.record.id(),
+            base: base.ok_or(RegisterError::Store)?,
+        });
+    }
+    let mut record = row.record.clone();
+    record.set_provenance(Provenance::Shared);
+    Ok(RegisterChange::UpsertPlanning { record, base })
+}
+
+/// The state of an item once a change set that held it is accepted. An item written while the set was
+/// on its way keeps its new content as a change on top of that revision.
+fn accepted_state(sent: (Stored, i64), now: (Stored, i64)) -> Result<Stored, RegisterError> {
+    if sent == now {
+        return store::transition(Some(now.0), Event::PublishAccepted);
+    }
+    Ok(match now.0 {
+        Stored::Draft(DraftState::New) => Stored::Draft(DraftState::Edited),
+        Stored::Removed => Stored::Draft(DraftState::Deleted),
+        other => other,
+    })
+}
+
+/// True for the refusal of a team server that does not know a command.
+fn unknown_there(error: &RegisterError) -> bool {
+    matches!(error, RegisterError::Server(refused)
+        if matches!(refused.code, "SVC_COMMAND_UNKNOWN" | "SVC_NOT_IN_THIS_VERSION"))
+}
+
+/// The reads a team server built before planning records does not know.
+fn reads_planning(request: &RegisterRead) -> bool {
+    match request {
+        RegisterRead::ListPlanning(_) | RegisterRead::GetPlanning { .. } => true,
+        RegisterRead::Report(report) => match report.key {
+            ReportKey::TargetGap | ReportKey::PatternCheck | ReportKey::TargetView => true,
+            ReportKey::Roadmap => report.params.contains_key("target"),
+            _ => false,
+        },
+        _ => false,
+    }
 }
 
 /// What became of one pulled item.
@@ -193,8 +248,11 @@ impl RegisterService {
             // spec: ordin-desktop/components/RegisterService#RGS-WR-10
             for sql in [
                 "DELETE FROM register_conflicts",
-                "UPDATE register_items SET state = 'removed', base_revision = NULL WHERE state = 'deleted'",
+                "UPDATE register_items SET state = 'removed', base_revision = NULL WHERE state IN ('deleted','removed')",
                 "UPDATE register_items SET state = 'new', base_revision = NULL WHERE state IN ('clean','edited','conflicting')",
+                "DELETE FROM register_planning_conflicts",
+                "UPDATE register_planning SET state = 'removed', base_revision = NULL WHERE state IN ('deleted','removed')",
+                "UPDATE register_planning SET state = 'new', base_revision = NULL WHERE state IN ('clean','edited','conflicting')",
             ] {
                 sqlx::query(sql).execute(&mut *tx).await?;
             }
@@ -202,7 +260,7 @@ impl RegisterService {
         sqlx::query(
             "INSERT INTO register_settings (id, backend_id, team_id, last_pull_revision, last_pull_at) VALUES (1,?,?,0,NULL) \
              ON CONFLICT(id) DO UPDATE SET backend_id = excluded.backend_id, team_id = excluded.team_id, \
-             last_pull_revision = 0, last_pull_at = NULL",
+             last_pull_revision = 0, last_pull_at = NULL, last_planning_pull_revision = 0",
         )
         .bind(backend.to_string())
         .bind(team_id.to_string())
@@ -259,20 +317,62 @@ impl RegisterService {
         request: RegisterRead,
     ) -> Result<RegisterReadAnswer, RegisterError> {
         let connected = self.connected().await?;
-        let answer: RegisterReadAnswer = self
+        let answer: Result<RegisterReadAnswer, RegisterError> = self
             .ask(
                 connected.backend,
                 "register_shared.read",
                 json!({ "team_id": connected.team, "request": request }),
                 READ_WAIT,
             )
-            .await?;
+            .await;
+        // An older server cannot read the request, and says no more than that.
+        if matches!(&answer, Err(RegisterError::Server(refused))
+            if matches!(refused.code, "SVC_INPUT_INVALID" | "RGS_REPORT_PARAM"))
+            && reads_planning(&request)
+        {
+            self.knows_planning(connected).await?;
+        }
+        let answer = answer?;
         tracing::info!(
             register.tier = "shared",
             revision = answer.revision.0,
             "register.read"
         );
         Ok(answer)
+    }
+
+    /// Asks the connected server for an empty range of planning records: one built before them does not
+    /// know the command.
+    // spec: ordin-desktop/components/RegisterService#RGS-TP-14
+    // spec: ordin-desktop/components/RegisterService#RGS_SERVER_TOO_OLD
+    async fn knows_planning(&self, connected: Connected) -> Result<(), RegisterError> {
+        let at = connected.pulled;
+        self.planning_page(connected, at, at, None)
+            .await
+            .map(drop)
+            .map_err(|error| {
+                if unknown_there(&error) {
+                    RegisterError::ServerTooOld
+                } else {
+                    error
+                }
+            })
+    }
+
+    async fn planning_page(
+        &self,
+        connected: Connected,
+        since: i64,
+        until: i64,
+        cursor: Option<&str>,
+    ) -> Result<SharedPullPage, RegisterError> {
+        self.ask(
+            connected.backend,
+            "register_shared.pull_planning",
+            json!({ "team_id": connected.team, "since": since, "until": until, "cursor": cursor }),
+            SEND_WAIT,
+        )
+        .await
     }
 
     // ---- publish ----
@@ -300,6 +400,7 @@ impl RegisterService {
                 workspace_id,
             } => {
                 let collected = self.collect(request.items.as_deref()).await?;
+                self.check_server(connected, &collected).await?;
                 self.ask_person(
                     connected,
                     &team,
@@ -312,6 +413,40 @@ impl RegisterService {
                 .await
             }
         }
+    }
+
+    /// Refuses a change set the connected server is too old for: one with a planning record, or with a
+    /// relation of the pairs that came with them.
+    async fn check_server(
+        &self,
+        connected: Connected,
+        collected: &Collected,
+    ) -> Result<(), RegisterError> {
+        let mut newer = !collected.planning.is_empty();
+        for change in &collected.changes {
+            let RegisterChange::UpsertRelation { relation, .. } = change else {
+                continue;
+            };
+            newer |= match relation.kind.0.as_str() {
+                "improves" | WAITS_FOR => true,
+                "changes" => {
+                    let to: Option<String> =
+                        sqlx::query_scalar("SELECT core_type FROM register_items WHERE id = ?")
+                            .bind(relation.to.to_string())
+                            .fetch_optional(&self.inner.pool)
+                            .await?;
+                    matches!(
+                        to.as_deref(),
+                        Some("interface" | "data_object" | "platform")
+                    )
+                }
+                _ => false,
+            };
+        }
+        if newer {
+            self.knows_planning(connected).await?;
+        }
+        Ok(())
     }
 
     /// The person's membership of the connected team, read from the server; a reader is refused.
@@ -341,20 +476,48 @@ impl RegisterService {
         .into_iter()
         .map(|row| (row.id, row))
         .collect();
+        let planned: HashMap<RegisterItemId, PlanningRow> = {
+            let mut conn = self.inner.pool.acquire().await?;
+            planning::load_many(
+                &mut conn,
+                "state IN ('new','edited','deleted','conflicting')",
+                &[],
+            )
+            .await?
+            .into_iter()
+            .map(|row| (row.record.id(), row))
+            .collect()
+        };
         let mut picked: HashSet<RegisterItemId> = HashSet::new();
         let mut queue: VecDeque<RegisterItemId> = match chosen {
             Some(ids) => {
                 for id in ids {
-                    self.live_row(*id).await?;
+                    if self.live_planning(*id).await?.is_none() {
+                        self.live_row(*id).await?;
+                    }
                 }
                 ids.iter().copied().collect()
             }
-            None => all.keys().copied().collect(),
+            None => all.keys().chain(planned.keys()).copied().collect(),
         };
         // The server also refuses an element whose parent or extra field it does not have, and a deleted element
         // takes its relations with it, so those come along too when they are local changes.
         // spec: ordin-desktop/components/RegisterService#RGS-WR-8
         while let Some(id) = queue.pop_front() {
+            if let Some(row) = planned.get(&id).filter(|_| picked.insert(id)) {
+                // spec: ordin-desktop/components/RegisterService#RGS-TP-14
+                let record = &row.record;
+                let deleted = |r: &PlanningRow| r.state == Stored::Draft(DraftState::Deleted);
+                queue.extend(record.parent());
+                if deleted(row) {
+                    let below = |r: &PlanningRecord| r.goes_with().contains(&id);
+                    let under = planned.values().filter(|r| deleted(r) && below(&r.record));
+                    queue.extend(under.map(|r| r.record.id()));
+                } else {
+                    let named = record.records().into_iter().chain(record.items());
+                    queue.extend(named.map(|(_, id)| id));
+                }
+            }
             let Some(row) = all.get(&id) else { continue };
             if !picked.insert(id) {
                 continue;
@@ -398,21 +561,42 @@ impl RegisterService {
                 row.id,
             )
         });
+        let mut planning: Vec<PlanningRow> = picked
+            .iter()
+            .filter_map(|id| planned.get(id).cloned())
+            .collect();
+        planning.sort_by_key(|row| (row.record.kind().depth(), row.record.id()));
         let conflicts: Vec<RegisterItemId> = rows
             .iter()
-            .filter(|r| r.state == Stored::Draft(DraftState::Conflicting))
-            .map(|r| r.id)
+            .map(|r| (r.id, r.state))
+            .chain(planning.iter().map(|r| (r.record.id(), r.state)))
+            .filter(|(_, state)| *state == Stored::Draft(DraftState::Conflicting))
+            .map(|(id, _)| id)
             .collect();
         if !conflicts.is_empty() {
             return Err(RegisterError::ConflictsUnresolved { conflicts });
         }
-        if rows.is_empty() {
+        if rows.is_empty() && planning.is_empty() {
             // Nothing to send: the code of the transition table.
             // spec: ordin-desktop/components/RegisterService#RGS-WR-8
             return Err(RegisterError::StateTransition);
         }
-        let changes = rows.iter().map(change_of).collect::<Result<_, _>>()?;
-        Ok(Collected { rows, changes })
+        // spec: ordin-desktop/components/RegisterService#RGS-IO-5
+        if chosen.is_none() && rows.len() + planning.len() > CHANGES_MAX {
+            let sent = parts::first(&rows, &planning, CHANGES_MAX)?;
+            rows.retain(|row| sent.contains(&row.id));
+            planning.retain(|row| sent.contains(&row.record.id()));
+        }
+        let changes = rows
+            .iter()
+            .map(change_of)
+            .chain(planning.iter().map(planning_change))
+            .collect::<Result<_, _>>()?;
+        Ok(Collected {
+            rows,
+            planning,
+            changes,
+        })
     }
 
     /// Sends the change set and, when it is accepted, moves its items to the new revision.
@@ -430,6 +614,7 @@ impl RegisterService {
             revision: SharedRevision,
         }
 
+        self.check_server(connected, &collected).await?;
         let asker = agent.clone().unwrap_or_else(|| "person".to_owned());
         let change_set = RegisterChangeSet {
             id: RegisterChangeId::new(),
@@ -450,8 +635,8 @@ impl RegisterService {
             .await;
         match sent {
             Ok(Accepted { revision }) => {
-                self.accepted(&collected.rows, revision).await?;
-                let items = u32::try_from(collected.rows.len()).unwrap_or(u32::MAX);
+                self.accepted(&collected, revision).await?;
+                let items = u32::try_from(collected.count()).unwrap_or(u32::MAX);
                 self.record(
                     "register_published",
                     format!("Published {items} changes to the team's register."),
@@ -479,29 +664,28 @@ impl RegisterService {
         }
     }
 
-    /// The accepted items become clean at `revision`, in one transaction. An item written while the
-    /// change set was on its way keeps its new content as a change on top of that revision.
+    /// The accepted items become clean at `revision`, in one transaction.
     async fn accepted(
         &self,
-        sent: &[ItemRow],
+        sent: &Collected,
         revision: SharedRevision,
     ) -> Result<(), RegisterError> {
         let _writer = self.inner.write.lock().await;
         let mut tx = store::begin(&self.inner.pool).await?;
-        for row in sent {
+        for row in &sent.rows {
             let Some(now) = store::load(&mut tx, row.id).await? else {
                 continue;
             };
-            let state = if now.state == row.state && now.version == row.version {
-                store::transition(Some(now.state), Event::PublishAccepted)?
-            } else {
-                match now.state {
-                    Stored::Draft(DraftState::New) => Stored::Draft(DraftState::Edited),
-                    Stored::Removed => Stored::Draft(DraftState::Deleted),
-                    other => other,
-                }
-            };
+            let state = accepted_state((row.state, row.version), (now.state, now.version))?;
             store::settle(&mut tx, row.id, state, Some(revision.0), self.now()).await?;
+        }
+        for row in &sent.planning {
+            let id = row.record.id();
+            let Some(now) = planning::load(&mut tx, id).await? else {
+                continue;
+            };
+            let state = accepted_state((row.state, row.version), (now.state, now.version))?;
+            planning::settle(&mut tx, id, state, Some(revision.0), self.now()).await?;
         }
         tx.commit().await?;
         Ok(())
@@ -602,18 +786,33 @@ impl RegisterService {
         collected: &Collected,
         message: &str,
     ) -> Result<(Vec<String>, String), RegisterError> {
-        let mut names = Vec::with_capacity(collected.rows.len());
-        let mut entries = Vec::with_capacity(collected.rows.len());
+        let mut shown = Vec::with_capacity(collected.count());
         for row in &collected.rows {
             let body: Map<String, Value> = serde_json::from_str(&row.body)?;
             let name = self.name_of(row, &body).await?;
-            let mut entry = match row.state {
+            shown.push((name, body, row.state, shared_id(row), row.base_revision));
+        }
+        for row in &collected.planning {
+            let name = self.planning_name(&row.record).await?;
+            let body = planning::body(&row.record)?;
+            shown.push((
+                name,
+                body,
+                row.state,
+                Some(row.record.id()),
+                row.base_revision,
+            ));
+        }
+        let mut names = Vec::with_capacity(shown.len());
+        let mut entries = Vec::with_capacity(shown.len());
+        for (name, body, state, id, base_revision) in shown {
+            let mut entry = match state {
                 Stored::Draft(DraftState::New) => format!("New: {name}"),
                 Stored::Draft(DraftState::Deleted) => format!("Deleted: {name}"),
                 _ => format!("Changed: {name}"),
             };
-            if row.state == Stored::Draft(DraftState::Edited) {
-                if let Some(before) = self.published_body(connected, row).await? {
+            if let (Stored::Draft(DraftState::Edited), Some(id)) = (state, id) {
+                if let Some(before) = self.published_body(connected, id, base_revision).await? {
                     for field in differing_fields(&before, &body) {
                         let shown = |from: &Map<String, Value>| match from.get(&field) {
                             None | Some(Value::Null) => "nothing".to_owned(),
@@ -673,16 +872,83 @@ impl RegisterService {
         .to_owned())
     }
 
+    /// A planning record on the card: its kind and what it is called.
+    // spec: ordin-desktop/components/RegisterService#RGS-TP-14
+    async fn planning_name(&self, record: &PlanningRecord) -> Result<String, RegisterError> {
+        let mut conn = self.inner.pool.acquire().await?;
+        let app = |id: RegisterItemId| {
+            sqlx::query_scalar::<_, Option<String>>(
+                "SELECT json_extract(body, '$.name') FROM register_items WHERE id = ?",
+            )
+            .bind(id.to_string())
+        };
+        Ok(match record {
+            PlanningRecord::Target(r) => format!("Target: {}", r.name),
+            PlanningRecord::TargetLine(r) => {
+                let outcome = match r.outcome {
+                    Outcome::Keep => "Keep",
+                    Outcome::Introduce => "Introduce",
+                    Outcome::Change => "Change",
+                    Outcome::Replace => "Replace",
+                    Outcome::Retire => "Retire",
+                };
+                format!("Target line: {outcome} {}", r.item_name)
+            }
+            PlanningRecord::Pattern(r) => format!("Pattern: {}", r.name),
+            // spec: ordin-desktop/components/RegisterService#RGS-TP-18
+            PlanningRecord::PatternLink(r) => {
+                let mut roles = HashMap::new();
+                for id in r.from.into_iter().chain(r.to) {
+                    let role = planning::load(&mut conn, id).await?;
+                    let name = role.as_ref().and_then(|p| own_name(&p.record));
+                    roles.insert(id, name.unwrap_or_default().to_owned());
+                }
+                link_name(r, |id| roles.get(&id).cloned())
+            }
+            PlanningRecord::PatternRole(r) => format!("Pattern role: {}", r.name),
+            PlanningRecord::PatternFollowing(r) => {
+                let name = app(r.application).fetch_optional(&mut *conn).await?;
+                let pattern = planning::load(&mut conn, r.pattern).await?;
+                format!(
+                    "Pattern following: {} follows {}",
+                    name.flatten().unwrap_or_default(),
+                    pattern
+                        .as_ref()
+                        .and_then(|p| own_name(&p.record))
+                        .unwrap_or_default()
+                )
+            }
+            PlanningRecord::PatternException(r) => {
+                let role = planning::load(&mut conn, r.role).await?;
+                let name = match planning::load(&mut conn, r.following).await? {
+                    Some(PlanningRow {
+                        record: PlanningRecord::PatternFollowing(f),
+                        ..
+                    }) => app(f.application)
+                        .fetch_optional(&mut *conn)
+                        .await?
+                        .flatten(),
+                    _ => None,
+                };
+                format!(
+                    "Pattern exception: {} for {}",
+                    role.as_ref()
+                        .and_then(|p| own_name(&p.record))
+                        .unwrap_or_default(),
+                    name.unwrap_or_default()
+                )
+            }
+        })
+    }
+
     /// The body the shared register had at the item's base revision; `None` when it is not kept there
     /// any more.
     async fn published_body(
         &self,
         connected: Connected,
-        row: &ItemRow,
+        id: RegisterItemId,
+        base_revision: Option<i64>,
     ) -> Result<Option<Map<String, Value>>, RegisterError> {
-        let Some(id) = shared_id(row) else {
-            return Ok(None);
-        };
         let request = RegisterRead::History {
             id,
             from: None,
@@ -708,7 +974,7 @@ impl RegisterService {
         Ok(history
             .versions
             .into_iter()
-            .find(|v| Some(i64::from(v.version)) == row.base_revision)
+            .find(|v| Some(i64::from(v.version)) == base_revision)
             .and_then(|v| v.body.as_object().cloned()))
     }
 
@@ -866,6 +1132,9 @@ impl RegisterService {
                 // The server went back to an earlier copy of its data (TeamServer.md): start again.
                 since = 0;
                 cursor = None;
+                sqlx::query("UPDATE register_settings SET last_planning_pull_revision = 0")
+                    .execute(&self.inner.pool)
+                    .await?;
                 continue;
             }
             outcome.revision = page.revision;
@@ -881,6 +1150,7 @@ impl RegisterService {
                 break;
             }
         }
+        self.pull_planning(connected, &mut outcome).await?;
         self.refresh_decls().await?;
         if outcome.updated > 0 || outcome.new_conflicts > 0 {
             self.event(
@@ -899,6 +1169,142 @@ impl RegisterService {
         Ok(outcome)
     }
 
+    /// The planning records up to the revision the elements were pulled to. They are applied together,
+    /// because a record may have changed before the one it is under. An older server has none: the pull
+    /// still succeeds.
+    // spec: ordin-desktop/components/RegisterService#RGS-TP-14
+    async fn pull_planning(
+        &self,
+        connected: Connected,
+        outcome: &mut PullOutcome,
+    ) -> Result<(), RegisterError> {
+        let until = outcome.revision.0;
+        let pulled: i64 = sqlx::query_scalar(
+            "SELECT last_planning_pull_revision FROM register_settings WHERE id = 1",
+        )
+        .fetch_one(&self.inner.pool)
+        .await?;
+        let since = if pulled > until { 0 } else { pulled };
+        let mut items: Vec<SharedItem> = Vec::new();
+        let mut cursor: Option<String> = None;
+        loop {
+            let page = self
+                .planning_page(connected, since, until, cursor.as_deref())
+                .await;
+            let page = match page {
+                Err(error) if unknown_there(&error) => return Ok(()),
+                page => page?,
+            };
+            items.extend(page.items);
+            cursor = page.next;
+            if cursor.is_none() {
+                break;
+            }
+        }
+        items.sort_by_key(|item| {
+            let place = match &item.change {
+                RegisterChange::UpsertPlanning { record, .. } => record.kind().depth(),
+                _ => u8::MAX,
+            };
+            (place, item.revision.0)
+        });
+        let _writer = self.inner.write.lock().await;
+        let mut tx = store::begin(&self.inner.pool).await?;
+        for item in &items {
+            match self.apply_planning(&mut tx, item).await? {
+                Applied::Updated => outcome.updated += 1,
+                Applied::Conflict => outcome.new_conflicts += 1,
+                Applied::Same | Applied::EndMissing => {}
+            }
+        }
+        sqlx::query("UPDATE register_settings SET last_planning_pull_revision = ? WHERE id = 1")
+            .bind(until)
+            .execute(&mut *tx)
+            .await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
+    /// One pulled planning record, by the same table as [`Self::apply_shared`].
+    async fn apply_planning(
+        &self,
+        tx: &mut Transaction<'_, Sqlite>,
+        item: &SharedItem,
+    ) -> Result<Applied, RegisterError> {
+        let revision = item.revision.0;
+        let clean = Stored::Draft(DraftState::Clean);
+        let (id, record) = match &item.change {
+            RegisterChange::UpsertPlanning { record, .. } => (record.id(), Some(record)),
+            RegisterChange::Delete { id, .. } => (*id, None),
+            _ => return Ok(Applied::Same),
+        };
+        let row = planning::load(tx, id).await?;
+        let live = row.as_ref().filter(|r| r.state != Stored::Removed);
+        let Some(record) = record else {
+            return match live {
+                None => Ok(Applied::Same),
+                Some(PlanningRow {
+                    state: Stored::Draft(DraftState::Clean | DraftState::Deleted),
+                    ..
+                }) => {
+                    planning::settle(tx, id, Stored::Removed, Some(revision), self.now()).await?;
+                    Ok(Applied::Updated)
+                }
+                Some(row) => {
+                    self.planning_conflict(tx, row, &Value::Null, revision)
+                        .await
+                }
+            };
+        };
+        if let Some(row) = live {
+            let theirs = planning::body(record)?;
+            if differing_fields(&planning::body(&row.record)?, &theirs).is_empty()
+                && row.state != Stored::Draft(DraftState::Deleted)
+            {
+                if row.base_revision == Some(revision) && row.state == clean {
+                    return Ok(Applied::Same);
+                }
+                planning::clear_conflict(tx, id).await?;
+                planning::settle(tx, id, clean, Some(revision), self.now()).await?;
+                return Ok(Applied::Updated);
+            }
+            if row.state != clean {
+                if row.base_revision == Some(revision) {
+                    return Ok(Applied::Same);
+                }
+                let theirs = Value::Object(theirs);
+                return self.planning_conflict(tx, row, &theirs, revision).await;
+            }
+        }
+        let state = match live {
+            Some(row) => store::transition(Some(row.state), Event::PullNewer)?,
+            None => clean,
+        };
+        let mut record = record.clone();
+        record.set_provenance(Provenance::Shared);
+        planning::write(tx, row.as_ref(), &record, state, Some(revision), self.now()).await?;
+        Ok(Applied::Updated)
+    }
+
+    async fn planning_conflict(
+        &self,
+        tx: &mut Transaction<'_, Sqlite>,
+        row: &PlanningRow,
+        theirs: &Value,
+        revision: i64,
+    ) -> Result<Applied, RegisterError> {
+        let already = row.state == Stored::Draft(DraftState::Conflicting);
+        let state = store::transition(Some(row.state), Event::PullNewer)?;
+        let id = row.record.id();
+        planning::record_conflict(tx, id, theirs, revision).await?;
+        planning::settle(tx, id, state, row.base_revision, self.now()).await?;
+        Ok(if already {
+            Applied::Updated
+        } else {
+            Applied::Conflict
+        })
+    }
+
     /// Applies the items in one transaction and moves the last pulled revision to `reached`. Answers the
     /// relations whose ends come later; the pulled revision stays below them, so that a pull that stops
     /// here fetches them again.
@@ -914,7 +1320,8 @@ impl RegisterService {
                 RegisterChange::DeclareField { .. } => 0,
                 RegisterChange::UpsertElement { .. } => 1,
                 RegisterChange::UpsertRelation { .. } => 2,
-                RegisterChange::Delete { .. } => 3,
+                // A planning record comes from its own pull.
+                RegisterChange::Delete { .. } | RegisterChange::UpsertPlanning { .. } => 3,
             };
             (place, item.revision.0)
         });
@@ -966,6 +1373,7 @@ impl RegisterService {
                 decl.clone(),
             )),
             RegisterChange::Delete { .. } => None,
+            RegisterChange::UpsertPlanning { .. } => return Ok(Applied::Same),
         };
         let row = match &item.change {
             RegisterChange::DeclareField { decl, .. } => self.declaration_row(tx, decl).await?,
@@ -1080,11 +1488,20 @@ impl RegisterService {
         conn: &mut SqliteConnection,
         decl: &ExtraFieldDecl,
     ) -> Result<Option<ItemRow>, RegisterError> {
+        self.declaration_of(conn, decl.core_type, &decl.key).await
+    }
+
+    pub(crate) async fn declaration_of(
+        &self,
+        conn: &mut SqliteConnection,
+        core_type: CoreType,
+        key: &FieldKey,
+    ) -> Result<Option<ItemRow>, RegisterError> {
         Ok(store::load_many(
             conn,
             "item_kind = 'field_decl' AND json_extract(body, '$.core_type') = ? AND json_extract(body, '$.key') = ? \
              ORDER BY state = 'removed' LIMIT 1",
-            &[decl.core_type.as_str().to_owned(), decl.key.0.clone()],
+            &[core_type.as_str().to_owned(), key.0.clone()],
         )
         .await?
         .pop())

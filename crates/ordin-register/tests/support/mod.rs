@@ -14,8 +14,8 @@ use ordin_journal::{
     MIGRATIONS,
 };
 use ordin_register::{
-    ElementInput, ElementOut, RegisterService, RelationInput, RelationOut, ReportAnswer, ReportKey,
-    ReportRequest,
+    ElementInput, ElementOut, PlanningActor, PlanningInput, PlanningOut, RegisterService,
+    RelationInput, RelationOut, ReportAnswer, ReportKey, ReportRequest,
 };
 use ordin_server_connector::{ConnectorConfig, ServerConnector};
 use ordin_types::domain::register::{Provenance, Tier};
@@ -232,6 +232,34 @@ impl Rig {
                 key,
                 params,
             })
+            .await
+    }
+
+    /// Writes a planning record as `by`; `fields` holds the id when the record exists.
+    pub async fn plan_as(
+        &self,
+        by: PlanningActor,
+        fields: Value,
+    ) -> Result<PlanningOut, ordin_register::RegisterError> {
+        let input: PlanningInput = serde_json::from_value(fields).expect("planning input");
+        self.service.upsert_planning(input, None, by).await
+    }
+
+    pub async fn plan(&self, fields: Value) -> Result<PlanningOut, ordin_register::RegisterError> {
+        self.plan_as(PlanningActor::Person, fields).await
+    }
+
+    /// A planning record's id, for one that must be accepted.
+    pub async fn planned(&self, fields: Value) -> RegisterItemId {
+        let shown = fields.to_string();
+        match self.plan(fields).await {
+            Ok(out) => out.record.id(),
+            Err(e) => panic!("{shown}: {e:?}"),
+        }
+    }
+
+    pub async fn target(&self, name: &str, date: &str) -> RegisterItemId {
+        self.planned(json!({ "kind": "target", "name": name, "date": date }))
             .await
     }
 

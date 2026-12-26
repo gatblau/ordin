@@ -12,6 +12,7 @@
   import About from './About.svelte';
   import AgentRepositories from './AgentRepositories.svelte';
   import AgentsSettings from './AgentsSettings.svelte';
+  import ArchitectureRegister from './ArchitectureRegister.svelte';
   import AutonomousDecisions from './AutonomousDecisions.svelte';
   import CodeSection from './CodeSection.svelte';
   import Dictation from './Dictation.svelte';
@@ -77,6 +78,7 @@
       {:else if current.id === 'slack'}<Slack backend={local} />
       {:else if current.id === 'jira'}<Jira backend={local} />
       {:else if current.id === 'leanix'}<Leanix backend={local} />
+      {:else if current.id === 'architecture-register'}<ArchitectureRegister backend={local} onservers={() => (chosen = 'servers')} />
       {:else if current.id === 'servers'}<Servers backend={local} />
       {:else if current.id === 'language'}<Language backend={local} />
       {:else if current.id === 'history'}<History backend={local} />

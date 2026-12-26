@@ -996,6 +996,8 @@ async fn folder_rename_keeps_page() {
     let m = &runner.modules;
     let knowledge = m.knowledge.clone().expect("row 3.38");
     let files = m.files.clone().expect("row 3.22");
+    // Listening starts first, so that its start-up scan is over before a page is written and moved.
+    let listening = tokio::spawn(Arc::clone(&knowledge).run(runner.shutdown.clone()));
     let workspace = m
         .workspaces
         .clone()
@@ -1003,7 +1005,6 @@ async fn folder_rename_keeps_page() {
         .create("Northwind".to_owned())
         .await
         .expect("a workspace");
-    let listening = tokio::spawn(Arc::clone(&knowledge).run(runner.shutdown.clone()));
     let write = |title: &str, body: &str| ordin_knowledge::WritePage {
         workspace_id: workspace.id,
         page_id: None,

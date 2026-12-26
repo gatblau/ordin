@@ -32,3 +32,8 @@ ordin-identity = { workspace = true }
 rustls = { workspace = true }
 zeroize = { workspace = true }
 async-trait = { workspace = true }
+# The real MCP Front, which checks each tool's text when the program starts.
+ordin-organisation-profile = { workspace = true }
+ordin-rules = { workspace = true }
+ordin-service-api = { workspace = true }
+reqwest = { workspace = true }

@@ -46,7 +46,7 @@
       "type": "object"
     },
     "RegisterSharedPage": {
-      "description": "One page of `register_shared.pull`: each item is a register change with the revision that wrote it.",
+      "description": "One page of `register_shared.pull` or `register_shared.pull_planning`: each item is a register change with the revision that wrote it.",
       "properties": {
         "items": {
           "items": true,
@@ -123,9 +123,38 @@
       ],
       "type": "object"
     },
+    "RegisterSharedPullPlanningInput": {
+      "additionalProperties": false,
+      "description": "`register_shared.pull_planning`: the planning records changed after `since` and up to `until`.",
+      "properties": {
+        "cursor": {
+          "description": "`RegisterSharedPage.next` of the page before.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "since": {
+          "$ref": "#/$defs/TeamRevision"
+        },
+        "team_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "until": {
+          "$ref": "#/$defs/TeamRevision"
+        }
+      },
+      "required": [
+        "team_id",
+        "since",
+        "until"
+      ],
+      "type": "object"
+    },
     "RegisterSharedReadInput": {
       "additionalProperties": false,
-      "description": "`register_shared.read`: `request` is one of the register's reads, by its name (`search`, `get`,\n`neighbours`, `history`, `report`), and its limits are the runtime's own checks.",
+      "description": "`register_shared.read`: `request` is one of the register's reads, by its name (`search`, `get`,\n`neighbours`, `history`, `report`, `list_planning`, `get_planning`), and its limits are the runtime's own checks.",
       "properties": {
         "request": true,
         "team_id": {
@@ -1407,6 +1436,19 @@
       "ipc_name": "register_shared_pull",
       "name": "register_shared.pull",
       "rest_path": "/v1/register_shared/pull",
+      "result": {
+        "$ref": "#/$defs/RegisterSharedPage"
+      },
+      "scope": "any"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/RegisterSharedPullPlanningInput"
+      },
+      "ipc_name": "register_shared_pull_planning",
+      "name": "register_shared.pull_planning",
+      "rest_path": "/v1/register_shared/pull_planning",
       "result": {
         "$ref": "#/$defs/RegisterSharedPage"
       },

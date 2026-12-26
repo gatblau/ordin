@@ -47,6 +47,8 @@ async fn body_too_large() {
         "localisation.import_language",
         "files.save_export",
         "files.save_exports",
+        // spec: ordin-desktop/components/ServiceApi#SVC-RG-5
+        "register.save_pdf",
     ] {
         let ok = accept_with(&body, routed, CallOrigin::LocalScreens).unwrap_err();
         assert_ne!(ok.code, "SVC_BODY_TOO_LARGE", "{routed}");

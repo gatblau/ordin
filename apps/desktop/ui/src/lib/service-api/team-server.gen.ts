@@ -25,7 +25,7 @@ export interface RegisterSharedAnswer {
   tier: string;
 }
 
-/** One page of `register_shared.pull`: each item is a register change with the revision that wrote it. */
+/** One page of `register_shared.pull` or `register_shared.pull_planning`: each item is a register change with the revision that wrote it. */
 export interface RegisterSharedPage {
   items: unknown[];
   next?: string | null;
@@ -51,7 +51,16 @@ export interface RegisterSharedPullInput {
   team_id: string;
 }
 
-/** `register_shared.read`: `request` is one of the register's reads, by its name (`search`, `get`, `neighbours`, `history`, `report`), and its limits are the runtime's own checks. */
+/** `register_shared.pull_planning`: the planning records changed after `since` and up to `until`. */
+export interface RegisterSharedPullPlanningInput {
+  /** `RegisterSharedPage.next` of the page before. */
+  cursor?: string | null;
+  since: TeamRevision;
+  team_id: string;
+  until: TeamRevision;
+}
+
+/** `register_shared.read`: `request` is one of the register's reads, by its name (`search`, `get`, `neighbours`, `history`, `report`, `list_planning`, `get_planning`), and its limits are the runtime's own checks. */
 export interface RegisterSharedReadInput {
   request: unknown;
   team_id: string;
@@ -349,6 +358,7 @@ export interface TeamSyncWorkspace {
 export type TeamServerCommands = {
   "register_shared.publish": { input: RegisterSharedPublishInput; result: RegisterSharedPublished; scope: "any"; effect: "change" };
   "register_shared.pull": { input: RegisterSharedPullInput; result: RegisterSharedPage; scope: "any"; effect: "read" };
+  "register_shared.pull_planning": { input: RegisterSharedPullPlanningInput; result: RegisterSharedPage; scope: "any"; effect: "read" };
   "register_shared.read": { input: RegisterSharedReadInput; result: RegisterSharedAnswer; scope: "any"; effect: "read" };
   "team.activity": { input: TeamActivityInput; result: Page_TeamActivityRow; scope: "any"; effect: "read" };
   "team.carrier": { input: TeamCarrierInput; result: TeamCarrierRef; scope: "local"; effect: "read" };
@@ -375,6 +385,7 @@ export type TeamServerCommands = {
 export const TEAM_SERVER_IPC_NAMES: Record<keyof TeamServerCommands, string> = {
   "register_shared.publish": "register_shared_publish",
   "register_shared.pull": "register_shared_pull",
+  "register_shared.pull_planning": "register_shared_pull_planning",
   "register_shared.read": "register_shared_read",
   "team.activity": "team_activity",
   "team.carrier": "team_carrier",

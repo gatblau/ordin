@@ -4,6 +4,7 @@
 import type {
   Direction,
   Done,
+  SavedCopy,
   Timestamp,
 } from "./types.gen";
 
@@ -19,6 +20,17 @@ export type AccessLevel = "read" | "read_and_edit" | "read_edit_and_ask_to_publi
 export interface AgentAccess {
   level?: (AccessLevel | null);
 }
+
+/** `register.apply_import`; without `update`, only what is not here is imported. */
+export interface ApplyImportInput {
+  import_id: string;
+  update: boolean;
+}
+
+/** What a role's block stands for, which gives the block its shape in the pattern's picture. */
+export type Block2 = "service" | "screen" | "data_store" | "queue" | "gateway" | "sign_in" | "outside";
+
+export type BoxForm = "square" | "rounded" | "drum" | "pipe" | "hexagon" | "shield" | "cloud";
 
 export type Choice = ({
   choice: "keep_mine";
@@ -55,7 +67,84 @@ export type ConnectorName = string;
 /** The twelve core types of a register element. */
 export type CoreType = "application" | "it_component" | "business_capability" | "process" | "organisation" | "data_object" | "interface" | "provider" | "technical_stack" | "initiative" | "objective" | "platform";
 
+/** `register.count_deletion`. */
+export interface CountDeletionInput {
+  what: DeleteWhat;
+}
+
 export type Criticality = "none" | "low" | "medium" | "high" | "mission_critical";
+
+export interface DeleteCount {
+  elements: number;
+  fields: number;
+  planning: number;
+  relations: number;
+}
+
+/** `register.delete_many`: `expect` is what the person was shown. */
+export interface DeleteManyInput {
+  expect: DeleteCount;
+  what: DeleteWhat;
+}
+
+export type DeleteWhat = ({
+  ids: string[];
+  scope: "items";
+} | {
+  patterns: boolean;
+  scope: "kinds";
+  targets: boolean;
+  types: CoreType[];
+} | {
+  scope: "everything";
+});
+
+export type DocPart = ({
+  part: "text";
+  text: string;
+} | {
+  columns: string[];
+  part: "table";
+  rows: string[][];
+} | {
+  height: number;
+  part: "drawing";
+  /** The drawing in words. */
+  says: string;
+  shapes: DocShape[];
+  width: number;
+});
+
+export interface DocSection {
+  heading: string;
+  parts: DocPart[];
+}
+
+export type DocShape = ({
+  dashed: boolean;
+  form: BoxForm;
+  height: number;
+  lines: string[];
+  shape: "box";
+  tone: Tone;
+  width: number;
+  x: number;
+  y: number;
+} | {
+  arrow: boolean;
+  label?: string | null;
+  points: [number, number][];
+  shape: "line";
+  style: LineStyle;
+  tone: Tone;
+} | {
+  bold: boolean;
+  shape: "words";
+  size: number;
+  text: string;
+  x: number;
+  y: number;
+});
 
 export type DraftState = "new" | "clean" | "edited" | "deleted" | "conflicting";
 
@@ -161,6 +250,12 @@ export interface FieldChoice {
 /** `^[a-z][a-z0-9_]{0,39}$`. */
 export type FieldKey = string;
 
+/** A declared extra field with the number of elements that hold a value for it. */
+export interface FieldUse {
+  decl: ExtraFieldDecl;
+  elements: number;
+}
+
 export interface Figure {
   drill_down: SearchRequest;
   key: string;
@@ -200,6 +295,41 @@ export interface HistoryVersion {
   version: number;
 }
 
+export type ImportChange = "added" | "changed";
+
+export interface ImportDone {
+  added: number;
+  changed: number;
+}
+
+/** What importing a register file would do. */
+export interface ImportPreview {
+  added: number;
+  changed: number;
+  import_id: string;
+  made_at: Timestamp;
+  /** The first 500. */
+  refused: ImportRefusal[];
+  refused_total: number;
+  /** The first 500 added or changed, by kind then name. */
+  rows: ImportRowOut[];
+  same: number;
+}
+
+export interface ImportRefusal {
+  id: string;
+  name: string;
+  /** An `RGS_` code. */
+  reason: string;
+}
+
+export interface ImportRowOut {
+  change: ImportChange;
+  id: string;
+  item_kind: string;
+  name: string;
+}
+
 export interface ItemMeta {
   base_revision?: (SharedRevision | null);
   state: DraftState;
@@ -212,6 +342,30 @@ export interface LifecyclePhase {
 }
 
 export type LifecyclePhaseName = "plan" | "phase_in" | "active" | "phase_out" | "end_of_life";
+
+/** A person's word that a change is done. */
+export interface LineDone {
+  /** 1–2,000 characters. */
+  note: string;
+  on: string;
+}
+
+export type LineStyle = "solid" | "dashed" | "dotted" | "double";
+
+/** How one block of a pattern is joined to another. */
+export type LinkKind = "calls" | "sends_events" | "stores_in" | "runs_on";
+
+/** `register.list_planning`: `limit` 0 (the default page) to 200. */
+export interface ListPlanningInput {
+  cursor?: string | null;
+  kind: PlanningKind;
+  limit?: number;
+  parent?: string | null;
+  /** The local states listed, a deletion not yet published among them; absent lists what is live. */
+  states?: DraftState[];
+  status?: (ElementStatus | null);
+  tier: Tier;
+}
 
 /** L0 Absent, L1 Initial, L2 Repeatable, L3 Defined, L4 Managed, L5 Optimising; wire `"L0"`..`"L5"`. */
 export type MaturityLevel = "L0" | "L1" | "L2" | "L3" | "L4" | "L5";
@@ -231,6 +385,138 @@ export interface NeighboursRequest {
   id: string;
   kinds?: RelationKind[];
   tier: Tier;
+}
+
+export type Outcome = "keep" | "introduce" | "change" | "replace" | "retire";
+
+/** A reusable description of how a kind of application is built. */
+export interface Pattern {
+  /** Where the block of the application itself stands; none = laid out by itself. */
+  application_place?: (Place2 | null);
+  description?: string;
+  id: string;
+  /** 1–200 characters. */
+  name: string;
+  owner_note?: string | null;
+  provenance?: Provenance;
+  review_on?: string | null;
+  status: ElementStatus;
+}
+
+/** Why one application does not meet one role, and until when that is accepted. */
+export interface PatternException {
+  /** The last day the exception applies. */
+  ends_on: string;
+  following: string;
+  id: string;
+  provenance?: Provenance;
+  /** 1–2,000 characters. */
+  reason: string;
+  role: string;
+}
+
+/** A person's statement that an application follows a pattern. */
+export interface PatternFollowing {
+  application: string;
+  id: string;
+  pattern: string;
+  provenance?: Provenance;
+}
+
+/** A connection between two blocks of a pattern. An end that is absent is the application itself. */
+export interface PatternLink {
+  /** A role of the pattern. */
+  from?: string | null;
+  id: string;
+  /** 1–80 characters. */
+  label?: string | null;
+  link: LinkKind;
+  pattern: string;
+  provenance?: Provenance;
+  /** A role of the pattern. */
+  to?: string | null;
+}
+
+/** One part a pattern asks for. */
+export interface PatternRole {
+  /** At most 50. */
+  approved?: string[];
+  block?: Block2;
+  description?: string;
+  expects: RoleExpects;
+  /** The technical stack or platform whose members count as candidates. */
+  family?: string | null;
+  id: string;
+  /** 1–120 characters. */
+  name: string;
+  pattern: string;
+  /** Where the block stands in the picture; none = laid out by itself. */
+  place?: (Place2 | null);
+  provenance?: Provenance;
+  required: boolean;
+}
+
+/** A cell of the picture's grid, each number 0 to 23. */
+export interface Place2 {
+  column: number;
+  row: number;
+}
+
+export interface PlanningDetail {
+  /** A target's lines, or a pattern's roles, followings and their exceptions. */
+  children: PlanningOut[];
+  /** The other side, on a record in conflict. */
+  conflict?: (ConflictOut | null);
+  names: PlanningName[];
+  record: PlanningOut;
+}
+
+export type PlanningKind = "target" | "target_line" | "pattern" | "pattern_role" | "pattern_following" | "pattern_exception" | "pattern_link";
+
+/** What an element or relation that a planning record names is called. */
+export interface PlanningName {
+  /** Null for a relation. */
+  core_type?: (CoreType | null);
+  /** True when the item is deleted. */
+  gone: boolean;
+  id: string;
+  name: string;
+}
+
+export interface PlanningOut {
+  meta?: (ItemMeta | null);
+  record: PlanningRecord;
+  revision?: (SharedRevision | null);
+  tier: Tier;
+}
+
+export interface PlanningPage {
+  items: PlanningOut[];
+  next_cursor?: string | null;
+}
+
+/** A register item that is not an element, a relation or a field declaration. */
+export type PlanningRecord = ((Target & {
+  kind: "target";
+}) | (TargetLine & {
+  kind: "target_line";
+}) | (Pattern & {
+  kind: "pattern";
+}) | (PatternRole & {
+  kind: "pattern_role";
+}) | (PatternFollowing & {
+  kind: "pattern_following";
+}) | (PatternException & {
+  kind: "pattern_exception";
+}) | (PatternLink & {
+  kind: "pattern_link";
+}));
+
+/** An element that is not in the register yet, by type and name. */
+export interface ProposedElement {
+  core_type: CoreType;
+  /** 1–200 characters. */
+  name: string;
 }
 
 export type Provenance = ({
@@ -269,6 +555,22 @@ export interface PullOutcome {
 export type RadarQuadrant = "none" | "techniques" | "tools" | "platforms" | "languages_and_frameworks";
 
 export type RadarRing = "none" | "adopt" | "trial" | "assess" | "hold";
+
+export interface RegisterDocument {
+  as_of: string;
+  sections: DocSection[];
+  title: string;
+}
+
+/** `register.export`: `file_name` as in `files.save_export`, without its ending. */
+export interface RegisterExportInput {
+  file_name: string;
+}
+
+export interface RegisterExported {
+  items: number;
+  saved_path: string;
+}
 
 /** `register.delete`. */
 export interface RegisterIdInput {
@@ -319,6 +621,12 @@ export interface RelationOut {
   tier: Tier;
 }
 
+/** `register.remove_field`. */
+export interface RemoveFieldInput {
+  core_type: CoreType;
+  key: FieldKey;
+}
+
 export interface ReportAnswer {
   figures: Figure[];
   revision?: (SharedRevision | null);
@@ -326,7 +634,7 @@ export interface ReportAnswer {
   truncated: boolean;
 }
 
-export type ReportKey = "inventory" | "completeness" | "landscape" | "changes" | "lifecycle_horizon" | "radar" | "roadmap" | "maturity_gap" | "dependency_impact" | "duplication" | "technology_overlap" | "portfolio" | "matrix";
+export type ReportKey = "inventory" | "completeness" | "landscape" | "changes" | "lifecycle_horizon" | "radar" | "roadmap" | "maturity_gap" | "dependency_impact" | "duplication" | "technology_overlap" | "portfolio" | "matrix" | "target_gap" | "pattern_check" | "target_view";
 
 /** `register.report`. */
 export interface ReportRequest {
@@ -339,6 +647,14 @@ export interface ReportRequest {
 export interface ResolveInput {
   choices: FieldChoice[];
   id: string;
+}
+
+export type RoleExpects = "it_component" | "application";
+
+/** `register.save_pdf`: the document as the screen draws it, in the person's language. */
+export interface SavePdfInput {
+  document: RegisterDocument;
+  file_name: string;
 }
 
 /** `register.search`. */
@@ -365,12 +681,62 @@ export interface SetAccessInput {
 /** A shared register revision: at least 1; 0 is never issued. */
 export type SharedRevision = number;
 
+/** What a named part of the landscape should look like by a date. */
+export interface Target {
+  date: string;
+  description?: string;
+  id: string;
+  /** The later target this one is an intermediate stage of. */
+  leads_to?: string | null;
+  /** 1–200 characters. */
+  name: string;
+  /** At most 20. */
+  objectives?: string[];
+  owner_note?: string | null;
+  provenance?: Provenance;
+  review_on?: string | null;
+  /** At most 2,000 characters. */
+  scope?: string;
+  state?: TargetState;
+  status: ElementStatus;
+}
+
+/** One item of a target and what should become of it. */
+export interface TargetLine {
+  done?: (LineDone | null);
+  id: string;
+  /** At most 20, each confirmed by a person. */
+  initiatives?: string[];
+  /** An element or a relation; exactly one of `item` and `proposed` is set. */
+  item?: string | null;
+  /** The item's name when the line was last written, kept for when the item is gone. */
+  item_name?: string;
+  note?: string | null;
+  outcome: Outcome;
+  proposed?: (ProposedElement | null);
+  proposed_replacement?: (ProposedElement | null);
+  provenance?: Provenance;
+  replacement?: string | null;
+  target: string;
+  wanted_maturity?: (MaturityLevel | null);
+}
+
+export type TargetState = "draft" | "agreed" | "superseded";
+
 export type Tier = "local" | "shared";
+
+export type Tone = "plain" | "main" | "good" | "waiting" | "danger" | "quiet";
 
 /** `register.upsert_element`: the element's fields with `id` absent to create (RegisterService.md SPEC-GAP-4 in `crates/ordin-register`). */
 export interface UpsertElementInput {
   base?: number | null;
   element: Record<string, unknown>;
+}
+
+/** `register.upsert_planning`: the record's fields with its `kind`, `id` absent to create. There is no field for who asks: the person does. */
+export interface UpsertPlanningInput {
+  base?: number | null;
+  record: Record<string, unknown>;
 }
 
 /** `register.upsert_relation`. */
@@ -381,43 +747,67 @@ export interface UpsertRelationInput {
 
 export type RegisterCommands = {
   "register.access": { input: AccessInput; result: AgentAccess; scope: "local"; effect: "read" };
+  "register.apply_import": { input: ApplyImportInput; result: ImportDone; scope: "local"; effect: "change" };
   "register.confirm_deletion": { input: ConfirmDeletionInput; result: Done; scope: "local"; effect: "change" };
   "register.connect_team": { input: ConnectTeamInput; result: RegisterStatus; scope: "local"; effect: "change" };
+  "register.count_deletion": { input: CountDeletionInput; result: DeleteCount; scope: "local"; effect: "read" };
   "register.declarations": { input: Done; result: ExtraFieldDecl[]; scope: "local"; effect: "read" };
   "register.declare_field": { input: ExtraFieldDecl; result: Done; scope: "local"; effect: "change" };
   "register.delete": { input: RegisterIdInput; result: Done; scope: "local"; effect: "change" };
+  "register.delete_many": { input: DeleteManyInput; result: DeleteCount; scope: "local"; effect: "change" };
+  "register.export": { input: RegisterExportInput; result: RegisterExported; scope: "local"; effect: "change" };
+  "register.field_use": { input: Done; result: FieldUse[]; scope: "local"; effect: "read" };
   "register.get": { input: RegisterItemInput; result: ElementDetail; scope: "local"; effect: "read" };
+  "register.get_planning": { input: RegisterItemInput; result: PlanningDetail; scope: "local"; effect: "read" };
   "register.history": { input: HistoryInput; result: HistoryAnswer; scope: "local"; effect: "read" };
+  "register.list_planning": { input: ListPlanningInput; result: PlanningPage; scope: "local"; effect: "read" };
   "register.neighbours": { input: NeighboursRequest; result: NeighboursAnswer; scope: "local"; effect: "read" };
   "register.publish": { input: PublishRequest; result: PublishOutcome; scope: "local"; effect: "change" };
   "register.pull": { input: Done; result: PullOutcome; scope: "local"; effect: "change" };
+  "register.read_import": { input: Done; result: ImportPreview; scope: "local"; effect: "change" };
+  "register.remove_field": { input: RemoveFieldInput; result: Done; scope: "local"; effect: "change" };
   "register.report": { input: ReportRequest; result: ReportAnswer; scope: "local"; effect: "read" };
   "register.resolve": { input: ResolveInput; result: ElementOut; scope: "local"; effect: "change" };
+  "register.resolve_planning": { input: ResolveInput; result: PlanningOut; scope: "local"; effect: "change" };
+  "register.save_pdf": { input: SavePdfInput; result: SavedCopy; scope: "local"; effect: "change" };
   "register.search": { input: SearchRequest; result: ElementPage; scope: "local"; effect: "read" };
   "register.set_access": { input: SetAccessInput; result: Done; scope: "local"; effect: "change" };
   "register.status": { input: Done; result: RegisterStatus; scope: "local"; effect: "read" };
   "register.upsert_element": { input: UpsertElementInput; result: ElementOut; scope: "local"; effect: "change" };
+  "register.upsert_planning": { input: UpsertPlanningInput; result: PlanningOut; scope: "local"; effect: "change" };
   "register.upsert_relation": { input: UpsertRelationInput; result: RelationOut; scope: "local"; effect: "change" };
 };
 
 export const REGISTER_IPC_NAMES: Record<keyof RegisterCommands, string> = {
   "register.access": "register_access",
+  "register.apply_import": "register_apply_import",
   "register.confirm_deletion": "register_confirm_deletion",
   "register.connect_team": "register_connect_team",
+  "register.count_deletion": "register_count_deletion",
   "register.declarations": "register_declarations",
   "register.declare_field": "register_declare_field",
   "register.delete": "register_delete",
+  "register.delete_many": "register_delete_many",
+  "register.export": "register_export",
+  "register.field_use": "register_field_use",
   "register.get": "register_get",
+  "register.get_planning": "register_get_planning",
   "register.history": "register_history",
+  "register.list_planning": "register_list_planning",
   "register.neighbours": "register_neighbours",
   "register.publish": "register_publish",
   "register.pull": "register_pull",
+  "register.read_import": "register_read_import",
+  "register.remove_field": "register_remove_field",
   "register.report": "register_report",
   "register.resolve": "register_resolve",
+  "register.resolve_planning": "register_resolve_planning",
+  "register.save_pdf": "register_save_pdf",
   "register.search": "register_search",
   "register.set_access": "register_set_access",
   "register.status": "register_status",
   "register.upsert_element": "register_upsert_element",
+  "register.upsert_planning": "register_upsert_planning",
   "register.upsert_relation": "register_upsert_relation",
 };
 

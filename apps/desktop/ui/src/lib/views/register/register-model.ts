@@ -6,7 +6,7 @@
 // spec: ordin-desktop/components/ScreensModule#SM-RG-5
 // spec: ordin-desktop/components/ScreensModule#SM-RG-6
 import type { BackendHandle, CommandOutcome } from '../../backend/backend';
-import { i18n, t } from '../../i18n/fluent';
+import { i18n, stripIsolates, t } from '../../i18n/fluent';
 import type { ServiceError } from '../../service-api/types.gen';
 import type { CoreType, Criticality, Element, FitLevel, MaturityLevel, RadarQuadrant, RadarRing, SearchRequest, SharedRevision, Tier } from '../../service-api/register.gen';
 
@@ -17,6 +17,7 @@ export const REGISTER_READS = ['register.status', 'register.search', 'register.g
 
 /** The planning views, in the order the workspace tree lists them; each opens as `register:<view>`. */
 // spec: ordin-desktop/components/ScreensModule#SM-RG-11
+// spec: ordin-desktop/components/ScreensModule#SM-RG-16
 export const REGISTER_VIEWS = [
   { view: 'inventory', label: 'register-report-inventory' },
   { view: 'landscape', label: 'register-landscape' },
@@ -27,6 +28,8 @@ export const REGISTER_VIEWS = [
   { view: 'radar', label: 'register-radar' },
   { view: 'roadmap', label: 'register-roadmap' },
   { view: 'maturity', label: 'register-maturity' },
+  { view: 'targets', label: 'register-targets' },
+  { view: 'patterns', label: 'register-patterns' },
 ] as const;
 export type RegisterView = (typeof REGISTER_VIEWS)[number]['view'];
 
@@ -77,6 +80,11 @@ export const RELATIONS: readonly (readonly [kind: string, from: CoreType, to: Co
   ['carries', 'interface', 'data_object'],
   ['changes', 'initiative', 'business_capability'],
   ['changes', 'initiative', 'process'],
+  ['improves', 'objective', 'business_capability'],
+  ['changes', 'initiative', 'interface'],
+  ['changes', 'initiative', 'data_object'],
+  ['changes', 'initiative', 'platform'],
+  ['waits_for', 'initiative', 'initiative'],
 ];
 
 export const PHASES = ['plan', 'phase_in', 'active', 'phase_out', 'end_of_life'] as const;
@@ -292,6 +300,11 @@ export function yearsFrom(today: Date): { from: string; to: string } {
   return { from: `${year}-01-01`, to: `${year + 1}-12-31` };
 }
 
+/** The name an extra field gets in the register from its label: a letter first, then letters, digits and `_`, at most 40. */
+// spec: ordin-desktop/components/ScreensModule#SM-RG-27
+export const keyFrom = (label: string): string =>
+  label.normalize('NFKD').toLowerCase().replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^[^a-z]+/, '').slice(0, 40).replace(/_+$/, '');
+
 /** A value's message-id form: Fluent ids are kebab-case (`it_component` → `it-component`). */
 export const kebab = (value: string): string => value.replaceAll('_', '-').toLowerCase();
 
@@ -303,3 +316,8 @@ export function valueWords(value: unknown): string {
   if (typeof value === 'object') return Object.values(value).map(valueWords).join(' ');
   return String(value);
 }
+
+/** The person closed the file chooser: nothing went wrong, so nothing is drawn. */
+export const cancelled = (error: ServiceError | null): boolean => error?.code === 'DSK_DIALOG_CANCELLED';
+/** A name a file can have, within the limit of the commands that write one. */
+export const fileNameOf = (name: string): string => stripIsolates(name).replaceAll(/[/\\]/g, '-').trim().slice(0, 200);

@@ -683,6 +683,7 @@ edit-not-saved-format = Esta página no se pudo guardar como página de Confluen
 # back without saving, asking first when something was changed. Escape is Cancel.
 edit-done = Listo
 edit-cancel = Cancelar
+edit-saving = Guardando…
 edit-discard-title = ¿Descartar tus cambios?
 edit-discard-verb = Descartar
 edit-keep-editing = Seguir editando

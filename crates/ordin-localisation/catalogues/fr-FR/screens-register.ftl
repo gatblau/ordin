@@ -16,9 +16,6 @@ register-publish-count = { $count ->
 }
 register-menu = Autres actions
 register-pull = Récupérer depuis le serveur de l'équipe
-register-connect = Se connecter à une équipe…
-register-declare = Déclarer un champ supplémentaire…
-register-close = Fermer
 
 ## Element list and card
 register-list = Éléments
@@ -145,6 +142,8 @@ register-relation-groups = Regroupe
 register-relation-accesses = Accède à
 register-relation-creates = Crée
 register-relation-carries = Transporte
+register-relation-improves = Améliore
+register-relation-waits-for = Attend
 
 ## Landscape map
 register-landscape = Carte du paysage
@@ -208,7 +207,6 @@ register-gap = Écart { $gap }
 register-assessed = Évalué le { $date }
 register-average = Moyenne par niveau
 register-average-level = Niveau { $level } : score { $current }, écart { $gap }
-register-trend = Tendance
 
 ## Application portfolio
 register-portfolio = Portefeuille d'applications
@@ -232,14 +230,11 @@ register-spof = Point de défaillance unique
 register-nearest = Affichage des 2 000 plus proches
 
 ## Declare an extra field
-register-declare-title = Déclarer un champ supplémentaire
 register-declare-type = Pour
 register-declare-key = Nom dans le registre
 register-declare-label = Libellé
 register-declare-kind = Type de valeur
 register-declare-values = Choix, un par ligne
-register-declare-save = Déclarer
-register-declare-cancel = Annuler
 register-kind-string = Texte
 register-kind-enum = Choix
 register-kind-number = Nombre
@@ -269,10 +264,9 @@ register-conflicts = { $count ->
 }
 register-conflicts-open = Choisir quoi garder
 register-state-links = Liens modifiés
-register-connect-title = Se connecter à une équipe
 register-connect-choose = Vos équipes
 register-connect-team = { $team } sur { $server }
-register-connect-none = Aucun de vos serveurs d'équipe ne propose encore de registre partagé. Connectez un serveur d'équipe dans Paramètres, sous Serveurs, puis revenez ici.
+register-connect-none = Aucun de vos serveurs d'équipe ne propose encore de registre partagé.
 register-connect-other = Tout votre brouillon devient les modifications à publier pour cette équipe.
 register-connect-save = Se connecter
 register-declaration-conflict = Quelqu'un a déclaré un champ supplémentaire autrement que vous. Déclarez-le à nouveau pour trancher.
@@ -306,7 +300,6 @@ register-relation-kind = Relation
 register-relation-other = Autre élément
 register-relation-out = { $name } – { $kind } – { $type }
 register-relation-in = { $type } – { $kind } – { $name }
-register-relation-save = Ajouter
 register-relation-remove = Retirer la relation avec { $name }
 register-delete-ask = Supprimer { $name } ?
 register-delete-links = { $count ->
@@ -396,3 +389,380 @@ register-overlap-cell = { $capability }, { $family } : { $count ->
 register-overlap-nothing = Aucune
 register-overlap-truncated = Affichage de la première partie de la carte
 register-report-technology-overlap = Chevauchement des technologies
+
+## Target architectures (SM-RG-16, SM-RG-17)
+register-targets = Architectures cibles
+register-targets-all = Toutes les cibles
+register-targets-empty = Une architecture cible décrit comment une partie de votre paysage doit se présenter à une date donnée. Ajoutez-en une pour voir ce qui reste à faire.
+register-targets-how = Pour en ajouter une, choisissez Ajouter une cible… dans le menu ⋯ de cet écran, ou demandez à Ordin de la rédiger.
+register-target-one = Cible
+register-target-add = Ajouter une cible…
+register-target-add-title = Ajouter une cible
+register-target-date = À atteindre d'ici le
+register-target-scope = Ce qu'elle couvre
+register-target-objectives = Objectifs qu'elle sert
+register-target-leads-to = Une étape vers
+register-target-state = État de la cible
+register-target-state-draft = Brouillon
+register-target-state-agreed = Validée
+register-target-state-superseded = Remplacée
+register-target-fixed = Cette cible est validée, donc ce qu'elle demande est figé. Repassez-la en brouillon pour modifier le reste.
+register-target-agree = Marquer comme validée
+register-target-redraft = Repasser en brouillon
+register-target-supersede = Marquer comme remplacée
+register-target-stages = Étapes
+register-target-done-of = { $done } sur { $total } faites
+register-target-counts = { $done } faites · { $planned } planifiées · { $open } non planifiées
+register-target-timing = Problèmes de calendrier
+register-timing-initiative-undated = { $other } est choisie pour { $name }, mais il lui manque une date de début ou de fin.
+register-timing-initiative-late = { $other } est choisie pour { $name }, mais elle se termine après le { $date }.
+register-timing-dependent-left = { $name } doit être retiré, mais { $other } en dépend encore.
+register-timing-replacement-gap = { $name } se termine avant que { $other }, qui le remplace, ne soit en service.
+register-target-unassigned = Initiatives qui ne servent à aucune cible validée
+register-target-delete-lines = { $count ->
+    [0] Elle n'a aucune ligne.
+    [one] Sa 1 ligne est supprimée avec elle.
+   *[other] Ses { $count } lignes sont supprimées avec elle.
+}
+register-show-archived = Afficher les archivés
+register-planning-archive = Archiver
+register-planning-review-on = Revoir le
+register-review-on = Révision le { $date }
+register-review-due = La révision était due le { $date }
+register-planning-truncated = Affichage des 2 000 premiers de chaque liste
+register-pick-none = Rien à choisir pour le moment.
+
+## The lines of a target (SM-RG-17)
+register-lines-empty = Cette cible n'a pas encore de lignes. Chaque ligne indique ce qu'il faut faire d'un élément : le garder, l'introduire, le modifier, le remplacer ou le retirer.
+register-lines-how = Pour en ajouter une, choisissez Ajouter une ligne… dans le menu ⋯ de la cible.
+register-line-add = Ajouter une ligne…
+register-line-add-title = Ajouter une ligne
+register-line-outcome = Ce qu'il faut faire
+register-outcome-keep = Garder
+register-outcome-introduce = Introduire
+register-outcome-change = Modifier
+register-outcome-replace = Remplacer
+register-outcome-retire = Retirer
+register-line-about = Ce que concerne la ligne
+register-line-about-element = Un élément du registre
+register-line-about-relation = Une relation entre deux éléments
+register-line-about-proposed = Pas encore dans le registre
+register-line-item = Élément
+register-line-replaced-by = Remplacé par
+register-line-replacement = Remplacement
+register-line-with = avec { $name }
+register-line-wanted = Maturité à atteindre
+register-line-note = Note
+register-line-no-draft = Aucune cible n'est un brouillon, donc aucune ne peut recevoir une nouvelle ligne. Ajoutez-en une sur l'écran Architectures cibles.
+register-line-met = Faite
+register-line-planned = Planifiée
+register-line-not-planned = Non planifiée
+register-reason-no-dates = Aucune date enregistrée
+register-reason-gone = Plus dans le registre
+register-line-initiatives = Initiatives
+register-line-initiatives-title = Initiatives pour { $name }
+register-line-initiatives-hint = La ligne est comptée comme planifiée dès que vous choisissez une initiative qui la réalise.
+register-line-suggested = Suggestion : elle modifie déjà cet élément
+register-line-suggestions = { $count ->
+    [one] 1 suggestion
+   *[other] { $count } suggestions
+}
+register-line-choose = Choisir des initiatives…
+register-line-done = Marquer comme faite…
+register-line-done-title = Marquer comme faite : { $name }
+register-line-done-on = Faite le
+register-line-done-note = Ce qui a été fait
+register-line-register = Ajouter au registre…
+register-line-remove = Supprimer la ligne
+
+## Roadmap of a target (SM-RG-19)
+register-roadmap-outside = En dehors de ces dates : { $names }
+register-roadmap-target-empty = Aucune initiative choisie pour cette cible ne tombe dans ces dates.
+register-roadmap-target-how = Choisissez des initiatives pour ses lignes sur l'écran Architectures cibles, ou élargissez les dates.
+
+## Reference patterns (SM-RG-18)
+register-patterns = Modèles de référence
+register-patterns-all = Tous les modèles
+register-patterns-empty = Un modèle de référence indique quelles parties une application d'un type donné doit avoir. Ajoutez-en un pour voir quelles applications s'en écartent.
+register-patterns-how = Pour en ajouter un, choisissez Ajouter un modèle… dans le menu ⋯ de cet écran, ou demandez à Ordin de le rédiger.
+register-pattern-add = Ajouter un modèle…
+register-pattern-add-title = Ajouter un modèle
+register-pattern-roles = { $count ->
+    [one] 1 rôle
+   *[other] { $count } rôles
+}
+register-pattern-followers = { $count ->
+    [0] Aucune application ne le suit
+    [one] 1 application le suit
+   *[other] { $count } applications le suivent
+}
+register-pattern-roles-heading = Rôles
+register-roles-empty = Ajoutez un bloc pour chaque partie dont une application de ce type a besoin, puis reliez-les.
+register-pattern-applications = Applications qui le suivent
+register-pattern-no-applications = Aucune application ne suit encore ce modèle.
+register-pattern-archived = Ce modèle est archivé, donc les applications ne sont plus vérifiées par rapport à lui.
+register-pattern-follow = Ajouter une application…
+register-pattern-follow-title = Ajouter une application à { $name }
+register-pattern-unfollow = Retirer de ce modèle
+register-pattern-delete-with = Ses rôles, les applications qui le suivent et leurs exceptions sont supprimés avec lui. Les applications elles-mêmes restent.
+register-role-add = Ajouter un bloc…
+register-role-add-title = Ajouter un bloc
+register-role-remove = Supprimer le bloc
+register-role-need = Nécessaire
+register-role-required = Requis
+register-role-optional = Facultatif
+register-role-expects = Assuré par
+register-role-approved = Approuvé
+register-role-family-hint = Un autre membre du même groupe compte comme non approuvé. Sans groupe, il compte comme manquant.
+register-role-met = Satisfait
+register-role-not-approved = Non approuvé
+register-role-missing = Manquant
+register-role-not-used = Non utilisé
+register-role-exception = Exception jusqu'au { $date }
+register-role-no-elements = Aucun élément n'assure ce rôle.
+register-role-of = { $role } de { $pattern }
+register-role-to-target = Ajouter à une cible…
+register-exception-record = Enregistrer une exception…
+register-exception-remove = Supprimer l'exception
+register-exception-title = Exception : { $role } pour { $application }
+register-exception-reason = Motif
+register-exception-ends = Accepté jusqu'au
+
+## A pattern as a picture (SM-RG-21, SM-RG-22)
+register-pattern-picture = Image de { $name }
+register-pattern-show-for = Afficher pour
+register-pattern-show-itself = Le modèle
+register-block-kind = Type de bloc
+register-block-application = L'application
+register-block-application-inside = l'application
+register-block-service = Service
+register-block-screen = Écran
+register-block-data-store = Stockage de données
+register-block-queue = File d'attente
+register-block-gateway = Passerelle
+register-block-sign-in = Connexion
+register-block-outside = Système externe
+register-block-apart = Pas encore relié
+register-block-connect = Relier à…
+register-block-move = Déplacer
+register-block-moving = { $name } est dans la colonne { $column }, ligne { $row }. Les flèches le déplacent, Entrée le garde là et Échap le remet à sa place.
+register-block-remove-ask = Supprimer le bloc { $name } ?
+register-block-remove-with = Seront aussi supprimés : { $items }.
+register-count-links = { $count ->
+    [one] 1 liaison
+   *[other] { $count } liaisons
+}
+register-count-exceptions = { $count ->
+    [one] 1 exception
+   *[other] { $count } exceptions
+}
+register-link-calls = appelle
+register-link-sends-events = envoie des événements à
+register-link-stores-in = stocke des données dans
+register-link-runs-on = s'exécute sur
+register-link-words-calls = { $from } appelle { $to }
+register-link-words-sends-events = { $from } envoie des événements à { $to }
+register-link-words-stores-in = { $from } stocke des données dans { $to }
+register-link-words-runs-on = { $from } s'exécute sur { $to }
+register-link-labelled = { $words } ({ $label })
+register-links-in-words = Liaisons en mots
+register-link-add-title = Relier deux blocs
+register-link-edit-title = Modifier une liaison
+register-link-from = De
+register-link-to = Vers
+register-link-how = Comment
+register-link-label = Libellé
+register-link-turn = Inverser le sens
+register-link-remove = Supprimer la liaison
+register-picture-tidy = Ranger
+register-picture-drag = Faites glisser un bloc pour le déplacer. Faites glisser depuis le bord d'un bloc vers un autre pour les relier.
+register-picture-legend = Signification des formes et des lignes
+register-zoom-in = Zoom avant
+register-zoom-out = Zoom arrière
+register-zoom-fit = Ajuster
+
+## A target as a picture (SM-RG-23)
+register-target-picture = Image de { $name }
+register-target-show = Afficher
+register-target-show-today = Aujourd'hui
+register-target-show-target = Cible
+register-target-show-both = Les deux
+register-target-show-context = Afficher ce à quoi ils sont reliés
+register-target-first = Affichage des 150 premiers éléments
+register-target-column-business = Métier
+register-target-column-applications = Applications
+register-target-column-technology = Données et technologie
+register-target-outcome-keep = Conserver
+register-target-outcome-introduce = Nouveau
+register-target-outcome-change = Modifier
+register-target-outcome-replace = Remplacé
+register-target-outcome-retire = Retiré
+register-target-outcome-done = { $outcome } · Terminé
+register-target-new-replaces = Nouveau, remplace { $name }
+register-target-context = Ne fait pas partie de cette cible
+register-target-link = { $from } → { $to } : { $kind }
+register-target-taken-over = Repris de { $name }
+register-target-taken = Repris de ce qui est remplacé
+register-target-only-today = Seulement aujourd'hui
+register-target-only-target = Seulement dans la cible
+register-in-words = En mots
+
+## The roadmap's order and frames (SM-RG-25)
+register-roadmap-show-changes = Afficher ce que chacune modifie
+register-roadmap-changes = { $count ->
+    [one] Modifie 1 élément
+   *[other] Modifie { $count } éléments
+}
+register-also-changed = Aussi modifié par { $names }
+register-waits-for = Attend { $name }
+register-waits-clash = Commence avant la fin de { $name }
+register-waits-undated = Attend { $name }, qui n'a pas de date de fin
+register-waits-outside = Attend { $name }, hors de ces dates
+register-initiative-waits = Attend…
+register-initiative-changes = Ajouter ce qu'elle modifie…
+register-relation-ends-before = Doit finir avant
+
+## The history of a maturity score (SM-RG-26)
+register-maturity-key-target = Cible
+register-maturity-key-earlier = Note précédente
+register-maturity-up = En hausse depuis { $level }, le { $date }
+register-maturity-down = En baisse depuis { $level }, le { $date }
+register-maturity-first = Première évaluation le { $date }
+register-maturity-history = Avant : { $scores }
+
+## Settings › Architecture register (SM-RG-27)
+register-settings-team = Votre équipe
+register-settings-alone = Votre registre se trouve uniquement sur cet ordinateur.
+register-settings-connected = Connecté à { $team } sur { $server }.
+register-settings-connected-away = Connecté à une équipe dont le serveur est injoignable pour le moment.
+register-settings-change = Changer d'équipe…
+register-settings-no-server = Connectez d'abord un serveur d'équipe.
+register-settings-open-servers = Ouvrir Serveurs
+register-settings-fields = Vos propres champs, que chaque élément de ce type peut contenir.
+register-field-add = Ajouter un champ…
+register-field-add-title = Ajouter un champ
+register-field-values = Choix
+register-field-values-held = Choix actuels : { $values }
+register-field-values-more = D'autres choix, un par ligne
+register-field-use = Utilisation
+register-field-used = { $count ->
+    [0] Non utilisé
+    [one] Utilisé par 1 élément
+   *[other] Utilisé par { $count } éléments
+}
+register-field-remove = Supprimer…
+register-field-remove-title = Supprimer le champ { $name } ?
+register-field-remove-body = Aucun élément ne l'utilise, donc rien d'autre ne change.
+register-field-remove-verb = Supprimer le champ
+register-form-extra-hint = Vous pouvez ajouter vos propres champs dans Paramètres › Registre d'architecture.
+
+## Export, import and delete (SM-RG-28)
+register-export = Exporter…
+register-export-title = Exporter le registre
+register-export-name = Registre d’architecture { $date }
+register-export-file = Nom du fichier
+register-export-hint = Le fichier contient tout votre registre sous une forme lisible. Conservez-le comme n’importe lequel de vos documents.
+register-export-draft = Il contient votre brouillon, pas le registre partagé.
+register-export-verb = Exporter
+register-export-done = { $count ->
+    [one] 1 élément enregistré dans { $file }.
+   *[other] { $count } éléments enregistrés dans { $file }.
+}
+register-import = Importer…
+register-import-title = Importer un fichier de registre
+register-import-made = Le fichier a été créé le { $date }.
+register-import-counts = { $added } nouveaux · { $changed } modifiés · { $same } identiques
+register-import-update = { $count ->
+    [one] Mettre aussi à jour l’élément modifié
+   *[other] Mettre aussi à jour les { $count } éléments modifiés
+}
+register-import-keeps = Une importation ne supprime rien.
+register-import-new = Nouveaux
+register-import-changed = Modifiés
+register-import-refused = { $count ->
+    [one] 1 élément ne peut pas être importé
+   *[other] { $count } éléments ne peuvent pas être importés
+}
+register-import-verb = { $count ->
+    [one] Importer 1 élément
+   *[other] Importer { $count } éléments
+}
+register-import-done = { $count ->
+    [one] 1 élément importé.
+   *[other] { $count } éléments importés.
+}
+register-import-show = Afficher les modifications
+register-delete-many = Supprimer…
+register-delete-title = Supprimer du registre
+register-delete-which = Que supprimer
+register-delete-scope-items = Éléments choisis
+register-delete-scope-kinds = Types entiers
+register-delete-scope-everything = Tout
+register-delete-all-shown = Choisir tous ceux qui sont affichés
+register-delete-counts = Supprime { $items }
+register-delete-count-elements = { $count ->
+    [one] 1 élément
+   *[other] { $count } éléments
+}
+register-delete-count-relations = { $count ->
+    [one] 1 relation
+   *[other] { $count } relations
+}
+register-delete-count-planning = { $count ->
+    [one] 1 partie de cibles et de modèles
+   *[other] { $count } parties de cibles et de modèles
+}
+register-delete-count-fields = { $count ->
+    [one] 1 champ supplémentaire
+   *[other] { $count } champs supplémentaires
+}
+register-delete-nothing = Il n’y a rien à supprimer.
+register-delete-choose = Rien n’est encore choisi.
+register-delete-too-many = Choisissez au plus 2 000 éléments à la fois, ou choisissez des types entiers.
+register-delete-export = Exporter d’abord…
+register-delete-team = Le registre de votre équipe ne change pas tant que vous n’avez pas publié.
+register-delete-stale = Le registre a changé entre-temps. Voici les nouveaux nombres.
+register-delete-verb = { $count ->
+    [one] Supprimer 1 élément
+   *[other] Supprimer { $count } éléments
+}
+register-delete-ask-many = { $count ->
+    [one] Supprimer 1 élément ?
+   *[other] Supprimer { $count } éléments ?
+}
+register-delete-type = Pour tout supprimer, saisissez { $count }
+register-delete-done = { $count ->
+    [one] 1 élément supprimé.
+   *[other] { $count } éléments supprimés.
+}
+register-publish-part = Publie { $part } modifications sur { $total }. Publiez à nouveau pour le reste.
+
+## The register as a PDF (SM-RG-29)
+register-save-pdf = Enregistrer en PDF…
+register-pdf-saving = Enregistrement du PDF…
+register-pdf-saved = Enregistré dans { $file }.
+register-pdf-nothing = Il n’y a encore rien à enregistrer ici.
+register-doc-applications = Applications
+register-doc-technology = Technologie
+register-doc-group = Groupe
+register-doc-number = Nombre
+register-doc-place = Direction et distance
+register-doc-landscape-says = Chaque boîte est une capacité, avec les applications qui la soutiennent. Une boîte dans une autre en fait partie.
+register-doc-radar-says = Chaque numéro est un composant technologique, nommé dans le tableau ci-dessous. Les anneaux vont d’adopter, au centre, à suspendre, au bord.
+register-doc-roadmap-says = Chaque cadre est une initiative avec ce qu’elle change. Une flèche va d’une initiative à une autre qui l’attend.
+register-doc-maturity-says = La barre est le score actuel, la marque double est la cible et la marque creuse est un score antérieur.
+register-doc-picture-says = Les blocs et les liaisons de l’image sont énumérés en mots en dessous.
+
+## Targets and patterns among the changes to publish (SM-RG-20)
+register-change-target = Cible : { $name }
+register-change-target-line = Ligne de cible : { $outcome } { $name }
+register-change-pattern = Modèle : { $name }
+register-change-pattern-role = Rôle de modèle : { $name }
+register-change-pattern-following = Suit un modèle : { $application } suit { $pattern }
+register-change-pattern-exception = Exception de modèle : { $role } pour { $application }
+register-change-pattern-link = Liaison : { $from } vers { $to }
+
+## The register file and the PDF (DSK-RG-4, DSK-RG-5)
+register-import-pick = Choisissez un fichier de registre
+register-import-filter = Fichiers de registre
+register-pdf-part = { $part } sur { $parts }

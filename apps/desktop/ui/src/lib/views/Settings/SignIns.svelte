@@ -25,6 +25,8 @@
   import type { BackendState } from '../../store/backend-state.svelte';
   import Icon from '../../icons/Icon.svelte';
   import ErrorLine from '../ErrorLine.svelte';
+  // spec: ordin-desktop/components/ScreensModule#SM-IB-1
+  import SaveButtons from '../SaveButtons.svelte';
   import MailSignInDialog from './MailSignInDialog.svelte';
   import { confluenceOneClick, gitlabOneClick, mailMethod, serviceRows, type ServiceRow } from './services';
   import { ConfluenceTokenModel, reloadOnSignIn, SignInsModel, SshKeyModel } from './signins-model.svelte';
@@ -175,10 +177,6 @@
                   <form
                     id="signin-confluence-replace"
                     class="way field-stack"
-                    onsubmit={(e) => {
-                      e.preventDefault();
-                      void saveReplacedToken();
-                    }}
                   >
                     <p>{t('signin-confluence-replace-why', { site: item.account_label })}</p>
                     <p>
@@ -191,8 +189,7 @@
                     </label>
                     <p id="signin-confluence-replace-hint" class="hint">{confluence.tokenEmpty ? t('signin-confluence-token-empty') : t('signin-confluence-token-hint')}</p>
                     <p>
-                      <button type="submit" class="small" data-default="true" disabled={confluence.busy}>{t('signin-confluence-replace-save')}</button>
-                      <button type="button" class="small" onclick={() => confluence.cancelReplace()}>{t('confirm-cancel')}</button>
+                      <SaveButtons small verb={t('signin-confluence-replace-save')} saving={confluence.busy} onsave={saveReplacedToken} oncancel={() => confluence.cancelReplace()} />
                     </p>
                     <ErrorLine error={confluence.error} onretry={() => void confluence.retry()} />
                   </form>
@@ -208,10 +205,6 @@
                   <!-- SM-NS-2.6: a build with no GitHub App; the person makes a token on GitHub and pastes it. -->
                   <form
                     class="way field-stack"
-                    onsubmit={(e) => {
-                      e.preventDefault();
-                      void model.saveGithubToken();
-                    }}
                   >
                     <h4>{t('signin-way-token')}</h4>
                     <p>{t('signin-github-token-why')}</p>
@@ -233,7 +226,7 @@
                     {:else}
                       <p id="signin-github-hint" class="hint">{model.githubTokenEmpty ? t('signin-github-token-empty') : t('signin-github-token-hint')}</p>
                     {/if}
-                    <button type="submit" class="small" data-default="true">{t('signin-github-save')}</button>
+                    <SaveButtons small verb={t('signin-github-save')} onsave={() => model.saveGithubToken()} />
                   </form>
                 {/if}
                 {#if sshOffered}
@@ -286,10 +279,6 @@
                 {/if}
                 <form
                   class="way field-stack"
-                  onsubmit={(e) => {
-                    e.preventDefault();
-                    void model.saveGitlabToken();
-                  }}
                 >
                   <h4>{t('signin-way-token')}</h4>
                   <label>
@@ -297,7 +286,7 @@
                     <input type="password" bind:value={model.token} autocomplete="off" aria-describedby="signin-gitlab-hint" aria-invalid={model.tokenEmpty ? 'true' : undefined} />
                   </label>
                   <p id="signin-gitlab-hint" class="hint">{model.tokenEmpty ? t('signin-gitlab-token-empty') : t('signin-gitlab-token-hint')}</p>
-                  <button type="submit" class="small" data-default="true">{t('signin-gitlab-save')}</button>
+                  <SaveButtons small verb={t('signin-gitlab-save')} onsave={() => model.saveGitlabToken()} />
                 </form>
               {:else if row.service.id === 'confluence'}
                 {#if item === null || item.state !== 'signed_in'}

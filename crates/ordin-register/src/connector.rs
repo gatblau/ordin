@@ -321,6 +321,7 @@ impl RegisterService {
 }
 
 /// An item's content from outside the draft: imported or pulled.
+#[derive(Clone)]
 pub(crate) enum Content {
     Element(Element),
     Relation(Relation),

@@ -22,12 +22,14 @@ use ordin_mcp_front::{
     ToolOutput,
 };
 use ordin_register::{
-    Choice, ElementDetail, ElementInput, FieldChoice, ImportBatch, ImportItem, ImportRow,
-    PublishAsker, PublishOutcome, PublishRequest, PullOutcome, RegisterAccess, RegisterError,
-    RegisterService, RelationInput, ReportKey, ReportRequest, SearchRequest,
+    Choice, DeleteWhat, ElementDetail, ElementInput, FieldChoice, ImportBatch, ImportItem,
+    ImportRow, PlanningActor, PlanningDetail, PlanningInput, PublishAsker, PublishOutcome,
+    PublishRequest, PullOutcome, RegisterAccess, RegisterError, RegisterService, RelationInput,
+    ReportAnswer, ReportKey, ReportRequest, SearchRequest,
 };
 use ordin_server_connector::{ConnectorConfig, ServerConnector};
 use ordin_service_api::commands::ConnectServer;
+use ordin_types::domain::register::planning::PlanningRecord;
 use ordin_types::domain::register::{
     ConnectorName, DraftState, ExtraFieldDecl, Provenance, SharedRevision, TeamFunction, TeamRole,
     Tier,
@@ -65,6 +67,12 @@ impl Drop for Desk {
 
 impl Desk {
     async fn paired(site: &Site, name: &str, role: &str) -> Desk {
+        let line = site.invite("Platform", role);
+        Desk::joined(line, site.team_id("Platform").await, name).await
+    }
+
+    /// Paired by its pairing line with a server that has the team `team`.
+    async fn joined(line: String, team: TeamId, name: &str) -> Desk {
         let dir = std::env::temp_dir().join(format!("ordin-desk-{}", uuid::Uuid::now_v7()));
         std::fs::create_dir_all(&dir).unwrap();
         let store = Datastore::open(DatastoreConfig::Sqlite {
@@ -120,9 +128,7 @@ impl Desk {
         connector.start(events, stop.clone()).await.unwrap();
         tokio::spawn(async move { while received.recv().await.is_some() {} });
         let view = connector
-            .connect(ConnectServer::PairingLine {
-                line: site.invite("Platform", role),
-            })
+            .connect(ConnectServer::PairingLine { line })
             .await
             .expect("pair");
         let register = RegisterService::new(journal, approvals.clone(), connector.clone()).unwrap();
@@ -133,7 +139,7 @@ impl Desk {
             connector,
             store,
             backend: view.backend.expect("a backend"),
-            team: site.team_id("Platform").await,
+            team,
             workspace: WorkspaceId::new(),
             agent: AgentInstanceId::new(),
             stop,
@@ -222,6 +228,40 @@ impl Desk {
             meta.state,
             meta.base_revision.map(|r| r.0),
         )
+    }
+
+    /// Writes a planning record as the person.
+    async fn plan(&self, id: Option<RegisterItemId>, fields: Value) -> RegisterItemId {
+        let fields = fields.as_object().unwrap().clone();
+        self.register
+            .upsert_planning(PlanningInput { id, fields }, None, PlanningActor::Person)
+            .await
+            .unwrap()
+            .record
+            .id()
+    }
+
+    async fn planning(&self, tier: Tier, id: RegisterItemId) -> PlanningDetail {
+        self.register.get_planning(tier, id).await.unwrap()
+    }
+
+    /// The note, draft state and base revision of a line.
+    async fn line(&self, id: RegisterItemId) -> (Option<String>, DraftState, Option<i64>) {
+        let out = self.planning(Tier::Local, id).await.record;
+        let PlanningRecord::TargetLine(line) = out.record else {
+            panic!("a line")
+        };
+        let meta = out.meta.unwrap();
+        (line.note, meta.state, meta.base_revision.map(|r| r.0))
+    }
+
+    async fn gap(&self, tier: Tier, target: RegisterItemId) -> ReportAnswer {
+        let params = json!({ "target": target }).as_object().unwrap().clone();
+        let key = ReportKey::TargetGap;
+        self.register
+            .report(ReportRequest { tier, key, params })
+            .await
+            .unwrap()
     }
 
     async fn stored_state(&self, id: RegisterItemId) -> String {
@@ -994,4 +1034,402 @@ async fn the_connector_lists_its_team_servers() {
         .collect();
     assert_eq!(teams, [(desk.team, "Platform", TeamRole::Reader)]);
     assert!(servers[0].functions.contains(&TeamFunction::Register));
+}
+
+// ---- planning records (RGS-TP-14) ----
+
+fn target_of(date: &str, more: Value) -> Value {
+    let mut target = json!({ "kind": "target", "name": "One platform", "date": date });
+    target
+        .as_object_mut()
+        .unwrap()
+        .extend(more.as_object().unwrap().clone());
+    target
+}
+
+fn retire(target: RegisterItemId, item: RegisterItemId, more: Value) -> Value {
+    let mut line =
+        json!({ "kind": "target_line", "target": target, "outcome": "retire", "item": item });
+    line.as_object_mut()
+        .unwrap()
+        .extend(more.as_object().unwrap().clone());
+    line
+}
+
+/// The plan's closing journey: a target with a stage goes from one desktop to another, both tiers report
+/// the same, two people edit two lines, one line edited twice is a conflict, and an agent cannot agree.
+// spec: ordin-desktop/components/RegisterService#RGS-TP-14
+#[tokio::test(flavor = "multi_thread")]
+async fn a_target_is_shared_line_by_line() {
+    let site = Site::started(&["Platform"]).await;
+    let ana = Desk::new(&site, "ANA-MBP", "member").await;
+    let ben = Desk::new(&site, "BEN-PC", "member").await;
+    let (a, b) = (ana.app("Classic").await, ana.app("Billing").await);
+    let dated = json!({ "core_type": "initiative", "name": "Move", "start": "2027-01-01", "end": "2027-06-30" });
+    let work = ana.element(None, dated).await;
+    let target = ana.plan(None, target_of("2028-12-31", json!({}))).await;
+    let stage = target_of("2027-12-31", json!({ "name": "First", "leads_to": target }));
+    let stage = ana.plan(None, stage).await;
+    let l1 = ana
+        .plan(None, retire(target, a, json!({ "initiatives": [work] })))
+        .await;
+    let l2 = ana.plan(None, retire(target, b, json!({}))).await;
+    // One line brings what it needs: its target, its item and its initiative.
+    assert_eq!(ana.publish(Some(vec![l1])).await, published(1, 4));
+    assert_eq!(ana.register.status().await.unwrap().changes, 3);
+    assert_eq!(ana.publish(None).await, published(2, 3));
+
+    let pulled = ben.pull().await;
+    assert_eq!((pulled.updated, pulled.new_conflicts), (7, 0));
+    assert_eq!(ben.planning(Tier::Local, target).await.children.len(), 2);
+    assert_eq!(ben.pull().await.updated, 0);
+    let (local, shared) = (
+        ben.gap(Tier::Local, target).await,
+        ben.gap(Tier::Shared, target).await,
+    );
+    assert_eq!(shared.revision, Some(SharedRevision(2)));
+    for (mine, theirs) in local.figures.iter().zip(&shared.figures) {
+        assert_eq!((&mine.key, &mine.value), (&theirs.key, &theirs.value));
+    }
+    assert_eq!(local.figures.len(), shared.figures.len());
+    let line = |id, note: &str, item, by: Value| {
+        let mut fields = retire(target, item, by);
+        fields["note"] = json!(note);
+        (Some(id), fields)
+    };
+    let own = json!({ "initiatives": [work] });
+
+    // Two lines from one revision: no conflict.
+    let (id, fields) = line(l1, "Ana", a, own.clone());
+    ana.plan(id, fields).await;
+    let (id, fields) = line(l2, "Ben", b, json!({}));
+    ben.plan(id, fields).await;
+    assert_eq!(ana.publish(None).await, published(3, 1));
+    assert_eq!(ben.publish(None).await, published(4, 1));
+
+    // One line twice: refused, then settled field by field.
+    let (id, fields) = line(l1, "Ben too", a, own);
+    ben.plan(id, fields).await;
+    let refused = PublishOutcome::Refused {
+        conflicts: vec![l1],
+    };
+    assert_eq!(ben.publish(None).await, refused);
+    let pulled = ben.pull().await;
+    assert_eq!(pulled.new_conflicts, 1);
+    assert_eq!(
+        ben.line(l1).await,
+        (Some("Ben too".into()), DraftState::Conflicting, Some(1))
+    );
+    assert_eq!(ben.register.status().await.unwrap().conflicts, 1);
+    let blocked = ben.try_publish(None).await.unwrap_err();
+    assert_eq!(blocked.code(), "RGS_CONFLICTS_UNRESOLVED");
+    let conflict = ben.planning(Tier::Local, l1).await.conflict.unwrap();
+    assert_eq!(conflict.fields, ["note"]);
+    assert_eq!(conflict.theirs["note"], "Ana");
+    ben.register
+        .resolve_planning(l1, vec![choose("note", Choice::KeepMine)])
+        .await
+        .unwrap();
+    assert_eq!(ben.publish(None).await, published(5, 1));
+
+    // A target deleted with its lines leaves the other desktop with none of them.
+    ana.pull().await;
+    assert_eq!(ana.line(l1).await.0.as_deref(), Some("Ben too"));
+    ana.register.delete(target).await.unwrap();
+    // What a publish will delete is listed when it is asked for by its state, and only then.
+    let lines = |states: &[&str]| {
+        let list = json!({ "tier": "local", "kind": "target_line", "states": states });
+        ana.register
+            .list_planning(serde_json::from_value(list).unwrap())
+    };
+    assert_eq!(lines(&["deleted"]).await.unwrap().items.len(), 2);
+    assert_eq!(lines(&[]).await.unwrap().items.len(), 0);
+    assert_eq!(ana.publish(Some(vec![target])).await, published(6, 3));
+    ben.pull().await;
+    let gone = ben.register.get_planning(Tier::Local, l2).await;
+    assert_eq!(gone.unwrap_err().code(), "RGS_NOT_FOUND");
+    assert_eq!(
+        ben.planning(Tier::Local, stage)
+            .await
+            .record
+            .meta
+            .unwrap()
+            .state,
+        DraftState::Clean
+    );
+}
+
+// Scenario: An agent's publish card names planning changes
+// spec: ordin-desktop/components/RegisterService#RGS-TP-14
+#[tokio::test(flavor = "multi_thread")]
+async fn an_agents_card_lists_a_target_and_its_lines() {
+    let site = Site::started(&["Platform"]).await;
+    let ana = Desk::new(&site, "ANA-MBP", "member").await;
+    ana.level(RegisterAccess::ReadEditAndAskToPublish).await;
+    let (a, b) = (ana.app("Classic").await, ana.app("Billing").await);
+    ana.publish(None).await;
+    let write = |record: Value| {
+        let ana = &ana;
+        async move {
+            ana.tool(json!({ "action": "upsert_planning", "record": record }))
+                .await
+                .map(|out| out.structured.unwrap()["record"]["id"].clone())
+                .map_err(|refused| refused.code)
+        }
+    };
+    let target = write(target_of("2028-12-31", json!({}))).await.unwrap();
+    let id: RegisterItemId = serde_json::from_value(target.clone()).unwrap();
+    for item in [a, b] {
+        write(retire(id, item, json!({}))).await.unwrap();
+    }
+    let agreed = target_of("2028-12-31", json!({ "id": id, "state": "agreed" }));
+    assert_eq!(write(agreed).await.unwrap_err(), "RGS_PERSON_ONLY");
+
+    let card = ana.agent_publish().await;
+    let shown = ana.approvals.get(card).await.unwrap().card;
+    let affects = serde_json::to_string(&shown.affects).unwrap();
+    let Some(ApprovalContent::Message { text, .. }) = &shown.content else {
+        panic!("{shown:?}")
+    };
+    for name in [
+        "Target: One platform",
+        "Target line: Retire Classic",
+        "Target line: Retire Billing",
+    ] {
+        assert!(affects.contains(name), "{name} in {affects}");
+        assert!(text.contains(&format!("New: {name}")), "{name} in {text}");
+    }
+    ana.press(card, PressDecision::Approve).await.unwrap();
+    ana.settled(card, "sent").await;
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while ana.register.get_planning(Tier::Shared, id).await.is_err() {
+        assert!(Instant::now() < deadline, "not published");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
+// Scenario: Edge case — an older team server. The server is the real Remote API over a stub that answers
+// the register's commands of before and refuses the new one as an older program does.
+// spec: ordin-desktop/components/RegisterService#RGS_SERVER_TOO_OLD
+#[tokio::test(flavor = "multi_thread")]
+async fn an_older_team_server_keeps_elements_moving() {
+    let team = TeamId::new();
+    let theirs = RegisterItemId::new();
+    let server = remote::Server::start().await;
+    let backend = server.backend();
+    let script = move |method: &str| {
+        Some(match method {
+            "service_hello" => Ok(json!({
+                "api_version": { "major": 1, "minor": 0 }, "backend": backend, "backend_name": "Team",
+                "profile": "team", "last_seq": 0, "groups": ["register_shared", "team"]
+            })),
+            "team_mine" => Ok(json!([{
+                "team_id": team, "name": "Platform", "role": "member", "functions": ["register"], "revision": 1
+            }])),
+            "register_shared_pull" => Ok(json!({
+                "items": [{ "revision": 1, "change": { "op": "upsert_element", "base": 1, "element": {
+                    "id": theirs, "core_type": "application", "name": "Theirs", "status": "active"
+                } } }],
+                "revision": 1
+            })),
+            "register_shared_pull_planning" => Err("SVC_COMMAND_UNKNOWN"),
+            "register_shared_read" => Err("SVC_INPUT_INVALID"),
+            "register_shared_publish" => Ok(json!({ "revision": 2 })),
+            _ => return None,
+        })
+    };
+    assert!(server.mock.script.set(Box::new(script)).is_ok());
+    let line = server
+        .api
+        .start_pairing()
+        .await
+        .unwrap()
+        .pairing_line
+        .unwrap();
+    let ana = Desk::joined(line, team, "ANA-MBP").await;
+    ana.register.connect_team(ana.backend, team).await.unwrap();
+    let pulled = ana.pull().await;
+    assert_eq!((pulled.updated, pulled.revision), (1, SharedRevision(1)));
+    assert_eq!(ana.now(theirs).await.0, "Theirs");
+
+    let sent = || {
+        let calls = server.mock.calls.lock().unwrap();
+        calls
+            .iter()
+            .filter(|c| c.method == "register_shared_publish")
+            .count()
+    };
+    let target = ana.plan(None, target_of("2028-12-31", json!({}))).await;
+    let goal = json!({ "core_type": "objective", "name": "Goal" });
+    let goal = ana.element(None, goal).await;
+    let sales = json!({ "core_type": "business_capability", "name": "Sales" });
+    let sales = ana.element(None, sales).await;
+    let improves = ana.relate("improves", goal, sales).await;
+    let before = ana.register.status().await.unwrap().changes;
+    for chosen in [Some(vec![target]), Some(vec![improves]), None] {
+        let refused = ana.try_publish(chosen).await.unwrap_err();
+        assert_eq!(refused.code(), "RGS_SERVER_TOO_OLD");
+    }
+    assert_eq!(
+        (sent(), ana.register.status().await.unwrap().changes),
+        (0, before)
+    );
+    let state = ana
+        .planning(Tier::Local, target)
+        .await
+        .record
+        .meta
+        .unwrap()
+        .state;
+    assert_eq!(state, DraftState::New);
+    let read = ana.register.get_planning(Tier::Shared, target).await;
+    assert_eq!(read.unwrap_err().code(), "RGS_SERVER_TOO_OLD");
+    // What the older server knows still goes.
+    assert_eq!(ana.publish(Some(vec![goal])).await, published(2, 1));
+    assert_eq!(sent(), 1);
+}
+
+/// Everything of the local register, out of a file.
+async fn import(desk: &Desk, file: &Value) -> u32 {
+    let bytes = serde_json::to_vec(file).unwrap();
+    let preview = desk.register.read_import(bytes).await.unwrap();
+    assert_eq!(preview.refused, []);
+    let done = desk.register.apply_import(preview.import_id, true).await;
+    done.unwrap().added
+}
+
+async fn export(desk: &Desk) -> Value {
+    let file = desk.register.export_file().await.unwrap();
+    let mut file: Value = serde_json::from_slice(&file.bytes).unwrap();
+    file.as_object_mut().unwrap().remove("made_at");
+    file
+}
+
+/// Publishes until nothing is left; how many items went each time.
+async fn publish_all(desk: &Desk) -> Vec<u32> {
+    let mut sent = Vec::new();
+    while desk.register.status().await.unwrap().changes > 0 {
+        match desk.publish(None).await {
+            PublishOutcome::Published { items, .. } => sent.push(items),
+            other => panic!("{other:?}"),
+        }
+    }
+    sent
+}
+
+// Scenario: Edge case — more than one change set holds
+// spec: ordin-desktop/components/RegisterService#RGS-IO-5
+#[tokio::test(flavor = "multi_thread")]
+async fn a_large_register_is_published_in_parts() {
+    let site = Site::started(&["Platform"]).await;
+    let ana = Desk::new(&site, "ANA-MBP", "member").await;
+    let ben = Desk::new(&site, "BEN-MBP", "member").await;
+    // Ids fall as the levels rise, so parents come after their children in the order of ids.
+    let mut ids: Vec<RegisterItemId> = (0..3_000).map(|_| RegisterItemId::new()).collect();
+    ids.sort_unstable();
+    ids.reverse();
+    let elements: Vec<Value> = ids
+        .iter()
+        .enumerate()
+        .map(|(n, id)| {
+            let parent = (n >= 300).then(|| ids[n - 300]);
+            json!({ "id": id, "core_type": "business_capability", "name": format!("C{n}"), "status": "active", "parent": parent })
+        })
+        .collect();
+    let goal = RegisterItemId::new();
+    let mut elements = elements;
+    elements
+        .push(json!({ "id": goal, "core_type": "objective", "name": "Goal", "status": "active" }));
+    let relations: Vec<Value> = ids
+        .iter()
+        .take(1_800)
+        .map(
+            |id| json!({ "id": RegisterItemId::new(), "kind": "improves", "from": goal, "to": id }),
+        )
+        .collect();
+    let target = RegisterItemId::new();
+    let mut planning = vec![
+        json!({ "kind": "target", "id": target, "name": "T", "date": "2028-12-31", "status": "active", "state": "agreed" }),
+    ];
+    planning.extend(ids.iter().take(198).map(|id| {
+        json!({ "kind": "target_line", "id": RegisterItemId::new(), "target": target, "outcome": "retire", "item": id })
+    }));
+    let file = json!({ "format": "ordin-register", "version": 1, "made_at": "2026-12-26T09:00:00.000Z",
+        "app_version": "0", "fields": [], "elements": elements, "relations": relations, "planning": planning });
+    assert_eq!(import(&ana, &file).await, 5_000);
+
+    assert_eq!(ana.publish(None).await, published(1, 2_000));
+    assert_eq!(ana.register.status().await.unwrap().changes, 3_000);
+    let rest = publish_all(&ana).await;
+    assert_eq!(rest.iter().sum::<u32>(), 3_000, "{rest:?}");
+    assert!(rest.iter().all(|n| *n <= 2_000), "{rest:?}");
+    ben.pull().await;
+    let theirs = export(&ben).await;
+    assert_eq!(theirs, export(&ana).await);
+
+    // Everything deleted goes in parts too, and comes back from the file.
+    let all = DeleteWhat::Everything;
+    let count = ana.register.count_deletion(all.clone()).await.unwrap();
+    ana.register.delete_many(all, count).await.unwrap();
+    assert_eq!(ana.register.status().await.unwrap().changes, 5_000);
+    assert_eq!(publish_all(&ana).await.iter().sum::<u32>(), 5_000);
+    ben.pull().await;
+    assert_eq!(export(&ben).await["elements"], json!([]));
+    // spec: ordin-desktop/components/RegisterRuntime#RRT-TP-8
+    assert_eq!(import(&ana, &file).await, 5_000);
+    assert_eq!(publish_all(&ana).await.iter().sum::<u32>(), 5_000);
+    ben.pull().await;
+    assert_eq!(export(&ben).await, theirs);
+}
+
+// Scenario: a pattern with connections, on both computers
+// spec: ordin-desktop/components/RegisterService#RGS-TP-15
+#[tokio::test(flavor = "multi_thread")]
+async fn a_pattern_is_shared_with_its_connections() {
+    let site = Site::started(&["Platform"]).await;
+    let ana = Desk::new(&site, "ANA-MBP", "member").await;
+    let ben = Desk::new(&site, "BEN-MBP", "member").await;
+    let pattern = json!({ "kind": "pattern", "name": "Web application", "application_place": { "column": 0, "row": 0 } });
+    let pattern = ana.plan(None, pattern).await;
+    let role = json!({ "kind": "pattern_role", "pattern": pattern, "name": "Database", "required": true,
+        "expects": "it_component", "block": "data_store", "place": { "column": 1, "row": 0 } });
+    let role = ana.plan(None, role).await;
+    let link = json!({ "kind": "pattern_link", "pattern": pattern, "from": null, "to": role, "link": "stores_in", "label": "SQL" });
+    let link = ana.plan(None, link).await;
+    assert_eq!(ana.publish(None).await, published(1, 3));
+    assert_eq!(ben.pull().await.updated, 3);
+    assert_eq!(
+        export(&ben).await["planning"],
+        export(&ana).await["planning"]
+    );
+    let shared = ben.planning(Tier::Shared, pattern).await;
+    assert!(shared.children.iter().any(|c| c.record.id() == link));
+    // A role goes with its connections.
+    ben.register.delete(role).await.unwrap();
+    assert_eq!(ben.publish(None).await, published(2, 2));
+    ana.pull().await;
+    assert_eq!(export(&ana).await["planning"].as_array().unwrap().len(), 1);
+}
+
+// Scenario: Error path — two halves of a circle, one on each computer
+// spec: ordin-desktop/components/RegisterRuntime#RRT-TP-7
+// spec: ordin-desktop/components/RegisterService#RGS_WAITS_LOOP
+#[tokio::test(flavor = "multi_thread")]
+async fn two_people_close_a_circle_of_initiatives() {
+    let site = Site::started(&["Platform"]).await;
+    let ana = Desk::new(&site, "ANA-MBP", "member").await;
+    let ben = Desk::new(&site, "BEN-MBP", "member").await;
+    let named = |name: &str| json!({ "core_type": "initiative", "name": name });
+    let a = ana.element(None, named("A")).await;
+    let b = ana.element(None, named("B")).await;
+    ana.publish(None).await;
+    ben.pull().await;
+    ana.relate("waits_for", b, a).await;
+    let theirs = ben.relate("waits_for", a, b).await;
+    assert_eq!(ana.publish(None).await, published(2, 1));
+    let RegisterError::Server(refused) = ben.try_publish(None).await.unwrap_err() else {
+        panic!("a refusal of the server")
+    };
+    assert_eq!(refused.items, [(theirs, "RGS_WAITS_LOOP".to_owned())]);
+    assert_eq!(ben.register.status().await.unwrap().changes, 1);
 }

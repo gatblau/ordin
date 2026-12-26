@@ -6,10 +6,12 @@
 //! This part holds the core types and the relation catalogue with its checks. The Register Service and
 //! the Register Runtime both validate relations against the same constant, so it lives here. For the
 //! same reason the rules both tiers share are its submodules: the field checks (`rules`), the filter
-//! fields (`query`), the reports (`reports`) and the read requests and answers (`wire`).
+//! fields (`query`), the reports (`reports`), the targets and patterns (`planning`) and the read requests and answers (`wire`).
 
 use serde::{Deserialize, Serialize};
 
+pub mod planning;
+mod planning_reports;
 pub mod query;
 mod refusal;
 pub mod reports;
@@ -80,9 +82,12 @@ use CoreType::{
     Platform as Plat, Process as Proc, Provider as Prov, TechnicalStack as Stack,
 };
 
-/// The relation catalogue: `(kind, from, to)`, rows 1 to 26 of RegisterService.md *Shared Context*,
-/// in that order. A relation is directed from `from` to `to`.
+/// The relation catalogue: `(kind, from, to)`, rows 1 to 31 of RegisterService.md *Shared Context*
+/// RGS-TP-1 and RGS-TP-16, in that order. A relation is directed from `from` to `to`.
 // spec: ordin-desktop/components/SharedTypes#ST-TS-1
+// spec: ordin-desktop/components/SharedTypes#ST-TP-2
+// spec: ordin-desktop/components/SharedTypes#ST-TP-4
+// spec: ordin-desktop/components/RegisterService#RGS-TP-1
 pub const RELATION_CATALOGUE: &[(&str, CoreType, CoreType)] = &[
     ("supports", App, Cap),        // 1
     ("uses", App, Comp),           // 2
@@ -110,6 +115,11 @@ pub const RELATION_CATALOGUE: &[(&str, CoreType, CoreType)] = &[
     ("carries", Intf, Data),       // 24
     ("changes", Init, Cap),        // 25
     ("changes", Init, Proc),       // 26
+    ("improves", Obj, Cap),        // 27
+    ("changes", Init, Intf),       // 28
+    ("changes", Init, Data),       // 29
+    ("changes", Init, Plat),       // 30
+    ("waits_for", Init, Init),     // 31
 ];
 
 /// The dependency kinds, and no others: the dependency map and the `dependency_impact` report follow
@@ -117,6 +127,9 @@ pub const RELATION_CATALOGUE: &[(&str, CoreType, CoreType)] = &[
 /// the `to` end (the consuming application) depends on the `from` end (the interface).
 // spec: ordin-desktop/components/SharedTypes#ST-TS-1
 pub const DEPENDENCY_KINDS: &[&str] = &["depends_on", "uses", "consumed_by"];
+
+/// The kind that says one initiative starts after another has ended.
+pub const WAITS_FOR: &str = "waits_for";
 
 /// Kinds that may never run from an element to itself (SA-RG-17).
 const NEVER_SELF: &[&str] = &["replaces", "depends_on"];
@@ -186,7 +199,9 @@ where
     I: PartialEq + Copy + 'a,
     L: IntoIterator<Item = LiveRelation<'a, I>>,
 {
-    if !relation_allowed(kind, from.core_type, to.core_type) {
+    // spec: ordin-desktop/components/RegisterService#RGS-TP-16
+    let waits_for_itself = kind == WAITS_FOR && from.id == to.id;
+    if waits_for_itself || !relation_allowed(kind, from.core_type, to.core_type) {
         return Err(RelationRefusal::NotAllowed);
     }
     if NEVER_SELF.contains(&kind) && from.id == to.id {
@@ -809,6 +824,11 @@ pub enum RegisterChange {
     },
     DeclareField {
         decl: ExtraFieldDecl,
+        base: Option<SharedRevision>,
+    },
+    // spec: ordin-desktop/components/SharedTypes#ST-TP-1
+    UpsertPlanning {
+        record: planning::PlanningRecord,
         base: Option<SharedRevision>,
     },
 }

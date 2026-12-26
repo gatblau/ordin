@@ -34,6 +34,9 @@ export const ICON_NAMES = [
   // VisualDesign.md VD-SY-1: two arrows turning in a circle (ADR-141 item 5).
   // spec: ordin-desktop/cross-cutting/VisualDesign#VD-SY-1
   'sync',
+  // The pictures of the architecture register, whose third button, Fit, uses 'expand'.
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-30
+  'zoom-in', 'zoom-out',
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];

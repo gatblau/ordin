@@ -684,6 +684,7 @@ edit-not-saved-format = Diese Seite konnte nicht als Confluence-Seite gespeicher
 # Abbrechen kehrt ohne Speichern zurück und fragt vorher nach, wenn etwas geändert wurde. Escape ist Abbrechen.
 edit-done = Fertig
 edit-cancel = Abbrechen
+edit-saving = Wird gespeichert…
 edit-discard-title = Ihre Änderungen verwerfen?
 edit-discard-verb = Verwerfen
 edit-keep-editing = Weiter bearbeiten
