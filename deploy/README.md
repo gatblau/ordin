@@ -31,8 +31,6 @@ A pairing line works once and lasts 10 minutes. Run step 2 again for each comput
 
 The person who joins becomes an owner of the team. To give them a different role, put `member` or `reader` after `invite`.
 
-> **Your copy of Ordin must include the team features.** They are left out of a normal build. They are added by two build switches: `team-memory` (shared workspaces and facts) and `register` (the architecture register).
-
 ### Everyday commands
 
 Put `docker compose -f deploy/compose/compose.yaml` in front of each one.
