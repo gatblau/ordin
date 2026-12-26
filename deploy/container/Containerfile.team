@@ -1,0 +1,48 @@
+# syntax=docker/dockerfile:1
+# The team server (ordin-server with the `team-profile` switch) as a container image, built from this
+# working tree. Used by deploy/compose and deploy/helm/ordin-team-server. Built from the repository root:
+#
+#   docker build -f deploy/container/Containerfile.team -t ordin-team-server:dev .
+#
+# Debian 13: the prebuilt ONNX Runtime the program links needs glibc 2.38. The licence and vulnerability
+# checks (`cargo deny`) are not run here; run `make ci` before publishing an image.
+FROM rust:1.100-trixie AS build
+# The toolchain of rust-toolchain.toml, without its editor components.
+ENV RUSTUP_TOOLCHAIN=1.101.0
+RUN rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends clang cmake pkg-config libssl-dev libdbus-1-dev \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY . .
+# The two caches keep a second build short; the program is copied out because a cache is not in the image.
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/src/target \
+    cargo build --release --locked -p ordin-server --features team-profile \
+ && cp target/release/ordin-server /ordin-server
+
+FROM debian:trixie-slim
+# openssl makes the demo certificate; postgresql-client-18 is what `setup backup` and `setup restore` run.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl openssl libssl3t64 libdbus-1-3 \
+ && curl -fsSL -o /usr/share/keyrings/postgresql.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+ && echo "deb [signed-by=/usr/share/keyrings/postgresql.asc] https://apt.postgresql.org/pub/repos/apt trixie-pgdg main" \
+      > /etc/apt/sources.list.d/pgdg.list \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends postgresql-client-18 \
+ && apt-get purge -y --auto-remove curl \
+ && rm -rf /var/lib/apt/lists/* \
+ && useradd --uid 10001 --create-home --home-dir /home/ordin ordin \
+ && install -d -o 10001 -g 10001 -m 0700 /var/lib/ordin /var/lib/ordin-keys
+COPY --from=build /ordin-server /usr/local/bin/ordin-server
+COPY --chmod=0755 deploy/container/ordin-team.sh /usr/local/bin/ordin-team
+# A folder inside the volume: the server refuses a data folder its own user does not own, and a
+# Kubernetes volume's top folder belongs to root.
+ENV ORDIN_DATA_DIR=/var/lib/ordin/data
+VOLUME ["/var/lib/ordin"]
+USER 10001
+EXPOSE 8443
+STOPSIGNAL SIGTERM
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 CMD ["ordin-server", "health"]
+ENTRYPOINT ["ordin-team"]
+CMD ["start"]

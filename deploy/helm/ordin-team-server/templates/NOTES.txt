@@ -1,0 +1,15 @@
+{{- $name := include "ots.name" . -}}
+Wait until the team server is ready:
+
+  kubectl -n {{ .Release.Namespace }} rollout status deployment/{{ $name }}
+
+Print a pairing line, then paste it into Ordin under Settings › Servers › Connect to a server:
+
+  kubectl -n {{ .Release.Namespace }} exec deployment/{{ $name }} -- ordin-team invite owner
+{{- if not .Values.publicHost }}
+
+publicHost is not set, so the line names the pod's own address, which desktops outside the cluster
+cannot reach. Set it to the address of the service:
+
+  helm upgrade {{ .Release.Name }} CHART -n {{ .Release.Namespace }} --reuse-values --set publicHost=ADDRESS
+{{- end }}
