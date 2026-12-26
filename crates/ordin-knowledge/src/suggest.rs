@@ -409,7 +409,7 @@ impl KnowledgeService {
     /// one of its names (a phrase query).
     pub(crate) async fn refresh_suggestions(&self, row: &PageRow) -> Result<(), KnowledgeError> {
         let pool = self.pool()?;
-        let mut tx = pool.begin().await?;
+        let mut tx = store::begin(pool).await?;
         let Some(current) = store::page(&mut tx, row.id).await? else {
             return Ok(());
         };
@@ -519,7 +519,7 @@ impl KnowledgeService {
         self.desktop_only()?;
         let _guard = self.write_lock.lock().await;
         let pool = self.pool()?;
-        let mut tx = pool.begin().await?;
+        let mut tx = store::begin(pool).await?;
         let row = sqlx::query(
             "SELECT kind, other_page_id, matched_key FROM knowledge_suggestions WHERE id = ?1 AND page_id = ?2",
         )

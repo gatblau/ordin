@@ -545,7 +545,7 @@ impl KnowledgeService {
             match written {
                 Ok(v) => {
                     let pool = self.pool()?;
-                    let mut tx = pool.begin().await?;
+                    let mut tx = store::begin(pool).await?;
                     let mut updated = row.clone();
                     updated.body = new_text[body_at..].to_owned();
                     updated.file_version = v.version;
@@ -617,7 +617,7 @@ impl KnowledgeService {
             Err(_) => text.clone(),
         };
         let pool = self.pool()?;
-        let mut tx = pool.begin().await?;
+        let mut tx = store::begin(pool).await?;
         let mut updated = row.clone();
         updated.body = body;
         updated.file_version = version;

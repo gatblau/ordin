@@ -752,6 +752,49 @@ async fn happy_path_a_folder_renamed_keeps_its_pages() {
     assert_eq!(own_folder_of(&rig, id).await.as_deref(), Some("vendors"));
 }
 
+// The desktop's modules share one database file: a rename that arrives while another module writes waits
+// for it. It was refused as "database is locked", and the page kept the path its file had left.
+// spec: ordin-desktop/components/KnowledgeService#KS-FO-5
+#[tokio::test]
+async fn a_rename_while_another_module_writes_is_kept() {
+    let rig = Rig::desktop().await;
+    let mut req = rig.req("Rates", "Body.", Vec::new());
+    req.folder = Some("suppliers".to_owned());
+    let id = rig
+        .svc
+        .write_page(KnowledgeAuthor::Person, req)
+        .await
+        .unwrap();
+    rig.f.files.external_rename(
+        rig.place,
+        "knowledge/suppliers/Rates.md",
+        "knowledge/vendors/Rates.md",
+    );
+    // A connection's first use of the search index reads its settings, so on a new one the transaction
+    // has read before it writes.
+    let pool = rig.svc.pool().unwrap();
+    while let Some(used) = pool.try_acquire() {
+        used.close().await.unwrap();
+    }
+    let writing = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+    let release = async {
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        writing.commit().await.unwrap();
+    };
+    let renamed = rig.report(
+        "knowledge/vendors/Rates.md",
+        PlaceChangeKind::Renamed {
+            from: "knowledge/suppliers/Rates.md".to_owned(),
+        },
+        None,
+    );
+    tokio::join!(release, renamed);
+    assert_eq!(
+        rig.row(id).await.relative_path,
+        "knowledge/vendors/Rates.md"
+    );
+}
+
 #[tokio::test]
 async fn happy_path_bin_and_restore_a_folder_of_pages() {
     let rig = Rig::desktop().await;

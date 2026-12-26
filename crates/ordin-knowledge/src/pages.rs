@@ -239,7 +239,7 @@ impl KnowledgeService {
         row.memory_next_attempt_at = None;
         row.memory_removed = false;
         let pool = self.pool()?;
-        let mut tx = pool.begin().await?;
+        let mut tx = store::begin(pool).await?;
         if let Some(o) = &old {
             if o.state != KnowledgePageState::Removed {
                 store::fts_delete(&mut tx, o).await?;
@@ -968,7 +968,7 @@ impl KnowledgeService {
         self.desktop_only()?;
         let _guard = self.write_lock.lock().await;
         let pool = self.pool()?;
-        let mut tx = pool.begin().await?;
+        let mut tx = store::begin(pool).await?;
         let row = self.own_row(&mut tx, page_id).await?;
         if row.state != KnowledgePageState::MayBeOutOfDate {
             return Err(KnowledgeError::NotOutOfDate);
@@ -1002,7 +1002,7 @@ impl KnowledgeService {
     pub async fn index_again(&self, workspace_id: WorkspaceId) -> Result<u64, KnowledgeError> {
         self.desktop_only()?;
         let pool = self.pool()?;
-        let mut tx = pool.begin().await?;
+        let mut tx = store::begin(pool).await?;
         let own = sqlx::query(
             "UPDATE knowledge_pages SET memory_indexed_version = NULL, memory_index_attempts = 0, \
              memory_next_attempt_at = NULL WHERE workspace_id = ?1 AND state <> 'removed'",
@@ -1074,7 +1074,7 @@ impl KnowledgeService {
         ticket: ordin_files::BinTicket,
     ) -> Result<(), KnowledgeError> {
         let pool = self.pool()?;
-        let mut tx = pool.begin().await?;
+        let mut tx = store::begin(pool).await?;
         store::fts_delete(&mut tx, old).await?;
         let mut row = old.clone();
         row.state_before_removal = Some(old.state);
@@ -1153,7 +1153,7 @@ impl KnowledgeService {
     ) -> Result<(), KnowledgeError> {
         let page_id = old.id;
         let pool = self.pool()?;
-        let mut tx = pool.begin().await?;
+        let mut tx = store::begin(pool).await?;
         let mut row = old.clone();
         row.state = old
             .state_before_removal

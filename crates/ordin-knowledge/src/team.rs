@@ -170,7 +170,7 @@ impl KnowledgeService {
         row.state_before_removal = None;
         row.bin_ticket = None;
         let pool = self.pool()?;
-        let mut tx = pool.begin().await?;
+        let mut tx = store::begin(pool).await?;
         match old {
             Some(o) => {
                 if o.state != KnowledgePageState::Removed {

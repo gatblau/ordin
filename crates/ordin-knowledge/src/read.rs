@@ -330,7 +330,7 @@ impl KnowledgeService {
     ) -> Result<TeamPageImported, KnowledgeError> {
         let _guard = self.write_lock.lock().await;
         let pool = self.pool()?;
-        let mut tx = pool.begin().await?;
+        let mut tx = store::begin(pool).await?;
         if store::page(&mut tx, input.page_id).await?.is_some() {
             return Err(KnowledgeError::TeamPageElsewhere);
         }
@@ -653,7 +653,7 @@ impl KnowledgeService {
         self.desktop_only()?;
         let _guard = self.write_lock.lock().await;
         let pool = self.pool()?;
-        let mut tx = pool.begin().await?;
+        let mut tx = store::begin(pool).await?;
         let Some(row) = read_row(&mut tx, workspace_id, page_id)
             .await?
             .filter(|r| r.folder_id == folder_id)
@@ -712,7 +712,7 @@ impl KnowledgeService {
         self.desktop_only()?;
         let _guard = self.write_lock.lock().await;
         let pool = self.pool()?;
-        let mut tx = pool.begin().await?;
+        let mut tx = store::begin(pool).await?;
         let ids: Vec<String> = sqlx::query_scalar(
             "SELECT page_id FROM knowledge_read_pages WHERE workspace_id = ?1 AND folder_id = ?2 ORDER BY page_id",
         )

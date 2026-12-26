@@ -88,7 +88,7 @@ impl KnowledgeService {
             return Ok(false);
         }
         let pool = self.pool()?;
-        let mut tx = pool.begin().await?;
+        let mut tx = store::begin(pool).await?;
         let open = store::upsert_mark(
             &mut tx,
             row.id,
@@ -358,7 +358,7 @@ impl KnowledgeService {
         let results = futures::future::join_all(checks).await;
         let mut unchecked = 0u32;
         let pool = self.pool()?;
-        let mut tx = pool.begin().await?;
+        let mut tx = store::begin(pool).await?;
         let mut newly_open = false;
         for (s, found) in &results {
             let (newer, by, at) = match found {

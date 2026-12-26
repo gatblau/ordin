@@ -303,7 +303,7 @@ impl KnowledgeService {
             }
         }
         let pool = self.pool()?;
-        let mut tx = pool.begin().await?;
+        let mut tx = store::begin(pool).await?;
         store::fts_delete(&mut tx, &row).await?;
         store::update_page(&mut tx, &new).await?;
         store::fts_insert(&mut tx, &new).await?;
@@ -403,7 +403,7 @@ impl KnowledgeService {
         }
         keys.retain(|k| *k != name_key(&new.title) && *k != new_stem);
         let pool = self.pool()?;
-        let mut tx = pool.begin().await?;
+        let mut tx = store::begin(pool).await?;
         store::fts_delete(&mut tx, &row).await?;
         new.memory_indexed_version = None;
         store::update_page(&mut tx, &new).await?;
