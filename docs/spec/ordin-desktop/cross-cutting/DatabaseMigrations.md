@@ -415,3 +415,28 @@ Feature: The kind pattern_link in the planning tables (DM-RG-3)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-26 — Named registers, and a wider key (DM-RG-4) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.33 (decision 138, ADR-151 note of 2026-12-26 on named registers).
+
+- **DM-RG-4** `register` migration 4, SQLite only; its text is in RegisterService.md, *Named registers*, Data model. `register_runtime` has no new step.
+- **Rule 12b, widening a key.** SQLite cannot change a primary key in place. A step that adds a column to the front of a table's key, with one value for every present row, may build the table again under rule 12a's conditions (a) to (d), and may ship within a minor line. In the same step it may move the columns of a table to another one and drop the first, when every value is in the new one. The key becomes wider, so no row that was accepted before is refused.
+- The tables `register_items`, `register_versions`, `register_links`, `register_conflicts`, `register_publish_requests`, `register_proposed_deletions`, `register_planning`, `register_planning_versions` and `register_planning_conflicts` are built again; `register_settings` moves into `register_registers`; `register_access` is not touched. Child tables are dropped before their parents. The search index is made again from the rows.
+
+```gherkin
+Feature: The key of the register tables (DM-RG-4)
+  Scenario: Happy path — every row is kept
+    Given a database at step 3 with rows in all eleven tables
+    When step 4 runs
+    Then each table has the rows it had, foreign_key_check and integrity_check find nothing, and a search finds what it found
+  Scenario: Edge case — an empty register
+    Given a database at step 3 with no row in a register table
+    Then after step 4 there is no register
+  Scenario: Error path — the step fails half way
+    Given a step 4 that is made to fail at its last statement
+    When the desktop starts
+    Then JRNL_MIGRATION_FAILED is reported and the file is as it was
+```
+
+**Gaps:** None.

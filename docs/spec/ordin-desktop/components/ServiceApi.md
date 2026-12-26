@@ -4900,3 +4900,68 @@ Feature: The register file and the PDF in the Service API (SVC-RG-5, SVC-RG-6)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-26 — The minutes status without a workspace (SVC-MIN-ST-1) (ADR-122; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.32 (decision 137). Amends the `minutes.status` row of SVC-MIN-1; every other row is unchanged.
+
+- **SVC-MIN-ST-1** `minutes.status` takes `MinutesStatusInput { workspace_id: Option<WorkspaceId> }` in place of `{ workspace_id }`. The answer is the same `MinutesStatus` either way, because the speech model, the recordings setting, the port and the recorder belong to the computer. With a workspace, the desktop program first checks it and answers `MIN_WORKSPACE_UNKNOWN` as before; without one there is nothing to check. `minutes.import`, `minutes.jobs` and `minutes.record` still need a workspace.
+
+| Condition | Result | Retried |
+|---|---|---|
+| `workspace_id` is given and names no active workspace | `MIN_WORKSPACE_UNKNOWN` | No |
+| `workspace_id` is not an id | `SVC_INPUT_INVALID` | No |
+
+```gherkin
+Feature: The minutes status without a workspace (SVC-MIN-ST-1)
+  Scenario: Happy path — a computer with no workspace yet
+    Given an ordin with no workspace
+    When minutes.status is sent with {}
+    Then it answers the settings, the speech model and the recorder's state
+  Scenario: Error path — a workspace that is gone
+    When minutes.status is sent with the id of a deleted workspace
+    Then the answer is MIN_WORKSPACE_UNKNOWN
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 (2) — Commands for named registers (SVC-RG-7, SVC-RG-8) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.33 (decision 138, ADR-151 note of 2026-12-26 on named registers). Amends SVC-RG-1, SVC-RG-3 and SVC-RG-5. Counterparts: RegisterService.md RGS-NR-1 to RGS-NR-9; OrdinDesktop.md DSK-RG-7, DSK-RG-8; ScreensModule.md SM-RG-31 to SM-RG-37.
+
+- **SVC-RG-7 Every register command says which register.** The input of each command of the **Register** group gains the required field `at: RegisterAt` (SharedTypes.md ST-RG-1), beside its present fields; an input of `{}` becomes `{ at }`, and `register.declare_field` takes `{ at, field: ExtraFieldDecl }`. `register.set_access` and `register.access` are unchanged: they name a workspace. The `register_shared` commands are unchanged. Without `at` → `SVC_INPUT_INVALID`. The desktop program and its screens ship together and the group is Local, so no older caller exists.
+- **SVC-RG-8** Eight rows join the group, scope Local, under build switch `register`:
+
+| Command | Input | Result | Kind | Budget |
+|---|---|---|---|---|
+| `register.list` | `{}` | `Vec<RegisterSummary>` | Read | Interactive |
+| `register.create` | `{ name, main_of? }` | `RegisterSummary` | Change | Interactive |
+| `register.rename` | `{ register, name }` | `RegisterSummary` | Change | Interactive |
+| `register.contents` | `{ register }` | `RegisterContents` | Read | Interactive |
+| `register.delete_register` | `{ register, expect: RegisterContents }` | `{}` | Change | WaitsForPerson |
+| `register.workspace` | `{ workspace_id }` | `WorkspaceRegisters` | Read | Interactive |
+| `register.set_workspace` | `{ workspace_id, main, shown }` | `WorkspaceRegisters` | Change | Interactive |
+| `register.copy` | `{ workspace_id, from, what: CopyWhat }` | `Copied` | Change | Interactive |
+
+  `register.delete_register` takes the long budget because of the size of the write, not a dialog. A `workspace_id` that names no active workspace → `RGS_REGISTER_UNKNOWN` for `create`, `set_workspace` and `copy`. All types are generated into the TypeScript types.
+
+| Condition | Result | Retried |
+|---|---|---|
+| `at` is missing or has an unknown `in` | `SVC_INPUT_INVALID` | No |
+| The workspace has no main register | `RGS_NO_REGISTER` | No |
+
+```gherkin
+Feature: Commands for named registers (SVC-RG-7, SVC-RG-8)
+  Scenario: Happy path — a search in the main register
+    When register.search is called with at {"in":"main"} and a workspace that has one
+    Then the items of its main register are answered
+  Scenario: Edge case — a build without the switch
+    Given a desktop built without register
+    When register.list is called
+    Then the answer is SVC_NOT_IN_THIS_VERSION
+  Scenario: Error path — no register is named
+    When register.status is called with {}
+    Then the answer is SVC_INPUT_INVALID
+```
+
+**Gaps:** None.

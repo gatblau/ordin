@@ -1073,3 +1073,28 @@ None blocking.
 None blocking.
 
 **Gaps:** None.
+
+## Amendment 2026-12-26 — Named registers (SA-RG-45 to SA-RG-54) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.33 (decision 138, UX-A118). Each may be overruled by the user.
+
+### Assumptions
+
+| ID | Area | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|---|
+| SA-RG-45 | Whose a register is | A register belongs to the person; a workspace refers to it. | Agreed with the user 2026-12-26. Two workspaces can share one, and it outlives them. | None; a register used by one workspace behaves as if it were its own. |
+| SA-RG-46 | Asking first | A new workspace asks which register to use even when there is one, with that one chosen. | **Proposed in the change request and approved 2026-12-26.** One click against the systems of one client landing in the register of another. | The question goes away when there is one register. |
+| SA-RG-47 | Agents and shown registers | An agent that may read the main register may read the shown ones. | Approved with the change request 2026-12-26. Showing one is the person's own act, and the form says it. | A level for each register needs a new key in `register_access`. |
+| SA-RG-48 | Limits of registers | 50 registers on a computer, 4 shown beside the main one. | Each shown one is a further read and a further drawing on every view. | A constant changes. |
+| SA-RG-49 | Unused registers | A register no workspace uses stays, and Settings lists it. | Nothing is deleted that the person did not ask to delete. | None. |
+| SA-RG-50 | Frames, not one list | A shown register is drawn in a frame of its own and is not mixed into one drawing or one sorted list. The frame carries the name for its drawing; each item carries it in its accessible name and tooltip, and in a column in tables. | A radar or a map with the items of two registers needs a mark on every item and still cannot be counted. | A mixed list needs one search over several registers. |
+| SA-RG-51 | What a copy leaves out | Approved elements, families, the parent, relations and connector links are not copied, and what was left out by name is told. | They name items of the other register. | Copying them too means copying a chain of items the person did not choose. |
+| SA-RG-52 | Changing the main register | The agents' levels stay with the workspace. | A level says what an agent may do in this workspace. | An agent keeps the right to edit in a register the person did not have in mind; the form says so before saving. |
+| SA-RG-53 | One team, one register | A team is connected to one register on a computer. | Two drafts of one shared register would conflict with each other. | None known. |
+| SA-RG-54 | The first register's name | It is "My architecture" in the person's language and can be renamed. | There is no name to take over. | None. |
+
+### Open Questions
+
+None blocking.
+
+**Gaps:** None.

@@ -1066,3 +1066,35 @@ Feature: Pattern connections and catalogue row 31 (ST-TP-3, ST-TP-4)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-26 — Naming a register (ST-RG-1) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.33 (decision 138, ADR-151 note of 2026-12-26 on named registers). Owner of the rules: RegisterService.md RGS-NR-1 to RGS-NR-9.
+
+- **ST-RG-1 Which register.** `RegisterId` is a UUID, version 7, written as the other ids are. `RegisterAt` says which register a request is for:
+
+```rust
+pub struct RegisterId(pub Uuid);
+#[serde(tag = "in", rename_all = "snake_case")]
+pub enum RegisterAt {
+    Main { workspace_id: WorkspaceId },                          // the workspace's main register
+    Shown { workspace_id: WorkspaceId, register: RegisterId },   // one the workspace shows; reads only
+    Named { register: RegisterId },                              // from Settings, with no workspace
+}
+```
+
+  No type sent to or received from a team server holds a `RegisterId`: a team knows one register, its own.
+
+```gherkin
+Feature: Naming a register (ST-RG-1)
+  Scenario: Happy path — a main register
+    When {"in":"main","workspace_id":"0194a000-0000-7000-8000-0000000000aa"} is read
+    Then it is RegisterAt::Main for that workspace
+  Scenario: Edge case — a register without a workspace
+    When {"in":"named","register":"0194a000-0000-7000-8000-0000000000bb"} is read
+    Then it is RegisterAt::Named
+  Scenario: Error path — a shown register that is not named
+    Then {"in":"shown","workspace_id":"0194a000-0000-7000-8000-0000000000aa"} fails to deserialise
+```
+
+**Gaps:** None.

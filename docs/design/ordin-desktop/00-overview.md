@@ -2,7 +2,7 @@
 
 > **Mode:** draft
 > **Generated from:** inline context — the user's decisions of January 2026 (see *Decision record* below)
-> **Revision:** 0.99.31
+> **Revision:** 0.99.33
 > **Last updated:** 2026-12-26
 
 ## Summary
@@ -276,6 +276,9 @@ These are the user's decisions this draft is built on, quoted from the conversat
 133. Target architectures and reference patterns (2026-12-26): the user asked whether the register would gain from storing reference or target architectures and how they serve transformation roadmaps, and chose "targets and reference patterns, plus the two missing links". The register holds dated **target architectures** with stages, a gap report and markers on the roadmap, and **reference patterns** that applications are checked against, with exceptions that end. An objective is linked to the capabilities it improves, and an initiative to the interfaces, data objects and platforms it changes. Both are records of their own beside the elements, so the twelve element types stay (ADR-151 note of 2026-12-26 on targets and patterns, revision 0.99.30). Comparing two draft targets is left for later.
 134. The architecture screens after the smoke test (2026-12-26): the user "imagined something more graphical", with "blocks and joints of different types", for a pattern and asked the same of a target; found the maturity trend line "not intuitive"; asked for "a single better place" for extra fields and connecting to a team; and asked for export, import, deleting "all or parts", a PDF report, dependencies on the roadmap and a clearer grouping there, and for Save and Cancel as image buttons "throughout". A pattern is drawn as **blocks** joined by typed **connections**, and a target as a picture of today and of the target; the register can be exported to one file, imported, deleted in parts or whole, and saved as a PDF; one initiative can wait for another; extra fields and the team move to **Settings › Architecture register**; a **Save** and its **Cancel** are icon buttons in every form of ordin (ADR-151 note of 2026-12-26 on pictures, files and order; UX-A116, UX-A117; revision 0.99.31).
 135. The register and the team functions are always in the desktop (2026-12-26): "there should be always part of the desktop. Not everyone can join a team, it requires authentication." The desktop is built with the register, team workspaces through a team server and team memory; what a person can reach is decided by joining a team, not by the build (ADR-151; OrdinDesktop.md DSK-RG-6; revision 0.99.31).
+136. LeanIX is always in the desktop (2026-12-26): asked whether LeanIX should be in every ordin, after it was missing from a default build's Settings, the user answered "yes to both". The desktop is built with LeanIX; nothing is sent to LeanIX until the person signs in there (ADR-148; OrdinDesktop.md DSK-LX-3; revision 0.99.32).
+137. The meeting minutes settings need no workspace (2026-12-26): "Meeting minutes in settings is empty", then "yes to both". The speech model, the recordings setting and OBS belong to the computer, so Settings shows them before any workspace exists (ScreensModule.md SM-MIN-ST-1; revision 0.99.32).
+138. Named architecture registers (2026-12-26): "you might like to have the freedom to focus on a specific register for certain activities, so separate per workspace and ability to read from different workspaces". A person may keep several registers, each with a name. A workspace has one main register, the only one changed from it, and may show others beside it for reading. Each register has its own team. The register of before becomes the first named one (ADR-151 note of 2026-12-26 on named registers; UX-A118; revision 0.99.33).
 
 ## Glossary
 
@@ -698,6 +701,8 @@ These are the user's decisions this draft is built on, quoted from the conversat
 | Register relation | A directed, typed link between two register elements, of a kind the relation catalogue allows between their core types (ADR-151). *Added in revision 0.99.22.* | `application` *uses* `it_component` |
 | Extra field | A field a register declares for one element type, of kind string, enum, number, date or boolean, versioned and published like an element (ADR-151). *Added in revision 0.99.22.* | `hosting` (enum: cloud, on-premises) on `application` |
 | Local register | The register on one desktop, kept in its own datastore; the person's working draft (ADR-151). *Added in revision 0.99.22.* | 3 changes not yet published |
+| Main register | The one register a workspace uses and changes; Ordin and the workspace's agents work on it (ADR-151). *Added in revision 0.99.33.* | "Payments programme" in the workspace Payments |
+| Shown register | A register a workspace shows beside its main one, for reading only (ADR-151). *Added in revision 0.99.33.* | "Group standards", read from the workspace Payments |
 | Shared register | The published register of one team on its team server (ADR-151). *Added in revision 0.99.22.* | "Shared register, revision 42" |
 | Draft state | Where a local register item stands against the shared register: new, clean, edited, deleted or conflicting (ADR-151). *Added in revision 0.99.22.* | *Conflicting* after a pull |
 | Register change set | The set of local register changes a person publishes together, each with the shared revision it was made from; applied whole or refused whole (ADR-151). *Added in revision 0.99.22.* | 4 new, 2 changed, 1 deleted |

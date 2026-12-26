@@ -2971,3 +2971,30 @@ Feature: Codes for order, the register file and extra fields (EH-RG-3)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-26 — Codes for named registers (EH-RG-4) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.33 (decision 138, ADR-151 note of 2026-12-26 on named registers). Owner of the conditions: RegisterService.md RGS-NR-1 to RGS-NR-7. The registry rises by 6.
+
+| Code | Status | Retryable | Owner | Person-facing sentence |
+|---|---|---|---|---|
+| `RGS_NO_REGISTER` | 409 | no | Register Service | "This workspace has no architecture register yet. Open Architecture to choose one." |
+| `RGS_REGISTER_UNKNOWN` | 404 | no | Register Service | "This workspace doesn't use that register." |
+| `RGS_REGISTER_NAME` | 409 | no | Register Service | "You already have a register with that name. Choose another name." |
+| `RGS_REGISTER_LIMIT` | 409 | no | Register Service | "That is more registers than ordin can keep or show here. Remove one first." |
+| `RGS_OTHER_REGISTER` | 409 | no | Register Service | "That belongs to another register, which can only be read here. Copy it to this register to work on it." |
+| `RGS_TEAM_TAKEN` | 409 | no | Register Service | "Another of your registers is already connected to this team. A team has one register on each computer." |
+
+```gherkin
+Feature: Codes for named registers (EH-RG-4)
+  Scenario: Happy path — every code has a sentence in every language
+    Then each of the six codes has a registry row and a sentence in en-GB, de-DE, es-ES and fr-FR
+  Scenario: Edge case — two reasons, one answer
+    When a register that does not exist and one the workspace does not show are asked for
+    Then both answers are equal, their sentence included
+  Scenario: Error path — not retried
+    When RGS_TEAM_TAKEN is returned
+    Then no retry is made
+```
+
+**Gaps:** None.

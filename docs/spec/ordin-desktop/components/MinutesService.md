@@ -419,3 +419,19 @@ Feature: The speech model chosen by the machine (MIN-MACH-1 to MIN-MACH-4)
     When the service starts
     Then settings.speech_model is "larger"
 ```
+
+## Amendment 2026-12-26 — The status without a workspace (MIN-ST-1) (Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.32 (decision 137).
+
+- **MIN-ST-1** `MinutesService::status` takes `workspace_id: Option<WorkspaceId>`. Every field of `MinutesStatus` belongs to the computer, so the answer does not depend on it. The desktop program checks a given workspace before the call (ServiceApi.md SVC-MIN-ST-1).
+
+```gherkin
+Feature: The status without a workspace (MIN-ST-1)
+  Scenario: Happy path — the same answer
+    Given a Minutes Service
+    When status is read with a workspace and without one
+    Then both answers are equal
+```
+
+**Gaps:** None.

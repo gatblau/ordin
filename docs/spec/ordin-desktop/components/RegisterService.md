@@ -1474,3 +1474,363 @@ Feature: Connections, target picture, order and the register file (RGS-TP-15 to 
 - **Observability:** `register_exported { items }`, `register_import_read { added, changed, same, refused }`, `register_imported { added, changed }` and `register_deleted_many` with its counts. No name, text or path is logged.
 
 **Gaps:** None.
+
+## Amendment 2026-12-26 (2) — Named registers (RGS-NR-1 to RGS-NR-9) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.33 (decision 138, ADR-151 note of 2026-12-26 on named registers). Assumptions: phase-1-analysis.md SA-RG-45 to SA-RG-54. Every rule above that says "the register" or "the local tier" now speaks of one register, the one a request is for; every rule not named here is unchanged.
+
+### Shared context (SharedTypes.md ST-RG-1; copied)
+
+```rust
+#[serde(tag = "in", rename_all = "snake_case")]
+pub enum RegisterAt { Main { workspace_id: WorkspaceId }, Shown { workspace_id: WorkspaceId, register: RegisterId }, Named { register: RegisterId } }
+```
+
+### Public interface
+
+```rust
+impl RegisterService {
+    pub async fn list(&self) -> Result<Vec<RegisterSummary>, RegisterError>;                              // by name
+    pub async fn create(&self, name: String, main_of: Option<WorkspaceId>) -> Result<RegisterSummary, RegisterError>;
+    pub async fn rename(&self, register: RegisterId, name: String) -> Result<RegisterSummary, RegisterError>;
+    pub async fn contents(&self, register: RegisterId) -> Result<RegisterContents, RegisterError>;
+    pub async fn delete_register(&self, register: RegisterId, expect: RegisterContents) -> Result<(), RegisterError>;
+    pub async fn workspace(&self, workspace_id: WorkspaceId) -> Result<WorkspaceRegisters, RegisterError>;
+    pub async fn set_workspace(&self, workspace_id: WorkspaceId, choice: RegisterChoice) -> Result<WorkspaceRegisters, RegisterError>;
+    pub async fn copy(&self, workspace_id: WorkspaceId, from: RegisterId, what: CopyWhat) -> Result<Copied, RegisterError>;
+    pub async fn adopt(&self, name: String, workspaces: Vec<WorkspaceId>) -> Result<(), RegisterError>;   // OrdinDesktop.md DSK-RG-7
+    pub async fn workspace_removed(&self, workspace_id: WorkspaceId) -> Result<(), RegisterError>;        // OrdinDesktop.md DSK-RG-8
+    pub async fn at(&self, at: RegisterAt, need: Need) -> Result<Register, RegisterError>;                // RGS-NR-2
+}
+pub enum Need { Read, Change, SetUp }
+/// One register. Every method that read or changed "the register" before this amendment is a method of this type,
+/// with the inputs and answers it had: search, get, neighbours, history, report, status, declarations, the upserts,
+/// delete, declare_field, resolve, connect_team, publish, pull, planning, the file, deleting many, extra fields and the
+/// connector boundary. `access`, `set_access`, `team_servers` and `team_revision` stay on RegisterService.
+pub struct Register { /* the service and one RegisterId */ }
+
+pub struct RegisterSummary { pub id: RegisterId, pub name: String /* 1–80 */, pub elements: u32 /* live */, pub team: Option<(BackendId, TeamId)>,
+    pub main_of: Vec<WorkspaceId>, pub shown_in: Vec<WorkspaceId> }
+pub struct RegisterContents { pub elements: u32, pub relations: u32, pub planning: u32, pub fields: u32, pub unpublished: u32, pub main_of: Vec<WorkspaceId>, pub shown_in: Vec<WorkspaceId> }
+pub struct WorkspaceRegisters { pub main: Option<RegisterName>, pub shown: Vec<RegisterName> }            // in the person's order
+pub struct RegisterName { pub id: RegisterId, pub name: String }
+pub struct RegisterChoice { pub main: RegisterId, pub shown: Vec<RegisterId> /* ≤ 4 */ }
+#[serde(rename_all = "snake_case")] pub enum CopyWhat { Element(RegisterItemId), Pattern(RegisterItemId) }
+pub struct Copied { pub id: RegisterItemId, pub items: u32, pub left_out: Vec<LeftOut> }
+pub struct LeftOut { pub on: String /* the item's name */, pub what: LeftOutWhat }
+#[serde(rename_all = "snake_case")] pub enum LeftOutWhat { Field { label: String }, Approved { name: String }, Family { name: String }, Parent { name: String } }
+```
+
+### Internal logic
+
+- **RGS-NR-1 A register.** A name is trimmed and 1–80 characters, or `RGS_CORE_FIELD_VALUE` at `/name`. Two names are the same when they are equal in Unicode form NFC and lower case → `RGS_REGISTER_NAME`. A computer holds at most 50 registers → `RGS_REGISTER_LIMIT`. `create` with `main_of` makes the register and the workspace's choice in one transaction. No register is ever made except by `create` and by migration 4.
+- **RGS-NR-2 Which register a request reaches.** `at` is the only way to a `Register`, and every statement on a table of this module names `register_id`.
+
+| `at` | Need Read | Need Change | Need SetUp |
+|---|---|---|---|
+| `Main` | the main register | the main register | the main register |
+| `Shown` | the register, when the workspace shows it | `RGS_OTHER_REGISTER` | `RGS_OTHER_REGISTER` |
+| `Named` | the register | `RGS_OTHER_REGISTER` | the register |
+
+  1. `Main` for a workspace with no main register → `RGS_NO_REGISTER`.
+  2. `Shown` naming a register the workspace does not show, and any `register` that does not exist → `RGS_REGISTER_UNKNOWN`. The two answers are equal, so a caller cannot learn that a register exists. `Shown` naming the main register is read as `Main`.
+  3. *SetUp* is `declarations`, `declare_field`, `field_use`, `remove_field`, `connect_team`, `status` and `export_file`. *Read* is every other method that writes nothing. Every other method is *Change*.
+  4. A Change, or a relation's end, that names an item the main register does not hold and a shown register of that workspace does → `RGS_OTHER_REGISTER` at the field, and nothing is written. When no shown one holds it, the answer is the one of before, `RGS_NOT_FOUND` or `RGS_PLANNING_REFERENCE`.
+- **RGS-NR-3 A workspace's choice.** `set_workspace` stores the main register and the shown ones, in order, in one transaction. The main one named again among the shown is dropped from them, and so is a repeat. More than 4 shown → `RGS_REGISTER_LIMIT`; an unknown one → `RGS_REGISTER_UNKNOWN`; nothing is stored then. When the main register changes, publish cards that wait and were asked for from this workspace are withdrawn. The levels of the workspace's agents stay and are for the new main register.
+- **RGS-NR-4 Deleting a register.** `contents` counts what is live. `delete_register` takes the write lock and the team lock, counts again, and answers `RGS_VERSION_STALE` when the count differs from `expect`. Else, in one transaction, it withdraws the register's waiting cards, deletes its rows from every table of this module except `register_publish_requests`, and deletes the register. A workspace whose main register it was has none afterwards, and its shown ones stay. Nothing is sent to a team server. `register_access` is not touched.
+- **RGS-NR-5 Copying.** `copy` is a Change of the main register and a Read of `from`, which the workspace must show. It writes in one transaction, with the rules every write passes.
+  1. An **element** becomes a new element with a new id, state `new` and provenance `local`, with its core fields, its lifecycle and its extra values. An extra field the main register lacks is declared there as `from` declares it. A value that does not fit the field declared under that key is left out. Relations, connector links and the parent are not copied.
+  2. A **pattern** becomes a new pattern with its roles, their blocks and places, and its connections, each with a new id. Approved elements and families are elements of the other register and are left out; followings and exceptions are not copied. An archived pattern is copied as active.
+  3. What was left out is in `left_out`, by name. No tie between the two is stored, and a second copy makes a second item.
+  4. A target cannot be copied: `CopyWhat` cannot say it, because each of its lines names an item of its own register.
+- **RGS-NR-6 Agents.** `register` gains the action `registers`, at level *Read register*, answering `WorkspaceRegisters`, and an optional argument `register`, an id, on `search`, `get`, `neighbours`, `history`, `report`, `list_planning`, `get_planning` and `status`.
+  1. The workspace is the tool call's, never an argument. Without `register` the call is `Main`; with it, `Shown`.
+  2. `register` on any other action: the main register's id is accepted, the id of a shown one → `RGS_OTHER_REGISTER`, any other → `RGS_REGISTER_UNKNOWN`.
+  3. The level rules do not change, Ordin's included. Every answer carries `register: { id, name }`, the one it was read from or written to.
+  4. The check of arguments before a call has no workspace, so it accepts a filter on an extra field that any register declares. The call checks it again against its own register and answers `RGS_FILTER_FIELD_UNKNOWN`.
+  5. No action creates, renames, deletes, chooses, shows or copies.
+  6. The publish card names the register. An approval is carried out on the register it was asked for.
+- **RGS-NR-7 Teams.** `connect_team` for a team that another register on this computer is connected to → `RGS_TEAM_TAKEN`. RGS-WR-10 stays. `publish`, `pull` and reads of the shared tier use the team of their own register. `team_revision` marks the one register connected to that server and team.
+- **RGS-NR-8 The register file.** RGS-IO-1's object gains `name` after `app_version`; `version` stays 1. `ImportPreview` gains `register_name: Option<String>`, none for a file written before this amendment. A file is imported into the main register whatever its name says. A preview belongs to one register: `apply_import` for another → `RGS_IMPORT_STALE`.
+- **RGS-NR-9 Start and upkeep.** `start` keeps the extra-field declarations, the newest team revision, and the preview for each register. Retention covers every register. `adopt` gives the register of migration 4 the name it is passed, makes it the main register of each workspace listed that has none, and clears its mark, in one transaction. Without a marked register it does nothing, so it may be called at every start.
+
+### Example
+
+Input to the tool, from a workspace that shows "Group standards": `{"action":"search","register":"0194a000-0000-7000-8000-0000000000bb","text":"billing","tier":"local"}`
+
+Output, shortened:
+```json
+{"register":{"id":"0194a000-0000-7000-8000-0000000000bb","name":"Group standards"},"items":[{"element":{"id":"0194a000-0000-7000-8000-000000000021","name":"Billing","core_type":"application"},"tier":"local"}]}
+```
+
+### Data model
+
+Migration 4 of module `register` (DM-RG-4). Rows of before get the register `00000000-0000-7000-8000-000000000001`, made only when there is something to keep. That id never leaves the computer, so it may be the same on every one. `register_items.row` replaces the hidden row number the search index used: SQLite may renumber hidden ones when it copies a database, as the backup before a migration does.
+
+```sql
+-- spec: ordin-desktop/cross-cutting/DatabaseMigrations#DM-RG-4
+CREATE TABLE register_registers (
+  id TEXT PRIMARY KEY,                 -- RegisterId
+  name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 80),
+  name_key TEXT NOT NULL UNIQUE,       -- the name trimmed, NFC, lower case; one name on one computer
+  backend_id TEXT, team_id TEXT,
+  last_pull_revision INTEGER NOT NULL DEFAULT 0, last_pull_at TEXT,
+  last_planning_pull_revision INTEGER NOT NULL DEFAULT 0,
+  adopt INTEGER NOT NULL DEFAULT 0 CHECK (adopt IN (0,1)),   -- 1 = made by this step; every workspace is still to be given it
+  created_at TEXT NOT NULL,
+  CHECK ((backend_id IS NULL) = (team_id IS NULL))
+);
+CREATE UNIQUE INDEX register_registers_team ON register_registers(backend_id, team_id) WHERE team_id IS NOT NULL;
+CREATE UNIQUE INDEX register_registers_adopt ON register_registers(adopt) WHERE adopt = 1;
+CREATE TABLE register_workspaces (
+  workspace_id TEXT NOT NULL,
+  register_id TEXT NOT NULL REFERENCES register_registers(id),
+  role TEXT NOT NULL CHECK (role IN ('main','shown')),
+  position INTEGER NOT NULL DEFAULT 0, -- order of the shown ones
+  PRIMARY KEY (workspace_id, register_id)
+);
+CREATE UNIQUE INDEX register_workspaces_main ON register_workspaces(workspace_id) WHERE role = 'main';
+CREATE INDEX register_workspaces_register ON register_workspaces(register_id);
+-- The register of before, when there was anything in it.
+INSERT INTO register_registers (id, name, name_key, backend_id, team_id, last_pull_revision, last_pull_at, last_planning_pull_revision, adopt, created_at)
+SELECT '00000000-0000-7000-8000-000000000001', 'My architecture', 'my architecture',
+       CASE WHEN s.team_id IS NULL THEN NULL ELSE s.backend_id END, CASE WHEN s.backend_id IS NULL THEN NULL ELSE s.team_id END,
+       coalesce(s.last_pull_revision, 0), s.last_pull_at, coalesce(s.last_planning_pull_revision, 0), 1, strftime('%Y-%m-%dT%H:%M:%fZ','now')
+FROM (SELECT 1) LEFT JOIN register_settings s ON s.id = 1
+WHERE s.team_id IS NOT NULL OR EXISTS (SELECT 1 FROM register_items) OR EXISTS (SELECT 1 FROM register_planning)
+   OR EXISTS (SELECT 1 FROM register_access);
+
+DROP TRIGGER register_fts_insert; DROP TRIGGER register_fts_update; DROP TRIGGER register_fts_delete;
+DROP TABLE register_fts;
+DROP INDEX register_items_type; DROP INDEX register_items_rel_from; DROP INDEX register_items_rel_to; DROP INDEX register_items_radar;
+DROP INDEX register_items_maturity; DROP INDEX register_items_portfolio;
+DROP INDEX register_planning_kind; DROP INDEX register_planning_parent; DROP INDEX register_planning_subject;
+ALTER TABLE register_items RENAME TO old_register_items;
+ALTER TABLE register_versions RENAME TO old_register_versions;
+ALTER TABLE register_links RENAME TO old_register_links;
+ALTER TABLE register_conflicts RENAME TO old_register_conflicts;
+ALTER TABLE register_publish_requests RENAME TO old_register_publish_requests;
+ALTER TABLE register_proposed_deletions RENAME TO old_register_proposed_deletions;
+ALTER TABLE register_planning RENAME TO old_register_planning;
+ALTER TABLE register_planning_versions RENAME TO old_register_planning_versions;
+ALTER TABLE register_planning_conflicts RENAME TO old_register_planning_conflicts;
+
+CREATE TABLE register_items (
+  row INTEGER PRIMARY KEY,             -- the row of register_fts; kept by every copy of the database
+  register_id TEXT NOT NULL REFERENCES register_registers(id),
+  id TEXT NOT NULL,                    -- RegisterItemId; one id may be in several registers
+  item_kind TEXT NOT NULL CHECK (item_kind IN ('element','relation','field_decl')),
+  core_type TEXT, rel_kind TEXT, rel_from TEXT, rel_to TEXT,
+  body TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('new','clean','edited','deleted','conflicting','removed')),
+  base_revision INTEGER CHECK (base_revision IS NULL OR base_revision >= 1),
+  version INTEGER NOT NULL CHECK (version >= 1),
+  provenance TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  criticality TEXT CHECK (criticality IS NULL OR criticality IN ('none','low','medium','high','mission_critical')),
+  radar_ring TEXT CHECK (radar_ring IS NULL OR radar_ring IN ('none','adopt','trial','assess','hold')),
+  radar_quadrant TEXT CHECK (radar_quadrant IS NULL OR radar_quadrant IN ('none','techniques','tools','platforms','languages_and_frameworks')),
+  maturity_current INTEGER CHECK (maturity_current IS NULL OR maturity_current BETWEEN 0 AND 5),
+  maturity_target INTEGER CHECK (maturity_target IS NULL OR maturity_target BETWEEN 0 AND 5),
+  maturity_assessed_on TEXT, start_date TEXT, end_date TEXT,
+  business_fit TEXT CHECK (business_fit IS NULL OR business_fit IN ('poor','insufficient','adequate','excellent')),
+  technical_fit TEXT CHECK (technical_fit IS NULL OR technical_fit IN ('poor','insufficient','adequate','excellent')),
+  UNIQUE (register_id, id),
+  FOREIGN KEY (register_id, rel_from) REFERENCES register_items(register_id, id),
+  FOREIGN KEY (register_id, rel_to) REFERENCES register_items(register_id, id),
+  CHECK (start_date IS NULL OR end_date IS NULL OR end_date >= start_date),
+  CHECK (item_kind = 'element' OR (criticality IS NULL AND radar_ring IS NULL AND radar_quadrant IS NULL AND maturity_current IS NULL
+         AND maturity_target IS NULL AND maturity_assessed_on IS NULL AND start_date IS NULL AND end_date IS NULL))
+);
+INSERT INTO register_items (register_id, id, item_kind, core_type, rel_kind, rel_from, rel_to, body, state, base_revision, version, provenance, updated_at,
+  criticality, radar_ring, radar_quadrant, maturity_current, maturity_target, maturity_assessed_on, start_date, end_date, business_fit, technical_fit)
+SELECT '00000000-0000-7000-8000-000000000001', id, item_kind, core_type, rel_kind, rel_from, rel_to, body, state, base_revision, version, provenance, updated_at,
+  criticality, radar_ring, radar_quadrant, maturity_current, maturity_target, maturity_assessed_on, start_date, end_date, business_fit, technical_fit
+FROM old_register_items;
+CREATE INDEX register_items_type ON register_items(register_id, core_type, state);
+CREATE INDEX register_items_rel_from ON register_items(register_id, rel_from, rel_kind);
+CREATE INDEX register_items_rel_to ON register_items(register_id, rel_to, rel_kind);
+CREATE INDEX register_items_radar ON register_items(register_id, radar_ring, radar_quadrant) WHERE core_type = 'it_component';
+CREATE INDEX register_items_maturity ON register_items(register_id, maturity_current) WHERE core_type = 'business_capability';
+CREATE INDEX register_items_portfolio ON register_items(register_id, business_fit, technical_fit) WHERE core_type = 'application';
+CREATE TABLE register_versions (
+  register_id TEXT NOT NULL, item_id TEXT NOT NULL, version INTEGER NOT NULL, body TEXT NOT NULL, recorded_at TEXT NOT NULL, recorded_to TEXT,
+  PRIMARY KEY (register_id, item_id, version),
+  FOREIGN KEY (register_id, item_id) REFERENCES register_items(register_id, id)
+);
+INSERT INTO register_versions SELECT '00000000-0000-7000-8000-000000000001', item_id, version, body, recorded_at, recorded_to FROM old_register_versions;
+CREATE TABLE register_links (
+  register_id TEXT NOT NULL, item_id TEXT NOT NULL, connector TEXT NOT NULL, scope TEXT NOT NULL, external_id TEXT NOT NULL,
+  external_revision TEXT, exchanged_at TEXT NOT NULL,
+  PRIMARY KEY (register_id, item_id, connector, scope),
+  UNIQUE (register_id, connector, scope, external_id),
+  FOREIGN KEY (register_id, item_id) REFERENCES register_items(register_id, id)
+);
+INSERT INTO register_links SELECT '00000000-0000-7000-8000-000000000001', item_id, connector, scope, external_id, external_revision, exchanged_at FROM old_register_links;
+CREATE TABLE register_conflicts (
+  register_id TEXT NOT NULL, item_id TEXT NOT NULL, theirs TEXT NOT NULL, theirs_revision INTEGER, source TEXT NOT NULL,
+  PRIMARY KEY (register_id, item_id),
+  FOREIGN KEY (register_id, item_id) REFERENCES register_items(register_id, id)
+);
+INSERT INTO register_conflicts SELECT '00000000-0000-7000-8000-000000000001', item_id, theirs, theirs_revision, source FROM old_register_conflicts;
+CREATE TABLE register_publish_requests (
+  approval_id TEXT PRIMARY KEY, register_id TEXT NOT NULL, change_set_hash TEXT NOT NULL, run_id TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('pending','sent','refused','rejected','withdrawn','expired')),
+  created_at TEXT NOT NULL             -- no reference: the record of a publish outlives its register
+);
+INSERT INTO register_publish_requests SELECT approval_id, '00000000-0000-7000-8000-000000000001', change_set_hash, run_id, state, created_at FROM old_register_publish_requests;
+CREATE TABLE register_proposed_deletions (
+  id TEXT PRIMARY KEY, register_id TEXT NOT NULL, item_id TEXT NOT NULL, connector TEXT NOT NULL,
+  reason TEXT NOT NULL, state TEXT NOT NULL CHECK (state IN ('proposed','confirmed','declined')), created_at TEXT NOT NULL,
+  FOREIGN KEY (register_id, item_id) REFERENCES register_items(register_id, id)
+);
+INSERT INTO register_proposed_deletions SELECT id, '00000000-0000-7000-8000-000000000001', item_id, connector, reason, state, created_at FROM old_register_proposed_deletions;
+CREATE TABLE register_planning (
+  register_id TEXT NOT NULL REFERENCES register_registers(id),
+  id TEXT NOT NULL,
+  record_kind TEXT NOT NULL CHECK (record_kind IN ('target','target_line','pattern','pattern_role','pattern_following','pattern_exception','pattern_link')),
+  parent_id TEXT, subject_id TEXT, body TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('new','clean','edited','deleted','conflicting','removed')),
+  base_revision INTEGER CHECK (base_revision IS NULL OR base_revision >= 1),
+  version INTEGER NOT NULL CHECK (version >= 1),
+  provenance TEXT NOT NULL CHECK (provenance IN ('local','shared')),
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (register_id, id),
+  CHECK ((record_kind IN ('target','pattern')) = (parent_id IS NULL))
+);
+INSERT INTO register_planning SELECT '00000000-0000-7000-8000-000000000001', id, record_kind, parent_id, subject_id, body, state, base_revision, version, provenance, updated_at FROM old_register_planning;
+CREATE INDEX register_planning_kind ON register_planning(register_id, record_kind, state);
+CREATE INDEX register_planning_parent ON register_planning(register_id, parent_id, record_kind);
+CREATE INDEX register_planning_subject ON register_planning(register_id, subject_id);
+CREATE TABLE register_planning_versions (
+  register_id TEXT NOT NULL, record_id TEXT NOT NULL, version INTEGER NOT NULL, body TEXT NOT NULL, recorded_at TEXT NOT NULL, recorded_to TEXT,
+  PRIMARY KEY (register_id, record_id, version),
+  FOREIGN KEY (register_id, record_id) REFERENCES register_planning(register_id, id)
+);
+INSERT INTO register_planning_versions SELECT '00000000-0000-7000-8000-000000000001', record_id, version, body, recorded_at, recorded_to FROM old_register_planning_versions;
+CREATE TABLE register_planning_conflicts (
+  register_id TEXT NOT NULL, record_id TEXT NOT NULL, theirs TEXT NOT NULL, theirs_revision INTEGER,
+  PRIMARY KEY (register_id, record_id),
+  FOREIGN KEY (register_id, record_id) REFERENCES register_planning(register_id, id)
+);
+INSERT INTO register_planning_conflicts SELECT '00000000-0000-7000-8000-000000000001', record_id, theirs, theirs_revision FROM old_register_planning_conflicts;
+
+DROP TABLE old_register_planning_conflicts; DROP TABLE old_register_planning_versions; DROP TABLE old_register_planning;
+DROP TABLE old_register_proposed_deletions; DROP TABLE old_register_publish_requests; DROP TABLE old_register_conflicts;
+DROP TABLE old_register_links; DROP TABLE old_register_versions; DROP TABLE old_register_items;
+DROP TABLE register_settings;          -- its one row is now in register_registers
+
+CREATE VIRTUAL TABLE register_fts USING fts5(name, description, tags, content='', tokenize='unicode61');
+INSERT INTO register_fts(rowid, name, description, tags)
+SELECT row, json_extract(body, '$.name'), coalesce(json_extract(body, '$.description'), ''), coalesce(json_extract(body, '$.tags'), '')
+FROM register_items WHERE item_kind = 'element';
+CREATE TRIGGER register_fts_insert AFTER INSERT ON register_items WHEN new.item_kind = 'element' BEGIN
+  INSERT INTO register_fts(rowid, name, description, tags)
+  VALUES (new.row, json_extract(new.body, '$.name'), coalesce(json_extract(new.body, '$.description'), ''), coalesce(json_extract(new.body, '$.tags'), ''));
+END;
+CREATE TRIGGER register_fts_update AFTER UPDATE OF body ON register_items WHEN new.item_kind = 'element' BEGIN
+  INSERT INTO register_fts(register_fts, rowid, name, description, tags)
+  VALUES ('delete', old.row, json_extract(old.body, '$.name'), coalesce(json_extract(old.body, '$.description'), ''), coalesce(json_extract(old.body, '$.tags'), ''));
+  INSERT INTO register_fts(rowid, name, description, tags)
+  VALUES (new.row, json_extract(new.body, '$.name'), coalesce(json_extract(new.body, '$.description'), ''), coalesce(json_extract(new.body, '$.tags'), ''));
+END;
+CREATE TRIGGER register_fts_delete AFTER DELETE ON register_items WHEN old.item_kind = 'element' BEGIN
+  INSERT INTO register_fts(register_fts, rowid, name, description, tags)
+  VALUES ('delete', old.row, json_extract(old.body, '$.name'), coalesce(json_extract(old.body, '$.description'), ''), coalesce(json_extract(old.body, '$.tags'), ''));
+END;
+```
+
+**Rollback.** The step drops tables after copying every row. Going back means restoring the copy of the database that is made before a migration (DatabaseMigrations.md, step 7) with the previous ordin; what was changed since is lost.
+
+### Error table
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| The workspace has no main register | 409 | `RGS_NO_REGISTER` | `{"code":"RGS_NO_REGISTER","message":"…"}` |
+| The register does not exist, or the workspace neither uses nor shows it | 404 | `RGS_REGISTER_UNKNOWN` | same shape |
+| A register of that name exists | 409 | `RGS_REGISTER_NAME` | same shape |
+| A 51st register, or a 5th shown one | 409 | `RGS_REGISTER_LIMIT` | same shape |
+| A change aimed at a register, or an item of one, that is only shown | 409 | `RGS_OTHER_REGISTER` | same shape |
+| The team has another register on this computer | 409 | `RGS_TEAM_TAKEN` | same shape |
+| What a register holds changed since it was counted | 409 | `RGS_VERSION_STALE` | same shape |
+
+### Acceptance criteria
+
+```gherkin
+Feature: Named registers (RGS-NR-1 to RGS-NR-9)
+
+  Scenario: Happy path — the register of before is kept whole
+    Given a database at step 3 with a connected team, conflicts, versions, targets, patterns, connector links and agents' levels
+    When step 4 runs and adopt is called with two workspaces
+    Then one register holds every row, both workspaces use it, and every report answers as before
+
+  Scenario: Edge case — nothing to keep
+    Given a database at step 3 whose register was never used
+    When step 4 runs
+    Then there is no register, and Main answers RGS_NO_REGISTER for every workspace
+
+  Scenario: Happy path — one id in two registers
+    Given registers A and B that both hold the element 21
+    When the element is renamed and then deleted in A
+    Then B's element, its versions and its search results are as they were
+
+  Scenario: Every method keeps to its register
+    Given registers A and B filled with the same ids and different contents
+    When each method of Register is called on A
+    Then no answer holds a value of B, and no row of B has changed
+
+  Scenario Outline: Error path — what a workspace may reach
+    Given a workspace with main register A that shows B, and a register C
+    When <request> is made from it
+    Then the answer is <code>
+    Examples:
+      | request                                        | code                 |
+      | a search in C                                  | RGS_REGISTER_UNKNOWN |
+      | a search in a register that does not exist     | RGS_REGISTER_UNKNOWN |
+      | an edit in B                                   | RGS_OTHER_REGISTER   |
+      | a relation from an element of A to one of B    | RGS_OTHER_REGISTER   |
+      | a relation from an element of A to one of C    | RGS_NOT_FOUND        |
+      | a copy from C                                  | RGS_REGISTER_UNKNOWN |
+
+  Scenario: Agents — each action, each caller, each register
+    Given agents of each level and Ordin in that workspace
+    When each action of the tool is called for A, B and C
+    Then A answers by the caller's level, B answers reads only, and C answers RGS_REGISTER_UNKNOWN
+
+  Scenario: Happy path — a pattern is copied
+    Given a pattern of B with three roles, two connections, an approved element and a following application
+    When it is copied from the workspace of A
+    Then A holds one pattern, three roles and two connections with new ids, left_out names the approved element, and B is unchanged
+
+  Scenario: Edge case — an extra field in both registers
+    Given a value of the field "hosting", text in B and a list in A that lacks the value
+    When its element is copied
+    Then the copy has no value for it and left_out names the field
+
+  Scenario: Happy path — two teams
+    Given A connected to the team "North" and B to the team "South"
+    When A is published
+    Then the server receives A's changes for North and nothing of B
+
+  Scenario: Error path — a team that is taken
+    When B is connected to "North"
+    Then RGS_TEAM_TAKEN is returned and B's connection is as it was
+
+  Scenario: Error path — a register that grew while it was looked at
+    Given the contents of A were read and an element was added since
+    When A is deleted with those contents as expect
+    Then RGS_VERSION_STALE is returned and nothing is deleted
+
+  Scenario: Edge case — a file of before
+    Given a register file without a name
+    When it is read into A
+    Then the preview's register_name is null and the import works as before
+```
+
+### Non-functional requirements
+
+- **Performance:** with 5 registers of 5,000 elements and 20,000 relations each, every figure stated above for one register holds for the main one. Step 4 on a register of that size takes under 10 s. `delete_register` of one takes under 5 s.
+- **Security:** `at` is the one gate for commands and tool calls, and the workspace of a tool call comes from its session. A test reads this module's source and fails when a statement on one of its tables does not name `register_id`, apart from retention and `list`.
+- **Observability:** Journal events `register_created`, `register_renamed`, `register_deleted { elements, relations, planning, fields }`, `register_workspace_set { workspace_id, shown }` and `register_copied { items, left_out }`, each with `register_id`, as every event of this module from now on. No log line holds a register's name.
+
+**Gaps:** None.

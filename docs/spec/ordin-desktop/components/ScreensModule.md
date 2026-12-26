@@ -11263,3 +11263,82 @@ Feature: Pictures, order, files and set-up on the architecture screens (SM-RG-21
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-26 — Settings › Meeting minutes needs no workspace (SM-MIN-ST-1) (Approved)
+
+> **Status:** Approved by the user 2026-12-26 ("Meeting minutes in settings is empty"). derivedFromHld: 0.99.32 (decision 137). Amends SM-MIN-9.
+
+- **SM-MIN-ST-1** Settings › Meeting minutes reads `minutes.status` with no workspace (ServiceApi.md SVC-MIN-ST-1) and always draws its cards, also before the first workspace exists. When the read fails, the error line shows, with **Try again** when the error offers it; the section never shows its heading alone after an answer.
+
+```gherkin
+Feature: Settings › Meeting minutes needs no workspace (SM-MIN-ST-1)
+  Scenario: Happy path — a new ordin
+    Given an ordin with no workspace
+    When the person opens Settings › Meeting minutes
+    Then Speech model, Recordings and OBS are shown
+  Scenario: Error path — the status cannot be read
+    When minutes.status answers an error whose action is try_again
+    Then its sentence is shown with Try again
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — Named registers on the architecture screens (SM-RG-31 to SM-RG-37) (ADR-151; UX-A118; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.33 (decision 138, ADR-151 note of 2026-12-26 on named registers). Amends SM-RG-11, SM-RG-12 and SM-RG-16 (the line "The same register in all your workspaces." is removed), SM-RG-4, SM-RG-27 and SM-RG-28. Data: RegisterService.md RGS-NR-1 to RGS-NR-9; ServiceApi.md SVC-RG-7, SVC-RG-8.
+
+- **SM-RG-31 The register's name is always in sight.** Under the heading of every architecture screen stands the main register's name, then, when other workspaces use it, "Also used in Payments and Risk". The forms, the change set review, the import page and the delete page show the name in the same place. **Publish**, the ⋯ menu and the tier switch are the main register's.
+- **SM-RG-32 The first time.** In a workspace with no main register, every row under **Architecture** opens one page in place of its view: "Which register does this workspace use?" It offers the person's registers, each with its number of elements and the workspaces that use it, and last **A new register** with a name field, filled with the workspace's name. With one register, that one is chosen at first; with several, none; with none, only the new one is offered. The words: "Everything you add or change here goes to the register you choose. You can change this later." The verb is **Use this register**, the page's one main action. Afterwards the view that was asked for is drawn. Leaving the page stores nothing.
+- **SM-RG-33 Registers in this workspace…** is in the ⋯ menu of every architecture screen and opens a form in the centre, ending in **Save** and **Cancel** (SM-IB-1).
+  - **Main register**: a list of the person's registers and **A new register**, which shows a name field. When it is changed the form says "Changes made in this workspace will go to [name]. The agents here keep their level of access, for that register."
+  - **Also show, to read**: a tick box for each other register, at most four. With four ticked the rest are disabled, with the words "At most four". Under it: "Agents here that may read the register can read these too."
+  - With one register only: "You have no other register to show."
+- **SM-RG-34 Shown registers beside the main one.** A view draws the main register first, then each shown one in a frame of its own, in the order of the form, headed with its name, "Read only" and an arrow that folds it. The view's fields, such as **Colour by** and the dates, are for all frames; a choice that names an item of the main register, such as the roadmap's **Target**, is for the main one only.
+  - In all views but the dependency map, which starts from one chosen element and stays in that element's register. Target architectures and Reference patterns list a shown register's records in its frame, and each opens as SM-RG-17 and SM-RG-18 say, without a menu that changes it.
+  - Each frame has its own counts, legend and empty state. No count, share or colour class adds two registers.
+  - Every item of a frame has its register's name in its accessible name and its tooltip: "Billing, in Group standards". A table has a column **Register** as soon as a register is shown, and the element list's search and filters work on every frame.
+  - A shown register is drawn as it is on this computer; the tier switch does not change it. A frame is read when it is first unfolded, and frames are open at first. One that fails shows its error in its own frame, and the others are drawn.
+- **SM-RG-35 Copy to [main register]…** is in the ⋯ menu of a shown register's element card and of its pattern, and is the only entry there that writes. A confirmation (UX-A57) says "Adds a copy of Billing to Payments programme. The two are not linked: later changes to one do not reach the other." Its verb is **Copy**. Afterwards the copy is opened in the main register with the words "Copied." and, when something was left out, "Left out, because it belongs to Group standards:" with the names.
+- **SM-RG-36 Files, PDF and access.**
+  - **Export…** proposes the file name "[register name] [date]". The import page says "From the register [name]", when the file names one, and "Into [main register]". The delete page and its confirmation name the main register.
+  - **Save as PDF…** saves the frames that are unfolded. Its title is the view's name and the main register's; each shown register is a section with its name and "Read only", its tables have the column **Register**, and each drawing says its register in its words. The register report is of the main register alone.
+  - The agent access choice of SM-RG-4 says under it "For this workspace's main register, [name]. The registers shown beside it can only be read."
+- **SM-RG-37 Settings › Architecture registers**, in place of **Architecture register** (SM-RG-27): a table of all registers with name, number of elements, workspaces and team, and "Not used in any workspace" where that is so. **New register…** is a plus and the section's one main action. Choosing a register opens its **Your team** and **Extra fields**, as SM-RG-27 describes them. A row's ⋯ menu: **Rename…** and **Delete…**.
+  - **Delete…** shows the numbers of `register.contents` in words, "Deletes 214 elements, 380 relations and 6 targets and patterns", the workspaces that use or show it, and the number of changes not published. With a team it adds "Your team's register stays as it is." It offers **Export first…**. The person types the register's name to confirm, and the verb is **Delete this register**. When the numbers have changed, the page shows the new ones and says so.
+  - A team that another register is connected to is listed disabled, with "Used by [name]".
+- **SM-RG-25 (addition).** The relation form opened from an initiative's ⋯ menu brings itself into view and takes the focus; **Cancel** gives the focus back to the initiative. An entry of a ⋯ menu runs when it is chosen with the mouse: pressing it does not move the focus out of the menu, which would close it before the click. *Built 2026-12-26, after the user found that nothing happened.*
+- **Rules.** SM-RG-20 and SM-RG-30 hold for all of the above. A view with one shown register of 5,000 elements is drawn within twice the time of its limit for one. Every text is in the four catalogues, and none names a company. Open screens read `register.workspace` again after `register.set_workspace`, `register.rename` and `register.delete_register`.
+
+```gherkin
+Feature: Named registers on the architecture screens (SM-RG-31 to SM-RG-37)
+  Scenario: Happy path — the first time in a workspace
+    Given one register, "Payments programme", and a new workspace
+    When the person opens Landscape map there and presses Use this register
+    Then the landscape map of "Payments programme" is drawn with that name under its heading
+  Scenario: Edge case — leaving without choosing
+    When the person opens Architecture in a new workspace and closes the tab
+    Then no register was made, and the same question is asked the next time
+  Scenario: Happy path — another register beside it
+    Given a workspace that shows "Group standards"
+    When the element list is opened
+    Then "Billing" stands once in each frame, each row names its register, and each frame has its own count
+  Scenario: Edge case — nothing to change in a shown register
+    Given an element of "Group standards" is open
+    Then its ⋯ menu holds Copy to Payments programme… and neither Edit… nor Delete…
+  Scenario: Happy path — a copy
+    Given an element with a value the main register cannot hold
+    When the person copies it
+    Then the copy opens in the main register and the value left out is named
+  Scenario: Error path — one frame that fails
+    When the report of a shown register answers an error
+    Then its frame shows the sentence and the main register is drawn
+  Scenario: Error path — a team that is taken
+    Given "Payments programme" is connected to the team "North"
+    When the person opens Your team of another register
+    Then "North" is disabled with "Used by Payments programme"
+  Scenario: Error path — a register that changed while the person confirmed
+    When register.delete_register answers RGS_VERSION_STALE
+    Then the page shows the new numbers, says that they changed, and nothing was deleted
+```
+
+**Gaps:** None.

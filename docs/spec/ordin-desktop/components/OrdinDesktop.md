@@ -4296,7 +4296,7 @@ Feature: The register file and the PDF on this computer (DSK-RG-3 to DSK-RG-5)
 
 > **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.31 (decision 135). Replaces, for these switches, the rule of DSK-UP-1 and DSK-TW-1 that every other switch stays off by default.
 
-- **DSK-RG-6 On by default.** `apps/desktop/Cargo.toml` reads `default = ["team-knowledge", "minutes", "copilot", "sandbox", "register", "team-memory"]`; `team-memory` turns on `team-workspace`. The switches stay, so a build can still leave them out by name, and such a build answers their commands with `SVC_NOT_IN_THIS_VERSION`. The server's switches do not change.
+- **DSK-RG-6 On by default.** *(The list also holds `leanix` from DSK-LX-3, below.)* `apps/desktop/Cargo.toml` reads `default = ["team-knowledge", "minutes", "copilot", "sandbox", "register", "team-memory"]`; `team-memory` turns on `team-workspace`. The switches stay, so a build can still leave them out by name, and such a build answers their commands with `SVC_NOT_IN_THIS_VERSION`. The server's switches do not change.
   - A desktop that has joined no team keeps its register on this computer, sends nothing to a team server for it, and shows no team entry except where a team is joined or connected.
   - Access to a team's data is decided by its team server from the paired desktop's key and the person's role, never by the build.
 
@@ -4312,6 +4312,61 @@ Feature: The register and the team functions in every desktop (DSK-RG-6)
   Scenario: Error path — a person who is not a member
     When a desktop asks a team server for a team its person does not belong to
     Then the team server refuses, whatever switches the desktop was built with
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — LeanIX is in every desktop (DSK-LX-3) (ADR-148; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.32 (decision 136). Amends DSK-RG-6 (the list of default switches) and, for this switch, the rule of DSK-UP-1 that every other switch stays off by default.
+
+- **DSK-LX-3 On by default.** `apps/desktop/Cargo.toml` reads `default = ["team-knowledge", "minutes", "copilot", "sandbox", "register", "team-memory", "leanix"]`. The switch stays, so a build can still leave LeanIX out by name; DSK-LX-1's scenario for such a build is kept.
+  - A person who has not connected LeanIX sees one more section in Settings, **LeanIX**, and nothing else changes: no agent holds a LeanIX permission and no request goes to LeanIX until the person signs in there.
+  - The start line of the log names every switch that is on, `leanix`, `register`, `team-memory` and `team-workspace` among them.
+
+```gherkin
+Feature: LeanIX in every desktop (DSK-LX-3)
+  Scenario: Happy path — a default build
+    Given a desktop built with the default switches
+    Then leanix.status is answered and Settings shows LeanIX
+  Scenario: Edge case — never connected
+    Given that desktop and a person who has not signed in to LeanIX
+    When ordin starts
+    Then leanix.status answers not connected and no request leaves the computer for LeanIX
+  Scenario: Error path — a build without the switch
+    When leanix.status is sent to a desktop built without leanix
+    Then the answer is SVC_NOT_IN_THIS_VERSION
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — The first named register and removed workspaces (DSK-RG-7, DSK-RG-8) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.33 (decision 138, ADR-151 note of 2026-12-26 on named registers). Counterparts: RegisterService.md RGS-NR-4, RGS-NR-7, RGS-NR-9.
+
+- **DSK-RG-7 The register of before.** At each start, after the Register Service has started and before the window can send a command, the program calls `adopt` with the text `register-first-name` in the person's language and the ids of every workspace, those in the bin included. When `adopt` fails, the failure is logged with its code and the start goes on: Architecture then asks which register a workspace uses, the one of before is among them, and the next start tries again.
+- **DSK-RG-8 A workspace that is gone.** `workspaces.delete_from_bin` and `workspaces.empty_bin` call `workspace_removed` for each workspace they remove, beside the calls of DSK-MIN-1 and DSK-LX-1. It deletes the workspace's choice and its agents' levels, and no register. Moving a workspace to the bin changes nothing.
+- DSK-RG-1's `team_revision` events go to the Register Service as before, which finds the register connected to that team. DSK-RG-3 proposes the file name the screen sends, which holds the register's name (ScreensModule.md SM-RG-36).
+
+| Condition | Result | Retried |
+|---|---|---|
+| `adopt` fails | Logged; the start goes on | At the next start |
+| `workspace_removed` fails | Logged; the workspace is removed all the same | No |
+
+```gherkin
+Feature: The first named register and removed workspaces (DSK-RG-7, DSK-RG-8)
+  Scenario: Happy path — after the update
+    Given an ordin with a used register and three workspaces, one of them in the bin
+    When the new version starts
+    Then each of the three has the register as its main one
+  Scenario: Edge case — a second start
+    Given a workspace added since, with no choice
+    When ordin starts again
+    Then that workspace still has none
+  Scenario: Error path — a removed workspace
+    Given a workspace that is the only one to use a register
+    When it is deleted from the bin
+    Then the register is listed, with no workspace
 ```
 
 **Gaps:** None.

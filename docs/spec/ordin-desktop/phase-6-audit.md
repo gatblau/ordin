@@ -869,3 +869,48 @@ None.
 ### Verdict
 
 **Passed.** Approved by the user 2026-12-26.
+
+## Audit 2026-12-26 — LeanIX in every desktop, and the minutes settings without a workspace (DSK-LX-3, SVC-MIN-ST-1, MIN-ST-1, SM-MIN-ST-1)
+
+| Item | Result |
+|---|---|
+| Every action has inputs, outputs, steps and errors | Pass (`MinutesStatusInput`; two error rows in SVC-MIN-ST-1) |
+| Happy, edge and error scenarios | Pass for DSK-LX-3 (all three); SVC-MIN-ST-1 and SM-MIN-ST-1 have the happy case, which is the edge case of no workspace, and an error path; MIN-ST-1 adds no failure of its own |
+| Every code used has a registry row | Pass (none new) |
+| Cross-component contracts stated on both sides | Pass (`minutes.status`: MIN-ST-1, SVC-MIN-ST-1, SM-MIN-ST-1, WIRE-MIN-6) |
+| `derivedFromHld` equal to the HLD revision | Pass (0.99.32) |
+| Revision bump has a changelog line | Pass |
+
+### Verdict
+
+**Passed.** Approved by the user 2026-12-26 ("yes to both, update the specs and build").
+
+## Audit 2026-12-26 — Named registers (ST-RG-1, RGS-NR-1 to RGS-NR-9, SVC-RG-7, SVC-RG-8, DSK-RG-7, DSK-RG-8, SM-RG-31 to SM-RG-37, EH-RG-4, DM-RG-4)
+
+| Item | Result |
+|---|---|
+| Every entity has a complete data model | Pass (`RegisterAt`, `RegisterSummary`, `RegisterContents`, `WorkspaceRegisters`, `CopyWhat`, `Copied`; tables in migration 4) |
+| Every action has inputs, outputs, steps and errors | Pass (RGS-NR-1 to RGS-NR-9; every variant of `RegisterAt` against every need) |
+| At least three scenarios per amendment: happy, edge, error | Pass (all seven amendments that carry scenarios) |
+| Error tables of two rows or more | Pass (RegisterService.md seven, ServiceApi.md two, OrdinDesktop.md two) |
+| Every code used has a registry row | Pass (six new in EH-RG-4; the others are in EH-RG-1 to EH-RG-3) |
+| Cross-component contracts stated on both sides | Pass (`at`: ST-RG-1, RGS-NR-2, SVC-RG-7; `adopt` and `workspace_removed`: RGS-NR-9, DSK-RG-7, DSK-RG-8; `register-first-name`: DSK-RG-7, SA-RG-54) |
+| Build order is a valid DAG | Pass (no new crate or dependency) |
+| Example input and output | Pass (the tool's search; the JSON parses) |
+| Security for every entry point | Pass (one gate; a hidden register and a missing one give the same answer) |
+| Performance targets | Pass (RegisterService.md, SM-RG rules) |
+| Destructive changes | Pass (rule 12b; rollback stated; deleting a register is counted, named and confirmed) |
+| Table text | Pass for SQLite: run on a copy of the sample register of 118 items and 24 planning records, and on an empty one. Every row and every body kept, integrity and references without a finding, search as before; one id in two registers accepted; a relation across registers, a second main register and a team used twice refused. Connector links, conflicts and a connected team had no rows there: §7.27 step 1 tests them |
+| UX guidelines | Pass (§4 one main action and menus; UX-A14, UX-A57, UX-A59, UX-A117; §10 no meaning by place or colour alone) |
+| `derivedFromHld` on every amendment and equal to the HLD revision | Pass (0.99.33) |
+| Every new term in the HLD glossary | Pass (Main register, Shown register) |
+| Revision bump has a changelog line | Pass |
+| Every acceptance criterion of the change is traced | Pass (checked one by one, 1 to 19). One reading: "every item is marked" is a frame with the name around a drawing, and the name in each item's accessible name, tooltip and table row (SA-RG-50) |
+
+### Gaps
+
+None.
+
+### Verdict
+
+**Passed.** Approved by the user 2026-12-26.

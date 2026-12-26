@@ -433,6 +433,7 @@
 - **R-146 — The two carriers drift apart in behaviour.** *Added in revision 0.99.22 (ADR-151).* One carrier interface and one test suite run against both carriers.
 - **R-147 — A desktop key identifies a computer, not a person.** *Added in revision 0.99.22 (ADR-151).* Authors on change sets and Team activity are attested by the desktop; company sign-in remains an option where proven identities are required.
 - **R-148 — On-demand refresh slows an answer when a large source has changed.** *Added in revision 0.99.22 (ADR-151).* Only changed documents are re-read; ADR-113's deadlines return the current graph with **More found** to follow.
+- **R-149 — Two registers describe the same system differently.** *Added in revision 0.99.33 (ADR-151).* It is the price of keeping registers apart. Every item of a shown register carries its register's name, counts are never added across registers, and nothing is matched by name.
 
 ## Alternatives considered
 

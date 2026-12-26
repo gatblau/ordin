@@ -1782,3 +1782,16 @@ None. G-SY-1 is closed (CatalogueService.md CAT-TA-1 to CAT-TA-5).
 8. **Files on screen.** SM-RG-28 to SM-RG-30. Gate: the register tests of `apps/desktop/ui` and the catalogue check.
 9. **Save and Cancel everywhere.** SM-IB-1. Gate: the whole `apps/desktop/ui` suite.
 10. **In every desktop.** DSK-RG-6: the default switches, the comments that name them, and the `Makefile` lines that repeat a default. Gate: `cargo test -p ordin-desktop` with the default switches and with `--no-default-features`; a check that the default build answers `register.status`; then a smoke test by the user on a default build, before the full gate and the Windows build.
+
+## 7.27 Named registers (*added 2026-12-26, ADR-151; Approved*)
+
+> derivedFromHld: 0.99.33. Specs: SharedTypes.md ST-RG-1; RegisterService.md RGS-NR-1 to RGS-NR-9; ServiceApi.md SVC-RG-7, SVC-RG-8; OrdinDesktop.md DSK-RG-7, DSK-RG-8; ScreensModule.md SM-RG-31 to SM-RG-37; ErrorHandling.md EH-RG-4; DatabaseMigrations.md DM-RG-4; phase-1-analysis.md SA-RG-45 to SA-RG-54. Depends on the whole of §7.26. No new crate and no new dependency between crates.
+
+1. **Tables.** ST-RG-1, DM-RG-4 and the codes of EH-RG-4 with their sentences. Gate: the migration tests of DM-RG-4 with rows in all eleven tables, and the ten second figure.
+2. **One register behind one gate.** RGS-NR-2 and RGS-NR-9: `at`, `Register`, every statement by register, and `adopt`. The present behaviour, with one register. Gate: every present test of `ordin-register`; the test that calls each method with the same ids in two registers; the source test.
+3. **Registers and workspaces.** RGS-NR-1, RGS-NR-3 and RGS-NR-4. Gate: `cargo test -p ordin-register`.
+4. **Teams, files and copying.** RGS-NR-5, RGS-NR-7 and RGS-NR-8. Gate: `cargo test -p ordin-register`, with two registers and two teams against a stand-in team server that records what it receives.
+5. **Agents.** RGS-NR-6. Gate: the table of each action, caller and register.
+6. **Service API and desktop.** SVC-RG-7, SVC-RG-8, DSK-RG-7, DSK-RG-8, and the generated TypeScript. The screens send `Main`. Gate: `cargo test -p ordin-service-api -p ordin-desktop`, with the default switches and with none, and the register tests of `apps/desktop/ui`.
+7. **Choosing a register.** SM-RG-31 to SM-RG-33 and SM-RG-37. Gate: the register and settings tests of `apps/desktop/ui`, and the catalogue check.
+8. **Shown registers and copying.** SM-RG-34 to SM-RG-36. Gate: the same, with a PDF read back; then a smoke test by the user, before the full gate and the Windows build.
