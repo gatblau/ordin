@@ -576,6 +576,7 @@ async fn the_twelve_reports_answer_at_the_shared_revision() {
         ("maturity_gap", json!({})),
         ("dependency_impact", json!({ "id": app })),
         ("duplication", json!({})),
+        ("technology_overlap", json!({})),
         ("portfolio", json!({})),
         (
             "matrix",
@@ -611,6 +612,9 @@ async fn the_twelve_reports_answer_at_the_shared_revision() {
     );
     assert_eq!(figure(&reports["matrix"], "cells")["count"], json!(2));
     assert_eq!(reports["duplication"].figures[0].key, cap.to_string());
+    // The list behind a capability is its own applications, on this tier too.
+    let behind = &reports["duplication"].figures[0].drill_down.filters;
+    assert_eq!((behind.len(), behind[0].field.as_str()), (1, "id"));
     assert!(reports["roadmap"]
         .figures
         .iter()

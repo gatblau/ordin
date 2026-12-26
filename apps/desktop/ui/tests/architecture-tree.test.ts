@@ -47,7 +47,7 @@ describe('Architecture in the workspace tree', () => {
     row(target, 'Architecture').click();
     flushSync();
     expect(app.screens.front(scope)).toBe('register');
-    expect([...target.querySelectorAll('.tree-group button.tree-row')].map(text)).toEqual(['Inventory', 'Landscape map', 'Application portfolio', 'Matrix', 'Technology radar', 'Roadmap', 'Maturity assessment']);
+    expect([...target.querySelectorAll('.tree-group button.tree-row')].map(text)).toEqual(['Inventory', 'Landscape map', 'Dependency map', 'Overlap heat map', 'Application portfolio', 'Matrix', 'Technology radar', 'Roadmap', 'Maturity assessment']);
     row(target, 'Technology radar').click();
     row(target, 'Roadmap').click();
     expect(app.screens.tabs(scope)).toEqual([{ key: 'register' }, { key: 'register:radar' }, { key: 'register:roadmap' }]);

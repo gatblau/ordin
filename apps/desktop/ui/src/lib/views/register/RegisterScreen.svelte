@@ -2,13 +2,16 @@
   // The Architecture screens (SM-RG-1, SM-RG-11): without an instance, the element list; with one, the
   // planning view it names. Each has a header with a switch between "Your draft" and the shared tier, one
   // main action **Publish** shown only when a team is connected and there are local changes, and the ⋯
-  // menu: Pull from the team server, Connect to a team…, Declare an extra field…. The planning widgets are
-  // content, not actions (SM-RG-7).
+  // menu: Add an element…, Pull from the team server, Connect to a team…, Declare an extra field…. The
+  // planning widgets are content, not actions (SM-RG-7). **Add an element…** is also a plus in the header;
+  // while its form or the edit form is open it fills the centre and **Publish** is not shown (SM-RG-13).
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-1
   // spec: ordin-desktop/components/ScreensModule#SM-RG-3
   // spec: ordin-desktop/components/ScreensModule#SM-RG-7
   // spec: ordin-desktop/components/ScreensModule#SM-RG-11
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-12
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-13
   import { onMount, tick } from 'svelte';
 
   import { t } from '../../i18n/fluent';
@@ -23,10 +26,12 @@
   import DeclareFieldDialog from './DeclareFieldDialog.svelte';
   import DependencyMap from './DependencyMap.svelte';
   import ElementCard from './ElementCard.svelte';
+  import ElementForm from './ElementForm.svelte';
   import ElementList from './ElementList.svelte';
   import LandscapeMap from './LandscapeMap.svelte';
   import MaturityAssessment from './MaturityAssessment.svelte';
-  import { everything, outcome, REGISTER_VIEWS } from './register-model';
+  import OverlapMap from './OverlapMap.svelte';
+  import { everything, FIRST_TYPE, outcome, REGISTER_VIEWS } from './register-model';
   import RegisterMatrix from './RegisterMatrix.svelte';
   import ReportFigure from './ReportFigure.svelte';
   import RoadmapWidget from './RoadmapWidget.svelte';
@@ -48,6 +53,8 @@
   let open = $state<{ id: string; relatedTo: { id: string; name: string } | null } | null>(null);
   let card = $state<HTMLElement | null>(null);
   let list = $state<HTMLElement | null>(null);
+  /** The form in the centre: `id` null adds an element, else it changes that one. */
+  let form = $state<{ id: string | null } | null>(null);
   let dependencies = $state<{ id: string; name: string } | null>(null);
 
   async function loadStatus(): Promise<void> {
@@ -96,6 +103,28 @@
     return () => clearInterval(timer);
   });
 
+  function edit(id: string | null): void {
+    menuOpen = false;
+    pane = 'none';
+    form = { id };
+  }
+  /** Everything drawn is read again, and the saved element's card opens. */
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-13
+  async function saved(id: string): Promise<void> {
+    form = null;
+    stamp += 1;
+    void loadStatus();
+    await openCard(id);
+  }
+  function changed(what: 'relations' | 'deleted'): void {
+    if (what === 'deleted') {
+      open = null;
+      dependencies = null;
+    }
+    stamp += 1;
+    void loadStatus();
+  }
+
   function choose(next: typeof pane): void {
     menuOpen = false;
     pane = next;
@@ -104,10 +133,10 @@
   let arriving: string | null = null;
   /** Opens the element card. It can be below what opened it, so the focus and the view move to it. */
   // spec: ordin-desktop/components/ScreensModule#SM-RG-2
-  async function openCard(id: string, relatedTo: { id: string; name: string } | null = null): Promise<void> {
+  async function openCard(id: string, relatedTo: { id: string; name: string } | null = null, keepMap = false): Promise<void> {
     arriving = open?.id === id ? null : id;
     open = { id, relatedTo };
-    dependencies = null;
+    if (!keepMap) dependencies = null;
     await tick();
     card?.focus();
   }
@@ -130,26 +159,27 @@
 
 <section class="register screen-section" aria-labelledby="register-heading">
   <header class="screen-header">
-    <h2 id="register-heading">{t('register-heading')}</h2>
-    <label>{t('register-tier-switch')}
-      <select bind:value={tier} aria-label={t('register-tier-switch')}>
+    <div class="title"><h2 id="register-heading">{t(view?.label ?? 'register-heading')}</h2><p class="notice small">{t('register-one-for-all')}</p></div>
+    <label class="tier-switch">{t('register-tier-switch')}
+      <select bind:value={tier} disabled={form !== null} aria-label={t('register-tier-switch')}>
         <option value="local">{t('register-tier-local')}</option>
         {#if connected}<option value="shared">{t('register-tier-shared', { revision: status?.shared_revision ?? 0 })}</option>{/if}
       </select>
     </label>
-    {#if canPublish}<button type="button" data-default="true" class="publish" onclick={() => (pane = 'review')}>{t('register-publish')}</button>{/if}
-    <div class="menu-host">
+    {#if tier === 'local' && form === null}<button type="button" class="icon-button" aria-label={t('register-add-element')} title={t('register-add-element')} onclick={() => edit(null)}><Icon name="plus" /></button>{/if}
+    {#if canPublish && form === null}<button type="button" data-default="true" class="publish" onclick={() => (pane = 'review')}>{t('register-publish')}</button>{/if}
+    {#if form === null}<div class="menu-host">
       <button type="button" class="icon-button" aria-label={t('register-menu')} title={t('register-menu')} aria-haspopup="menu" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><Icon name="more" /></button>
       {#if menuOpen}
         <div role="menu">
+          {#if tier === 'local'}<button type="button" role="menuitem" onclick={() => edit(null)}>{t('register-add-element')}</button>{/if}
           <button type="button" role="menuitem" disabled={!connected} onclick={() => void pull()}>{t('register-pull')}</button>
           <button type="button" role="menuitem" onclick={() => choose('connect')}>{t('register-connect')}</button>
           <button type="button" role="menuitem" onclick={() => choose('declare')}>{t('register-declare')}</button>
         </div>
       {/if}
-    </div>
+    </div>{/if}
   </header>
-  <p class="notice">{t('register-one-for-all')}</p>
   <ErrorLine {error} />
   {#if status?.newer_revision}<p class="notice" role="status">{t('register-newer', { revision: status.newer_revision })}</p>{/if}
   {#if (status?.conflicts ?? 0) > 0 && pane !== 'review'}
@@ -166,39 +196,50 @@
     <DeclareFieldDialog {handle} onclose={() => (pane = 'none')} />
   {/if}
 
+  {#if form !== null}
+    <ElementForm {handle} id={form.id} type={view === null ? undefined : FIRST_TYPE[view.view]} onclose={() => (form = null)} onsaved={(id) => void saved(id)} />
+  {:else}
+  <div class="layout" class:with-card={open !== null}>
+  <div class="main">
   {#if view !== null}
+    <div class="view" class:named={view.view !== 'matrix' && view.view !== 'dependencies'}>
     {#key stamp}
       {#if view.view === 'inventory'}
         <ReportFigure {handle} {tier} report="inventory" ondrill={(r) => void drill(r)} />
       {:else if view.view === 'landscape'}
-        <LandscapeMap {handle} {tier} ondrill={(r) => void drill(r)} />
+        <LandscapeMap {handle} {tier} ondrill={(r) => void drill(r)} onopen={(id) => void openCard(id)} />
+      {:else if view.view === 'dependencies'}
+        <DependencyMap {handle} {tier} onopen={(id) => void openCard(id)} />
+      {:else if view.view === 'overlap'}
+        <OverlapMap {handle} {tier} onopen={(id) => void openCard(id)} />
       {:else if view.view === 'portfolio'}
         <ApplicationPortfolio {handle} {tier} onopen={(id) => void openCard(id)} />
       {:else if view.view === 'matrix'}
         <RegisterMatrix {handle} {tier} onopen={(id, relatedTo) => void openCard(id, relatedTo)} />
       {:else if view.view === 'radar'}
-        <TechnologyRadar {handle} {tier} />
+        <TechnologyRadar {handle} {tier} onopen={(id) => void openCard(id)} />
       {:else if view.view === 'roadmap'}
-        <RoadmapWidget {handle} {tier} />
+        <RoadmapWidget {handle} {tier} onopen={(id) => void openCard(id)} />
       {:else}
-        <MaturityAssessment {handle} {tier} />
+        <MaturityAssessment {handle} {tier} onopen={(id) => void openCard(id)} />
       {/if}
     {/key}
+    </div>
   {/if}
-
-  <div class="content">
     {#if view === null || request !== undefined}
       <div class="list" bind:this={list} tabindex="-1">
         {#key stamp}<ElementList {handle} {tier} request={request ?? everything(tier)} onopen={(item) => void openCard(item.element.id)} />{/key}
       </div>
     {/if}
+    {#if dependencies !== null}<DependencyMap {handle} {tier} id={dependencies.id} name={dependencies.name} onopen={(id) => void openCard(id, null, true)} />{/if}
+  </div>
     {#if open !== null}
       <aside class="pane" bind:this={card} tabindex="-1">
-        <ElementCard {handle} {tier} id={open.id} relatedTo={open.relatedTo} ondrawn={drawn} ondependencies={(id, name) => (dependencies = { id, name })} />
-        {#if dependencies !== null}<DependencyMap {handle} {tier} id={dependencies.id} name={dependencies.name} />{/if}
+        {#key stamp}<ElementCard {handle} {tier} id={open.id} relatedTo={open.relatedTo} ondrawn={drawn} ondependencies={(id, name) => (dependencies = { id, name })} onedit={edit} onchanged={changed} onopen={(id) => void openCard(id)} onclose={() => { open = null; dependencies = null; }} />{/key}
       </aside>
     {/if}
   </div>
+  {/if}
 </section>
 
 <style>
@@ -214,16 +255,80 @@
   }
   .screen-header h2 {
     margin: 0;
-    margin-right: auto;
   }
-  .content {
+  .title {
+    margin-inline-end: auto;
+  }
+  .small {
+    font-size: 13px;
+  }
+  .tier-switch {
+    display: flex;
+    align-items: center;
+    gap: var(--space-06);
+    font-size: 14px;
+  }
+  .tier-switch select {
+    appearance: none;
+    block-size: 36px;
+    font-size: 14px;
+    padding-inline: var(--space-sm) 1.75rem;
+    border: 1px solid var(--color-border-control);
+    border-radius: var(--radius-md);
+    background:
+      linear-gradient(45deg, transparent 50%, currentColor 50%) right 0.85rem center / 5px 5px no-repeat,
+      linear-gradient(-45deg, transparent 50%, currentColor 50%) right 0.55rem center / 5px 5px no-repeat,
+      var(--color-surface);
+  }
+  /* The side panes change the width of the centre, so the layout follows the centre, not the window. */
+  .register {
+    container: register / inline-size;
+  }
+  .layout {
     display: grid;
-    /* side by side where both fit, else the card below the list */
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
     gap: var(--space-md);
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
   }
-  .list {
-    min-width: 0;
+  .main,
+  .view {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+    min-inline-size: 0;
+  }
+  /* Focused by the screen, not by the person: the view moves there, so no ring round the whole pane. */
+  .pane:focus,
+  .list:focus {
+    outline: none;
+  }
+  @container register (min-width: 62rem) {
+    .with-card {
+      grid-template-columns: minmax(0, 1fr) 24rem;
+    }
+    .pane {
+      position: sticky;
+      inset-block-start: 0;
+      max-block-size: calc(100dvh - 8rem);
+      overflow: auto;
+    }
+  }
+  @container register (min-width: 100rem) {
+    .with-card {
+      grid-template-columns: minmax(0, 1fr) 28rem;
+    }
+  }
+  /* The screen's own heading already names the view; the widget keeps its name for assistive technology. */
+  .named :global(.widget-header h3) {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  [role='menu'] button {
+    text-align: start;
+    white-space: nowrap;
   }
   .notice {
     margin: 0;

@@ -1,7 +1,10 @@
 // @vitest-environment happy-dom
-// The architecture register on the screens (ScreensModule.md SM-RG-1 to SM-RG-10): the pure rules, then
-// each of the thirteen widgets over a fixture register of 40 elements served by the fake backend, and the
+// The architecture register on the screens (ScreensModule.md SM-RG-1 to SM-RG-15): the pure rules, then
+// each of the fourteen widgets over a fixture register of 40 elements served by the fake backend, and the
 // Register screen's main action and refusal.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { flushSync, mount, unmount, type Component } from 'svelte';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -12,6 +15,7 @@ import ApplicationPortfolio from '../src/lib/views/register/ApplicationPortfolio
 import ChangeSetReview from '../src/lib/views/register/ChangeSetReview.svelte';
 import ConnectTeamDialog from '../src/lib/views/register/ConnectTeamDialog.svelte';
 import DependencyMap from '../src/lib/views/register/DependencyMap.svelte';
+import OverlapMap from '../src/lib/views/register/OverlapMap.svelte';
 import ElementCard from '../src/lib/views/register/ElementCard.svelte';
 import ElementList from '../src/lib/views/register/ElementList.svelte';
 import LandscapeMap from '../src/lib/views/register/LandscapeMap.svelte';
@@ -24,7 +28,7 @@ import RelationGraph from '../src/lib/views/register/RelationGraph.svelte';
 import ReportFigure from '../src/lib/views/register/ReportFigure.svelte';
 import RoadmapWidget from '../src/lib/views/register/RoadmapWidget.svelte';
 import TechnologyRadar from '../src/lib/views/register/TechnologyRadar.svelte';
-import { cellPoint, classes, classOf, REGISTER_VIEWS } from '../src/lib/views/register/register-model';
+import { cellPoint, classes, classOf, models, months, radarPoint, REGISTER_VIEWS, RELATIONS, treeOrder, wholeClasses, within, yearsFrom } from '../src/lib/views/register/register-model';
 import { err, FakeTransport, hello, ok, R1_GROUPS, settle } from './support/fake-backend';
 import { loadWindowCatalogue } from './support/ssr';
 
@@ -74,6 +78,8 @@ const MATURITY = report([
   figureFor('not_assessed', [{ id: id(15), name: 'Never scored', core_type: 'business_capability' }]),
 ]);
 const IMPACT = report([
+  figureFor('start', { id: id(1), name: 'Payments', core_type: 'application', criticality: 'high', single_point_of_failure: false }),
+  figureFor('links', { count: 2, links: [{ from: id(1), to: id(2), kind: 'depends_on' }, { from: id(2), to: id(26), kind: 'uses' }] }),
   figureFor('downstream', { count: 2, rows: [
     { id: id(2), name: 'Orders', core_type: 'application', distance: 1, direction: 'downstream', criticality: 'high', single_point_of_failure: false },
     { id: id(26), name: 'Database', core_type: 'it_component', distance: 2, direction: 'downstream', criticality: 'mission_critical', single_point_of_failure: true },
@@ -96,9 +102,19 @@ const named = (n: number, name: string) => ({ id: id(n), name, core_type: 'appli
 const matrix = (value?: unknown, truncated = false, cellsTruncated = false) => report([
   figureFor('rows', { count: 2, elements: [named(1, 'A'), named(13, 'B')] }),
   figureFor('columns', { count: 1, elements: [named(2, 'T')], extra_fields: [{ key: 'region', label: 'Region' }] }),
-  figureFor('cells', { count: 1, kinds: ['supports'], truncated: cellsTruncated, cells: [{ row: id(1), column: id(2), kinds: ['supports'], relations: [id(90)], ...(value === undefined ? {} : { value }) }] }),
+  figureFor('cells', { count: 1, kinds: ['supports', 'uses'], truncated: cellsTruncated, cells: [{ row: id(1), column: id(2), kinds: ['supports'], relations: [id(90)], ...(value === undefined ? {} : { value }) }] }),
 ], truncated);
 const LANDSCAPE = (value: number | null) => report([figureFor(id(3), { parent: null, level: 0, applications: [], value }, 'K')]);
+
+const OVERLAP = report([
+  figureFor('rows', { count: 2, elements: [{ ...named(3, 'Invoicing'), parent: null }, { ...named(15, 'Insight'), parent: null }] }),
+  figureFor('columns', { count: 2, elements: [named(9, 'Data'), named(21, 'Web')], no_family: true }),
+  figureFor('cells', { count: 2, cells: [
+    { row: id(3), column: id(9), count: 2, components: [named(2, 'DB1'), named(14, 'DB2')] },
+    { row: id(3), column: null, count: 1, components: [named(26, 'Loose')] },
+  ] }),
+]);
+const DUPLICATION = report([figureFor(id(3), { count: 2, applications: [named(1, 'Billing'), named(13, 'Ledger')] }, 'Invoicing')]);
 
 function transport(extra: (tr: FakeTransport) => void = () => undefined): FakeTransport {
   const tr = new FakeTransport({ localGroups: GROUPS });
@@ -113,6 +129,8 @@ function transport(extra: (tr: FakeTransport) => void = () => undefined): FakeTr
     if (key === 'roadmap') return ROADMAP;
     if (key === 'maturity_gap') return MATURITY;
     if (key === 'dependency_impact') return IMPACT;
+    if (key === 'technology_overlap') return OVERLAP;
+    if (key === 'duplication') return DUPLICATION;
     if (key === 'portfolio') return String(params.as_of) < '2026-06-01' ? PORTFOLIO_BEFORE : PORTFOLIO;
     if (key === 'matrix') return params.cell === 'relation' ? matrix() : matrix(params.cell === 'field:radar_ring' ? 'hold' : null);
     if (key === 'landscape') return params.colour_by === 'it_component_count' ? LANDSCAPE(3) : LANDSCAPE(2);
@@ -169,7 +187,7 @@ describe('the register rules', () => {
   });
 });
 
-describe('the thirteen widgets', () => {
+describe('the fourteen widgets', () => {
   // spec: ordin-desktop/components/ScreensModule#SM-RG-2
   it('each renders the fixture register and names its tier', async () => {
     const widgets: [Component<never>, Record<string, unknown>][] = [
@@ -186,13 +204,14 @@ describe('the thirteen widgets', () => {
       [MaturityAssessment as Component<never>, {}],
       [ApplicationPortfolio as Component<never>, {}],
       [DependencyMap as Component<never>, { id: id(1), name: 'Item 1' }],
+      [OverlapMap as Component<never>, {}],
     ];
     for (const [widget, props] of widgets) {
       const { target } = await draw(widget, props);
       const tier = target.querySelector('[data-testid="widget-tier"]');
       expect(words(tier?.textContent), String(target.querySelector('[data-widget]')?.getAttribute('data-widget'))).toBe('Your draft');
     }
-    expect(drawn).toHaveLength(13);
+    expect(drawn).toHaveLength(14);
     const list = drawn[0]?.target;
     expect(list?.querySelectorAll('tbody tr')).toHaveLength(40);
     expect(words(list?.querySelector('.badge')?.textContent)).toBe('New');
@@ -215,7 +234,7 @@ describe('drill down from a report figure', () => {
     await flush();
     const searches = tr.sentOf('register.search').map((e) => e.input as { types: string[] });
     expect(searches.some((s) => s.types.length === 1 && s.types[0] === 'application')).toBe(true);
-    expect(words(target.querySelector('button.figure .label')?.textContent)).toBe('Application · Active');
+    expect(words(target.querySelector('button.figure .label')?.textContent)).toBe('Application');
     // The list opens under the figure it explains, and takes the focus.
     expect(target.querySelector('[data-widget="report-figure"]')).not.toBeNull();
     expect(document.activeElement?.querySelector('[data-widget="element-list"]')).not.toBeNull();
@@ -237,7 +256,8 @@ describe('the planning widgets', () => {
   it('a component with a ring and no quadrant is named in the legend and not drawn', async () => {
     const tr = transport((t) => t.on('register.report', () => report([figureFor('none.adopt', [{ id: id(2), name: 'Kafka' }], 'none')])));
     const { target } = await draw(TechnologyRadar as Component<never>, {}, tr);
-    expect(words(target.querySelector(`li[data-id="${id(2)}"]`)?.textContent)).toBe('1. Kafka · No quadrant · Adopt');
+    expect(words(target.querySelector(`li[data-id="${id(2)}"]`)?.textContent)).toBe('1. Kafka · Adopt');
+    expect(words(target.querySelector('.legend h4')?.textContent)).toBe('No quadrant');
     expect(target.querySelectorAll('svg g.mark')).toHaveLength(0);
   });
 
@@ -276,19 +296,17 @@ describe('the planning widgets', () => {
     expect(target.querySelector('.truncated')).toBeNull();
   });
 
-  it('the landscape map prints the measure and lists five classes', async () => {
+  it('the landscape map prints the measure and names its classes by whole numbers', async () => {
     const { target } = await draw(LandscapeMap as Component<never>, {});
-    const select = target.querySelector('select') as HTMLSelectElement;
-    select.value = 'application_count';
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-    await flush();
+    const select = target.querySelector('select[name="colour"]') as HTMLSelectElement;
+    expect(select.value).toBe('application_count');
     const box = target.querySelector(`.box[data-key="${id(3)}"]`);
-    expect(words(box?.querySelector('.value')?.textContent)).toMatch(/^2 · /);
-    expect(target.querySelectorAll('.legend li')).toHaveLength(6);
+    expect(words(box?.querySelector('.value')?.textContent)).toBe('2 applications');
+    expect(Array.from(target.querySelectorAll('.legend li')).map((l) => words(l.textContent))).toEqual(['0', '1', '2']);
     select.value = 'it_component_count';
     select.dispatchEvent(new Event('change', { bubbles: true }));
     await flush();
-    expect(words(target.querySelector(`.box[data-key="${id(3)}"] .value`)?.textContent)).toMatch(/^3 · /);
+    expect(words(target.querySelector(`.box[data-key="${id(3)}"] .value`)?.textContent)).toBe('3 components');
   });
 });
 
@@ -379,9 +397,9 @@ describe('the matrix', () => {
     expect(words(joined.textContent)).toBe('Supports');
     (joined.querySelector('button') as HTMLButtonElement).click();
     expect(opened).toEqual([[id(1), { id: id(2), name: 'T' }]]);
-    const kinds = target.querySelector('select[name="relations"]') as HTMLSelectElement;
-    (kinds.options[0] as HTMLOptionElement).selected = true;
-    kinds.dispatchEvent(new Event('change', { bubbles: true }));
+    const kind = target.querySelector('input[name="relations"][value="supports"]') as HTMLInputElement;
+    kind.checked = true;
+    kind.dispatchEvent(new Event('change', { bubbles: true }));
     await flush();
     expect((tr.sentOf('register.report').at(-1)?.input as { params: unknown }).params).toMatchObject({ kinds: ['supports'] });
   });
@@ -462,7 +480,7 @@ describe('the Register screen', () => {
 
   // spec: ordin-desktop/components/ScreensModule#SM-RG-11
   it('draws one planning view per screen, and the element list without one', async () => {
-    const widgets: Record<string, string> = { inventory: 'report-figure', landscape: 'landscape-map', portfolio: 'application-portfolio', matrix: 'matrix', radar: 'technology-radar', roadmap: 'roadmap', maturity: 'maturity-assessment' };
+    const widgets: Record<string, string> = { inventory: 'report-figure', landscape: 'landscape-map', dependencies: 'dependency-map', overlap: 'overlap-map', portfolio: 'application-portfolio', matrix: 'matrix', radar: 'technology-radar', roadmap: 'roadmap', maturity: 'maturity-assessment' };
     expect(REGISTER_VIEWS.map((v) => v.view).sort()).toEqual(Object.keys(widgets).sort());
     const drawn = (target: HTMLElement): (string | null)[] => Array.from(target.querySelectorAll('[data-widget]')).map((w) => w.getAttribute('data-widget'));
     for (const { view } of REGISTER_VIEWS) {
@@ -661,5 +679,199 @@ describe('the Register screen', () => {
     radios[0]?.click();
     await flush();
     expect(tr.sentOf('register.set_access')[0]?.input).toEqual({ workspace_id: id(50), agent_instance_id: id(51), level: null });
+  });
+});
+
+describe('the architecture screens laid out again', () => {
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-12
+  it('the inventory draws one card per kind in use and names the rest in one line', async () => {
+    const tr = transport((t) => t.on('register.report', () => report([
+      figureFor('application.active', 12), figureFor('application.archived', 2), figureFor('it_component.active', 4), figureFor('process.active', 0),
+    ])));
+    const { target } = await draw(ReportFigure as Component<never>, {}, tr);
+    expect(Array.from(target.querySelectorAll('.card .number')).map((n) => words(n.textContent))).toEqual(['12', '4']);
+    expect(words(target.querySelector('[data-key="application.active"]')?.getAttribute('aria-label'))).toBe('Application: 12. Show them');
+    expect(words(target.querySelector('[data-key="application.archived"]')?.textContent)).toBe('2 archived');
+    expect(words(target.querySelector('[data-testid="inventory-unused"]')?.textContent)).toContain('Process');
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-12
+  it('a view with nothing to draw says what would appear', async () => {
+    const tr = transport((t) => t.on('register.report', () => report([])));
+    for (const view of REGISTER_VIEWS) {
+      const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: view.view }, tr);
+      expect(target.querySelector('[data-testid="empty-view"]'), view.view).not.toBeNull();
+    }
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-12
+  it('names the classes of a measure, starts the roadmap ahead and keeps two marks of one place apart', () => {
+    expect(wholeClasses(12).map((c) => [c.index, c.from, c.to])).toEqual([[0, 0, 2], [1, 3, 4], [2, 5, 7], [3, 8, 9], [4, 10, 12]]);
+    expect(wholeClasses(0)).toEqual([{ index: 0, from: 0, to: 0 }]);
+    expect(yearsFrom(new Date('2026-12-26T00:00:00Z'))).toEqual({ from: '2026-01-01', to: '2027-12-31' });
+    const [a, b] = [radarPoint(2, 0, 0, 2, 420), radarPoint(2, 0, 1, 2, 420)];
+    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(22);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-12
+  it('the roadmap axis names at most twelve months, and years on a long range', () => {
+    const year = months('2027-01-01', '2027-12-31');
+    expect(year).toHaveLength(12);
+    expect(year[0]?.label).toBe('Jan 2027');
+    const labels = (from: string, to: string) => months(from, to).filter((m) => m.label !== null).map((m) => m.label);
+    expect(labels('2026-01-01', '2027-12-31')).toEqual(['Jan 2026', 'Apr', 'Jul', 'Oct', 'Jan 2027', 'Apr', 'Jul', 'Oct']);
+    expect(labels('2026-01-01', '2033-12-31')).toEqual(['2026', '2027', '2028', '2029', '2030', '2031', '2032', '2033']);
+    expect(months('2027-01-01', '2026-01-01')).toEqual([]);
+  });
+});
+
+describe('families, models and the two maps', () => {
+  const tree = [{ id: 'a', parent: null }, { id: 'b', parent: 'a' }, { id: 'c', parent: 'b' }, { id: 'alone', parent: null }];
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-14
+  it('a capability model is a top-level capability that holds others', () => {
+    expect(models(tree).map((m) => m.id)).toEqual(['a']);
+    expect(within(tree, 'b').map((m) => m.id)).toEqual(['b', 'c']);
+    expect(within(tree, '')).toHaveLength(4);
+    expect(treeOrder([...tree].reverse()).map((m) => [m.item.id, m.depth])).toEqual([['alone', 0], ['a', 0], ['b', 1], ['c', 2]]);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-14
+  it('the radar asks for one family and marks what no application uses', async () => {
+    const tr = transport((t) => t.on('register.report', () => report([
+      figureFor('tools.assess', [{ id: id(2), name: 'Kafka', in_use: false }]), figureFor('ring_none', 0), figureFor('families', [{ id: id(9), name: 'Data', count: 1 }]),
+    ])));
+    const { target } = await draw(TechnologyRadar as Component<never>, {}, tr);
+    expect(words(target.querySelector('.not-in-use')?.textContent)).toBe('Not in use yet');
+    expect(target.querySelector('g.mark')?.classList.contains('hollow')).toBe(true);
+    await pick(target.querySelector('select[name="family"]') as HTMLSelectElement, id(9));
+    expect((tr.sentOf('register.report').at(-1)?.input as { params: { family?: string } }).params.family).toBe(id(9));
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-14
+  it('the dependency map draws its links and starts from another element', async () => {
+    const { tr, target } = await draw(DependencyMap as Component<never>, {});
+    expect((tr.sentOf('register.report')[0]?.input as { params: object }).params).toEqual({ steps: 6 });
+    expect(target.querySelectorAll('path.link-line')).toHaveLength(2);
+    expect(Array.from(target.querySelectorAll('.in-words li')).map((l) => words(l.textContent))).toEqual(['Payments → Orders: Depends on', 'Orders → Database: Uses']);
+    await pick(target.querySelector('select[name="start"]') as HTMLSelectElement, id(13));
+    expect((tr.sentOf('register.report').at(-1)?.input as { params: { id?: string } }).params.id).toBe(id(13));
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-14
+  it('the overlap heat map counts per family and lists what a cell counts', async () => {
+    const { target } = await draw(OverlapMap as Component<never>, {});
+    // A capability or a family with nothing in it is left out.
+    expect(target.querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(Array.from(target.querySelectorAll('thead th')).map((h) => words(h.textContent))).toEqual(['Data', 'No family']);
+    const cell = target.querySelector(`button.cell[data-column="${id(9)}"]`) as HTMLButtonElement;
+    expect(words(cell.getAttribute('aria-label'))).toBe('Invoicing, Data: 2 technologies');
+    cell.click();
+    await flush();
+    expect(Array.from(target.querySelectorAll('.detail .chip')).map((c) => words(c.textContent))).toEqual(['DB1', 'DB2']);
+    await pick(target.querySelector('select[name="shows"]') as HTMLSelectElement, 'application');
+    expect(words(target.querySelector('.ranked .name')?.textContent)).toBe('Invoicing');
+    expect(target.querySelectorAll('.ranked .chip')).toHaveLength(2);
+  });
+});
+
+describe('adding, changing and deleting by hand', () => {
+  const type = (root: ParentNode, field: string, value: string): void => {
+    const box = root.querySelector(`[data-field="${field}"]`) as HTMLInputElement;
+    box.value = value;
+    box.dispatchEvent(new Event(box.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+    flushSync();
+  };
+  const CAPABILITY = { ...FIXTURE[2], element: { ...FIXTURE[2]?.element, name: 'Invoicing', maturity_note: 'Kept', tags: ['core'], external_links: [{ connector: 'x', scope: 's', external_id: '1', exchanged_at: '2026-01-01T00:00:00Z' }] }, meta: { state: 'new', base_revision: null, version: 4 } };
+  const editable = (more: (t: FakeTransport) => void = () => undefined) => transport((t) => {
+    t.on('register.declarations', ok([{ core_type: 'business_capability', key: 'region', label: 'Region', kind: 'number', enum_values: [] }]));
+    t.on('register.get', ok({ element: CAPABILITY, relations: [] }));
+    t.on('register.upsert_element', ok(CAPABILITY));
+    t.on('register.upsert_relation', ok({ relation: {}, meta: null, tier: 'local', revision: null }));
+    t.on('register.delete', ok({}));
+    more(t);
+  });
+  const submit = async (target: HTMLElement, form: string): Promise<void> => {
+    target.querySelector(`[data-testid="${form}"]`)?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await flush();
+  };
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-13
+  it('a view starts a new element from its own kind, with Save as the one main action', async () => {
+    const tr = editable((t) => t.on('register.status', ok({ changes: 2, conflicts: 0, team: [SERVER, id(77)], shared_revision: 4, last_pull: null })));
+    const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: 'roadmap' }, tr);
+    (target.querySelector('button[aria-label="Add an element…"]') as HTMLButtonElement).click();
+    await flush();
+    expect((target.querySelector('[data-field="core_type"]') as HTMLSelectElement).value).toBe('initiative');
+    expect(Array.from(target.querySelectorAll('[data-default="true"]')).map((b) => words(b.textContent))).toEqual(['Save']);
+    type(target, 'name', 'Move to cloud');
+    type(target, 'start', '2027-02-01');
+    await submit(target, 'element-form');
+    const sent = tr.sentOf('register.upsert_element')[0]?.input as { element: Record<string, unknown>; base?: number };
+    expect(sent.element).toMatchObject({ core_type: 'initiative', name: 'Move to cloud', start: '2027-02-01', end: null });
+    expect(sent.base).toBeUndefined();
+    expect(target.querySelector('[data-testid="element-form"]')).toBeNull();
+    expect(target.querySelector('[data-widget="element-card"]')).not.toBeNull();
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-13
+  it('an edit sends the whole element at the version it was read, and a refusal keeps the form', async () => {
+    const tr = editable((t) => t.on('register.upsert_element', err('RGS_VERSION_STALE', 'The element changed since it was read')));
+    const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: null }, tr);
+    (target.querySelector('[data-widget="element-list"] td button.link') as HTMLButtonElement).click();
+    await flush();
+    (target.querySelector('[data-widget="element-card"] button[aria-label="Edit…"]') as HTMLButtonElement).click();
+    await flush();
+    type(target, 'maturity_current', 'L2');
+    type(target, 'maturity_target', 'L4');
+    type(target, 'extra.region', '7');
+    await submit(target, 'element-form');
+    const sent = tr.sentOf('register.upsert_element')[0]?.input as { element: Record<string, unknown>; base?: number };
+    expect(sent.base).toBe(4);
+    expect(sent.element).toMatchObject({ id: id(3), name: 'Invoicing', maturity_current: 'L2', maturity_target: 'L4', maturity_note: 'Kept', tags: ['core'], extra: { region: { kind: 'number', value: 7 } } });
+    expect(sent.element.lifecycle).toEqual(FIXTURE[2]?.element.lifecycle);
+    expect(sent.element).not.toHaveProperty('external_links');
+    expect((target.querySelector('[data-field="maturity_current"]') as HTMLSelectElement).value).toBe('L2');
+    expect(target.querySelector('[role="alert"], .error-line, [data-error]') ?? target.querySelector('[data-testid="element-form"]')).not.toBeNull();
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-13
+  it('a relation is offered from both sides and saved in the right direction', async () => {
+    const tr = editable();
+    const { target } = await draw(ElementCard as Component<never>, { id: id(3), onedit: () => undefined }, tr);
+    (target.querySelector('button[aria-label="Item actions"]') as HTMLButtonElement).click();
+    await flush();
+    buttonNamed('Add a relation…', target)?.click();
+    await flush();
+    const kinds = target.querySelector('[data-field="kind"]') as HTMLSelectElement;
+    expect(Array.from(kinds.options).map((o) => words(o.textContent))).toEqual(['Choose…', 'Application – Supports – Invoicing', 'Initiative – Changes – Invoicing']);
+    await pick(kinds, 'in.supports.application');
+    await pick(target.querySelector('[data-field="other"]') as HTMLSelectElement, id(1));
+    await submit(target, 'relation-form');
+    expect(tr.sentOf('register.upsert_relation')[0]?.input).toEqual({ relation: { kind: 'supports', from: id(1), to: id(3) } });
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-13
+  it('Delete… asks first, and the shared register offers no change', async () => {
+    const tr = editable();
+    const { target } = await draw(ElementCard as Component<never>, { id: id(3), onedit: () => undefined }, tr);
+    (target.querySelector('button[aria-label="Item actions"]') as HTMLButtonElement).click();
+    await flush();
+    buttonNamed('Delete…', target)?.click();
+    await flush();
+    expect(tr.sentOf('register.delete')).toHaveLength(0);
+    expect(words(target.querySelector('[role="alertdialog"]')?.textContent)).toContain('Delete Invoicing?');
+    buttonNamed('Delete', target)?.click();
+    await flush();
+    expect(tr.sentOf('register.delete')[0]?.input).toEqual({ id: id(3) });
+    const shared = await draw(ElementCard as Component<never>, { id: id(3), tier: 'shared', onedit: () => undefined }, editable());
+    expect(shared.target.querySelector('button[aria-label="Edit…"]')).toBeNull();
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-13
+  it('offers exactly the relations the register accepts', () => {
+    const rust = readFileSync(join(__dirname, '../../../../crates/ordin-types/src/domain/register.rs'), 'utf8');
+    const short: Record<string, string> = { App: 'application', Comp: 'it_component', Cap: 'business_capability', Proc: 'process', Org: 'organisation', Data: 'data_object', Intf: 'interface', Prov: 'provider', Stack: 'technical_stack', Init: 'initiative', Obj: 'objective', Plat: 'platform' };
+    const catalogue = [...rust.matchAll(/^    \("([a-z_]+)", (\w+), (\w+)\),/gm)].map((m) => [m[1], short[m[2] ?? ''], short[m[3] ?? '']]);
+    expect(RELATIONS.map((r) => [...r])).toEqual(catalogue);
   });
 });

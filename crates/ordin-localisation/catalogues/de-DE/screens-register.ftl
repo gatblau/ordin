@@ -1,4 +1,4 @@
-## Die Bildschirme des Architekturregisters (ScreensModule.md SM-RG-1 bis SM-RG-11). Wird nur von einem Build mit dem
+## Die Bildschirme des Architekturregisters (ScreensModule.md SM-RG-1 bis SM-RG-15). Wird nur von einem Build mit dem
 ## Schalter `register` angezeigt.
 
 tree-architecture = Architektur
@@ -281,3 +281,118 @@ register-conflict-link = Verknüpfung „{ $kind }“: { $field }
 register-conflict-mine = Ihrer: { $value }
 register-conflict-theirs = Der andere: { $value }
 register-conflict-use = Das verwenden
+
+## Adding and changing (SM-RG-13)
+register-add-element = Element hinzufügen…
+register-edit-element = Bearbeiten…
+register-add-relation = Beziehung hinzufügen…
+register-delete-element = Löschen…
+register-card-close = Eintrag schließen
+register-add-title = Element hinzufügen
+register-edit-title = { $name } bearbeiten
+register-form-save = Speichern
+register-form-cancel = Abbrechen
+register-form-basics = Grundlagen
+register-form-parent = Teil von
+register-form-top-level = Keines, es steht auf der obersten Ebene
+register-form-model-hint = Eine Geschäftsfähigkeit auf der obersten Ebene, zu der andere gehören, ist ein Fähigkeitsmodell.
+register-form-tags = Schlagwörter, durch Kommas getrennt
+register-form-lifecycle = Lebenszyklus
+register-form-none = Keine
+register-form-yes = Ja
+register-form-no = Nein
+register-form-choose = Auswählen…
+register-relation-kind = Beziehung
+register-relation-other = Anderes Element
+register-relation-out = { $name } – { $kind } – { $type }
+register-relation-in = { $type } – { $kind } – { $name }
+register-relation-save = Hinzufügen
+register-relation-remove = Beziehung zu { $name } entfernen
+register-delete-ask = { $name } löschen?
+register-delete-links = { $count ->
+    [0] Sie hat keine Beziehungen.
+    [one] Die 1 Beziehung wird mit gelöscht.
+   *[other] Die { $count } Beziehungen werden mit gelöscht.
+}
+register-delete-confirm = Löschen
+
+## Views with nothing to draw yet (SM-RG-12)
+register-empty-how = Zum Hinzufügen wählen Sie „Element hinzufügen…“ im ⋯-Menü dieses Bildschirms oder bitten Ordin darum.
+register-inventory-empty = Im Register ist noch nichts. Jede Art von Element erscheint hier mit ihrer Anzahl.
+register-landscape-empty = Noch keine Geschäftsfähigkeiten. Jede erscheint hier als Kasten mit den Anwendungen, die sie unterstützen.
+register-portfolio-empty = Noch keine Anwendung hat zugleich eine fachliche und eine technische Passung. Jede, die beides hat, erscheint hier in ihrem Quadranten.
+register-matrix-empty = Eine der beiden Arten hat noch keine Elemente, daher gibt es nichts zu vergleichen.
+register-radar-empty = Hier hat noch keine Technologie einen Radar-Ring. Geben Sie einer Technologiekomponente einen Ring und einen Quadranten, dann erscheint sie hier, ob eine Anwendung sie nutzt oder nicht.
+register-roadmap-empty = In diesem Zeitraum gibt es keine Initiativen. Eine Initiative mit Beginn und Ende erscheint hier als Balken.
+register-maturity-empty = Noch keine Fähigkeit hat einen Reifegrad. Jede mit einem Wert erscheint hier mit Zielwert und Abstand.
+register-maturity-how = Um eine zu bewerten, wählen Sie sie unten aus und dann Bearbeiten… in ihrem Eintrag.
+register-dependencies-empty = Noch keine Abhängigkeiten. Anwendungen und Technik, die voneinander abhängen, erscheinen hier, durch Linien verbunden.
+register-dependencies-none = Nichts hängt davon ab, und es hängt von nichts ab.
+register-dependencies-how = Um eine Abhängigkeit hinzuzufügen, öffnen Sie den Eintrag eines Elements und wählen Sie im ⋯-Menü Beziehung hinzufügen….
+register-overlap-empty = Noch nichts zu vergleichen. Diese Übersicht braucht Fähigkeiten, die Anwendungen, die sie unterstützen, und die Technik, die diese Anwendungen nutzen.
+register-overlap-how = Um diese Verbindungen hinzuzufügen, öffnen Sie den Eintrag eines Elements und wählen Sie im ⋯-Menü Beziehung hinzufügen….
+register-overlap-applications-empty = Keine Fähigkeit wird von mehr als einer Anwendung unterstützt.
+
+## Inventory, landscape map and matrix
+register-group-business = Geschäft
+register-group-applications = Anwendungen und Daten
+register-group-technology = Technik
+register-figure-count = { $label }: { $count }. Sie anzeigen
+register-archived-count = { $count } archiviert
+register-inventory-unused = Noch keine: { $types }
+register-landscape-applications = Anwendungen, die { $name } unterstützen
+register-count-applications = { $count ->
+    [1] 1 Anwendung
+   *[other] { $count } Anwendungen
+}
+register-count-components = { $count ->
+    [1] 1 Komponente
+   *[other] { $count } Komponenten
+}
+register-landscape-no-applications = Keine Anwendungen
+register-and-more = und { $count } weitere
+register-matrix-all = Alle
+
+## Capability models and technology families (SM-RG-14)
+register-model = Fähigkeitsmodell
+register-model-all = Alle
+register-family = Technologiefamilie
+register-family-all = Alle
+register-family-hint = Für einen Radar je Familie fügen Sie einen Technologie-Stack hinzu, zum Beispiel Daten, und verknüpfen die Technologiekomponenten, die er zusammenfasst.
+register-radar-not-in-use = Noch nicht in Gebrauch
+
+## Roadmap and maturity
+register-objectives-all = Alle
+register-today = Heute
+register-maturity-assessed-count = bewertete Fähigkeiten
+register-maturity-mean = Durchschnittswert
+register-maturity-mean-gap = durchschnittlicher Abstand
+
+## Dependency map screen
+register-dependency-map = Abhängigkeitskarte
+register-start-from = Ausgehen von
+register-dependencies-read = Was davon abhängt, steht links; wovon es abhängt, steht rechts. Jeder Pfeil zeigt auf das, worauf man sich stützt.
+register-dependencies-links = { $count ->
+    [one] Die 1 Verbindung in Worten
+   *[other] Die { $count } Verbindungen in Worten
+}
+
+## Overlap heat map
+register-overlap = Überschneidungs-Heatmap
+register-overlap-of = Anzeigen
+register-overlap-technologies = Technologien
+register-overlap-applications = Anwendungen
+register-overlap-read = Jede Zahl gibt an, wie viele verschiedene Technologien einer Familie die Anwendungen hinter einer Fähigkeit nutzen. Zwei oder mehr sind eine Überschneidung.
+register-overlap-key = { $count ->
+    [1] 1, keine Überschneidung
+    [4] 4 oder mehr: Überschneidung
+   *[other] { $count }: Überschneidung
+}
+register-overlap-no-family = Ohne Familie
+register-overlap-cell = { $capability }, { $family }: { $count ->
+    [one] 1 Technologie
+   *[other] { $count } Technologien
+}
+register-overlap-nothing = Keine
+register-overlap-truncated = Es wird der erste Teil der Übersicht angezeigt
+register-report-technology-overlap = Technologie-Überschneidung

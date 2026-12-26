@@ -10927,6 +10927,40 @@ Feature: Architecture in the workspace tree (SM-RG-11)
     Then the applications are listed under the figures on the same screen, with the focus on the list
 ```
 
+## Amendment 2026-12-26 — Architecture screens laid out again, and editing by hand (SM-RG-12 to SM-RG-15) (Draft)
+
+> Asked for by the user 2026-12-26. derivedFromHld: 0.99.29 (decision 132, UX-A114). Amends SM-RG-5 (the dependency map is also a screen; the roadmap's **Show objectives** is a single choice, All or one, and its range starts as this year and the next), SM-RG-6 (the first choice of **Colour by** is **Number of applications**; the measures are whole numbers, so the legend names each class by the whole numbers in it and leaves out a class with none, and a box prints its number in words, "4 applications"; "Not assessed" is in the legend only when a box has no value), SM-RG-9 (**Relations** is a list of tick boxes behind one field) and SM-RG-11 (nine rows; the screen's heading). Reports: RegisterService.md RGS-RV-1 to RGS-RV-4.
+
+- **SM-RG-12 Layout.** The architecture screens fill the width of the centre. A screen's heading is its view's name (the element list's is "Architecture register"), with "The same register in all your workspaces." under it. A widget's header holds its title and tier on the left and its fields on the right in one row, each with its label above it and 36 px high; where the heading already names the view, the widget's title is kept for assistive technology only. A chart scales to its column with its legend beside it, and above it where the two do not fit at 24rem each. A chosen element's card opens in a pane at the side, 24rem wide from 62rem of centre width and 28rem from 100rem, and below the view under that; it has a **Close the card** icon. A wide table or drawing scrolls inside its own box, and the matrix and the overlap heat map keep their first row and first column in view. A view with nothing to draw says what would appear there and how to add it. The **Inventory** draws one card per kind of element in use, in the groups Business, Applications and data, and Technology, with the active count, its share of the largest count as a bar, and "N archived" when there are any; the kinds with none are named in one line. The **Landscape map** draws each capability as a box that names up to eight of its applications, each opening its card, and a capability that holds others across the whole row with those inside it. The **Technology radar** names its rings and sectors on the chart. The **Roadmap** has a month axis, a line at today, a column for the names, each phase drawn from its start to the next one's, and a replacement arrow only when both its dates are set. The **Maturity assessment** draws every bar on one L0 to L5 scale with a line for the trend. Selecting a mark, a name or a bar's name in any of them opens that element's card.
+- **SM-RG-13 Adding, changing and deleting by hand**, on "Your draft" only. **Add an element…** is a plus in the screen's header and an entry of its ⋯ menu; it starts from the kind the view shows (landscape map and maturity assessment: business capability; radar: technology component; roadmap: initiative; overlap heat map: technical stack; else application). The element card's header has **Edit** as an icon; its ⋯ menu has **Edit…**, **Add a relation…**, **Show dependencies** and **Delete…**. The form fills the centre with **Save**, the one main action, and **Cancel**; **Publish**, the ⋯ menu and the tier switch are not usable while it is open. It holds the fields of the element's own kind, the lifecycle dates and the declared extra fields; the kind cannot change once the element exists; **Part of** offers the elements of the same kind except the element and those under it. **Save** sends the whole element with the version it was read at (`base`), so a change made meanwhile is refused with its own message and what the person typed stays in the form. After a save the card of the element opens. **Add a relation…** offers only the kinds the catalogue allows for the element, worded from both sides, then the other element. A relation in the card has **Remove the relation to [name]**. **Delete…** asks first, naming the element and how many relations go with it. An element in conflict is not edited here; the change set review settles it (SM-RG-2).
+- **SM-RG-14 Families, models and two maps.** The radar's **Technology family** field shows all components or those of one technical stack; a component no application uses is drawn hollow and says "Not in use yet". The landscape map, the maturity assessment and the overlap heat map have a **Capability model** field when there is a model: All, or one top-level capability with everything that is part of it. **Dependency map** (`register:dependencies`, after the landscape map) draws the elements as boxes in columns by distance with the links between them as arrows that point at what is relied on, upstream on the left; **Start from** chooses the element, first the one most others depend on; every link is also listed in words. **Overlap heat map** (`register:overlap`, after the dependency map) shows **Technologies** (`technology_overlap`: capabilities against families, each cell its count, coloured from 1 to 4 or more, and the components of the chosen cell listed under the map) or **Applications** (`duplication`: the capabilities ranked by their applications, each named).
+- **SM-RG-15 Rows of the workspace tree** are all written the same way, in the size, weight and letter case of a document's row; no group is in capitals.
+
+```gherkin
+Feature: Architecture screens laid out again, and editing by hand (SM-RG-12 to SM-RG-15)
+  Scenario: Happy path — a capability is scored by hand
+    Given the Maturity assessment with one capability not assessed
+    When the person chooses it, chooses Edit, sets current maturity L2 and target L4 and saves
+    Then the assessment draws it at L2 with its target at L4 and its card is open
+  Scenario: Happy path — a relation from the card
+    Given the card of an application on the person's draft
+    When the person chooses Add a relation…, the kind "Supports" to a business capability, and one capability
+    Then the relation is saved from the application to that capability and listed in the card
+  Scenario: Edge case — nothing to draw
+    Given a register with no initiatives
+    When the person opens the Roadmap
+    Then it says what would appear there and how to add it
+  Scenario: Error path — the element changed meanwhile
+    Given an element open in the form and changed by an agent since
+    When the person saves
+    Then the refusal is shown and the form keeps what the person typed
+  Scenario: Edge case — the shared register
+    Given the tier switch on the shared register
+    Then no screen offers to add, change or delete an element
+```
+
+**Gaps:** None.
+
 ## Amendment 2026-12-23 — Application portfolio view and matrix report (SM-RG-8 to SM-RG-10) (Approved)
 
 > Approved by the user 2026-12-24. derivedFromHld: 0.99.25 (decision 129). Amends SM-RG-2 and SM-RG-7 and changes no other assertion. Reports: RegisterService.md `portfolio` and `matrix` (amendment of 2026-12-23). UX: 11 §4 and UX-A14, as SM-RG-7.

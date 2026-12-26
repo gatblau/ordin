@@ -2,7 +2,7 @@
 
 > **Mode:** draft
 > **Generated from:** inline context — the user's decisions of January 2026 (see *Decision record* below)
-> **Revision:** 0.99.28
+> **Revision:** 0.99.29
 > **Last updated:** 2026-12-14
 
 ## Summary
@@ -272,6 +272,7 @@ These are the user's decisions this draft is built on, quoted from the conversat
 129. Application portfolio view and matrix report (2026-12-23): "add the application portfolio view to the register", with a matrix report with it (user, 2026-12-23). The register shows a sixth standard planning view, the application portfolio: applications placed by business fit against technical fit, each on a fixed scale of four levels (poor, insufficient, adequate, excellent; "keep four levels", user, 2026-12-23), in the quadrants invest, migrate, tolerate and eliminate. The fits are core fields of every application. A `matrix` report sets two element types against each other and backs the existing matrix widget. Recorded in revision 0.99.25 (ADR-151 note of 2026-12-23, portfolio and matrix).
 130. Knowledge pages alongside a Markdown note app (2026-12-14): on RFC 33, items 5, 1 and 2 — a committed vault proves that reading, renaming and saving leave every byte ordin does not own unchanged; embedded pages are shown in place; the page editor offers pages and headings while a link is typed; image embeds stay as written for now (ADR-152, revision 0.99.27).
 131. Architecture in the workspace tree (2026-12-25): the user asked for the architecture register to be an item in the workspace, not one screen with everything on it. **Architecture** sits under each workspace, opens the element list, and lists each planning view as its own screen; **Publish** stays the one main action. It replaces decision 128's placing of the register in the side rail. The register itself is unchanged: one per person, the same in every workspace.
+132. The architecture screens after the first smoke test (2026-12-26): the user asked for the screens to be laid out again and to fill the width of the window, a better drawn inventory, landscape map and matrix, technologies under assessment and a radar per family, capability models linked with the maturity assessment, a dependency map and an overlap heat map to look at, and to "be able to manually edit the data in the register"; and for the rows of the workspace tree to be written the same way, none in capitals. Two views join the tree, **Dependency map** and **Overlap heat map**; elements and relations are added, changed and deleted by hand in the person's draft. The register's model does not change: a technology family is a technical stack, a capability model is a top-level capability and all that is part of it, and a technology under assessment is a component no application uses (ADR-151 note of 2026-12-26, revision 0.99.29).
 
 ## Glossary
 
@@ -706,6 +707,9 @@ These are the user's decisions this draft is built on, quoted from the conversat
 | Dependency kinds | The relation kinds the dependency map and the `dependency_impact` report follow: depends on, uses and consumed by, and no others (ADR-151). *Added in revision 0.99.23.* | Application *uses* IT component |
 | Single point of failure | An element that a mission-critical or high-criticality element reaches by only one path along the dependency kinds (ADR-151). *Added in revision 0.99.23.* | A database reached by one path |
 | Duplication heat map | The landscape map coloured by the number of applications that support each capability (ADR-151). *Added in revision 0.99.23.* | A capability supported by five applications |
+| Technology family | A technical stack seen as the group of technology components it `groups`; the radar can show one family, and the overlap heat map has a column per family (ADR-151). *Added in revision 0.99.29.* | Data: two databases and a cache |
+| Capability model | A business capability at the top level together with everything that is part of it; the landscape map, the maturity assessment and the overlap heat map can show one model (ADR-151). *Added in revision 0.99.29.* | Customer management, with Sales and Service under it |
+| Overlap heat map | A map of the capabilities against the technology families, each cell counting the different components of the family used by the applications that support the capability; two or more is an overlap (ADR-151). *Added in revision 0.99.29.* | Invoicing uses three databases |
 | Application portfolio | A planning view that places applications by business fit against technical fit, as of a chosen date, in four quadrants (ADR-151). *Added in revision 0.99.25.* | An application in the Migrate quadrant |
 | Business fit | How well an application serves the business, on the fixed scale poor, insufficient, adequate, excellent; empty means not assessed; a core field of every application (ADR-151). *Added in revision 0.99.25.* | Adequate |
 | Technical fit | How sound an application is technically, on the same four-level scale as business fit; empty means not assessed (ADR-151). *Added in revision 0.99.25.* | Insufficient |

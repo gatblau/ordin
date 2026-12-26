@@ -326,7 +326,7 @@ export interface ReportAnswer {
   truncated: boolean;
 }
 
-export type ReportKey = "inventory" | "completeness" | "landscape" | "changes" | "lifecycle_horizon" | "radar" | "roadmap" | "maturity_gap" | "dependency_impact" | "duplication" | "portfolio" | "matrix";
+export type ReportKey = "inventory" | "completeness" | "landscape" | "changes" | "lifecycle_horizon" | "radar" | "roadmap" | "maturity_gap" | "dependency_impact" | "duplication" | "technology_overlap" | "portfolio" | "matrix";
 
 /** `register.report`. */
 export interface ReportRequest {

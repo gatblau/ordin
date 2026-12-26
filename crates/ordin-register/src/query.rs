@@ -25,6 +25,7 @@ use crate::store;
 /// Where a core field's value is in a `register_items` row.
 fn core_expr(name: &str) -> &'static str {
     match name {
+        "id" => "i.id",
         "name" => "json_extract(i.body, '$.name')",
         "description" => "json_extract(i.body, '$.description')",
         "subtype" => "json_extract(i.body, '$.subtype')",

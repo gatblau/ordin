@@ -875,3 +875,34 @@ Feature: Register Service, what the text left open (RGS-WR)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-26 — Reports for families, links and overlap (RGS-RV-1 to RGS-RV-4) (ADR-151; Draft)
+
+> Asked for by the user 2026-12-26. derivedFromHld: 0.99.29 (decision 132). Amends the `radar`, `dependency_impact`, `landscape`, `duplication` and `maturity_gap` rows of the report table and adds one report. Both tiers run the same report code, so every rule holds on the local and the shared tier.
+
+- **RGS-RV-1 — `radar`** takes one more parameter, `family` (the id of a live `technical_stack`, optional): only the components that stack `groups` now are placed and counted. An id that is not a live technical stack → `RGS_NOT_FOUND`; a value that is not an id → `RGS_REPORT_PARAM`. Each placed row carries `in_use`: true when a `uses` relation to it was recorded and current at `as_of`. One more figure, `families`, lists the technical stacks by name then id, each with `count`, the number of components it groups.
+- **RGS-RV-2 — `dependency_impact`**: `id` is optional. Without it the report starts from the element that most others depend on directly, the lowest id among equals; with no dependency in the register it returns no figures. Two more figures: `start`, the element the report starts from with its `criticality` and `single_point_of_failure`; and `links`, each relation of a dependency kind between two listed elements as `from` (the one that depends), `to` (the one it depends on) and `kind`, at most 2,000, past which the answer is `truncated`.
+- **RGS-RV-3 — `technology_overlap`** takes no parameter and has three figures. `rows`: the business capabilities by name then id, each with its `parent`. `columns`: the technical stacks by name then id, and `no_family`, true when a cell has no stack. `cells`: for each capability and stack, `count` and `components`, the distinct components the stack groups that are used by the applications supporting the capability; a component of several stacks counts in each, and one of no stack under `column` null. A pair with none has no cell. Limits: 200 rows, 200 columns and 2,000 cells, past which the answer is `truncated`.
+- **RGS-RV-4 — the list behind a number.** In `landscape` and `duplication` the drill-down of a capability's figure lists exactly the elements its number counts: the supporting applications, or with `colour_by = it_component_count` the components they use. For this a filter may name the core field `id` with `equals` and `one_of`. In `maturity_gap` each capability, assessed or not, carries its `parent`.
+
+```gherkin
+Feature: Reports for families, links and overlap (RGS-RV-1 to RGS-RV-4)
+  Scenario: Happy path — the radar of one family
+    Given a technical stack that groups two components, one of them used by an application
+    When the radar is read with that stack as family
+    Then those two components are placed and no other
+    And the one no application uses has in_use false
+  Scenario: Happy path — an overlap is counted once per component
+    Given two applications that support one capability and use the same database, and one of them a second database of the same stack
+    When technology_overlap is read
+    Then the cell of that capability and stack counts 2
+  Scenario: Edge case — the dependency map without an element
+    Given a component two applications use
+    When dependency_impact is read without an id
+    Then the report starts from that component and lists the links between the elements it reached
+  Scenario: Error path — a family that is no technical stack
+    When the radar is read with the id of an application as family
+    Then the report is refused with RGS_NOT_FOUND
+```
+
+**Gaps:** None.

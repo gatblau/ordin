@@ -5,10 +5,10 @@
 // spec: ordin-desktop/components/ScreensModule#SM-RG-2
 // spec: ordin-desktop/components/ScreensModule#SM-RG-5
 // spec: ordin-desktop/components/ScreensModule#SM-RG-6
-import type { CommandOutcome } from '../../backend/backend';
-import { t } from '../../i18n/fluent';
+import type { BackendHandle, CommandOutcome } from '../../backend/backend';
+import { i18n, t } from '../../i18n/fluent';
 import type { ServiceError } from '../../service-api/types.gen';
-import type { CoreType, Criticality, FitLevel, MaturityLevel, RadarQuadrant, RadarRing, SearchRequest, SharedRevision, Tier } from '../../service-api/register.gen';
+import type { CoreType, Criticality, Element, FitLevel, MaturityLevel, RadarQuadrant, RadarRing, SearchRequest, SharedRevision, Tier } from '../../service-api/register.gen';
 
 export const REGISTER_SCREEN = 'register';
 
@@ -20,6 +20,8 @@ export const REGISTER_READS = ['register.status', 'register.search', 'register.g
 export const REGISTER_VIEWS = [
   { view: 'inventory', label: 'register-report-inventory' },
   { view: 'landscape', label: 'register-landscape' },
+  { view: 'dependencies', label: 'register-dependency-map' },
+  { view: 'overlap', label: 'register-overlap' },
   { view: 'portfolio', label: 'register-portfolio' },
   { view: 'matrix', label: 'register-report-matrix' },
   { view: 'radar', label: 'register-radar' },
@@ -32,6 +34,105 @@ export const CORE_TYPES: readonly CoreType[] = [
   'application', 'it_component', 'business_capability', 'process', 'organisation', 'data_object',
   'interface', 'provider', 'technical_stack', 'initiative', 'objective', 'platform',
 ];
+
+/** The type **Add an element…** starts from on each view; anything else starts from an application. */
+export const FIRST_TYPE: Partial<Record<RegisterView, CoreType>> = {
+  landscape: 'business_capability', maturity: 'business_capability', radar: 'it_component', roadmap: 'initiative', overlap: 'technical_stack',
+};
+
+/** The inventory's three groups, in the order they are drawn. */
+export const TYPE_GROUPS: readonly { id: 'business' | 'applications' | 'technology'; types: readonly CoreType[] }[] = [
+  { id: 'business', types: ['business_capability', 'process', 'organisation', 'objective', 'initiative'] },
+  { id: 'applications', types: ['application', 'interface', 'data_object'] },
+  { id: 'technology', types: ['it_component', 'technical_stack', 'platform', 'provider'] },
+];
+
+/** The relations the register accepts, as [kind, from, to]: `RELATION_CATALOGUE` of the shared types. The
+ * service checks every relation itself; this list only decides what the form offers. */
+// spec: ordin-desktop/components/ScreensModule#SM-RG-13
+export const RELATIONS: readonly (readonly [kind: string, from: CoreType, to: CoreType])[] = [
+  ['supports', 'application', 'business_capability'],
+  ['uses', 'application', 'it_component'],
+  ['provided_by', 'interface', 'application'],
+  ['consumed_by', 'interface', 'application'],
+  ['owns', 'organisation', 'application'],
+  ['changes', 'initiative', 'application'],
+  ['changes', 'initiative', 'it_component'],
+  ['contributes_to', 'initiative', 'objective'],
+  ['replaces', 'application', 'application'],
+  ['replaces', 'it_component', 'it_component'],
+  ['depends_on', 'application', 'application'],
+  ['depends_on', 'it_component', 'it_component'],
+  ['owns', 'organisation', 'it_component'],
+  ['owns', 'organisation', 'process'],
+  ['owns', 'organisation', 'data_object'],
+  ['owns', 'organisation', 'initiative'],
+  ['provides', 'provider', 'it_component'],
+  ['provides', 'provider', 'application'],
+  ['groups', 'technical_stack', 'it_component'],
+  ['groups', 'platform', 'application'],
+  ['supports', 'application', 'process'],
+  ['accesses', 'application', 'data_object'],
+  ['creates', 'application', 'data_object'],
+  ['carries', 'interface', 'data_object'],
+  ['changes', 'initiative', 'business_capability'],
+  ['changes', 'initiative', 'process'],
+];
+
+export const PHASES = ['plan', 'phase_in', 'active', 'phase_out', 'end_of_life'] as const;
+
+/** The most elements a choice list reads. */
+const CHOICES_MAX = 2_000;
+/** The live elements of `types`, by name, for a field that chooses one. */
+export async function elementsOf(handle: BackendHandle, tier: Tier, types: CoreType[]): Promise<{ items: Element[]; error: ServiceError | null }> {
+  const items: Element[] = [];
+  let cursor: string | null = null;
+  do {
+    const got: { value: { items: { element: Element }[]; next_cursor?: string | null } | null; error: ServiceError | null } =
+      outcome(await handle.call('register.search', { ...everything(tier), types, status: 'active', limit: 200, ...(cursor !== null ? { cursor } : {}) }));
+    if (got.value === null) return { items, error: got.error };
+    items.push(...got.value.items.map((i) => i.element));
+    cursor = got.value.next_cursor ?? null;
+  } while (cursor !== null && items.length < CHOICES_MAX);
+  return { items: items.sort((a, b) => a.name.localeCompare(b.name)), error: null };
+}
+
+/** An item of a tree given by parent ids. */
+export interface Branch { id: string; parent: string | null }
+/** The capability models of a tree: its top-level items that hold others (SM-RG-14). */
+// spec: ordin-desktop/components/ScreensModule#SM-RG-14
+export function models<T extends Branch>(all: readonly T[]): T[] {
+  const ids = new Set(all.map((b) => b.id));
+  const parents = new Set(all.map((b) => b.parent));
+  return all.filter((b) => (b.parent === null || !ids.has(b.parent)) && parents.has(b.id));
+}
+/** `root` and everything under it; everything when `root` is empty. */
+export function within<T extends Branch>(all: readonly T[], root: string): T[] {
+  if (root === '') return [...all];
+  const inside = new Set([root]);
+  for (let grown = true; grown; ) {
+    grown = false;
+    for (const b of all) {
+      if (b.parent !== null && inside.has(b.parent) && !inside.has(b.id)) {
+        inside.add(b.id);
+        grown = true;
+      }
+    }
+  }
+  return all.filter((b) => inside.has(b.id));
+}
+/** The items parent first, each followed by its own children, with how deep each sits. */
+export function treeOrder<T extends Branch>(all: readonly T[]): { item: T; depth: number }[] {
+  const ids = new Set(all.map((b) => b.id));
+  const out: { item: T; depth: number }[] = [];
+  const add = (item: T, depth: number): void => {
+    if (out.length >= all.length) return;
+    out.push({ item, depth });
+    for (const child of all) if (child.parent === item.id && child !== item) add(child, depth + 1);
+  };
+  for (const b of all) if (b.parent === null || !ids.has(b.parent)) add(b, 0);
+  return out;
+}
 
 /** The rings from the centre outwards; `none` is never drawn. */
 export const RINGS: readonly Exclude<RadarRing, 'none'>[] = ['adopt', 'trial', 'assess', 'hold'];
@@ -119,13 +220,31 @@ export function classOf(value: number | null, all: readonly MeasureClass[]): Mea
   return all.find((c) => value <= c.to) ?? last;
 }
 
-/** A mark's place on the radar: quadrant `q` (0–3) is a quarter, ring `r` (0–3) a band of it. */
+/** The whole numbers 0 to `highest` grouped by class: every measure of the landscape map is a whole number, so a
+ * class with none is left out and one with a single number is named by it. */
+export function wholeClasses(highest: number): MeasureClass[] {
+  const all = classes(highest);
+  const out: MeasureClass[] = [];
+  for (let n = 0; n <= Math.max(0, highest); n++) {
+    const index = classOf(n, all)?.index ?? 0;
+    const last = out.at(-1);
+    if (last !== undefined && last.index === index) last.to = n;
+    else out.push({ index, from: n, to: n });
+  }
+  return out;
+}
+
+/** Where each ring ends, as a share of the radius: the innermost is the widest, since it has the least room round it. */
+export const RING_EDGES = [0.36, 0.6, 0.81, 1] as const;
+/** A mark's place on the radar: quadrant `q` (0–3) is a quarter, ring `r` (0–3) a band of it. Three or more marks
+ * of one place stand alternately nearer and further from the centre, so that they do not cover each other. */
 export function radarPoint(q: number, r: number, n: number, count: number, size: number): { x: number; y: number } {
   const centre = size / 2;
-  const band = centre / RINGS.length;
-  const radius = band * r + band * 0.55;
-  const start = (Math.PI / 2) * q;
-  const angle = start + ((n + 1) / (count + 1)) * (Math.PI / 2);
+  const inner = RING_EDGES[r - 1] ?? 0;
+  const outer = RING_EDGES[r] ?? 1;
+  const across = (r === 0 ? 0.6 : 0.5) + (count > 2 ? (n % 2 === 0 ? 0.18 : -0.18) : 0);
+  const radius = centre * (inner + (outer - inner) * across);
+  const angle = (Math.PI / 2) * (q + (n + 1) / (count + 1));
   return { x: centre + radius * Math.cos(angle), y: centre - radius * Math.sin(angle) };
 }
 
@@ -145,10 +264,32 @@ export function position(date: string, from: string, to: string): number {
   return Math.min(1, Math.max(0, (Date.parse(date) - a) / (b - a)));
 }
 
-/** The first and last day of the year holding `today` (the roadmap's default range). */
-export function yearOf(today: Date): { from: string; to: string } {
+/** The months of the range `from`–`to`: where each starts, whether it opens a year, and its label, left out
+ * where a long range would print them over each other (at most 12 labels). */
+export function months(from: string, to: string): { start: string; year: boolean; label: string | null }[] {
+  const out: { start: string; year: boolean; label: string | null }[] = [];
+  const first = new Date(`${from}T00:00:00Z`);
+  if (!(Date.parse(to) > first.getTime())) return out;
+  const span = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)) + 1;
+  // Past 50 years the axis would be lines only.
+  if (span > 600) return out;
+  const every = [1, 3, 6, 12, 24, 60].find((n) => span / n <= 12) ?? 120;
+  const names = new Intl.DateTimeFormat(i18n.locale, { month: 'short', timeZone: 'UTC' });
+  for (let n = 0; n < span; n++) {
+    const at = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + n, 1));
+    const month = at.getUTCMonth();
+    const start = n === 0 ? from : at.toISOString().slice(0, 10);
+    const labelled = n === 0 ? every < 12 || month === 0 : (every < 12 ? month % every === 0 : month === 0 && at.getUTCFullYear() % (every / 12) === 0);
+    const label = every >= 12 ? String(at.getUTCFullYear()) : `${names.format(at)}${n === 0 || month === 0 ? ` ${at.getUTCFullYear()}` : ''}`;
+    out.push({ start, year: month === 0, label: labelled ? label : null });
+  }
+  return out;
+}
+
+/** The roadmap's default range: this year and the next, so that in December it still looks ahead. */
+export function yearsFrom(today: Date): { from: string; to: string } {
   const year = today.getUTCFullYear();
-  return { from: `${year}-01-01`, to: `${year}-12-31` };
+  return { from: `${year}-01-01`, to: `${year + 1}-12-31` };
 }
 
 /** A value's message-id form: Fluent ids are kebab-case (`it_component` → `it-component`). */

@@ -1,10 +1,12 @@
 <script lang="ts">
   // Element card (SM-RG-2): core fields, extra fields, lifecycle, relations, external links and where
   // each value came from; opens in a pane. "Show dependencies" is an action of the element, so it sits
-  // in the card's ⋯ menu (UX-A14, SM-RG-7).
+  // in the card's ⋯ menu (UX-A14, SM-RG-7). On the person's own draft the card also edits: **Edit** is an
+  // icon in its header and, with **Add a relation…** and **Delete…**, in words in the menu (SM-RG-13).
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-2
   // spec: ordin-desktop/components/ScreensModule#SM-RG-7
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-13
   import { tick } from 'svelte';
   import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
@@ -13,6 +15,7 @@
   import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
   import { fieldWords, kebab, kindWords, outcome } from './register-model';
+  import RelationForm from './RelationForm.svelte';
   import WidgetHeader from './WidgetHeader.svelte';
 
   interface Props {
@@ -22,16 +25,27 @@
     /** The element whose relations to this one the card opens at (SM-RG-9). */
     relatedTo?: { id: string; name: string } | null;
     ondependencies?: (id: string, name: string) => void;
+    /** Opens the form that edits this element; absent where the card only shows, as in a conversation. */
+    onedit?: (id: string) => void;
+    /** Called when a relation was added or removed, or the element was deleted. */
+    onchanged?: (what: 'relations' | 'deleted') => void;
+    /** Opens another element's card. */
+    onopen?: (id: string) => void;
+    onclose?: () => void;
     /** Called once the card of `id` is drawn, at its full height. */
     ondrawn?: (id: string) => void;
   }
-  let { handle, tier, id, relatedTo = null, ondependencies, ondrawn }: Props = $props();
+  let { handle, tier, id, relatedTo = null, ondependencies, onedit, onchanged, onopen, onclose, ondrawn }: Props = $props();
 
   let detail = $state<ElementDetail | null>(null);
   /** The names of the elements one step away, by id. */
   let names = $state<Map<string, string>>(new Map());
   let error = $state<ServiceError | null>(null);
   let menuOpen = $state(false);
+  let adding = $state(false);
+  let confirming = $state(false);
+  /** Only the person's own draft is edited; the shared register changes by publishing. */
+  const editable = $derived(tier === 'local' && onedit !== undefined && detail?.element.meta?.state !== 'conflicting');
 
   async function load(): Promise<void> {
     const asked = id;
@@ -53,6 +67,19 @@
     void load();
   });
 
+  async function removeRelation(relation: string): Promise<void> {
+    const got = outcome(await handle.call('register.delete', { id: relation }));
+    error = got.error;
+    if (got.error !== null) return;
+    await load();
+    onchanged?.('relations');
+  }
+  async function removeElement(): Promise<void> {
+    const got = outcome(await handle.call('register.delete', { id }));
+    error = got.error;
+    confirming = false;
+    if (got.error === null) onchanged?.('deleted');
+  }
   const source = (p: Provenance): string =>
     p.source === 'connector' ? t('register-source-connector', { name: p.name }) : t(`register-source-${kebab(p.source)}`);
   const CORE = ['description', 'subtype', 'owner_note', 'criticality', 'radar_ring', 'radar_quadrant', 'radar_note',
@@ -71,17 +98,35 @@
     {@const e = detail.element.element}
     <WidgetHeader id="register-card-heading" title={e.name} {tier} revision={detail.element.revision ?? null}>
       {#snippet controls()}
+        {#if editable}<button type="button" class="icon-button" aria-label={t('register-edit-element')} title={t('register-edit-element')} onclick={() => onedit?.(e.id)}><Icon name="edit" /></button>{/if}
         <div class="menu-host">
           <button type="button" class="icon-button" aria-label={t('register-card-menu')} title={t('register-card-menu')} aria-haspopup="menu" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><Icon name="more" /></button>
           {#if menuOpen}
             <div role="menu">
+              {#if editable}
+                <button type="button" role="menuitem" onclick={() => { menuOpen = false; onedit?.(e.id); }}>{t('register-edit-element')}</button>
+                <button type="button" role="menuitem" onclick={() => { menuOpen = false; adding = true; }}>{t('register-add-relation')}</button>
+              {/if}
               <button type="button" role="menuitem" onclick={() => { menuOpen = false; ondependencies?.(e.id, e.name); }}>{t('register-show-dependencies')}</button>
+              {#if editable}<button type="button" role="menuitem" onclick={() => { menuOpen = false; confirming = true; }}>{t('register-delete-element')}</button>{/if}
             </div>
           {/if}
         </div>
+        {#if onclose}<button type="button" class="icon-button" aria-label={t('register-card-close')} title={t('register-card-close')} onclick={onclose}><Icon name="remove" /></button>{/if}
       {/snippet}
     </WidgetHeader>
     <p class="hint">{t(`register-type-${kebab(e.core_type)}`)} · {t(`register-status-${kebab(e.status)}`)} · {t('register-card-provenance', { source: source(e.provenance ?? { source: 'local' }) })}</p>
+    {#if confirming}
+      <div class="confirm" role="alertdialog" aria-label={t('register-delete-ask', { name: e.name })}>
+        <p>{t('register-delete-ask', { name: e.name })}</p>
+        <p class="hint">{t('register-delete-links', { count: detail.relations.length })}</p>
+        <div class="actions">
+          <button type="button" class="danger small" onclick={() => void removeElement()}>{t('register-delete-confirm')}</button>
+          <button type="button" class="small" onclick={() => (confirming = false)}>{t('register-form-cancel')}</button>
+        </div>
+      </div>
+    {/if}
+    {#if adding}<RelationForm {handle} element={e} onclose={() => (adding = false)} onsaved={() => { adding = false; void load(); onchanged?.('relations'); }} />{/if}
     <h4>{t('register-card-fields')}</h4>
     <dl>
       {#each CORE as field (field)}
@@ -109,12 +154,12 @@
     {/if}
     {#if detail.relations.length > 0}
       <h4>{t('register-card-relations')}</h4>
-      <ul bind:this={related}>
+      <ul class="relations" bind:this={related}>
         {#each detail.relations as r (r.relation.id)}
           {@const other = r.relation.from === e.id ? r.relation.to : r.relation.from}
           {@const chosen = other === relatedTo?.id}
           <!-- svelte-ignore a11y_no_noninteractive_tabindex (only -1: a matrix cell moves the focus here) -->
-          <li class:related={chosen} tabindex={chosen ? -1 : undefined}>{kindWords([r.relation.kind])} · {chosen ? relatedTo?.name : (names.get(other) ?? other)}</li>
+          <li class:related={chosen} tabindex={chosen ? -1 : undefined}><span>{kindWords([r.relation.kind])} · {#if onopen}<button type="button" class="link" onclick={() => onopen(other)}>{chosen ? relatedTo?.name : (names.get(other) ?? other)}</button>{:else}{chosen ? relatedTo?.name : (names.get(other) ?? other)}{/if}</span>{#if editable}<button type="button" class="icon-button remove" aria-label={t('register-relation-remove', { name: names.get(other) ?? other })} title={t('register-relation-remove', { name: names.get(other) ?? other })} onclick={() => void removeRelation(r.relation.id)}><Icon name="remove" /></button>{/if}</li>
         {/each}
       </ul>
     {/if}
@@ -130,6 +175,7 @@
 
 <style>
   dl {
+    margin: 0;
     display: grid;
     grid-template-columns: max-content 1fr;
     gap: var(--space-04) var(--space-md);
@@ -146,12 +192,61 @@
   .hint {
     color: var(--color-text-muted);
   }
+  h4 {
+    margin: var(--space-sm) 0 0;
+  }
+  .relations {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .relations li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    min-block-size: 32px;
+    border-block-end: 1px solid var(--color-line);
+  }
+  .remove {
+    min-block-size: 28px;
+    block-size: 28px;
+    inline-size: 28px;
+    padding: 0;
+    border-color: transparent;
+    color: var(--color-text-muted);
+  }
+  .remove:hover {
+    border-color: var(--color-border-control);
+    color: var(--color-danger);
+  }
+  .confirm {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    padding: var(--space-14);
+    border-radius: var(--radius-md);
+    background: var(--color-danger-soft);
+  }
+  .confirm p {
+    margin: 0;
+  }
+  .actions {
+    display: flex;
+    gap: var(--space-sm);
+  }
+  [role='menu'] button {
+    white-space: nowrap;
+    text-align: start;
+  }
   .menu-host {
     position: relative;
   }
   [role='menu'] {
     position: absolute;
     right: 0;
+    display: flex;
+    flex-direction: column;
     background: var(--color-surface);
     border: 1px solid var(--color-line);
     z-index: 2;

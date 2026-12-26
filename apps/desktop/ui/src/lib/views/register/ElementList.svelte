@@ -8,6 +8,7 @@
   import type { ElementOut, SearchRequest, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
+  import EmptyView from './EmptyView.svelte';
   import { everything, kebab, outcome } from './register-model';
   import WidgetHeader from './WidgetHeader.svelte';
 
@@ -61,7 +62,7 @@
   </WidgetHeader>
   <ErrorLine {error} onretry={() => void load(null)} />
   {#if sorted.length === 0 && error === null}
-    <p class="hint">{t('register-empty')}</p>
+    <EmptyView message="register-empty" />
   {:else}
     <table>
       <thead>
@@ -93,8 +94,12 @@
     width: 100%;
     border-collapse: collapse;
   }
+  tbody tr:hover {
+    background: var(--color-background);
+  }
   th,
   td {
+    border-block-end: 1px solid var(--color-line);
     text-align: start;
     padding: var(--space-04) var(--space-sm);
   }
@@ -102,8 +107,5 @@
     border: 1px solid var(--color-line);
     border-radius: var(--radius-sm);
     padding: 0 var(--space-04);
-  }
-  .hint {
-    color: var(--color-text-muted);
   }
 </style>

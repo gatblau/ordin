@@ -1476,6 +1476,151 @@ async fn duplication_ignores_a_single_supporting_application() {
     assert_eq!(names, [json!("a0"), json!("a1"), json!("a2")]);
 }
 
+/// The names a figure's drill-down lists.
+async fn behind(rig: &Rig, report: &ordin_register::ReportAnswer, key: &str) -> Vec<String> {
+    let drill = report
+        .figures
+        .iter()
+        .find(|f| f.key == key)
+        .expect("figure")
+        .drill_down
+        .clone();
+    let page = rig.service.search(drill).await.unwrap();
+    let mut names: Vec<String> = page.items.into_iter().map(|i| i.element.name).collect();
+    names.sort();
+    names
+}
+
+// spec: ordin-desktop/components/RegisterService#RGS-RV-4
+#[tokio::test]
+async fn a_capability_lists_only_what_its_number_counts() {
+    let rig = Rig::new().await;
+    let k = rig.el("business_capability", "K").await;
+    let empty = rig.el("business_capability", "Empty").await;
+    let a = rig.el("application", "A").await;
+    let other = rig.el("application", "Other").await;
+    let t = rig.el("it_component", "T").await;
+    let unused = rig.el("it_component", "Unused").await;
+    rig.relate("supports", a, k).await.unwrap();
+    rig.relate("uses", a, t).await.unwrap();
+    rig.relate("uses", other, unused).await.unwrap();
+    let ask = |by: &str| rig.report(ReportKey::Landscape, json!({ "colour_by": by }));
+    let apps = ask("application_count").await.unwrap();
+    assert_eq!(behind(&rig, &apps, &k.to_string()).await, ["A"]);
+    assert!(behind(&rig, &apps, &empty.to_string()).await.is_empty());
+    let components = ask("it_component_count").await.unwrap();
+    assert_eq!(behind(&rig, &components, &k.to_string()).await, ["T"]);
+}
+
+// spec: ordin-desktop/components/RegisterService#RGS-RV-1
+#[tokio::test]
+async fn a_radar_of_one_family_marks_what_is_not_in_use() {
+    let rig = Rig::new().await;
+    let comp = |name: &str| json!({"core_type": "it_component", "name": name, "radar_ring": "assess", "radar_quadrant": "tools"});
+    let used = rig.element(comp("Used")).await.unwrap().element.id;
+    let assessed = rig.element(comp("Assessed")).await.unwrap().element.id;
+    let elsewhere = rig.element(comp("Elsewhere")).await.unwrap().element.id;
+    let app = rig.el("application", "App").await;
+    rig.relate("uses", app, used).await.unwrap();
+    let data = rig.el("technical_stack", "Data").await;
+    rig.relate("groups", data, used).await.unwrap();
+    rig.relate("groups", data, assessed).await.unwrap();
+
+    let all = rig.report(ReportKey::Radar, json!({})).await.unwrap();
+    assert_eq!(figure(&all, "tools.assess").as_array().unwrap().len(), 3);
+    let families = figure(&all, "families").as_array().unwrap();
+    assert_eq!(
+        (&families[0]["name"], &families[0]["count"]),
+        (&json!("Data"), &json!(2))
+    );
+
+    let one = rig
+        .report(ReportKey::Radar, json!({ "family": data }))
+        .await
+        .unwrap();
+    let placed: Vec<&Value> = figure(&one, "tools.assess")
+        .as_array()
+        .unwrap()
+        .iter()
+        .collect();
+    assert!(!has(&placed, elsewhere));
+    let in_use = |id| placed.iter().find(|r| r["id"] == json!(id)).unwrap()["in_use"].clone();
+    assert_eq!(
+        (in_use(used), in_use(assessed)),
+        (json!(true), json!(false))
+    );
+    // A family that is not a technical stack is refused.
+    assert!(rig
+        .report(ReportKey::Radar, json!({ "family": app }))
+        .await
+        .is_err());
+}
+
+// spec: ordin-desktop/components/RegisterService#RGS-RV-2
+#[tokio::test]
+async fn the_dependency_map_names_its_links_and_chooses_a_start() {
+    let rig = Rig::new().await;
+    let none = rig
+        .report(ReportKey::DependencyImpact, json!({}))
+        .await
+        .unwrap();
+    assert!(none.figures.is_empty());
+    let a = rig.el("application", "A").await;
+    let b = rig.el("application", "B").await;
+    let shared = rig.el("it_component", "Shared").await;
+    let apart = rig.el("application", "Apart").await;
+    let far = rig.el("it_component", "Far").await;
+    rig.relate("uses", a, shared).await.unwrap();
+    rig.relate("uses", b, shared).await.unwrap();
+    rig.relate("depends_on", a, b).await.unwrap();
+    rig.relate("uses", apart, far).await.unwrap();
+    let report = rig
+        .report(ReportKey::DependencyImpact, json!({}))
+        .await
+        .unwrap();
+    assert_eq!(figure(&report, "start")["id"], json!(shared));
+    let links = figure(&report, "links")["links"].as_array().unwrap();
+    assert_eq!(links.len(), 3);
+    assert!(links.contains(&json!({ "from": a, "to": b, "kind": "depends_on" })));
+    assert!(!links.iter().any(|l| l["to"] == json!(far)));
+}
+
+// spec: ordin-desktop/components/RegisterService#RGS-RV-3
+#[tokio::test]
+async fn technology_overlap_counts_components_of_one_family_per_capability() {
+    let rig = Rig::new().await;
+    let k = rig.el("business_capability", "K").await;
+    let a = rig.el("application", "A").await;
+    let b = rig.el("application", "B").await;
+    let db1 = rig.el("it_component", "DB1").await;
+    let db2 = rig.el("it_component", "DB2").await;
+    let loose = rig.el("it_component", "Loose").await;
+    let data = rig.el("technical_stack", "Data").await;
+    for app in [a, b] {
+        rig.relate("supports", app, k).await.unwrap();
+        rig.relate("uses", app, db1).await.unwrap();
+    }
+    rig.relate("uses", b, db2).await.unwrap();
+    rig.relate("uses", b, loose).await.unwrap();
+    rig.relate("groups", data, db1).await.unwrap();
+    rig.relate("groups", data, db2).await.unwrap();
+    let report = rig
+        .report(ReportKey::TechnologyOverlap, json!({}))
+        .await
+        .unwrap();
+    let cells = figure(&report, "cells")["cells"].as_array().unwrap();
+    let count = |column: Value| {
+        cells
+            .iter()
+            .find(|c| c["row"] == json!(k) && c["column"] == column)
+            .map(|c| c["count"].clone())
+    };
+    // One component two applications share is counted once.
+    assert_eq!(count(json!(data)), Some(json!(2)));
+    assert_eq!(count(Value::Null), Some(json!(1)));
+    assert_eq!(figure(&report, "columns")["no_family"], json!(true));
+}
+
 #[tokio::test]
 async fn inventory_completeness_and_horizon() {
     let rig = Rig::new().await;

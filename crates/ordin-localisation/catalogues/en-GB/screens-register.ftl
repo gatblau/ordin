@@ -1,4 +1,4 @@
-## The architecture register screens (ScreensModule.md SM-RG-1 to SM-RG-11). Drawn only by a build with
+## The architecture register screens (ScreensModule.md SM-RG-1 to SM-RG-15). Drawn only by a build with
 ## the `register` switch.
 
 tree-architecture = Architecture
@@ -281,3 +281,118 @@ register-conflict-link = Link “{ $kind }”: { $field }
 register-conflict-mine = Yours: { $value }
 register-conflict-theirs = Theirs: { $value }
 register-conflict-use = Use this
+
+## Adding and changing (SM-RG-13)
+register-add-element = Add an element…
+register-edit-element = Edit…
+register-add-relation = Add a relation…
+register-delete-element = Delete…
+register-card-close = Close the card
+register-add-title = Add an element
+register-edit-title = Edit { $name }
+register-form-save = Save
+register-form-cancel = Cancel
+register-form-basics = Basics
+register-form-parent = Part of
+register-form-top-level = Nothing – it is at the top level
+register-form-model-hint = A capability at the top level, with others that are part of it, is a capability model.
+register-form-tags = Tags, separated by commas
+register-form-lifecycle = Lifecycle
+register-form-none = None
+register-form-yes = Yes
+register-form-no = No
+register-form-choose = Choose…
+register-relation-kind = Relation
+register-relation-other = Other element
+register-relation-out = { $name } – { $kind } – { $type }
+register-relation-in = { $type } – { $kind } – { $name }
+register-relation-save = Add
+register-relation-remove = Remove the relation to { $name }
+register-delete-ask = Delete { $name }?
+register-delete-links = { $count ->
+    [0] It has no relations.
+    [one] Its 1 relation goes with it.
+   *[other] Its { $count } relations go with it.
+}
+register-delete-confirm = Delete
+
+## Views with nothing to draw yet (SM-RG-12)
+register-empty-how = To add one, choose Add an element… in this screen's ⋯ menu, or ask Ordin to do it.
+register-inventory-empty = Nothing in the register yet. Each kind of element appears here with its count.
+register-landscape-empty = No business capabilities yet. Each one appears here as a box, holding the applications that support it.
+register-portfolio-empty = No application has both a business fit and a technical fit yet. Each one that has appears here in its quadrant.
+register-matrix-empty = One of the two kinds has no elements yet, so there is nothing to compare.
+register-radar-empty = No technology has a radar ring here yet. Give a technology component a ring and a quadrant, and it appears here, whether or not an application uses it.
+register-roadmap-empty = No initiatives in these dates. An initiative with a start and an end date appears here as a bar.
+register-maturity-empty = No capability has a maturity score yet. Each one with a score appears here with its target and gap.
+register-maturity-how = To score one, choose it below, then Edit… in its card.
+register-dependencies-empty = No dependencies yet. Applications and technology that rely on each other appear here, joined by lines.
+register-dependencies-none = Nothing depends on this, and it depends on nothing.
+register-dependencies-how = To add a dependency, open an element's card and choose Add a relation… in its ⋯ menu.
+register-overlap-empty = Nothing to compare yet. This map needs capabilities, the applications that support them, and the technology those applications use.
+register-overlap-how = To add these links, open an element's card and choose Add a relation… in its ⋯ menu.
+register-overlap-applications-empty = No capability is supported by more than one application.
+
+## Inventory, landscape map and matrix
+register-group-business = Business
+register-group-applications = Applications and data
+register-group-technology = Technology
+register-figure-count = { $label }: { $count }. Show them
+register-archived-count = { $count } archived
+register-inventory-unused = None yet: { $types }
+register-landscape-applications = Applications that support { $name }
+register-count-applications = { $count ->
+    [1] 1 application
+   *[other] { $count } applications
+}
+register-count-components = { $count ->
+    [1] 1 component
+   *[other] { $count } components
+}
+register-landscape-no-applications = No applications
+register-and-more = and { $count } more
+register-matrix-all = All
+
+## Capability models and technology families (SM-RG-14)
+register-model = Capability model
+register-model-all = All
+register-family = Technology family
+register-family-all = All
+register-family-hint = For a radar per family, add a technical stack, such as Data, and relate the technology components it groups.
+register-radar-not-in-use = Not in use yet
+
+## Roadmap and maturity
+register-objectives-all = All
+register-today = Today
+register-maturity-assessed-count = capabilities assessed
+register-maturity-mean = average score
+register-maturity-mean-gap = average gap
+
+## Dependency map screen
+register-dependency-map = Dependency map
+register-start-from = Start from
+register-dependencies-read = What depends on it is on the left; what it depends on is on the right. Each arrow points at what is relied on.
+register-dependencies-links = { $count ->
+    [one] The 1 link in words
+   *[other] The { $count } links in words
+}
+
+## Overlap heat map
+register-overlap = Overlap heat map
+register-overlap-of = Show
+register-overlap-technologies = Technologies
+register-overlap-applications = Applications
+register-overlap-read = Each number is how many different technologies of a family the applications behind a capability use. Two or more is an overlap.
+register-overlap-key = { $count ->
+    [1] 1, no overlap
+    [4] 4 or more overlap
+   *[other] { $count } overlap
+}
+register-overlap-no-family = No family
+register-overlap-cell = { $capability }, { $family }: { $count ->
+    [one] 1 technology
+   *[other] { $count } technologies
+}
+register-overlap-nothing = None
+register-overlap-truncated = Showing the first part of the map
+register-report-technology-overlap = Technology overlap

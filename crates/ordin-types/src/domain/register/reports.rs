@@ -1,10 +1,10 @@
-//! The twelve reports (RegisterService.md *Public Interface* report table and *Internal Logic* 15).
+//! The thirteen reports (RegisterService.md *Public Interface* report table and *Internal Logic* 15).
 //!
 //! Each report is a fixed function over one tier's items: the live elements (not deleted, not
 //! archived) and live relations, either as they are now or as of the end of a date. A tier loads its
 //! items and calls [`ReportPlan::run`], so both tiers answer the same figures for the same register.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use chrono::{DateTime, Months, NaiveDate, Utc};
 use serde_json::{json, Map, Value};
@@ -90,6 +90,18 @@ fn date_param(
     params: &Map<String, Value>,
     name: &str,
 ) -> Result<Option<NaiveDate>, RegisterRefusal> {
+    match params.get(name) {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => serde_json::from_value(v.clone())
+            .map(Some)
+            .map_err(|_| RegisterRefusal::param(name)),
+    }
+}
+
+fn id_param(
+    params: &Map<String, Value>,
+    name: &str,
+) -> Result<Option<RegisterItemId>, RegisterRefusal> {
     match params.get(name) {
         None | Some(Value::Null) => Ok(None),
         Some(v) => serde_json::from_value(v.clone())
@@ -189,6 +201,8 @@ enum Plan {
     Radar {
         as_of: NaiveDate,
         compare_to: Option<NaiveDate>,
+        /// A technical stack: only the components it groups.
+        family: Option<RegisterItemId>,
     },
     Roadmap {
         from: NaiveDate,
@@ -197,10 +211,12 @@ enum Plan {
     },
     MaturityGap,
     DependencyImpact {
-        id: RegisterItemId,
+        /// None starts from the element most others depend on.
+        id: Option<RegisterItemId>,
         steps: usize,
     },
     Duplication,
+    TechnologyOverlap,
     Portfolio {
         as_of: NaiveDate,
     },
@@ -272,13 +288,17 @@ impl ReportPlan {
                 }
             }
             ReportKey::Radar => {
-                only(p, &["as_of", "compare_to"])?;
+                only(p, &["as_of", "compare_to", "family"])?;
                 let as_of = date_param(p, "as_of")?.unwrap_or(today);
                 let compare_to = date_param(p, "compare_to")?;
                 if compare_to.is_some_and(|c| c >= as_of) {
                     return Err(RegisterRefusal::param("compare_to"));
                 }
-                Plan::Radar { as_of, compare_to }
+                Plan::Radar {
+                    as_of,
+                    compare_to,
+                    family: id_param(p, "family")?,
+                }
             }
             ReportKey::Roadmap => {
                 only(p, &["from", "to", "objectives"])?;
@@ -306,16 +326,18 @@ impl ReportPlan {
             }
             ReportKey::DependencyImpact => {
                 only(p, &["id", "steps"])?;
-                let id = p.get("id").ok_or_else(|| RegisterRefusal::param("id"))?;
                 Plan::DependencyImpact {
-                    id: serde_json::from_value(id.clone())
-                        .map_err(|_| RegisterRefusal::param("id"))?,
+                    id: id_param(p, "id")?,
                     steps: int_param(p, "steps", 1..=MAX_STEPS)?.unwrap_or(MAX_STEPS) as usize,
                 }
             }
             ReportKey::Duplication => {
                 only(p, &[])?;
                 Plan::Duplication
+            }
+            ReportKey::TechnologyOverlap => {
+                only(p, &[])?;
+                Plan::TechnologyOverlap
             }
             ReportKey::Portfolio => {
                 only(p, &["as_of"])?;
@@ -369,6 +391,7 @@ impl ReportPlan {
     pub fn relation_versions_of(&self) -> Option<&'static str> {
         match self.0 {
             Plan::Portfolio { .. } => Some("supports"),
+            Plan::Radar { .. } => Some("uses"),
             _ => None,
         }
     }
@@ -389,7 +412,11 @@ impl ReportPlan {
             Plan::Changes { .. } => Ok(inputs.changes()),
             Plan::LifecycleHorizon { months } => Ok((inputs.lifecycle_horizon(*months), false)),
             Plan::Landscape { colour_by } => inputs.landscape(colour_by.as_ref()),
-            Plan::Radar { as_of, compare_to } => Ok(inputs.radar(*as_of, *compare_to)),
+            Plan::Radar {
+                as_of,
+                compare_to,
+                family,
+            } => inputs.radar(*as_of, *compare_to, *family),
             Plan::Roadmap {
                 from,
                 to,
@@ -398,6 +425,7 @@ impl ReportPlan {
             Plan::MaturityGap => Ok(inputs.maturity_gap()),
             Plan::DependencyImpact { id, steps } => inputs.dependency_impact(*id, *steps),
             Plan::Duplication => Ok(inputs.duplication()),
+            Plan::TechnologyOverlap => Ok(inputs.technology_overlap()),
             Plan::Portfolio { as_of } => Ok(inputs.portfolio(*as_of)),
             Plan::Matrix {
                 rows,
@@ -440,6 +468,40 @@ impl ReportInputs {
         let mut search = SearchRequest::all(self.tier);
         search.types = types.to_vec();
         search
+    }
+
+    /// A search for exactly these elements.
+    fn drill_ids<'a>(&self, ids: impl IntoIterator<Item = &'a RegisterItemId>) -> SearchRequest {
+        let mut search = SearchRequest::all(self.tier);
+        let ids: Vec<_> = ids.into_iter().collect();
+        // `one_of` takes at least one value, so no element is asked for as an id no element has.
+        let (op, value) = if ids.is_empty() {
+            (FilterOp::Equals, json!(""))
+        } else {
+            (FilterOp::OneOf, json!(ids))
+        };
+        search.filters = vec![Filter {
+            field: "id".into(),
+            op,
+            value,
+        }];
+        search
+    }
+
+    /// The applications that support each capability, each once, in the relations' order.
+    fn supporting(snapshot: &Snapshot<'_>) -> HashMap<RegisterItemId, Vec<RegisterItemId>> {
+        let mut supporting: HashMap<RegisterItemId, Vec<RegisterItemId>> = HashMap::new();
+        for r in snapshot.relations_of("supports") {
+            if snapshot.elements[&r.from].core_type == CoreType::Application
+                && snapshot.elements[&r.to].core_type == CoreType::BusinessCapability
+            {
+                let apps = supporting.entry(r.to).or_default();
+                if !apps.contains(&r.from) {
+                    apps.push(r.from);
+                }
+            }
+        }
+        supporting
     }
 
     /// The `changes` report.
@@ -699,17 +761,7 @@ impl ReportInputs {
             return Err(RegisterRefusal::param("colour_by"));
         }
         let snapshot = self.snapshot();
-        let mut supporting: HashMap<RegisterItemId, Vec<RegisterItemId>> = HashMap::new();
-        for r in snapshot.relations_of("supports") {
-            if snapshot.elements[&r.from].core_type == CoreType::Application
-                && snapshot.elements[&r.to].core_type == CoreType::BusinessCapability
-            {
-                let apps = supporting.entry(r.to).or_default();
-                if !apps.contains(&r.from) {
-                    apps.push(r.from);
-                }
-            }
-        }
+        let supporting = Self::supporting(&snapshot);
         let mut uses: HashMap<RegisterItemId, HashSet<RegisterItemId>> = HashMap::new();
         for r in snapshot.relations_of("uses") {
             uses.entry(r.from).or_default().insert(r.to);
@@ -724,11 +776,13 @@ impl ReportInputs {
                 break;
             }
             let apps = supporting.get(&cap.id).cloned().unwrap_or_default();
+            let mut behind = self.drill_ids(&apps);
             let value = match colour_by.as_str() {
                 "application_count" => json!(apps.len()),
                 "it_component_count" => {
-                    let comps: HashSet<&RegisterItemId> =
+                    let comps: BTreeSet<&RegisterItemId> =
                         apps.iter().filter_map(|a| uses.get(a)).flatten().collect();
+                    behind = self.drill_ids(comps.iter().copied());
                     json!(comps.len())
                 }
                 "maturity_gap" => gap(cap).map_or(Value::Null, |g| json!(g)),
@@ -743,20 +797,54 @@ impl ReportInputs {
                 cap.id.to_string(),
                 cap.name.clone(),
                 json!({ "parent": cap.parent, "level": levels.get(&cap.id), "applications": applications, "value": value }),
-                self.drill(&[CoreType::Application]),
+                behind,
             ));
         }
         Ok((figures, truncated))
     }
 
-    fn radar(&self, as_of: NaiveDate, compare_to: Option<NaiveDate>) -> (Vec<Figure>, bool) {
+    /// The `radar` report: every component, or those one technical stack groups today. A component no
+    /// application used at `as_of` is marked, so one still being assessed can be told from one in use.
+    // spec: ordin-desktop/components/RegisterService#RGS-RV-1
+    fn radar(
+        &self,
+        as_of: NaiveDate,
+        compare_to: Option<NaiveDate>,
+        family: Option<RegisterItemId>,
+    ) -> Result<(Vec<Figure>, bool), RegisterRefusal> {
+        let snapshot = self.snapshot();
+        let mut families: Vec<&Element> = snapshot.of_type(CoreType::TechnicalStack).collect();
+        by_name(&mut families);
+        if family.is_some_and(|f| !families.iter().any(|e| e.id == f)) {
+            return Err(RegisterRefusal::NotFound);
+        }
+        let members = |stack: RegisterItemId| -> HashSet<RegisterItemId> {
+            snapshot
+                .relations_of("groups")
+                .filter(|r| r.from == stack)
+                .map(|r| r.to)
+                .collect()
+        };
+        let inside = family.map(members);
+        let at = end_of(as_of);
+        let in_use: HashSet<RegisterItemId> = self
+            .relation_versions
+            .iter()
+            .filter(|v| current_at(v.recorded_at, v.recorded_to, at))
+            .filter(|v| v.relation.kind.0 == "uses")
+            .map(|v| v.relation.to)
+            .collect();
         let now = self.elements_as_of(as_of);
         let before = compare_to.map(|date| self.elements_as_of(date));
         let mut placed: BTreeMap<(String, String), Vec<Value>> = BTreeMap::new();
         let mut ring_none = 0u64;
         let mut count = 0usize;
         let mut truncated = false;
-        let mut sorted: Vec<&Element> = now.values().copied().collect();
+        let mut sorted: Vec<&Element> = now
+            .values()
+            .copied()
+            .filter(|e| inside.as_ref().is_none_or(|ids| ids.contains(&e.id)))
+            .collect();
         sorted.sort_by_key(|e| e.id);
         for e in sorted {
             let ring = e.radar_ring.unwrap_or_default();
@@ -771,6 +859,7 @@ impl ReportInputs {
             count += 1;
             let quadrant = e.radar_quadrant.unwrap_or_default();
             let mut row = element_ref(e);
+            row["in_use"] = json!(in_use.contains(&e.id));
             if let Some(before) = &before {
                 let earlier = before
                     .get(&e.id)
@@ -818,7 +907,21 @@ impl ReportInputs {
             value: json!("none"),
         }];
         figures.push(figure("ring_none", "ring none", json!(ring_none), search));
-        (figures, truncated)
+        let listed: Vec<Value> = families
+            .iter()
+            .map(|f| {
+                let mut v = element_ref(f);
+                v["count"] = json!(members(f.id).len());
+                v
+            })
+            .collect();
+        figures.push(figure(
+            "families",
+            "Technology families",
+            json!(listed),
+            self.drill(&[CoreType::TechnicalStack]),
+        ));
+        Ok((figures, truncated))
     }
 
     fn roadmap(
@@ -943,7 +1046,10 @@ impl ReportInputs {
         let mut truncated = false;
         for cap in &caps {
             let Some(current) = cap.maturity_current else {
-                not_assessed.push(element_ref(cap));
+                let mut v = element_ref(cap);
+                v["parent"] = json!(cap.parent);
+                v["level"] = json!(levels.get(&cap.id));
+                not_assessed.push(v);
                 continue;
             };
             if figures.len() >= REPORT_ROWS {
@@ -962,7 +1068,8 @@ impl ReportInputs {
                 cap.id.to_string(),
                 cap.name.clone(),
                 json!({ "maturity_current": current, "maturity_target": cap.maturity_target, "gap": g,
-                        "maturity_assessed_on": cap.maturity_assessed_on, "level": level, "trend": trend }),
+                        "maturity_assessed_on": cap.maturity_assessed_on, "level": level, "parent": cap.parent,
+                        "trend": trend }),
                 self.drill(&[CoreType::BusinessCapability]),
             ));
         }
@@ -1007,16 +1114,17 @@ impl ReportInputs {
 
     fn dependency_impact(
         &self,
-        id: RegisterItemId,
+        id: Option<RegisterItemId>,
         steps: usize,
     ) -> Result<(Vec<Figure>, bool), RegisterRefusal> {
-        if !self.elements.iter().any(|e| e.id == id) {
+        if id.is_some_and(|id| !self.elements.iter().any(|e| e.id == id)) {
             return Err(RegisterRefusal::NotFound);
         }
         let snapshot = self.snapshot();
         // (dependent, dependency) for every relation of a dependency kind.
         let mut depends: HashMap<RegisterItemId, Vec<RegisterItemId>> = HashMap::new();
         let mut depended: HashMap<RegisterItemId, Vec<RegisterItemId>> = HashMap::new();
+        let mut links: BTreeSet<(RegisterItemId, RegisterItemId, &str)> = BTreeSet::new();
         for r in snapshot
             .relations
             .iter()
@@ -1032,12 +1140,23 @@ impl ReportInputs {
             {
                 depends.entry(dependent).or_default().push(dependency);
                 depended.entry(dependency).or_default().push(dependent);
+                links.insert((dependent, dependency, r.kind.0.as_str()));
             }
         }
         for list in depends.values_mut().chain(depended.values_mut()) {
             list.sort();
             list.dedup();
         }
+        // With no element named, the one most others depend on, then the lowest id.
+        let start = id.or_else(|| {
+            depended
+                .iter()
+                .max_by(|a, b| a.1.len().cmp(&b.1.len()).then(b.0.cmp(a.0)))
+                .map(|(e, _)| *e)
+        });
+        let Some(id) = start else {
+            return Ok((Vec::new(), false));
+        };
         let mut truncated = false;
         let mut budget = REPORT_ROWS;
         let downstream = bfs(id, &depends, steps, &mut budget, &mut truncated);
@@ -1091,9 +1210,30 @@ impl ReportInputs {
                 v
             })
             .collect();
+        links.retain(|(from, to, _)| listed.contains(from) && listed.contains(to));
+        truncated |= links.len() > MATRIX_CELLS;
+        let drawn: Vec<Value> = links
+            .iter()
+            .take(MATRIX_CELLS)
+            .map(|(from, to, kind)| json!({ "from": from, "to": to, "kind": kind }))
+            .collect();
+        // An archived element can be asked for by id, and then has nothing on either side.
+        let begin = self.elements.iter().find(|e| e.id == id).map(|e| {
+            let mut v = element_ref(e);
+            v["criticality"] = json!(e.criticality);
+            v["single_point_of_failure"] = json!(spof.contains_key(&id));
+            v
+        });
         let all = SearchRequest::all(self.tier);
         Ok((
             vec![
+                figure("start", "Start", json!(begin), self.drill_ids([&id])),
+                figure(
+                    "links",
+                    "Links",
+                    json!({ "count": drawn.len(), "links": drawn }),
+                    all.clone(),
+                ),
                 figure(
                     "downstream",
                     "Depends on",
@@ -1119,17 +1259,7 @@ impl ReportInputs {
 
     fn duplication(&self) -> (Vec<Figure>, bool) {
         let snapshot = self.snapshot();
-        let mut supporting: HashMap<RegisterItemId, Vec<RegisterItemId>> = HashMap::new();
-        for r in snapshot.relations_of("supports") {
-            if snapshot.elements[&r.from].core_type == CoreType::Application
-                && snapshot.elements[&r.to].core_type == CoreType::BusinessCapability
-            {
-                let apps = supporting.entry(r.to).or_default();
-                if !apps.contains(&r.from) {
-                    apps.push(r.from);
-                }
-            }
-        }
+        let supporting = Self::supporting(&snapshot);
         let mut ranked: Vec<(&Element, Vec<RegisterItemId>)> = supporting
             .into_iter()
             .filter(|(_, apps)| apps.len() >= 2)
@@ -1154,11 +1284,113 @@ impl ReportInputs {
                     cap.id.to_string(),
                     cap.name.clone(),
                     json!({ "count": apps.len(), "applications": applications }),
-                    self.drill(&[CoreType::Application]),
+                    self.drill_ids(&apps),
                 )
             })
             .collect();
         (figures, truncated)
+    }
+
+    /// The `technology_overlap` report: per capability and technology family, the distinct components of
+    /// that family used by the applications supporting the capability. Two or more is an overlap. A
+    /// component no technical stack groups counts under the family `none`; one in several, in each.
+    // spec: ordin-desktop/components/RegisterService#RGS-RV-3
+    fn technology_overlap(&self) -> (Vec<Figure>, bool) {
+        let snapshot = self.snapshot();
+        let supporting = Self::supporting(&snapshot);
+        let mut uses: HashMap<RegisterItemId, BTreeSet<RegisterItemId>> = HashMap::new();
+        for r in snapshot.relations_of("uses") {
+            uses.entry(r.from).or_default().insert(r.to);
+        }
+        let mut stacks: HashMap<RegisterItemId, BTreeSet<RegisterItemId>> = HashMap::new();
+        for r in snapshot.relations_of("groups") {
+            if snapshot.elements[&r.from].core_type == CoreType::TechnicalStack {
+                stacks.entry(r.to).or_default().insert(r.from);
+            }
+        }
+        let mut rows: Vec<&Element> = snapshot.of_type(CoreType::BusinessCapability).collect();
+        by_name(&mut rows);
+        let mut columns: Vec<&Element> = snapshot.of_type(CoreType::TechnicalStack).collect();
+        by_name(&mut columns);
+        let mut truncated = rows.len() > MATRIX_SIDE || columns.len() > MATRIX_SIDE;
+        rows.truncate(MATRIX_SIDE);
+        columns.truncate(MATRIX_SIDE);
+        let mut cells: Vec<Value> = Vec::new();
+        let mut no_family = false;
+        'rows: for cap in &rows {
+            let components: BTreeSet<RegisterItemId> = supporting
+                .get(&cap.id)
+                .into_iter()
+                .flatten()
+                .filter_map(|app| uses.get(app))
+                .flatten()
+                .copied()
+                .collect();
+            let mut by_family: BTreeMap<Option<RegisterItemId>, Vec<RegisterItemId>> =
+                BTreeMap::new();
+            for c in components {
+                match stacks.get(&c) {
+                    Some(own) => {
+                        for stack in own {
+                            by_family.entry(Some(*stack)).or_default().push(c);
+                        }
+                    }
+                    None => by_family.entry(None).or_default().push(c),
+                }
+            }
+            for (family, components) in by_family {
+                if family.is_some_and(|f| !columns.iter().any(|c| c.id == f)) {
+                    continue;
+                }
+                if cells.len() >= MATRIX_CELLS {
+                    truncated = true;
+                    break 'rows;
+                }
+                no_family |= family.is_none();
+                let named: Vec<Value> = components
+                    .iter()
+                    .filter_map(|c| snapshot.elements.get(c).copied())
+                    .map(element_ref)
+                    .collect();
+                cells.push(
+                    json!({ "row": cap.id, "column": family, "count": named.len(),
+                                   "components": named }),
+                );
+            }
+        }
+        let list = |elements: &[&Element]| -> Vec<Value> {
+            elements
+                .iter()
+                .map(|e| {
+                    let mut v = element_ref(e);
+                    v["parent"] = json!(e.parent);
+                    v
+                })
+                .collect()
+        };
+        (
+            vec![
+                figure(
+                    "rows",
+                    "Capabilities",
+                    json!({ "count": rows.len(), "elements": list(&rows) }),
+                    self.drill(&[CoreType::BusinessCapability]),
+                ),
+                figure(
+                    "columns",
+                    "Technology families",
+                    json!({ "count": columns.len(), "elements": list(&columns), "no_family": no_family }),
+                    self.drill(&[CoreType::TechnicalStack]),
+                ),
+                figure(
+                    "cells",
+                    "Cells",
+                    json!({ "count": cells.len(), "cells": cells }),
+                    self.drill(&[CoreType::ItComponent]),
+                ),
+            ],
+            truncated,
+        )
     }
 
     /// The `portfolio` report: the four quadrants in order, then the applications not assessed.

@@ -160,6 +160,7 @@ pub enum ReportKey {
     MaturityGap,
     DependencyImpact,
     Duplication,
+    TechnologyOverlap,
     Portfolio,
     Matrix,
 }

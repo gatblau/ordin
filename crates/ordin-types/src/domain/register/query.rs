@@ -50,6 +50,7 @@ pub struct Resolved {
 }
 
 const CORE: &[(&str, FieldKind)] = &[
+    ("id", FieldKind::Choice),
     ("name", FieldKind::Text),
     ("description", FieldKind::Text),
     ("subtype", FieldKind::Text),

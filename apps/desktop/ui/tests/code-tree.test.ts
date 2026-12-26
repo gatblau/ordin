@@ -286,7 +286,7 @@ describe('The Code tree as an IDE (SM-CT-1 to SM-CT-5)', () => {
     expect(clean(src.querySelector('.tree-name')?.textContent)).toBe('src');
     // The leaf style draws a name with no change of case (tokens.css `.tree-row.leaf`).
     expect(src.classList.contains('leaf')).toBe(true);
-    expect(readFileSync(join(UI, 'src/styles/tokens.css'), 'utf8')).toMatch(/\.tree-row\.leaf \{[^}]*text-transform: none;/);
+    expect(readFileSync(join(UI, 'src/styles/tokens.css'), 'utf8')).not.toMatch(/\.tree-row[^{]*\{[^}]*text-transform/);
     const rs = iconOf(row(target, 'edge.rs'));
     expect(String(rs.name)).toContain('i-lang-rust');
     expect(rs.tint).toBe('lang-rust');
@@ -332,11 +332,12 @@ describe('The Code tree as an IDE (SM-CT-1 to SM-CT-5)', () => {
     expect(clean(repo.querySelector('.branch')?.textContent)).toBe('main');
   });
 
-  // RISK-001: the group heading keeps its capitals.
-  it("keeps the group heading's capitals", async () => {
+  // SM-RG-15: a group's row is written like every other row of the tree.
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-15
+  it('writes a group in the same letter case as the other rows', async () => {
     const { target } = await draw({ replies: { 'files.list_folder': ideTree } });
     expect(row(target, 'Code').classList.contains('leaf')).toBe(false);
-    expect(readFileSync(join(UI, 'src/styles/tokens.css'), 'utf8')).toMatch(/\.tree-row \{[^}]*text-transform: uppercase;/);
+    expect(readFileSync(join(UI, 'src/styles/tokens.css'), 'utf8')).not.toMatch(/\.tree-row[^{]*\{[^}]*text-transform/);
   });
 
   // Scenario: Happy path — Git state colours (SM-CT-3)

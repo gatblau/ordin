@@ -1377,6 +1377,7 @@
         "maturity_gap",
         "dependency_impact",
         "duplication",
+        "technology_overlap",
         "portfolio",
         "matrix"
       ],

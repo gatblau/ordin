@@ -11,6 +11,7 @@
   import type { Criticality, FitLevel, ReportAnswer, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
+  import EmptyView from './EmptyView.svelte';
   import { CRITICALITIES, FITS, PORTFOLIO, cellPoint, fieldWords, kebab, outcome } from './register-model';
   import WidgetHeader from './WidgetHeader.svelte';
 
@@ -101,16 +102,19 @@
 <section class="portfolio" aria-labelledby="register-portfolio-heading" data-widget="application-portfolio">
   <WidgetHeader id="register-portfolio-heading" title={t('register-portfolio')} {tier} revision={answer?.revision ?? null}>
     {#snippet controls()}
-      <label>{t('register-as-of')} <input type="date" bind:value={as_of} /></label>
+      <label class="field">{t('register-as-of')} <input type="date" bind:value={as_of} /></label>
       {#if answer?.truncated}<span class="truncated">{t('register-portfolio-truncated')}</span>{/if}
     {/snippet}
   </WidgetHeader>
   <ErrorLine {error} />
+  {#if answer !== null && marks.length === 0}
+    <EmptyView message="register-portfolio-empty" />
+  {:else}
   <div class="body">
-    <svg viewBox="0 0 {LEFT + SIZE} {HEAD + SIZE + FOOT}" width={LEFT + SIZE} height={HEAD + SIZE + FOOT} role="group" aria-label={t('register-portfolio')}>
+    <svg viewBox="0 0 {LEFT + SIZE} {HEAD + SIZE + FOOT}" class="chart" role="group" aria-label={t('register-portfolio')}>
       {#each PORTFOLIO as q (q)}
         {@const at = QUADRANT_AT[q]}
-        <rect x={LEFT + (at[0] * SIZE) / 2} y={HEAD + (at[1] * SIZE) / 2} width={SIZE / 2} height={SIZE / 2} class="quadrant" />
+        <rect x={LEFT + (at[0] * SIZE) / 2} y={HEAD + (at[1] * SIZE) / 2} width={SIZE / 2} height={SIZE / 2} class="quadrant quadrant-{q}" />
         <text x={LEFT + (at[0] * SIZE) / 2 + SIZE / 4} y={at[1] === 0 ? HEAD - 6 : HEAD + SIZE + 14} text-anchor="middle" class="quadrant-name" data-quadrant={q}>{quadrantWords(q)}</text>
       {/each}
       {#each FITS as fit, i (fit)}
@@ -139,6 +143,7 @@
       </ol>
     </div>
   </div>
+  {/if}
   {#if unassessed.length > 0}
     <h4>{t('register-not-assessed')}</h4>
     <ul class="unassessed">
@@ -148,23 +153,62 @@
 </section>
 
 <style>
+  /* Chart and legend side by side where both fit; else the legend below. */
   .body {
-    display: flex;
-    gap: var(--space-md);
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+    gap: var(--space-md) var(--space-32);
+    align-items: start;
+  }
+  .chart {
+    inline-size: 100%;
+    block-size: auto;
+    max-inline-size: 52rem;
   }
   .quadrant {
-    fill: none;
-    stroke: var(--color-line-strong);
+    stroke: var(--color-border-control);
+  }
+  .quadrant-invest {
+    fill: color-mix(in srgb, var(--chart-3) 10%, var(--color-surface));
+  }
+  .quadrant-migrate {
+    fill: color-mix(in srgb, var(--chart-1) 10%, var(--color-surface));
+  }
+  .quadrant-tolerate {
+    fill: color-mix(in srgb, var(--chart-5) 10%, var(--color-surface));
+  }
+  .quadrant-eliminate {
+    fill: color-mix(in srgb, var(--chart-2) 10%, var(--color-surface));
+  }
+  h4,
+  .shapes,
+  .legend,
+  .unassessed {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .words {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+  }
+  .shapes {
+    font-size: 14px;
+  }
+  .legend {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+    gap: var(--space-06) var(--space-md);
   }
   .quadrant-name,
   .axis {
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 600;
     fill: var(--color-text);
   }
   .level {
-    font-size: 11px;
+    font-size: 13px;
     fill: var(--color-text-muted);
   }
   .mark {

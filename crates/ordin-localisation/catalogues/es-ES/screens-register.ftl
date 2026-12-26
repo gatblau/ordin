@@ -1,4 +1,4 @@
-## Las pantallas del registro de arquitectura (ScreensModule.md SM-RG-1 a SM-RG-11). Solo las dibuja una compilación
+## Las pantallas del registro de arquitectura (ScreensModule.md SM-RG-1 a SM-RG-15). Solo las dibuja una compilación
 ## con el interruptor `register`.
 
 tree-architecture = Arquitectura
@@ -281,3 +281,118 @@ register-conflict-link = Enlace «{ $kind }»: { $field }
 register-conflict-mine = El tuyo: { $value }
 register-conflict-theirs = El de otros: { $value }
 register-conflict-use = Usar esto
+
+## Adding and changing (SM-RG-13)
+register-add-element = Añadir un elemento…
+register-edit-element = Editar…
+register-add-relation = Añadir una relación…
+register-delete-element = Eliminar…
+register-card-close = Cerrar el elemento
+register-add-title = Añadir un elemento
+register-edit-title = Editar { $name }
+register-form-save = Guardar
+register-form-cancel = Cancelar
+register-form-basics = Datos básicos
+register-form-parent = Forma parte de
+register-form-top-level = Ninguno: está en el nivel superior
+register-form-model-hint = Una capacidad en el nivel superior, con otras que forman parte de ella, es un modelo de capacidades.
+register-form-tags = Etiquetas, separadas por comas
+register-form-lifecycle = Ciclo de vida
+register-form-none = Ninguno
+register-form-yes = Sí
+register-form-no = No
+register-form-choose = Elegir…
+register-relation-kind = Relación
+register-relation-other = Otro elemento
+register-relation-out = { $name } – { $kind } – { $type }
+register-relation-in = { $type } – { $kind } – { $name }
+register-relation-save = Añadir
+register-relation-remove = Quitar la relación con { $name }
+register-delete-ask = ¿Eliminar { $name }?
+register-delete-links = { $count ->
+    [0] No tiene relaciones.
+    [one] También se elimina su 1 relación.
+   *[other] También se eliminan sus { $count } relaciones.
+}
+register-delete-confirm = Eliminar
+
+## Views with nothing to draw yet (SM-RG-12)
+register-empty-how = Para añadir uno, elige Añadir un elemento… en el menú ⋯ de esta pantalla, o pídele a Ordin que lo haga.
+register-inventory-empty = Aún no hay nada en el registro. Cada tipo de elemento aparece aquí con su número.
+register-landscape-empty = Aún no hay capacidades de negocio. Cada una aparece aquí como un recuadro que contiene las aplicaciones que la respaldan.
+register-portfolio-empty = Ninguna aplicación tiene todavía ajuste al negocio y ajuste técnico. Cada una que los tenga aparece aquí en su cuadrante.
+register-matrix-empty = Uno de los dos tipos aún no tiene elementos, así que no hay nada que comparar.
+register-radar-empty = Ninguna tecnología tiene todavía un anillo del radar aquí. Asigna a un componente tecnológico un anillo y un cuadrante, y aparecerá aquí, use o no una aplicación.
+register-roadmap-empty = No hay iniciativas en estas fechas. Una iniciativa con inicio y fin aparece aquí como una barra.
+register-maturity-empty = Ninguna capacidad tiene todavía una puntuación de madurez. Cada una con puntuación aparece aquí con su objetivo y su diferencia.
+register-maturity-how = Para puntuar una, elígela abajo y luego Editar… en su elemento.
+register-dependencies-empty = Aún no hay dependencias. Las aplicaciones y tecnologías que dependen unas de otras aparecen aquí, unidas por líneas.
+register-dependencies-none = Nada depende de este elemento, y él no depende de nada.
+register-dependencies-how = Para añadir una dependencia, abre el elemento y elige Añadir una relación… en su menú ⋯.
+register-overlap-empty = Aún no hay nada que comparar. Este mapa necesita capacidades, las aplicaciones que las respaldan y la tecnología que usan esas aplicaciones.
+register-overlap-how = Para añadir estos vínculos, abre el elemento y elige Añadir una relación… en su menú ⋯.
+register-overlap-applications-empty = Ninguna capacidad es respaldada por más de una aplicación.
+
+## Inventory, landscape map and matrix
+register-group-business = Negocio
+register-group-applications = Aplicaciones y datos
+register-group-technology = Tecnología
+register-figure-count = { $label }: { $count }. Mostrarlos
+register-archived-count = { $count } archivados
+register-inventory-unused = Ninguno todavía: { $types }
+register-landscape-applications = Aplicaciones que respaldan { $name }
+register-count-applications = { $count ->
+    [1] 1 aplicación
+   *[other] { $count } aplicaciones
+}
+register-count-components = { $count ->
+    [1] 1 componente
+   *[other] { $count } componentes
+}
+register-landscape-no-applications = Ninguna aplicación
+register-and-more = y { $count } más
+register-matrix-all = Todos
+
+## Capability models and technology families (SM-RG-14)
+register-model = Modelo de capacidades
+register-model-all = Todos
+register-family = Familia tecnológica
+register-family-all = Todas
+register-family-hint = Para un radar por familia, añade una pila tecnológica, como Datos, y relaciona los componentes tecnológicos que agrupa.
+register-radar-not-in-use = Sin uso todavía
+
+## Roadmap and maturity
+register-objectives-all = Todos
+register-today = Hoy
+register-maturity-assessed-count = capacidades evaluadas
+register-maturity-mean = puntuación media
+register-maturity-mean-gap = diferencia media
+
+## Dependency map screen
+register-dependency-map = Mapa de dependencias
+register-start-from = Partir de
+register-dependencies-read = Lo que depende de él está a la izquierda; aquello de lo que depende, a la derecha. Cada flecha apunta a lo que se utiliza.
+register-dependencies-links = { $count ->
+    [one] El 1 vínculo en palabras
+   *[other] Los { $count } vínculos en palabras
+}
+
+## Overlap heat map
+register-overlap = Mapa de calor de solapamientos
+register-overlap-of = Mostrar
+register-overlap-technologies = Tecnologías
+register-overlap-applications = Aplicaciones
+register-overlap-read = Cada número indica cuántas tecnologías distintas de una familia usan las aplicaciones detrás de una capacidad. Dos o más es un solapamiento.
+register-overlap-key = { $count ->
+    [1] 1, sin solapamiento
+    [4] 4 o más: solapamiento
+   *[other] { $count }: solapamiento
+}
+register-overlap-no-family = Sin familia
+register-overlap-cell = { $capability }, { $family }: { $count ->
+    [one] 1 tecnología
+   *[other] { $count } tecnologías
+}
+register-overlap-nothing = Ninguna
+register-overlap-truncated = Se muestra la primera parte del mapa
+register-report-technology-overlap = Solapamiento de tecnologías
