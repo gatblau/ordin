@@ -1098,3 +1098,21 @@ None blocking.
 None blocking.
 
 **Gaps:** None.
+
+## Amendment 2026-12-26 — An agent's write changes what it sends (SA-RG-55 to SA-RG-57) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.33. Each may be overruled by the user.
+
+### Assumptions
+
+| ID | Area | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|---|
+| SA-RG-55 | Lists | An agent that sends a list replaces it whole; only `extra` is merged key by key. | The entries of a list have no key by which to match them. | An agent that sends one tag loses the others; the tool says so and history keeps them. |
+| SA-RG-56 | A parent that is gone | A parent the agent did not send is not checked again. | Deleting an element leaves its children's `parent` as it is, so an unrelated edit would be refused. | None; the parent reads as it did before the edit. |
+| SA-RG-57 | `base` for agents | It stays optional. | Fields that were not sent can no longer be lost. Making it required refuses every agent that does not send it. | Two agents that change the same field can overwrite each other; history keeps both values. |
+
+### Open Questions
+
+None blocking.
+
+**Gaps:** None.

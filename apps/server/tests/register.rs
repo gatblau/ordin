@@ -819,6 +819,51 @@ async fn an_agents_publish_card_is_used_once() {
     assert_eq!(shared.element.name, "Billing 2");
 }
 
+/// An agent on a second desktop changes one field of an element the first one published; the first pulls it
+/// and finds every other field as it was.
+// spec: ordin-desktop/components/RegisterService#RGS-PU-1
+#[tokio::test(flavor = "multi_thread")]
+async fn an_agents_change_to_one_field_reaches_a_teammate_whole() {
+    let site = Site::started(&["Platform"]).await;
+    let ana = Desk::new(&site, "ANA-MBP", "member").await;
+    let ben = Desk::new(&site, "BEN-PC", "member").await;
+    let app = ana
+        .element(
+            None,
+            json!({
+                "core_type": "application", "name": "Payroll", "description": "old", "tags": ["payroll"],
+                "lifecycle": [{"phase": "active", "start": "2026-01-01"}], "owner_note": "Finance",
+                "criticality": "high", "business_fit": "adequate", "fit_assessed_on": "2026-12-01"
+            }),
+        )
+        .await;
+    ana.publish(None).await;
+    let before = ana.get(app).await.element.element;
+    ben.pull().await;
+
+    ben.level(RegisterAccess::ReadEditAndAskToPublish).await;
+    ben.tool(json!({ "action": "upsert", "element": { "id": app, "description": "new" } }))
+        .await
+        .unwrap();
+    let card = ben.agent_publish().await;
+    ben.press(card, PressDecision::Approve).await.unwrap();
+    ben.settled(card, "sent").await;
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while ben.now(app).await.1 != DraftState::Clean {
+        assert!(Instant::now() < deadline, "not published");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+
+    ana.pull().await;
+    let mut after = serde_json::to_value(ana.get(app).await.element.element).unwrap();
+    let mut expected = serde_json::to_value(before).unwrap();
+    expected["description"] = json!("new");
+    for side in [&mut after, &mut expected] {
+        side.as_object_mut().unwrap().remove("provenance");
+    }
+    assert_eq!(after, expected);
+}
+
 /// A local write between the card and the decision withdraws the card; a rejected one sends nothing.
 #[tokio::test(flavor = "multi_thread")]
 async fn an_edit_withdraws_an_agents_card_and_a_rejection_sends_nothing() {

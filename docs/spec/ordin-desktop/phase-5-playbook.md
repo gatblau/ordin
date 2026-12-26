@@ -1795,3 +1795,11 @@ None. G-SY-1 is closed (CatalogueService.md CAT-TA-1 to CAT-TA-5).
 6. **Service API and desktop.** SVC-RG-7, SVC-RG-8, DSK-RG-7, DSK-RG-8, and the generated TypeScript. The screens send `Main`. Gate: `cargo test -p ordin-service-api -p ordin-desktop`, with the default switches and with none, and the register tests of `apps/desktop/ui`.
 7. **Choosing a register.** SM-RG-31 to SM-RG-33 and SM-RG-37. Gate: the register and settings tests of `apps/desktop/ui`, and the catalogue check.
 8. **Shown registers and copying.** SM-RG-34 to SM-RG-36. Gate: the same, with a PDF read back; then a smoke test by the user, before the full gate and the Windows build.
+
+## 7.28 An agent's write changes what it sends (*added 2026-12-26, ADR-151; Approved*)
+
+> derivedFromHld: 0.99.33. Specs: RegisterService.md RGS-PU-1 to RGS-PU-7; phase-1-analysis.md SA-RG-55 to SA-RG-57. Depends on §7.26. **Built before §7.27**, whose step 2 moves the methods this one changes. No new crate, dependency, table or wire type.
+
+1. **Elements and relations.** RGS-PU-1 to RGS-PU-7 for `upsert`. Gate: `cargo test -p ordin-register`, the scenarios for elements and relations through the tool, and the person's form.
+2. **Planning records.** The same rules for `upsert_planning`. Gate: `cargo test -p ordin-register`, with the present test of what an agent may not do unchanged.
+3. **Acceptance.** An agent's change to one field of a pulled element is published and pulled by a second desktop, against the real team server on `postgres:18.6`. Gate: `cargo test -p ordin-server --features team-profile --test register`, then the full gates.

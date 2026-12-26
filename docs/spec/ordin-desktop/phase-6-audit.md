@@ -914,3 +914,29 @@ None.
 ### Verdict
 
 **Passed.** Approved by the user 2026-12-26.
+
+## Audit 2026-12-26 — An agent's write changes what it sends (RGS-PU-1 to RGS-PU-7)
+
+| Item | Result |
+|---|---|
+| Every entity has a complete data model | Pass (none is new; no table or wire type changes) |
+| Every action has inputs, outputs, steps and errors | Pass (`upsert` and `upsert_planning`; existing item, new item, `null`, and each list and object field) |
+| At least three scenarios per amendment: happy, edge, error | Pass |
+| Error tables of two rows or more | Pass (five) |
+| Every code used has a registry row | Pass (none is new) |
+| Cross-component contracts stated on both sides | Pass (the Service API's writes are unchanged: RGS-PU-6, SVC-RG-3) |
+| Build order is a valid DAG | Pass (§7.28 after §7.26 and before §7.27) |
+| Example input and output | Pass (the JSON parses) |
+| Security for every entry point | Pass (the route sets the actor; the person-only rules compare with the stored record) |
+| Performance targets | Pass (no more rows read than today) |
+| Destructive changes | Pass (none; the change removes one, the clearing of fields not sent) |
+| HLD impact | Pass: none. How a known component does its job changes, not its shape: no component, interface, term or decision of the HLD is new, so its revision stays |
+| `derivedFromHld` on every amendment and equal to the HLD revision | Pass (0.99.33) |
+
+### Gaps
+
+None.
+
+### Verdict
+
+**Passed.** Approved by the user 2026-12-26.

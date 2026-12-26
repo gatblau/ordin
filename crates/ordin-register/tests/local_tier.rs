@@ -778,6 +778,580 @@ mod tool {
         );
     }
 
+    // ---- an agent's write changes what it sends ----
+
+    /// One call of the tool by Ordin: the structured answer, or the refusal's code.
+    async fn ask(rig: &Rig, arguments: Value) -> Result<Value, String> {
+        let provider = rig.service.tool_provider();
+        provider
+            .check_arguments(&key(), &arguments)
+            .expect("arguments");
+        provider
+            .call(
+                ctx(
+                    ToolCaller::Ordin,
+                    WorkspaceId::new(),
+                    AgentInstanceId::new(),
+                ),
+                &key(),
+                arguments,
+            )
+            .await
+            .map(|out| out.structured.expect("structured"))
+            .map_err(|f| f.code)
+    }
+
+    /// A string field `site` and a choice `hosting` on a core type.
+    async fn declare(rig: &Rig, core_type: CoreType) {
+        for (key, kind, enum_values) in [
+            ("site", ExtraFieldKind::String, vec![]),
+            (
+                "hosting",
+                ExtraFieldKind::Enum,
+                vec!["cloud".to_owned(), "own".to_owned()],
+            ),
+        ] {
+            rig.service
+                .declare_field(ExtraFieldDecl {
+                    core_type,
+                    key: FieldKey(key.into()),
+                    kind,
+                    label: key.into(),
+                    enum_values,
+                })
+                .await
+                .expect("declared");
+        }
+    }
+
+    /// Every field an element of the type may carry, with a value.
+    fn full(t: CoreType) -> Value {
+        let mut fields = json!({
+            "core_type": t, "name": "Payroll", "description": "old", "status": "archived",
+            "lifecycle": [{"phase": "active", "start": "2026-01-01"}], "tags": ["a", "b"],
+            "subtype": "s", "owner_note": "o", "criticality": "high",
+            "extra": { "hosting": {"kind": "enum", "value": "cloud"},
+                       "site": {"kind": "string", "value": "Leeds"} }
+        });
+        let own = match t {
+            CoreType::ItComponent => {
+                json!({"radar_ring": "trial", "radar_quadrant": "tools", "radar_note": "n"})
+            }
+            CoreType::BusinessCapability => {
+                json!({"maturity_current": "L2", "maturity_target": "L4",
+                       "maturity_assessed_on": "2026-12-01", "maturity_note": "n"})
+            }
+            CoreType::Application => {
+                json!({"business_fit": "adequate", "technical_fit": "poor",
+                       "fit_assessed_on": "2026-12-01", "fit_note": "n"})
+            }
+            CoreType::Initiative | CoreType::Objective => {
+                json!({"start": "2027-06-01", "end": "2027-12-31"})
+            }
+            _ => json!({}),
+        };
+        for (key, value) in own.as_object().unwrap() {
+            fields[key] = value.clone();
+        }
+        fields
+    }
+
+    async fn stored(rig: &Rig, id: ordin_types::RegisterItemId) -> Value {
+        ask(rig, json!({"action": "get", "id": id})).await.unwrap()["element"].clone()
+    }
+
+    // Scenario Outline: Happy path — the rest of an element stays
+    // spec: ordin-desktop/components/RegisterService#RGS-PU-1
+    #[tokio::test]
+    async fn an_agent_changes_one_field_of_an_element_and_the_rest_stays() {
+        let rig = Rig::new().await;
+        for t in CoreType::ALL {
+            declare(&rig, t).await;
+            let mut fields = full(t);
+            if matches!(t, CoreType::BusinessCapability | CoreType::Organisation) {
+                fields["parent"] = json!(rig.el(t.as_str(), "above").await);
+            }
+            let id = rig.element(fields).await.expect("written").element.id;
+            let before = stored(&rig, id).await;
+            ask(
+                &rig,
+                json!({"action": "upsert", "element": {"id": id, "description": "new"}}),
+            )
+            .await
+            .unwrap_or_else(|code| panic!("{t:?}: {code}"));
+
+            let mut expected = before.clone();
+            expected["element"]["description"] = json!("new");
+            expected["meta"]["version"] = json!(before["meta"]["version"].as_u64().unwrap() + 1);
+            assert_eq!(stored(&rig, id).await, expected, "{t:?}");
+            let history = ask(&rig, json!({"action": "history", "id": id}))
+                .await
+                .unwrap();
+            let versions = history["versions"].as_array().unwrap();
+            assert_eq!(versions.len(), 2, "{t:?}");
+            assert!(history.to_string().contains("\"old\""), "{t:?}");
+        }
+    }
+
+    // The silent loss this rule ends: a write that was accepted and cleared what it left out.
+    // spec: ordin-desktop/components/RegisterService#RGS-PU-1
+    #[tokio::test]
+    async fn an_agent_that_sends_type_and_name_loses_nothing_else() {
+        let rig = Rig::new().await;
+        let id = rig
+            .element(
+                json!({"core_type": "application", "name": "a", "tags": ["t"], "owner_note": "o"}),
+            )
+            .await
+            .unwrap()
+            .element
+            .id;
+        ask(
+            &rig,
+            json!({"action": "upsert", "element":
+                {"id": id, "core_type": "application", "name": "a", "description": "new"}}),
+        )
+        .await
+        .unwrap();
+        let read = stored(&rig, id).await;
+        assert_eq!(read["element"]["description"], "new");
+        assert_eq!(read["element"]["tags"], json!(["t"]));
+        assert_eq!(read["element"]["owner_note"], "o");
+    }
+
+    // Scenario: Happy path — a relation
+    // spec: ordin-desktop/components/RegisterService#RGS-PU-1
+    #[tokio::test]
+    async fn an_agent_changes_one_field_of_a_relation_and_the_rest_stays() {
+        let rig = Rig::new().await;
+        let from = rig.el("application", "a").await;
+        let to = rig.el("application", "b").await;
+        let written = ask(
+            &rig,
+            json!({"action": "upsert", "relation": {
+                "kind": "replaces", "from": from, "to": to, "description": "why",
+                "valid_from": "2027-01-01", "valid_to": "2027-06-30",
+                "extra": {"cost": {"kind": "number", "value": 2.5}}
+            }}),
+        )
+        .await
+        .unwrap();
+        let id = written["relation"]["id"].clone();
+        let changed = ask(
+            &rig,
+            json!({"action": "upsert", "relation": {"id": id, "valid_to": "2027-09-30"}}),
+        )
+        .await
+        .unwrap();
+        let mut expected = written["relation"].clone();
+        expected["valid_to"] = json!("2027-09-30");
+        assert_eq!(changed["relation"], expected);
+
+        for (fields, code) in [
+            (json!({"kind": null}), "RGS_RELATION_NOT_ALLOWED"),
+            (json!({"from": null}), "RGS_NOT_FOUND"),
+            (json!({"valid_to": "2026-01-01"}), "RGS_VALIDITY"),
+        ] {
+            let mut relation = fields.clone();
+            relation["id"] = id.clone();
+            assert_eq!(
+                ask(&rig, json!({"action": "upsert", "relation": relation})).await,
+                Err(code.to_owned()),
+                "{fields}"
+            );
+        }
+        let cleared = ask(
+            &rig,
+            json!({"action": "upsert", "relation": {"id": id, "description": null, "valid_from": null, "extra": null}}),
+        )
+        .await
+        .unwrap()["relation"]
+            .clone();
+        assert_eq!(cleared["description"], "");
+        assert!(cleared["valid_from"].is_null());
+        assert_eq!(cleared["extra"], json!({}));
+        assert_eq!(cleared["valid_to"], "2027-09-30");
+    }
+
+    // Scenarios: Happy path — clearing; Edge case — a list is replaced whole
+    // spec: ordin-desktop/components/RegisterService#RGS-PU-2
+    // spec: ordin-desktop/components/RegisterService#RGS-PU-3
+    #[tokio::test]
+    async fn an_agent_clears_with_null_and_replaces_a_list_whole() {
+        let rig = Rig::new().await;
+        declare(&rig, CoreType::Application).await;
+        let id = rig
+            .element(full(CoreType::Application))
+            .await
+            .unwrap()
+            .element
+            .id;
+        let change = |mut fields: Value| {
+            fields["id"] = json!(id);
+            ask(&rig, json!({"action": "upsert", "element": fields}))
+        };
+        let read = change(json!({"tags": ["c"]})).await.unwrap()["element"].clone();
+        assert_eq!(read["tags"], json!(["c"]));
+
+        let read = change(json!({"extra": {"hosting": {"kind": "enum", "value": "own"}}}))
+            .await
+            .unwrap()["element"]
+            .clone();
+        assert_eq!(read["extra"]["hosting"]["value"], "own");
+        assert_eq!(read["extra"]["site"]["value"], "Leeds");
+
+        let read = change(json!({
+            "owner_note": null, "tags": null, "status": null, "criticality": null, "extra": {"site": null}
+        }))
+        .await
+        .unwrap()["element"]
+            .clone();
+        assert!(read["owner_note"].is_null());
+        assert_eq!(read["tags"], json!([]));
+        assert_eq!(read["status"], "active");
+        assert_eq!(read["criticality"], "none");
+        assert_eq!(
+            read["extra"],
+            json!({"hosting": {"kind": "enum", "value": "own"}})
+        );
+        assert_eq!(read["business_fit"], "adequate");
+
+        // A key without a value stays without one, and the whole of `extra` can go.
+        change(json!({"extra": {"site": null}})).await.unwrap();
+        let read = change(json!({"extra": null})).await.unwrap()["element"].clone();
+        assert_eq!(read["extra"], json!({}));
+    }
+
+    // Scenario: Edge case — a parent that is gone
+    // spec: ordin-desktop/components/RegisterService#RGS-PU-4
+    #[tokio::test]
+    async fn an_agent_edits_an_element_whose_parent_was_deleted() {
+        let rig = Rig::new().await;
+        let above = rig.el("business_capability", "above").await;
+        let id = rig
+            .element(json!({"core_type": "business_capability", "name": "a", "parent": above}))
+            .await
+            .unwrap()
+            .element
+            .id;
+        ask(&rig, json!({"action": "delete", "id": above}))
+            .await
+            .unwrap();
+        let read = ask(
+            &rig,
+            json!({"action": "upsert", "element": {"id": id, "description": "new"}}),
+        )
+        .await
+        .unwrap();
+        assert_eq!(read["element"]["parent"], json!(above));
+        assert_eq!(read["element"]["description"], "new");
+        // Naming it is a choice of parent, and it is checked.
+        assert_eq!(
+            ask(
+                &rig,
+                json!({"action": "upsert", "element": {"id": id, "parent": above}}),
+            )
+            .await,
+            Err("RGS_PARENT_NOT_ALLOWED".into())
+        );
+    }
+
+    // Scenario: Edge case — two agents, two fields
+    // spec: ordin-desktop/components/RegisterService#RGS-PU-1
+    #[tokio::test]
+    async fn two_agents_that_change_two_fields_both_hold() {
+        let rig = Rig::new().await;
+        let id = rig.el("application", "a").await;
+        let (one, two) = tokio::join!(
+            ask(
+                &rig,
+                json!({"action": "upsert", "element": {"id": id, "description": "d"}}),
+            ),
+            ask(
+                &rig,
+                json!({"action": "upsert", "element": {"id": id, "tags": ["t"]}}),
+            ),
+        );
+        one.unwrap();
+        two.unwrap();
+        let read = stored(&rig, id).await;
+        assert_eq!(read["element"]["description"], "d");
+        assert_eq!(read["element"]["tags"], json!(["t"]));
+    }
+
+    // Scenario: Edge case — the person's form
+    // spec: ordin-desktop/components/RegisterService#RGS-PU-6
+    #[tokio::test]
+    async fn a_field_the_persons_form_leaves_out_is_cleared() {
+        let rig = Rig::new().await;
+        let id = rig
+            .element(
+                json!({"core_type": "application", "name": "a", "tags": ["t"], "description": "d"}),
+            )
+            .await
+            .unwrap()
+            .element
+            .id;
+        rig.edit(id, json!({"core_type": "application", "name": "a"}))
+            .await
+            .unwrap();
+        let read = stored(&rig, id).await;
+        assert_eq!(read["element"]["tags"], json!([]));
+        assert_eq!(read["element"]["description"], "");
+    }
+
+    // Scenario Outline: Error path — refused, and nothing is written
+    // spec: ordin-desktop/components/RegisterService#RGS-PU-4
+    // spec: ordin-desktop/components/RegisterService#RGS-PU-5
+    #[tokio::test]
+    async fn an_agents_refused_change_writes_nothing() {
+        let rig = Rig::new().await;
+        declare(&rig, CoreType::Application).await;
+        let app = rig
+            .element(full(CoreType::Application))
+            .await
+            .unwrap()
+            .element
+            .id;
+        rig.edit(app, full(CoreType::Application)).await.unwrap();
+        let initiative = rig
+            .element(json!({"core_type": "initiative", "name": "i", "start": "2027-06-01"}))
+            .await
+            .unwrap()
+            .element
+            .id;
+        for (id, base, fields, code) in [
+            (app, None, json!({"name": null}), "RGS_CORE_FIELD_VALUE"),
+            (app, None, json!({"core_type": null}), "RGS_UNKNOWN_TYPE"),
+            (
+                app,
+                None,
+                json!({"core_type": "provider"}),
+                "RGS_CORE_FIELD_NOT_FOR_TYPE",
+            ),
+            (app, None, json!({"nope": null}), "RGS_UNKNOWN_FIELD"),
+            (
+                app,
+                None,
+                json!({"extra": {"nope": {"kind": "string", "value": "x"}}}),
+                "RGS_UNKNOWN_FIELD",
+            ),
+            (
+                app,
+                Some(1),
+                json!({"description": "new"}),
+                "RGS_VERSION_STALE",
+            ),
+            (
+                initiative,
+                None,
+                json!({"end": "2027-01-01"}),
+                "RGS_DATE_RANGE",
+            ),
+        ] {
+            let before = stored(&rig, id).await;
+            let mut arguments = json!({"action": "upsert", "element": fields.clone()});
+            arguments["element"]["id"] = json!(id);
+            if let Some(base) = base {
+                arguments["base"] = json!(base);
+            }
+            assert_eq!(ask(&rig, arguments).await, Err(code.to_owned()), "{fields}");
+            assert_eq!(stored(&rig, id).await, before, "{fields}");
+        }
+        let items = rig.count("SELECT count(*) FROM register_items").await;
+        for (element, code) in [
+            (json!({"core_type": "application"}), "RGS_CORE_FIELD_VALUE"),
+            (
+                json!({"id": ordin_types::RegisterItemId::new(), "description": "d"}),
+                "RGS_UNKNOWN_TYPE",
+            ),
+        ] {
+            assert_eq!(
+                ask(&rig, json!({"action": "upsert", "element": element})).await,
+                Err(code.to_owned())
+            );
+        }
+        assert_eq!(
+            rig.count("SELECT count(*) FROM register_items").await,
+            items
+        );
+    }
+
+    async fn plan_of(rig: &Rig, id: ordin_types::RegisterItemId) -> Value {
+        ask(rig, json!({"action": "get_planning", "id": id}))
+            .await
+            .unwrap()["record"]
+            .clone()
+    }
+
+    async fn plan_change(
+        rig: &Rig,
+        id: ordin_types::RegisterItemId,
+        mut fields: Value,
+    ) -> Result<Value, String> {
+        fields["id"] = json!(id);
+        ask(rig, json!({"action": "upsert_planning", "record": fields})).await
+    }
+
+    // Scenario Outline: Happy path — each kind of planning record an agent may change
+    // spec: ordin-desktop/components/RegisterService#RGS-PU-1
+    #[tokio::test]
+    async fn an_agent_changes_one_field_of_a_planning_record_and_the_rest_stays() {
+        let rig = Rig::new().await;
+        let app = rig.el("application", "A").await;
+        let other = rig.el("application", "B").await;
+        let component = rig.el("it_component", "C").await;
+        let family = rig.el("technical_stack", "F").await;
+        let objective = rig.el("objective", "O").await;
+        let end = rig.target("End", "2030-12-31").await;
+        let target = rig
+            .planned(json!({"kind": "target", "name": "T", "description": "old", "scope": "s",
+                "date": "2028-12-31", "status": "archived", "objectives": [objective], "leads_to": end,
+                "owner_note": "o", "review_on": "2027-06-01"}))
+            .await;
+        let line = rig
+            .planned(
+                json!({"kind": "target_line", "target": end, "outcome": "replace", "item": app,
+                "replacement": other, "note": "old"}),
+            )
+            .await;
+        let pattern = rig
+            .planned(json!({"kind": "pattern", "name": "P", "description": "old", "status": "active",
+                "owner_note": "o", "review_on": "2027-06-01", "application_place": {"column": 1, "row": 2}}))
+            .await;
+        let role = rig
+            .planned(json!({"kind": "pattern_role", "pattern": pattern, "name": "R", "description": "old",
+                "required": true, "expects": "it_component", "approved": [component], "family": family,
+                "block": "queue", "place": {"column": 2, "row": 1}}))
+            .await;
+        let following = rig
+            .planned(json!({"kind": "pattern_following", "pattern": pattern, "application": app}))
+            .await;
+        let link = rig
+            .planned(
+                json!({"kind": "pattern_link", "pattern": pattern, "from": role, "link": "calls",
+                "label": "old"}),
+            )
+            .await;
+        for (id, field, value) in [
+            (target, "description", json!("new")),
+            (line, "note", json!("new")),
+            (pattern, "description", json!("new")),
+            (role, "description", json!("new")),
+            (following, "application", json!(other)),
+            (link, "label", json!("new")),
+        ] {
+            let before = plan_of(&rig, id).await;
+            let mut fields = json!({});
+            fields[field] = value.clone();
+            plan_change(&rig, id, fields)
+                .await
+                .unwrap_or_else(|code| panic!("{before}: {code}"));
+            let mut expected = before.clone();
+            expected["record"][field] = value;
+            expected["meta"]["version"] = json!(before["meta"]["version"].as_u64().unwrap() + 1);
+            assert_eq!(plan_of(&rig, id).await, expected);
+        }
+
+        // An object and a list are replaced whole, and `null` clears each.
+        let read = plan_change(
+            &rig,
+            role,
+            json!({"approved": null, "family": null, "block": null, "place": {"column": 3, "row": 3}}),
+        )
+        .await
+        .unwrap()["record"]
+            .clone();
+        assert_eq!(read["approved"], json!([]));
+        assert!(read["family"].is_null());
+        assert_eq!(read["block"], "service");
+        assert_eq!(read["place"], json!({"column": 3, "row": 3}));
+        assert_eq!(read["description"], "new");
+    }
+
+    // Scenario: Edge case — a line a person has confirmed; Scenario Outline: Error path
+    // spec: ordin-desktop/components/RegisterService#RGS-PU-4
+    #[tokio::test]
+    async fn an_agent_edits_a_line_a_person_confirmed_and_cannot_undo_it() {
+        let rig = Rig::new().await;
+        let capability = rig.el("business_capability", "Pay").await;
+        let app = rig.el("application", "A").await;
+        let work = rig.el("initiative", "I").await;
+        let target = rig.target("T", "2028-12-31").await;
+        let line = rig
+            .planned(
+                json!({"kind": "target_line", "target": target, "outcome": "change", "item": app,
+                "initiatives": [work], "done": {"on": "2026-12-01", "note": "n"}}),
+            )
+            .await;
+        let raise = rig
+            .planned(
+                json!({"kind": "target_line", "target": target, "outcome": "change", "item": capability,
+                "wanted_maturity": "L4"}),
+            )
+            .await;
+        let before = plan_of(&rig, line).await;
+        plan_change(&rig, line, json!({"note": "new"}))
+            .await
+            .unwrap();
+        let mut expected = before.clone();
+        expected["record"]["note"] = json!("new");
+        expected["meta"]["version"] = json!(before["meta"]["version"].as_u64().unwrap() + 1);
+        assert_eq!(plan_of(&rig, line).await, expected);
+
+        for (fields, code) in [
+            (json!({"initiatives": null}), "RGS_PERSON_ONLY"),
+            (json!({"done": null}), "RGS_PERSON_ONLY"),
+            (json!({"outcome": null}), "RGS_CORE_FIELD_VALUE"),
+            (json!({"kind": "pattern"}), "RGS_NOT_FOUND"),
+            (json!({"nope": 1}), "RGS_UNKNOWN_FIELD"),
+        ] {
+            assert_eq!(
+                plan_change(&rig, line, fields.clone()).await,
+                Err(code.to_owned()),
+                "{fields}"
+            );
+            assert_eq!(plan_of(&rig, line).await, expected, "{fields}");
+        }
+        assert_eq!(
+            plan_change(&rig, raise, json!({"outcome": "keep"})).await,
+            Err("RGS_PLANNING_OUTCOME".into())
+        );
+        plan_change(
+            &rig,
+            raise,
+            json!({"outcome": "keep", "wanted_maturity": null}),
+        )
+        .await
+        .unwrap();
+
+        // An exception stays the person's, and so does what an agreement fixes.
+        let pattern = rig.planned(json!({"kind": "pattern", "name": "P"})).await;
+        let role = rig
+            .planned(json!({"kind": "pattern_role", "pattern": pattern, "name": "R", "required": true, "expects": "it_component"}))
+            .await;
+        let following = rig
+            .planned(json!({"kind": "pattern_following", "pattern": pattern, "application": app}))
+            .await;
+        let exception = rig
+            .planned(json!({"kind": "pattern_exception", "following": following, "role": role, "reason": "r", "ends_on": "2027-12-31"}))
+            .await;
+        assert_eq!(
+            plan_change(&rig, exception, json!({"reason": "new"})).await,
+            Err("RGS_PERSON_ONLY".into())
+        );
+        rig.planned(json!({"id": target, "kind": "target", "name": "T", "date": "2028-12-31", "state": "agreed"}))
+            .await;
+        assert_eq!(
+            plan_change(&rig, target, json!({"date": "2029-12-31"})).await,
+            Err("RGS_TARGET_AGREED".into())
+        );
+        assert_eq!(
+            plan_change(&rig, target, json!({"state": null})).await,
+            Err("RGS_PERSON_ONLY".into())
+        );
+    }
+
     // Scenario Outline: Error path — what an agent may not do; Scenario: An agent's levels
     // spec: ordin-desktop/components/RegisterService#RGS-TP-6
     #[tokio::test]

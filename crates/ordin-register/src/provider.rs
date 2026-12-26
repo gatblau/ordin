@@ -8,7 +8,7 @@ use ordin_mcp_front::{
 };
 use ordin_types::domain::register::planning::PlanningKind;
 use ordin_types::domain::register::query::check_filters;
-use ordin_types::domain::register::{Provenance, RegisterRefusal, Tier};
+use ordin_types::domain::register::{RegisterRefusal, Tier};
 use ordin_types::{RegisterItemId, RunId};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -71,6 +71,7 @@ pub(crate) fn needs(action: &str) -> RegisterAccess {
     }
 }
 
+// spec: ordin-desktop/components/RegisterService#RGS-PU-7
 fn spec() -> ToolSpec {
     ToolSpec {
         name: TOOL.into(),
@@ -93,10 +94,10 @@ fn spec() -> ToolSpec {
                 "params": { "type": "object", "description": "target_gap: target. target_view: target, context. pattern_check: pattern, application. roadmap: from, to, objectives, target." },
                 "kind": { "enum": PlanningKind::ALL },
                 "parent": { "type": "string", "description": "list_planning: the target or pattern the records are under." },
-                "record": { "type": "object", "description": "upsert_planning: kind and the record's fields; id to change one." },
-                "element": { "type": "object" },
-                "relation": { "type": "object" },
-                "base": { "type": "integer", "minimum": 1 },
+                "record": { "type": "object", "description": "upsert_planning: kind and the record's fields. With an id, only the fields sent change; null clears a field; a list or a place is replaced whole." },
+                "element": { "type": "object", "description": "upsert: the element's fields. With an id, only the fields sent change; null clears a field; a list is replaced whole; extra is merged key by key." },
+                "relation": { "type": "object", "description": "upsert: the relation's fields. With an id, only the fields sent change; null clears a field; a list is replaced whole; extra is merged key by key." },
+                "base": { "type": "integer", "minimum": 1, "description": "The version last read. The write is refused when the item has changed since." },
                 "items": { "type": "array", "items": { "type": "string" }, "maxItems": 2000 },
                 "message": { "type": "string", "minLength": 1, "maxLength": 500 }
             },
@@ -221,12 +222,8 @@ impl RegisterTool {
             "upsert" => {
                 let a: Upsert = parse(arguments)?;
                 match (a.element, a.relation) {
-                    (Some(e), None) => wrap(output(
-                        s.upsert_element(e, a.base, Provenance::Local).await?,
-                    )),
-                    (None, Some(r)) => wrap(output(
-                        s.upsert_relation(r, a.base, Provenance::Local).await?,
-                    )),
+                    (Some(e), None) => wrap(output(s.change_element(e, a.base).await?)),
+                    (None, Some(r)) => wrap(output(s.change_relation(r, a.base).await?)),
                     _ => Err(RegisterError::FilterOperator {
                         at: "/element".into(),
                     }),

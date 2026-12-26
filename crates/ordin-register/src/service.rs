@@ -418,6 +418,27 @@ impl RegisterService {
         base: Option<u32>,
         by: Provenance,
     ) -> Result<ElementOut, RegisterError> {
+        self.put_element(e, base, by, Sent::Whole).await
+    }
+
+    /// Writes an agent's element: of one that exists, only the fields sent change.
+    // spec: ordin-desktop/components/RegisterService#RGS-PU-1
+    pub(crate) async fn change_element(
+        &self,
+        e: ElementInput,
+        base: Option<u32>,
+    ) -> Result<ElementOut, RegisterError> {
+        self.put_element(e, base, Provenance::Local, Sent::Changes)
+            .await
+    }
+
+    async fn put_element(
+        &self,
+        e: ElementInput,
+        base: Option<u32>,
+        by: Provenance,
+        sent: Sent,
+    ) -> Result<ElementOut, RegisterError> {
         let _writer = self.inner.write.lock().await;
         let decls = self.declarations().await?;
         let mut tx = store::begin(&self.inner.pool).await?;
@@ -438,15 +459,21 @@ impl RegisterService {
             }
         }
         let id = e.id.unwrap_or_default();
-        let element = rules::element(id, &e.fields, &decls, by.clone())?;
+        // spec: ordin-desktop/components/RegisterService#RGS-PU-4
+        let parent_kept =
+            sent == Sent::Changes && previous.is_some() && !e.fields.contains_key("parent");
+        let fields = sent.fields(e.fields, previous.as_ref())?;
         if let Some(row) = &previous {
-            if row.core_type.as_deref() != Some(element.core_type.as_str()) {
+            if row.core_type.as_deref() != Some(rules::core_type_of(&fields)?.as_str()) {
                 return Err(RegisterError::CoreFieldNotForType {
                     at: "core_type".into(),
                 });
             }
         }
-        self.check_parent(&mut tx, &element).await?;
+        let element = rules::element(id, &fields, &decls, by.clone())?;
+        if !parent_kept {
+            self.check_parent(&mut tx, &element).await?;
+        }
         let state = store::transition(
             previous.as_ref().map(|r| r.state),
             if previous.is_some() {
@@ -561,6 +588,27 @@ impl RegisterService {
         base: Option<u32>,
         by: Provenance,
     ) -> Result<RelationOut, RegisterError> {
+        self.put_relation(r, base, by, Sent::Whole).await
+    }
+
+    /// Writes an agent's relation: of one that exists, only the fields sent change.
+    // spec: ordin-desktop/components/RegisterService#RGS-PU-1
+    pub(crate) async fn change_relation(
+        &self,
+        r: RelationInput,
+        base: Option<u32>,
+    ) -> Result<RelationOut, RegisterError> {
+        self.put_relation(r, base, Provenance::Local, Sent::Changes)
+            .await
+    }
+
+    async fn put_relation(
+        &self,
+        r: RelationInput,
+        base: Option<u32>,
+        by: Provenance,
+        sent: Sent,
+    ) -> Result<RelationOut, RegisterError> {
         let _writer = self.inner.write.lock().await;
         let mut tx = store::begin(&self.inner.pool).await?;
         let previous = match r.id {
@@ -580,7 +628,8 @@ impl RegisterService {
             }
         }
         let id = r.id.unwrap_or_default();
-        let relation = rules::relation(id, &r.fields, by.clone())?;
+        let fields = sent.fields(r.fields, previous.as_ref())?;
+        let relation = rules::relation(id, &fields, by.clone())?;
         self.check_relation_ends(&mut tx, &relation).await?;
         let state = store::transition(
             previous.as_ref().map(|r| r.state),
@@ -1025,6 +1074,66 @@ pub(crate) fn conflict_fields(mine: &Map<String, Value>, theirs: &Value) -> Vec<
         Value::Object(theirs) => differing_fields(mine, theirs),
         _ => vec![DELETED.to_owned()],
     }
+}
+
+/// What the fields of a write are.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Sent {
+    /// The whole item: a field left out is cleared.
+    // spec: ordin-desktop/components/RegisterService#RGS-PU-6
+    Whole,
+    /// The changes to it: a field left out stays.
+    Changes,
+}
+
+impl Sent {
+    /// The fields of the whole item this write makes of the stored one.
+    fn fields(
+        self,
+        sent: Map<String, Value>,
+        previous: Option<&ItemRow>,
+    ) -> Result<Map<String, Value>, RegisterError> {
+        if self == Sent::Whole {
+            return Ok(sent);
+        }
+        let stored = match previous {
+            Some(row) => serde_json::from_str(&row.body)?,
+            None => Map::new(),
+        };
+        Ok(overlay(stored, sent))
+    }
+}
+
+/// `sent` laid over `stored`. A `null` stays in the result, where the rules read it as absent and
+/// still refuse a field the item does not have. `extra` is merged key by key.
+// spec: ordin-desktop/components/RegisterService#RGS-PU-2
+// spec: ordin-desktop/components/RegisterService#RGS-PU-3
+pub(crate) fn overlay(
+    mut stored: Map<String, Value>,
+    sent: Map<String, Value>,
+) -> Map<String, Value> {
+    for (key, value) in sent {
+        let value = match (key.as_str(), value) {
+            ("extra", Value::Null) => Value::Object(Map::new()),
+            ("extra", Value::Object(changes)) => {
+                let mut extra = match stored.remove("extra") {
+                    Some(Value::Object(extra)) => extra,
+                    _ => Map::new(),
+                };
+                for (key, value) in changes {
+                    if value.is_null() {
+                        extra.remove(&key);
+                    } else {
+                        extra.insert(key, value);
+                    }
+                }
+                Value::Object(extra)
+            }
+            (_, value) => value,
+        };
+        stored.insert(key, value);
+    }
+    stored
 }
 
 /// The body a person's choices make of the two sides; `None` when they take the other side's deletion.

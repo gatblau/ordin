@@ -26,7 +26,7 @@ use crate::model::{
     ConflictOut, FieldChoice, ListPlanning, PlanningActor, PlanningDetail, PlanningInput,
     PlanningOut, RegisterRead, RegisterReadOf,
 };
-use crate::service::{conflict_fields, merge, RegisterService};
+use crate::service::{conflict_fields, merge, overlay, RegisterService};
 use crate::shared::is_shared;
 use crate::store::{self, Event, Stored};
 
@@ -501,15 +501,30 @@ impl RegisterService {
     ) -> Result<PlanningOut, RegisterError> {
         let id = input.id.unwrap_or_default();
         let mut fields = input.fields;
-        fields.remove("item_name");
-        let mut record = read_record(id, &fields, Provenance::Local)?;
         let _writer = self.inner.write.lock().await;
         let mut tx = store::begin(&self.inner.pool).await?;
+        let row = load(&mut tx, id).await?;
+        let previous = row.as_ref().filter(|r| r.state != Stored::Removed);
+        // An agent sends the changes to a record that exists, the person the whole of it.
+        // spec: ordin-desktop/components/RegisterService#RGS-PU-1
+        // spec: ordin-desktop/components/RegisterService#RGS-PU-6
+        if let (PlanningActor::Agent, Some(row)) = (by, previous) {
+            let stored = body(&row.record)?;
+            // Another kind has other fields: refused before they are read together.
+            // spec: ordin-desktop/components/RegisterService#RGS-PU-4
+            if fields
+                .get("kind")
+                .is_some_and(|kind| !kind.is_null() && Some(kind) != stored.get("kind"))
+            {
+                return Err(RegisterError::NotFound);
+            }
+            fields = overlay(stored, fields);
+        }
+        fields.remove("item_name");
+        let mut record = read_record(id, &fields, Provenance::Local)?;
         if store::load(&mut tx, id).await?.is_some() {
             return Err(RegisterError::NotFound);
         }
-        let row = load(&mut tx, id).await?;
-        let previous = row.as_ref().filter(|r| r.state != Stored::Removed);
         if row
             .as_ref()
             .is_some_and(|r| r.record.kind() != record.kind())

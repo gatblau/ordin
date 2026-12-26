@@ -1475,6 +1475,151 @@ Feature: Connections, target picture, order and the register file (RGS-TP-15 to 
 
 **Gaps:** None.
 
+## Amendment 2026-12-26 — An agent's write changes what it sends (RGS-PU-1 to RGS-PU-7) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.33. Assumptions: phase-1-analysis.md SA-RG-55 to SA-RG-57. Amends *Internal Logic* 5 and 6 and RGS-TP-3 for the tool actions `upsert` and `upsert_planning`, which until now did not say what a field left out means. No table, wire type, error code, permission level or Service API command changes.
+
+A write **from an agent** is one that arrives through the `register` tool, Ordin's included. A write **from the person** arrives through the Service API. An item **exists** when the local tier holds it in any state but removed.
+
+### Rules
+
+- **RGS-PU-1 A field not sent stays.** When an agent's write names the `id` of an item that exists, the item written is the stored one with the sent fields in place of its own. Every field not sent keeps its stored value. The stored item is read inside the write lock and the transaction that writes the new version, so two writes that change different fields both hold.
+- **RGS-PU-2 `null` clears.** A field sent as `null` is treated as absent from the resulting item: an optional field becomes empty, and a field with a default takes it (`description` and `scope` empty text, `status` active, `criticality`, `radar_ring` and `radar_quadrant` none, a target's `state` draft, a role's `block` its default, a list empty). A field an item must have is refused with the code it has today when absent: `RGS_CORE_FIELD_VALUE` at the field, `RGS_UNKNOWN_TYPE` for `core_type`, `RGS_RELATION_NOT_ALLOWED` for a relation's `kind`, `RGS_NOT_FOUND` for its `from` or `to`.
+- **RGS-PU-3 Parts of a field.** `extra` is merged key by key: a key not sent keeps its value, a key sent as `null` loses it, a key sent as `null` that has no value changes nothing, and `extra` itself sent as `null` removes every value. Every other list or object is replaced whole when sent: `tags`, `lifecycle`, `objectives`, `initiatives`, `approved`, `proposed`, `proposed_replacement`, `done`, `place` and `application_place`.
+- **RGS-PU-4 The result passes every rule.** The resulting item is checked as a whole item is: *Internal Logic* 5 and 6, RGS-TP-3 to RGS-TP-7, RGS-TP-13, RGS-TP-15 and RGS-TP-16. A refusal names its field even when the agent did not send it, and nothing is written.
+  1. `core_type` and a planning record's `kind` may be left out. Sent and different from the stored one, they are refused as today: `RGS_CORE_FIELD_NOT_FOR_TYPE` at `core_type`, `RGS_NOT_FOUND` for `kind`.
+  2. A `parent` that was not sent is kept without being checked again, so an element whose parent was deleted can still be edited.
+  3. RGS-TP-6 compares the resulting record with the stored one. A line's `done` and `initiatives` that are not sent therefore stay and refuse nothing; sent as `null` over a stored value, they are a change and → `RGS_PERSON_ONLY`.
+  4. `base`, when sent, is compared as today → `RGS_VERSION_STALE`. It stays optional.
+- **RGS-PU-5 Creating.** A write without an `id`, or with one no item has, creates an item and needs the fields it needs today. A `null` in it reads as absent.
+- **RGS-PU-6 The person's writes stay whole.** `upsert_element`, `upsert_relation` and `upsert_planning` with `PlanningActor::Person` write the item as sent, and a field left out is cleared. Connector imports, register files and pulls also stay whole.
+- **RGS-PU-7 What the tool says.** The input schema states, on `element`, `relation` and `record`, that with an `id` only the fields sent change, that `null` clears a field, and that lists are replaced whole; on `element` also that `extra` is merged key by key; and on `base`, that it is the version last read and that the write is refused when the item has changed since.
+
+### Example
+
+Stored: an application at version 4 with `tags` `["payroll"]`, `business_fit` `adequate` and the extra values `hosting` = cloud and `site` = Leeds.
+
+Input (tool `register`):
+```json
+{"action":"upsert","base":4,"element":{"id":"01940c2e-7a51-7c3a-9a0e-2f1b4c5d6e70","description":"Pays every employee each month.","extra":{"site":null}}}
+```
+Output (structured):
+```json
+{"element":{"id":"01940c2e-7a51-7c3a-9a0e-2f1b4c5d6e70","core_type":"application","name":"Payroll","description":"Pays every employee each month.","status":"active","lifecycle":[],"tags":["payroll"],"criticality":"none","business_fit":"adequate","extra":{"hosting":{"kind":"enum","value":"cloud"}},"external_links":[],"provenance":{"source":"local"}},"meta":{"state":"new","base_revision":null,"version":5},"tier":"local","revision":null}
+```
+
+### Errors
+
+No code is new.
+
+| Failure | HTTP | Code | Body |
+|---|---|---|---|
+| `null` for a field the item must have | 400 | `RGS_CORE_FIELD_VALUE`, `RGS_UNKNOWN_TYPE` or `RGS_RELATION_NOT_ALLOWED` | as in the *Error Table*, the field named where it is there |
+| `null` for a relation's `from` or `to` | 404 | `RGS_NOT_FOUND` | same shape |
+| The resulting item breaks a rule through a field not sent | as the rule | the rule's code | same shape, that field named |
+| `null` over a line's stored `done` or `initiatives` | as RGS-TP-6 | `RGS_PERSON_ONLY` | same shape |
+| `base` differs from the stored version | 409 | `RGS_VERSION_STALE` | same shape |
+
+### Acceptance criteria
+
+```gherkin
+Feature: An agent's write changes what it sends (RGS-PU-1 to RGS-PU-7)
+
+  Scenario Outline: Happy path — the rest of an element stays
+    Given an element of type <type> with a value in every field its type has
+    When an agent upserts its id with a new description only
+    Then the description is new, the version is one higher and every other field is as it was
+    And history holds the version before
+    Examples:
+      | type                |
+      | application         |
+      | it_component        |
+      | business_capability |
+      | process             |
+      | organisation        |
+      | data_object         |
+      | interface           |
+      | provider            |
+      | technical_stack     |
+      | initiative          |
+      | objective           |
+      | platform            |
+
+  Scenario: Happy path — a relation
+    Given a relation with a description, both validity dates and an extra value
+    When an agent upserts its id with a new valid_to only
+    Then its kind, its ends, its description, its valid_from and its extra value are as they were
+
+  Scenario Outline: Happy path — each kind of planning record an agent may change
+    Given a <kind> with a value in every field an agent may write
+    When an agent upserts its id with a new <field> only
+    Then every other field is as it was
+    Examples:
+      | kind              | field       |
+      | target            | description |
+      | target_line       | note        |
+      | pattern           | description |
+      | pattern_role      | description |
+      | pattern_following | application |
+      | pattern_link      | label       |
+
+  Scenario: Happy path — clearing
+    Given an application with an owner_note, tags and the extra values hosting and site
+    When an agent sends owner_note null, tags null and extra with site null
+    Then the owner note and the tags are empty, site has no value and hosting is as it was
+
+  Scenario: Edge case — a list is replaced whole
+    Given an application with the tags "a" and "b"
+    When an agent sends the tags "c"
+    Then its only tag is "c"
+
+  Scenario: Edge case — a parent that is gone
+    Given a capability whose parent was deleted
+    When an agent sends a new description only
+    Then it is written and the parent is as it was
+
+  Scenario: Edge case — a line a person has confirmed
+    Given a line with confirmed initiatives and done set
+    When an agent sends a new note only
+    Then it is written and both are as they were
+
+  Scenario: Edge case — two agents, two fields
+    Given two agents that read the same version of an application
+    When one sends a description and the other sends tags, neither with a base
+    Then the application has both
+
+  Scenario: Edge case — the person's form
+    Given an application with tags
+    When register.upsert_element sends it without tags
+    Then it has no tags
+
+  Scenario Outline: Error path — refused, and nothing is written
+    Given <item>
+    When an agent sends <fields>
+    Then <code> is returned and the item and its version are as they were
+    Examples:
+      | item                                                     | fields                       | code                        |
+      | an application                                           | name null                    | RGS_CORE_FIELD_VALUE        |
+      | an application                                           | core_type provider           | RGS_CORE_FIELD_NOT_FOR_TYPE |
+      | an initiative that starts on 2027-06-01                  | end 2027-01-01               | RGS_DATE_RANGE              |
+      | an application at version 5                              | a description with base 4    | RGS_VERSION_STALE           |
+      | a line with confirmed initiatives                        | initiatives null             | RGS_PERSON_ONLY             |
+      | a line with the outcome change and a wanted_maturity     | outcome keep                 | RGS_PLANNING_OUTCOME        |
+      | no item with the id sent                                 | a description only           | RGS_UNKNOWN_TYPE            |
+
+  Scenario: The tool says so
+    When the MCP Front takes the register tool as the desktop starts
+    Then it is accepted, and its input schema states the rules of RGS-PU-7
+```
+
+### Non-functional requirements
+
+- **Performance:** an agent's write reads no more rows than a whole write does today.
+- **Security:** the actor is set by the route and never by an argument, as RGS-TP-6 has it. Sent and stored values pass the same checks, and ids and values are bound as parameters.
+- **Observability:** the events and log fields of a write are unchanged. The names of the fields sent are not logged.
+
+**Gaps:** None.
+
 ## Amendment 2026-12-26 (2) — Named registers (RGS-NR-1 to RGS-NR-9) (ADR-151; Approved)
 
 > **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.33 (decision 138, ADR-151 note of 2026-12-26 on named registers). Assumptions: phase-1-analysis.md SA-RG-45 to SA-RG-54. Every rule above that says "the register" or "the local tier" now speaks of one register, the one a request is for; every rule not named here is unchanged.
