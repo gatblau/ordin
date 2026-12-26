@@ -11115,7 +11115,7 @@ Feature: SM-KN-OB — embedded pages and links while typing
 
 ## Amendment 2026-12-26 — Target architectures and reference patterns on the architecture screens (SM-RG-16 to SM-RG-20) (ADR-151; UX-A115; Approved)
 
-> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.30 (decision 133, UX-A115). Amends SM-RG-5 (the roadmap gains a field), SM-RG-11 (two more rows) and SM-RG-13 (the relations the form offers). Data: ServiceApi.md SVC-RG-3; reports `target_gap`, `pattern_check` and `roadmap` of RegisterService.md RGS-TP-9 to RGS-TP-12.
+> **Status:** Approved by the user 2026-12-26. The reworded sentence of `RGS_SERVER_TOO_OLD` was approved the same day. derivedFromHld: 0.99.30 (decision 133, UX-A115). Amends SM-RG-5 (the roadmap gains a field), SM-RG-11 (two more rows) and SM-RG-13 (the relations the form offers). Data: ServiceApi.md SVC-RG-3; reports `target_gap`, `pattern_check` and `roadmap` of RegisterService.md RGS-TP-9 to RGS-TP-12.
 
 - **SM-RG-16 Two rows and their screens.** After **Maturity assessment**, the tree's **Architecture** holds **Target architectures** (`register:targets`) and **Reference patterns** (`register:patterns`). Each has the header, the tier switch, the line "The same register in all your workspaces." and the layout of SM-RG-12, and **Publish** as its one main action on SM-RG-1's conditions. Each opens as a list: a target with its name, date, state in words ("Draft", "Agreed", "Superseded") and "14 of 22 done"; a pattern with its name, its number of roles and of applications that follow it. A review date in the past reads "Review was due on 1 March 2027". Archived ones are behind **Show archived**. With none, the screen says what would appear and offers how to add it: "A target architecture says what a part of your landscape should look like by a date. Add one to see what is still to do." On "Your draft", **Add a target…** or **Add a pattern…** is a plus in the header and an entry of the ⋯ menu. Forms follow SM-RG-13: **Save** and **Cancel**, `base` sent, typed text kept on a refusal.
 - **SM-RG-17 One target.** Choosing a target opens it on the same screen, with **All targets** to go back. From the top: name, date, state, scope, objectives, its stages on a line by date, each opening its own target; the counts in words ("14 done · 5 planned · 3 not planned"); **Timing problems**, one sentence each ("CRM Classic is to be retired, but Billing still depends on it."); the lines. A line shows its outcome ("Keep", "Introduce", "Change", "Replace", "Retire"), its item, its status in words ("Done", "Planned", "Not planned") with its initiatives, and, where the report gives a reason, "No dates recorded" or "No longer in the register".
@@ -11124,7 +11124,7 @@ Feature: SM-KN-OB — embedded pages and links while typing
   - Below the lines, **Initiatives that serve no agreed target** lists the `unassigned` figure.
 - **SM-RG-18 One pattern.** Choosing a pattern opens its roles, each with its name, "Required" or "Optional", its approved elements and its family; then a table of the applications that follow it against the roles, each cell in words: "Met", "Not approved", "Missing", "Not used", "Exception until 31 March 2027". The first row and column stay in view. Choosing a cell shows the elements behind it, and the reason of an exception. The pattern's ⋯ menu: **Edit…**, **Add a role…**, **Add an application…**, **Archive**, **Delete…**. The ⋯ menu of a cell: **Record an exception…** (reason and end date), **Remove the exception**, and on "Missing" or "Not approved" **Add to a target…**, which offers draft targets only and opens the line form with outcome **Change**, the application, and the note "[role] of [pattern]".
 - **SM-RG-19 Roadmap and relations.** The **Roadmap** gains a field **Target**: "None" (first) or one target. With one chosen, a vertical line with its name and date marks the target and each stage inside the range, a target outside it is named in one line above the axis, and only its initiatives are drawn. The relation form offers the four catalogue rows of RegisterService.md RGS-TP-1, "Improves" worded from both sides. A test reads the relation list the screens hold and the shared catalogue and fails on any difference in rows or order.
-- **SM-RG-20 Rules.** On the shared tier no entry that adds, changes or deletes is shown. Nothing on these screens approves, sends or publishes except **Publish**. No status, result or marker rests on colour alone: each has its word on the screen and in its accessible name. Every action is reached by keyboard, and a table cell's menu by Shift+F10 or the Menu key. A conflict on a record is settled in the change set review with **Keep mine**, **Take theirs** and **Edit** (`register.resolve_planning`). `RGS_SERVER_TOO_OLD` reads "Your team server needs updating before it can hold targets and patterns. Your draft is safe." Every text is in the four catalogues, and none names a company.
+- **SM-RG-20 Rules.** On the shared tier no entry that adds, changes or deletes is shown. Nothing on these screens approves, sends or publishes except **Publish**. No status, result or marker rests on colour alone: each has its word on the screen and in its accessible name. Every action is reached by keyboard, and a table cell's menu by Shift+F10 or the Menu key. A conflict on a record is settled in the change set review with **Keep mine**, **Take theirs** and **Edit** (`register.resolve_planning`). `RGS_SERVER_TOO_OLD` reads "Your team's shared register needs updating before it can hold targets and patterns. Your draft is safe." Every text is in the four catalogues, and none names a company.
 
 ```gherkin
 Feature: Target architectures and reference patterns on screen (SM-RG-16 to SM-RG-20)
@@ -11157,6 +11157,109 @@ Feature: Target architectures and reference patterns on screen (SM-RG-16 to SM-R
   Scenario: Error path — an older team server
     When a publish answers RGS_SERVER_TOO_OLD
     Then the sentence of SM-RG-20 is shown and the draft is unchanged
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — Pictures, order, files and one place for set-up on the architecture screens (SM-RG-21 to SM-RG-30, SM-IB-1) (ADR-151; UX-A116, UX-A117; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.31 (decision 134, UX-A116, UX-A117). Amends SM-RG-1, SM-RG-11 and SM-RG-16 (the ⋯ menus), SM-RG-5 and SM-RG-12 (the maturity trend line; the roadmap), SM-RG-13 and SM-RG-16 (**Save** and **Cancel**), SM-RG-17 and SM-RG-18 (a picture first) and SM-RG-19 (row 31 in the relation form). Data: RegisterService.md RGS-TP-15 to RGS-TP-17, RGS-IO-1 to RGS-IO-6; ServiceApi.md SVC-RG-5, SVC-RG-6.
+
+- **SM-RG-21 A pattern's picture.** One pattern opens with its picture, above the roles and the table of SM-RG-18.
+  - **Blocks.** One block for each role and one named "The application". The shape tells the kind: service, a rectangle; screen, a rectangle with a title bar; data store, a drum; queue, a pipe lying down; gateway, a hexagon; sign-in, a shield; outside system, a cloud. The application is a rectangle with a double outline. A block shows its role's name, its kind in words, and "Required" or "Optional"; an optional one has a dashed outline.
+  - **Connections.** An arrow from `from` to `to`: "calls" a solid line, "sends events to" a dashed line, "stores data in" a double line, "runs on" a dotted line. Its label, or the words of its kind when it has none, stands on the line.
+  - **Layout.** A block with a `place` stands in that cell of a grid of 24 by 24. The others are placed left to right by their distance from the application along the connections, and in a last column "Not connected yet" when there is none. Two blocks never share a cell: the one without a stored place moves to the next free cell below. The same pattern always gives the same picture. A connection does not cross a block it does not join when a free path of at most two bends exists.
+  - **Show for.** A field above the picture: "The pattern" (first) or one of the applications that follow it. With an application chosen, "The application" carries its name and each block its result in words and tone: "Met", "Not approved", "Missing", "Not used", "Exception until 31 March 2027". Choosing a block then shows the elements behind it, as a cell of the table does.
+  - **Legend.** The shapes and lines in use, each with its word.
+  - **In words.** Under the picture, a closed **Connections in words** lists each connection as a sentence: "Service stores data in Customer database".
+- **SM-RG-22 Drawing a pattern.** On "Your draft", with "The pattern" shown:
+  - **Add a block…** is in the pattern's ⋯ menu and replaces **Add a role…**; it opens the role form, which gains **Kind of block**. The first field is the name.
+  - Dragging from a block's edge to another block opens the connection form with both ends filled. Dragging a block moves it to a free cell. By keyboard, a focused block's ⋯ menu has **Connect to…** and **Move**; while moving, the arrow keys move the block one cell, Enter keeps it and Escape puts it back.
+  - The connection form has **From**, **To**, **How** (the four kinds in words) and **Label**, optional. A focused or chosen connection has a ⋯ menu: **Edit…**, **Turn round**, **Remove the connection**.
+  - A block's ⋯ menu: **Edit…**, **Connect to…**, **Move**, **Remove the block**. The application's: **Connect to…**, **Move**. When a block has connections or exceptions, removing it asks first and names how many go with it.
+  - Each act is saved at once, as one record. A refused one is undone on the picture and its sentence is shown.
+  - **Tidy up** in the pattern's ⋯ menu clears every stored place.
+  - A pattern with no role shows "The application" alone and the words "Add a block for each part an application of this kind needs, then connect them."
+- **SM-RG-23 A target's picture.** One target opens with name, date, state and counts, then its picture from `target_view`, then the rest of SM-RG-17.
+  - **Show**: a switch of three, **Today**, **Target** (first) and **Both**. An item keeps its position in all three.
+  - Items are boxes in three columns, "Business", "Applications" and "Data and technology": business_capability, process, organisation, objective and initiative in the first; application, interface and platform in the second; the other types in the third. Within a column, items with a line come first and linked items are kept close.
+  - Each item with a line carries its outcome in words and tone: "Keep", "New", "Change", "Replaced", "Retired"; a replacement reads "New, replaces Billing". In **Both**, what is only in today has a dashed outline and what is only in the target a double one. Other items are quiet and read "Not part of this target". A done line also reads "Done".
+  - A link is an arrow with its kind in words on focus and hover. A taken over link is dashed and reads "Taken over from Billing".
+  - **Show what they connect to**, a tick box, ticked at first, sets `context`. When `truncated`, the picture says "Showing the first 150 items".
+  - Choosing an item that is in the register opens its card. On "Your draft", an item with a line has the line's ⋯ menu.
+  - **In words**: a closed list under the picture names each link.
+  - A target with no line shows no picture and the words and the plus of SM-RG-16.
+- **SM-RG-24 What the forms and menus also hold.** The ⋯ menu of a role in the list of roles has the entries of its block, and that of an application's row has **Remove from this pattern**. The forms of a target and a pattern have **Status**, "Active" or "Archived", so an archived one can come back. The line form offers an element, a relation, or a new item by kind and name. A roadmap whose chosen target has no dated initiative says so and names where to choose one.
+- **SM-RG-25 The roadmap shows what belongs together, and the order.**
+  - Each initiative is a framed group: its name and bar at the top, then "Changes 3 items" with an arrow that folds and unfolds them, and inside the frame the items it changes and its replacement arrows. A field **Show what each one changes**, ticked at first, folds or unfolds all. An item that several drawn initiatives change says "Also changed by [names]" in each.
+  - For each `waits_for` whose other initiative is drawn, an arrow runs from the end of that one's bar to the start of the waiting one's. With a clash of `starts_early` the arrow is dashed in the danger tone and the group says "Starts before [name] ends"; with `undated`, no arrow is drawn and it says "Waits for [name], which has no end date". One that is not drawn is named: "Waits for [name], outside these dates". Without a clash the group says "Waits for [name]".
+  - An initiative that contributes to several objectives is drawn in each lane; its arrows are drawn in the first lane that holds it, and its words in all.
+  - On "Your draft" an initiative's group has a ⋯ menu: **Edit…**, **Waits for…** and **Add what it changes…**, the last two opening the relation form with the kind filled. The relation form words row 31 from both sides: "Waits for" and "Has to end before".
+- **SM-RG-26 The maturity assessment without a trend line.** The trend line is removed. When a capability has an earlier score, the bar carries a hollow mark at the last different one, named in the legend "Earlier score", and the words after the gap read "Up from L1 Initial since 3 March 2026" or "Down from L3 Defined since 3 March 2026", the date being that of the current score's point. With one point they read "First assessed on 3 March 2026". The bar's accessible name and tooltip list every past score with its date.
+- **SM-RG-27 Settings › Architecture register.** A section `architecture-register`, local backend only, after **LeanIX**, listed when the backend answers `register.status`, `register.field_use`, `register.declare_field`, `register.remove_field` and `register.connect_team`. It has two parts.
+  - **Your team.** Without a team: "Your register is on this computer only.", then the teams of this computer's connected team servers to choose from and **Connect**. With one: "Connected to [team] on [server]." and **Change team…**, which keeps the warning of today's dialog. With no team server: "Connect a team server first.", with **Open Servers**, which opens that section.
+  - **Extra fields.** A table by kind of element: label, type of value, values, and "Used by 12 items". **Add a field…** is a plus. A row's ⋯ menu: **Edit…** (label; values may be added) and **Remove…**, which while the field is in use is shown disabled with "Used by 12 items". The form has the fields of today's dialog; the key is filled from the label and can be changed until the field is saved.
+  - **Connect to a team…** and **Declare an extra field…** leave every ⋯ menu of the architecture screens, and their dialogs are removed. **Pull from the team server** is shown in those menus only when a team is connected. The Architecture screens name no settings; the element form, when its kind has no extra field, says "You can add fields of your own in Settings › Architecture register."
+- **SM-RG-28 Export, import and delete.** In the element list's ⋯ menu, below a separator; **Import…** and **Delete…** on "Your draft" only.
+  - **Export…** opens a form with a file name, "Architecture register [date]", and the words "The file holds your whole register in readable form. Keep it as you would any document of yours." Its verb is **Export**. Afterwards: "Saved 214 items to [file]."
+  - **Import…** opens the file chooser, then a page: when the file was made; "38 new · 4 changed · 172 the same"; the new and changed items by name; and the refused ones, each with its sentence. **Also update the 4 changed items** is a tick box, unticked. The words "Nothing is deleted by an import." The verb is **Import 38 items**, counting what will be written, and is disabled at 0. Afterwards the change set review can show what came in.
+  - **Delete…** opens a page with three choices: **Chosen items** (the list with tick boxes and its filters), **Whole kinds** (each kind in use with its count, targets and patterns), and **Everything**. It shows the counts of `register.count_deletion` in words, "Deletes 12 applications and 40 relations", and offers **Export first…**. The verb is **Delete 52 items**. It then asks in a confirmation (UX-A57) with the same numbers; for **Everything** the person also types the number of items. With a team connected it adds "Your team's register does not change until you publish." When the count has changed, the page shows the new numbers and says so.
+  - When more than 2,000 changes wait, the change set review says "Publishes 2,000 of 5,312 changes. Publish again for the rest." and its button reads **Publish 2,000 changes**.
+- **SM-RG-29 Save as PDF…** is in the ⋯ menu of every architecture screen, on both tiers, and saves the view with the fields as they are chosen. On the element list it saves the **register report**. The title is the view's name, or "Architecture register"; `as_of` names the tier, the revision and the date.
+  - Drawn as drawings: landscape map, dependency map, radar, roadmap, maturity assessment, a pattern's picture and a target's. Drawn as tables: inventory, portfolio, matrix, overlap heat map and element list. A target is its facts, the picture as shown, and its lines; a pattern its picture, roles, connections and table of applications. A matrix or overlap map with more than 11 columns is cut into tables of 11 with the row names repeated.
+  - The register report has these sections, each left out when it has nothing: Inventory, Landscape map, Applications, Technology, Roadmap, Target architectures (one section each, not archived), Reference patterns (one section each, not archived), Maturity assessment, Extra fields.
+  - The shapes come from the same layout functions the screen draws with. While it is written the screen says "Saving the PDF…"; afterwards "Saved to [file]."
+- **SM-RG-30 Rules.** SM-RG-20 holds for all of the above: no act on the shared tier except **Export…**, which exports the draft and says so, and **Save as PDF…**; words beside every shape, line and tone; every act by keyboard. A picture is a named region whose blocks and connections are reached with Tab and the arrow keys and read in the order of the words below it. It scrolls inside its own box, with **Zoom in**, **Zoom out** and **Fit** as icon buttons at its corner. A picture of 150 items and 400 links is drawn within 200 ms on the reference machine. Every text is in the four catalogues, and none names a company.
+- **SM-IB-1 Save and Cancel as icons, in the whole of ordin.** The pair that ends a form or an editor is drawn as on the knowledge page: first **Save** or **Done** with the icon `check` in the main colour, then **Cancel** with the icon `remove`. Each keeps its verb as accessible name and tooltip, and Enter and Escape work as before. While a save runs, **Save** is disabled and the form says "Saving…".
+  - On the architecture screens: the element, relation, target, line, block, connection, exception and extra field forms, where **Add** and **Declare** become **Save**.
+  - Elsewhere, today in words: `apps/desktop/ui/src/lib/views/Settings/LanguageScreen.svelte`, `apps/desktop/ui/src/lib/views/Settings/SignIns.svelte` (**Save token**), `apps/desktop/ui/src/lib/views/authoring/WorkflowScreen.svelte`, `apps/desktop/ui/src/lib/views/engineering/ProjectSettings.svelte`, `apps/desktop/ui/src/lib/views/fixed/Memory.svelte`, `apps/desktop/ui/src/lib/views/fixed/TeamPanel.svelte`, `apps/desktop/ui/src/lib/views/mail/EmailDraftView.svelte`, `apps/desktop/ui/src/lib/views/minutes/ObsPasswordField.svelte` and `apps/desktop/ui/src/lib/views/principles/PrinciplesScreen.svelte`.
+  - Unchanged: **Save** in the code editor and on a minutes page, already an icon with its own drawing; a button whose verb is not Save or Done, with the **Cancel** beside it; every confirmation; and the question asked when a screen with unsaved changes is closed.
+  - A test reads every screen's source and fails when a button named Save, Save token or Done is drawn without an icon, or when one of a pair is an icon and the other is not.
+
+```gherkin
+Feature: Pictures, order, files and set-up on the architecture screens (SM-RG-21 to SM-RG-30, SM-IB-1)
+  Scenario: Happy path — a pattern drawn from nothing
+    Given a pattern with no role
+    When the person adds a screen and a data store and connects the application to both
+    Then the picture shows three blocks of three shapes and two arrows, each with its words
+  Scenario: Happy path — an application against the picture
+    Given an application that follows the pattern and lacks the data store
+    When the person chooses it in Show for
+    Then that block reads "Missing" and the others keep their positions
+  Scenario: Happy path — today and target
+    Given a target that replaces Billing by Billing hub
+    When the person changes Show from Today to Target
+    Then Billing is no longer drawn, Billing hub is, and every other item is where it was
+  Scenario: Happy path — what belongs to an initiative
+    Given an initiative that changes three items
+    Then the roadmap draws the three inside its frame, and folding it leaves its bar and "Changes 3 items"
+  Scenario: Happy path — an import shows what it would do
+    Given a file with 38 new and 4 changed items
+    When the person opens it
+    Then nothing has been written and the button reads "Import 38 items"
+  Scenario: Happy path — a register report
+    Given a register with one target and one pattern
+    When the person chooses Save as PDF… on the element list
+    Then the PDF holds a section for each with its picture
+  Scenario: Edge case — an order that does not fit
+    Given B waits for A and starts before A ends
+    Then the arrow is dashed and B's group says "Starts before A ends"
+  Scenario: Edge case — a capability assessed once
+    Then its row reads "First assessed on 3 March 2026" and has no line and no earlier mark
+  Scenario: Edge case — keyboard only
+    When a person uses the keyboard alone
+    Then they can add a block, connect it, move it, and switch a target between Today and Target
+  Scenario: Edge case — no set-up in the views
+    Then no architecture screen's ⋯ menu names a team connection or an extra field
+  Scenario: Error path — a connection that exists
+    When the person draws a second equal connection
+    Then the sentence of RGS_PLANNING_DUPLICATE is shown and the picture is as it was
+  Scenario: Error path — a file of another kind
+    When the person opens a photo's file in Import…
+    Then the sentence of RGS_IMPORT_UNREADABLE is shown and nothing changed
+  Scenario: Error path — deleting everything by mistake
+    When the person confirms Everything without typing the number of items
+    Then the button stays disabled and nothing is deleted
 ```
 
 **Gaps:** None.

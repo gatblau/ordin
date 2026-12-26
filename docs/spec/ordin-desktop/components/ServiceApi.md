@@ -4815,13 +4815,13 @@ Feature: SVC-KOB-1
 
 ## Amendment 2026-12-26 — Targets and patterns (SVC-RG-3, SVC-RG-4) (RegisterService.md RGS-TP-1 to RGS-TP-14; ADR-151; Approved)
 
-> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.30 (decision 133). Counterparts: RegisterService.md (owner); ScreensModule.md SM-RG-16 to SM-RG-20 (consumer); RegisterRuntime.md RRT-TP-4.
+> **Status:** Approved by the user 2026-12-26. The `states` filter of `list_planning` was approved the same day. derivedFromHld: 0.99.30 (decision 133). Counterparts: RegisterService.md (owner); ScreensModule.md SM-RG-16 to SM-RG-20 (consumer); RegisterRuntime.md RRT-TP-4.
 
 - **SVC-RG-3** Four rows join the **Register** group of SVC-RG-1, Local, under build switch `register`:
 
 | Command | Input | Result | Kind |
 |---|---|---|---|
-| `register.list_planning` | `{ tier, kind, parent?, status?, cursor?, limit? }` | `Page<PlanningOut>` | Read |
+| `register.list_planning` | `{ tier, kind, parent?, status?, states?, cursor?, limit? }` | `Page<PlanningOut>` | Read |
 | `register.get_planning` | `{ tier, id }` | `PlanningDetail` | Read |
 | `register.upsert_planning` | `{ record: PlanningInput, base? }` | `PlanningOut` | Change |
 | `register.resolve_planning` | `{ id, choices }` | `PlanningOut` | Change |
@@ -4841,6 +4841,62 @@ Feature: Targets and patterns in the Service API (SVC-RG-3, SVC-RG-4)
   Scenario: Error path — too many choices
     When register.resolve_planning is called with 201 choices
     Then SVC_INPUT_INVALID is returned and the Register Service is not called
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — The register file, deleting many, extra fields and the PDF (SVC-RG-5, SVC-RG-6) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.31 (decision 134, ADR-151 note of 2026-12-26 on pictures, files and order). Counterparts: RegisterService.md RGS-IO-1 to RGS-IO-6; OrdinDesktop.md DSK-RG-3 to DSK-RG-5; ScreensModule.md SM-RG-21 to SM-RG-30.
+
+- **SVC-RG-5** Eight rows join the **Register** group, scope Local, under build switch `register`:
+
+| Command | Input | Result | Kind | Budget |
+|---|---|---|---|---|
+| `register.export` | `{ file_name }` | `{ saved_path, items }` | Change | WaitsForPerson |
+| `register.read_import` | `{}` | `ImportPreview` | Change | WaitsForPerson |
+| `register.apply_import` | `{ import_id, update }` | `ImportDone` | Change | WaitsForPerson |
+| `register.count_deletion` | `{ what: DeleteWhat }` | `DeleteCount` | Read | Interactive |
+| `register.delete_many` | `{ what: DeleteWhat, expect: DeleteCount }` | `DeleteCount` | Change | WaitsForPerson |
+| `register.field_use` | `{}` | `Vec<FieldUse>` | Read | Interactive |
+| `register.remove_field` | `{ core_type, key }` | `{}` | Change | Interactive |
+| `register.save_pdf` | `{ file_name, document: RegisterDocument }` | `SavedCopy` | Change | WaitsForPerson |
+
+  `file_name` follows `files.save_export`. No path or file content crosses the boundary: the program opens its own dialogs. `register.delete_many` and `register.apply_import` take the long budget because of the size of the write, not a dialog. The body of `register.save_pdf` may reach 9 MiB. A `RegisterDocument` outside the limits of SVC-RG-6 → `SVC_INPUT_INVALID` and no dialog opens. All types are generated into the TypeScript types.
+- **SVC-RG-6 `RegisterDocument`** is what the screen draws, in words of the person's language and simple shapes:
+
+```rust
+pub struct RegisterDocument { pub title: String /* 1–200 */, pub as_of: String /* ≤ 200 */, pub sections: Vec<DocSection> /* 1–500 */ }
+pub struct DocSection { pub heading: String /* 1–200 */, pub parts: Vec<DocPart> /* 1–20 */ }
+#[serde(tag = "part", rename_all = "snake_case")]
+pub enum DocPart {
+    Text { text: String /* 1–20,000 */ },
+    Table { columns: Vec<String> /* 1–12 */, rows: Vec<Vec<String>> /* ≤ 5,000; each as long as columns; a cell ≤ 500 */ },
+    Drawing { width: f32, height: f32 /* 1–20,000 each */, shapes: Vec<DocShape> /* 1–5,000 */, says: String /* 1–2,000: the drawing in words */ } }
+#[serde(tag = "shape", rename_all = "snake_case")]
+pub enum DocShape {
+    Box { x: f32, y: f32, width: f32, height: f32, form: BoxForm, tone: Tone, dashed: bool, lines: Vec<String> /* ≤ 4, each ≤ 200 */ },
+    Line { points: Vec<(f32, f32)> /* 2–20 */, style: LineStyle, arrow: bool, tone: Tone, label: Option<String> /* ≤ 80 */ },
+    Words { x: f32, y: f32, size: f32 /* 6–24 */, bold: bool, text: String /* 1–200 */ } }
+#[serde(rename_all = "snake_case")] pub enum BoxForm { Square, Rounded, Drum, Pipe, Hexagon, Shield, Cloud }
+#[serde(rename_all = "snake_case")] pub enum Tone { Plain, Main, Good, Waiting, Danger, Quiet }
+#[serde(rename_all = "snake_case")] pub enum LineStyle { Solid, Dashed, Dotted, Double }
+```
+
+  Every coordinate is finite and lies within `width` and `height`.
+
+```gherkin
+Feature: The register file and the PDF in the Service API (SVC-RG-5, SVC-RG-6)
+  Scenario: Happy path — an export
+    When register.export is called with a file name and the person chooses a folder
+    Then the answer holds the path and the number of items
+  Scenario: Edge case — a build without the switch
+    Given a desktop built without register
+    When register.count_deletion is called
+    Then the answer is SVC_NOT_IN_THIS_VERSION
+  Scenario: Error path — a table whose row is too short
+    When register.save_pdf is called with a row of 3 cells under 4 columns
+    Then SVC_INPUT_INVALID is returned and no dialog opens
 ```
 
 **Gaps:** None.

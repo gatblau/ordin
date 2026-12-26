@@ -294,7 +294,7 @@ A **planning record** is one of six kinds, `target`, `target_line`, `pattern`, `
 -- module register_runtime, migration 2 (PostgreSQL). Additive: no existing table changes.
 CREATE TABLE register_runtime.planning (
   team_id UUID NOT NULL, id UUID NOT NULL,
-  record_kind TEXT NOT NULL CHECK (record_kind IN ('target','target_line','pattern','pattern_role','pattern_following','pattern_exception')),
+  record_kind TEXT NOT NULL CHECK (record_kind IN ('target','target_line','pattern','pattern_role','pattern_following','pattern_exception','pattern_link')),  -- pattern_link: DM-RG-3
   parent_id UUID, subject_id UUID,
   body JSONB NOT NULL,
   revision BIGINT NOT NULL CHECK (revision >= 1), deleted BOOLEAN NOT NULL DEFAULT FALSE,
@@ -360,5 +360,37 @@ Feature: Planning records on the shared tier (RRT-TP-1 to RRT-TP-6)
 - **Performance:** `target_gap` for a target of 500 lines over 5,000 elements and 20,000 relations under 1 s p95 on a local network.
 - **Security:** the Team Server's membership and role checks come first; every query names `team_id`; ids and values are bound as parameters.
 - **Observability:** the existing log fields, with `planning_items`; span `register_runtime.pull_planning`.
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — Connections, target picture and order on the shared tier (RRT-TP-7, RRT-TP-8) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.31 (decision 134, ADR-151 note of 2026-12-26 on pictures, files and order). Types: SharedTypes.md ST-TP-3 and ST-TP-4. Counterpart: RegisterService.md RGS-TP-15 to RGS-TP-18.
+
+- **RRT-TP-7 Connections and order.** `pattern_link` is a seventh kind of planning record under RRT-TP-1 to RRT-TP-6, with its pattern as parent. RRT-TP-2 also runs the rules of RGS-TP-15, and the circle rule of RGS-TP-16 over the shared register and the change set together, so two members who each publish half of a circle cannot make one: the second gets `RRT_INVALID` with `RGS_WAITS_LOOP` for its relation. Deleting an initiative deletes its `waits_for` relations as any other.
+- **RRT-TP-8 Report and restored items.** `report` takes `target_view`, and `roadmap` returns `waits_for`, each with the local tier's figures for the same date. A change set that writes an item deleted here, with `base` equal to the revision of that deletion, brings it back at the new revision; with an older or no `base` → `RRT_STALE_BASE`.
+
+The kind list of `register_runtime.planning` above holds `pattern_link` (DatabaseMigrations.md DM-RG-3).
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| Initiatives would wait for each other in a circle | 400 | `RRT_INVALID` | `{"code":"RRT_INVALID","items":[{"id":…,"reason":"RGS_WAITS_LOOP"}]}` |
+| A deleted item written with another base | 409 | `RRT_STALE_BASE` | `{"code":"RRT_STALE_BASE","conflicts":[…]}` |
+
+```gherkin
+Feature: Connections and order on the shared tier (RRT-TP-7, RRT-TP-8)
+  Scenario: Happy path — a pattern with its connections
+    Given a pattern with two roles and a link, all new
+    When they are published in one change set
+    Then another member's pull brings all four records
+  Scenario: Edge case — an item comes back
+    Given an element deleted at revision 50
+    When it is published with base 50
+    Then it is live at revision 51
+  Scenario: Error path — two halves of a circle
+    Given Ana publishes "A waits for B"
+    When Ben, who last pulled before that, publishes "B waits for A"
+    Then the answer is RRT_INVALID with RGS_WAITS_LOOP and nothing of his set is written
+```
 
 **Gaps:** None.

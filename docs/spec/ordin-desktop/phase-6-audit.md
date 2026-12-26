@@ -835,3 +835,37 @@ None.
 ### Verdict
 
 **Passed; approved by the user 2026-12-26** ("approve the drafts, then run /breakdown on the RFC"): promoted every amendment above, §7.25, the ADR-151 note and UX-A115 to Approved.
+
+## Audit 2026-12-26 — Pictures, order, files and set-up of the register (ST-TP-3, ST-TP-4, RGS-TP-15 to RGS-TP-18, RGS-IO-1 to RGS-IO-6, RRT-TP-7, RRT-TP-8, SVC-RG-5, SVC-RG-6, DSK-RG-3 to DSK-RG-6, SM-RG-21 to SM-RG-30, SM-IB-1, EH-RG-3, DM-RG-3, SA-RG-34 to SA-RG-44, §7.26)
+
+> derivedFromHld: 0.99.31. Decisions 134 and 135. Run by `/spec` rules; the items below are those the change touches.
+
+| Item | Result |
+|---|---|
+| Every entity has a complete data model | Pass (`PatternLink`, `Block`, `Place`, `RegisterDocument`, the import and deletion types, each with limits) |
+| Every action has inputs, outputs, steps and errors | Pass (RGS-TP-15 to RGS-TP-17, RGS-IO-1 to RGS-IO-6, DSK-RG-3 to DSK-RG-5) |
+| No banned phrases | Pass (every added line searched) |
+| At least three scenarios per amendment: happy, edge, error | Pass (all nine amendments that carry scenarios) |
+| Error tables of two rows or more | Pass (RegisterService.md five, RegisterRuntime.md two, OrdinDesktop.md four) |
+| Every code used has a registry row | Pass (five new in EH-RG-3) |
+| Cross-component contracts stated on both sides | Pass (file and PDF commands: RGS-IO, SVC-RG-5, DSK-RG-3 to DSK-RG-5, SM-RG-28 and SM-RG-29; circle rule: RGS-TP-16 and RRT-TP-7) |
+| Build order is a valid DAG | Pass (no new crate or dependency) |
+| Example input and output | Pass (`target_view`; the JSON parses) |
+| Security for every entry point | Pass (the file is untrusted input; nothing new for an agent but one report and one record kind) |
+| Performance targets | Pass (RegisterService.md, OrdinDesktop.md DSK-RG-5, SM-RG-30) |
+| Destructive changes | Pass (no schema change to released tables; deleting many is counted, confirmed and a draft) |
+| Table text | Pass for SQLite (run: a link with a pattern is accepted, one without is refused). The PostgreSQL text has not been run; §7.26 step 4 runs it |
+| UX guidelines | Pass (§4 menus and one main action; UX-A14, UX-A57, UX-A59; §3 amended by UX-A117) |
+| `derivedFromHld` on every amendment and equal to the HLD revision | Pass (0.99.31) |
+| Every glossary term in the HLD glossary | Pass (four terms) |
+| Revision bump has a changelog line | Pass |
+| Every point the user raised is traced | Pass (pattern SM-RG-21, SM-RG-22; Save and Cancel SM-IB-1; target SM-RG-23; trend line SM-RG-26; extra fields and team SM-RG-27; export, import, delete SM-RG-28; PDF SM-RG-29; order and grouping SM-RG-25; in every desktop DSK-RG-6) |
+| `make doc-ref-check` | Pass (0 dangling) |
+
+### Gaps
+
+None.
+
+### Verdict
+
+**Passed.** Approved by the user 2026-12-26.

@@ -1767,3 +1767,18 @@ None. G-SY-1 is closed (CatalogueService.md CAT-TA-1 to CAT-TA-5).
 4. **Tool and Service API.** The three tool actions with their levels and `RGS_PERSON_ONLY`, SVC-RG-3, and the generated TypeScript. Gate: `cargo test -p ordin-register -p ordin-service-api`.
 5. **Shared tier.** `register_runtime` migration 2, RRT-TP-1 to RRT-TP-6, SVC-RG-4, and RGS-TP-14 with the older-server answers. Gate: `cargo test -p ordin-register-runtime -p ordin-register` against `postgres:18.6`, with the older desktop's pull and an older server each played by a test double.
 6. **Screens.** SM-RG-16 to SM-RG-20 in four languages. Gate: the register tests of `apps/desktop/ui`, the catalogue check, and a smoke test by the user before the full gate.
+
+## 7.26 Pictures, order, files and set-up of the architecture register (*added 2026-12-26, ADR-151; Approved by the user 2026-12-26*)
+
+> derivedFromHld: 0.99.31. Specs: SharedTypes.md ST-TP-3, ST-TP-4; RegisterService.md RGS-TP-15 to RGS-TP-18, RGS-IO-1 to RGS-IO-6; RegisterRuntime.md RRT-TP-7, RRT-TP-8; ServiceApi.md SVC-RG-5, SVC-RG-6; OrdinDesktop.md DSK-RG-3 to DSK-RG-6; ScreensModule.md SM-RG-21 to SM-RG-30, SM-IB-1; ErrorHandling.md EH-RG-3; DatabaseMigrations.md DM-RG-3; phase-1-analysis.md SA-RG-34 to SA-RG-44. Depends on §7.25 steps 1 to 6. No new crate and no new dependency between crates.
+
+1. **Types, table text and codes.** ST-TP-3, ST-TP-4, EH-RG-3, DM-RG-3, and row 31 in the screens' list with its words. Gate: `cargo test -p ordin-types -p ordin-register`; the catalogue comparison test.
+2. **Rules and reports.** RGS-TP-15 to RGS-TP-18. Gate: `cargo test -p ordin-types -p ordin-register`, one test for each scenario row, and the 500-line figure of `target_view`.
+3. **Register file, deleting many, extra fields.** RGS-IO-1 to RGS-IO-6. Gate: `cargo test -p ordin-register`, with the round trip of a register holding every kind of item and the damaged files of RGS-IO-2.
+4. **Shared tier.** RRT-TP-7, RRT-TP-8 and publishing in parts. Gate: `cargo test -p ordin-register-runtime -p ordin-register` against `postgres:18.6`.
+5. **Service API and desktop.** SVC-RG-5, SVC-RG-6, DSK-RG-3 to DSK-RG-5, and the generated TypeScript. Gate: `cargo test -p ordin-service-api -p ordin-desktop --features register`, with a PDF read back.
+6. **Pictures.** SM-RG-21 to SM-RG-24. Gate: the register tests of `apps/desktop/ui`, among them layout tests without a browser.
+7. **Roadmap, maturity and set-up.** SM-RG-25 to SM-RG-27. Gate: the register and settings tests of `apps/desktop/ui`.
+8. **Files on screen.** SM-RG-28 to SM-RG-30. Gate: the register tests of `apps/desktop/ui` and the catalogue check.
+9. **Save and Cancel everywhere.** SM-IB-1. Gate: the whole `apps/desktop/ui` suite.
+10. **In every desktop.** DSK-RG-6: the default switches, the comments that name them, and the `Makefile` lines that repeat a default. Gate: `cargo test -p ordin-desktop` with the default switches and with `--no-default-features`; a check that the default build answers `register.status`; then a smoke test by the user on a default build, before the full gate and the Windows build.

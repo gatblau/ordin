@@ -909,7 +909,7 @@ Feature: Reports for families, links and overlap (RGS-RV-1 to RGS-RV-4)
 
 ## Amendment 2026-12-26 — Target architectures, reference patterns and four relation rows (RGS-TP-1 to RGS-TP-14) (ADR-151; Approved)
 
-> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.30 (decision 133, ADR-151 note of 2026-12-26 on targets and patterns). Assumptions: phase-1-analysis.md SA-RG-23 to SA-RG-33. Adds to *Shared Context*, *Public Interface*, *Internal Logic*, *Data Model* and *Error Table*; every rule above that is not named here is unchanged.
+> **Status:** Approved by the user 2026-12-26. The `states` filter of `list_planning` was approved the same day. derivedFromHld: 0.99.30 (decision 133, ADR-151 note of 2026-12-26 on targets and patterns). Assumptions: phase-1-analysis.md SA-RG-23 to SA-RG-33. Adds to *Shared Context*, *Public Interface*, *Internal Logic*, *Data Model* and *Error Table*; every rule above that is not named here is unchanged.
 
 ### Shared context (SharedTypes.md ST-TP-1; copied)
 
@@ -945,7 +945,8 @@ impl RegisterService {
     pub async fn resolve_planning(&self, id: RegisterItemId, choices: Vec<FieldChoice>) -> Result<PlanningOut, RegisterError>;
 }
 pub struct ListPlanning { pub tier: Tier, pub kind: PlanningKind, pub parent: Option<RegisterItemId>,
-    pub status: Option<ElementStatus> /* target and pattern only */, pub cursor: Option<String>, pub limit: u32 /* 1–200; 0 = 50 */ }
+    pub status: Option<ElementStatus> /* target and pattern only */,
+    pub states: Vec<DraftState> /* local tier; empty = what is live; `deleted` lists what a publish will delete */, pub cursor: Option<String>, pub limit: u32 /* 1–200; 0 = 50 */ }
 pub enum PlanningActor { Person, Agent }              // the Service API passes Person; the register tool passes Agent, for Ordin too
 pub struct PlanningOut { pub record: PlanningRecord, pub meta: Option<ItemMeta>, pub tier: Tier, pub revision: Option<SharedRevision> }
 pub struct PlanningDetail { pub record: PlanningOut, pub children: Vec<PlanningOut>, pub names: Vec<PlanningName>,
@@ -1045,7 +1046,7 @@ Output, shortened to two of its five figures and without `drill_down`:
 -- module register, migration 3 (SQLite). Additive: no existing table is rebuilt and no existing row changes.
 CREATE TABLE register_planning (
   id TEXT PRIMARY KEY,                 -- RegisterItemId
-  record_kind TEXT NOT NULL CHECK (record_kind IN ('target','target_line','pattern','pattern_role','pattern_following','pattern_exception')),
+  record_kind TEXT NOT NULL CHECK (record_kind IN ('target','target_line','pattern','pattern_role','pattern_following','pattern_exception','pattern_link')),  -- pattern_link: DM-RG-3
   parent_id TEXT,                      -- target of a line; pattern of a role or following; following of an exception; else NULL
   subject_id TEXT,                     -- item of a line; application of a following; role of an exception; else NULL
   body TEXT NOT NULL,                  -- JSON of the PlanningRecord
@@ -1248,5 +1249,228 @@ Feature: Target architectures and reference patterns (RGS-TP-1 to RGS-TP-14)
 - **Performance:** with 5,000 elements, 20,000 relations and a target of 500 lines, `target_gap` answers under 500 ms p95 on the local tier; `pattern_check` over 200 followings under 1 s p95.
 - **Security:** reached only through the Service API and the MCP Front; the actor is set by the caller's route, never by an argument; ids and values are bound as parameters; the text of a record is untrusted content, returned to models inside the MCP Front's data framing.
 - **Observability:** the log fields of *Performance / Security / Observability* above, with `register.record_kind`; spans `register.upsert_planning` and `register.pull_planning`. Record text is never logged.
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — Pattern connections, the target picture, order of initiatives, and the register file (RGS-TP-15 to RGS-TP-18, RGS-IO-1 to RGS-IO-6) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.31 (decision 134, ADR-151 note of 2026-12-26 on pictures, files and order). Assumptions: phase-1-analysis.md SA-RG-34 to SA-RG-44. Adds to the amendment above; every rule not named here is unchanged. In RGS-TP-14, "rows 27 to 30" reads "rows 27 to 31".
+
+### Shared context (SharedTypes.md ST-TP-3; copied)
+
+```rust
+pub enum Block { Service, Screen, DataStore, Queue, Gateway, SignIn, Outside }   // PatternRole.block, default Service
+pub enum LinkKind { Calls, SendsEvents, StoresIn, RunsOn }
+pub struct Place { column: u8 /* 0–23 */, row: u8 /* 0–23 */ }                   // PatternRole.place, Pattern.application_place
+pub struct PatternLink { id, pattern, from: Option<RegisterItemId>, to: Option<RegisterItemId> /* a role; None = the application */,
+    link: LinkKind, label: Option<String> /* 1–80 */, provenance }
+```
+
+### Public interface
+
+```rust
+impl RegisterService {
+    pub async fn export_file(&self) -> Result<RegisterFile, RegisterError>;
+    pub async fn read_import(&self, bytes: Vec<u8> /* ≤ 64 MiB */) -> Result<ImportPreview, RegisterError>;
+    pub async fn apply_import(&self, import_id: ImportId, update: bool) -> Result<ImportDone, RegisterError>;
+    pub async fn count_deletion(&self, what: DeleteWhat) -> Result<DeleteCount, RegisterError>;
+    pub async fn delete_many(&self, what: DeleteWhat, expect: DeleteCount) -> Result<DeleteCount, RegisterError>;
+    pub async fn field_use(&self) -> Result<Vec<FieldUse>, RegisterError>;
+    pub async fn remove_field(&self, core_type: CoreType, key: FieldKey) -> Result<(), RegisterError>;
+}
+pub struct RegisterFile { pub bytes: Vec<u8>, pub items: u32 }
+pub struct ImportId(pub uuid::Uuid);
+pub struct ImportPreview { pub import_id: ImportId, pub made_at: Timestamp, pub added: u32, pub changed: u32, pub same: u32,
+    pub rows: Vec<ImportRowOut> /* the first 500 added or changed, by kind then name */, pub refused: Vec<ImportRefusal> /* the first 500 */, pub refused_total: u32 }
+pub struct ImportRowOut { pub id: RegisterItemId, pub item_kind: String, pub name: String, pub change: ImportChange }
+#[serde(rename_all = "snake_case")] pub enum ImportChange { Added, Changed }
+pub struct ImportRefusal { pub id: RegisterItemId, pub name: String, pub reason: String /* an RGS_ code */ }
+pub struct ImportDone { pub added: u32, pub changed: u32 }
+#[serde(tag = "scope", rename_all = "snake_case")]
+pub enum DeleteWhat { Items { ids: Vec<RegisterItemId> /* 1–2,000 */ }, Kinds { types: Vec<CoreType>, targets: bool, patterns: bool }, Everything }
+pub struct DeleteCount { pub elements: u32, pub relations: u32, pub planning: u32, pub fields: u32 }
+pub struct FieldUse { pub decl: ExtraFieldDecl, pub elements: u32 }
+```
+
+| Report | Parameters | Answer | Limits |
+|---|---|---|---|
+| `target_view` | `target` (required, a live target); `context` (boolean, default `true`) | as RGS-TP-17 | 150 nodes, 400 links |
+
+None of the seven functions is an action of the `register` tool. `target_view` is a report like the others, at the level `Read`.
+
+### Rules
+
+- **RGS-TP-15 Pattern connections.** A `pattern_link` has its pattern as parent and no subject.
+  - `from` and `to` are roles of that pattern, else `RGS_PLANNING_REFERENCE` at the field. At most one of them is absent and they are not the same role, else `RGS_CORE_FIELD_VALUE` at `to`. A `column` or `row` above 23 → `RGS_CORE_FIELD_VALUE` at `place` or `application_place`.
+  - A second link with the same `from`, `to` and `link` → `RGS_PLANNING_DUPLICATE`. More than 200 live links in a pattern → `RGS_PLANNING_LIMIT`.
+  - Deleting a role deletes the links that name it, and deleting a pattern its links, in the same transaction (adds to RGS-TP-8). `children` of a pattern also holds its links.
+  - An agent may create, change and delete a link as it may a role.
+  - `pattern_check` does not read links.
+- **RGS-TP-16 Order of initiatives.** `waits_for` reads "the first initiative starts after the second has ended". A write that would make initiatives wait for each other in a circle, through any number of them → `RGS_WAITS_LOOP`; a `waits_for` from an initiative to itself → `RGS_RELATION_NOT_ALLOWED`. In `roadmap` each drawn initiative gains `waits_for`, one entry for each live initiative it waits for by a relation in force, by name: `{ relation, id, name, start, end, drawn, clash }`. `drawn` is whether the report draws that initiative in the asked range. `clash` is `starts_early` when the waiting one's `start` is before the other's `end`, `undated` when the other has no `end`, else `null`; a start on the same day as the end is no clash.
+- **RGS-TP-17 Target picture.** `target_view` has two figures and stores nothing. *Today* and the words live, in force, reached and met are RGS-TP-9's.
+  1. **`nodes`**, each `{ key, id, name, core_type, line, outcome, status, today, target, context }`. `key` is the element's id; for a proposed element `line:<line id>`, and for a proposed replacement `line:<line id>:with`, both with `id` null.
+
+     | Line | Node | In `today` when | In `target` |
+     |---|---|---|---|
+     | `keep`, `change` | the element | it is live | yes |
+     | `introduce` | the element or proposed element | the line is met | yes |
+     | `replace` | the old element | it is live and has not reached `end_of_life` | no |
+     | `replace` | the replacement | it is live and has reached `active` | yes |
+     | `retire` | the element | it is live and has not reached `end_of_life` | no |
+
+     Both ends of a relation named by a line are nodes. With `context`, so is each live element one drawn link away from a line's element. A node that no line names has `context: true`, no line, outcome or status, and is in both `today` and `target`. When two lines name one element, as when a replacement also has a *keep* line, the node takes the line whose `item` it is.
+  2. **`links`**, each `{ from, to, kind, relation, today, target, assumed }`, for the relations between two nodes of the kinds `supports`, `uses`, `provided_by`, `consumed_by`, `depends_on`, `accesses`, `creates`, `carries` and `groups`. `today`: the relation is in force today and both ends are in `today`. `target`: both ends are in `target`, the relation is in force on the target's date, and no *retire* line names it.
+  3. **Taken over.** For a `replace` line, each link of the old element that is in `today`, and whose other end is in `target`, is also given from the replacement with `relation` null, `today` false, `target` true and `assumed` true, unless the replacement already has a link of that kind with that other end. Between two replaced elements the link joins the two replacements.
+  4. Nodes are taken in this order: those with a line, then context, each by name then key. Past 150 nodes or 400 links the report stops and `truncated` is `true`. A link to a node left out is left out.
+- **RGS-TP-18 Other changes.** RGS-TP-2 also holds for `pattern_link`. The `changes` report and the publish card name a link "Connection: [from] to [to]".
+- **RGS-IO-1 The register file.** `export_file` writes one UTF-8 JSON object: `format` = `"ordin-register"`, `version` = 1, `made_at`, `app_version`, and the arrays `fields`, `elements`, `relations` and `planning`. They hold every local item that is not `deleted` or `removed`, in the shape of its type without `provenance`, each array ordered by id, so two exports of an unchanged register differ in `made_at` only. An item in conflict is written with the person's own values. Versions, draft states, conflicts, the team, agents' access and connector exchange records are not in the file.
+- **RGS-IO-2 Reading a file.** `read_import` writes nothing.
+  1. Over 64 MiB or 100,000 items, not UTF-8 JSON, another `format`, a missing array or an item that does not parse → `RGS_IMPORT_UNREADABLE`. A `version` above 1 → `RGS_IMPORT_TOO_NEW`.
+  2. Each item is matched by id alone. It is `same` when its content equals the local item's, `changed` when it differs, and `added` when no live local item has its id.
+  3. The register as it would be after the import is checked with the rules every write passes: *Internal Logic* 5 and 6, RGS-TP-3 to RGS-TP-5, RGS-TP-7, RGS-TP-13, RGS-TP-15 and RGS-TP-16. An item that breaks one is refused with its code, an item in conflict here with `RGS_CONFLICTS_UNRESOLVED`, and an item that needs a refused one with `RGS_PLANNING_REFERENCE` or, for a relation, `RGS_NOT_FOUND`. The other items stay importable.
+  4. The preview is kept in memory for 30 minutes. A newer preview replaces it.
+- **RGS-IO-3 Importing.** `apply_import` writes the `added` items and, with `update` true, the `changed` ones, in one transaction, in the order fields, elements, relations, planning records with parents first. With `update` false the items are checked again without the changed ones, and an added item that no longer passes is left out of `added`. An unknown or expired `import_id`, or any write to the register since the preview → `RGS_IMPORT_STALE`, and nothing is written.
+  - Transitions of *Internal Logic* 4 gain: none, removed → import adds → new; deleted → import adds → edited; and a changed item takes *local edit*. An item that was removed keeps its last known revision as base, so a later publish brings it back on the shared tier.
+  - An import never deletes. Provenance is `local`. A waiting publish card is withdrawn as *Internal Logic* 5 does. The Journal event is one `register_imported { added, changed }`.
+- **RGS-IO-4 Deleting many.** `count_deletion` returns what `delete_many` would delete: the named items with what goes with them by *Internal Logic* 7, RGS-TP-8 and RGS-TP-15. `Kinds` names whole core types, all targets, or all patterns. `Everything` is every element, relation, planning record and field declaration. Items already deleted are not counted.
+  - `delete_many` counts again in its transaction. When the count differs from `expect` → `RGS_VERSION_STALE`, and nothing is deleted. Each item follows *Internal Logic* 4: a `new` one is removed, a published one becomes `deleted` and leaves the shared tier only when published. An item in conflict → `RGS_CONFLICTS_UNRESOLVED`, and nothing is deleted.
+  - The Journal event is one `register_deleted_many { elements, relations, planning, fields }`.
+- **RGS-IO-5 Publishing more than one change set holds.** When more than 2,000 changes are to be sent, `publish` with `items` absent sends 2,000, chosen in this order: additions and changes, fields first, then elements, relations and planning records with parents first; then deletions, planning records with children first, then relations, elements and fields. A record and what must go with it are never split: a deleted record whose children alone pass 2,000 is sent after them. `Published.items` is what was sent and `RegisterStatus.changes` what is left.
+- **RGS-IO-6 Extra fields in one place.** `field_use` lists the declarations by core type then label, each with the number of live elements that hold a value for it. `declare_field` for a declared key may change the label and add values; a changed `kind`, or a value taken away that an element still holds → `RGS_FIELD_IN_USE`. `remove_field` deletes the declaration as *Internal Logic* 4 does, and answers `RGS_FIELD_IN_USE` while a live element holds a value and `RGS_NOT_FOUND` for an undeclared key.
+
+### Example
+
+Input: `{"tier":"local","key":"target_view","params":{"target":"0194a000-0000-7000-8000-000000000001","context":true}}`
+
+Output, shortened to two nodes and two links and without `drill_down`:
+```json
+{"tier":"local","revision":null,"truncated":false,"figures":[
+ {"key":"nodes","label":"Items","value":[
+  {"key":"0194a000-0000-7000-8000-000000000021","id":"0194a000-0000-7000-8000-000000000021","name":"Billing","core_type":"application","line":"0194a000-0000-7000-8000-000000000014","outcome":"replace","status":"planned","today":true,"target":false,"context":false},
+  {"key":"line:0194a000-0000-7000-8000-000000000014:with","id":null,"name":"Billing hub","core_type":"application","line":"0194a000-0000-7000-8000-000000000014","outcome":"replace","status":"planned","today":false,"target":true,"context":false}]},
+ {"key":"links","label":"Links","value":[
+  {"from":"0194a000-0000-7000-8000-000000000021","to":"0194a000-0000-7000-8000-000000000031","kind":"uses","relation":"0194a000-0000-7000-8000-000000000041","today":true,"target":false,"assumed":false},
+  {"from":"line:0194a000-0000-7000-8000-000000000014:with","to":"0194a000-0000-7000-8000-000000000031","kind":"uses","relation":null,"today":false,"target":true,"assumed":true}]}]}
+```
+
+### Data model
+
+`register_planning.record_kind` also allows `pattern_link` (the data model above; DM-RG-3). `Block`, `Place` and the link's fields are in `body`. No other table changes.
+
+### Error table
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| Initiatives would wait for each other in a circle | 400 | `RGS_WAITS_LOOP` | `{"code":"RGS_WAITS_LOOP","message":"…"}` |
+| The file is not a register file, is damaged or is over a limit | 400 | `RGS_IMPORT_UNREADABLE` | same shape |
+| The file was made by a newer ordin | 400 | `RGS_IMPORT_TOO_NEW` | same shape |
+| The preview is gone, or the register changed since | 409 | `RGS_IMPORT_STALE` | same shape |
+| An extra field still in use is removed or narrowed | 409 | `RGS_FIELD_IN_USE` | same shape |
+
+### Acceptance criteria
+
+```gherkin
+Feature: Connections, target picture, order and the register file (RGS-TP-15 to RGS-TP-18, RGS-IO-1 to RGS-IO-6)
+
+  Scenario: Happy path — a pattern with connections
+    Given a pattern with roles "Service" and "Database"
+    When the application is linked to "Service" by calls and "Service" to "Database" by stores_in
+    Then get_planning returns both links among the children, and pattern_check answers as before
+
+  Scenario: Edge case — a role takes its connections with it
+    Given a role that two links name
+    When the role is deleted
+    Then both links are deleted in the same transaction
+
+  Scenario Outline: Error path — a connection that is refused
+    When a link is saved with <ends>
+    Then the answer is <code> and nothing is written
+    Examples:
+      | ends                                   | code                   |
+      | neither from nor to                    | RGS_CORE_FIELD_VALUE   |
+      | the same role as from and to           | RGS_CORE_FIELD_VALUE   |
+      | a role of another pattern as to        | RGS_PLANNING_REFERENCE |
+      | the ends and kind of a link that exists | RGS_PLANNING_DUPLICATE |
+
+  Scenario Outline: Order on the roadmap
+    Given initiative B waits for A, A ends <end> and B starts 2027-04-01
+    When the roadmap is read
+    Then B's entry for A has clash <clash>
+    Examples:
+      | end        | clash        |
+      | 2027-03-31 | null         |
+      | 2027-04-01 | null         |
+      | 2027-06-30 | starts_early |
+      | (none)     | undated      |
+
+  Scenario: Error path — a circle of initiatives
+    Given C waits for B and B waits for A
+    When A is made to wait for C
+    Then RGS_WAITS_LOOP is returned and nothing is written
+
+  Scenario: Happy path — today and target
+    Given a target that replaces Billing by the proposed Billing hub, and Billing uses PostgreSQL
+    When target_view is read
+    Then Billing is in today only, Billing hub in target only, and PostgreSQL in both
+    And the link from Billing hub to PostgreSQL is assumed
+
+  Scenario: Edge case — a picture past its limit
+    Given a target whose lines and context come to 200 elements
+    Then 150 nodes are returned, those with a line first, and truncated is true
+
+  Scenario: Happy path — a file brings a register back
+    Given a register with every kind of item, exported to a file
+    When everything is deleted and the file is imported
+    Then an export of the result differs from the file in made_at only
+
+  Scenario: Happy path — only what is new
+    Given a file with 3 items not here and 2 that differ
+    When it is imported with update false
+    Then 3 items are added and the 2 keep their local content
+
+  Scenario: Edge case — a file with a broken item
+    Given a file in which one relation names an element that is nowhere
+    When it is read
+    Then that relation is refused with RGS_NOT_FOUND and the rest can be imported
+
+  Scenario: Error path — the register changed after the preview
+    Given a preview, and then an edit to any element
+    When the import is applied
+    Then RGS_IMPORT_STALE is returned and nothing is written
+
+  Scenario: Error path — files that cannot be read
+    When a file of version 2 is read
+    Then RGS_IMPORT_TOO_NEW is returned
+    When a file cut off half-way is read
+    Then RGS_IMPORT_UNREADABLE is returned
+
+  Scenario: Happy path — deleting everything stays a draft
+    Given a register published to a team
+    When everything is deleted
+    Then every item is deleted here, the team's register is unchanged, and status counts the deletions as changes
+
+  Scenario: Edge case — the count changed
+    Given a count of 12 elements
+    When an element is added and delete_many is called with that count
+    Then RGS_VERSION_STALE is returned and nothing is deleted
+
+  Scenario: Edge case — more deletions than one publish holds
+    Given 5,000 unpublished deletions
+    When publish is called without items
+    Then 2,000 are published and status shows 3,000 changes
+
+  Scenario: Error path — a field in use
+    Given an extra field that 3 elements hold a value for
+    When it is removed
+    Then RGS_FIELD_IN_USE is returned
+
+  Scenario: Error path — an agent
+    Given an agent at the top level
+    Then the register tool offers no action that exports, imports, deletes many items or removes a field
+```
+
+- **Performance:** with 5,000 elements and 20,000 relations on the local tier: `target_view` for a target of 500 lines under 500 ms p95; `export_file` under 3 s; `read_import` and `apply_import` of that register's file under 10 s each; `delete_many` of everything under 5 s.
+- **Security:** a register file is untrusted input: it is parsed with the two limits of RGS-IO-2, every value passes the rules of a normal write, ids and values are bound as parameters, and nothing in it is run or fetched. The file is not encrypted; the export form says so (ScreensModule.md SM-RG-28).
+- **Observability:** `register_exported { items }`, `register_import_read { added, changed, same, refused }`, `register_imported { added, changed }` and `register_deleted_many` with its counts. No name, text or path is logged.
 
 **Gaps:** None.

@@ -1047,3 +1047,29 @@ None blocking.
 None blocking.
 
 **Gaps:** None.
+
+## Amendment 2026-12-26 — Pictures, order and files of the register (SA-RG-34 to SA-RG-44) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.31 (decision 134, UX-A116, UX-A117). Each may be overruled by the user.
+
+### Assumptions
+
+| ID | Area | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|---|
+| SA-RG-34 | Blocks and connections | Seven kinds of block and four kinds of connection. | They cover how an application is commonly built and stay few enough to tell apart. | Another kind is an enum value, a drawing and four translations. |
+| SA-RG-35 | Connections are not checked | A connection describes the pattern; an application is checked for its parts only. | The register records what an application uses, not how its own parts talk to each other. | A check of connections needs new relations and would report gaps nobody can close today. |
+| SA-RG-36 | The application's block | Every picture has a block for the application itself, which is no role. | A role stands for something the application uses; its own code would always read "Missing". | None for data; a pattern without that block needs a setting. |
+| SA-RG-37 | Taken over links | A replacement is shown with the links of what it replaces, marked as assumed. | Without them a new item stands alone and the target picture says little. | A wrong guess is seen as dashed and is corrected by recording the real link. |
+| SA-RG-38 | Order | `waits_for` means the first starts after the second ends, with no delay between them. | It is the most common order between projects. | Other orders need a field on the link. |
+| SA-RG-39 | Order is not reliance | `waits_for` is no dependency kind. | A late project is not a technical failure, and the impact report would count it as one. | The dependency map would show initiatives. |
+| SA-RG-40 | Import matches by id | Two items with one name and different ids stay two. | A name is not unique, and a wrong match would overwrite an item. | An import from an unrelated register can bring doubles, seen in the preview. |
+| SA-RG-41 | Import never deletes | What a file lacks stays. | An old copy must not remove newer work. | To match a file exactly, the person deletes everything first. |
+| SA-RG-42 | File content | History, access levels and connector records are not in the file, and it is not encrypted. | It is a copy of the register, not of the program's state; the person keeps it where they choose. | A restored register starts its history anew. |
+| SA-RG-43 | Large deletions | More than 2,000 changes are published in several change sets. | The limit of SA-RG-5 stays. | Between two publishes the team sees a part of the deletion. |
+| SA-RG-44 | Reports for the person only | An agent cannot export, import, delete many or save a PDF. | Each acts on the whole register or writes a file where the person chooses. | An agent that prepares a report needs an action of its own with an approval. |
+
+### Open Questions
+
+None blocking.
+
+**Gaps:** None.

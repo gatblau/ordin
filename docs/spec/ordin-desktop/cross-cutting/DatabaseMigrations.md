@@ -394,3 +394,24 @@ Feature: Planning record migrations (DM-RG-2)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-26 — One more kind of planning record (DM-RG-3) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.31 (decision 134, ADR-151 note of 2026-12-26 on pictures, files and order).
+
+- **DM-RG-3** `register` migration 3 and `register_runtime` migration 2 (DM-RG-2) list `pattern_link` among the values of `record_kind`. Neither step has been released or committed, so its text is corrected in place and no further migration is added. From the commit that holds them on, their checksums are fixed as those of every other step. A database that ran the earlier text, which only a test build can have, is made again.
+
+```gherkin
+Feature: The kind pattern_link in the planning tables (DM-RG-3)
+  Scenario: Happy path — a connection is stored
+    Given a register migrated from version 2
+    Then a row of kind pattern_link with a parent is accepted
+  Scenario: Edge case — a connection without a pattern
+    Then a row of kind pattern_link without a parent is refused by the table
+  Scenario: Error path — a test build's register
+    Given a register that ran the earlier text of the step
+    When the desktop starts
+    Then JRNL_MIGRATION_CHANGED is reported and the register is left as it was
+```
+
+**Gaps:** None.

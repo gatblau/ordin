@@ -2914,7 +2914,7 @@ Person-facing sentences follow 11 §6: no code, no "server error"; for example `
 
 ## Amendment 2026-12-26 — Codes for targets and patterns (EH-RG-2) (ADR-151; Approved)
 
-> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.30 (decision 133). Owner of the conditions: RegisterService.md RGS-TP-3 to RGS-TP-14. The registry rises by 9.
+> **Status:** Approved by the user 2026-12-26, with the sentence of `RGS_SERVER_TOO_OLD` as reworded and approved the same day. derivedFromHld: 0.99.30 (decision 133). Owner of the conditions: RegisterService.md RGS-TP-3 to RGS-TP-14. The registry rises by 9.
 
 | Code | Status | Retryable | Owner | Person-facing sentence |
 |---|---|---|---|---|
@@ -2926,7 +2926,7 @@ Person-facing sentences follow 11 §6: no code, no "server error"; for example `
 | `RGS_STAGE_LOOP` | 400 | no | Register Service | "These stages lead back to themselves. Choose another target to lead to." |
 | `RGS_TARGET_AGREED` | 409 | no | Register Service | "This target is agreed. Change it back to draft to edit it." |
 | `RGS_PERSON_ONLY` | 403 | no | Register Service | "Only you can do this. An agent can't do it for you." |
-| `RGS_SERVER_TOO_OLD` | 409 | no | Register Service | "Your team server needs updating before it can hold targets and patterns. Your draft is safe." |
+| `RGS_SERVER_TOO_OLD` | 409 | no | Register Service | "Your team's shared register needs updating before it can hold targets and patterns. Your draft is safe." |
 
 `RRT_INVALID` carries the first seven as reasons (RegisterRuntime.md RRT-TP-2, RRT-TP-3).
 
@@ -2939,6 +2939,34 @@ Feature: Codes for targets and patterns (EH-RG-2)
     Then the sentence of RGS_TARGET_AGREED is shown for that item
   Scenario: Error path — not retried
     When RGS_SERVER_TOO_OLD is returned
+    Then no retry is made
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — Codes for order, the register file and extra fields (EH-RG-3) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.31 (decision 134, ADR-151 note of 2026-12-26 on pictures, files and order). Owner of the conditions: RegisterService.md RGS-TP-16, RGS-IO-2, RGS-IO-3 and RGS-IO-6. The registry rises by 5.
+
+| Code | Status | Retryable | Owner | Person-facing sentence |
+|---|---|---|---|---|
+| `RGS_WAITS_LOOP` | 400 | no | Register Service | "These initiatives would wait for each other in a circle. Remove one of the links first." |
+| `RGS_IMPORT_UNREADABLE` | 400 | no | Register Service | "That file isn't an architecture register, or it is damaged. Nothing was changed." |
+| `RGS_IMPORT_TOO_NEW` | 400 | no | Register Service | "That file was made by a newer version of ordin. Update ordin, then try again." |
+| `RGS_IMPORT_STALE` | 409 | no | Register Service | "Your register changed since you opened the file. Open the file again to see what it would change now." |
+| `RGS_FIELD_IN_USE` | 409 | no | Register Service | "Some items still use this field. Clear it on those items first." |
+
+`RRT_INVALID` carries the first as a reason (RegisterRuntime.md RRT-TP-7).
+
+```gherkin
+Feature: Codes for order, the register file and extra fields (EH-RG-3)
+  Scenario: Happy path — every code has a sentence in every language
+    Then each of the five codes has a registry row and a sentence in en-GB, de-DE, es-ES and fr-FR
+  Scenario: Edge case — a circle found by the team server
+    When RRT_INVALID arrives with reason RGS_WAITS_LOOP
+    Then the sentence of RGS_WAITS_LOOP is shown for that link
+  Scenario: Error path — not retried
+    When RGS_IMPORT_STALE is returned
     Then no retry is made
 ```
 

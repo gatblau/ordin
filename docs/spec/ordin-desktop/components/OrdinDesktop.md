@@ -4251,3 +4251,67 @@ Feature: Desktop wiring (DSK-RG)
 - **DSK-RG-2 — the start order.** The Register Service has row 3.41b: it is built after the Minutes Service.
 
 **Gaps:** None.
+
+## Amendment 2026-12-26 — The register file and the PDF on this computer (DSK-RG-3 to DSK-RG-5) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.31 (decision 134, ADR-151 note of 2026-12-26 on pictures, files and order). Counterparts: ServiceApi.md SVC-RG-5 and SVC-RG-6; RegisterService.md RGS-IO-1 to RGS-IO-3.
+
+- **DSK-RG-3 Export.** `register.export` calls `export_file`, opens the save dialog with `<file_name>.ordin-register.json` proposed, and writes the bytes to the chosen path atomically, as `files.save_export` does. The register is read before the dialog opens, so the file holds the register as it was when the person asked.
+- **DSK-RG-4 Import.** `register.read_import` opens the file chooser titled `register-import-pick` with one filter, `json`. It refuses a file over 64 MiB by its size, before reading it, with `RGS_IMPORT_UNREADABLE`, and passes the bytes to `read_import`. `register.apply_import` needs no dialog. The chosen path is not kept.
+- **DSK-RG-5 PDF.** `register.save_pdf` writes the document with the PDF writer of DSK-DBX-1, then opens the save dialog with `<file_name>.pdf` proposed. No crate is added.
+  - The first page starts with the title and the `as_of` line. Each section starts with its heading. The page number stands at the foot of every page.
+  - Pages are A4 portrait. A drawing wider than it is tall has a landscape page of its own.
+  - A drawing is scaled to fit its page, never enlarged. When its smallest text would come out under 6 points it is cut into as many pages, left to right and then down, as keep it at 6 points or more, each naming its part ("2 of 4").
+  - `says` is written under the drawing, so nothing is told by the drawing alone.
+  - The six tones are fixed light colours with dark text and outline, readable when printed in grey.
+  - A character outside the standard fonts' encoding is shown as `?`, as in every PDF ordin writes.
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| A dialog is cancelled | `Err(permanent)` | `DSK_DIALOG_CANCELLED` | as for `files.save_export` |
+| The file chooser cannot open | `Err(retryable)` | `DSK_PICKER_UNAVAILABLE` | as for `app.pick_folder` |
+| The file cannot be written | `Err(retryable)` | `DSK_SAVE_COPY_FAILED` | as for `files.save_export` |
+| The chosen file is over 64 MiB or cannot be read | `Err(permanent)` | `RGS_IMPORT_UNREADABLE` | the sentence of EH-RG-3 |
+
+```gherkin
+Feature: The register file and the PDF on this computer (DSK-RG-3 to DSK-RG-5)
+  Scenario: Happy path — a PDF opens
+    Given a document with a text, a table of 200 rows and a drawing wider than tall
+    When it is saved
+    Then the PDF opens, the table's column names repeat on each of its pages, and the drawing is on a landscape page
+  Scenario: Edge case — a very wide drawing
+    Given a drawing whose text would be 3 points high on one page
+    Then it is cut into pages that name their part, and no text is under 6 points
+  Scenario: Error path — the dialog is cancelled
+    When the person cancels the save dialog
+    Then DSK_DIALOG_CANCELLED is returned and no file is written
+```
+
+- **Security:** nothing of the register, a file name or a path is logged. The PDF holds no script, link or attachment.
+- **Performance:** a document of 100 tables and 50 drawings is written within 5 s.
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — The register and the team functions are in every desktop (DSK-RG-6) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.31 (decision 135). Replaces, for these switches, the rule of DSK-UP-1 and DSK-TW-1 that every other switch stays off by default.
+
+- **DSK-RG-6 On by default.** `apps/desktop/Cargo.toml` reads `default = ["team-knowledge", "minutes", "copilot", "sandbox", "register", "team-memory"]`; `team-memory` turns on `team-workspace`. The switches stay, so a build can still leave them out by name, and such a build answers their commands with `SVC_NOT_IN_THIS_VERSION`. The server's switches do not change.
+  - A desktop that has joined no team keeps its register on this computer, sends nothing to a team server for it, and shows no team entry except where a team is joined or connected.
+  - Access to a team's data is decided by its team server from the paired desktop's key and the person's role, never by the build.
+
+```gherkin
+Feature: The register and the team functions in every desktop (DSK-RG-6)
+  Scenario: Happy path — a default build
+    Given a desktop built with the default switches
+    Then register.status and the team commands are answered, and Architecture is in the workspace tree
+  Scenario: Edge case — no team joined
+    Given that desktop on a computer paired with no team server
+    When the person edits the register
+    Then no request leaves the computer for it, and Pull from the team server is not shown
+  Scenario: Error path — a person who is not a member
+    When a desktop asks a team server for a team its person does not belong to
+    Then the team server refuses, whatever switches the desktop was built with
+```
+
+**Gaps:** None.

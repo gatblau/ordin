@@ -1034,3 +1034,35 @@ Feature: Planning records and catalogue rows (ST-TP-1, ST-TP-2)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-26 — Pattern connections, blocks and the order of initiatives (ST-TP-3, ST-TP-4) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.31 (decision 134, ADR-151 note of 2026-12-26 on pictures, files and order). Owner of the rules: RegisterService.md RGS-TP-15 to RGS-TP-18.
+
+- **ST-TP-3 Connections and blocks.** `PlanningKind` gains `PatternLink` and `PlanningRecord` gains `PatternLink(PatternLink)`, wire `kind` = `pattern_link`. `Pattern` gains `application_place: Option<Place>`; `PatternRole` gains `block: Block` and `place: Option<Place>`. A stored or received role without `block` reads as `service`, and one without `place` as none. `ReportKey` gains `TargetView`.
+
+```rust
+#[serde(rename_all = "snake_case")] pub enum Block { Service, Screen, DataStore, Queue, Gateway, SignIn, Outside }   // default Service
+#[serde(rename_all = "snake_case")] pub enum LinkKind { Calls, SendsEvents, StoresIn, RunsOn }
+pub struct Place { pub column: u8 /* 0–23 */, pub row: u8 /* 0–23 */ }          // a cell of the picture's grid
+pub struct PatternLink { pub id: RegisterItemId, pub pattern: RegisterItemId,
+    pub from: Option<RegisterItemId>, pub to: Option<RegisterItemId>,            // a role; None = the application itself
+    pub link: LinkKind, pub label: Option<String> /* 1–80 */, pub provenance: Provenance }
+```
+
+- **ST-TP-4 Relation catalogue.** `RELATION_CATALOGUE` gains row 31 after the 30 rows, which keep their order: `waits_for` initiative → initiative. It is many to many, may carry a validity period and never runs from an element to itself. `DEPENDENCY_KINDS` is unchanged.
+
+```gherkin
+Feature: Pattern connections and catalogue row 31 (ST-TP-3, ST-TP-4)
+  Scenario: Happy path — a connection round-trips
+    Given a pattern_link from the application to a role, with a label
+    When it is written as JSON and read back
+    Then it equals the original, with from null and link "stores_in"
+  Scenario: Edge case — a role written before this amendment
+    Given the JSON of a role without block and place
+    Then it reads with block service and no place
+  Scenario: Error path — an unknown block
+    Then "mainframe" fails to deserialise as Block
+```
+
+**Gaps:** None.
