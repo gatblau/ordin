@@ -724,12 +724,7 @@ impl Register {
     pub async fn export_file(&self) -> Result<RegisterFile, RegisterError> {
         let mut tx = self.inner.pool.begin().await?;
         let (local, _) = Local::load(&mut tx, self.id).await?;
-        let name: Option<String> =
-            sqlx::query_scalar("SELECT name FROM register_registers WHERE id = ?")
-                .bind(self.id.to_string())
-                .fetch_optional(&mut *tx)
-                .await?;
-        let name = name.ok_or(RegisterError::RegisterUnknown)?;
+        let name = self.name(&mut tx).await?;
         drop(tx);
         let made_at = self.now();
         let file = aside(move || {

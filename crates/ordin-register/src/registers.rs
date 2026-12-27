@@ -531,8 +531,8 @@ impl RegisterService {
         }
     }
 
-    /// The register of before, until it is given its workspaces. The Service API and the `register` tool
-    /// reach it here while their requests do not say which register they are for.
+    /// The register of before, until it is given its workspaces. The Service API reaches
+    /// it here while its requests do not say which register they are for.
     #[doc(hidden)]
     pub async fn adopted(&self) -> Result<Register, RegisterError> {
         let id: Option<String> =
@@ -588,6 +588,16 @@ impl RegisterService {
 impl Register {
     pub fn id(&self) -> RegisterId {
         self.id
+    }
+
+    /// The name the person gave it.
+    pub(crate) async fn name(&self, conn: &mut SqliteConnection) -> Result<String, RegisterError> {
+        let name: Option<String> =
+            sqlx::query_scalar("SELECT name FROM register_registers WHERE id = ?")
+                .bind(self.id.to_string())
+                .fetch_optional(conn)
+                .await?;
+        name.ok_or(RegisterError::RegisterUnknown)
     }
 
     pub(crate) fn now(&self) -> Timestamp {

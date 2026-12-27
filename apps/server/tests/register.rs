@@ -146,6 +146,13 @@ impl Desk {
             RegisterService::new(journal, approvals.clone(), connector.clone()).unwrap();
         registers.start(stop.clone()).await.unwrap();
         let register = registers.adopted().await.unwrap();
+        let workspace = WorkspaceId::new();
+        let main = register.id();
+        let choice = RegisterChoice {
+            main,
+            shown: Vec::new(),
+        };
+        registers.set_workspace(workspace, choice).await.unwrap();
         let desk = Desk {
             registers,
             register,
@@ -154,7 +161,7 @@ impl Desk {
             store,
             backend: view.backend.expect("a backend"),
             team,
-            workspace: WorkspaceId::new(),
+            workspace,
             agent: AgentInstanceId::new(),
             stop,
             dir,
@@ -507,6 +514,22 @@ async fn two_registers_are_shared_with_two_teams() {
     assert_eq!(held_for(&site, north).await, ["Billing"]);
     assert_eq!(held_for(&site, south).await, ["Payments"]);
 
+    // An agent's card names the register of its workspace, and is carried out on that one alone.
+    ana.app("Cards").await;
+    ana.workspace = workspace_id;
+    let top = RegisterAccess::ReadEditAndAskToPublish;
+    ana.level(top).await;
+    let card = ana.agent_publish().await;
+    let shown = ana.approvals.get(card).await.unwrap().card;
+    assert!(
+        shown.changes.contains("1 changes of \"Second\""),
+        "{shown:?}"
+    );
+    ana.press(card, PressDecision::Approve).await.unwrap();
+    ana.settled(card, "sent").await;
+    assert_eq!(held_for(&site, north).await, ["Billing"]);
+    assert_eq!(held_for(&site, south).await, ["Cards", "Payments"]);
+
     // A newer revision, a pull and a read of the shared tier are for the one register of the team.
     ben.app("Invoices").await;
     ben.publish(None).await;
@@ -519,7 +542,7 @@ async fn two_registers_are_shared_with_two_teams() {
     assert_eq!(newer(second.status().await.unwrap()), None);
     assert_eq!(second.pull().await.unwrap().updated, 0);
     assert_eq!(first.pull().await.unwrap().updated, 1);
-    for (register, names) in [(&first, 2), (&second, 1)] {
+    for (register, names) in [(&first, 2), (&second, 2)] {
         let shared = register.search(SearchRequest::all(Tier::Shared)).await;
         assert_eq!(shared.unwrap().items.len(), names);
     }
@@ -1107,6 +1130,7 @@ async fn a_card_goes_with_the_choice_or_the_register_it_was_asked_for() {
     assert_eq!(ana.request_state(card).await, "withdrawn");
     assert!(ana.press(card, PressDecision::Approve).await.is_err());
 
+    set(ana.workspace, first, vec![]).await.unwrap();
     let card = ana.agent_publish().await;
     let contents = ana.registers.contents(first).await.unwrap();
     assert_eq!((contents.elements, contents.unpublished), (1, 1));

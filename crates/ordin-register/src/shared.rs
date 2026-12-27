@@ -745,7 +745,10 @@ impl Register {
             });
         }
         let where_line = cut(&format!("The register of {}", team.team_name), 200);
-        let consequence = format!("{count} changes become part of the team's register.");
+        // spec: ordin-desktop/components/RegisterService#RGS-NR-6
+        let register = self.name(&mut *self.inner.pool.acquire().await?).await?;
+        let consequence =
+            format!("{count} changes of \"{register}\" become part of the team's register.");
         let card = self
             .inner
             .approvals

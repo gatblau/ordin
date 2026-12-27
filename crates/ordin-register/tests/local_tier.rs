@@ -692,7 +692,7 @@ mod tool {
     async fn permissions_per_action_and_level() {
         let rig = Rig::new().await;
         let provider = rig.registers.tool_provider();
-        let ws = WorkspaceId::new();
+        let ws = rig.workspace().await;
         let agent = AgentInstanceId::new();
         let args = |action: &str, app: ordin_types::RegisterItemId| match action {
             "search" => json!({"action": "search"}),
@@ -790,7 +790,7 @@ mod tool {
             .call(
                 ctx(
                     ToolCaller::Ordin,
-                    WorkspaceId::new(),
+                    rig.workspace().await,
                     AgentInstanceId::new(),
                 ),
                 &key(),
@@ -1358,7 +1358,7 @@ mod tool {
     async fn an_agent_reaches_targets_within_its_level_and_never_decides() {
         let rig = Rig::new().await;
         let provider = rig.registers.tool_provider();
-        let (ws, agent) = (WorkspaceId::new(), AgentInstanceId::new());
+        let (ws, agent) = (rig.workspace().await, AgentInstanceId::new());
         let call = |arguments: Value| {
             let provider = provider.clone();
             async move {
@@ -1458,7 +1458,7 @@ mod tool {
                 .call(
                     ctx(
                         ToolCaller::Ordin,
-                        WorkspaceId::new(),
+                        rig.workspace().await,
                         AgentInstanceId::new(),
                     ),
                     &key(),

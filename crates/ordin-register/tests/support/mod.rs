@@ -14,13 +14,13 @@ use ordin_journal::{
     MIGRATIONS,
 };
 use ordin_register::{
-    ElementInput, ElementOut, PlanningActor, PlanningInput, PlanningOut, Register, RegisterService,
-    RelationInput, RelationOut, ReportAnswer, ReportKey, ReportRequest,
+    ElementInput, ElementOut, PlanningActor, PlanningInput, PlanningOut, Register, RegisterChoice,
+    RegisterService, RelationInput, RelationOut, ReportAnswer, ReportKey, ReportRequest,
 };
 use ordin_server_connector::{ConnectorConfig, ServerConnector};
 use ordin_types::domain::register::{Provenance, Tier};
 use ordin_types::time::Timestamp;
-use ordin_types::{BackendId, RegisterItemId};
+use ordin_types::{BackendId, RegisterItemId, WorkspaceId};
 use serde_json::{json, Map, Value};
 
 pub struct TempDir(pub PathBuf);
@@ -253,6 +253,18 @@ impl Rig {
             now,
             _dir: dir,
         }
+    }
+
+    /// A new workspace whose main register is the rig's.
+    pub async fn workspace(&self) -> WorkspaceId {
+        let workspace = WorkspaceId::new();
+        let choice = RegisterChoice {
+            main: self.service.id(),
+            shown: Vec::new(),
+        };
+        let set = self.registers.set_workspace(workspace, choice).await;
+        set.expect("the workspace's register");
+        workspace
     }
 
     pub fn set_today(&self, raw: &str) {
