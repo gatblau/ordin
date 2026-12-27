@@ -241,6 +241,19 @@ impl Register {
         }
         let writer = self.inner.write.lock().await;
         let mut tx = store::begin(&self.inner.pool).await?;
+        // spec: ordin-desktop/components/RegisterService#RGS-NR-7
+        // spec: ordin-desktop/components/RegisterService#RGS_TEAM_TAKEN
+        let taken: Option<i64> = sqlx::query_scalar(
+            "SELECT 1 FROM register_registers WHERE backend_id = ? AND team_id = ? AND id != ?",
+        )
+        .bind(backend.to_string())
+        .bind(team_id.to_string())
+        .bind(self.id.to_string())
+        .fetch_optional(&mut *tx)
+        .await?;
+        if taken.is_some() {
+            return Err(RegisterError::TeamTaken);
+        }
         if before.is_some() {
             // An item with another team's base revision keeps its content and becomes new for the new team; an
             // item deleted for the old team was never in the new one, so it is removed.

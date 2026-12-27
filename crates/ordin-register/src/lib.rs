@@ -10,6 +10,7 @@
 
 mod bulk;
 mod connector;
+mod copy;
 mod error;
 mod file;
 mod model;

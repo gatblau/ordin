@@ -250,7 +250,7 @@ async fn below(
 
 /// What the register calls each of `ids`: its name, its type and whether it is live. A relation is
 /// "from-name kind to-name".
-async fn names_of(
+pub(crate) async fn names_of(
     conn: &mut SqliteConnection,
     register: RegisterId,
     ids: &[RegisterItemId],
@@ -704,6 +704,21 @@ impl Register {
             settle(tx, self.id, child.record.id(), to, child.base_revision, now).await?;
         }
         Ok(Some(state))
+    }
+
+    /// Writes a record that is new here, by the rules of every write.
+    // spec: ordin-desktop/components/RegisterService#RGS-NR-5
+    pub(crate) async fn add_planning(
+        &self,
+        tx: &mut Transaction<'_, Sqlite>,
+        record: PlanningRecord,
+    ) -> Result<(), RegisterError> {
+        let record = read_record(record.id(), &body(&record)?, Provenance::Local)?;
+        let (context, _) = context(tx, self.id, &record).await?;
+        context.check(&record, &[])?;
+        let state = store::transition(None, Event::LocalCreate)?;
+        write(tx, self.id, None, &record, state, None, self.now()).await?;
+        Ok(())
     }
 
     async fn planning_changed(&self, row: &PlanningRow) -> Result<(), RegisterError> {

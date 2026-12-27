@@ -25,7 +25,8 @@ use ordin_register::{
     Choice, DeleteWhat, ElementDetail, ElementInput, FieldChoice, ImportBatch, ImportItem,
     ImportRow, Need, PlanningActor, PlanningDetail, PlanningInput, PublishAsker, PublishOutcome,
     PublishRequest, PullOutcome, Register, RegisterAccess, RegisterChoice, RegisterError,
-    RegisterService, RelationInput, ReportAnswer, ReportKey, ReportRequest, SearchRequest,
+    RegisterService, RegisterStatus, RelationInput, ReportAnswer, ReportKey, ReportRequest,
+    SearchRequest,
 };
 use ordin_server_connector::{ConnectorConfig, ServerConnector};
 use ordin_service_api::commands::ConnectServer;
@@ -419,6 +420,108 @@ async fn the_register_function_switched_off_through_the_program() {
             Err(error) => assert!(Instant::now() < deadline, "{error:?}"),
         }
         tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+}
+
+/// Every paired desktop joins a second team as well.
+async fn joined_too(site: &Site, name: &str) {
+    let team = site.team_id(name).await;
+    let mut conn = <sqlx::PgConnection as sqlx::Connection>::connect(&site.url)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO team_core.memberships (team_id, desktop_pairing_id, role, display_name, joined_at) SELECT $1, desktop_pairing_id, role, display_name, joined_at FROM team_core.memberships")
+        .bind(team.0)
+        .execute(&mut conn)
+        .await
+        .unwrap();
+    // The connector asks for the teams again when an event names a team it does not know.
+    let other = team::Member::paired(&site.invite(name, "member")).await;
+    other.publish(team, "a page").await;
+}
+
+/// Connects a register to a team its desktop has just joined.
+async fn connected(register: &Register, backend: BackendId, team: TeamId) -> RegisterStatus {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        match register.connect_team(backend, team).await {
+            Ok(status) => break status,
+            Err(error) => assert!(Instant::now() < deadline, "{error:?}"),
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
+
+/// The names of the elements the server holds for a team.
+async fn held_for(site: &Site, team: TeamId) -> Vec<String> {
+    let mut conn = <sqlx::PgConnection as sqlx::Connection>::connect(&site.url)
+        .await
+        .unwrap();
+    sqlx::query_scalar(
+        "SELECT body->>'name' FROM register_runtime.items WHERE team_id = $1 AND NOT deleted ORDER BY 1",
+    )
+    .bind(team.0)
+    .fetch_all(&mut conn)
+    .await
+    .unwrap()
+}
+
+// Scenario: Happy path — two teams
+// Scenario: Error path — a team that is taken
+// spec: ordin-desktop/components/RegisterService#RGS-NR-7
+// spec: ordin-desktop/components/RegisterService#RGS_TEAM_TAKEN
+#[tokio::test(flavor = "multi_thread")]
+async fn two_registers_are_shared_with_two_teams() {
+    let site = Site::started(&["Platform", "Data"]).await;
+    let mut ana = Desk::new(&site, "ANA-MBP", "member").await;
+    let ben = Desk::new(&site, "BEN-MBP", "member").await;
+    let (north, south) = (ana.team, site.team_id("Data").await);
+    let workspace_id = WorkspaceId::new();
+    let made = ana.registers.create("Second".into(), Some(workspace_id));
+    made.await.unwrap();
+    let at = RegisterAt::Main { workspace_id };
+    let second = ana.registers.at(at, Need::Change).await.unwrap();
+    let first = std::mem::replace(&mut ana.register, second.clone());
+
+    // A team is one register's: the refusal leaves the second one as it was.
+    ana.app("Payments").await;
+    let before = format!("{:?}", second.status().await.unwrap());
+    let taken = second.connect_team(ana.backend, north).await.unwrap_err();
+    assert_eq!(taken.code(), "RGS_TEAM_TAKEN");
+    assert_eq!(format!("{:?}", second.status().await.unwrap()), before);
+
+    joined_too(&site, "Data").await;
+    connected(&second, ana.backend, south).await;
+    let taken = second.connect_team(ana.backend, north).await.unwrap_err();
+    assert_eq!(taken.code(), "RGS_TEAM_TAKEN");
+    let team = second.status().await.unwrap().team;
+    assert_eq!(team, Some((ana.backend.to_string(), south)));
+
+    // What each register publishes reaches its own team only.
+    ana.register = first.clone();
+    ana.app("Billing").await;
+    ana.publish(None).await;
+    assert_eq!(held_for(&site, north).await, ["Billing"]);
+    assert!(held_for(&site, south).await.is_empty());
+    ana.register = second.clone();
+    ana.publish(None).await;
+    assert_eq!(held_for(&site, north).await, ["Billing"]);
+    assert_eq!(held_for(&site, south).await, ["Payments"]);
+
+    // A newer revision, a pull and a read of the shared tier are for the one register of the team.
+    ben.app("Invoices").await;
+    ben.publish(None).await;
+    ana.registers.team_revision(ana.backend, north, 2).await;
+    let newer = |status: RegisterStatus| status.newer_revision;
+    assert_eq!(
+        newer(first.status().await.unwrap()),
+        Some(SharedRevision(2))
+    );
+    assert_eq!(newer(second.status().await.unwrap()), None);
+    assert_eq!(second.pull().await.unwrap().updated, 0);
+    assert_eq!(first.pull().await.unwrap().updated, 1);
+    for (register, names) in [(&first, 2), (&second, 1)] {
+        let shared = register.search(SearchRequest::all(Tier::Shared)).await;
+        assert_eq!(shared.unwrap().items.len(), names);
     }
 }
 
@@ -1157,25 +1260,8 @@ async fn connecting_to_another_team_starts_from_the_whole_draft() {
     assert_eq!(status.newer_revision, Some(SharedRevision(7)));
 
     // The desktop joins the second team as well.
-    let mut conn = <sqlx::PgConnection as sqlx::Connection>::connect(&site.url)
-        .await
-        .unwrap();
-    sqlx::query("INSERT INTO team_core.memberships (team_id, desktop_pairing_id, role, display_name, joined_at) SELECT $1, desktop_pairing_id, role, display_name, joined_at FROM team_core.memberships")
-        .bind(data.0)
-        .execute(&mut conn)
-        .await
-        .unwrap();
-    // The connector asks for the teams again when an event names a team it does not know.
-    let deadline = Instant::now() + Duration::from_secs(10);
-    let other = team::Member::paired(&site.invite("Data", "member")).await;
-    other.publish(data, "a page").await;
-    let status = loop {
-        match ana.register.connect_team(ana.backend, data).await {
-            Ok(status) => break status,
-            Err(error) => assert!(Instant::now() < deadline, "{error:?}"),
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    };
+    joined_too(&site, "Data").await;
+    let status = connected(&ana.register, ana.backend, data).await;
     assert_eq!(
         (status.shared_revision, status.newer_revision),
         (None, None)

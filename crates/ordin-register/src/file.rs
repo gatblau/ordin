@@ -30,7 +30,7 @@ use crate::model::{
     ImportChange, ImportDone, ImportId, ImportPreview, ImportRefusal, ImportRowOut, RegisterFile,
 };
 use crate::planning::{self, PlanningRow, ITEM_NAME_MAX};
-use crate::registers::Register;
+use crate::registers::{name_of, Register};
 use crate::service::lock;
 use crate::shared::shared_id;
 use crate::store::{self, Event, ItemRow, Stored};
@@ -49,6 +49,13 @@ pub(crate) struct Preview {
     at: Timestamp,
     register: [u8; 32],
     items: Arc<Vec<FileItem>>,
+}
+
+/// What a register file says.
+struct Read {
+    made_at: Timestamp,
+    register_name: Option<String>,
+    items: Vec<FileItem>,
 }
 
 /// One item of a file: its fields as they came, and what they say.
@@ -619,7 +626,7 @@ fn plan(local: &Local, file: &[FileItem], update: bool) -> Plan {
 /// Reads a file's items; nothing about the register matters yet.
 // spec: ordin-desktop/components/RegisterService#RGS_IMPORT_UNREADABLE
 // spec: ordin-desktop/components/RegisterService#RGS_IMPORT_TOO_NEW
-fn parse(bytes: &[u8]) -> Result<(Timestamp, Vec<FileItem>), RegisterError> {
+fn parse(bytes: &[u8]) -> Result<Read, RegisterError> {
     let unreadable = RegisterError::ImportUnreadable;
     if bytes.len() > BYTES_MAX {
         return Err(unreadable);
@@ -639,6 +646,12 @@ fn parse(bytes: &[u8]) -> Result<(Timestamp, Vec<FileItem>), RegisterError> {
         .remove("made_at")
         .and_then(|at| serde_json::from_value(at).ok())
         .ok_or(RegisterError::ImportUnreadable)?;
+    // The file is untrusted: a name no register could have is no name.
+    // spec: ordin-desktop/components/RegisterService#RGS-NR-8
+    let name = file.get("name").and_then(Value::as_str);
+    let register_name = name
+        .and_then(|name| name_of(name).ok())
+        .map(|(name, _)| name);
     let mut arrays = Vec::with_capacity(4);
     for name in ["fields", "elements", "relations", "planning"] {
         let Some(Value::Array(items)) = file.remove(name) else {
@@ -673,7 +686,11 @@ fn parse(bytes: &[u8]) -> Result<(Timestamp, Vec<FileItem>), RegisterError> {
             items.push(FileItem { fields, item });
         }
     }
-    Ok((made_at, items))
+    Ok(Read {
+        made_at,
+        register_name,
+        items,
+    })
 }
 
 /// An item as the file holds it.
@@ -707,6 +724,12 @@ impl Register {
     pub async fn export_file(&self) -> Result<RegisterFile, RegisterError> {
         let mut tx = self.inner.pool.begin().await?;
         let (local, _) = Local::load(&mut tx, self.id).await?;
+        let name: Option<String> =
+            sqlx::query_scalar("SELECT name FROM register_registers WHERE id = ?")
+                .bind(self.id.to_string())
+                .fetch_optional(&mut *tx)
+                .await?;
+        let name = name.ok_or(RegisterError::RegisterUnknown)?;
         drop(tx);
         let made_at = self.now();
         let file = aside(move || {
@@ -728,6 +751,7 @@ impl Register {
                 "version": VERSION,
                 "made_at": made_at,
                 "app_version": env!("CARGO_PKG_VERSION"),
+                "name": name,
                 "fields": part(|i| matches!(i, Item::Register(Content::Declaration(..))))?,
                 "elements": part(|i| matches!(i, Item::Register(Content::Element(_))))?,
                 "relations": part(|i| matches!(i, Item::Register(Content::Relation(_))))?,
@@ -746,7 +770,11 @@ impl Register {
     /// Reads a register file and answers what importing it would change. Writes nothing.
     // spec: ordin-desktop/components/RegisterService#RGS-IO-2
     pub async fn read_import(&self, bytes: Vec<u8>) -> Result<ImportPreview, RegisterError> {
-        let (made_at, items) = aside(move || parse(&bytes)).await??;
+        let Read {
+            made_at,
+            register_name,
+            items,
+        } = aside(move || parse(&bytes)).await??;
         let mut tx = self.inner.pool.begin().await?;
         let (local, register) = Local::load(&mut tx, self.id).await?;
         drop(tx);
@@ -764,6 +792,7 @@ impl Register {
         let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
         let preview = ImportPreview {
             import_id: id,
+            register_name,
             made_at,
             added: plan.count(true),
             changed: plan.count(false),

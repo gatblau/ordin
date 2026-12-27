@@ -63,7 +63,7 @@ pub struct Register {
 
 /// A name as it is kept, and the form in which two names are the same.
 // spec: ordin-desktop/components/RegisterService#RGS-NR-1
-fn name_of(raw: &str) -> Result<(String, String), RegisterError> {
+pub(crate) fn name_of(raw: &str) -> Result<(String, String), RegisterError> {
     let name = raw.trim();
     if !(1..=NAME_MAX).contains(&name.chars().count()) {
         return Err(RegisterError::CoreFieldValue { at: "/name".into() });

@@ -269,6 +269,43 @@ pub enum PlanningActor {
     Agent,
 }
 
+// ---- copying ----
+
+/// What is copied from a shown register. A target cannot be: its lines name items of their own register.
+// spec: ordin-desktop/components/RegisterService#RGS-NR-5
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CopyWhat {
+    Element(RegisterItemId),
+    Pattern(RegisterItemId),
+}
+
+/// The copy, how many items were written, the extra fields it needed included, and what was left out.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct Copied {
+    pub id: RegisterItemId,
+    pub items: u32,
+    pub left_out: Vec<LeftOut>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct LeftOut {
+    /// The name of the item it was left out of.
+    pub on: String,
+    pub what: LeftOutWhat,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LeftOutWhat {
+    Field { label: String },
+    Approved { name: String },
+    Family { name: String },
+    Parent { name: String },
+}
+
 // ---- the register file, deleting many and extra fields ----
 
 /// The register as one file.
@@ -289,6 +326,10 @@ pub struct ImportId(pub uuid::Uuid);
 #[serde(rename_all = "snake_case")]
 pub struct ImportPreview {
     pub import_id: ImportId,
+    /// The name of the register the file was made of; none in a file made before registers had names.
+    // spec: ordin-desktop/components/RegisterService#RGS-NR-8
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub register_name: Option<String>,
     pub made_at: Timestamp,
     pub added: u32,
     pub changed: u32,
