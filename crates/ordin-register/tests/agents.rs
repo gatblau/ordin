@@ -319,3 +319,87 @@ async fn a_workspace_without_a_main_register_has_none_for_its_agents() {
     }
     assert_eq!(three.rig.service.id().to_string(), FIRST);
 }
+
+// Scenario: Happy path — nobody is offered the tool; Error path — a session from before; Edge case — on again
+// spec: ordin-desktop/components/RegisterService#RGS-SW-1
+// spec: ordin-desktop/components/RegisterService#RGS-SW-3
+#[tokio::test]
+async fn switched_off_nobody_has_the_tool_and_on_again_nothing_has_changed() {
+    let three = Three::new().await;
+    let registers = &three.rig.registers;
+    let top = RegisterAccess::ReadEditAndAskToPublish;
+    let set = registers.set_access(three.workspace, three.agent, Some(top));
+    set.await.unwrap();
+    let offered = |caller: ToolCaller| {
+        let grant = json!({
+            "run_id": RunId::new(), "workspace_id": three.workspace,
+            "agent_instance_id": three.agent, "harness": "claude_code", "profile": "desktop",
+            "caller": caller,
+        });
+        let grant: ordin_mcp_front::SessionGrant = serde_json::from_value(grant).unwrap();
+        let provider = registers.tool_provider();
+        async move { provider.offer(&grant).await.unwrap().len() }
+    };
+    let held = || async {
+        let mut rows = Vec::new();
+        for of in [&three.a, &three.b, &three.c] {
+            rows.extend(rows_of(&three.rig.store, &of.register.id().to_string()).await);
+        }
+        let used = registers.workspace(three.workspace).await.unwrap();
+        let level = registers.access(three.workspace, three.agent).await;
+        (rows, format!("{used:?}"), level.unwrap())
+    };
+    let before = held().await;
+    let callers = [
+        (ToolCaller::Ordin, 1),
+        (ToolCaller::Agent, 1),
+        (ToolCaller::HostedAgent, 0),
+    ];
+
+    registers.set_enabled(false).await.unwrap();
+    assert!(!registers.enabled());
+    for (caller, _) in callers {
+        assert_eq!(offered(caller).await, 0, "{caller:?}");
+        for action in READS.into_iter().chain(OTHERS) {
+            let refused = three.call_as(caller, arguments(action, &three.a)).await;
+            assert_eq!(refused.unwrap_err().code, "RGS_PERMISSION", "{action}");
+        }
+    }
+    // The program is answered as before.
+    assert_eq!(registers.list().await.unwrap().len(), 3);
+    assert_eq!(held().await, before);
+
+    registers.set_enabled(true).await.unwrap();
+    assert_eq!(held().await, before);
+    for (caller, tools) in callers {
+        assert_eq!(offered(caller).await, tools, "{caller:?}");
+    }
+    let found = three.ask(json!({ "action": "search" })).await;
+    assert_eq!(found.unwrap()["register"]["name"], three.a.name);
+}
+
+// spec: ordin-desktop/components/RegisterService#RGS-SW-2
+#[tokio::test]
+async fn switching_off_withdraws_the_cards_of_every_register_and_a_failure_leaves_it_off() {
+    let three = Three::new().await;
+    let pool = three.rig.store.sqlite().unwrap();
+    let run = |sql: &'static str| async move { sqlx::query(sql).execute(pool).await.unwrap() };
+    let waiting = || async {
+        let sql = "SELECT count(*) FROM register_publish_requests WHERE state = 'pending'";
+        let count: i64 = sqlx::query_scalar(sql).fetch_one(pool).await.unwrap();
+        count
+    };
+    run("INSERT INTO register_publish_requests SELECT id, id, 'hash', 'run', 'pending', '' FROM register_registers").await;
+    let one = "CREATE TRIGGER one_fails BEFORE UPDATE ON register_publish_requests \
+               WHEN OLD.register_id = '00000000-0000-7000-8000-000000000001' BEGIN SELECT RAISE(ABORT, 'no'); END";
+    run(one).await;
+    let refused = three.rig.registers.set_enabled(false).await.unwrap_err();
+    assert_eq!(refused.code(), "RGS_STORE");
+    assert!(!three.rig.registers.enabled());
+    // One that cannot be withdrawn does not keep the others.
+    assert_eq!(waiting().await, 1);
+    run("DROP TRIGGER one_fails").await;
+    three.rig.registers.set_enabled(true).await.unwrap();
+    three.rig.registers.set_enabled(false).await.unwrap();
+    assert_eq!(waiting().await, 0);
+}

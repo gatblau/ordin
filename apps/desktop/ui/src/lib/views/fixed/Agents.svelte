@@ -36,6 +36,7 @@
   import CheckItPanel from './CheckItPanel.svelte';
   import FolderAccess from './FolderAccess.svelte';
   import { LeanixAccessModel } from './leanix-access.svelte';
+  import { registerSwitchOf } from '../register/register-switch.svelte';
   import RegisterAccess from '../register/RegisterAccess.svelte';
   import { readLinksCode } from './links-code';
   import { appOrNull } from './util';
@@ -51,6 +52,10 @@
 
   // svelte-ignore state_referenced_locally
   const leanix = page === null || workspaceId === null || !answers(backend, 'leanix.set_access') ? null : new LeanixAccessModel(backend.handle, workspaceId, instance ?? '');
+  const registerAnswered = $derived(answers(backend, 'register.set_access'));
+  $effect(() => {
+    if (registerAnswered) void registerSwitchOf(backend.handle).load();
+  });
   let menuOpen = $state(false);
   let confirmRemove = $state(false);
   let removeError = $state<ServiceError | null>(null);
@@ -208,7 +213,9 @@
       <FolderAccess {backend} {workspaceId} agents={[{ id: page.agentInstanceId, name }]} {links} by="folder" />
       <!-- spec: ordin-desktop/components/ScreensModule#SM-RG-4
       -->
-      {#if answers(backend, 'register.set_access')}
+      <!-- spec: ordin-desktop/components/ScreensModule#SM-RG-46
+      -->
+      {#if registerAnswered && registerSwitchOf(backend.handle).enabled === true}
         <RegisterAccess handle={backend.handle} {workspaceId} agentInstanceId={page.agentInstanceId} />
       {/if}
       <CheckItPanel {backend} {workspaceId} subjectName={name} subject={{ kind: 'installed', agentInstanceId: page.agentInstanceId }} />

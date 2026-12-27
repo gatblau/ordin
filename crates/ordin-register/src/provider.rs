@@ -366,7 +366,11 @@ impl ToolProvider for RegisterTool {
     }
 
     /// Internal Logic 2.
+    // spec: ordin-desktop/components/RegisterService#RGS-SW-1
     async fn offer(&self, grant: &SessionGrant) -> Result<Vec<ToolKey>, ToolFailure> {
+        if !self.service.enabled() {
+            return Ok(Vec::new());
+        }
         let level = match grant.caller {
             ToolCaller::Ordin => RegisterAccess::ReadEditAndAskToPublish,
             ToolCaller::HostedAgent => RegisterAccess::None,
@@ -389,6 +393,11 @@ impl ToolProvider for RegisterTool {
     /// Internal Logic 3.
     // spec: ordin-desktop/components/RegisterService#RGS_FILTER_FIELD_UNKNOWN
     fn check_arguments(&self, _key: &ToolKey, arguments: &Value) -> Result<(), ArgumentProblem> {
+        // Switched off, `call` refuses whatever the arguments are.
+        // spec: ordin-desktop/components/RegisterService#RGS-SW-1
+        if !self.service.enabled() {
+            return Ok(());
+        }
         let action = arguments
             .get("action")
             .and_then(Value::as_str)
@@ -456,6 +465,11 @@ impl ToolProvider for RegisterTool {
             .unwrap_or_default()
             .to_owned();
         let outcome = async {
+            // From a session that was offered the tool before it was switched off.
+            // spec: ordin-desktop/components/RegisterService#RGS-SW-1
+            if !self.service.enabled() {
+                return Err(RegisterError::Permission);
+            }
             let level = self.level(&ctx).await?;
             if level < needs(&action) {
                 return Err(RegisterError::Permission);

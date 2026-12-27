@@ -1803,3 +1803,11 @@ None. G-SY-1 is closed (CatalogueService.md CAT-TA-1 to CAT-TA-5).
 1. **Elements and relations.** RGS-PU-1 to RGS-PU-7 for `upsert`. Gate: `cargo test -p ordin-register`, the scenarios for elements and relations through the tool, and the person's form.
 2. **Planning records.** The same rules for `upsert_planning`. Gate: `cargo test -p ordin-register`, with the present test of what an agent may not do unchanged.
 3. **Acceptance.** An agent's change to one field of a pulled element is published and pulled by a second desktop, against the real team server on `postgres:18.6`. Gate: `cargo test -p ordin-server --features team-profile --test register`, then the full gates.
+
+## 7.30 The register's switch (*added 2026-12-27, ADR-151*)
+
+> derivedFromHld: 0.99.35. Specs: RegisterService.md RGS-SW-1 to RGS-SW-3; OrdinDesktop.md DSK-RG-9, DSK-RG-10; ServiceApi.md SVC-RG-10; ScreensModule.md SM-RG-45 to SM-RG-48; phase-1-analysis.md SA-RG-70 to SA-RG-76. Depends on SM-RG-37 and RGS-NR-6 of §7.27, and not on §7.29. No new crate, table or dependency between crates.
+
+1. **Service.** RGS-SW-1 to RGS-SW-3. Gate: `cargo test -p ordin-register`, one test for each scenario row.
+2. **Setting and start.** DSK-RG-9, DSK-RG-10, SVC-RG-10 and the generated TypeScript. Gate: `cargo test -p ordin-service-api`; `cargo test -p ordin-desktop` with the default switches and with `--no-default-features`; a start with no register, with one, and with the value stored.
+3. **Screens.** SM-RG-45 to SM-RG-48 in four languages. Gate: the settings, tree, agents and register tests of `apps/desktop/ui`, the catalogue check and the check of recorded requests.

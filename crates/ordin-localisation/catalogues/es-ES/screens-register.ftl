@@ -811,3 +811,9 @@ register-delete-register-unpublished = { $count ->
 }
 register-delete-register-team = El registro de tu equipo se queda como está.
 register-delete-register-type = Para eliminarlo, escribe { $name }
+settings-register-switch = Usar registros de arquitectura
+settings-register-on = Arquitectura se muestra en todos los espacios de trabajo. Si lo desactivas, se oculta y los agentes dejan de usarla. Las solicitudes de publicación pendientes se retiran. Tus registros se conservan.
+settings-register-off = Arquitectura está oculta y los agentes no pueden usarla. Tus registros se conservan y volverán a estar aquí cuando lo actives.
+settings-register-off-none = Actívalo para llevar un registro de tus sistemas y de cómo se conectan. Añade Arquitectura a todos los espacios de trabajo.
+register-off = El registro de arquitectura está desactivado.
+register-off-settings = Abrir Ajustes

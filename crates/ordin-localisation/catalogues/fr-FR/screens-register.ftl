@@ -811,3 +811,9 @@ register-delete-register-unpublished = { $count ->
 }
 register-delete-register-team = Le registre de votre équipe reste tel quel.
 register-delete-register-type = Pour le supprimer, saisissez { $name }
+settings-register-switch = Utiliser les registres d'architecture
+settings-register-on = Architecture est affichée dans tous les espaces de travail. Si vous désactivez cette option, elle est masquée et les agents ne l'utilisent plus. Les demandes de publication en attente sont retirées. Vos registres sont conservés.
+settings-register-off = Architecture est masquée et les agents ne peuvent pas l'utiliser. Vos registres sont conservés et seront de nouveau ici lorsque vous activerez cette option.
+settings-register-off-none = Activez cette option pour tenir un registre de vos systèmes et de leurs liens. Elle ajoute Architecture à tous les espaces de travail.
+register-off = Le registre d'architecture est désactivé.
+register-off-settings = Ouvrir Paramètres

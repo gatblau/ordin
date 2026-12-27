@@ -2,7 +2,7 @@
 
 > **Mode:** draft
 > **Generated from:** inline context — the user's decisions of January 2026 (see *Decision record* below)
-> **Revision:** 0.99.33
+> **Revision:** 0.99.35
 > **Last updated:** 2026-12-26
 
 ## Summary
@@ -279,6 +279,7 @@ These are the user's decisions this draft is built on, quoted from the conversat
 136. LeanIX is always in the desktop (2026-12-26): asked whether LeanIX should be in every ordin, after it was missing from a default build's Settings, the user answered "yes to both". The desktop is built with LeanIX; nothing is sent to LeanIX until the person signs in there (ADR-148; OrdinDesktop.md DSK-LX-3; revision 0.99.32).
 137. The meeting minutes settings need no workspace (2026-12-26): "Meeting minutes in settings is empty", then "yes to both". The speech model, the recordings setting and OBS belong to the computer, so Settings shows them before any workspace exists (ScreensModule.md SM-MIN-ST-1; revision 0.99.32).
 138. Named architecture registers (2026-12-26): "you might like to have the freedom to focus on a specific register for certain activities, so separate per workspace and ability to read from different workspaces". A person may keep several registers, each with a name. A workspace has one main register, the only one changed from it, and may show others beside it for reading. Each register has its own team. The register of before becomes the first named one (ADR-151 note of 2026-12-26 on named registers; UX-A118; revision 0.99.33).
+140. The register switched on and off in Settings (2026-12-27): "is it possible to add the ability to switch the register functionality on from settings?" One switch for the computer, in Settings › Architecture registers. It starts on where a register exists and off on a new computer. Off hides **Architecture** and takes the register tool from Ordin and every agent; nothing stored is deleted (ADR-151 note of 2026-12-27 on the register's switch; UX-A120; revision 0.99.35).
 
 ## Glossary
 

@@ -11,6 +11,8 @@ use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
 
+#[cfg(feature = "register")]
+use ordin_mcp_front::ToolRegistry;
 use ordin_session_supervisor::ShutdownReason;
 use ordin_setup::UpdateFinish;
 use ordin_types::CodedError;
@@ -165,6 +167,21 @@ impl Core {
                     code: error.code().to_owned(),
                 })?;
         }
+        // The Register Service's start (DSK-RG-1): retention runs until step 10.3 cancels the core's
+        // shutdown token, which is how it stops with the other modules. The switch is set before a session
+        // resumes, because a session keeps the servers it was opened with (McpFront.md SA-RECON-02).
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-1
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-10
+        #[cfg(feature = "register")]
+        if let Some(register) = &m.register {
+            if let Err(error) = register.start(self.shutdown_token.clone()).await {
+                tracing::warn!(target: "ordin::desktop", code = error.code(), "register.start_failed");
+            }
+            let preferences = crate::prefs::Preferences::new(self.paths.preferences.clone());
+            let on = register_at_first(register, &preferences).await;
+            let front = m.mcp_front.as_deref().filter(|_| on);
+            switch_register(register, front.map(|f| f as &dyn ToolRegistry), on).await;
+        }
         if let Some(supervisor) = &m.supervisor {
             // SUP-FBR-1: a queued coding run starts again only while its task is still working.
             // spec: ordin-desktop/components/SessionSupervisor#SUP-FBR-1
@@ -297,14 +314,9 @@ impl Core {
             let shutdown = self.shutdown_token.clone();
             tokio::spawn(async move { minutes.run(shutdown).await });
         }
-        // The Register Service's start (DSK-RG-1): retention runs until step 10.3 cancels the core's
-        // shutdown token, which is how it stops with the other modules.
-        // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-1
+        // The register of before gets its name and workspaces, now that the workspaces have started.
         #[cfg(feature = "register")]
         if let Some(register) = m.register.clone() {
-            if let Err(error) = register.start(self.shutdown_token.clone()).await {
-                tracing::warn!(target: "ordin::desktop", code = error.code(), "register.start_failed");
-            }
             adopt_register(
                 &register,
                 m.localisation.as_deref(),
@@ -799,6 +811,47 @@ pub(crate) async fn adopt_register(
     }
     if let Err(error) = register.adopt(name, ids).await {
         tracing::warn!(target: "ordin::desktop", code = error.code(), "register.adopt_failed");
+    }
+}
+
+/// Whether the register is on at start: the stored value, else on when this computer holds a register and
+/// off when it holds none, which is then stored. When the registers cannot be read it is on for this run.
+// spec: ordin-desktop/components/OrdinDesktop#DSK-RG-10
+#[cfg(feature = "register")]
+pub(crate) async fn register_at_first(
+    register: &ordin_register::RegisterService,
+    preferences: &crate::prefs::Preferences,
+) -> bool {
+    if let Some(on) = preferences.read().register.enabled {
+        return on;
+    }
+    let on = match register.list().await {
+        Ok(registers) => !registers.is_empty(),
+        Err(error) => {
+            tracing::warn!(target: "ordin::desktop", code = error.code(), "register.first_value_unknown");
+            return true;
+        }
+    };
+    if let Err(error) = preferences.store_first_register(on) {
+        tracing::warn!(target: "ordin::desktop", code = error.code(), "register.first_value_not_stored");
+    }
+    on
+}
+
+/// Gives the Register Service the switch's value, then has the open sessions offered the tool again. A
+/// failure to withdraw a card is logged: the register is off all the same (RGS-SW-2).
+// spec: ordin-desktop/components/OrdinDesktop#DSK-RG-9
+#[cfg(feature = "register")]
+pub(crate) async fn switch_register(
+    register: &ordin_register::RegisterService,
+    tools: Option<&dyn ToolRegistry>,
+    on: bool,
+) {
+    if let Err(error) = register.set_enabled(on).await {
+        tracing::warn!(target: "ordin::desktop", code = error.code(), "register.switch_failed");
+    }
+    if let (Some(tools), Ok(server)) = (tools, ordin_mcp_front::ServerName::new("register")) {
+        tools.tools_changed(&server);
     }
 }
 

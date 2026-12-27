@@ -3,6 +3,7 @@
 //! Every call to the team server goes through the Server Connector.
 
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::atomic::Ordering;
 use std::sync::Weak;
 use std::time::Duration;
 
@@ -1034,11 +1035,13 @@ impl Register {
         Ok(())
     }
 
-    async fn withdraw_card(&self, id: ApprovalId) -> Result<(), RegisterError> {
-        if self.settle_request(id, "withdrawn").await? {
+    /// Whether the card was still waiting.
+    async fn withdraw_card(&self, id: ApprovalId) -> Result<bool, RegisterError> {
+        let waited = self.settle_request(id, "withdrawn").await?;
+        if waited {
             take_back(&self.inner, id).await;
         }
-        Ok(())
+        Ok(waited)
     }
 
     /// The person decided on a card of this register, for the change set of `hash`.
@@ -1059,6 +1062,13 @@ impl Register {
             return Ok(());
         }
         let _team = self.inner.team.lock().await;
+        // Approved while the register is switched off: a card whose withdrawal failed, or one made by a
+        // call that was already running.
+        // spec: ordin-desktop/components/RegisterService#RGS-SW-2
+        if !self.inner.enabled.load(Ordering::SeqCst) {
+            self.settle_request(id, "withdrawn").await?;
+            return Ok(());
+        }
         let connected = self.connected().await?;
         let collected = match &waiting {
             Some(waiting) => match self.collect(waiting.request.items.as_deref()).await {
@@ -1638,6 +1648,24 @@ impl RegisterService {
             }
         }
         Ok(())
+    }
+
+    /// Withdraws every publish card that waits. Answers how many were, and the first failure; a failure
+    /// does not keep the others.
+    // spec: ordin-desktop/components/RegisterService#RGS-SW-2
+    pub(crate) async fn withdraw_every_card(&self) -> (usize, Result<(), RegisterError>) {
+        let cards = match pending_cards(&self.inner).await {
+            Ok(cards) => cards,
+            Err(error) => return (0, Err(error)),
+        };
+        let (mut withdrawn, mut outcome) = (0, Ok(()));
+        for (register, id) in cards {
+            match self.one(register, None).withdraw_card(id).await {
+                Ok(waited) => withdrawn += usize::from(waited),
+                Err(error) => outcome = outcome.and(Err(error)),
+            }
+        }
+        (withdrawn, outcome)
     }
 
     /// The person decided on a card (`approval_decided`): it is carried out on the register it was asked

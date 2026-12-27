@@ -145,6 +145,7 @@ impl Desk {
         let registers =
             RegisterService::new(journal, approvals.clone(), connector.clone()).unwrap();
         registers.start(stop.clone()).await.unwrap();
+        registers.set_enabled(true).await.unwrap();
         let register = registers.adopted().await.unwrap();
         let workspace = WorkspaceId::new();
         let main = register.id();
@@ -529,6 +530,31 @@ async fn two_registers_are_shared_with_two_teams() {
     ana.settled(card, "sent").await;
     assert_eq!(held_for(&site, north).await, ["Billing"]);
     assert_eq!(held_for(&site, south).await, ["Cards", "Payments"]);
+
+    // Switched off, a waiting card is withdrawn. One whose withdrawal failed sends nothing when it is approved.
+    // spec: ordin-desktop/components/RegisterService#RGS-SW-2
+    ana.app("Loans").await;
+    let withdrawn = ana.agent_publish().await;
+    ana.registers.set_enabled(false).await.unwrap();
+    ana.settled(withdrawn, "withdrawn").await;
+    assert!(ana.press(withdrawn, PressDecision::Approve).await.is_err());
+    ana.registers.set_enabled(true).await.unwrap();
+    let kept = ana.agent_publish().await;
+    let pool = ana.store.sqlite().unwrap();
+    sqlx::query("CREATE TRIGGER fails BEFORE UPDATE ON register_publish_requests BEGIN SELECT RAISE(ABORT, 'no'); END")
+        .execute(pool)
+        .await
+        .unwrap();
+    let refused = ana.registers.set_enabled(false).await.unwrap_err();
+    assert_eq!(refused.code(), "RGS_STORE");
+    sqlx::query("DROP TRIGGER fails")
+        .execute(pool)
+        .await
+        .unwrap();
+    ana.press(kept, PressDecision::Approve).await.unwrap();
+    ana.settled(kept, "withdrawn").await;
+    assert_eq!(held_for(&site, south).await, ["Cards", "Payments"]);
+    ana.registers.set_enabled(true).await.unwrap();
 
     // A newer revision, a pull and a read of the shared tier are for the one register of the team.
     ben.app("Invoices").await;

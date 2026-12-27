@@ -4370,3 +4370,52 @@ Feature: The first named register and removed workspaces (DSK-RG-7, DSK-RG-8)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-27 — The register's switch on this computer (DSK-RG-9, DSK-RG-10) (ADR-151)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.35 (decision 140, ADR-151 note of 2026-12-27 on the register's switch, UX-A120). Amends DSK-RG-6: the build switch stays on by default, and what the person sees is now also decided by this setting. Counterparts: RegisterService.md RGS-SW-1 to RGS-SW-3; ServiceApi.md SVC-RG-10; ScreensModule.md SM-RG-45 to SM-RG-48.
+
+- **DSK-RG-9 The setting.** `DesktopPreferences` gains `#[serde(default)] pub register: RegisterPreferences { enabled: Option<bool> }` (`deny_unknown_fields`; `Default` = `None`, not decided yet). Its key is `REGISTER_KEY = "register.enabled"`, owned by this file.
+  1. `settings.get { section: "architecture_register" }` answers one setting, `register.enabled`, with the value in force, never `null`.
+  2. `settings.change` accepts a JSON boolean; anything else → `DSK_PREFERENCE_VALUE_INVALID`. It writes the file as for the other keys, then calls `set_enabled(value)` and then `tools_changed("register")` on the MCP Front, so that open sessions gain or lose the tool without a restart. When `set_enabled` fails, the failure is logged with its code and the change is answered as done, because the register is off all the same (RGS-SW-2).
+  3. In a build without the switch `register`, the section answers no setting and a change of the key → `SVC_INPUT_INVALID`.
+- **DSK-RG-10 The value at first.** At start, after the Register Service has started and before the window can send a command:
+  1. A stored value is used.
+  2. With no stored value, the value is true when `list` answers at least one register, and false when it answers none. It is then stored, so it is decided once: deleting the last register later does not switch the register off, and neither does a team server switch it on.
+  3. When `list` fails, the value is true for this run and is not stored; the next start decides. When the preferences file exists and cannot be read, the value is decided as in 2 and is not stored.
+  4. The program then calls `set_enabled` and, when the value is true, `tools_changed("register")`. A session resumed earlier in the start is offered the tool from then on.
+
+| Condition | Code | Retryable |
+|---|---|---|
+| `register.enabled` given a value that is not a boolean | `DSK_PREFERENCE_VALUE_INVALID` | No |
+| The preferences file cannot be written on a change | `DSK_PREFERENCES_WRITE_FAILED`; the value in force does not change | Yes |
+| The preferences file cannot be written at the first start | Logged with `DSK_PREFERENCES_WRITE_FAILED`; the value is used for this run | At the next start |
+
+```gherkin
+Feature: The register's switch on this computer (DSK-RG-9, DSK-RG-10)
+  Scenario Outline: Happy path — the value at first
+    Given preferences.json holds no register.enabled and the computer holds <registers> registers
+    When ordin starts
+    Then register.enabled is <value> and is stored
+    Examples:
+      | registers | value |
+      | 0         | false |
+      | 1         | true  |
+  Scenario: Happy path — no restart
+    Given an open session of an agent with the level Read
+    When settings.change sets register.enabled to false, and later to true
+    Then the session loses the tool, and later has it again
+  Scenario: Edge case — the last register is deleted
+    Given register.enabled is stored as true and the last register is deleted
+    When ordin starts again
+    Then register.enabled is true
+  Scenario: Edge case — the registers cannot be read at the first start
+    Given list fails
+    When ordin starts
+    Then the register is on for this run and nothing is stored
+  Scenario: Error path — a value that is not a boolean
+    When settings.change sets register.enabled to "yes"
+    Then DSK_PREFERENCE_VALUE_INVALID is returned and the file is unchanged
+```
+
+**Gaps:** None.

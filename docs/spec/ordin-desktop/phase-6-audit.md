@@ -940,3 +940,30 @@ None.
 ### Verdict
 
 **Passed.** Approved by the user 2026-12-26.
+
+## Audit 2026-12-27 (2) — The register's switch (RGS-SW-1 to RGS-SW-3, DSK-RG-9, DSK-RG-10, SVC-RG-10, SM-RG-45 to SM-RG-48)
+
+| Item | Result |
+|---|---|
+| Every entity has a complete data model | Pass (one field in `preferences.json`; no table) |
+| Every action has inputs, outputs, steps and errors | Pass (`set_enabled`, `enabled`; the setting read and changed; the start) |
+| At least three scenarios per amendment: happy, edge, error | Pass |
+| Error tables of two rows or more | Pass (four) |
+| Every code used has a registry row | Pass (none is new: `RGS_PERMISSION`, `RGS_STORE`, `DSK_PREFERENCE_VALUE_INVALID`, `DSK_PREFERENCES_WRITE_FAILED`, `SVC_INPUT_INVALID`) |
+| Cross-component contracts stated on both sides | Pass (`set_enabled`: RGS-SW-2, DSK-RG-9, DSK-RG-10; the section and key: SVC-RG-10, DSK-RG-9, SM-RG-45) |
+| Build order is a valid DAG | Pass (§7.30 after §7.27; no new dependency) |
+| Assumptions complete, open questions blocking only | Pass (SA-RG-70 to SA-RG-76; none open) |
+| Example input and output | Pass (the JSON parses) |
+| Security for every entry point | Pass (the switch only takes away; off until the program says otherwise) |
+| Performance targets | Pass (no database read while off; one read of the setting for each backend) |
+| Destructive changes | Pass (none; what is lost is a waiting request to publish and a half-typed form, both stated) |
+| UX guidelines | Pass (§4 one main action; UX-A14; no question before a step that can be undone) |
+| `derivedFromHld` equal to the HLD revision; changelog line | Pass (0.99.35; decision 140, UX-A120, the note under ADR-151 and the changelog line are in the design) |
+
+### Gaps
+
+None.
+
+### Verdict
+
+**Passed.** Approved by the user 2026-12-27.

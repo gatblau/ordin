@@ -811,3 +811,9 @@ register-delete-register-unpublished = { $count ->
 }
 register-delete-register-team = Das Register Ihres Teams bleibt, wie es ist.
 register-delete-register-type = Geben Sie zum Löschen { $name } ein
+settings-register-switch = Architekturregister verwenden
+settings-register-on = Architektur wird in jedem Arbeitsbereich angezeigt. Wenn Sie dies ausschalten, wird sie ausgeblendet und Agenten verwenden sie nicht mehr. Wartende Anfragen zum Veröffentlichen werden zurückgezogen. Ihre Register bleiben erhalten.
+settings-register-off = Architektur ist ausgeblendet und Agenten können sie nicht verwenden. Ihre Register bleiben erhalten und sind wieder hier, wenn Sie dies einschalten.
+settings-register-off-none = Schalten Sie dies ein, um ein Register Ihrer Systeme und ihrer Verbindungen zu führen. Es fügt jedem Arbeitsbereich Architektur hinzu.
+register-off = Das Architekturregister ist ausgeschaltet.
+register-off-settings = Einstellungen öffnen

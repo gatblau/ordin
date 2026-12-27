@@ -19,6 +19,7 @@
   import { autonomySwitchOf } from '../views/principles/autonomy-switch.svelte';
   import RenameWorkspace from '../views/workspaces/RenameWorkspace.svelte';
   import { REGISTER_READS } from '../views/register/register-model';
+  import { registerSwitchOf } from '../views/register/register-switch.svelte';
   import { getApp } from './context';
   import AgentsTreeGroup from './AgentsTreeGroup.svelte';
   import ArchitectureTreeGroup from './ArchitectureTreeGroup.svelte';
@@ -127,6 +128,14 @@
     backend.kind === 'local' && answersAll(backend, PRINCIPLES_COMMANDS) && autonomySwitchOf(backend.handle).enabled;
   $effect(() => {
     for (const backend of backends) if (backend.kind === 'local' && answersAll(backend, PRINCIPLES_COMMANDS)) void autonomySwitchOf(backend.handle).load();
+  });
+
+  // SM-RG-46: **Architecture** is drawn only while the register is switched on, once that is known.
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-46
+  const REGISTER_COMMANDS = ['settings.get', ...REGISTER_READS] as const;
+  const registerUsed = (backend: BackendState): boolean => answersAll(backend, REGISTER_COMMANDS) && registerSwitchOf(backend.handle).enabled === true;
+  $effect(() => {
+    for (const backend of backends) if (answersAll(backend, REGISTER_COMMANDS)) void registerSwitchOf(backend.handle).load();
   });
 
   function openPrinciples(backend: BackendState, workspaceId: string, name: string): void {
@@ -332,8 +341,8 @@
           <!-- SM-CG-1: Code, after Documents, while the workspace links a code repository and Code is shown. -->
           {#if answersAll(backend, ['workspaces.links', 'projects.for_place', 'files.list_folder'])}<CodeTreeGroup {backend} workspaceId={workspace.id} />{/if}
           {#if answers(backend, 'agents.list')}<AgentsTreeGroup {backend} workspaceId={workspace.id} />{/if}
-          <!-- SM-RG-11: Architecture, after Agents, when the build has the register. -->
-          {#if answersAll(backend, REGISTER_READS)}<ArchitectureTreeGroup {backend} workspaceId={workspace.id} />{/if}
+          <!-- SM-RG-11: Architecture, after Agents, when the build has the register and it is switched on (SM-RG-46). -->
+          {#if registerUsed(backend)}<ArchitectureTreeGroup {backend} workspaceId={workspace.id} />{/if}
           {#each GROUPS.slice(0, TEAM_AT).filter((g) => answersAll(backend, g.commands)) as group (group.screen)}
             {@render groupRow(backend, workspace.id, group)}
           {/each}

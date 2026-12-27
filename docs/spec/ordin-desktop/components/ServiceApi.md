@@ -4965,3 +4965,31 @@ Feature: Commands for named registers (SVC-RG-7, SVC-RG-8)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-27 (2) — The register's settings section (SVC-RG-10) (ADR-151)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.35 (decision 140, ADR-151 note of 2026-12-27 on the register's switch, UX-A120). Counterparts: OrdinDesktop.md DSK-RG-9; ScreensModule.md SM-RG-45.
+
+- **SVC-RG-10** `SettingsSection` gains `ArchitectureRegister` (`"architecture_register"`), after `AutonomousDecisions`; its one key is `register.enabled`, a boolean. The TypeScript types are regenerated. No command is new. The commands of the **Register** group answer whatever the value is: the switch decides what is shown and what agents may use, and it is not a permission of the person.
+
+| Condition | Code |
+|---|---|
+| `register.enabled` is not a boolean | `DSK_PREFERENCE_VALUE_INVALID` |
+| The key is changed in a build without `register` | `SVC_INPUT_INVALID` |
+
+```gherkin
+Feature: The register's settings section (SVC-RG-10)
+  Scenario: Happy path — reading it
+    When settings.get is sent for architecture_register
+    Then the answer has the one key register.enabled with true or false
+  Scenario: Edge case — the commands while it is off
+    Given register.enabled is false
+    When register.list is sent
+    Then the registers are answered
+  Scenario: Error path — a build without the switch
+    Given a desktop built without register
+    When settings.change sets register.enabled to true
+    Then SVC_INPUT_INVALID is returned
+```
+
+**Gaps:** None.

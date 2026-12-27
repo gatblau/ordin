@@ -28117,6 +28117,11 @@
           "type": "string"
         },
         {
+          "const": "architecture_register",
+          "description": "Settings › Architecture registers' switch, one key `register.enabled`.",
+          "type": "string"
+        },
+        {
           "const": "about",
           "description": "The version running, **Check for updates** and **What's new** (amended January 2026, ADR-114).",
           "type": "string"

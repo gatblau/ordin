@@ -1679,7 +1679,7 @@ pub struct LeftOut { pub on: String /* the item's name */, pub what: LeftOutWhat
 
   1. `Main` for a workspace with no main register → `RGS_NO_REGISTER`.
   2. `Shown` naming a register the workspace does not show, and any `register` that does not exist → `RGS_REGISTER_UNKNOWN`. The two answers are equal, so a caller cannot learn that a register exists. `Shown` naming the main register is read as `Main`.
-  3. *SetUp* is `declarations`, `declare_field`, `field_use`, `remove_field`, `connect_team`, `status` and `export_file`. *Read* is every other method that writes nothing. Every other method is *Change*.
+  3. *SetUp* is `declarations`, `declare_field`, `field_use`, `remove_field`, `connect_team`, `status` and `export_file`. *Read* is every other method that writes nothing. Every other method is *Change*. One exception: the tool's action `status` is a *Read*, so an agent may read the status of a register its workspace shows (RGS-NR-6). *(Exception approved by the user 2026-12-27; it states what RGS-NR-6 already said.)*
   4. A Change, or a relation's end, that names an item the main register does not hold and a shown register of that workspace does → `RGS_OTHER_REGISTER` at the field, and nothing is written. When no shown one holds it, the answer is the one of before, `RGS_NOT_FOUND` or `RGS_PLANNING_REFERENCE`.
 - **RGS-NR-3 A workspace's choice.** `set_workspace` stores the main register and the shown ones, in order, in one transaction. The main one named again among the shown is dropped from them, and so is a repeat. More than 4 shown → `RGS_REGISTER_LIMIT`; an unknown one → `RGS_REGISTER_UNKNOWN`; nothing is stored then. When the main register changes, publish cards that wait and were asked for from this workspace are withdrawn. The levels of the workspace's agents stay and are for the new main register.
 - **RGS-NR-4 Deleting a register.** `contents` counts what is live. `delete_register` takes the write lock and the team lock, counts again, and answers `RGS_VERSION_STALE` when the count differs from `expect`. Else, in one transaction, it withdraws the register's waiting cards, deletes its rows from every table of this module except `register_publish_requests`, and deletes the register. A workspace whose main register it was has none afterwards, and its shown ones stay. Nothing is sent to a team server. `register_access` is not touched.
@@ -1981,5 +1981,77 @@ Feature: Named registers (RGS-NR-1 to RGS-NR-9)
 - **Performance:** with 5 registers of 5,000 elements and 20,000 relations each, every figure stated above for one register holds for the main one. Step 4 on a register of that size takes under 10 s. `delete_register` of one takes under 5 s.
 - **Security:** `at` is the one gate for commands and tool calls, and the workspace of a tool call comes from its session. A test reads this module's source and fails when a statement on one of its tables does not name `register_id`, apart from retention and `list`.
 - **Observability:** Journal events `register_created`, `register_renamed`, `register_deleted { elements, relations, planning, fields }`, `register_workspace_set { workspace_id, shown }` and `register_copied { items, left_out }`, each with `register_id`, as every event of this module from now on. No log line holds a register's name.
+
+**Gaps:** None.
+
+## Amendment 2026-12-27 (2) — The register switched on and off (RGS-SW-1 to RGS-SW-3) (ADR-151)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.35 (decision 140, ADR-151 note of 2026-12-27 on the register's switch, UX-A120). Assumptions: phase-1-analysis.md SA-RG-70 to SA-RG-76. Amends *Internal Logic* 2 and 3 (who is offered the tool) and the carrying out of an approved publish card. Counterpart: OrdinDesktop.md DSK-RG-9, DSK-RG-10.
+
+### Public interface
+
+```rust
+impl RegisterService {
+    /// Whether agents and Ordin may use the tool. A new service starts with false.
+    pub async fn set_enabled(&self, on: bool) -> Result<(), RegisterError>;
+    pub fn enabled(&self) -> bool;
+}
+```
+
+### Internal logic
+
+- **RGS-SW-1 The tool.** While the service is not enabled, `offer` answers an empty list for every caller, Ordin included, and does not read the agent's level. A call that still arrives, from a session that was offered the tool before, is refused with `RGS_PERMISSION` before its level or its register is looked up; nothing is read and nothing is written. A call that was already running is finished.
+- **RGS-SW-2 Waiting cards.** `set_enabled(false)` sets the value first and then withdraws every publish card that waits, of every register and workspace. When a withdrawal fails, the value stays false and the error is returned. A card approved while the service is not enabled is settled as `withdrawn` and nothing is sent to the team server; this covers a card whose withdrawal failed and one made by a call that was already running.
+- **RGS-SW-3 What does not change.** Registers, their versions, teams and extra fields, the workspaces' choices and the agents' levels stay as stored. The methods of this service answer the program as before, and `team_revision` still marks a newer revision. `set_enabled(true)` changes no row: every agent has the level it had. Setting the value it already has does nothing.
+
+### Example
+
+Input, from a session opened before the register was switched off: `{"action":"search","text":"billing"}`
+
+Output: `{"code":"RGS_PERMISSION","message":"The register refused the call.","retryable":false}`
+
+### Data model
+
+None. The value is held in memory; the program stores it (OrdinDesktop.md DSK-RG-9).
+
+### Error table
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| The tool is called while the service is not enabled | 403 | `RGS_PERMISSION` | `{"code":"RGS_PERMISSION","message":"…"}` |
+| A waiting card cannot be withdrawn because the store fails | 500 | `RGS_STORE` | same shape; the service is not enabled all the same |
+
+```gherkin
+Feature: The register switched on and off (RGS-SW-1 to RGS-SW-3)
+  Scenario Outline: Happy path — nobody is offered the tool
+    Given a register, and an agent with the level Read, edit and ask to publish
+    When set_enabled(false) is called
+    Then <caller> is offered no tool of this module
+    Examples:
+      | caller         |
+      | Ordin          |
+      | the agent      |
+      | a hosted agent |
+  Scenario: Error path — a session from before
+    Given a session that was offered the tool
+    When the service is disabled and the session calls upsert
+    Then RGS_PERMISSION is returned and the number of versions is unchanged
+  Scenario: Edge case — on again
+    Given two registers, a workspace that uses one and shows the other, and an agent with a level
+    When the service is disabled and enabled again
+    Then both registers, the choice and the level are equal to before and the agent is offered the tool
+  Scenario: Edge case — a card that waits
+    Given two workspaces that each have a publish card waiting
+    When the service is disabled
+    Then both cards are withdrawn
+  Scenario: Error path — a card approved while off
+    Given a waiting card whose withdrawal failed
+    When the person approves it
+    Then it is settled as withdrawn and the team server receives nothing
+```
+
+- **Performance:** `offer` and a refused call read nothing from the database while the service is not enabled.
+- **Security:** the switch only takes away. It grants no level, and no argument of the tool can change it.
+- **Observability:** `register.enabled_set { on, withdrawn }`, at info, with the number of cards withdrawn.
 
 **Gaps:** None.

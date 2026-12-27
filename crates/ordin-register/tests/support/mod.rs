@@ -244,6 +244,8 @@ impl Rig {
             .start(tokio_util::sync::CancellationToken::new())
             .await
             .expect("start");
+        // As in a desktop where the register is switched on.
+        registers.set_enabled(true).await.expect("enabled");
         let service = registers.adopted().await.expect("the register");
         Rig {
             registers,

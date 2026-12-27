@@ -7248,7 +7248,7 @@ export interface Setting_VoiceTone {
   value: VoiceTone;
 }
 
-export type SettingsSection = (("sign_ins" | "agent_repositories" | "email" | "telegram" | "servers" | "dictation" | "how_ordin_talks" | "using_your_plan" | "notifications" | "history" | "display" | "code" | "what_ordin_remembers" | "diagnostics") | "autonomous_decisions" | "about");
+export type SettingsSection = (("sign_ins" | "agent_repositories" | "email" | "telegram" | "servers" | "dictation" | "how_ordin_talks" | "using_your_plan" | "notifications" | "history" | "display" | "code" | "what_ordin_remembers" | "diagnostics") | "autonomous_decisions" | "architecture_register" | "about");
 
 export interface SettingsSectionRef {
   section: SettingsSection;

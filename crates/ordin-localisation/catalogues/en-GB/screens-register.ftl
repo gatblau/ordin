@@ -811,3 +811,9 @@ register-delete-register-unpublished = { $count ->
 }
 register-delete-register-team = Your team’s register stays as it is.
 register-delete-register-type = To delete it, type { $name }
+settings-register-switch = Use architecture registers
+settings-register-on = Architecture is shown in every workspace. Turning this off hides it and stops agents from using it. Requests to publish that are waiting are withdrawn. Your registers are kept.
+settings-register-off = Architecture is hidden and agents can't use it. Your registers are kept, and are here again when you turn this on.
+settings-register-off-none = Turn this on to keep a register of your systems and how they connect. It adds Architecture to every workspace.
+register-off = The architecture register is off.
+register-off-settings = Open Settings

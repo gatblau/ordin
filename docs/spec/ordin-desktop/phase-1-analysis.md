@@ -1116,3 +1116,25 @@ None blocking.
 None blocking.
 
 **Gaps:** None.
+
+## Amendment 2026-12-27 (2) — The register's switch (SA-RG-70 to SA-RG-76) (ADR-151)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.35 (decision 140, ADR-151 note of 2026-12-27 on the register's switch, UX-A120). Each may be overruled by the user.
+
+### Assumptions
+
+| ID | Area | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|---|
+| SA-RG-70 | Value at first | On for a computer that holds a register, off for one that holds none. | Decided by the user 2026-12-27. | None. |
+| SA-RG-71 | Decided once | The value at first is stored at the first start with this version. | A person who deletes their last register would otherwise find Architecture gone after a restart. | None; the switch is one step away. |
+| SA-RG-72 | One switch for the computer | It is for every workspace, not for each. | A workspace that does not need the register need not open it. | A second switch for each workspace is an addition. |
+| SA-RG-73 | No question before turning off | Nothing is deleted, and the line under the switch says what happens. | A question is for what cannot be undone. | A waiting request to publish has to be asked for again. |
+| SA-RG-74 | The commands still answer | The switch governs what is shown and what agents may use. | The program needs the list to choose the value at first and the words under the switch. | Refusing them as well is an addition in one place. |
+| SA-RG-75 | Half-typed forms | What was typed in an open form of the register is lost when it is switched off. | Changing the main register does the same. | The person types it again. |
+| SA-RG-76 | Ordin | Ordin does not have the tool while it is off, and is not told about the switch. | The user asked for off to mean off. | Ordin cannot answer "where is my register?" by naming the switch. |
+
+### Open Questions
+
+None blocking.
+
+**Gaps:** None.

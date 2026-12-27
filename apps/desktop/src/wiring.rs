@@ -2055,6 +2055,12 @@ impl ModuleRunner {
                 minutes: self.modules.minutes.clone(),
                 #[cfg(feature = "register")]
                 register: self.modules.register.clone(),
+                #[cfg(feature = "register")]
+                register_tools: self
+                    .modules
+                    .mcp_front
+                    .clone()
+                    .map(|front| front as Arc<dyn ordin_mcp_front::ToolRegistry>),
                 #[cfg(feature = "authoring")]
                 authoring: self.modules.authoring.clone(),
             },

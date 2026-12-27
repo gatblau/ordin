@@ -2,6 +2,7 @@
 //! 9, 12 and 16).
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -79,6 +80,9 @@ pub(crate) struct Inner {
     pub newest: Mutex<HashMap<RegisterId, i64>>,
     /// The file last read for each register, until it is imported or too old.
     pub previews: Mutex<HashMap<RegisterId, Preview>>,
+    /// Whether agents and Ordin may use the tool; the program says so at start.
+    // spec: ordin-desktop/components/RegisterService#RGS-SW-1
+    pub enabled: AtomicBool,
 }
 
 /// The person's local architecture registers.
@@ -132,8 +136,33 @@ impl RegisterService {
                 waiting: Mutex::new(HashMap::new()),
                 newest: Mutex::new(HashMap::new()),
                 previews: Mutex::new(HashMap::new()),
+                enabled: AtomicBool::new(false),
             }),
         })
+    }
+
+    /// Whether agents and Ordin may use the tool. A new service starts with false.
+    // spec: ordin-desktop/components/RegisterService#RGS-SW-1
+    pub fn enabled(&self) -> bool {
+        self.inner.enabled.load(Ordering::SeqCst)
+    }
+
+    /// Switches the tool on or off. Off is so at once, and then every publish card that waits is
+    /// withdrawn; nothing else that is stored changes. When a withdrawal fails the tool is off all the
+    /// same, and the first failure is returned.
+    // spec: ordin-desktop/components/RegisterService#RGS-SW-2
+    // spec: ordin-desktop/components/RegisterService#RGS-SW-3
+    pub async fn set_enabled(&self, on: bool) -> Result<(), RegisterError> {
+        if self.inner.enabled.swap(on, Ordering::SeqCst) == on {
+            return Ok(());
+        }
+        let (withdrawn, outcome) = if on {
+            (0, Ok(()))
+        } else {
+            self.withdraw_every_card().await
+        };
+        tracing::info!(target: LOG, on, withdrawn, "register.enabled_set");
+        outcome
     }
 
     /// Test seam: the clock every write and "today" reads.

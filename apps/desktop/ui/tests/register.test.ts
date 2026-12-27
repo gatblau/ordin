@@ -146,6 +146,7 @@ function transport(extra: (tr: FakeTransport) => void = () => undefined): FakeTr
     return report([figureFor('application.active', 4, 'Applications')]);
   });
   tr.on('register.list_planning', page([]));
+  tr.on('settings.get', ok({ section: 'architecture_register', settings: [{ key: 'register.enabled', value: true, set_by: 'person', person_may_change: true }] }));
   tr.on('register.list', ok([MINE]));
   tr.on('register.workspace', ok({ main: { id: MINE.id, name: MINE.name }, shown: [] }));
   extra(tr);

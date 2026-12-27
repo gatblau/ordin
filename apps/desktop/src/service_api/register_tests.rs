@@ -473,3 +473,145 @@ async fn the_register_of_before_is_every_workspace_s_main_one() {
     assert!(list[0].main_of.is_empty());
     let _ = core.quit(QuitReason::PersonQuit).await;
 }
+
+/// Starts the program over `dir`, and gives it with its answer to `register.enabled`.
+async fn started(dir: &TempDir) -> (Arc<crate::core::Core>, Value) {
+    let core = crate::core::Core::from_runner(wire_all(dir).await)
+        .await
+        .expect("a start");
+    let api = core.modules.service_api.clone().unwrap();
+    let section = json!({ "section": "architecture_register" });
+    let answer = call(&api, "settings.get", section).await.unwrap();
+    assert_eq!(answer["settings"].as_array().unwrap().len(), 1);
+    assert_eq!(answer["settings"][0]["key"], "register.enabled");
+    let value = answer["settings"][0]["value"].clone();
+    let service = core.modules.register.clone().unwrap();
+    assert_eq!(value, json!(service.enabled()));
+    (core, value)
+}
+
+/// What `preferences.json` holds for the switch.
+fn stored(core: &crate::core::Core) -> Value {
+    let file = std::fs::read(&core.paths.preferences).unwrap_or_else(|_| b"{}".to_vec());
+    serde_json::from_slice::<Value>(&file).unwrap()["register"]["enabled"].clone()
+}
+
+async fn stop(core: Arc<crate::core::Core>) {
+    let _ = core.quit(crate::core::QuitReason::PersonQuit).await;
+}
+
+// Scenario: Happy path — the value at first; Edge case — the last register is deleted
+// spec: ordin-desktop/components/OrdinDesktop#DSK-RG-10
+#[tokio::test]
+async fn the_switch_is_decided_once_by_whether_there_is_a_register() {
+    let dir = TempDir::new("register-first-off");
+    let (core, value) = started(&dir).await;
+    assert_eq!((&value, stored(&core)), (&json!(false), json!(false)));
+    // A register made later does not turn it on.
+    let registers = core.modules.register.clone().unwrap();
+    registers.create("Mine".into(), None).await.unwrap();
+    stop(core).await;
+    drop(registers);
+    let (core, value) = started(&dir).await;
+    assert_eq!(value, json!(false));
+
+    // A computer from before the switch, with a register.
+    let preferences = core.paths.preferences.clone();
+    stop(core).await;
+    std::fs::remove_file(&preferences).unwrap();
+    let (core, value) = started(&dir).await;
+    assert_eq!((&value, stored(&core)), (&json!(true), json!(true)));
+    let pool = core.modules.journal.clone().unwrap();
+    let pool = pool.datastore().sqlite().unwrap().clone();
+    sqlx::query("DELETE FROM register_registers")
+        .execute(&pool)
+        .await
+        .unwrap();
+    stop(core).await;
+    let (core, value) = started(&dir).await;
+    assert_eq!(value, json!(true));
+
+    // The registers cannot be read: on for this run, and the next start decides.
+    stop(core).await;
+    std::fs::remove_file(&preferences).unwrap();
+    let runner = wire_all(&dir).await;
+    let register = runner.modules.register.clone().unwrap();
+    let pool = runner.modules.journal.clone().unwrap();
+    let pool = pool.datastore().sqlite().unwrap().clone();
+    sqlx::query("ALTER TABLE register_registers RENAME TO away")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let file = crate::prefs::Preferences::new(preferences.clone());
+    assert!(crate::core::register_at_first(&register, &file).await);
+    assert!(!preferences.exists());
+}
+
+// Scenario: Happy path — no restart; Error path — a value that is not a boolean; Edge case — the commands
+// while it is off
+// spec: ordin-desktop/components/OrdinDesktop#DSK-RG-9
+// spec: ordin-desktop/components/ServiceApi#SVC-RG-10
+#[tokio::test]
+async fn an_open_session_loses_the_tool_and_has_it_again() {
+    use ordin_mcp_front::{ProgramProfile, SessionGrant, ToolCaller};
+    let dir = TempDir::new("register-switch");
+    let runner = wire_all(&dir).await;
+    let registers = runner.modules.register.clone().unwrap();
+    registers.create("Mine".into(), None).await.unwrap();
+    let core = crate::core::Core::from_runner(runner).await.unwrap();
+    let api = core.modules.service_api.clone().unwrap();
+    let front = core.modules.mcp_front.clone().unwrap();
+    let (workspace, agent) = (
+        ordin_types::WorkspaceId::new(),
+        ordin_types::AgentInstanceId::new(),
+    );
+    let read = Some(ordin_register::RegisterAccess::Read);
+    registers.set_access(workspace, agent, read).await.unwrap();
+    let run = ordin_types::RunId::new();
+    let grant = SessionGrant {
+        run_id: run,
+        workspace_id: workspace,
+        agent_instance_id: agent,
+        harness: ordin_types::domain::HarnessKind::ClaudeCode,
+        profile: ProgramProfile::Desktop,
+        caller: ToolCaller::Agent,
+        scope_id: None,
+        coding_task_id: None,
+        only_servers: None,
+    };
+    front.open_session(grant).await.unwrap();
+    let offered = || {
+        let tools = front.offered_tools(run).unwrap();
+        tools.iter().any(|t| t.server.as_str() == "register")
+    };
+    assert!(offered());
+    let change = |value: Value| {
+        let input = json!({ "key": "register.enabled", "value": value });
+        call(&api, "settings.change", input)
+    };
+    let refused = change(json!("yes")).await.unwrap_err();
+    assert_eq!(refused, "DSK_PREFERENCE_VALUE_INVALID");
+    assert_eq!((stored(&core), registers.enabled()), (json!(true), true));
+    for on in [false, true] {
+        assert_eq!(change(json!(on)).await.unwrap()["value"], json!(on));
+        assert_eq!((stored(&core), registers.enabled()), (json!(on), on));
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while offered() != on {
+            assert!(
+                std::time::Instant::now() < until,
+                "the session follows {on}"
+            );
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        let list = call(&api, "register.list", json!({})).await.unwrap();
+        assert_eq!(list[0]["name"], "Mine");
+    }
+
+    // A file that cannot be written changes nothing.
+    std::fs::remove_file(&core.paths.preferences).unwrap();
+    std::fs::create_dir_all(core.paths.preferences.join("in-the-way")).unwrap();
+    let refused = change(json!(false)).await.unwrap_err();
+    assert_eq!(refused, "DSK_PREFERENCES_WRITE_FAILED");
+    assert!(registers.enabled());
+    stop(core).await;
+}

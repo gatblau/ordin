@@ -11342,3 +11342,55 @@ Feature: Named registers on the architecture screens (SM-RG-31 to SM-RG-37)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-27 (2) — Switching the register on and off (SM-RG-45 to SM-RG-48) (ADR-151; UX-A120)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.35 (decision 140, ADR-151 note of 2026-12-27 on the register's switch, UX-A120). Amends SM-RG-4 and SM-RG-11 (when they are drawn) and SM-RG-37 (the section). Data: ServiceApi.md SVC-RG-10.
+
+- **SM-RG-45 The switch.** The first thing in **Settings › Architecture registers** is one switch, **Use architecture registers**, over `settings.get` and `settings.change { key: "register.enabled" }`. It is saved as soon as it is changed and asks nothing first. The line under it says what is so now:
+  - On: "Architecture is shown in every workspace. Turning this off hides it and stops agents from using it. Requests to publish that are waiting are withdrawn. Your registers are kept."
+  - Off, with a register on this computer: "Architecture is hidden and agents can't use it. Your registers are kept, and are here again when you turn this on."
+  - Off, with none: "Turn this on to keep a register of your systems and how they connect. It adds Architecture to every workspace."
+  - While it is off the section shows the switch and its line alone: no table, no **New register…**, no **Your team** and no **Extra fields**. The section stays in the list of Settings.
+  - When the change is refused, the switch goes back to the stored value and the refusal's sentence stands under it.
+- **SM-RG-46 What the switch hides.** While it is off, no workspace has **Architecture** in the tree, and an agent's page does not offer the choice of SM-RG-4. The screens read the setting when the tree is drawn and again after every change of the key, so both appear and go without a restart. Until the first answer has come, neither is drawn. Every other place that is drawn only when the backend answers the register's commands also needs the switch to be on.
+- **SM-RG-47 An architecture screen that is open.** When the switch is turned off, each open architecture screen draws, in place of its content, "The architecture register is off." and one action, **Open Settings**, which opens the section of SM-RG-45. A form that was open there is closed and what was typed in it is not kept. When the switch is turned on again, the screen draws its view as when it is first opened. A tab brought back at start does the same.
+- **SM-RG-48 Texts.** Six new texts in the four catalogues; none names a company: `settings-register-switch`, `settings-register-on`, `settings-register-off`, `settings-register-off-none`, `register-off`, `register-off-settings`.
+
+| Condition | Shown |
+|---|---|
+| `settings.get` fails in Settings | The error with **Try again** in place of the switch, and nothing below it |
+| `settings.get` fails for the tree or an agent's page | Neither is drawn; both are read again after the next change |
+| `settings.change` is refused | The switch at its stored value, with the refusal's sentence under it |
+
+```gherkin
+Feature: Switching the register on and off (SM-RG-45 to SM-RG-48)
+  Scenario: Happy path — off
+    Given a register, two workspaces, and the switch on
+    When the person turns the switch off
+    Then neither workspace has Architecture in the tree, an agent's page offers no register access
+    And the section shows the switch and its line alone
+  Scenario: Happy path — on again
+    When the person turns the switch on
+    Then Architecture is in both workspaces and the table lists the register as before
+  Scenario: Edge case — a new computer
+    Given no register and the switch off
+    Then the line under the switch says what turning it on adds
+    When the person turns it on and opens Architecture
+    Then the question of SM-RG-32 is shown
+  Scenario: Edge case — a roadmap that is open
+    Given the roadmap is open in a tab
+    When the switch is turned off
+    Then the tab says that the register is off and offers Open Settings
+    When the switch is turned on
+    Then the tab draws the roadmap
+  Scenario: Error path — the setting cannot be saved
+    Given settings.change answers DSK_PREFERENCES_WRITE_FAILED
+    When the person turns the switch off
+    Then the switch is on, the sentence stands under it, and Architecture is still in the tree
+```
+
+- **Accessibility:** the switch has its words as its name, its line as its description, and its state is announced.
+- **Performance:** the tree reads the setting once for each backend, not once for each workspace.
+
+**Gaps:** None.

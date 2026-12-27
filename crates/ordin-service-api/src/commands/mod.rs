@@ -349,6 +349,9 @@ pub enum SettingsSection {
     /// Settings › Autonomous decisions, one key `autonomy.enabled` (SVC-AU-6).
     // spec: ordin-desktop/components/ServiceApi#SVC-AU-6
     AutonomousDecisions,
+    /// Settings › Architecture registers' switch, one key `register.enabled`.
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-10
+    ArchitectureRegister,
     Diagnostics,
     /// The version running, **Check for updates** and **What's new** (amended January 2026, ADR-114).
     About,

@@ -171,6 +171,9 @@ pub struct ApiModules {
     /// Behind `register` (DSK-RG-1).
     #[cfg(feature = "register")]
     pub register: Option<ordin_register::RegisterService>,
+    /// The MCP Front, told when the register's tool comes or goes (DSK-RG-9).
+    #[cfg(feature = "register")]
+    pub register_tools: Option<Arc<dyn ordin_mcp_front::ToolRegistry>>,
     /// Row 3.44, behind `authoring` (plan 44 FU-007).
     #[cfg(feature = "authoring")]
     pub authoring: Option<crate::hosts_authoring::AuthoringModules>,
@@ -373,14 +376,30 @@ impl DesktopServiceApi {
         input: ordin_service_api::commands::SettingsSectionRef,
     ) -> Result<ordin_service_api::commands::SettingsView, ServiceError> {
         let preferences = self.handle(&self.modules.preferences)?;
-        preferences
+        #[cfg_attr(not(feature = "register"), allow(unused_mut))]
+        let mut answer = preferences
             .section(input.section)
-            .ok_or_else(|| self.not_answered())
+            .ok_or_else(|| self.not_answered())?;
+        // The value in force, which differs from the file while a first start could not decide or store it.
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-9
+        // spec: ordin-desktop/components/ServiceApi#SVC-RG-10
+        #[cfg(feature = "register")]
+        if let (
+            ordin_service_api::commands::SettingsSection::ArchitectureRegister,
+            Some(register),
+        ) = (input.section, &self.modules.register)
+        {
+            answer.settings = vec![crate::prefs::view(
+                crate::prefs::REGISTER_KEY,
+                register.enabled().into(),
+            )];
+        }
+        Ok(answer)
     }
 
     /// `settings.change` of a `notifications.*` key or `display.appearance`; a changed appearance
     /// is sent to the window as `ordin://appearance`.
-    fn settings_change(
+    async fn settings_change(
         &self,
         input: ordin_service_api::commands::ChangeSetting,
     ) -> Result<ordin_service_api::commands::SettingView, ServiceError> {
@@ -403,6 +422,12 @@ impl DesktopServiceApi {
         // spec: ordin-desktop/components/OrdinDesktop#DSK-AU-2
         if let (Some(on), Some(host)) = (changed.autonomy, &self.modules.ordin_host) {
             host.set_autonomy_enabled(on);
+        }
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-9
+        #[cfg(feature = "register")]
+        if let (Some(on), Some(register)) = (changed.register, &self.modules.register) {
+            crate::core::switch_register(register, self.modules.register_tools.as_deref(), on)
+                .await;
         }
         if let (Some(m), Some(memory)) = (changed.memory, &self.modules.memory) {
             if let Err(e) = memory.set_settings(m.settings()) {
@@ -1708,7 +1733,7 @@ macro_rules! answer {
     }};
     ($api:expr, $ctx:expr, $input:expr, settings_change) => {{
         let _ = $ctx;
-        $api.settings_change($input)
+        $api.settings_change($input).await
     }};
     ($api:expr, $ctx:expr, $input:expr, files_save_export) => {{
         let _ = $ctx;
