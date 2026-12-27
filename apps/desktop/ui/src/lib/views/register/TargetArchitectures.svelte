@@ -32,6 +32,8 @@
     | { kind: 'register'; was: PlanningOut; which: 'proposed' | 'proposed_replacement' };
   interface Props {
     handle: RegisterHandle;
+    /** The register's name, for the forms that add to it. */
+    register: string;
     tier: Tier;
     /** The target that is open; `null` is the list. */
     chosen?: string | null;
@@ -40,7 +42,7 @@
     onopen?: (id: string) => void;
     onchanged?: () => void;
   }
-  let { handle, tier, chosen = $bindable(null), adding = $bindable(false), onopen, onchanged }: Props = $props();
+  let { handle, register, tier, chosen = $bindable(null), adding = $bindable(false), onopen, onchanged }: Props = $props();
 
   let targets = $state.raw<PlanningOut[]>([]);
   let counts = $state.raw<ReadonlyMap<string, Counts>>(new Map());
@@ -189,7 +191,7 @@
 
 {#if form !== null}
   {#if form.kind === 'target'}
-    <TargetForm {handle} was={form.was} {names} onclose={close} onsaved={(id) => saved(id)} />
+    <TargetForm {handle} {register} was={form.was} {names} onclose={close} onsaved={(id) => saved(id)} />
   {:else if form.kind === 'line'}
     {@const line = form.was?.record as TargetLine | undefined}
     <TargetLineForm {handle} target={chosen} start={{ was: form.was, fields: line ?? {} }} itemType={line === undefined ? 'application' : line.item ? (names.get(line.item)?.core_type ?? null) : null} fixed={target !== null && agreed(target)} onclose={close} onsaved={() => saved()} />
@@ -199,7 +201,7 @@
     {@const was = form.was}
     {@const which = form.which}
     {@const proposed = (was.record as TargetLine)[which]}
-    <ElementForm {handle} type={proposed?.core_type} name={proposed?.name} typeFixed={true} onclose={close} onsaved={(id) => void registered(was, which, id)} />
+    <ElementForm {handle} {register} type={proposed?.core_type} name={proposed?.name} typeFixed={true} onclose={close} onsaved={(id) => void registered(was, which, id)} />
   {:else}
     {@const was = form.was}
     <PlanningForm title={t('register-line-done-title', { name: form.row.name })} ready={doneOn !== '' && doneNote.trim() !== ''} save={async () => (await savePlanning(handle, { done: { on: doneOn, note: doneNote.trim() } }, was)).error} onclose={close} onsaved={() => saved()}>

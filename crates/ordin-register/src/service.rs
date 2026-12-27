@@ -174,8 +174,9 @@ impl RegisterService {
     /// Internal Logic 1: reads the declarations, logs the counts and runs retention daily until
     /// `cancel`.
     pub async fn start(&self, cancel: CancellationToken) -> Result<(), RegisterError> {
+        self.drop_shown().await?;
         for id in self.ids().await? {
-            self.one(id, None).refresh_decls().await?;
+            self.one(id).refresh_decls().await?;
         }
         self.listen_for_decisions().await?;
         let (elements, relations, changes): (i64, i64, i64) = sqlx::query_as(
@@ -589,8 +590,6 @@ impl Register {
         let _writer = self.inner.write.lock().await;
         let decls = self.declarations().await?;
         let mut tx = store::begin(&self.inner.pool).await?;
-        self.held_elsewhere(&mut tx, &named(e.id, &e.fields, &["parent"]))
-            .await?;
         let previous = match e.id {
             Some(id) => store::load(&mut tx, self.id, id)
                 .await?
@@ -762,8 +761,6 @@ impl Register {
     ) -> Result<RelationOut, RegisterError> {
         let _writer = self.inner.write.lock().await;
         let mut tx = store::begin(&self.inner.pool).await?;
-        self.held_elsewhere(&mut tx, &named(r.id, &r.fields, &["from", "to"]))
-            .await?;
         let previous = match r.id {
             Some(id) => store::load(&mut tx, self.id, id)
                 .await?
@@ -954,8 +951,6 @@ impl Register {
     ) -> Result<(), RegisterError> {
         let _writer = self.inner.write.lock().await;
         let mut tx = store::begin(&self.inner.pool).await?;
-        self.held_elsewhere(&mut tx, &[("id".to_owned(), id)])
-            .await?;
         let state = match self.delete_planning_in(&mut tx, id, by).await? {
             Some(state) => state,
             None => self.delete_in(&mut tx, id).await?,
@@ -1070,8 +1065,6 @@ impl Register {
         let _writer = self.inner.write.lock().await;
         let decls = self.declarations().await?;
         let mut tx = store::begin(&self.inner.pool).await?;
-        self.held_elsewhere(&mut tx, &[("id".to_owned(), id)])
-            .await?;
         let row = store::load(&mut tx, self.id, id)
             .await?
             .filter(|r| r.state != Stored::Removed)
@@ -1130,22 +1123,6 @@ impl Register {
         .await;
         self.element_out(&answer, self.links(answered).await?)
     }
-}
-
-/// The item a write is for and those its fields name, each with its field.
-fn named(
-    id: Option<RegisterItemId>,
-    fields: &Map<String, Value>,
-    keys: &[&str],
-) -> Vec<(String, RegisterItemId)> {
-    let named = keys.iter().filter_map(|key| {
-        let id = RegisterItemId::parse(fields.get(*key)?.as_str()?).ok()?;
-        Some(((*key).to_owned(), id))
-    });
-    id.map(|id| ("id".to_owned(), id))
-        .into_iter()
-        .chain(named)
-        .collect()
 }
 
 /// The fields a person chooses for in a conflict; the one field `deleted` when the other side deleted

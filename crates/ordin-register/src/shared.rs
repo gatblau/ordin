@@ -385,11 +385,6 @@ impl Register {
         request: PublishRequest,
         asked_by: PublishAsker,
     ) -> Result<PublishOutcome, RegisterError> {
-        if let Some(ids) = &request.items {
-            let named: Vec<_> = ids.iter().map(|id| ("items".to_owned(), *id)).collect();
-            let mut conn = self.inner.pool.acquire().await?;
-            self.held_elsewhere(&mut conn, &named).await?;
-        }
         let connected = self.connected().await?;
         let team = self.membership(connected).await?;
         match asked_by {
@@ -1636,7 +1631,7 @@ impl RegisterService {
     }
 
     /// Withdraws the publish cards that wait and were asked for from one workspace.
-    // spec: ordin-desktop/components/RegisterService#RGS-NR-3
+    // spec: ordin-desktop/components/RegisterService#RGS-OR-2
     pub(crate) async fn withdraw_cards_of(
         &self,
         workspace_id: WorkspaceId,
@@ -1644,7 +1639,7 @@ impl RegisterService {
         for (register, id) in pending_cards(&self.inner).await? {
             let from = lock(&self.inner.waiting).get(&id).map(|w| w.workspace_id);
             if from == Some(workspace_id) {
-                self.one(register, None).withdraw_card(id).await?;
+                self.one(register).withdraw_card(id).await?;
             }
         }
         Ok(())
@@ -1660,7 +1655,7 @@ impl RegisterService {
         };
         let (mut withdrawn, mut outcome) = (0, Ok(()));
         for (register, id) in cards {
-            match self.one(register, None).withdraw_card(id).await {
+            match self.one(register).withdraw_card(id).await {
                 Ok(waited) => withdrawn += usize::from(waited),
                 Err(error) => outcome = outcome.and(Err(error)),
             }
@@ -1681,14 +1676,14 @@ impl RegisterService {
             return Ok(());
         };
         let register = RegisterId::parse(&register).map_err(|_| RegisterError::Store)?;
-        self.one(register, None).decided(id, hash, state).await
+        self.one(register).decided(id, hash, state).await
     }
 
     /// Internal Logic 1: listens for the decisions. A card left from an earlier run of the program has
     /// no change set behind it any more.
     pub(crate) async fn listen_for_decisions(&self) -> Result<(), RegisterError> {
         for (register, _) in pending_cards(&self.inner).await? {
-            self.one(register, None).withdraw_cards().await?;
+            self.one(register).withdraw_cards().await?;
         }
         self.inner.journal.subscribe(std::sync::Arc::new(Decisions {
             inner: std::sync::Arc::downgrade(&self.inner),

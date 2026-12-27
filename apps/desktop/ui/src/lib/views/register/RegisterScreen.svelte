@@ -3,7 +3,8 @@
   // planning view it names. Each has a header with a switch between "Your draft" and the shared tier, one
   // main action **Publish** shown only when a team is connected and there are local changes, and the ⋯
   // menu: Add an element…, and Pull from the team server when a team is connected; connecting one, and extra
-  // fields, are in Settings › Architecture registers (SM-RG-37). The planning widgets are content, not actions (SM-RG-7). **Add an element…** is also a plus in the header;
+  // fields, are in Settings › Architecture registers (SM-RG-37). It shows the workspace's one register, and what
+  // adds something names it (SM-RG-49, SM-RG-50). The planning widgets are content, not actions (SM-RG-7). **Add an element…** is also a plus in the header;
   // while its form or the edit form is open it fills the centre and **Publish** is not shown (SM-RG-13).
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-1
@@ -18,17 +19,23 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RG-29
   // spec: ordin-desktop/components/ScreensModule#SM-RG-30
   // spec: ordin-desktop/components/ScreensModule#SM-RG-31
-  // spec: ordin-desktop/components/ScreensModule#SM-RG-33
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-49
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-50
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-51
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-52
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-53
   import { onMount, tick, untrack } from 'svelte';
 
   import { stripIsolates, t } from '../../i18n/fluent';
   import Icon from '../../icons/Icon.svelte';
-  import type { DocSection, ImportPreview, RegisterStatus, RegisterSummary, SearchRequest, Tier, WorkspaceRegisters } from '../../service-api/register.gen';
+  import type { Copied, DocSection, ImportPreview, LeftOut, RegisterStatus, RegisterSummary, SearchRequest, Tier, WorkspaceRegisters } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import type { ScreenProps } from '../../shell/screens';
   import ErrorLine from '../ErrorLine.svelte';
   import ApplicationPortfolio from './ApplicationPortfolio.svelte';
+  import ChangeRegisterForm from './ChangeRegisterForm.svelte';
   import ChangeSetReview from './ChangeSetReview.svelte';
+  import CopyPage from './CopyPage.svelte';
   import DeletePage from './DeletePage.svelte';
   import DependencyMap from './DependencyMap.svelte';
   import ElementCard from './ElementCard.svelte';
@@ -50,7 +57,6 @@
   import RoadmapWidget from './RoadmapWidget.svelte';
   import TargetArchitectures from './TargetArchitectures.svelte';
   import TechnologyRadar from './TechnologyRadar.svelte';
-  import WorkspaceRegistersForm from './WorkspaceRegistersForm.svelte';
 
   let { backend, workspaceId, instance }: ScreenProps = $props();
   // The tab is drawn afresh for each key, so the view is fixed for the screen's life.
@@ -61,10 +67,11 @@
   // svelte-ignore state_referenced_locally
   const handle = registerAt(backend.handle, { in: 'main', workspace_id });
 
-  /** The registers of this workspace, and all of the person's; nothing is drawn before they are read. */
+  /** The register of this workspace, and all of the person's; nothing is drawn before they are read. */
   let used = $state.raw<WorkspaceRegisters | null>(null);
   let registers = $state.raw<RegisterSummary[]>([]);
   const main = $derived(used?.main ?? null);
+  const others = $derived(registers.filter((r) => r.id !== main?.id));
   const alsoIn = $derived(registers.find((r) => r.id === main?.id)?.main_of.filter((id) => id !== workspace_id) ?? []);
 
   let status = $state<RegisterStatus | null>(null);
@@ -87,11 +94,17 @@
   const ADDS: Partial<Record<string, string>> = { targets: 'register-target-add', patterns: 'register-pattern-add' };
   // svelte-ignore state_referenced_locally
   const adds = ADDS[view?.view ?? ''] ?? null;
+  /** What the plus does, and to which register. */
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-50
+  const plus = $derived(stripIsolates(t(adds ?? 'register-add-element', { register: main?.name ?? '' })));
   /** A page of the element list that fills the centre. */
-  let page = $state.raw<{ kind: 'export' | 'delete' | 'registers' } | { kind: 'import'; preview: ImportPreview } | null>(null);
+  let page = $state.raw<{ kind: 'export' | 'delete' | 'registers' | 'copy' } | { kind: 'import'; preview: ImportPreview } | null>(null);
   /** What the last export, import, deletion or PDF did, in words. */
   let said = $state<string | null>(null);
   let came = $state(false);
+  /** What the last copy left out, and the register it belongs to. */
+  let left = $state.raw<{ from: string; items: LeftOut[] } | null>(null);
+  let words = $state<HTMLElement | null>(null);
   const editing = $derived(form !== null || planning || page !== null);
 
   async function loadStatus(): Promise<void> {
@@ -136,7 +149,7 @@
       await pull();
     }
   }
-  /** Reads which registers the workspace uses. Another main register starts the screen afresh: what was open,
+  /** Reads which registers the workspace uses. Another register starts the screen afresh: what was open,
    * chosen or half typed belongs to the one before, and must not be saved into this one. */
   async function loadRegisters(): Promise<void> {
     const [choice, list] = await Promise.all([backend.handle.call('register.workspace', { workspace_id }), backend.handle.call('register.list', {})]);
@@ -152,7 +165,7 @@
     if (main?.id === before) return;
     menuOpen = planning = came = false;
     pane = 'none';
-    page = form = open = dependencies = record = said = status = null;
+    page = form = open = dependencies = record = said = left = status = null;
     request = undefined;
     tier = 'local';
     tried = 0;
@@ -173,17 +186,17 @@
     pane = 'none';
     form = { id };
   }
-  function show(next: 'export' | 'delete' | 'registers'): void {
+  function show(next: 'export' | 'delete' | 'registers' | 'copy'): void {
     menuOpen = false;
     pane = 'none';
-    said = null;
+    said = left = null;
     came = false;
     page = { kind: next };
   }
   async function chooseImport(): Promise<void> {
     menuOpen = false;
     pane = 'none';
-    said = null;
+    said = left = null;
     came = false;
     const got = outcome(await handle.call('register.read_import', {}));
     error = cancelled(got.error) ? null : got.error;
@@ -204,6 +217,24 @@
     list?.focus();
   }
 
+  /** The copies are in the draft: the screen is drawn again, and the focus is on the words that say so. */
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-52
+  async function copied(answer: Copied, from: string): Promise<void> {
+    page = null;
+    said = t('register-copied', { count: answer.ids.length, register: main?.name ?? '' });
+    left = answer.left_out.length === 0 ? null : { from, items: answer.left_out };
+    stamp += 1;
+    void loadStatus();
+    await tick();
+    words?.focus();
+  }
+  function leftWords({ on, what }: LeftOut): string {
+    if ('field' in what) return t('register-left-field', { on, name: what.field.label });
+    if ('approved' in what) return t('register-left-approved', { on, name: what.approved.name });
+    if ('family' in what) return t('register-left-family', { on, name: what.family.name });
+    return t('register-left-parent', { on, name: what.parent.name });
+  }
+
   let widget = $state<{ sections: () => DocSection[] } | null>(null);
   let writing = false;
   /** Saves the view as it is shown, or the register report on the element list. */
@@ -213,6 +244,7 @@
     if (writing) return;
     writing = true;
     came = false;
+    left = null;
     error = null;
     said = t('register-pdf-saving');
     try {
@@ -222,9 +254,9 @@
         said = got.error === null ? t('register-pdf-nothing') : null;
         return;
       }
-      const title = t(view?.label ?? 'register-heading');
+      const title = t('register-pdf-title', { view: t(view?.label ?? 'register-heading'), register: main?.name ?? '' });
       const as_of = stripIsolates([t(tier === 'local' ? 'register-tier-local' : 'register-tier-shared', { revision: status?.shared_revision ?? 0 }), dateWords(todayHere())].join(' · '));
-      const sent = outcome(await handle.call('register.save_pdf', { file_name: fileNameOf(title), document: { title, as_of, sections: got.sections } }));
+      const sent = outcome(await handle.call('register.save_pdf', { file_name: fileNameOf(title), document: { title: stripIsolates(title), as_of, sections: got.sections } }));
       error = cancelled(sent.error) ? null : sent.error;
       said = sent.value === null ? null : t('register-pdf-saved', { file: sent.value.saved_path });
     } finally {
@@ -299,14 +331,14 @@
         {#if connected}<option value="shared">{t('register-tier-shared', { revision: status?.shared_revision ?? 0 })}</option>{/if}
       </select>
     </label>
-    {#if tier === 'local' && !editing}<button type="button" class="icon-button" aria-label={t(adds ?? 'register-add-element')} title={t(adds ?? 'register-add-element')} onclick={add}><Icon name="plus" /></button>{/if}
+    {#if tier === 'local' && !editing}<button type="button" class="icon-button" aria-label={plus} title={plus} onclick={add}><Icon name="plus" /></button>{/if}
     {#if canPublish && !editing}<button type="button" data-default="true" class="publish" onclick={() => (pane = 'review')}>{t('register-publish')}</button>{/if}
     {#if !editing}<div class="menu-host">
       <button type="button" class="icon-button" aria-label={t('register-menu')} title={t('register-menu')} aria-haspopup="menu" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><Icon name="more" /></button>
       {#if menuOpen}
         <div role="menu">
-          {#if tier === 'local' && adds !== null}<button type="button" role="menuitem" onclick={add}>{t(adds)}</button>{/if}
-          {#if tier === 'local'}<button type="button" role="menuitem" onclick={() => edit(null)}>{t('register-add-element')}</button>{/if}
+          {#if tier === 'local' && adds !== null}<button type="button" role="menuitem" onclick={add}>{t(adds, { register: main.name })}</button>{/if}
+          {#if tier === 'local'}<button type="button" role="menuitem" onclick={() => edit(null)}>{t('register-add-element', { register: main.name })}</button>{/if}
           {#if connected}<button type="button" role="menuitem" onclick={() => void pull()}>{t('register-pull')}</button>{/if}
           {#if view === null}
             {#if tier === 'local' || connected}<hr />{/if}
@@ -316,6 +348,7 @@
           <button type="button" role="menuitem" onclick={() => void savePdf()}>{t('register-save-pdf')}</button>
           {#if view === null && tier === 'local'}<button type="button" role="menuitem" class="danger" onclick={() => show('delete')}>{t('register-delete-many')}</button>{/if}
           <hr />
+          {#if tier === 'local' && others.length > 0}<button type="button" role="menuitem" onclick={() => show('copy')}>{t('register-copy')}</button>{/if}
           <button type="button" role="menuitem" onclick={() => show('registers')}>{t('register-registers')}</button>
         </div>
       {/if}
@@ -324,9 +357,15 @@
   </header>
   <ErrorLine {error} onretry={used === null ? () => void loadRegisters() : undefined} />
   {#if used !== null && main === null}
-    <FirstRegister handle={backend.handle} workspaceId={workspace_id} workspaces={backend.workspaces} {registers} shown={used.shown.map((r) => r.id)} onchosen={registersChanged} />
-  {:else if used !== null}
-  <p class="notice said" role="status">{said ?? ''}{#if came}{' '}<button type="button" onclick={() => (pane = 'review')}>{t('register-import-show')}</button>{/if}</p>
+    <FirstRegister handle={backend.handle} workspaceId={workspace_id} workspaces={backend.workspaces} {registers} onchosen={registersChanged} />
+  {:else if main !== null}
+  <p class="notice said" role="status" bind:this={words} tabindex="-1">{said ?? ''}{#if came}{' '}<button type="button" onclick={() => (pane = 'review')}>{t('register-import-show')}</button>{/if}</p>
+  {#if left !== null}
+    <div class="notice" data-testid="left-out">
+      <p>{t('register-left-out', { register: left.from })}</p>
+      <ul>{#each left.items as x, n (n)}<li>{leftWords(x)}</li>{/each}</ul>
+    </div>
+  {/if}
   {#if status?.newer_revision}<p class="notice" role="status">{t('register-newer', { revision: status.newer_revision })}</p>{/if}
   {#if (status?.conflicts ?? 0) > 0 && pane !== 'review'}
     <p class="notice" role="status">{t('register-conflicts', { count: status?.conflicts ?? 0 })} <button type="button" onclick={() => (pane = 'review')}>{t('register-conflicts-open')}</button></p>
@@ -339,15 +378,17 @@
   {/if}
 
   {#if page?.kind === 'registers'}
-    <WorkspaceRegistersForm handle={backend.handle} workspaceId={workspace_id} {registers} {used} onclose={() => (page = null)} onsaved={() => { page = null; registersChanged(); }} />
+    <ChangeRegisterForm handle={backend.handle} workspaceId={workspace_id} workspaces={backend.workspaces} {registers} used={main} onclose={() => (page = null)} onsaved={() => { page = null; registersChanged(); }} />
+  {:else if page?.kind === 'copy'}
+    <CopyPage handle={backend.handle} workspaceId={workspace_id} into={main} {others} patternsFirst={view?.view === 'patterns'} onclose={() => (page = null)} ongone={registersChanged} oncopied={(answer, from) => void copied(answer, from)} />
   {:else if page?.kind === 'export'}
-    <ExportForm {handle} {tier} onclose={() => (page = null)} onsaved={(words) => void done(words, 'none')} />
+    <ExportForm {handle} register={main.name} {tier} onclose={() => (page = null)} onsaved={(words) => void done(words, 'none')} />
   {:else if page?.kind === 'import'}
-    <ImportPage {handle} preview={page.preview} onclose={() => (page = null)} onsaved={(words) => void done(words, 'import')} />
+    <ImportPage {handle} register={main.name} preview={page.preview} onclose={() => (page = null)} onsaved={(words) => void done(words, 'import')} />
   {:else if page?.kind === 'delete'}
-    <DeletePage {handle} {connected} onclose={() => (page = null)} ondeleted={(words) => void done(words, 'delete')} />
+    <DeletePage {handle} register={main.name} {connected} onclose={() => (page = null)} ondeleted={(words) => void done(words, 'delete')} />
   {:else if form !== null}
-    <ElementForm {handle} id={form.id} type={view === null ? undefined : FIRST_TYPE[view.view]} onclose={() => (form = null)} onsaved={(id) => void saved(id)} />
+    <ElementForm {handle} register={main.name} id={form.id} type={view === null ? undefined : FIRST_TYPE[view.view]} onclose={() => (form = null)} onsaved={(id) => void saved(id)} />
   {:else}
   <div class="layout" class:with-card={open !== null}>
   <div class="main">
@@ -371,9 +412,9 @@
       {:else if view.view === 'roadmap'}
         <RoadmapWidget bind:this={widget} {handle} {tier} onopen={(id) => void openCard(id)} onedit={edit} onchanged={() => changed('relations')} />
       {:else if view.view === 'targets'}
-        <TargetArchitectures bind:this={widget} {handle} {tier} bind:chosen={record} bind:adding={planning} onopen={(id) => void openCard(id)} onchanged={() => void planned()} />
+        <TargetArchitectures bind:this={widget} {handle} register={main.name} {tier} bind:chosen={record} bind:adding={planning} onopen={(id) => void openCard(id)} onchanged={() => void planned()} />
       {:else if view.view === 'patterns'}
-        <ReferencePatterns bind:this={widget} {handle} {tier} bind:chosen={record} bind:adding={planning} onopen={(id) => void openCard(id)} onchanged={() => void planned()} onedited={() => void loadStatus()} />
+        <ReferencePatterns bind:this={widget} {handle} register={main.name} {tier} bind:chosen={record} bind:adding={planning} onopen={(id) => void openCard(id)} onchanged={() => void planned()} onedited={() => void loadStatus()} />
       {:else}
         <MaturityAssessment bind:this={widget} {handle} {tier} onopen={(id) => void openCard(id)} />
       {/if}
@@ -489,6 +530,13 @@
   .notice {
     margin: 0;
     color: var(--color-text-secondary);
+  }
+  .said:focus {
+    outline: none;
+  }
+  .notice p,
+  .notice ul {
+    margin: 0;
   }
   .said:empty {
     display: none;

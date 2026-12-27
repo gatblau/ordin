@@ -10,7 +10,7 @@
   import PlanningForm from './PlanningForm.svelte';
   import type { RegisterHandle } from './register-model';
 
-  let { handle, was = null, onclose, onsaved }: { handle: RegisterHandle; was?: PlanningOut | null; onclose: () => void; onsaved: (id: string) => void } = $props();
+  let { handle, register, was = null, onclose, onsaved }: { handle: RegisterHandle; register: string; was?: PlanningOut | null; onclose: () => void; onsaved: (id: string) => void } = $props();
   // svelte-ignore state_referenced_locally
   const start = (was?.record ?? {}) as Partial<Pattern>;
   const text = $state({ name: start.name ?? '', description: start.description ?? '', owner_note: start.owner_note ?? '', review_on: start.review_on ?? '', status: start.status ?? 'active' });
@@ -23,7 +23,7 @@
   }
 </script>
 
-<PlanningForm title={was === null ? t('register-pattern-add-title') : t('register-edit-title', { name: start.name ?? '' })} ready={text.name.trim() !== ''} {save} {onclose} onsaved={() => onsaved(saved)}>
+<PlanningForm title={was === null ? t('register-pattern-add-title', { register }) : t('register-edit-title', { name: start.name ?? '' })} ready={text.name.trim() !== ''} {save} {onclose} onsaved={() => onsaved(saved)}>
   <label class="field">{t('register-col-name')} <input type="text" maxlength="200" required data-field="name" bind:value={text.name} /></label>
   <label class="field wide">{t('register-field-description')} <textarea rows="3" maxlength="20000" data-field="description" bind:value={text.description}></textarea></label>
   <label class="field">{t('register-field-owner-note')} <input type="text" maxlength="500" data-field="owner_note" bind:value={text.owner_note} /></label>

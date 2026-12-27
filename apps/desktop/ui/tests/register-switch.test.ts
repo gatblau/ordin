@@ -5,11 +5,14 @@ import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { APP_KEY, type AppContext } from '../src/lib/shell/context';
+import { openScreen } from '../src/lib/shell/open-item';
+import ScreenArea from '../src/lib/shell/ScreenArea.svelte';
 import { ScreenAreaState } from '../src/lib/shell/screen-area.svelte';
 import { getScreen } from '../src/lib/shell/screens';
 import WorkspaceTree from '../src/lib/shell/WorkspaceTree.svelte';
 import Agents from '../src/lib/views/fixed/Agents.svelte';
 import '../src/lib/views/register/register';
+import { REGISTER_SCREEN } from '../src/lib/views/register/register-model';
 import ArchitectureRegister from '../src/lib/views/Settings/ArchitectureRegister.svelte';
 import { err, hello, LOCAL, ok, R1_GROUPS, settle, type FakeTransport } from './support/fake-backend';
 import { uid } from './support/ids';
@@ -51,8 +54,8 @@ async function program(on: boolean, more: (t: FakeTransport) => void = () => und
       stored = (input as { value: boolean }).value;
       return ok(setting(stored));
     });
-    t.on('register.list', ok([{ id: REGISTER, name: 'Mine', elements: 40, team: null, main_of: [WS], shown_in: [] }]));
-    t.on('register.workspace', ok({ main: { id: REGISTER, name: 'Mine' }, shown: [] }));
+    t.on('register.list', ok([{ id: REGISTER, name: 'Mine', elements: 40, team: null, main_of: [WS] }]));
+    t.on('register.workspace', ok({ main: { id: REGISTER, name: 'Mine' } }));
     t.on('register.status', ok({ changes: 0, conflicts: 0, team: null, shared_revision: null, last_pull: null }));
     t.on('register.search', ok({ items: [], next_cursor: null }));
     t.on('register.report', ok({ tier: 'local', revision: null, figures: [], truncated: false }));
@@ -119,6 +122,46 @@ describe('the register switched on and off', () => {
     expect(words(target.querySelector('tr[data-register]')?.textContent)).toContain('Mine');
   });
 
+  // The value arrives after the rows are drawn, and the first workspace is the one that asks for it.
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-46
+  it('shows Architecture in every workspace that is open when the program starts', async () => {
+    const { app } = await program(true, (t) => {
+      t.on('settings.get', async (input) => {
+        await settle();
+        const { section } = input as { section: string };
+        return ok({ section, settings: section === 'architecture_register' ? [setting(true)] : [] });
+      });
+    });
+    app.prefs.setExpanded([WS, OTHER].map((id) => `${app.local.id}:${id}`));
+    const target = await draw(WorkspaceTree, { backends: [app.local] }, app);
+    expect(target.querySelectorAll('.tree-node[aria-expanded="true"]')).toHaveLength(2);
+    expect(target.querySelectorAll('[data-testid="architecture-tree"]')).toHaveLength(2);
+  });
+
+  // The two workspaces' tabs have one key, so the shell keeps the screen when the person goes from one to
+  // the other. What was open or half typed belongs to the register of before.
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-49
+  it('draws the other workspace’s register when the person goes to that workspace', async () => {
+    const { app, transport } = await program(true, (t) => {
+      const second = uid('second');
+      t.on('register.list', ok([{ id: REGISTER, name: 'Mine', elements: 40, team: null, main_of: [WS] }, { id: second, name: 'Theirs', elements: 2, team: null, main_of: [OTHER] }]));
+      t.on('register.workspace', (input) => ok({ main: (input as { workspace_id: string }).workspace_id === WS ? { id: REGISTER, name: 'Mine' } : { id: second, name: 'Theirs' } }));
+    });
+    const go = async (workspace: string): Promise<void> => {
+      openScreen(app, app.local.id, workspace, REGISTER_SCREEN);
+      await flush();
+    };
+    await go(WS);
+    const target = await draw(ScreenArea, {}, app);
+    expect(words(target.textContent)).toContain('Mine');
+    await go(OTHER);
+    expect(words(target.textContent)).toContain('Theirs');
+    expect(words(target.textContent)).not.toContain('Mine');
+    expect([...target.querySelectorAll('button')].map((b) => words(b.getAttribute('aria-label')))).toContain('Add an element to Theirs…');
+    const searched = transport.sentOf('register.search').at(-1)?.input as { at: unknown };
+    expect(searched.at).toEqual({ in: 'main', workspace_id: OTHER });
+  });
+
   // Scenario: Edge case — a new computer
   // spec: ordin-desktop/components/ScreensModule#SM-RG-45
   it('says on a computer with no register what turning it on adds', async () => {
@@ -137,7 +180,7 @@ describe('the register switched on and off', () => {
     const component = getScreen('register:roadmap')?.component;
     const screen = await draw(component, { backend: app.local, workspaceId: WS, instance: 'roadmap' }, app);
     expect(screen.querySelector('[data-widget="roadmap"], [data-testid="register-name"]')).not.toBeNull();
-    (screen.querySelector('button[aria-label="Add an element…"]') as HTMLButtonElement).click();
+    (screen.querySelector('button[aria-label="Add an element to Mine…"]') as HTMLButtonElement).click();
     await flush();
     expect(screen.querySelector('form')).not.toBeNull();
 

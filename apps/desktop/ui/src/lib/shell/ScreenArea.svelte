@@ -77,7 +77,9 @@
     {#if front === null}
       <EmptyCentre />
     {/if}
-    {#key front}
+    <!-- Two workspaces can have a tab of one key in front. A screen reads its workspace once, so it is drawn
+         afresh for each workspace too: kept, it would show and change what belongs to the one before. -->
+    {#key `${scope} ${front}`}
       {#if parsed !== null}
         {#if def !== undefined}
           {@const Screen = def.component}

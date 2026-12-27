@@ -1,5 +1,5 @@
-//! Copying an element or a pattern from a register a workspace shows into its main one (RegisterService.md
-//! RGS-NR-5). A copy has ids of its own and no tie to what it was copied from.
+//! Copying elements and patterns from another register into the one a workspace uses (RegisterService.md
+//! RGS-NR-5 and RGS-OR-4). A copy has ids of its own and no tie to what it was copied from.
 
 use std::collections::HashMap;
 
@@ -20,38 +20,67 @@ use crate::registers::{Need, Register};
 use crate::service::RegisterService;
 use crate::store::{self, Event, Stored};
 
+/// The most items of one request.
+const COPY_MAX: usize = 100;
+
+/// One item copied.
+struct One {
+    id: RegisterItemId,
+    /// The items written for it, itself included.
+    items: u32,
+    left_out: Vec<LeftOut>,
+}
+
 impl RegisterService {
-    /// Copies one item of `from`, which the workspace shows, into the workspace's main register.
-    // spec: ordin-desktop/components/RegisterService#RGS-NR-5
+    /// Copies items of `from`, any other register, into the workspace's own: all of them or none.
+    // spec: ordin-desktop/components/RegisterService#RGS-OR-4
     pub async fn copy(
         &self,
         workspace_id: WorkspaceId,
         from: RegisterId,
-        what: CopyWhat,
+        what: Vec<CopyWhat>,
     ) -> Result<Copied, RegisterError> {
+        if !(1..=COPY_MAX).contains(&what.len()) {
+            return Err(RegisterError::CoreFieldValue { at: "/what".into() });
+        }
         // The workspace's choice cannot change while this lock is held.
         let writer = self.inner.write.lock().await;
         let main = self
             .at(RegisterAt::Main { workspace_id }, Need::Change)
             .await?;
-        let shown = RegisterAt::Shown {
-            workspace_id,
-            register: from,
-        };
-        let source = self.at(shown, Need::Read).await?;
-        if source.id == main.id {
-            // The main register is not one the workspace shows.
+        if from == main.id {
             return Err(RegisterError::RegisterUnknown);
         }
-        let (theirs, ours) = (source.declarations().await?, main.declarations().await?);
+        let from = RegisterAt::Named { register: from };
+        let source = self.at(from, Need::Read).await?;
+        let (theirs, mut ours) = (source.declarations().await?, main.declarations().await?);
         let mut tx = store::begin(&self.inner.pool).await?;
-        let copied = match what {
-            CopyWhat::Element(id) => {
-                main.copy_element(&mut tx, &source, id, &theirs, ours)
-                    .await?
-            }
-            CopyWhat::Pattern(id) => main.copy_pattern(&mut tx, &source, id).await?,
+        let mut copied = Copied {
+            ids: Vec::with_capacity(what.len()),
+            items: 0,
+            left_out: Vec::new(),
         };
+        // An entry that is repeated is copied once.
+        let mut made: HashMap<CopyWhat, RegisterItemId> = HashMap::new();
+        for entry in what {
+            let id = match made.get(&entry) {
+                Some(id) => *id,
+                None => {
+                    let one = match entry {
+                        CopyWhat::Element(id) => {
+                            main.copy_element(&mut tx, &source, id, &theirs, &mut ours)
+                                .await?
+                        }
+                        CopyWhat::Pattern(id) => main.copy_pattern(&mut tx, &source, id).await?,
+                    };
+                    copied.items += one.items;
+                    copied.left_out.extend(one.left_out);
+                    made.insert(entry, one.id);
+                    one.id
+                }
+            };
+            copied.ids.push(id);
+        }
         tx.commit().await?;
         drop(writer);
         main.withdraw_cards().await?;
@@ -75,8 +104,8 @@ impl Register {
         source: &Register,
         id: RegisterItemId,
         theirs: &[ExtraFieldDecl],
-        mut ours: Vec<ExtraFieldDecl>,
-    ) -> Result<Copied, RegisterError> {
+        ours: &mut Vec<ExtraFieldDecl>,
+    ) -> Result<One, RegisterError> {
         let row = store::load(tx, source.id, id)
             .await?
             .filter(|row| row.state.live() && row.item_kind == "element")
@@ -130,11 +159,11 @@ impl Register {
             return Err(RegisterError::Store);
         };
         let by = Provenance::Local;
-        let copy = rules::element(RegisterItemId::new(), &fields, &ours, by.clone())?;
+        let copy = rules::element(RegisterItemId::new(), &fields, ours, by.clone())?;
         let state = store::transition(None, Event::LocalCreate)?;
         self.write_element(tx, None, &copy, state, None, &by)
             .await?;
-        Ok(Copied {
+        Ok(One {
             id: copy.id,
             items,
             left_out,
@@ -170,7 +199,7 @@ impl Register {
         tx: &mut Transaction<'_, Sqlite>,
         source: &Register,
         id: RegisterItemId,
-    ) -> Result<Copied, RegisterError> {
+    ) -> Result<One, RegisterError> {
         let row = planning::load(tx, source.id, id)
             .await?
             .filter(|row| row.state.live());
@@ -231,7 +260,7 @@ impl Register {
                 items += 1;
             }
         }
-        Ok(Copied {
+        Ok(One {
             id: copy,
             items,
             left_out,

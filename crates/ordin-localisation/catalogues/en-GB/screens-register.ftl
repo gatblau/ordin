@@ -276,12 +276,12 @@ register-conflict-theirs = Theirs: { $value }
 register-conflict-use = Use this
 
 ## Adding and changing (SM-RG-13)
-register-add-element = Add an element…
+register-add-element = Add an element to { $register }…
 register-edit-element = Edit…
 register-add-relation = Add a relation…
 register-delete-element = Delete…
 register-card-close = Close the card
-register-add-title = Add an element
+register-add-title = Add an element to { $register }
 register-edit-title = Edit { $name }
 register-form-save = Save
 register-form-cancel = Cancel
@@ -309,7 +309,7 @@ register-delete-links = { $count ->
 register-delete-confirm = Delete
 
 ## Views with nothing to draw yet (SM-RG-12)
-register-empty-how = To add one, choose Add an element… in this screen's ⋯ menu, or ask Ordin to do it.
+register-empty-how = To add one, choose the plus at the top of this screen, or ask Ordin to do it.
 register-inventory-empty = Nothing in the register yet. Each kind of element appears here with its count.
 register-landscape-empty = No business capabilities yet. Each one appears here as a box, holding the applications that support it.
 register-portfolio-empty = No application has both a business fit and a technical fit yet. Each one that has appears here in its quadrant.
@@ -393,10 +393,10 @@ register-report-technology-overlap = Technology overlap
 register-targets = Target architectures
 register-targets-all = All targets
 register-targets-empty = A target architecture says what a part of your landscape should look like by a date. Add one to see what is still to do.
-register-targets-how = To add one, choose Add a target… in this screen's ⋯ menu, or ask Ordin to draft it.
+register-targets-how = To add one, choose the plus at the top of this screen, or ask Ordin to draft it.
 register-target-one = Target
-register-target-add = Add a target…
-register-target-add-title = Add a target
+register-target-add = Add a target to { $register }…
+register-target-add-title = Add a target to { $register }
 register-target-date = To be reached by
 register-target-scope = What it covers
 register-target-objectives = Objectives it serves
@@ -483,9 +483,9 @@ register-roadmap-target-how = Choose initiatives for its lines on the Target arc
 register-patterns = Reference patterns
 register-patterns-all = All patterns
 register-patterns-empty = A reference pattern says which parts an application of one kind should have. Add one to see which applications differ from it.
-register-patterns-how = To add one, choose Add a pattern… in this screen's ⋯ menu, or ask Ordin to draft it.
-register-pattern-add = Add a pattern…
-register-pattern-add-title = Add a pattern
+register-patterns-how = To add one, choose the plus at the top of this screen, or ask Ordin to draft it.
+register-pattern-add = Add a pattern to { $register }…
+register-pattern-add-title = Add a pattern to { $register }
 register-pattern-roles = { $count ->
     [one] 1 role
    *[other] { $count } roles
@@ -658,7 +658,7 @@ register-form-extra-hint = You can add fields of your own in Settings › Archit
 ## Export, import and delete (SM-RG-28)
 register-export = Export…
 register-export-title = Export the register
-register-export-name = Architecture register { $date }
+register-export-name = { $register } { $date }
 register-export-file = File name
 register-export-hint = The file holds your whole register in readable form. Keep it as you would any document of yours.
 register-export-draft = It holds your draft, not the shared register.
@@ -692,7 +692,7 @@ register-import-done = { $count ->
 }
 register-import-show = Show the changes
 register-delete-many = Delete…
-register-delete-title = Delete from the register
+register-delete-title = Delete from { $register }
 register-delete-which = What to delete
 register-delete-scope-items = Chosen items
 register-delete-scope-kinds = Whole kinds
@@ -726,8 +726,8 @@ register-delete-verb = { $count ->
    *[other] Delete { $count } items
 }
 register-delete-ask-many = { $count ->
-    [one] Delete 1 item?
-   *[other] Delete { $count } items?
+    [one] Delete 1 item from { $register }?
+   *[other] Delete { $count } items from { $register }?
 }
 register-delete-type = To delete everything, type { $count }
 register-delete-done = { $count ->
@@ -772,7 +772,6 @@ register-first-name = My architecture
 ## Named registers (SM-RG-31 to SM-RG-33, SM-RG-37)
 register-also-in = Also used in { $workspaces }
 register-used-in = Used in { $workspaces }
-register-shown-in = Shown in { $workspaces }
 register-unused = Not used in any workspace
 register-workspaces-away = { $count ->
     [one] 1 workspace that is archived or in the bin
@@ -786,14 +785,9 @@ register-first-question = Which register does this workspace use?
 register-first-hint = Everything you add or change here goes to the register you choose. You can change this later.
 register-first-new = A new register
 register-first-use = Use this register
-register-registers = Registers in this workspace…
-register-registers-title = Registers in this workspace
-register-registers-main = Main register
+register-registers = Change register…
+register-registers-title = Change register
 register-registers-moves = Changes made in this workspace will go to { $name }. The agents here keep their level of access, for that register.
-register-registers-shown = Also show, to read
-register-registers-agents = Agents here that may read the register can read these too.
-register-registers-most = At most four
-register-registers-none = You have no other register to show.
 register-registers-hint = Choose a register to see its team and its extra fields.
 register-registers-empty = You have no register yet. A new one is empty, and any workspace can use it.
 register-registers-elements = Elements
@@ -817,3 +811,31 @@ settings-register-off = Architecture is hidden and agents can't use it. Your reg
 settings-register-off-none = Turn this on to keep a register of your systems and how they connect. It adds Architecture to every workspace.
 register-off = The architecture register is off.
 register-off-settings = Open Settings
+
+## Copying from another register, and which register a page is for (SM-RG-50 to SM-RG-53)
+register-copy = Copy from another register…
+register-copy-title = Copy to { $register }
+register-copy-verb = Copy
+register-copy-from = From
+register-copy-choose = Choose a register
+register-copy-chosen = { $count ->
+    [0] Nothing chosen yet.
+    [one] 1 chosen. It becomes a new item in { $register }, even where it has one of the same name. Later changes to one do not reach the other.
+   *[other] { $count } chosen. They become new items in { $register }, even where it has one of the same name. Later changes to one do not reach the other.
+}
+register-copy-most = At most 100 at a time
+register-copy-no-patterns = This register has no reference patterns.
+register-copy-no-elements = This register has no elements.
+register-copied = { $count ->
+    [one] Copied 1 item to { $register }.
+   *[other] Copied { $count } items to { $register }.
+}
+register-left-out = Left out, because it belongs to { $register }:
+register-left-field = { $on }: the extra field { $name }
+register-left-approved = { $on }: the approved item { $name }
+register-left-family = { $on }: the family { $name }
+register-left-parent = { $on }: the parent { $name }
+register-import-from = From the register { $register }
+register-import-into = Into { $register }
+register-pdf-title = { $view } · { $register }
+register-access-for = For this workspace’s register, { $register }.

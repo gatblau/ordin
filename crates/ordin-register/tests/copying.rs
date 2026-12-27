@@ -1,17 +1,17 @@
-//! Copying from a register a workspace shows into its main one, and a register's name in its file
-//! (RegisterService.md RGS-NR-5 and RGS-NR-8).
+//! Copying from another register into the one a workspace uses, and a register's name in its file
+//! (RegisterService.md RGS-NR-5, RGS-NR-8 and RGS-OR-4).
 
 mod support;
 
 use std::collections::HashSet;
 
-use ordin_register::{Copied, CopyWhat, LeftOut, LeftOutWhat, Need, Register, RegisterChoice};
+use ordin_register::{Copied, CopyWhat, LeftOut, LeftOutWhat, Need, Register};
 use ordin_types::domain::register::{ElementStatus, ExtraFieldDecl, RegisterAt, Tier};
 use ordin_types::{RegisterId, RegisterItemId, WorkspaceId};
 use serde_json::{json, Value};
 use support::{rows_of, Rig, FIRST};
 
-/// The rig's register, shown beside the main register of a workspace.
+/// The rig's register, and the one of a workspace.
 struct Beside {
     rig: Rig,
     workspace: WorkspaceId,
@@ -27,12 +27,7 @@ impl Beside {
         let rig = Rig::new().await;
         let workspace = WorkspaceId::new();
         let made = rig.registers.create("Main".into(), Some(workspace)).await;
-        let choice = RegisterChoice {
-            main: made.unwrap().id,
-            shown: vec![first()],
-        };
-        let set = rig.registers.set_workspace(workspace, choice).await;
-        set.unwrap();
+        made.unwrap();
         let at = RegisterAt::Main {
             workspace_id: workspace,
         };
@@ -45,7 +40,8 @@ impl Beside {
     }
 
     async fn copy(&self, what: CopyWhat) -> Copied {
-        let copied = self.rig.registers.copy(self.workspace, first(), what).await;
+        let copied = &self.rig.registers;
+        let copied = copied.copy(self.workspace, first(), vec![what]).await;
         copied.unwrap_or_else(|e| panic!("{what:?}: {e}"))
     }
 
@@ -138,7 +134,7 @@ async fn a_pattern_is_copied_with_its_roles_and_connections() {
         all.filter(|r| r["kind"] == kind).cloned().collect()
     };
     let copy = &records(&ours, "pattern")[0];
-    assert_eq!(copy["id"], json!(copied.id));
+    assert_eq!(copy["id"], json!(copied.ids[0]));
     assert_eq!(copy["status"], "active");
     assert_eq!(copy["application_place"], json!({ "column": 0, "row": 1 }));
     // The same roles and connections, by name and place, each with an id of its own.
@@ -177,7 +173,7 @@ async fn a_pattern_is_copied_with_its_roles_and_connections() {
 
     // A second copy is a second pattern.
     let again = two.copy(CopyWhat::Pattern(pattern)).await;
-    assert_ne!(again.id, copied.id);
+    assert_ne!(again.ids, copied.ids);
     assert_eq!(records(&file_of(&two.main).await, "pattern").len(), 2);
 
     let events: Vec<String> = sqlx::query_scalar(
@@ -239,12 +235,12 @@ async fn an_element_is_copied_with_what_fits() {
     assert_eq!(rows_of(&rig.store, FIRST).await, before);
 
     let theirs = rig.service.get(Tier::Local, billing).await.unwrap();
-    let ours = two.main.get(Tier::Local, copied.id).await.unwrap();
+    let ours = two.main.get(Tier::Local, copied.ids[0]).await.unwrap();
     let mut expected = theirs.element.element;
-    expected.id = copied.id;
+    expected.id = copied.ids[0];
     expected.parent = None;
     expected.extra.retain(|key, _| key.0 != "hosting");
-    assert_ne!(copied.id, billing);
+    assert_ne!(copied.ids, [billing]);
     assert_eq!(expected.status, ElementStatus::Active);
     assert_eq!(ours.element.element, expected);
     assert!(ours.relations.is_empty());
@@ -256,13 +252,62 @@ async fn an_element_is_copied_with_what_fits() {
     // The copy can be changed here, and the original does not follow.
     let again = two.copy(CopyWhat::Element(billing)).await;
     assert_eq!(again.items, 1);
-    two.main.delete(copied.id).await.unwrap();
-    assert!(two.main.get(Tier::Local, again.id).await.is_ok());
+    two.main.delete(copied.ids[0]).await.unwrap();
+    assert!(two.main.get(Tier::Local, again.ids[0]).await.is_ok());
     assert_eq!(rows_of(&rig.store, FIRST).await, before);
 }
 
-// spec: ordin-desktop/components/RegisterService#RGS-NR-5
-// spec: ordin-desktop/components/RegisterService#RGS-NR-2
+// Scenario: Happy path — three items copied together; Edge case — an item of the same name
+// spec: ordin-desktop/components/RegisterService#RGS-OR-4
+#[tokio::test]
+async fn several_items_are_copied_together_and_answered_in_order() {
+    let two = Beside::new().await;
+    let rig = &two.rig;
+    let decl = field("application", "cost", "Cost", json!({}));
+    rig.service.declare_field(decl).await.unwrap();
+    let app = |name: &str| json!({ "core_type": "application", "name": name, "extra": { "cost": { "kind": "string", "value": "10" } } });
+    let billing = rig.element(app("Billing")).await.unwrap().element.id;
+    let ledger = rig.element(app("Ledger")).await.unwrap().element.id;
+    rig.relate("depends_on", billing, ledger).await.unwrap();
+    let pattern = json!({ "kind": "pattern", "name": "Standard web application" });
+    let pattern = rig.planned(pattern).await;
+    let own = json!({ "core_type": "application", "name": "Billing" });
+    let own = ordin_register::ElementInput {
+        id: None,
+        fields: own.as_object().unwrap().clone(),
+    };
+    let local = ordin_types::domain::register::Provenance::Local;
+    two.main.upsert_element(own, None, local).await.unwrap();
+    let before = rows_of(&rig.store, FIRST).await;
+
+    let (element, pattern) = (CopyWhat::Element, CopyWhat::Pattern(pattern));
+    let what = vec![element(ledger), pattern, element(billing), element(ledger)];
+    let copied = rig.registers.copy(two.workspace, first(), what).await;
+    let copied = copied.unwrap();
+    // The field the two share is declared once, and the entry named twice is copied once.
+    assert_eq!((copied.items, copied.left_out.len()), (4, 0));
+    assert_eq!(copied.ids.len(), 4);
+    assert_eq!(copied.ids[0], copied.ids[3]);
+    let ours = file_of(&two.main).await;
+    let mut names: Vec<_> = ours["elements"].as_array().unwrap().iter().collect();
+    names.sort_by_key(|e| e["name"].as_str());
+    let names: Vec<_> = names.iter().map(|e| e["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["Billing", "Billing", "Ledger"]);
+    let of = |id: RegisterItemId| two.main.get(Tier::Local, id);
+    assert_eq!(
+        of(copied.ids[0]).await.unwrap().element.element.name,
+        "Ledger"
+    );
+    assert_eq!(
+        of(copied.ids[2]).await.unwrap().element.element.name,
+        "Billing"
+    );
+    assert_eq!(ours["planning"][0]["id"], json!(copied.ids[1]));
+    assert_eq!(ours["relations"], json!([]));
+    assert_eq!(rows_of(&rig.store, FIRST).await, before);
+}
+
+// spec: ordin-desktop/components/RegisterService#RGS-OR-4
 #[tokio::test]
 async fn a_copy_that_may_not_be_made_writes_nothing() {
     let two = Beside::new().await;
@@ -276,7 +321,8 @@ async fn a_copy_that_may_not_be_made_writes_nothing() {
     let element = CopyWhat::Element;
     let main = two.main.id();
     for (from, what, code) in [
-        (hidden.id, element(app), "RGS_REGISTER_UNKNOWN"),
+        // Any other register may be copied from, so this one is reached and does not hold the item.
+        (hidden.id, element(app), "RGS_NOT_FOUND"),
         (RegisterId::new(), element(app), "RGS_REGISTER_UNKNOWN"),
         (main, element(app), "RGS_REGISTER_UNKNOWN"),
         (first(), element(gone), "RGS_NOT_FOUND"),
@@ -285,12 +331,29 @@ async fn a_copy_that_may_not_be_made_writes_nothing() {
         (first(), CopyWhat::Pattern(target), "RGS_NOT_FOUND"),
         (first(), CopyWhat::Pattern(app), "RGS_NOT_FOUND"),
     ] {
-        let refused = rig.registers.copy(two.workspace, from, what).await;
+        let refused = rig.registers.copy(two.workspace, from, vec![what]).await;
         assert_eq!(refused.unwrap_err().code(), code, "{what:?}");
     }
     let nowhere = WorkspaceId::new();
-    let refused = rig.registers.copy(nowhere, first(), element(app)).await;
+    let refused = rig
+        .registers
+        .copy(nowhere, first(), vec![element(app)])
+        .await;
     assert_eq!(refused.unwrap_err().code(), "RGS_NO_REGISTER");
+    // None, too many, and one of two that is gone: nothing is written.
+    for (what, code, at) in [
+        (vec![], "RGS_CORE_FIELD_VALUE", Some("/what")),
+        (
+            vec![element(app); 101],
+            "RGS_CORE_FIELD_VALUE",
+            Some("/what"),
+        ),
+        (vec![element(app), element(gone)], "RGS_NOT_FOUND", None),
+    ] {
+        let refused = rig.registers.copy(two.workspace, first(), what).await;
+        let refused = refused.unwrap_err();
+        assert_eq!((refused.code(), refused.at()), (code, at));
+    }
     assert_eq!(two.main_rows().await, before);
 }
 

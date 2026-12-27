@@ -4,6 +4,7 @@
   // the number of items. The register deletes only what it counted, so a changed count comes back here.
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-28
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-53
   import { onMount } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
 
@@ -22,10 +23,12 @@
     handle: RegisterHandle;
     /** Whether a team is connected: its register stays as it is until a publish. */
     connected: boolean;
+    /** The register's name. */
+    register: string;
     onclose: () => void;
     ondeleted: (words: string) => void;
   }
-  let { handle, connected, onclose, ondeleted }: Props = $props();
+  let { handle, connected, register, onclose, ondeleted }: Props = $props();
 
   /** The most items one deletion names. */
   const IDS_MAX = 2_000;
@@ -116,7 +119,7 @@
   <div class="bar">
     <button type="button" class="danger" disabled={total === 0 || busy} onclick={ask}>{t('register-delete-verb', { count: total })}</button>
     <button type="button" onclick={onclose}>{t('register-form-cancel')}</button>
-    <h3 id="register-delete-heading" bind:this={heading} tabindex="-1">{t('register-delete-title')}</h3>
+    <h3 id="register-delete-heading" bind:this={heading} tabindex="-1">{t('register-delete-title', { register })}</h3>
   </div>
   <ErrorLine {error} />
   <fieldset>
@@ -130,7 +133,7 @@
     {:else if what === null}<p>{t('register-delete-choose')}</p>{/if}
   </div>
   {#if connected}<p class="hint">{t('register-delete-team')}</p>{/if}
-  {#if exporting}<ExportForm {handle} tier="local" onclose={() => (exporting = false)} onsaved={(words) => { exported = words; exporting = false; }} />
+  {#if exporting}<ExportForm {handle} {register} tier="local" onclose={() => (exporting = false)} onsaved={(words) => { exported = words; exporting = false; }} />
   {:else}<p><button type="button" onclick={() => (exporting = true)}>{t('register-delete-export')}</button> <span role="status">{exported}</span></p>{/if}
   {#if scope === 'items'}
     <ElementList {handle} tier="local" ticked={ids} ontick={(id, on) => tick(ids, id, on)} />
@@ -143,7 +146,7 @@
 
 {#if asking && count !== null}
   <ConfirmDialog
-    title={t('register-delete-ask-many', { count: total })} body={countWords(count)} verb={t('register-delete-verb', { count: total })} initialFocus="cancel"
+    title={t('register-delete-ask-many', { count: total, register })} body={countWords(count)} verb={t('register-delete-verb', { count: total })} initialFocus="cancel"
     blocked={busy || (scope === 'everything' && typed.trim() !== String(total))} onconfirm={() => void remove()} oncancel={() => (asking = false)}
   >
     {#if connected}<p>{t('register-delete-team')}</p>{/if}

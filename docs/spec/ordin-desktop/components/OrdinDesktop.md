@@ -4419,3 +4419,25 @@ Feature: The register's switch on this computer (DSK-RG-9, DSK-RG-10)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-27 — Large drawings in a PDF (DSK-RG-11) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.36. Source: the user's report of 2026-12-27 that a target's diagram is cut in the PDF. DSK-RG-11 replaces the third point of DSK-RG-5 on scaling; the rest of DSK-RG-5 stays.
+
+- **DSK-RG-11 A drawing takes the sheet it needs.**
+  1. A drawing is scaled to fit its page and never enlarged. When its smallest text would come out under 6 points on A4, it has a page of its own on the smallest of A3, A2, A1 and A0 that keeps it at 6 points or more. What comes before and after it stays on A4.
+  2. Only when A0 is not enough is it cut into as many A0 pages, left to right and then down, as keep its text at 6 points, each naming its part ("2 of 4").
+  3. The name of a part holds no direction marks, so no `?` stands around its numbers.
+
+```gherkin
+Feature: Large drawings in a PDF (DSK-RG-11)
+  Scenario: Happy path — a target of eleven rows
+    Given a drawing whose text would be 5 points high on A4
+    When the document is saved as a PDF
+    Then the drawing is whole on one A3 page, and the pages around it are A4
+  Scenario: Edge case — too large for A0
+    Given a drawing of 19,500 by 60 units
+    Then it is cut into A0 pages that name their part, and no text is under 6 points
+```
+
+**Gaps:** None.

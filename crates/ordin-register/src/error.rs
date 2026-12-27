@@ -134,8 +134,8 @@ pub enum RegisterError {
     RegisterName,
     #[error("too many registers")]
     RegisterLimit,
-    #[error("belongs to a register that is only shown")]
-    OtherRegister { at: Option<String> },
+    #[error("the register can only be changed from a workspace that uses it")]
+    OtherRegister,
     #[error("the team has another register here")]
     TeamTaken,
     #[error("register store failed")]
@@ -188,7 +188,7 @@ impl RegisterError {
             RegisterError::RegisterUnknown => "RGS_REGISTER_UNKNOWN",
             RegisterError::RegisterName => "RGS_REGISTER_NAME",
             RegisterError::RegisterLimit => "RGS_REGISTER_LIMIT",
-            RegisterError::OtherRegister { .. } => "RGS_OTHER_REGISTER",
+            RegisterError::OtherRegister => "RGS_OTHER_REGISTER",
             RegisterError::TeamTaken => "RGS_TEAM_TAKEN",
             RegisterError::Store => "RGS_STORE",
             RegisterError::Server(refused) => refused.code,
@@ -211,7 +211,7 @@ impl RegisterError {
             | RegisterError::NoRegister
             | RegisterError::RegisterName
             | RegisterError::RegisterLimit
-            | RegisterError::OtherRegister { .. }
+            | RegisterError::OtherRegister
             | RegisterError::TeamTaken
             | RegisterError::ServerTooOld => 409,
             RegisterError::RoleRefused | RegisterError::Permission | RegisterError::PersonOnly => {
@@ -245,7 +245,6 @@ impl RegisterError {
             | RegisterError::ReportParam { at }
             | RegisterError::PlanningReference { at }
             | RegisterError::PlanningOutcome { at } => Some(at),
-            RegisterError::OtherRegister { at } => at.as_deref(),
             _ => None,
         }
     }

@@ -370,12 +370,15 @@ impl McpFront {
 
         let slots = inner.providers();
         let mut offered: BTreeMap<ToolKey, (usize, ToolSpec)> = BTreeMap::new();
+        let mut launched: BTreeSet<ServerName> = BTreeSet::new();
         for (index, slot) in slots.iter().enumerate() {
             match offer_from(inner, index, &slots, &grant).await {
                 Ok(items) => {
                     for (key, spec) in items {
+                        launched.insert(key.server.clone());
                         offered.insert(key, (index, spec));
                     }
+                    launched.extend(ahead_from(index, &slots, &grant));
                 }
                 Err(failure) => {
                     tracing::warn!(
@@ -393,7 +396,6 @@ impl McpFront {
                 }
             }
         }
-        let launched: BTreeSet<ServerName> = offered.keys().map(|k| k.server.clone()).collect();
         let endpoint = inner.endpoint.get().cloned().unwrap_or_default();
         // spec: ordin-desktop/components/McpFront#SA-RECON-03
         let servers: Vec<McpServerLaunch> = launched
@@ -561,6 +563,43 @@ fn fill_random(buf: &mut [u8]) -> Result<(), McpError> {
         })
 }
 
+/// Whether a provider claimed `name`, or it is under the provider's prefix and no other claimed it.
+fn may_serve(index: usize, slots: &[ProviderSlot], name: &ServerName) -> bool {
+    let slot = &slots[index];
+    let others = || slots.iter().enumerate().filter(|(i, _)| *i != index);
+    slot.claimed.contains(name)
+        || slot.prefix.is_some_and(|p| name.as_str().starts_with(p))
+            && !others().any(|(_, other)| other.claimed.contains(name))
+}
+
+/// The servers a provider names to be launched for `grant` before they offer it a tool; only its own.
+// spec: ordin-desktop/components/McpFront#MCP-LS-2
+fn ahead_from(index: usize, slots: &[ProviderSlot], grant: &SessionGrant) -> Vec<ServerName> {
+    let slot = &slots[index];
+    let mut names = slot.provider.launched_ahead(grant);
+    // As for the offer: a session limited to named servers has no other.
+    // spec: ordin-desktop/components/McpFront#SA-MCP-SRV-01
+    names.retain(|name| {
+        let limited = grant.only_servers.as_ref();
+        limited.is_none_or(|only| only.contains(name))
+    });
+    names.retain(|name| {
+        let listed = || slot.provider.servers().iter().any(|s| s.name == *name);
+        let own = may_serve(index, slots, name) && (slot.claimed.contains(name) || listed());
+        if !own {
+            tracing::warn!(
+                component = "mcp_front",
+                provider_id = slot.id,
+                server = name.as_str(),
+                tool = "",
+                "mcp_front.offer_ignored"
+            );
+        }
+        own
+    });
+    names
+}
+
 /// Reads one provider's current servers and offer for `grant`; keeps only keys the provider may
 /// serve (Internal Logic 5.3). A timeout or provider error is a failure.
 pub(crate) async fn offer_from(
@@ -572,13 +611,7 @@ pub(crate) async fn offer_from(
     let slot = &slots[index];
     let mut accepted: BTreeMap<ServerName, BTreeMap<String, ToolSpec>> = BTreeMap::new();
     for ServerSpec { name, tools } in slot.provider.servers() {
-        let by_claim = slot.claimed.contains(&name);
-        let by_prefix = slot.prefix.is_some_and(|p| name.as_str().starts_with(p))
-            && !slots
-                .iter()
-                .enumerate()
-                .any(|(i, other)| i != index && other.claimed.contains(&name));
-        if !by_claim && !by_prefix {
+        if !may_serve(index, slots, &name) {
             tracing::warn!(
                 component = "mcp_front",
                 provider_id = slot.id,

@@ -37,10 +37,10 @@ error-rgs-import-too-new = Diese Datei wurde mit einer neueren Version von ordin
 error-rgs-import-stale = Ihr Register hat sich geändert, seit Sie die Datei geöffnet haben. Öffnen Sie die Datei erneut, um zu sehen, was sie jetzt ändern würde.
 error-rgs-field-in-use = Einige Einträge verwenden dieses Feld noch. Leeren Sie es zuerst bei diesen Einträgen.
 error-rgs-no-register = Dieser Arbeitsbereich hat noch kein Architekturregister. Öffnen Sie Architektur, um eines zu wählen.
-error-rgs-register-unknown = Dieser Arbeitsbereich verwendet dieses Register nicht.
+error-rgs-register-unknown = Dieses Register ist hier nicht verfügbar. Vielleicht wurde es gelöscht.
 error-rgs-register-name = Sie haben bereits ein Register mit diesem Namen. Wählen Sie einen anderen Namen.
-error-rgs-register-limit = Das sind mehr Register, als ordin hier behalten oder anzeigen kann. Entfernen Sie zuerst eines.
-error-rgs-other-register = Das gehört zu einem anderen Register, das hier nur gelesen werden kann. Kopieren Sie es in dieses Register, um daran zu arbeiten.
+error-rgs-register-limit = Das sind mehr Register, als ordin behalten kann. Löschen Sie zuerst eines.
+error-rgs-other-register = Das kann nur in einem Arbeitsbereich geändert werden, der dieses Register verwendet.
 error-rgs-team-taken = Ein anderes Ihrer Register ist bereits mit diesem Team verbunden. Ein Team hat auf jedem Computer ein Register.
 # ordin-register-runtime, Register Runtime: the shared register on the team server
 error-rrt-invalid = Einige dieser Änderungen verletzen die Regeln des Registers, deshalb wurde keine geteilt. Korrigieren Sie sie und veröffentlichen Sie erneut.

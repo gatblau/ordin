@@ -967,3 +967,31 @@ None.
 ### Verdict
 
 **Passed.** Approved by the user 2026-12-27.
+
+## Audit 2026-12-27 (3) — One register for each workspace (ST-RG-2, RGS-OR-1 to RGS-OR-5, SVC-RG-11, SM-RG-49 to SM-RG-53, EH-RG-6)
+
+| Item | Result |
+|---|---|
+| Every entity has a complete data model | Pass (no new table; `register_workspaces` keeps its columns, RGS-OR-3) |
+| Every action has inputs, outputs, steps and errors | Pass (`set_workspace`, `copy`; both rows of `RegisterAt` against every need) |
+| At least three scenarios per amendment: happy, edge, error | Pass |
+| Error tables of two rows or more | Pass (RegisterService.md, ServiceApi.md, ScreensModule.md, ErrorHandling.md) |
+| Every code used has a registry row | Pass (none is new; three sentences change, EH-RG-6) |
+| Cross-component contracts stated on both sides | Pass (`RegisterAt`: ST-RG-2, RGS-OR-1, SVC-RG-11; `copy`: RGS-OR-4, SVC-RG-11, SM-RG-52) |
+| Every approved rule that names a shown register is answered | Pass (SM-RG-31, SM-RG-33 to SM-RG-37; RGS-NR-2 to RGS-NR-6; SVC-RG-7, SVC-RG-8; EH-RG-4; SA-RG-47, SA-RG-48, SA-RG-50) |
+| Build order is a valid DAG | Pass (§7.31 after §7.27 steps 1 to 7 and §7.30) |
+| Assumptions complete, open questions blocking only | Pass (SA-RG-77 to SA-RG-82; none open) |
+| Example input and output | Pass (the JSON parses) |
+| Security for every entry point | Pass (an agent loses reach and gains none; an argument that names a register is refused) |
+| Performance targets | Pass (100 elements copied in under 2 s at p95) |
+| Destructive changes | Pass (only the stored choice of shown registers is deleted; no register and no item) |
+| UX guidelines | Pass (§4 one main action, **Copy**; UX-A14; no question before a step that can be undone) |
+| `derivedFromHld` equal to the HLD revision; changelog line | Pass (0.99.36; decision 141, UX-A121, the note under ADR-151 and the changelog line are in the design) |
+
+### Gaps
+
+None.
+
+### Verdict
+
+**Passed.** Approved by the user 2026-12-27.

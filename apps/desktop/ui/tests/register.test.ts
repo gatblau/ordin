@@ -45,7 +45,7 @@ const WORKSPACE = id(50);
 /** Every screen sends for its workspace's main register, and Settings for one it names. */
 const AT = { in: 'main', workspace_id: WORKSPACE };
 const NAMED = { in: 'named', register: id(60) };
-const MINE = { id: id(60), name: 'Mine', elements: 40, team: null, main_of: [WORKSPACE], shown_in: [] };
+const MINE = { id: id(60), name: 'Mine', elements: 40, team: null, main_of: [WORKSPACE] };
 const TYPES = ['application', 'it_component', 'business_capability', 'process', 'organisation', 'data_object',
   'interface', 'provider', 'technical_stack', 'initiative', 'objective', 'platform'] as const;
 
@@ -148,7 +148,7 @@ function transport(extra: (tr: FakeTransport) => void = () => undefined): FakeTr
   tr.on('register.list_planning', page([]));
   tr.on('settings.get', ok({ section: 'architecture_register', settings: [{ key: 'register.enabled', value: true, set_by: 'person', person_may_change: true }] }));
   tr.on('register.list', ok([MINE]));
-  tr.on('register.workspace', ok({ main: { id: MINE.id, name: MINE.name }, shown: [] }));
+  tr.on('register.workspace', ok({ main: { id: MINE.id, name: MINE.name } }));
   extra(tr);
   return tr;
 }
@@ -796,7 +796,7 @@ describe('adding, changing and deleting by hand', () => {
   it('a view starts a new element from its own kind, with Save as the one main action', async () => {
     const tr = editable((t) => t.on('register.status', ok({ changes: 2, conflicts: 0, team: [SERVER, id(77)], shared_revision: 4, last_pull: null })));
     const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: WORKSPACE, instance: 'roadmap' }, tr);
-    (target.querySelector('button[aria-label="Add an element…"]') as HTMLButtonElement).click();
+    (target.querySelector('button[aria-label^="Add an element to "]') as HTMLButtonElement).click();
     await flush();
     expect((target.querySelector('[data-field="core_type"]') as HTMLSelectElement).value).toBe('initiative');
     expect(Array.from(target.querySelectorAll('[data-default="true"]')).map((b) => b.getAttribute('aria-label'))).toEqual(['Save']);
@@ -1008,12 +1008,12 @@ describe('export, import and delete', () => {
   it('are in the menu of the element list only, and only Export and the PDF on the shared register', async () => {
     const tr = transport((t) => t.on('register.status', TEAM));
     const { target } = await list(tr);
-    expect(await menuOf(target)).toEqual(['Add an element…', 'Pull from the team server', 'Export…', 'Import…', 'Save as PDF…', 'Delete…', 'Registers in this workspace…']);
+    expect(await menuOf(target)).toEqual(['Add an element to Mine…', 'Pull from the team server', 'Export…', 'Import…', 'Save as PDF…', 'Delete…', 'Change register…']);
     await menuOf(target);
     await shared(target);
-    expect(await menuOf(target)).toEqual(['Pull from the team server', 'Export…', 'Save as PDF…', 'Registers in this workspace…']);
+    expect(await menuOf(target)).toEqual(['Pull from the team server', 'Export…', 'Save as PDF…', 'Change register…']);
     const view = await draw(RegisterScreen as Component<never>, { workspaceId: WORKSPACE, instance: 'radar' });
-    expect(await menuOf(view.target)).toEqual(['Add an element…', 'Save as PDF…', 'Registers in this workspace…']);
+    expect(await menuOf(view.target)).toEqual(['Add an element to Mine…', 'Save as PDF…', 'Change register…']);
   });
 
   // spec: ordin-desktop/components/ScreensModule#SM-RG-28
@@ -1026,14 +1026,14 @@ describe('export, import and delete', () => {
     await shared(target);
     await menuOf(target);
     await press('Export…');
-    expect((target.querySelector('.planning-form input') as HTMLInputElement).value).toMatch(/^Architecture register \d+ \w+ \d{4}$/);
+    expect((target.querySelector('.planning-form input') as HTMLInputElement).value).toMatch(/^Mine \d+ \w+ \d{4}$/);
     expect(words(target.textContent)).toContain('Keep it as you would any document of yours. It holds your draft, not the shared register.');
     await press('Export', target);
     expect(target.querySelector('.planning-form')).not.toBeNull();
     expect(target.querySelector('.error-line')).toBeNull();
     tr.on('register.export', ok({ items: 214, saved_path: 'Architecture register.json' }));
     await press('Export', target);
-    expect(tr.sentOf('register.export').at(-1)?.input).toMatchObject({ file_name: expect.stringMatching(/^Architecture register/) });
+    expect(tr.sentOf('register.export').at(-1)?.input).toMatchObject({ file_name: expect.stringMatching(/^Mine \d+ \w+ \d{4}$/) });
     expect(words(target.querySelector('.said')?.textContent)).toBe('Saved 214 items to Architecture register.json.');
   });
 
@@ -1116,7 +1116,7 @@ describe('export, import and delete', () => {
     expect(words(p.textContent)).toContain('Your team’s register does not change until you publish.');
     await press('Delete 52 items', p);
     const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
-    expect(words(dialog.textContent)).toContain('Delete 52 items? Deletes 12 elements and 40 relations');
+    expect(words(dialog.textContent)).toContain('Delete 52 items from Mine? Deletes 12 elements and 40 relations');
     expect(tr.sentOf('register.delete_many')).toHaveLength(0);
     await press('Delete 52 items', dialog);
     expect(tr.sentOf('register.delete_many').at(-1)?.input).toMatchObject({ expect: COUNT, what: { scope: 'items' } });
@@ -1315,7 +1315,7 @@ describe('Settings › Architecture registers', () => {
     expect(words(target.querySelector('[data-testid="extra-hint"]')?.textContent)).toBe('You can add fields of your own in Settings › Architecture registers.');
   });
 
-  const OTHER = { id: id(61), name: 'Group standards', elements: 7, team: null, main_of: [], shown_in: [] };
+  const OTHER = { id: id(61), name: 'Group standards', elements: 7, team: null, main_of: [] };
   const menuOfRow = async (target: HTMLElement, n: number, name: string): Promise<void> => {
     target.querySelectorAll<HTMLButtonElement>('tr[data-register] button[aria-haspopup="menu"]')[n]?.click();
     await flush();
@@ -1373,7 +1373,7 @@ describe('Settings › Architecture registers', () => {
   // Scenario: Error path — a register that changed while the person confirmed
   // spec: ordin-desktop/components/ScreensModule#SM-RG-37
   it('deletes a register only by its name, and shows the new numbers when they changed', async () => {
-    const contents = (elements: number) => ({ elements, relations: 380, planning: 6, fields: 0, unpublished: 2, main_of: [], shown_in: [WORKSPACE] });
+    const contents = (elements: number) => ({ elements, relations: 380, planning: 6, fields: 0, unpublished: 2, main_of: [WORKSPACE] });
     let held = 214;
     const tr = settings((t) => {
       t.on('register.list', () => ok([MINE, { ...OTHER, team: [SERVER, id(77)] }]));
@@ -1384,7 +1384,7 @@ describe('Settings › Architecture registers', () => {
     await menuOfRow(target, 1, 'Delete…');
     const part = (): string => words(target.querySelector('[data-testid="delete-register"]')?.textContent);
     expect(document.activeElement?.id).toBe('register-delete-register-heading');
-    for (const text of ['Deletes 214 elements, 380 relations and 6 parts of targets and patterns', 'Shown in 1 workspace', '2 changes are not published.', 'Your team’s register stays as it is.', 'Export first…']) expect(part()).toContain(text);
+    for (const text of ['Deletes 214 elements, 380 relations and 6 parts of targets and patterns', 'Used in 1 workspace', '2 changes are not published.', 'Your team’s register stays as it is.', 'Export first…']) expect(part()).toContain(text);
     const verb = (): HTMLButtonElement => buttonNamed('Delete this register', target) as HTMLButtonElement;
     expect(verb().disabled).toBe(true);
     type(target, 'typed', 'Mine');
@@ -1406,7 +1406,7 @@ describe('Settings › Architecture registers', () => {
 
 
 describe('choosing a register', () => {
-  const OTHER = { id: id(61), name: 'Group standards', elements: 7, team: null, main_of: [] as string[], shown_in: [] as string[] };
+  const OTHER = { id: id(61), name: 'Group standards', elements: 7, team: null, main_of: [] as string[] };
   const named = (r: { id: string; name: string }) => ({ id: r.id, name: r.name });
   const screen = (tr: FakeTransport, instance: string | null = 'radar') => draw(RegisterScreen as Component<never>, { workspaceId: WORKSPACE, instance }, tr);
   const change = async (box: HTMLInputElement | HTMLSelectElement | null, value: string): Promise<void> => {
@@ -1418,7 +1418,7 @@ describe('choosing a register', () => {
   const registersForm = async (target: HTMLElement): Promise<void> => {
     target.querySelector<HTMLButtonElement>('.screen-header [aria-haspopup="menu"]')?.click();
     await flush();
-    buttonNamed('Registers in this workspace…', target)?.click();
+    buttonNamed('Change register…', target)?.click();
     await flush();
   };
   const submit = async (target: HTMLElement): Promise<void> => {
@@ -1427,21 +1427,21 @@ describe('choosing a register', () => {
   };
   /** A backend whose workspace uses what was last chosen. */
   const choosing = (registers: (typeof OTHER)[], main: { id: string; name: string } | null = null, more: (t: FakeTransport) => void = () => undefined) => transport((t) => {
-    let used: { main: { id: string; name: string } | null; shown: { id: string; name: string }[] } = { main, shown: [] };
+    let used: { main: { id: string; name: string } | null } = { main };
     const all = [...registers];
     t.on('register.list', () => ok(all));
     t.on('register.workspace', () => ok(used));
     t.on('register.set_workspace', (input) => {
-      const i = input as { main: string; shown: string[] };
+      const i = input as { main: string };
       const of = (x: string) => named(all.find((r) => r.id === x) ?? OTHER);
-      used = { main: of(i.main), shown: i.shown.map(of) };
+      used = { main: of(i.main) };
       return ok(used);
     });
     t.on('register.create', (input) => {
       const i = input as { name: string; main_of?: string };
       const made = { ...OTHER, id: id(70), name: i.name, elements: 0 };
       all.push(made);
-      if (i.main_of !== undefined) used = { ...used, main: named(made) };
+      if (i.main_of !== undefined) used = { main: named(made) };
       return ok(made);
     });
     more(t);
@@ -1466,7 +1466,7 @@ describe('choosing a register', () => {
     expect(words(radio?.closest('label')?.textContent)).toContain('7 elements');
     expect([...tr.sentOf('register.create'), ...tr.sentOf('register.set_workspace')]).toHaveLength(0);
     await submit(target);
-    expect(tr.sentOf('register.set_workspace')[0]?.input).toEqual({ workspace_id: WORKSPACE, main: OTHER.id, shown: [] });
+    expect(tr.sentOf('register.set_workspace')[0]?.input).toEqual({ workspace_id: WORKSPACE, main: OTHER.id });
     expect(target.querySelector('[data-widget="technology-radar"]')).not.toBeNull();
     expect(words(target.querySelector('[data-testid="register-name"]')?.textContent)).toBe('Group standards');
   });
@@ -1494,77 +1494,67 @@ describe('choosing a register', () => {
       expect(words(target.querySelector('[data-testid="register-name"]')?.textContent), view).toBe('Group standards · Also used in 1 workspace that is archived or in the bin');
     }
     const { target } = await screen(tr, null);
-    (target.querySelector('.screen-header button[aria-label="Add an element…"]') as HTMLButtonElement).click();
+    (target.querySelector('.screen-header button[aria-label^="Add an element to "]') as HTMLButtonElement).click();
     await flush();
     expect(target.querySelector('form')).not.toBeNull();
     expect(target.querySelector('[data-testid="register-name"]')).not.toBeNull();
   });
 
-  // spec: ordin-desktop/components/ScreensModule#SM-RG-33
-  it('shows at most four others to read, and says where changes go when the main one is changed', async () => {
-    const more = [62, 63, 64, 65, 66].map((n) => ({ ...OTHER, id: id(n), name: `R${n}` }));
-    const tr = choosing([OTHER, ...more], named(OTHER));
+  // Scenario: another register is chosen
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-51
+  it('changes the register from one list, and says where changes will go', async () => {
+    const tr = choosing([{ ...OTHER, main_of: [WORKSPACE] }, { ...OTHER, id: id(62), name: 'Risk', elements: 1 }], named(OTHER));
     const { target } = await screen(tr);
     await registersForm(target);
-    const main = target.querySelector<HTMLSelectElement>('[data-field="main"]');
-    expect(document.activeElement).toBe(main);
-    expect(words(target.textContent)).toContain('Agents here that may read the register can read these too.');
-    const boxes = (): HTMLInputElement[] => Array.from(target.querySelectorAll<HTMLInputElement>('input[name="shown"]'));
-    expect(boxes()).toHaveLength(5);
-    for (const n of [0, 1, 2]) boxes()[n]?.click();
-    await flush();
-    expect(words(target.textContent)).not.toContain('At most four');
-    boxes()[3]?.click();
-    await flush();
-    expect(boxes().map((b) => b.disabled)).toEqual([false, false, false, false, true]);
-    expect(words(target.textContent)).toContain('At most four');
+    const rows = Array.from(target.querySelectorAll('fieldset label')).map((l) => words(l.textContent));
+    expect(rows).toEqual(['Group standards7 elements · Used in 1 workspace that is archived or in the bin', 'Risk1 element', 'A new register']);
+    const radio = (value: string) => target.querySelector<HTMLInputElement>(`input[name="register"][value="${value}"]`);
+    expect(radio(OTHER.id)?.checked).toBe(true);
     expect(words(target.textContent)).not.toContain('Changes made in this workspace will go to');
-    // The new main register is no longer among the shown ones.
-    await change(main, id(62));
-    expect(words(target.textContent)).toContain('Changes made in this workspace will go to R62. The agents here keep their level of access, for that register.');
+    radio(id(62))?.click();
+    await flush();
+    expect(words(target.textContent)).toContain('Changes made in this workspace will go to Risk. The agents here keep their level of access, for that register.');
     await submit(target);
-    expect(tr.sentOf('register.set_workspace')[0]?.input).toEqual({ workspace_id: WORKSPACE, main: id(62), shown: [id(63), id(64), id(65)] });
-    expect(words(target.querySelector('[data-testid="register-name"]')?.textContent)).toBe('R62');
+    expect(tr.sentOf('register.set_workspace').map((e) => e.input)).toEqual([{ workspace_id: WORKSPACE, main: id(62) }]);
+    expect(words(target.querySelector('[data-testid="register-name"]')?.textContent)).toBe('Risk');
   });
 
-  // spec: ordin-desktop/components/ScreensModule#SM-RG-33
-  it('makes a new main register once, also when choosing it is refused at first', async () => {
-    let refuse = true;
-    const tr = choosing([OTHER], named(OTHER), (t) => {
-      const set = t.replies.get('register.set_workspace');
-      t.on('register.set_workspace', (input, envelope) => {
-        if (refuse) return err('RGS_STORE', '');
-        return typeof set === 'function' ? set(input, envelope) : (set as never);
-      });
-    });
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-51
+  it('makes a new register for the workspace, and a refusal keeps what was typed', async () => {
+    const tr = choosing([OTHER], named(OTHER));
+    const make = tr.replies.get('register.create');
+    tr.on('register.create', err('RGS_REGISTER_NAME', 'Taken.'));
     const { target } = await screen(tr);
     await registersForm(target);
-    expect(words(target.textContent)).toContain('You have no other register to show.');
-    await change(target.querySelector('[data-field="main"]'), 'new');
+    target.querySelector<HTMLInputElement>('input[value="new"]')?.click();
+    await flush();
+    expect(target.querySelector<HTMLButtonElement>('.planning-form button[aria-label="Save"]')?.disabled).toBe(true);
     await change(target.querySelector('[data-field="name"]'), 'Payments');
+    expect(words(target.textContent)).toContain('will go to Payments.');
     await submit(target);
-    expect(target.querySelector('form')).not.toBeNull();
-    refuse = false;
+    expect(target.querySelector('.error-line')).not.toBeNull();
+    expect(target.querySelector<HTMLInputElement>('[data-field="name"]')?.value).toBe('Payments');
+    tr.on('register.create', make as never);
     await submit(target);
-    expect(tr.sentOf('register.create')).toHaveLength(1);
-    expect(tr.sentOf('register.set_workspace').at(-1)?.input).toEqual({ workspace_id: WORKSPACE, main: id(70), shown: [] });
+    expect(tr.sentOf('register.create').at(-1)?.input).toEqual({ name: 'Payments', main_of: WORKSPACE });
+    expect(tr.sentOf('register.set_workspace')).toHaveLength(0);
     expect(words(target.querySelector('[data-testid="register-name"]')?.textContent)).toBe('Payments');
   });
 
   // An element half typed for one register must not be saved into another.
   // spec: ordin-desktop/components/ScreensModule#SM-RG-31
-  it('an open screen follows a change of main register made elsewhere, and closes what was open', async () => {
+  it('an open screen follows a change of register made elsewhere, and closes what was open', async () => {
     const tr = choosing([MINE as never, OTHER], named(MINE));
     const { target } = await screen(tr, null);
-    (target.querySelector('.screen-header button[aria-label="Add an element…"]') as HTMLButtonElement).click();
+    (target.querySelector('.screen-header button[aria-label^="Add an element to "]') as HTMLButtonElement).click();
     await flush();
     expect(target.querySelector('form')).not.toBeNull();
-    tr.on('register.workspace', ok({ main: named(OTHER), shown: [] }));
+    tr.on('register.workspace', ok({ main: named(OTHER) }));
     registersChanged();
     await flush();
     expect(target.querySelector('form')).toBeNull();
     expect(words(target.querySelector('[data-testid="register-name"]')?.textContent)).toBe('Group standards');
-    tr.on('register.workspace', ok({ main: null, shown: [] }));
+    tr.on('register.workspace', ok({ main: null }));
     registersChanged();
     await flush();
     expect(target.querySelector('[data-testid="first-register"]')).not.toBeNull();
@@ -1696,8 +1686,8 @@ describe('target architectures', () => {
     const { target } = await onScreen('targets', transport());
     const empty = words(target.querySelector('[data-testid="empty-view"]')?.textContent);
     expect(empty).toContain('A target architecture says what a part of your landscape should look like by a date. Add one to see what is still to do.');
-    expect(empty).toContain('Add a target…');
-    expect(target.querySelector('button[aria-label="Add a target…"]')).not.toBeNull();
+    expect(empty).toContain('choose the plus at the top of this screen');
+    expect(target.querySelector('button[aria-label="Add a target to Mine…"]')).not.toBeNull();
   });
 
   // Scenario: Happy path — progress of a target
@@ -1778,7 +1768,7 @@ describe('target architectures', () => {
   it('adds a target and a line, and works each menu, from the keyboard', async () => {
     const tr = planning();
     const { target } = await onScreen('targets', tr);
-    target.querySelector<HTMLButtonElement>('button[aria-label="Add a target…"]')?.click();
+    target.querySelector<HTMLButtonElement>('button[aria-label="Add a target to Mine…"]')?.click();
     await flush();
     expect((document.activeElement as HTMLElement).dataset.field).toBe('name');
     await set(target, 'name', 'Next');
@@ -1813,7 +1803,7 @@ describe('target architectures', () => {
     const { target } = await onScreen('targets', tr);
     const main = () => Array.from(target.querySelectorAll('[data-default="true"]')).map((b) => words(b.textContent) || b.getAttribute('aria-label'));
     expect(main()).toEqual(['Publish']);
-    target.querySelector<HTMLButtonElement>('button[aria-label="Add a target…"]')?.click();
+    target.querySelector<HTMLButtonElement>('button[aria-label="Add a target to Mine…"]')?.click();
     await flush();
     expect(main()).toEqual(['Save']);
   });
@@ -1907,7 +1897,7 @@ describe('reference patterns', () => {
   it('adds a pattern and a role, and nothing on the shared tier', async () => {
     const tr = planning();
     const { target } = await onScreen('patterns', tr);
-    target.querySelector<HTMLButtonElement>('button[aria-label="Add a pattern…"]')?.click();
+    target.querySelector<HTMLButtonElement>('button[aria-label="Add a pattern to Mine…"]')?.click();
     await flush();
     await set(target, 'name', 'Batch');
     await submit(target);
@@ -2212,7 +2202,7 @@ describe('the register as a PDF', () => {
     });
     const { sent, said } = await save(null, tr);
     expect(said).toBe('Saved to Report.pdf.');
-    expect(sent?.document.title).toBe('Architecture register');
+    expect(sent?.document.title).toBe('Architecture register · Mine');
     expect(sent?.document.sections.map((s) => s.heading)).toEqual(['Inventory', 'Landscape map', 'Applications', 'Technology', 'Roadmap', 'Target: One platform', 'Target: One platform', 'Pattern: Web app', 'Maturity assessment', 'Extra fields']);
     for (const s of sent?.document.sections.filter((x) => /^(Target|Pattern):/.test(x.heading)) ?? []) expect(s.parts.some((p) => p.part === 'drawing'), s.heading).toBe(true);
   });
@@ -2244,5 +2234,222 @@ describe('the register as a PDF', () => {
     expect(sent).toBeUndefined();
     expect(said).toBe('');
     expect(target.querySelector('.error-line')).not.toBeNull();
+  });
+});
+
+describe('one register on the architecture screens', () => {
+  const GROUP = { ...MINE, id: id(61), name: 'Group standards', main_of: [] };
+  const LABS = { ...MINE, id: id(62), name: 'Labs', main_of: [] };
+  type Input = { at: { in: string; register?: string }; id?: string };
+  const registerOf = (input: unknown): string => (input as Input).at.register ?? 'main';
+  const element = (n: number, name: string) => ({ ...FIXTURE[0], element: { ...FIXTURE[0]?.element, id: id(n), name } });
+  const pattern = (n: number, name: string, status = 'active') => planned({ ...PATTERN, id: id(n), name, status });
+  /** Mine is the workspace's; Group standards holds two elements and two patterns. */
+  const several = (others = [GROUP], extra: (t: FakeTransport) => void = () => undefined): FakeTransport => transport((t) => {
+    t.on('register.list', ok([MINE, ...others]));
+    t.on('register.search', (input) => page(registerOf(input) === 'main' ? [element(1, 'Billing')] : [element(501, 'Billing'), element(502, 'Gateway')]));
+    t.on('register.list_planning', (input) => page(registerOf(input) === GROUP.id && (input as { kind: string }).kind === 'pattern' ? [pattern(601, 'Web app'), pattern(602, 'Batch', 'archived')] : []));
+    extra(t);
+  });
+  const screen = (tr: FakeTransport, instance: string | null = null) => draw(RegisterScreen as Component<never>, { workspaceId: WORKSPACE, instance }, tr);
+  const openCopy = async (target: HTMLElement): Promise<HTMLElement> => {
+    await fromMenu(target.querySelector('.screen-header'), 'Copy from another register…');
+    return target.querySelector('[data-testid="copy-page"]') as HTMLElement;
+  };
+  const box = (page: HTMLElement, name: string): HTMLInputElement => page.querySelector(`input[aria-label="${name}"]`) as HTMLInputElement;
+  const pick = async (page: HTMLElement, ...names: string[]): Promise<void> => {
+    for (const name of names) box(page, name).click();
+    await flush();
+  };
+  const from = async (page: HTMLElement, value: string): Promise<void> => {
+    const select = page.querySelector('select[name="from"]') as HTMLSelectElement;
+    select.value = value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    await flush();
+  };
+  const chosen = (page: HTMLElement): string => words(page.querySelector('[role="status"]')?.textContent);
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-49
+  it.each(REGISTER_VIEWS.map((v) => v.view))('the %s view reads and draws the register of the workspace only', async (view) => {
+    const { target, tr } = await screen(several([GROUP, LABS]), view);
+    expect(words(target.querySelector('[data-testid="register-name"]')?.textContent)).toBe('Mine');
+    expect(words(target.textContent)).not.toMatch(/Group standards|Labs|Read only|main register/i);
+    for (const h of target.querySelectorAll('th')) expect(words(h.textContent)).not.toBe('Register');
+    for (const c of tr.sent.filter((e) => 'at' in ((e.input ?? {}) as object))) expect((c.input as Input).at).toEqual(AT);
+  });
+
+  // Scenario: Happy path — adding says where
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-50
+  it.each([
+    ['portfolio', 'an element'],
+    ['targets', 'a target'],
+    ['patterns', 'a pattern'],
+  ])('on the %s view the plus, its tooltip, the menu and the form say which register gets %s', async (view, what) => {
+    const { target } = await screen(several(), view);
+    const plus = target.querySelector<HTMLButtonElement>(`.screen-header button[aria-label="Add ${what} to Mine…"]`);
+    expect(plus?.title).toBe(`Add ${what} to Mine…`);
+    expect(await entries(target.querySelector('.screen-header'))).toContain(`Add ${what} to Mine…`);
+    plus?.click();
+    await flush();
+    const form = target.querySelector('form') as HTMLElement;
+    expect(words(form.querySelector('h3')?.textContent)).toBe(`Add ${what} to Mine`);
+    expect(form.querySelector('[name="register"], [data-field="register"]')).toBeNull();
+    // The register's name stays in sight above the form.
+    expect(words(target.querySelector('[data-testid="register-name"]')?.textContent)).toBe('Mine');
+  });
+
+  // Scenario: Happy path — copying three items
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-52
+  it('copies chosen elements and patterns together, and names what was left out', async () => {
+    const { target, tr } = await screen(several([GROUP], (t) => {
+      t.on('register.copy', ok({ ids: [id(901), id(902), id(903)], items: 9, left_out: [{ on: 'Billing', what: { field: { label: 'Region' } } }, { on: 'Web app', what: { approved: { name: 'PostgreSQL' } } }] }));
+    }));
+    const page = await openCopy(target);
+    expect(words(page.querySelector('h3')?.textContent)).toBe('Copy to Mine');
+    expect(document.activeElement).toBe(page.querySelector('h3'));
+    // The only other register is chosen, and the elements are first.
+    expect(page.querySelector<HTMLSelectElement>('select[name="from"]')?.value).toBe(GROUP.id);
+    expect(Array.from(page.querySelectorAll('.element-list h3, .patterns h3')).map((h) => words(h.textContent))).toEqual(['Elements', 'Reference patterns']);
+    expect(words(page.querySelector('.patterns')?.textContent)).toContain('Batch Archived');
+    expect(page.querySelector('input[type="search"]')).not.toBeNull();
+    expect(chosen(page)).toBe('Nothing chosen yet.');
+    expect(page.querySelectorAll('[data-default="true"]')).toHaveLength(1);
+    expect(buttonNamed('Copy', page)?.disabled).toBe(true);
+    await pick(page, 'Billing');
+    expect(chosen(page)).toBe('1 chosen. It becomes a new item in Mine, even where it has one of the same name. Later changes to one do not reach the other.');
+    await pick(page, 'Gateway', 'Web app');
+    expect(chosen(page)).toBe('3 chosen. They become new items in Mine, even where it has one of the same name. Later changes to one do not reach the other.');
+    const reads = tr.sentOf('register.search').length;
+    await click('Copy', page);
+    expect(tr.sentOf('register.copy').map((c) => c.input)).toEqual([{ workspace_id: WORKSPACE, from: GROUP.id, what: [{ element: id(501) }, { element: id(502) }, { pattern: id(601) }] }]);
+    expect(target.querySelector('[data-testid="copy-page"]')).toBeNull();
+    expect(words(target.querySelector('.said')?.textContent)).toBe('Copied 3 items to Mine.');
+    expect(document.activeElement).toBe(target.querySelector('.said'));
+    const left = target.querySelector('[data-testid="left-out"]');
+    expect(words(left?.querySelector('p')?.textContent)).toBe('Left out, because it belongs to Group standards:');
+    expect(Array.from(left?.querySelectorAll('li') ?? []).map((l) => words(l.textContent))).toEqual(['Billing: the extra field Region', 'Web app: the approved item PostgreSQL']);
+    expect(tr.sentOf('register.search').length).toBeGreaterThan(reads);
+    expect(registerOf(tr.sentOf('register.search').at(-1)?.input)).toBe('main');
+  });
+
+  // Scenario: Edge case — one register only
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-52
+  it('offers no copy with one register, nor on the shared tier', async () => {
+    const one = await screen(several([]));
+    expect(await entries(one.target.querySelector('.screen-header'))).not.toContain('Copy from another register…');
+    const { target } = await screen(several([GROUP], (t) => t.on('register.status', ok({ changes: 0, conflicts: 0, team: [SERVER, id(77)], shared_revision: 4, last_pull: null }))));
+    const tiers = target.querySelector('.tier-switch select') as HTMLSelectElement;
+    expect(await entries(target.querySelector('.screen-header'))).toContain('Copy from another register…');
+    tiers.value = 'shared';
+    tiers.dispatchEvent(new Event('change', { bubbles: true }));
+    await flush();
+    expect(await entries(target.querySelector('.screen-header'))).not.toContain('Copy from another register…');
+  });
+
+  // Scenario: Edge case — another register is chosen halfway
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-52
+  it('with several registers asks which, has the patterns first when opened there, and another register clears the choice', async () => {
+    const { target, tr } = await screen(several([GROUP, LABS]), 'patterns');
+    const page = await openCopy(target);
+    expect(page.querySelector<HTMLSelectElement>('select[name="from"]')?.value).toBe('');
+    expect(page.querySelector('[data-widget="element-list"]')).toBeNull();
+    await from(page, GROUP.id);
+    expect(Array.from(page.querySelectorAll('.element-list h3, .patterns h3')).map((h) => words(h.textContent))).toEqual(['Reference patterns', 'Elements']);
+    await pick(page, 'Billing', 'Web app');
+    expect(chosen(page)).toMatch(/^2 chosen\./);
+    await from(page, LABS.id);
+    expect(chosen(page)).toBe('Nothing chosen yet.');
+    expect(buttonNamed('Copy', page)?.disabled).toBe(true);
+    expect(words(page.textContent)).toContain('This register has no reference patterns.');
+    expect((tr.sentOf('register.search').at(-1)?.input as Input).at).toEqual({ in: 'named', register: LABS.id });
+    await click('Cancel', page);
+    expect(target.querySelector('[data-testid="copy-page"]')).toBeNull();
+    expect(tr.sentOf('register.copy')).toHaveLength(0);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-52
+  it('lets no more than a hundred be chosen', async () => {
+    const many = Array.from({ length: 101 }, (_, n) => element(1000 + n, `E${n}`));
+    const { target } = await screen(several([GROUP], (t) => t.on('register.search', page(many))));
+    const copy = await openCopy(target);
+    const all = copy.querySelector<HTMLInputElement>('thead input') as HTMLInputElement;
+    expect(all.disabled).toBe(true);
+    for (let n = 0; n < 100; n += 1) box(copy, `E${n}`).click();
+    await flush();
+    expect(chosen(copy)).toMatch(/^100 chosen\..* At most 100 at a time$/);
+    expect([box(copy, 'E100').disabled, box(copy, 'Web app').disabled, box(copy, 'E0').disabled]).toEqual([true, true, false]);
+    await pick(copy, 'E0');
+    expect([box(copy, 'E100').disabled, box(copy, 'Web app').disabled]).toEqual([false, false]);
+  });
+
+  // Scenario: Error path — the copy is refused
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-52
+  it('a refused copy keeps what still exists chosen', async () => {
+    const { target, tr } = await screen(several([GROUP], (t) => {
+      t.on('register.copy', err('RGS_STORE', ''));
+      t.on('register.get', (input) => ((input as Input).id === id(502) ? err('RGS_NOT_FOUND', '') : ok({ element: element(501, 'Billing'), relations: [] })));
+      t.on('register.get_planning', ok({ record: pattern(601, 'Web app'), children: [], names: [] }));
+    }));
+    const page = await openCopy(target);
+    await pick(page, 'Billing', 'Gateway', 'Web app');
+    await click('Copy', page);
+    expect(page.querySelector('.error-line')).not.toBeNull();
+    expect(chosen(page)).toMatch(/^3 chosen\./);
+    tr.on('register.copy', err('RGS_NOT_FOUND', ''));
+    const reads = tr.sentOf('register.search').length;
+    await click('Copy', page);
+    expect(page.querySelector('.error-line')).not.toBeNull();
+    expect(chosen(page)).toMatch(/^2 chosen\./);
+    expect([box(page, 'Billing').checked, box(page, 'Gateway').checked, box(page, 'Web app').checked]).toEqual([true, false, true]);
+    expect(tr.sentOf('register.search').length).toBeGreaterThan(reads);
+    expect(words(target.querySelector('.said')?.textContent)).toBe('');
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-52
+  it('a register deleted meanwhile is no longer offered, and none is chosen', async () => {
+    const { target, tr } = await screen(several([GROUP, LABS]));
+    const page = await openCopy(target);
+    await from(page, GROUP.id);
+    await pick(page, 'Billing');
+    tr.on('register.copy', err('RGS_REGISTER_UNKNOWN', 'It may have been deleted.'));
+    tr.on('register.list', ok([MINE, LABS]));
+    await click('Copy', page);
+    const still = target.querySelector('[data-testid="copy-page"]') as HTMLElement;
+    expect(words(still.querySelector('.error-line')?.textContent)).toContain('It may have been deleted.');
+    expect(still.querySelector<HTMLSelectElement>('select[name="from"]')?.value).toBe('');
+    expect(Array.from(still.querySelectorAll('select[name="from"] option')).map((o) => words(o.textContent))).toEqual(['Choose a register', 'Labs']);
+    expect(chosen(still)).toBe('Nothing chosen yet.');
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-52
+  it('a list that cannot be read says so in its place, and the other can be used', async () => {
+    const { target, tr } = await screen(several([GROUP], (t) => t.on('register.list_planning', err('RGS_STORE', '', { action: 'try_again' }))));
+    const page = await openCopy(target);
+    const patterns = page.querySelector('.patterns') as HTMLElement;
+    expect(patterns.querySelector('.error-line')).not.toBeNull();
+    await pick(page, 'Billing');
+    expect(buttonNamed('Copy', page)?.disabled).toBe(false);
+    tr.on('register.list_planning', () => ok({ items: [pattern(601, 'Web app')], next_cursor: null }));
+    await click('Try again', patterns);
+    expect(box(page, 'Web app')).not.toBeNull();
+    expect(box(page, 'Billing').checked).toBe(true);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-53
+  it('the import page says which register the file is from, when it names one, and which it goes into', async () => {
+    const preview = { import_id: id(700), made_at: '2026-12-01T10:00:00Z', added: 1, changed: 0, same: 0, refused_total: 0, rows: [], refused: [] };
+    for (const [register_name, named] of [['Group standards', true], [null, false]] as const) {
+      const { target } = await screen(several([], (t) => t.on('register.read_import', ok({ ...preview, register_name }))));
+      await fromMenu(target.querySelector('.screen-header'), 'Import…');
+      const said = words(target.querySelector('.planning-form')?.textContent);
+      expect(said.includes('From the register Group standards')).toBe(named);
+      expect(said).toContain('Into Mine');
+    }
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-53
+  it('says under the choice of an agent’s access which register it is for', async () => {
+    const { target } = await draw(RegisterAccess as Component<never>, { workspaceId: WORKSPACE, agentInstanceId: id(70) }, transport((t) => t.on('register.access', ok({ agent_instance_id: id(70), workspace_id: WORKSPACE, level: 'read' }))));
+    expect(words(target.querySelector('.hint')?.textContent)).toBe('For this workspace’s register, Mine.');
   });
 });

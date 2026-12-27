@@ -1589,3 +1589,51 @@ None.
 ### Gaps
 
 None.
+
+
+## Amendment 2026-12-27 — A server that is started before it offers a tool (MCP-LS-1 to MCP-LS-4) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.35. Source: OrdinDesktop.md DSK-RG-9 item 2 ("open sessions gain or lose the tool without a restart"), which SA-RECON-02 does not allow for a session that was opened while the architecture register was switched off. Evidence read: SA-RECON-02 and *Internal Logic* C 5 and C2 7a above; `crates/ordin-mcp-front/src/front.rs` (`open_session`), `crates/ordin-mcp-front/src/provider.rs` (`ToolProvider`), `crates/ordin-register/src/provider.rs` (`offer`), `crates/ordin-copilot-adapter/src/session.rs`.
+>
+> Every section above stays in force except where an item below names what it changes.
+
+- **MCP-LS-1 Named ahead.** `ToolProvider` gains one method with a default, so no other provider changes:
+  ```rust
+  /// Servers to launch for this session although they offer it no tool yet, because one may be offered
+  /// while the session is open. Must not block. Default: none.
+  fn launched_ahead(&self, _grant: &SessionGrant) -> Vec<ServerName> {
+      Vec::new()
+  }
+  ```
+- **MCP-LS-2 Launch.** Amends *Internal Logic* C 5.5. `SessionMcpConfig` holds one `McpServerLaunch` for each server with at least one offered tool and for each server its provider names in `launched_ahead`, each server once, sorted by server name. `launched_ahead` is read after `offer` succeeded. A name the provider neither claimed at registration nor lists under its prefix is dropped and logged `warn` `mcp_front.offer_ignored` {`provider_id`, `server`}. `offered_tools` and `tool_count` count offered tools only.
+- **MCP-LS-3 While it offers nothing.** The bridge handshake accepts the server, because it is among the session's launched servers. `tools/list` answers `{"tools": []}`. A `tools/call` on it → `MCP_TOOL_NOT_OFFERED`. `tools_changed(server)` then adds its tools and sends `notifications/tools/list_changed`, as C2 7a says for every launched server. SA-RECON-02 is unchanged for a server that was not launched.
+- **MCP-LS-4 Who uses it.** The Register Service's provider names the server `register` while the register is switched off (RegisterService.md RGS-SW-1), except for a session whose caller is `ToolCaller::HostedAgent`, which never has the tool. While the register is switched on it names none. No other provider names a server. A Copilot session reads its tools once, when it is created, so it is offered the tool at its next session.
+
+| Failure | Code | Outcome |
+|---|---|---|
+| `launched_ahead` names a server of another provider | none; `mcp_front.offer_ignored` is logged | The session opens without that server |
+| A call reaches the server before it offers a tool | `MCP_TOOL_NOT_OFFERED` | The harness gets the refusal; the provider is not called |
+| `offer` fails after `tools_changed` | none; `mcp_front.tools_changed_failed` is logged | The server stays launched and offers no tool |
+
+```gherkin
+Feature: A server that is started before it offers a tool (MCP-LS-1 to MCP-LS-4)
+  Scenario: Happy path — the register is switched on during a conversation
+    Given a Claude Code session opened while the register was switched off
+    When the person switches the register on
+    Then the session receives notifications/tools/list_changed and its next tools/list holds the tool "register"
+  Scenario: Edge case — nothing is offered yet
+    Given the same session before the switch
+    When its harness asks the server "register" for tools/list
+    Then the answer is an empty list, and offered_tools does not name "register"
+  Scenario: Edge case — an agent without access
+    Given a session of an agent with no access to the register, opened while the register was switched off
+    When the person switches the register on
+    Then the session is offered no tool of the server "register"
+  Scenario: Error path — a name that is not the provider's own
+    When a provider names a server that another provider claimed
+    Then the session opens without it and mcp_front.offer_ignored is logged
+```
+
+### Gaps
+
+None.

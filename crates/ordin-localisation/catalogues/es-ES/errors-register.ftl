@@ -37,10 +37,10 @@ error-rgs-import-too-new = Ese archivo se creó con una versión más reciente d
 error-rgs-import-stale = Tu registro ha cambiado desde que abriste el archivo. Vuelve a abrirlo para ver qué cambiaría ahora.
 error-rgs-field-in-use = Algunos elementos todavía usan este campo. Vacíalo primero en esos elementos.
 error-rgs-no-register = Este espacio de trabajo todavía no tiene un registro de arquitectura. Abre Arquitectura para elegir uno.
-error-rgs-register-unknown = Este espacio de trabajo no usa ese registro.
+error-rgs-register-unknown = Ese registro no está disponible aquí. Puede que se haya eliminado.
 error-rgs-register-name = Ya tienes un registro con ese nombre. Elige otro nombre.
-error-rgs-register-limit = Son más registros de los que ordin puede guardar o mostrar aquí. Quita uno primero.
-error-rgs-other-register = Eso pertenece a otro registro, que aquí solo se puede leer. Cópialo a este registro para trabajar en ello.
+error-rgs-register-limit = Son más registros de los que ordin puede guardar. Elimina uno primero.
+error-rgs-other-register = Eso solo se puede cambiar en un espacio de trabajo que use su registro.
 error-rgs-team-taken = Otro de tus registros ya está conectado a este equipo. Un equipo tiene un registro en cada ordenador.
 # ordin-register-runtime, Register Runtime: the shared register on the team server
 error-rrt-invalid = Algunos de estos cambios incumplen las reglas del registro, así que no se ha compartido ninguno. Corrígelos y vuelve a publicar.

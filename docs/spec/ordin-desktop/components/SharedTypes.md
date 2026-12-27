@@ -1098,3 +1098,31 @@ Feature: Naming a register (ST-RG-1)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-27 — A workspace reaches one register (ST-RG-2) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.36 (decision 141, ADR-151 note of 2026-12-27 on one register for each workspace, UX-A121). Amends ST-RG-1. Owner of the rules: RegisterService.md RGS-OR-1 to RGS-OR-5.
+
+- **ST-RG-2 Two ways to say which register.** `RegisterAt` loses the variant `Shown`. `RegisterId` and the rest of ST-RG-1 are unchanged.
+
+```rust
+#[serde(tag = "in", rename_all = "snake_case")]
+pub enum RegisterAt {
+    Main { workspace_id: WorkspaceId },   // the workspace's register
+    Named { register: RegisterId },       // any register by its id: from Settings, and to choose what to copy
+}
+```
+
+```gherkin
+Feature: A workspace reaches one register (ST-RG-2)
+  Scenario: Happy path — the workspace's register
+    When {"in":"main","workspace_id":"0194a000-0000-7000-8000-0000000000aa"} is read
+    Then it is RegisterAt::Main for that workspace
+  Scenario: Edge case — a register to copy from
+    When {"in":"named","register":"0194a000-0000-7000-8000-0000000000bb"} is read
+    Then it is RegisterAt::Named
+  Scenario: Error path — the variant that is gone
+    Then {"in":"shown","workspace_id":"0194a000-0000-7000-8000-0000000000aa","register":"0194a000-0000-7000-8000-0000000000bb"} fails to deserialise
+```
+
+**Gaps:** None.

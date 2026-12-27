@@ -575,8 +575,6 @@ impl CommandInput for WorkspaceRegistersInput {
 pub struct SetWorkspaceRegistersInput {
     pub workspace_id: WorkspaceId,
     pub main: RegisterId,
-    /// In the person's order.
-    pub shown: Vec<RegisterId>,
 }
 
 impl CommandInput for SetWorkspaceRegistersInput {
@@ -585,13 +583,14 @@ impl CommandInput for SetWorkspaceRegistersInput {
     }
 }
 
-/// `register.copy`: from a register the workspace shows into its main one.
+/// `register.copy`: from any other register into the workspace's own.
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct CopyInput {
     pub workspace_id: WorkspaceId,
     pub from: RegisterId,
-    pub what: CopyWhat,
+    /// 1–100 items.
+    pub what: Vec<CopyWhat>,
 }
 
 impl CommandInput for CopyInput {
@@ -616,7 +615,6 @@ pub struct RegisterSummary {
     pub elements: u32,
     pub team: Option<(BackendId, TeamId)>,
     pub main_of: Vec<WorkspaceId>,
-    pub shown_in: Vec<WorkspaceId>,
 }
 
 /// What deleting a register would delete, and who uses it.
@@ -629,16 +627,13 @@ pub struct RegisterContents {
     pub fields: u32,
     pub unpublished: u32,
     pub main_of: Vec<WorkspaceId>,
-    pub shown_in: Vec<WorkspaceId>,
 }
 
-/// The registers a workspace uses; `main` null is a workspace that has not chosen.
+/// The register a workspace uses; `main` null is a workspace that has not chosen.
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub struct WorkspaceRegisters {
     pub main: Option<RegisterName>,
-    /// In the person's order.
-    pub shown: Vec<RegisterName>,
 }
 
 /// A register's id and name.
@@ -649,11 +644,11 @@ pub struct RegisterName {
     pub name: String,
 }
 
-/// The copy, the number of items written, and what was left out.
+/// The copies in the order asked for, the number of items written, and what was left out.
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub struct Copied {
-    pub id: RegisterItemId,
+    pub ids: Vec<RegisterItemId>,
     pub items: u32,
     pub left_out: Vec<LeftOut>,
 }

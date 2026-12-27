@@ -205,10 +205,6 @@ impl Register {
     ) -> Result<DeleteCount, RegisterError> {
         let writer = self.inner.write.lock().await;
         let mut tx = store::begin(&self.inner.pool).await?;
-        if let DeleteWhat::Items { ids } = &what {
-            let named: Vec<_> = ids.iter().map(|id| ("ids".to_owned(), *id)).collect();
-            self.held_elsewhere(&mut tx, &named).await?;
-        }
         let doomed = doomed(&mut tx, self.id, &what).await?;
         let count = doomed.count();
         if count != expect {

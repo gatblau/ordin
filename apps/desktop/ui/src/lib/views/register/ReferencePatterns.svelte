@@ -39,6 +39,8 @@
     | { kind: 'line'; start: LineStart };
   interface Props {
     handle: RegisterHandle;
+    /** The register's name, for the forms that add to it. */
+    register: string;
     tier: Tier;
     /** The pattern that is open; `null` is the list. */
     chosen?: string | null;
@@ -49,7 +51,7 @@
     /** Something was changed on the picture, which this screen has read again itself. */
     onedited?: () => void;
   }
-  let { handle, tier, chosen = $bindable(null), adding = $bindable(false), onopen, onchanged, onedited }: Props = $props();
+  let { handle, register, tier, chosen = $bindable(null), adding = $bindable(false), onopen, onchanged, onedited }: Props = $props();
 
   let patterns = $state.raw<PlanningOut[]>([]);
   let tally = $state.raw<ReadonlyMap<string, { roles: number; applications: number }>>(new Map());
@@ -274,7 +276,7 @@
 
 {#if form !== null}
   {#if form.kind === 'pattern'}
-    <PatternForm {handle} was={form.was} onclose={close} onsaved={(id) => saved(id)} />
+    <PatternForm {handle} {register} was={form.was} onclose={close} onsaved={(id) => saved(id)} />
   {:else if form.kind === 'role'}
     <PatternRoleForm {handle} pattern={chosen ?? ''} was={form.was} {names} onclose={close} onsaved={() => saved()} />
   {:else if form.kind === 'link'}

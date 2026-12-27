@@ -212,11 +212,14 @@
       "type": "string"
     },
     "Copied": {
-      "description": "The copy, the number of items written, and what was left out.",
+      "description": "The copies in the order asked for, the number of items written, and what was left out.",
       "properties": {
-        "id": {
-          "format": "uuid",
-          "type": "string"
+        "ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
         },
         "items": {
           "format": "uint32",
@@ -231,7 +234,7 @@
         }
       },
       "required": [
-        "id",
+        "ids",
         "items",
         "left_out"
       ],
@@ -239,14 +242,18 @@
     },
     "CopyInput": {
       "additionalProperties": false,
-      "description": "`register.copy`: from a register the workspace shows into its main one.",
+      "description": "`register.copy`: from any other register into the workspace's own.",
       "properties": {
         "from": {
           "format": "uuid",
           "type": "string"
         },
         "what": {
-          "$ref": "#/$defs/CopyWhat"
+          "description": "1–100 items.",
+          "items": {
+            "$ref": "#/$defs/CopyWhat"
+          },
+          "type": "array"
         },
         "workspace_id": {
           "format": "uuid",
@@ -2560,7 +2567,7 @@
       "description": "Which of the person's registers a request is for. No type that crosses to a team server holds one.",
       "oneOf": [
         {
-          "description": "The workspace's main register.",
+          "description": "The workspace's register.",
           "properties": {
             "in": {
               "const": "main",
@@ -2578,30 +2585,7 @@
           "type": "object"
         },
         {
-          "description": "One the workspace shows beside it; reads only.",
-          "properties": {
-            "in": {
-              "const": "shown",
-              "type": "string"
-            },
-            "register": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "workspace_id": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          "required": [
-            "in",
-            "workspace_id",
-            "register"
-          ],
-          "type": "object"
-        },
-        {
-          "description": "From Settings, with no workspace.",
+          "description": "Any register by its id: from Settings, and to choose what to copy.",
           "properties": {
             "in": {
               "const": "named",
@@ -2663,13 +2647,6 @@
           "minimum": 0,
           "type": "integer"
         },
-        "shown_in": {
-          "items": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "type": "array"
-        },
         "unpublished": {
           "format": "uint32",
           "minimum": 0,
@@ -2682,8 +2659,7 @@
         "planning",
         "fields",
         "unpublished",
-        "main_of",
-        "shown_in"
+        "main_of"
       ],
       "type": "object"
     },
@@ -2943,13 +2919,6 @@
         "name": {
           "type": "string"
         },
-        "shown_in": {
-          "items": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "type": "array"
-        },
         "team": {
           "maxItems": 2,
           "minItems": 2,
@@ -2973,8 +2942,7 @@
         "id",
         "name",
         "elements",
-        "main_of",
-        "shown_in"
+        "main_of"
       ],
       "type": "object"
     },
@@ -3445,14 +3413,6 @@
           "format": "uuid",
           "type": "string"
         },
-        "shown": {
-          "description": "In the person's order.",
-          "items": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "type": "array"
-        },
         "workspace_id": {
           "format": "uuid",
           "type": "string"
@@ -3460,8 +3420,7 @@
       },
       "required": [
         "workspace_id",
-        "main",
-        "shown"
+        "main"
       ],
       "type": "object"
     },
@@ -3754,7 +3713,7 @@
       "type": "object"
     },
     "WorkspaceRegisters": {
-      "description": "The registers a workspace uses; `main` null is a workspace that has not chosen.",
+      "description": "The register a workspace uses; `main` null is a workspace that has not chosen.",
       "properties": {
         "main": {
           "anyOf": [
@@ -3765,18 +3724,8 @@
               "type": "null"
             }
           ]
-        },
-        "shown": {
-          "description": "In the person's order.",
-          "items": {
-            "$ref": "#/$defs/RegisterName"
-          },
-          "type": "array"
         }
       },
-      "required": [
-        "shown"
-      ],
       "type": "object"
     },
     "WorkspaceRegistersInput": {

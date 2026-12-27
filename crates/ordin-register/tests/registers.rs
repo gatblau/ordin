@@ -1,13 +1,11 @@
-//! Making, naming, choosing and deleting registers (RegisterService.md RGS-NR-1, RGS-NR-3 and RGS-NR-4;
+//! Making, naming, choosing and deleting registers (RegisterService.md RGS-NR-1, RGS-NR-4 and RGS-OR-2;
 //! OrdinDesktop.md DSK-RG-8).
 
 mod support;
 
 use std::time::Instant;
 
-use ordin_register::{
-    Need, RegisterAccess, RegisterChoice, RegisterContents, RegisterSummary, WorkspaceRegisters,
-};
+use ordin_register::{Need, RegisterAccess, RegisterContents, RegisterSummary, WorkspaceRegisters};
 use ordin_types::domain::register::{RegisterAt, Tier};
 use ordin_types::{AgentInstanceId, RegisterId, WorkspaceId};
 use serde_json::{json, Value};
@@ -31,10 +29,9 @@ async fn create(rig: &Rig, name: &str, main_of: Option<WorkspaceId>) -> Register
     made.unwrap_or_else(|e| panic!("{name}: {e}"))
 }
 
-/// The ids of a workspace's registers: the main one and the shown ones.
-fn ids(of: &WorkspaceRegisters) -> (Option<RegisterId>, Vec<RegisterId>) {
-    let shown = of.shown.iter().map(|r| r.id).collect();
-    (of.main.as_ref().map(|r| r.id), shown)
+/// The id of a workspace's register.
+fn used(of: &WorkspaceRegisters) -> Option<RegisterId> {
+    of.main.as_ref().map(|r| r.id)
 }
 
 /// The Journal events of this module that `kind` names, oldest first.
@@ -61,7 +58,6 @@ async fn a_register_is_made_named_and_listed() {
         elements: 0,
         team: None,
         main_of: vec![workspace],
-        shown_in: vec![],
     };
     assert_eq!(made, expected);
 
@@ -129,74 +125,79 @@ async fn a_computer_holds_fifty_registers() {
     assert_eq!(refused.await.unwrap_err().code(), "RGS_REGISTER_LIMIT");
     assert_eq!(rig.registers.list().await.unwrap().len(), 50);
     let none = rig.registers.workspace(workspace).await.unwrap();
-    assert_eq!(ids(&none), (None, vec![]));
+    assert_eq!(used(&none), None);
 }
 
-// spec: ordin-desktop/components/RegisterService#RGS-NR-3
+// spec: ordin-desktop/components/RegisterService#RGS-OR-2
 #[tokio::test]
-async fn a_workspace_chooses_its_registers() {
+async fn a_workspace_uses_one_register() {
     let rig = Rig::new().await;
-    let mut all = vec![id(FIRST)];
-    for n in 1..=5 {
-        all.push(create(&rig, &format!("R{n}"), None).await.id);
-    }
+    let first = id(FIRST);
+    let second = create(&rig, "R1", None).await.id;
     let (workspace, other) = (WorkspaceId::new(), WorkspaceId::new());
-    let set = |workspace_id, main: RegisterId, shown: Vec<RegisterId>| {
-        rig.registers
-            .set_workspace(workspace_id, RegisterChoice { main, shown })
-    };
-    set(other, all[1], vec![all[0]]).await.unwrap();
-
-    // The person's order is kept; the main one and a repeat are dropped before the shown ones are counted.
-    let shown = vec![all[4], all[0], all[2], all[4], all[1], all[3]];
-    let stored = set(workspace, all[0], shown).await.unwrap();
-    let expected = (Some(all[0]), vec![all[4], all[2], all[1], all[3]]);
-    assert_eq!(ids(&stored), expected);
-    assert_eq!(stored.shown[0].name, "R4");
+    let set = |workspace_id, main: RegisterId| rig.registers.set_workspace(workspace_id, main);
+    let now = |workspace_id| rig.registers.workspace(workspace_id);
+    set(other, second).await.unwrap();
+    let stored = set(workspace, first).await.unwrap();
+    assert_eq!(used(&stored), Some(first));
     assert_eq!(
         events(&rig, "register_workspace_set").await.pop().unwrap(),
-        json!({ "register_id": FIRST, "workspace_id": workspace, "shown": 4 })
+        json!({ "register_id": FIRST, "workspace_id": workspace })
     );
 
-    // A refused choice stores nothing.
-    for (main, shown, code) in [
-        (
-            all[1],
-            [0, 2, 3, 4, 5].map(|n| all[n]).to_vec(),
-            "RGS_REGISTER_LIMIT",
-        ),
-        (all[1], vec![RegisterId::new()], "RGS_REGISTER_UNKNOWN"),
-        (RegisterId::new(), vec![], "RGS_REGISTER_UNKNOWN"),
-    ] {
-        assert_eq!(set(workspace, main, shown).await.unwrap_err().code(), code);
-        let now = rig.registers.workspace(workspace).await.unwrap();
-        assert_eq!(now, stored);
-    }
+    // An unknown one is not stored.
+    let refused = set(workspace, RegisterId::new()).await.unwrap_err();
+    assert_eq!(refused.code(), "RGS_REGISTER_UNKNOWN");
+    assert_eq!(now(workspace).await.unwrap(), stored);
 
-    // The agents' levels stay when the main register changes, and a new one keeps the shown ones.
+    // The agents' levels stay when the register changes.
     let agent = AgentInstanceId::new();
     let level = RegisterAccess::ReadAndEdit;
     let access = || rig.registers.access(workspace, agent);
-    rig.registers
-        .set_access(workspace, agent, Some(level))
-        .await
-        .unwrap();
-    set(workspace, all[2], vec![all[0]]).await.unwrap();
+    let given = rig.registers.set_access(workspace, agent, Some(level));
+    given.await.unwrap();
+    set(workspace, second).await.unwrap();
     assert_eq!(access().await.unwrap(), level);
     let new = create(&rig, "New", Some(workspace)).await.id;
-    let now = rig.registers.workspace(workspace).await.unwrap();
-    assert_eq!(ids(&now), (Some(new), vec![all[0]]));
+    assert_eq!(used(&now(workspace).await.unwrap()), Some(new));
 
     // A workspace that is gone takes its choice and its levels with it, and nothing else.
     let before = rows_of(&rig.store, FIRST).await;
-    let kept = rig.registers.workspace(other).await.unwrap();
     rig.registers.workspace_removed(workspace).await.unwrap();
-    let gone = rig.registers.workspace(workspace).await.unwrap();
-    assert_eq!(ids(&gone), (None, vec![]));
+    assert_eq!(used(&now(workspace).await.unwrap()), None);
     assert_eq!(access().await.unwrap(), RegisterAccess::None);
-    assert_eq!(rig.registers.workspace(other).await.unwrap(), kept);
+    assert_eq!(used(&now(other).await.unwrap()), Some(second));
     assert_eq!(rows_of(&rig.store, FIRST).await, before);
-    assert_eq!(rig.registers.list().await.unwrap().len(), 7);
+    assert_eq!(rig.registers.list().await.unwrap().len(), 3);
+}
+
+// Scenario: Edge case — a choice stored before
+// spec: ordin-desktop/components/RegisterService#RGS-OR-3
+#[tokio::test]
+async fn the_choices_stored_before_are_gone_after_a_start_and_no_register_is() {
+    let rig = Rig::new().await;
+    rig.el("application", "Billing").await;
+    let second = create(&rig, "Group standards", None).await.id;
+    let workspace = rig.workspace().await;
+    let shown = "INSERT INTO register_workspaces SELECT workspace_id, (SELECT id FROM register_registers WHERE name = 'Group standards'), 'shown', 1 FROM register_workspaces";
+    run(&rig, &[shown]).await;
+    let of = |register: String| async { rows_of(&rig.store, &{ register }).await };
+    let before = (of(FIRST.into()).await, of(second.to_string()).await);
+    let list = rig.registers.list().await.unwrap();
+    for _ in 0..2 {
+        let stop = tokio_util::sync::CancellationToken::new();
+        rig.registers.start(stop.clone()).await.unwrap();
+        stop.cancel();
+        let left = "SELECT count(*) FROM register_workspaces WHERE role = 'shown'";
+        assert_eq!(rig.count(left).await, 0);
+        let now = rig.registers.workspace(workspace).await.unwrap();
+        assert_eq!(used(&now), Some(id(FIRST)));
+        assert_eq!(rig.registers.list().await.unwrap(), list);
+        assert_eq!(
+            (of(FIRST.into()).await, of(second.to_string()).await),
+            before
+        );
+    }
 }
 
 // spec: ordin-desktop/components/RegisterService#RGS-NR-4
@@ -226,15 +227,11 @@ async fn a_deleted_register_leaves_no_row_and_no_other_changes() {
         ],
     )
     .await;
-    let (uses, shows) = (WorkspaceId::new(), WorkspaceId::new());
+    let (uses, other_one) = (WorkspaceId::new(), WorkspaceId::new());
     let (first, second) = (id(FIRST), id(SECOND));
-    for (workspace, main, shown) in [(uses, second, first), (shows, first, second)] {
-        let shown = vec![shown];
-        let choice = RegisterChoice { main, shown };
-        rig.registers
-            .set_workspace(workspace, choice)
-            .await
-            .unwrap();
+    for (workspace, main) in [(uses, second), (other_one, first)] {
+        let set = rig.registers.set_workspace(workspace, main);
+        set.await.unwrap();
     }
     let agent = AgentInstanceId::new();
     let level = RegisterAccess::Read;
@@ -249,7 +246,6 @@ async fn a_deleted_register_leaves_no_row_and_no_other_changes() {
         fields: 1,
         unpublished: 6,
         main_of: vec![uses],
-        shown_in: vec![shows],
     };
     assert_eq!(contents, expected);
 
@@ -304,11 +300,11 @@ async fn a_deleted_register_leaves_no_row_and_no_other_changes() {
         ]
     );
 
-    // The workspace has no main register now, still shows the other one, and its agents keep their levels.
+    // The workspace has no register now, the other keeps its own, and its agents keep their levels.
     let now = rig.registers.workspace(uses).await.unwrap();
-    assert_eq!(ids(&now), (None, vec![first]));
-    let now = rig.registers.workspace(shows).await.unwrap();
-    assert_eq!(ids(&now), (Some(first), vec![]));
+    assert_eq!(used(&now), None);
+    let now = rig.registers.workspace(other_one).await.unwrap();
+    assert_eq!(used(&now), Some(first));
     let at = RegisterAt::Main { workspace_id: uses };
     let none = rig.registers.at(at, Need::Read).await.err().unwrap();
     assert_eq!(none.code(), "RGS_NO_REGISTER");

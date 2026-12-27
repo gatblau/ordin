@@ -1,4 +1,5 @@
-//! Which registers the `register` tool reaches for each caller (RegisterService.md RGS-NR-6).
+//! Which registers the `register` tool reaches for each caller (RegisterService.md RGS-NR-6 and
+//! RGS-OR-5).
 
 mod support;
 
@@ -7,13 +8,13 @@ use std::time::{Duration, Instant};
 use ordin_mcp_front::{
     CallVia, ProgressSink, ServerName, ToolCallContext, ToolCaller, ToolFailure, ToolKey,
 };
-use ordin_register::{ElementInput, Need, Register, RegisterAccess, RegisterChoice};
+use ordin_register::{ElementInput, Need, Register, RegisterAccess};
 use ordin_types::domain::register::{ExtraFieldDecl, Provenance, RegisterAt};
-use ordin_types::{AgentInstanceId, RegisterId, RegisterItemId, RunId, ToolRequestId, WorkspaceId};
+use ordin_types::{AgentInstanceId, RegisterItemId, RunId, ToolRequestId, WorkspaceId};
 use serde_json::{json, Value};
-use support::{rows_of, Rig, FIRST};
+use support::{rows_of, Rig};
 
-/// A workspace with the main register A that shows B; C is in another workspace.
+/// A workspace with the register A; B and C are those of other workspaces.
 struct Three {
     rig: Rig,
     workspace: WorkspaceId,
@@ -70,11 +71,8 @@ impl Three {
         let (b, c) = (made("Group standards").await, made("Secret plans").await);
         let a = held(rig.service.clone(), "My architecture").await;
         let workspace = WorkspaceId::new();
-        let choice = RegisterChoice {
-            main: a.register.id(),
-            shown: vec![b.register.id()],
-        };
-        let set = rig.registers.set_workspace(workspace, choice).await;
+        let set = rig.registers.set_workspace(workspace, a.register.id());
+        let set = set.await;
         set.unwrap();
         Three {
             rig,
@@ -150,19 +148,13 @@ const READS: [&str; 8] = [
     "get_planning",
 ];
 /// The other actions, the delete last.
-const OTHERS: [&str; 6] = [
-    "registers",
-    "upsert",
-    "upsert_planning",
-    "pull",
-    "publish",
-    "delete",
-];
+const OTHERS: [&str; 5] = ["upsert", "upsert_planning", "pull", "publish", "delete"];
 
-// Scenario: Agents — each action, each caller, each register
+// Scenario: Agents — each action, each caller
 // spec: ordin-desktop/components/RegisterService#RGS-NR-6
+// spec: ordin-desktop/components/RegisterService#RGS-OR-5
 #[tokio::test]
-async fn each_action_of_each_caller_reaches_the_registers_of_its_workspace() {
+async fn each_action_of_each_caller_is_for_the_register_of_its_workspace() {
     use RegisterAccess::{None as Nothing, Read, ReadAndEdit, ReadEditAndAskToPublish};
     let three = Three::new().await;
     let store = &three.rig.store;
@@ -188,61 +180,29 @@ async fn each_action_of_each_caller_reaches_the_registers_of_its_workspace() {
                 "publish" => ReadEditAndAskToPublish,
                 _ => Read,
             };
-            let mut unknown = Vec::new();
-            // A last, so that its delete comes after the refusals.
-            for (held, id) in [
-                (&three.c, Some(three.c.register.id())),
-                (&three.c, Some(RegisterId::new())),
-                (&three.b, Some(three.b.register.id())),
-                (&three.a, None),
-                (&three.a, Some(three.a.register.id())),
-            ] {
-                // Each delete needs an application of its own.
-                let own;
-                let mut arguments = arguments(action, held);
-                if action == "delete" && held.name == three.a.name {
-                    own = three.rig.el("application", "Short-lived").await;
-                    arguments["id"] = json!(own);
-                }
-                if let Some(id) = id {
-                    arguments["register"] = json!(id);
-                }
-                let case = format!("{caller:?} {level:?} {arguments}");
-                let answer = three.call_as(caller, arguments).await;
-                let code = answer.as_ref().err().map(|f| f.code.as_str());
-                if level < needs {
-                    assert_eq!(code, Some("RGS_PERMISSION"), "{case}");
-                } else if held.name == three.c.name {
-                    assert_eq!(code, Some("RGS_REGISTER_UNKNOWN"), "{case}");
-                    let refused = answer.unwrap_err();
-                    unknown.push((refused.code, refused.message, refused.retryable));
-                } else if held.name == three.b.name && !READS.contains(&action) {
-                    assert_eq!(code, Some("RGS_OTHER_REGISTER"), "{case}");
-                } else if matches!(action, "pull" | "publish") {
-                    assert_eq!(code, Some("RGS_NOT_CONNECTED"), "{case}");
-                } else if action == "registers" {
-                    let name = |of: &Held| json!({ "id": of.register.id(), "name": of.name });
-                    let chosen = json!({ "main": name(&three.a), "shown": [name(&three.b)] });
-                    assert_eq!(answer.unwrap(), chosen, "{case}");
-                } else {
-                    let answer = answer.unwrap_or_else(|f| panic!("{case}: {}", f.code));
-                    let from = json!({ "id": held.register.id(), "name": held.name });
-                    assert_eq!(answer["register"], from, "{case}");
-                    if matches!(action, "search" | "get") {
-                        let other = if held.name == three.a.name {
-                            &three.b
-                        } else {
-                            &three.a
-                        };
-                        let shown = answer.to_string();
-                        assert!(shown.contains(&format!("App of {}", held.name)), "{case}");
-                        assert!(!shown.contains(&format!("App of {}", other.name)), "{case}");
-                    }
-                }
+            // Each delete needs an application of its own.
+            let own;
+            let mut arguments = arguments(action, &three.a);
+            if action == "delete" {
+                own = three.rig.el("application", "Short-lived").await;
+                arguments["id"] = json!(own);
             }
-            // A register that is hidden and one that does not exist answer alike.
-            if let [hidden, missing] = &unknown[..] {
-                assert_eq!(hidden, missing);
+            let case = format!("{caller:?} {level:?} {arguments}");
+            let answer = three.call_as(caller, arguments).await;
+            let code = answer.as_ref().err().map(|f| f.code.as_str());
+            if level < needs {
+                assert_eq!(code, Some("RGS_PERMISSION"), "{case}");
+            } else if matches!(action, "pull" | "publish") {
+                assert_eq!(code, Some("RGS_NOT_CONNECTED"), "{case}");
+            } else {
+                let answer = answer.unwrap_or_else(|f| panic!("{case}: {}", f.code));
+                let from = json!({ "id": three.a.register.id(), "name": three.a.name });
+                assert_eq!(answer["register"], from, "{case}");
+                if matches!(action, "search" | "get") {
+                    let answer = answer.to_string();
+                    assert!(answer.contains("App of My architecture"), "{case}");
+                    assert!(!answer.contains("App of Group standards"), "{case}");
+                }
             }
         }
     }
@@ -253,71 +213,82 @@ async fn each_action_of_each_caller_reaches_the_registers_of_its_workspace() {
     assert_eq!(after, others);
 }
 
-// spec: ordin-desktop/components/RegisterService#RGS-NR-6
-// spec: ordin-desktop/components/RegisterService#RGS-NR-2
+// Scenario: Error path — an agent names a register
+// spec: ordin-desktop/components/RegisterService#RGS-OR-5
 #[tokio::test]
-async fn an_agents_change_stays_in_the_main_register() {
+async fn a_call_that_names_a_register_is_refused_before_it_runs() {
     let three = Three::new().await;
-    let before = rows_of(&three.rig.store, &three.a.register.id().to_string()).await;
-    let relation = |to: RegisterItemId| json!({ "action": "upsert", "relation": { "kind": "depends_on", "from": three.a.app, "to": to } });
-    let edit = |id: RegisterItemId| json!({ "action": "upsert", "element": { "id": id, "core_type": "application", "name": "Taken" } });
-    let shown = three.ask(relation(three.b.app)).await;
-    assert_eq!(shown.unwrap_err(), "RGS_OTHER_REGISTER");
-    let shown = three.ask(edit(three.b.app)).await;
-    assert_eq!(shown.unwrap_err(), "RGS_OTHER_REGISTER");
-    let hidden = three.ask(relation(three.c.app)).await;
-    let missing = three.ask(relation(RegisterItemId::new())).await;
-    assert_eq!(hidden.as_ref().unwrap_err(), "RGS_NOT_FOUND");
-    assert_eq!(hidden, missing);
-    let main = three.a.register.id().to_string();
-    assert_eq!(rows_of(&three.rig.store, &main).await, before);
-}
-
-// spec: ordin-desktop/components/RegisterService#RGS-NR-6
-#[tokio::test]
-async fn a_filter_is_checked_again_against_the_register_of_the_call() {
-    let three = Three::new().await;
-    let decl = json!({ "core_type": "application", "key": "hosting", "label": "Hosting", "kind": "string" });
-    let decl: ExtraFieldDecl = serde_json::from_value(decl).unwrap();
-    three.b.register.declare_field(decl).await.unwrap();
-    let filter = json!([{ "field": "extra.hosting", "op": "equals", "value": "cloud" }]);
-    let mut search = json!({ "action": "search", "types": ["application"], "filters": filter });
-    let main = three.ask(search.clone()).await;
-    assert_eq!(main.unwrap_err(), "RGS_FILTER_FIELD_UNKNOWN");
-    search["register"] = json!(three.b.register.id());
-    assert_eq!(three.ask(search).await.unwrap()["items"], json!([]));
-}
-
-// spec: ordin-desktop/components/RegisterService#RGS-NR-6
-#[tokio::test]
-async fn a_workspace_without_a_main_register_has_none_for_its_agents() {
-    let mut three = Three::new().await;
-    three.workspace = WorkspaceId::new();
-    let registers = three.ask(json!({ "action": "registers" })).await;
-    assert_eq!(registers.unwrap(), json!({ "main": null, "shown": [] }));
-    for action in READS
-        .into_iter()
-        .chain(OTHERS)
-        .filter(|a| *a != "registers")
-    {
-        let refused = three.ask(arguments(action, &three.a)).await;
-        assert_eq!(refused.unwrap_err(), "RGS_NO_REGISTER", "{action}");
-    }
-    // An id that is none is refused before the call; a null is no name.
     let provider = three.rig.registers.tool_provider();
     let key = ToolKey {
         server: ServerName::new("register").unwrap(),
         tool: "register".into(),
     };
-    for (id, at) in [
-        (json!("Secret plans"), Some("/register")),
-        (json!(null), None),
-    ] {
-        let arguments = json!({ "action": "search", "register": id });
-        let problem = provider.check_arguments(&key, &arguments).err();
-        assert_eq!(problem.map(|p| p.at).as_deref(), at);
+    let refused = |arguments: Value| provider.check_arguments(&key, &arguments).err();
+    let ids = [&three.a, &three.b].map(|of| json!(of.register.id()));
+    for action in READS.into_iter().chain(OTHERS) {
+        for id in ids.iter().chain([&json!("Secret plans"), &json!(7)]) {
+            let mut arguments = arguments(action, &three.a);
+            arguments["register"] = id.clone();
+            let problem = refused(arguments).unwrap_or_else(|| panic!("{action} {id}"));
+            assert_eq!(problem.at, "/register");
+            assert_eq!(
+                problem.reason,
+                "register: the tool works on this workspace's register only."
+            );
+        }
+        // A null names nothing.
+        let mut arguments = arguments(action, &three.a);
+        arguments["register"] = json!(null);
+        assert!(refused(arguments).is_none(), "{action}");
     }
-    assert_eq!(three.rig.service.id().to_string(), FIRST);
+    let gone = refused(json!({ "action": "registers" }));
+    assert_eq!(gone.unwrap().at, "/action");
+    let schema = &provider.servers()[0].tools[0].input_schema;
+    assert_eq!(schema["properties"].get("register"), None);
+}
+
+// spec: ordin-desktop/components/RegisterService#RGS-OR-1
+#[tokio::test]
+async fn an_agents_change_cannot_name_an_item_of_another_register() {
+    let three = Three::new().await;
+    let before = rows_of(&three.rig.store, &three.a.register.id().to_string()).await;
+    let relation = |to: RegisterItemId| json!({ "action": "upsert", "relation": { "kind": "depends_on", "from": three.a.app, "to": to } });
+    let missing = three.ask(relation(RegisterItemId::new())).await;
+    assert_eq!(missing.as_ref().unwrap_err(), "RGS_NOT_FOUND");
+    for other in [&three.b, &three.c] {
+        assert_eq!(three.ask(relation(other.app)).await, missing);
+    }
+    let main = three.a.register.id().to_string();
+    assert_eq!(rows_of(&three.rig.store, &main).await, before);
+}
+
+// spec: ordin-desktop/components/RegisterService#RGS-OR-5
+#[tokio::test]
+async fn a_filter_is_checked_again_against_the_register_of_the_call() {
+    let mut three = Three::new().await;
+    let decl = json!({ "core_type": "application", "key": "hosting", "label": "Hosting", "kind": "string" });
+    let decl: ExtraFieldDecl = serde_json::from_value(decl).unwrap();
+    three.b.register.declare_field(decl).await.unwrap();
+    let filter = json!([{ "field": "extra.hosting", "op": "equals", "value": "cloud" }]);
+    let search = json!({ "action": "search", "types": ["application"], "filters": filter });
+    let own = three.ask(search.clone()).await;
+    assert_eq!(own.unwrap_err(), "RGS_FILTER_FIELD_UNKNOWN");
+    three.workspace = WorkspaceId::new();
+    let set = &three.rig.registers;
+    let set = set.set_workspace(three.workspace, three.b.register.id());
+    set.await.unwrap();
+    assert_eq!(three.ask(search).await.unwrap()["items"], json!([]));
+}
+
+// spec: ordin-desktop/components/RegisterService#RGS-OR-5
+#[tokio::test]
+async fn a_workspace_without_a_register_has_none_for_its_agents() {
+    let mut three = Three::new().await;
+    three.workspace = WorkspaceId::new();
+    for action in READS.into_iter().chain(OTHERS) {
+        let refused = three.ask(arguments(action, &three.a)).await;
+        assert_eq!(refused.unwrap_err(), "RGS_NO_REGISTER", "{action}");
+    }
 }
 
 // Scenario: Happy path — nobody is offered the tool; Error path — a session from before; Edge case — on again
@@ -338,7 +309,11 @@ async fn switched_off_nobody_has_the_tool_and_on_again_nothing_has_changed() {
         });
         let grant: ordin_mcp_front::SessionGrant = serde_json::from_value(grant).unwrap();
         let provider = registers.tool_provider();
-        async move { provider.offer(&grant).await.unwrap().len() }
+        async move {
+            let ahead = provider.launched_ahead(&grant);
+            let ahead: Vec<_> = ahead.iter().map(|s| s.as_str().to_owned()).collect();
+            (provider.offer(&grant).await.unwrap().len(), ahead)
+        }
     };
     let held = || async {
         let mut rows = Vec::new();
@@ -359,7 +334,13 @@ async fn switched_off_nobody_has_the_tool_and_on_again_nothing_has_changed() {
     registers.set_enabled(false).await.unwrap();
     assert!(!registers.enabled());
     for (caller, _) in callers {
-        assert_eq!(offered(caller).await, 0, "{caller:?}");
+        // Its server is started all the same, but for a caller that never has the tool.
+        // spec: ordin-desktop/components/McpFront#MCP-LS-4
+        let ahead = match caller {
+            ToolCaller::HostedAgent => vec![],
+            _ => vec!["register".to_owned()],
+        };
+        assert_eq!(offered(caller).await, (0, ahead), "{caller:?}");
         for action in READS.into_iter().chain(OTHERS) {
             let refused = three.call_as(caller, arguments(action, &three.a)).await;
             assert_eq!(refused.unwrap_err().code, "RGS_PERMISSION", "{action}");
@@ -372,7 +353,7 @@ async fn switched_off_nobody_has_the_tool_and_on_again_nothing_has_changed() {
     registers.set_enabled(true).await.unwrap();
     assert_eq!(held().await, before);
     for (caller, tools) in callers {
-        assert_eq!(offered(caller).await, tools, "{caller:?}");
+        assert_eq!(offered(caller).await, (tools, vec![]), "{caller:?}");
     }
     let found = three.ask(json!({ "action": "search" })).await;
     assert_eq!(found.unwrap()["register"]["name"], three.a.name);

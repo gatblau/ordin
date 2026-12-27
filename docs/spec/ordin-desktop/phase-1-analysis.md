@@ -1138,3 +1138,36 @@ None blocking.
 None blocking.
 
 **Gaps:** None.
+
+## Amendment 2026-12-27 — One register for each workspace (SA-RG-77 to SA-RG-82) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.36 (decision 141, ADR-151 note of 2026-12-27 on one register for each workspace, UX-A121). Withdraws SA-RG-47 and SA-RG-50, and the limit of 4 shown registers in SA-RG-48. Each may be overruled by the user.
+
+### Assumptions
+
+| ID | Area | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|---|
+| SA-RG-77 | Comparing registers | Two registers are compared by opening the workspace of each. | The user asked on 2026-12-27 why read-only registers are needed when a workspace can be made for each. | A view of two registers must be designed again. |
+| SA-RG-78 | Agents | An agent works on its workspace's register and reads no other. | It follows from one register for each workspace. | An agent cannot check work against another register; a level of access for a second one would be needed. |
+| SA-RG-79 | What can be copied from | Any other register on the computer, whichever workspaces use it. | All of them are the person's own (SA-RG-45). | The list needs a rule for what may be read from where. |
+| SA-RG-80 | Relations between copied items | They are not copied, even when both ends are. | It keeps one rule for one item and for many; the person adds the relation afterwards. | Copying a group of items takes more steps than it should. |
+| SA-RG-81 | Items of the same name | A copy is always a new item, and the page says so before copying. | Two systems can share a name, and nothing is matched by name (R-149). | The person deletes the copy that was not wanted. |
+| SA-RG-82 | Choices made before | The stored choice of shown registers is deleted at start, without a message. | It names no content; the registers themselves stay and are listed in Settings. | None known. |
+
+### Open Questions
+
+None blocking.
+
+**Gaps:** None.
+
+## Amendment 2026-12-27 — Large pictures of the register in a PDF (SA-RG-85) (Approved by the user 2026-12-27)
+
+| ID | Area | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|---|
+| SA-RG-85 | Paper | A PDF page larger than A4 is right for a large diagram. | It is read whole on a screen, and a printer can fit it to its paper. | On A4 paper its text is small; cutting would have to be offered as a choice. |
+
+### Open Questions
+
+None blocking.
+
+**Gaps:** None.

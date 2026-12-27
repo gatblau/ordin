@@ -2823,4 +2823,29 @@ async fn portfolio_and_matrix_over_the_large_register() {
         println!("{key:?}: p50 {:?}, p95 {:?}", elapsed[9], elapsed[18]);
         assert!(elapsed[18].as_millis() < 1_000, "{key:?} {:?}", elapsed[18]);
     }
+    // A hundred elements at once, into the register of 5,000.
+    // spec: ordin-desktop/components/RegisterService#RGS-OR-4
+    let beside = ordin_types::RegisterId::parse("00000000-0000-7000-8000-000000000002").unwrap();
+    let workspace = rig.workspace().await;
+    let some: Vec<String> = sqlx::query_scalar(
+        "SELECT id FROM register_items WHERE register_id = ? AND item_kind = 'element' LIMIT 100",
+    )
+    .bind(beside.to_string())
+    .fetch_all(rig.store.sqlite().unwrap())
+    .await
+    .unwrap();
+    let some = some
+        .iter()
+        .map(|id| ordin_types::RegisterItemId::parse(id).unwrap());
+    let some: Vec<_> = some.map(ordin_register::CopyWhat::Element).collect();
+    let mut elapsed = Vec::new();
+    for _ in 0..20 {
+        let started = std::time::Instant::now();
+        let copied = rig.registers.copy(workspace, beside, some.clone()).await;
+        elapsed.push(started.elapsed());
+        assert_eq!(copied.unwrap().ids.len(), 100);
+    }
+    elapsed.sort();
+    println!("100 copied: p50 {:?}, p95 {:?}", elapsed[9], elapsed[18]);
+    assert!(elapsed[18].as_millis() < 2_000, "{:?}", elapsed[18]);
 }

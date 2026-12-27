@@ -1811,3 +1811,10 @@ None. G-SY-1 is closed (CatalogueService.md CAT-TA-1 to CAT-TA-5).
 1. **Service.** RGS-SW-1 to RGS-SW-3. Gate: `cargo test -p ordin-register`, one test for each scenario row.
 2. **Setting and start.** DSK-RG-9, DSK-RG-10, SVC-RG-10 and the generated TypeScript. Gate: `cargo test -p ordin-service-api`; `cargo test -p ordin-desktop` with the default switches and with `--no-default-features`; a start with no register, with one, and with the value stored.
 3. **Screens.** SM-RG-45 to SM-RG-48 in four languages. Gate: the settings, tree, agents and register tests of `apps/desktop/ui`, the catalogue check and the check of recorded requests.
+
+## 7.31 One register for each workspace (*added 2026-12-27, ADR-151; Approved by the user 2026-12-27*)
+
+> derivedFromHld: 0.99.36. Specs: SharedTypes.md ST-RG-2; RegisterService.md RGS-OR-1 to RGS-OR-5; ServiceApi.md SVC-RG-11; ScreensModule.md SM-RG-49 to SM-RG-53; ErrorHandling.md EH-RG-6; phase-1-analysis.md SA-RG-77 to SA-RG-82. Replaces step 8 of §7.27 and depends on its steps 1 to 7, and on §7.30. Not on §7.29. No new crate, table, migration or dependency between crates.
+
+1. **Service and commands.** ST-RG-2, RGS-OR-1 to RGS-OR-5, SVC-RG-11, EH-RG-6 and the generated TypeScript. Gate: `cargo test -p ordin-register -p ordin-service-api`; `cargo test -p ordin-desktop` with the default switches and with `--no-default-features`; a start with a stored row of the role `shown`; the table of each tool action and caller; 100 elements copied within the limit, run alone.
+2. **Screens.** SM-RG-49 to SM-RG-53 in four languages. Gate: the register, settings and agents tests of `apps/desktop/ui`, the catalogue check, the check of recorded requests, and a PDF read back; then a smoke test by the user on a build with two registers and two workspaces.

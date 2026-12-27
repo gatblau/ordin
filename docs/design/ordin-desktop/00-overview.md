@@ -2,8 +2,8 @@
 
 > **Mode:** draft
 > **Generated from:** inline context — the user's decisions of January 2026 (see *Decision record* below)
-> **Revision:** 0.99.35
-> **Last updated:** 2026-12-26
+> **Revision:** 0.99.36
+> **Last updated:** 2026-12-27
 
 ## Summary
 
@@ -280,6 +280,7 @@ These are the user's decisions this draft is built on, quoted from the conversat
 137. The meeting minutes settings need no workspace (2026-12-26): "Meeting minutes in settings is empty", then "yes to both". The speech model, the recordings setting and OBS belong to the computer, so Settings shows them before any workspace exists (ScreensModule.md SM-MIN-ST-1; revision 0.99.32).
 138. Named architecture registers (2026-12-26): "you might like to have the freedom to focus on a specific register for certain activities, so separate per workspace and ability to read from different workspaces". A person may keep several registers, each with a name. A workspace has one main register, the only one changed from it, and may show others beside it for reading. Each register has its own team. The register of before becomes the first named one (ADR-151 note of 2026-12-26 on named registers; UX-A118; revision 0.99.33).
 140. The register switched on and off in Settings (2026-12-27): "is it possible to add the ability to switch the register functionality on from settings?" One switch for the computer, in Settings › Architecture registers. It starts on where a register exists and off on a new computer. Off hides **Architecture** and takes the register tool from Ordin and every agent; nothing stored is deleted (ADR-151 note of 2026-12-27 on the register's switch; UX-A120; revision 0.99.35).
+141. One register for each workspace (2026-12-27; Approved by the user 2026-12-27): "then why having read only registers? for that I would create new namespaces". A workspace has one register, which can be changed there, and shows no other. Another register is opened from a workspace of its own. Elements and patterns can be copied from any other register. Agents work on their workspace's register only. Amends decision 138, whose shown registers are withdrawn (ADR-151 note of 2026-12-27 on one register for each workspace; UX-A121; revision 0.99.36).
 
 ## Glossary
 
@@ -703,7 +704,7 @@ These are the user's decisions this draft is built on, quoted from the conversat
 | Extra field | A field a register declares for one element type, of kind string, enum, number, date or boolean, versioned and published like an element (ADR-151). *Added in revision 0.99.22.* | `hosting` (enum: cloud, on-premises) on `application` |
 | Local register | The register on one desktop, kept in its own datastore; the person's working draft (ADR-151). *Added in revision 0.99.22.* | 3 changes not yet published |
 | Main register | The one register a workspace uses and changes; Ordin and the workspace's agents work on it (ADR-151). *Added in revision 0.99.33.* | "Payments programme" in the workspace Payments |
-| Shown register | A register a workspace shows beside its main one, for reading only (ADR-151). *Added in revision 0.99.33.* | "Group standards", read from the workspace Payments |
+| Shown register | A register a workspace shows beside its main one, for reading only (ADR-151). *Added in revision 0.99.33; withdrawn in revision 0.99.36, decision 141 (Approved by the user 2026-12-27).* | "Group standards", read from the workspace Payments |
 | Shared register | The published register of one team on its team server (ADR-151). *Added in revision 0.99.22.* | "Shared register, revision 42" |
 | Draft state | Where a local register item stands against the shared register: new, clean, edited, deleted or conflicting (ADR-151). *Added in revision 0.99.22.* | *Conflicting* after a pull |
 | Register change set | The set of local register changes a person publishes together, each with the shared revision it was made from; applied whole or refused whole (ADR-151). *Added in revision 0.99.22.* | 4 new, 2 changed, 1 deleted |

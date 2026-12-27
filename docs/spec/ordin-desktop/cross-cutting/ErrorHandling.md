@@ -2998,3 +2998,26 @@ Feature: Codes for named registers (EH-RG-4)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-27 — Sentences for one register in each workspace (EH-RG-6) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.36 (decision 141, ADR-151 note of 2026-12-27 on one register for each workspace, UX-A121). Amends EH-RG-4. Owner of the conditions: RegisterService.md RGS-OR-1 to RGS-OR-5. No code is added or removed.
+
+| Code | Person-facing sentence, in place of the one of EH-RG-4 |
+|---|---|
+| `RGS_REGISTER_UNKNOWN` | "That register isn't available here. It may have been deleted." |
+| `RGS_REGISTER_LIMIT` | "That is more registers than ordin can keep. Delete one first." |
+| `RGS_OTHER_REGISTER` | "That can only be changed in a workspace that uses its register." |
+
+```gherkin
+Feature: Sentences for one register in each workspace (EH-RG-6)
+  Scenario: Happy path — in every language
+    Then each of the three codes has its new sentence in en-GB, de-DE, es-ES and fr-FR
+  Scenario: Edge case — status and retry
+    Then the status and the retry rule of the three codes are those of EH-RG-4
+  Scenario: Error path — a change by the register's id
+    When a change is sent with at {"in":"named"}
+    Then RGS_OTHER_REGISTER is answered with its new sentence
+```
+
+**Gaps:** None.

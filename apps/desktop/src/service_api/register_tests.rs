@@ -271,57 +271,51 @@ async fn registers_are_made_chosen_copied_from_and_deleted() {
     let answer = send("register.status", on(&nowhere, json!({}))).await;
     assert_eq!(answer.unwrap_err(), "RGS_NO_REGISTER");
     let used = send("register.workspace", json!({ "workspace_id": fresh })).await;
-    assert_eq!(used.unwrap(), json!({ "main": null, "shown": [] }));
+    assert_eq!(used.unwrap(), json!({ "main": null }));
 
-    // Shown beside the main one: read, not changed; hidden before it is shown.
+    // The forms of input that are gone.
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-11
     let beside = json!({ "in": "shown", "workspace_id": workspace, "register": shown });
     let element = json!({ "element": { "core_type": "application", "name": "Billing" } });
     let made = send("register.upsert_element", on(&standards, element.clone())).await;
     let billing = made.unwrap()["element"]["id"].clone();
     let search = json!({ "tier": "local", "limit": 10 });
     let hidden = send("register.search", on(&beside, search.clone())).await;
-    assert_eq!(hidden.unwrap_err(), "RGS_REGISTER_UNKNOWN");
-    let choice = json!({ "workspace_id": workspace, "main": main, "shown": [shown] });
+    assert_eq!(hidden.unwrap_err(), "SVC_INPUT_INVALID");
+    let two = json!({ "workspace_id": workspace, "main": main, "shown": [shown] });
+    let two = send("register.set_workspace", two).await;
+    assert_eq!(two.unwrap_err(), "SVC_INPUT_INVALID");
+    let choice = json!({ "workspace_id": workspace, "main": main });
     let used = send("register.set_workspace", choice.clone())
         .await
         .unwrap();
-    assert_eq!(
-        used,
-        json!({ "main": { "id": main, "name": "Payments" }, "shown": [{ "id": shown, "name": "Standards" }] })
-    );
-    let found = send("register.search", on(&beside, search.clone())).await;
-    assert_eq!(found.unwrap()["items"].as_array().unwrap().len(), 1);
-    for (name, input) in [
-        ("register.upsert_element", element.clone()),
-        ("register.status", json!({})),
-        ("register.pull", json!({})),
-    ] {
-        let answer = send(name, on(&beside, input)).await;
-        assert_eq!(answer.unwrap_err(), "RGS_OTHER_REGISTER", "{name}");
-    }
+    assert_eq!(used, json!({ "main": { "id": main, "name": "Payments" } }));
     // By name: set up and read, not changed.
     let named = json!({ "in": "named", "register": shown });
+    let found = send("register.search", on(&named, search.clone())).await;
+    assert_eq!(found.unwrap()["items"].as_array().unwrap().len(), 1);
     let fields = send("register.field_use", on(&named, json!({}))).await;
     assert_eq!(fields.unwrap(), json!([]));
     let answer = send("register.upsert_element", on(&named, element)).await;
     assert_eq!(answer.unwrap_err(), "RGS_OTHER_REGISTER");
 
-    let copy = json!({ "workspace_id": workspace, "from": shown, "what": { "element": billing } });
+    let copy =
+        json!({ "workspace_id": workspace, "from": shown, "what": [{ "element": billing }] });
     let copied = send("register.copy", copy.clone()).await.unwrap();
     assert_eq!(
         (&copied["items"], &copied["left_out"]),
         (&json!(1), &json!([]))
     );
-    assert_ne!(copied["id"], billing);
+    assert_ne!(copied["ids"], json!([billing]));
     let mine = send("register.search", on(&payments, search)).await;
-    assert_eq!(mine.unwrap()["items"][0]["element"]["id"], copied["id"]);
+    assert_eq!(mine.unwrap()["items"][0]["element"]["id"], copied["ids"][0]);
 
     let rename = json!({ "register": shown, "name": "Group standards" });
     let renamed = send("register.rename", rename).await.unwrap();
     assert_eq!(renamed["name"], "Group standards");
     let list = send("register.list", json!({})).await.unwrap();
     assert_eq!(
-        (&list[0]["id"], &list[0]["shown_in"], &list[1]["elements"]),
+        (&list[0]["id"], &list[1]["main_of"], &list[1]["elements"]),
         (&shown, &json!([workspace]), &json!(1))
     );
 
@@ -579,11 +573,12 @@ async fn an_open_session_loses_the_tool_and_has_it_again() {
         coding_task_id: None,
         only_servers: None,
     };
-    front.open_session(grant).await.unwrap();
-    let offered = || {
+    front.open_session(grant.clone()).await.unwrap();
+    let has_tool = |run| {
         let tools = front.offered_tools(run).unwrap();
         tools.iter().any(|t| t.server.as_str() == "register")
     };
+    let offered = || has_tool(run);
     assert!(offered());
     let change = |value: Value| {
         let input = json!({ "key": "register.enabled", "value": value });
@@ -605,6 +600,24 @@ async fn an_open_session_loses_the_tool_and_has_it_again() {
         }
         let list = call(&api, "register.list", json!({})).await.unwrap();
         assert_eq!(list[0]["name"], "Mine");
+    }
+
+    // A session opened while it is off has the tool once it is on.
+    // spec: ordin-desktop/components/McpFront#MCP-LS-4
+    change(json!(false)).await.unwrap();
+    let later = ordin_types::RunId::new();
+    let grant = SessionGrant {
+        run_id: later,
+        ..grant
+    };
+    let opened = front.open_session(grant).await.unwrap();
+    assert!(opened.servers.iter().any(|s| s.name.as_str() == "register"));
+    assert!(!has_tool(later));
+    change(json!(true)).await.unwrap();
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while !has_tool(later) {
+        assert!(std::time::Instant::now() < until, "the later session");
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
     }
 
     // A file that cannot be written changes nothing.

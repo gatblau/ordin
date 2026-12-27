@@ -3,6 +3,7 @@
   // written: new and changed items by name, and those that are refused with their sentence.
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-28
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-53
   import { t } from '../../i18n/fluent';
   import type { ImportPreview, ImportRowOut } from '../../service-api/register.gen';
   import PlanningForm from './PlanningForm.svelte';
@@ -12,10 +13,12 @@
   interface Props {
     handle: RegisterHandle;
     preview: ImportPreview;
+    /** The name of the register it goes into. */
+    register: string;
     onclose: () => void;
     onsaved: (words: string) => void;
   }
-  let { handle, preview, onclose, onsaved }: Props = $props();
+  let { handle, preview, register, onclose, onsaved }: Props = $props();
   let update = $state(false);
   let words = '';
   const count = $derived(preview.added + (update ? preview.changed : 0));
@@ -36,6 +39,8 @@
 
 <PlanningForm title={t('register-import-title')} verb={t('register-import-verb', { count })} ready={count > 0} {save} {onclose} onsaved={() => onsaved(words)}>
   <div class="wide import">
+    {#if preview.register_name}<p>{t('register-import-from', { register: preview.register_name })}</p>{/if}
+    <p>{t('register-import-into', { register })}</p>
     <p>{t('register-import-made', { date: dateWords(preview.made_at.slice(0, 10)) })}</p>
     <p class="counts">{t('register-import-counts', { added: preview.added, changed: preview.changed, same: preview.same })}</p>
     {#if preview.changed > 0}<label><input type="checkbox" name="update" bind:checked={update} /> {t('register-import-update', { count: preview.changed })}</label>{/if}

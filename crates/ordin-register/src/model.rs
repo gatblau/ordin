@@ -19,7 +19,6 @@ pub struct RegisterSummary {
     pub elements: u32,
     pub team: Option<(BackendId, TeamId)>,
     pub main_of: Vec<WorkspaceId>,
-    pub shown_in: Vec<WorkspaceId>,
 }
 
 /// What deleting a register would take, and which workspaces use it.
@@ -34,16 +33,14 @@ pub struct RegisterContents {
     /// Changes no team server has, those in conflict included.
     pub unpublished: u32,
     pub main_of: Vec<WorkspaceId>,
-    pub shown_in: Vec<WorkspaceId>,
 }
 
-/// The registers of one workspace; the shown ones in the person's order.
-// spec: ordin-desktop/components/RegisterService#RGS-NR-3
+/// The register of one workspace; `None` until the person has chosen.
+// spec: ordin-desktop/components/RegisterService#RGS-OR-2
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub struct WorkspaceRegisters {
     pub main: Option<RegisterName>,
-    pub shown: Vec<RegisterName>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -51,15 +48,6 @@ pub struct WorkspaceRegisters {
 pub struct RegisterName {
     pub id: RegisterId,
     pub name: String,
-}
-
-/// What a workspace is to use: one main register and at most four shown beside it.
-// spec: ordin-desktop/components/RegisterService#RGS-NR-3
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub struct RegisterChoice {
-    pub main: RegisterId,
-    pub shown: Vec<RegisterId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -271,20 +259,22 @@ pub enum PlanningActor {
 
 // ---- copying ----
 
-/// What is copied from a shown register. A target cannot be: its lines name items of their own register.
+/// What is copied from another register. A target cannot be: its lines name items of their own register.
 // spec: ordin-desktop/components/RegisterService#RGS-NR-5
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CopyWhat {
     Element(RegisterItemId),
     Pattern(RegisterItemId),
 }
 
-/// The copy, how many items were written, the extra fields it needed included, and what was left out.
+/// The copies, in the order they were asked for, how many items were written, the extra fields they needed
+/// included, and what was left out.
+// spec: ordin-desktop/components/RegisterService#RGS-OR-4
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub struct Copied {
-    pub id: RegisterItemId,
+    pub ids: Vec<RegisterItemId>,
     pub items: u32,
     pub left_out: Vec<LeftOut>,
 }

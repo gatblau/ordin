@@ -37,10 +37,10 @@ error-rgs-import-too-new = That file was made by a newer version of ordin. Updat
 error-rgs-import-stale = Your register changed since you opened the file. Open the file again to see what it would change now.
 error-rgs-field-in-use = Some items still use this field. Clear it on those items first.
 error-rgs-no-register = This workspace has no architecture register yet. Open Architecture to choose one.
-error-rgs-register-unknown = This workspace doesn't use that register.
+error-rgs-register-unknown = That register isn't available here. It may have been deleted.
 error-rgs-register-name = You already have a register with that name. Choose another name.
-error-rgs-register-limit = That is more registers than ordin can keep or show here. Remove one first.
-error-rgs-other-register = That belongs to another register, which can only be read here. Copy it to this register to work on it.
+error-rgs-register-limit = That is more registers than ordin can keep. Delete one first.
+error-rgs-other-register = That can only be changed in a workspace that uses its register.
 error-rgs-team-taken = Another of your registers is already connected to this team. A team has one register on each computer.
 # ordin-register-runtime, Register Runtime: the shared register on the team server
 error-rrt-invalid = Some of these changes break the register's rules, so none was shared. Correct them and publish again.

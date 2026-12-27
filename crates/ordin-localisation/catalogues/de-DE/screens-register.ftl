@@ -276,12 +276,12 @@ register-conflict-theirs = Der andere: { $value }
 register-conflict-use = Das verwenden
 
 ## Adding and changing (SM-RG-13)
-register-add-element = Element hinzufügen…
+register-add-element = Element zu { $register } hinzufügen…
 register-edit-element = Bearbeiten…
 register-add-relation = Beziehung hinzufügen…
 register-delete-element = Löschen…
 register-card-close = Eintrag schließen
-register-add-title = Element hinzufügen
+register-add-title = Element zu { $register } hinzufügen
 register-edit-title = { $name } bearbeiten
 register-form-save = Speichern
 register-form-cancel = Abbrechen
@@ -309,7 +309,7 @@ register-delete-links = { $count ->
 register-delete-confirm = Löschen
 
 ## Views with nothing to draw yet (SM-RG-12)
-register-empty-how = Zum Hinzufügen wählen Sie „Element hinzufügen…“ im ⋯-Menü dieses Bildschirms oder bitten Ordin darum.
+register-empty-how = Zum Hinzufügen wählen Sie das Plus oben auf diesem Bildschirm oder bitten Ordin darum.
 register-inventory-empty = Im Register ist noch nichts. Jede Art von Element erscheint hier mit ihrer Anzahl.
 register-landscape-empty = Noch keine Geschäftsfähigkeiten. Jede erscheint hier als Kasten mit den Anwendungen, die sie unterstützen.
 register-portfolio-empty = Noch keine Anwendung hat zugleich eine fachliche und eine technische Passung. Jede, die beides hat, erscheint hier in ihrem Quadranten.
@@ -393,10 +393,10 @@ register-report-technology-overlap = Technologie-Überschneidung
 register-targets = Zielbilder
 register-targets-all = Alle Zielbilder
 register-targets-empty = Ein Zielbild beschreibt, wie ein Teil Ihrer Landschaft bis zu einem Termin aussehen soll. Legen Sie eins an, um zu sehen, was noch zu tun ist.
-register-targets-how = Um eins anzulegen, wählen Sie im ⋯-Menü dieses Bildschirms „Zielbild hinzufügen…“ oder bitten Ordin, eins zu entwerfen.
+register-targets-how = Um eins anzulegen, wählen Sie das Plus oben auf diesem Bildschirm oder bitten Ordin, eins zu entwerfen.
 register-target-one = Zielbild
-register-target-add = Zielbild hinzufügen…
-register-target-add-title = Zielbild hinzufügen
+register-target-add = Zielbild zu { $register } hinzufügen…
+register-target-add-title = Zielbild zu { $register } hinzufügen
 register-target-date = Zu erreichen bis
 register-target-scope = Was es abdeckt
 register-target-objectives = Ziele, denen es dient
@@ -483,9 +483,9 @@ register-roadmap-target-how = Wählen Sie Initiativen für seine Zeilen auf dem 
 register-patterns = Referenzmuster
 register-patterns-all = Alle Muster
 register-patterns-empty = Ein Referenzmuster legt fest, welche Teile eine Anwendung einer bestimmten Art haben sollte. Legen Sie eins an, um zu sehen, welche Anwendungen davon abweichen.
-register-patterns-how = Um eins anzulegen, wählen Sie im ⋯-Menü dieses Bildschirms „Muster hinzufügen…“ oder bitten Ordin, eins zu entwerfen.
-register-pattern-add = Muster hinzufügen…
-register-pattern-add-title = Muster hinzufügen
+register-patterns-how = Um eins anzulegen, wählen Sie das Plus oben auf diesem Bildschirm oder bitten Ordin, eins zu entwerfen.
+register-pattern-add = Muster zu { $register } hinzufügen…
+register-pattern-add-title = Muster zu { $register } hinzufügen
 register-pattern-roles = { $count ->
     [one] 1 Rolle
    *[other] { $count } Rollen
@@ -658,7 +658,7 @@ register-form-extra-hint = Eigene Felder können Sie unter Einstellungen › Arc
 ## Export, import and delete (SM-RG-28)
 register-export = Exportieren…
 register-export-title = Register exportieren
-register-export-name = Architekturregister { $date }
+register-export-name = { $register } { $date }
 register-export-file = Dateiname
 register-export-hint = Die Datei enthält Ihr ganzes Register in lesbarer Form. Bewahren Sie sie auf wie jedes andere Ihrer Dokumente.
 register-export-draft = Sie enthält Ihren Entwurf, nicht das gemeinsame Register.
@@ -692,7 +692,7 @@ register-import-done = { $count ->
 }
 register-import-show = Änderungen anzeigen
 register-delete-many = Löschen…
-register-delete-title = Aus dem Register löschen
+register-delete-title = Aus { $register } löschen
 register-delete-which = Was gelöscht wird
 register-delete-scope-items = Ausgewählte Einträge
 register-delete-scope-kinds = Ganze Arten
@@ -726,8 +726,8 @@ register-delete-verb = { $count ->
    *[other] { $count } Einträge löschen
 }
 register-delete-ask-many = { $count ->
-    [one] 1 Eintrag löschen?
-   *[other] { $count } Einträge löschen?
+    [one] 1 Eintrag aus { $register } löschen?
+   *[other] { $count } Einträge aus { $register } löschen?
 }
 register-delete-type = Um alles zu löschen, geben Sie { $count } ein
 register-delete-done = { $count ->
@@ -772,7 +772,6 @@ register-first-name = Meine Architektur
 ## Named registers (SM-RG-31 to SM-RG-33, SM-RG-37)
 register-also-in = Auch verwendet in { $workspaces }
 register-used-in = Verwendet in { $workspaces }
-register-shown-in = Angezeigt in { $workspaces }
 register-unused = In keinem Arbeitsbereich verwendet
 register-workspaces-away = { $count ->
     [one] 1 Arbeitsbereich, der archiviert oder im Papierkorb ist
@@ -786,14 +785,9 @@ register-first-question = Welches Register verwendet dieser Arbeitsbereich?
 register-first-hint = Alles, was Sie hier hinzufügen oder ändern, geht in das Register, das Sie wählen. Sie können das später ändern.
 register-first-new = Ein neues Register
 register-first-use = Dieses Register verwenden
-register-registers = Register in diesem Arbeitsbereich…
-register-registers-title = Register in diesem Arbeitsbereich
-register-registers-main = Hauptregister
+register-registers = Register wechseln…
+register-registers-title = Register wechseln
 register-registers-moves = Änderungen in diesem Arbeitsbereich gehen künftig an { $name }. Die Agenten hier behalten ihre Zugriffsstufe, für dieses Register.
-register-registers-shown = Auch anzeigen, zum Lesen
-register-registers-agents = Agenten hier, die das Register lesen dürfen, können auch diese lesen.
-register-registers-most = Höchstens vier
-register-registers-none = Sie haben kein weiteres Register zum Anzeigen.
 register-registers-hint = Wählen Sie ein Register, um sein Team und seine zusätzlichen Felder zu sehen.
 register-registers-empty = Sie haben noch kein Register. Ein neues ist leer, und jeder Arbeitsbereich kann es verwenden.
 register-registers-elements = Elemente
@@ -817,3 +811,31 @@ settings-register-off = Architektur ist ausgeblendet und Agenten können sie nic
 settings-register-off-none = Schalten Sie dies ein, um ein Register Ihrer Systeme und ihrer Verbindungen zu führen. Es fügt jedem Arbeitsbereich Architektur hinzu.
 register-off = Das Architekturregister ist ausgeschaltet.
 register-off-settings = Einstellungen öffnen
+
+## Copying from another register, and which register a page is for (SM-RG-50 to SM-RG-53)
+register-copy = Aus einem anderen Register kopieren…
+register-copy-title = In { $register } kopieren
+register-copy-verb = Kopieren
+register-copy-from = Von
+register-copy-choose = Register auswählen
+register-copy-chosen = { $count ->
+    [0] Noch nichts ausgewählt.
+    [one] 1 ausgewählt. Daraus wird ein neuer Eintrag in { $register }, auch wenn es dort schon einen mit demselben Namen gibt. Spätere Änderungen an der einen Seite erreichen die andere nicht.
+   *[other] { $count } ausgewählt. Daraus werden neue Einträge in { $register }, auch wenn es dort schon einen mit demselben Namen gibt. Spätere Änderungen an der einen Seite erreichen die andere nicht.
+}
+register-copy-most = Höchstens 100 auf einmal
+register-copy-no-patterns = Dieses Register hat keine Referenzmuster.
+register-copy-no-elements = Dieses Register hat keine Elemente.
+register-copied = { $count ->
+    [one] 1 Eintrag in { $register } kopiert.
+   *[other] { $count } Einträge in { $register } kopiert.
+}
+register-left-out = Weggelassen, weil es zu { $register } gehört:
+register-left-field = { $on }: das zusätzliche Feld { $name }
+register-left-approved = { $on }: das freigegebene Element { $name }
+register-left-family = { $on }: die Familie { $name }
+register-left-parent = { $on }: das übergeordnete Element { $name }
+register-import-from = Aus dem Register { $register }
+register-import-into = In { $register }
+register-pdf-title = { $view } · { $register }
+register-access-for = Für das Register dieses Arbeitsbereichs, { $register }.

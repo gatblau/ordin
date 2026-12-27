@@ -1,5 +1,5 @@
-// The registers of the person, as the screens talk about them (SM-RG-31 to SM-RG-33, SM-RG-37): who uses
-// one, in words, and a signal that a register or a workspace's choice of them has changed, on which every
+// The registers of the person, as the screens talk about them (SM-RG-31, SM-RG-32, SM-RG-37, SM-RG-51): who uses
+// one, in words, and a signal that a register or a workspace's choice of one has changed, on which every
 // open architecture screen reads its registers again.
 //
 // spec: ordin-desktop/components/ScreensModule#SM-RG-31
@@ -7,13 +7,13 @@ import { i18n, t } from '../../i18n/fluent';
 
 /** The longest name a register has. */
 export const REGISTER_NAME_MAX = 80;
-/** The most registers a workspace shows beside its main one. */
-export const REGISTERS_SHOWN_MAX = 4;
+/** The choice of a register that is still to be made. */
+export const NEW_REGISTER = 'new';
 
 let changes = $state(0);
 /** Counts the changes; read it in an effect to run again after each. */
 export const registerChanges = (): number => changes;
-/** A register was made, renamed or deleted, or a workspace chose its registers. */
+/** A register was made, renamed or deleted, or a workspace chose its own. */
 export const registersChanged = (): void => void (changes += 1);
 
 export const listWords = (parts: string[]): string => new Intl.ListFormat(i18n.locale, { type: 'conjunction' }).format(parts);

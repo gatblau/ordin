@@ -1,6 +1,6 @@
 //! The architecture register as a PDF (OrdinDesktop.md DSK-RG-5): texts, tables and drawings made of
-//! boxes, lines and words. Portrait A4 pages; a drawing wider than it is tall has landscape pages of
-//! its own, and one too large to be read on a page is cut over several.
+//! boxes, lines and words. Portrait A4 pages; a drawing wider than it is tall has a landscape page of its
+//! own, one too large to be read on A4 has a larger page, and only one too large for A0 is cut over several.
 
 use ordin_service_api::commands::register::{
     BoxForm, DocPart, DocShape, LineStyle, RegisterDocument, Tone,
@@ -19,6 +19,8 @@ const LABEL_TEXT: f32 = 10.0;
 /// The room a drawing's words may take under it; longer words go on to the next page.
 const SAYS_MAX_H: f32 = 160.0;
 const PART_H: f32 = 14.0;
+/// The sheets a drawing may take, counted from A4: A4, A3, A2, A1 and A0.
+const SHEETS: i32 = 5;
 
 /// Helvetica's character widths from space to `~`, in thousandths of the size.
 const WIDTHS: [u16; 95] = [
@@ -109,11 +111,13 @@ struct Book {
     y: f32,
 }
 
-fn blank(landscape: bool) -> Sheet {
+/// A page with nothing on it, `larger` sheets above A4: each is the one before with its sides times √2.
+fn blank(landscape: bool, larger: i32) -> Sheet {
+    let times = std::f32::consts::SQRT_2.powi(larger);
     let (width, height) = if landscape {
-        (PAGE_H, PAGE_W)
+        (PAGE_H * times, PAGE_W * times)
     } else {
-        (PAGE_W, PAGE_H)
+        (PAGE_W * times, PAGE_H * times)
     };
     Sheet {
         content: String::new(),
@@ -123,9 +127,13 @@ fn blank(landscape: bool) -> Sheet {
 }
 
 impl Book {
-    /// A page of the wanted form with nothing on it.
+    /// An A4 page of the wanted form with nothing on it.
     fn fresh(&mut self, landscape: bool) {
-        let page = std::mem::replace(&mut self.page, blank(landscape));
+        self.fresh_sheet(landscape, 0);
+    }
+
+    fn fresh_sheet(&mut self, landscape: bool, larger: i32) {
+        let page = std::mem::replace(&mut self.page, blank(landscape, larger));
         if !page.content.is_empty() {
             self.done.push(page);
         }
@@ -540,8 +548,10 @@ struct Drawing<'a> {
 }
 
 impl Book {
-    /// A drawing, scaled to its page and never enlarged, cut over several when its text would be too
-    /// small; `heading` is the section's, when the drawing is the first thing in it.
+    /// A drawing, scaled to its page and never enlarged. It takes the smallest sheet on which its text can
+    /// be read, and is cut over several when A0 is not enough; `heading` is the section's, when the drawing
+    /// is the first thing in it.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-11
     fn drawing(
         &mut self,
         of: &Drawing,
@@ -549,34 +559,33 @@ impl Book {
         part_of: &dyn Fn(usize, usize) -> String,
     ) {
         let landscape = of.width > of.height;
-        if landscape {
-            self.fresh(true);
-        }
-        let says_h = |book: &Book| {
-            let lines = wrapped(of.says, BODY_SIZE, false, book.inner_width());
-            lines.len() as f32 * BODY_SIZE * 1.4 + 8.0
-        };
-        let under = Some(says_h(self))
-            .filter(|h| *h <= SAYS_MAX_H)
-            .unwrap_or(0.0);
-        let heading_h = |book: &Book| {
-            heading.map_or(0.0, |text| {
-                let lines = wrapped(text, HEADING_SIZE, true, book.inner_width());
-                lines.len() as f32 * HEADING_SIZE * 1.4 + 6.0
-            })
-        };
-        let whole = self.page.height - 2.0 * MARGIN - under - heading_h(self);
-        let fit = (self.inner_width() / of.width)
-            .min(whole / of.height)
-            .min(1.0);
         let text = smallest(of.shapes).unwrap_or(TEXT_MIN);
-        let cut = text * fit < TEXT_MIN;
+        // On a sheet: the heights of the heading, of the words under the drawing and of the room between
+        // them, and the scale at which the drawing fits.
+        let on = |larger: i32| {
+            let sheet = blank(landscape, larger);
+            let inner = sheet.width - 2.0 * MARGIN;
+            let tall = |text: &str, size: f32, bold: bool, more: f32| {
+                wrapped(text, size, bold, inner).len() as f32 * size * 1.4 + more
+            };
+            let head = heading.map_or(0.0, |text| tall(text, HEADING_SIZE, true, 6.0));
+            let under = Some(tall(of.says, BODY_SIZE, false, 8.0))
+                .filter(|h| *h <= SAYS_MAX_H)
+                .unwrap_or(0.0);
+            let whole = sheet.height - 2.0 * MARGIN - under - head;
+            let fit = (inner / of.width).min(whole / of.height).min(1.0);
+            (head, under, whole, fit)
+        };
+        let readable = (0..SHEETS).find(|larger| text * on(*larger).3 >= TEXT_MIN);
+        let cut = readable.is_none();
+        let larger = readable.unwrap_or(SHEETS - 1);
+        let (head, under, whole, fit) = on(larger);
         let scale = if cut { TEXT_MIN / text } else { fit };
-        if !cut {
+        if landscape || larger > 0 {
+            self.fresh_sheet(landscape, larger);
+        } else {
             // On this page when it still fits here, else on the next.
-            self.need(heading_h(self) + of.height * scale + under);
-        } else if !landscape {
-            self.fresh(false);
+            self.need(head + of.height * scale + under);
         }
         if let Some(text) = heading {
             self.write(text, HEADING_SIZE, true);
@@ -602,7 +611,7 @@ impl Book {
         let parts = across * down;
         for n in 0..parts {
             if n > 0 {
-                self.fresh(landscape);
+                self.fresh_sheet(landscape, larger);
             }
             if parts > 1 {
                 let y = self.y - CELL_SIZE;
@@ -649,7 +658,7 @@ impl Book {
         }
         self.write(of.says, BODY_SIZE, false);
         self.y -= BODY_SIZE;
-        if landscape {
+        if landscape || larger > 0 {
             self.fresh(false);
         }
     }
@@ -688,7 +697,7 @@ pub(in crate::dashboard_export) fn write(
 ) -> Vec<u8> {
     let mut book = Book {
         done: Vec::new(),
-        page: blank(false),
+        page: blank(false, 0),
         y: PAGE_H - MARGIN,
     };
     book.write(&document.title, TITLE_SIZE, true);
@@ -848,29 +857,82 @@ mod tests {
         }
     }
 
+    // spec: ordin-desktop/components/ScreensModule#SM-RG-53
+    #[test]
+    fn the_title_names_the_view_and_the_register() {
+        let document = json!({ "title": "Landscape map · Payments programme", "as_of": "26 December 2026",
+            "sections": [{ "heading": "Landscape map", "parts": [{ "part": "text", "text": "One" }] }] });
+        let document: RegisterDocument = serde_json::from_value(document).unwrap();
+        let pages = read(&write(&document, &|n, all| format!("{n} of {all}")));
+        // The dot is one byte of the font's own alphabet, so it is written as an escape or as itself.
+        assert!(pages[0].1.contains("(Landscape map "), "{}", pages[0].1);
+        assert!(pages[0].1.contains(" Payments programme) Tj"));
+    }
+
     // Scenario: Edge case — a very wide drawing
     // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-5
     #[test]
-    fn a_very_wide_drawing_is_cut_into_parts() {
-        let shapes: Vec<Value> = (0..40)
+    fn a_drawing_too_wide_for_the_largest_sheet_is_cut_into_parts() {
+        let shapes: Vec<Value> = (0..130)
             .map(|n| square(n as f32 * 150.0, 0.0, &format!("Box {n}."), "square"))
             .collect();
         let section =
-            json!([{ "heading": "Picture", "parts": [drawing(6_000.0, 60.0, json!(shapes))] }]);
+            json!([{ "heading": "Picture", "parts": [drawing(19_500.0, 60.0, json!(shapes))] }]);
         let pages = render(section);
         let parts: Vec<_> = pages.iter().filter(|p| p.0).collect();
-        // 6,000 units at half their size, 742 points to a page.
-        assert_eq!(parts.len(), 5);
+        // 19,500 units at half their size, 3,268 points to a page.
+        assert_eq!(parts.len(), 3);
         for (n, page) in parts.iter().enumerate() {
-            assert!(page.1.contains(&format!("({} of 5) Tj", n + 1)));
+            assert!(page.1.contains(&format!("({} of 3) Tj", n + 1)));
             assert!(sizes(&page.1).iter().all(|size| *size >= 6.0));
         }
-        for n in 0..40 {
+        for n in 0..130 {
             assert!(parts
                 .iter()
                 .any(|p| p.1.contains(&format!("(Box {n}.) Tj"))));
         }
-        assert!(parts[4].1.contains("(A calls B.) Tj"));
+        assert!(parts[2].1.contains("(A calls B.) Tj"));
+    }
+
+    // Three columns of eleven items, as a target architecture is drawn.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-11
+    #[test]
+    fn a_drawing_too_large_for_a4_is_whole_on_a_larger_page() {
+        let mut shapes: Vec<Value> = (0..33)
+            .map(|n| {
+                let (x, y) = ((n % 3) as f32 * 350.0, (n / 3) as f32 * 78.0);
+                square(x, y, &format!("Item {n}."), "square")
+            })
+            .collect();
+        shapes.push(
+            json!({ "shape": "line", "points": [[210.0, 30.0], [350.0, 30.0]], "style": "solid",
+            "arrow": true, "tone": "plain", "label": "Uses" }),
+        );
+        let sections = json!([
+            { "heading": "Target", "parts": [{ "part": "text", "text": "Draft" }, drawing(960.0, 1_000.0, json!(shapes)),
+                { "part": "text", "text": "After it." }] }]);
+        let document = json!({ "title": "T", "as_of": "", "sections": sections });
+        let document: RegisterDocument = serde_json::from_value(document).unwrap();
+        let bytes = write(&document, &|_, _| unreachable!("nothing is cut"));
+        let pages = read(&bytes);
+        let pdf = Document::load_mem(&bytes).unwrap();
+        let sides: Vec<(i64, i64)> = pdf
+            .get_pages()
+            .values()
+            .map(|id| {
+                let page = pdf.get_dictionary(*id).unwrap();
+                let size = page.get(b"MediaBox").and_then(Object::as_array).unwrap();
+                let side = |n: usize| size[n].as_float().unwrap().round() as i64;
+                (side(2), side(3))
+            })
+            .collect();
+        // The picture is on an A3 page of its own; what is before and after it stays on A4.
+        assert_eq!(sides, [(595, 842), (841, 1191), (595, 842)]);
+        for n in 0..33 {
+            assert!(pages[1].1.contains(&format!("(Item {n}.) Tj")));
+        }
+        assert!(sizes(&pages[1].1).iter().all(|size| *size >= 6.0));
+        assert!(pages[2].1.contains("(After it.) Tj"));
     }
 
     // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-5

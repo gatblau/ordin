@@ -4993,3 +4993,36 @@ Feature: The register's settings section (SVC-RG-10)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-27 — Commands for one register in each workspace (SVC-RG-11) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.36 (decision 141, ADR-151 note of 2026-12-27 on one register for each workspace, UX-A121). Amends SVC-RG-7 and SVC-RG-8. Counterparts: SharedTypes.md ST-RG-2; RegisterService.md RGS-OR-1 to RGS-OR-4; ScreensModule.md SM-RG-49 to SM-RG-53.
+
+- **SVC-RG-11** No command is new. `at` takes `main` and `named`. Two rows of SVC-RG-8 change:
+
+| Command | Input | Result | Kind | Budget |
+|---|---|---|---|---|
+| `register.set_workspace` | `{ workspace_id, main }` | `WorkspaceRegisters` | Change | Interactive |
+| `register.copy` | `{ workspace_id, from, what: Vec<CopyWhat> }` | `Copied` | Change | Interactive |
+
+  `shown_in` leaves the results of `register.list`, `register.create`, `register.rename` and `register.contents`, and the input `expect` of `register.delete_register`. The desktop program and its screens ship together and the group is Local, so no older caller exists.
+
+| Condition | Result | Retried |
+|---|---|---|
+| `at` with `in` = `shown` | `SVC_INPUT_INVALID` | No |
+| `register.set_workspace` with the field `shown` | `SVC_INPUT_INVALID` | No |
+
+```gherkin
+Feature: Commands for one register in each workspace (SVC-RG-11)
+  Scenario: Happy path — a workspace's register is changed
+    When register.set_workspace is called with a workspace and an existing register
+    Then the answer's main is that register
+  Scenario: Edge case — reading a register to copy from
+    When register.search is called with at {"in":"named"} and an existing register
+    Then the items of that register are answered
+  Scenario: Error path — a form of input that is gone
+    When register.search is called with at {"in":"shown"}
+    Then the answer is SVC_INPUT_INVALID
+```
+
+**Gaps:** None.

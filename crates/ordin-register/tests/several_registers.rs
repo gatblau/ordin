@@ -330,17 +330,12 @@ impl Two {
 }
 
 // spec: ordin-desktop/components/RegisterService#RGS-NR-2
+// spec: ordin-desktop/components/RegisterService#RGS-OR-1
 #[tokio::test]
 async fn the_gate_table() {
     let two = Two::new().await;
     let unknown = RegisterId::new();
-    // The first workspace shows the second register.
-    choose(&two.rig, two.first, SECOND, "shown").await;
     let main = |workspace_id| RegisterAt::Main { workspace_id };
-    let shown = |workspace_id, register| RegisterAt::Shown {
-        workspace_id,
-        register,
-    };
     let named = |register| RegisterAt::Named { register };
     let (own, other) = (Ok(FIRST), Ok(SECOND));
     let refused = Err("RGS_OTHER_REGISTER");
@@ -354,16 +349,6 @@ async fn the_gate_table() {
             Err("RGS_NO_REGISTER"),
             Err("RGS_NO_REGISTER"),
         ),
-        (shown(two.first, id(SECOND)), other, refused, refused),
-        // The main register named as a shown one is the main register.
-        (shown(two.first, id(FIRST)), own, own, own),
-        (
-            shown(two.second, id(FIRST)),
-            not_known,
-            not_known,
-            not_known,
-        ),
-        (shown(two.first, unknown), not_known, not_known, not_known),
         (named(id(SECOND)), other, refused, other),
         (named(unknown), not_known, not_known, not_known),
     ] {
@@ -379,10 +364,9 @@ async fn the_gate_table() {
     }
 }
 
-// spec: ordin-desktop/components/RegisterService#RGS-NR-2
-// spec: ordin-desktop/components/RegisterService#RGS_OTHER_REGISTER
+// spec: ordin-desktop/components/RegisterService#RGS-OR-1
 #[tokio::test]
-async fn a_change_that_names_a_shown_item_is_refused_at_its_field() {
+async fn a_change_that_names_an_item_of_another_register_finds_none() {
     let two = Two::new().await;
     let (mine, other) = (two.main(two.first).await, two.main(two.second).await);
     let app = |name: &str| ElementInput {
@@ -435,33 +419,16 @@ async fn a_change_that_names_a_shown_item_is_refused_at_its_field() {
                     .await
                     .unwrap_err(),
             ];
-            errors
-                .iter()
-                .map(|e| (e.code(), e.at().unwrap_or_default().to_owned()))
-                .collect::<Vec<_>>()
+            errors.iter().map(RegisterError::code).collect::<Vec<_>>()
         }
     };
-    // Shown nowhere, the item is not there at all.
-    let before = refusals().await;
-    assert!(
-        before.iter().all(|(code, _)| *code != "RGS_OTHER_REGISTER"),
-        "{before:?}"
-    );
-    choose(&two.rig, two.first, SECOND, "shown").await;
     let rows = rows_of(&two.rig.store, FIRST).await;
-    let changed = ElementInput {
-        id: Some(theirs),
-        ..app("Changed")
-    };
-    let changed = write(mine.clone(), changed).await.unwrap_err();
-    assert_eq!(
-        (changed.code(), changed.at()),
-        ("RGS_OTHER_REGISTER", Some("id"))
+    let codes = refusals().await;
+    assert!(
+        codes.iter().all(|code| *code != "RGS_OTHER_REGISTER"),
+        "{codes:?}"
     );
-    let shown = refusals().await;
-    let at = ["to", "parent", "item", "id", "ids"];
-    let expected: Vec<_> = at.map(|at| ("RGS_OTHER_REGISTER", at.to_owned())).into();
-    assert_eq!(shown, expected);
+    assert_eq!(codes[3], "RGS_NOT_FOUND");
     assert_eq!(rows_of(&two.rig.store, FIRST).await, rows);
     // An item both hold is this register's own.
     let file = other.export_file().await.unwrap().bytes;

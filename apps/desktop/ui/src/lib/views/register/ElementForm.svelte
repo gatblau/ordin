@@ -6,6 +6,7 @@
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-13
   // spec: ordin-desktop/components/ScreensModule#SM-RG-27
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-50
   import { onMount } from 'svelte';
 
   import { t } from '../../i18n/fluent';
@@ -24,10 +25,12 @@
     /** What a new element is called to begin with, and whether its type is settled: one a target proposes. */
     name?: string;
     typeFixed?: boolean;
+    /** The register's name, which the title of a new one says. */
+    register: string;
     onclose: () => void;
     onsaved: (id: string) => void;
   }
-  let { handle, id = null, type = 'application', name: called = '', typeFixed = false, onclose, onsaved }: Props = $props();
+  let { handle, id = null, type = 'application', name: called = '', typeFixed = false, register, onclose, onsaved }: Props = $props();
 
   // svelte-ignore state_referenced_locally
   let core_type = $state<CoreType>(type);
@@ -150,7 +153,7 @@
 <form class="element-form" aria-labelledby="register-form-title" data-testid="element-form">
   <div class="bar">
     <SaveButtons verb={t('register-form-save')} blocked={!ready || (text.name ?? '').trim() === ''} {saving} onsave={save} oncancel={onclose} />
-    <h3 id="register-form-title">{id === null ? t('register-add-title') : t('register-edit-title', { name: original?.name ?? '' })}</h3>
+    <h3 id="register-form-title">{id === null ? t('register-add-title', { register }) : t('register-edit-title', { name: original?.name ?? '' })}</h3>
   </div>
   <ErrorLine {error} />
   {#if ready}

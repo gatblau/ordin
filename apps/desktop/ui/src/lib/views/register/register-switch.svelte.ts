@@ -56,10 +56,14 @@ export class RegisterSwitch {
 const switches = new WeakMap<BackendHandle, RegisterSwitch>();
 
 export function registerSwitchOf(handle: BackendHandle): RegisterSwitch {
-  let s = switches.get(handle);
-  if (s === undefined) {
-    s = new RegisterSwitch(handle);
-    switches.set(handle, s);
-  }
-  return s;
+  const kept = switches.get(handle);
+  if (kept !== undefined) return kept;
+  // Made in a root of its own: a part of the screen does not follow a state it made itself, so the first
+  // one to ask would never hear of the value. It lives as long as its backend.
+  let made!: RegisterSwitch;
+  $effect.root(() => {
+    made = new RegisterSwitch(handle);
+  });
+  switches.set(handle, made);
+  return made;
 }

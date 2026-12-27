@@ -118,9 +118,8 @@
                 <th scope="row"><button type="button" class="link" aria-expanded={chosen === r.id} onclick={() => (chosen = chosen === r.id ? null : r.id)}>{r.name}</button></th>
                 <td>{r.elements}</td>
                 <td>
-                  {#if r.main_of.length + r.shown_in.length === 0}{t('register-unused')}{/if}
+                  {#if r.main_of.length === 0}{t('register-unused')}{/if}
                   {#if r.main_of.length > 0}<div>{t('register-used-in', { workspaces: workspaceWords(r.main_of, backend.workspaces) })}</div>{/if}
-                  {#if r.shown_in.length > 0}<div>{t('register-shown-in', { workspaces: workspaceWords(r.shown_in, backend.workspaces) })}</div>{/if}
                 </td>
                 <td>{teamWords(r)}</td>
                 <td><PlanningMenu name={r.name} entries={entriesOf(r)} /></td>

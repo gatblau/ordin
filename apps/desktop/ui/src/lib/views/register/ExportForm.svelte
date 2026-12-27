@@ -3,6 +3,7 @@
   // It writes the draft, also when the shared register is shown, and then says so.
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-28
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-53
   import { t } from '../../i18n/fluent';
   import type { Tier } from '../../service-api/register.gen';
   import PlanningForm from './PlanningForm.svelte';
@@ -12,12 +13,15 @@
   interface Props {
     handle: RegisterHandle;
     tier: Tier;
+    /** The register's name, which the file is named after. */
+    register: string;
     onclose: () => void;
     /** What was written, in words. */
     onsaved: (words: string) => void;
   }
-  let { handle, tier, onclose, onsaved }: Props = $props();
-  let name = $state(fileNameOf(t('register-export-name', { date: dateWords(todayHere()) })));
+  let { handle, tier, register, onclose, onsaved }: Props = $props();
+  // svelte-ignore state_referenced_locally
+  let name = $state(fileNameOf(t('register-export-name', { register, date: dateWords(todayHere()) })));
   let words = '';
   async function save() {
     const got = outcome(await handle.call('register.export', { file_name: fileNameOf(name) }));

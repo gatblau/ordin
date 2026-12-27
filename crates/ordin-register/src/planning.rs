@@ -532,9 +532,6 @@ impl Register {
         let mut fields = input.fields;
         let _writer = self.inner.write.lock().await;
         let mut tx = store::begin(&self.inner.pool).await?;
-        let mut named = ids_in(&fields);
-        named.extend(input.id.map(|id| ("id".to_owned(), id)));
-        self.held_elsewhere(&mut tx, &named).await?;
         let row = load(&mut tx, self.id, id).await?;
         let previous = row.as_ref().filter(|r| r.state != Stored::Removed);
         // An agent sends the changes to a record that exists, the person the whole of it.
@@ -609,8 +606,6 @@ impl Register {
     ) -> Result<PlanningOut, RegisterError> {
         let _writer = self.inner.write.lock().await;
         let mut tx = store::begin(&self.inner.pool).await?;
-        self.held_elsewhere(&mut tx, &[("id".to_owned(), id)])
-            .await?;
         let row = load(&mut tx, self.id, id)
             .await?
             .filter(|r| r.state != Stored::Removed)
@@ -756,29 +751,6 @@ pub(crate) async fn prune(
         sqlx::query(sql).bind(cutoff).execute(&mut **tx).await?;
     }
     Ok(())
-}
-
-/// Every id a record's fields name, each with its field.
-fn ids_in(fields: &Map<String, Value>) -> Vec<(String, RegisterItemId)> {
-    fn walk(at: &str, value: &Value, found: &mut Vec<(String, RegisterItemId)>) {
-        match value {
-            Value::String(text) => {
-                found.extend(
-                    RegisterItemId::parse(text)
-                        .ok()
-                        .map(|id| (at.to_owned(), id)),
-                );
-            }
-            Value::Array(values) => values.iter().for_each(|v| walk(at, v, found)),
-            Value::Object(fields) => fields.values().for_each(|v| walk(at, v, found)),
-            _ => {}
-        }
-    }
-    let mut found = Vec::new();
-    for (at, value) in fields {
-        walk(at, value, &mut found);
-    }
-    found
 }
 
 /// A record's body as its fields.

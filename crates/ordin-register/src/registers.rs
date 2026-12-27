@@ -1,20 +1,18 @@
-//! The registers of one computer and the ones each workspace uses (RegisterService.md RGS-NR-1 to RGS-NR-4 and
-//! RGS-NR-9): making, naming, choosing and deleting them, and the only way to reach one.
+//! The registers of one computer and the one each workspace uses (RegisterService.md RGS-NR-1, RGS-NR-4,
+//! RGS-NR-9 and RGS-OR-1 to RGS-OR-3): making, naming, choosing and deleting them, and the only way to reach one.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use ordin_types::domain::register::RegisterAt;
 use ordin_types::time::Timestamp;
-use ordin_types::{ApprovalId, BackendId, RegisterId, RegisterItemId, TeamId, WorkspaceId};
+use ordin_types::{ApprovalId, BackendId, RegisterId, TeamId, WorkspaceId};
 use serde_json::json;
 use sqlx::{AssertSqlSafe, SqliteConnection};
 use unicode_normalization::UnicodeNormalization;
 
 use crate::error::RegisterError;
-use crate::model::{
-    RegisterChoice, RegisterContents, RegisterName, RegisterSummary, WorkspaceRegisters,
-};
+use crate::model::{RegisterContents, RegisterName, RegisterSummary, WorkspaceRegisters};
 use crate::service::{lock, Inner, RegisterService};
 use crate::shared::take_back;
 use crate::store;
@@ -23,8 +21,6 @@ use crate::store;
 const NAME_MAX: usize = 80;
 /// The most registers on one computer.
 const REGISTERS_MAX: i64 = 50;
-/// The most registers a workspace shows beside its main one.
-const SHOWN_MAX: usize = 4;
 /// The tables whose rows go with their register, those that name others first. The record of the publish
 /// cards stays.
 // spec: ordin-desktop/components/RegisterService#RGS-NR-4
@@ -57,8 +53,6 @@ pub enum Need {
 pub struct Register {
     pub(crate) inner: Arc<Inner>,
     pub(crate) id: RegisterId,
-    /// The workspace whose main register this is, when it was reached from one.
-    workspace: Option<WorkspaceId>,
 }
 
 /// A name as it is kept, and the form in which two names are the same.
@@ -98,57 +92,41 @@ async fn name_taken(
     Ok(found.is_some())
 }
 
-/// The registers of a workspace: the main one, then the shown ones in order.
+/// The register of a workspace.
 async fn choice_of(
     conn: &mut SqliteConnection,
     workspace_id: WorkspaceId,
 ) -> Result<WorkspaceRegisters, RegisterError> {
-    let rows: Vec<(String, String, String)> = sqlx::query_as(
-        "SELECT r.id, r.name, w.role FROM register_workspaces w JOIN register_registers r ON r.id = w.register_id \
-         WHERE w.workspace_id = ? ORDER BY w.position, r.id",
+    let row: Option<(String, String)> = sqlx::query_as(
+        "SELECT r.id, r.name FROM register_workspaces w JOIN register_registers r ON r.id = w.register_id \
+         WHERE w.workspace_id = ? AND w.role = 'main'",
     )
     .bind(workspace_id.to_string())
-    .fetch_all(conn)
+    .fetch_optional(conn)
     .await?;
-    let mut choice = WorkspaceRegisters {
-        main: None,
-        shown: Vec::new(),
-    };
-    for (id, name, role) in rows {
-        let id = parsed(&id)?;
-        let named = RegisterName { id, name };
-        if role == "main" {
-            choice.main = Some(named);
-        } else {
-            choice.shown.push(named);
-        }
-    }
-    Ok(choice)
+    let main = row.map(|(id, name)| parsed(&id).map(|id| RegisterName { id, name }));
+    Ok(WorkspaceRegisters {
+        main: main.transpose()?,
+    })
 }
 
-/// Stores what a workspace uses in place of what it used.
+/// Stores the register a workspace uses in place of the one it used.
 async fn store_choice(
     conn: &mut SqliteConnection,
     workspace_id: WorkspaceId,
     main: RegisterId,
-    shown: &[RegisterId],
 ) -> Result<(), RegisterError> {
     sqlx::query("DELETE FROM register_workspaces WHERE workspace_id = ?")
         .bind(workspace_id.to_string())
         .execute(&mut *conn)
         .await?;
-    let shown = shown.iter().map(|id| (*id, "shown"));
-    for (position, (id, role)) in (0_i64..).zip([(main, "main")].into_iter().chain(shown)) {
-        sqlx::query(
-            "INSERT INTO register_workspaces (workspace_id, register_id, role, position) VALUES (?,?,?,?)",
-        )
-        .bind(workspace_id.to_string())
-        .bind(id.to_string())
-        .bind(role)
-        .bind(position)
-        .execute(&mut *conn)
-        .await?;
-    }
+    sqlx::query(
+        "INSERT INTO register_workspaces (workspace_id, register_id, role) VALUES (?,?,'main')",
+    )
+    .bind(workspace_id.to_string())
+    .bind(main.to_string())
+    .execute(&mut *conn)
+    .await?;
     Ok(())
 }
 
@@ -170,7 +148,7 @@ async fn summaries(
     let mut uses = uses(conn, only).await?;
     rows.into_iter()
         .map(|(id, name, backend, team, elements)| {
-            let (main_of, shown_in) = uses.remove(&id).unwrap_or_default();
+            let main_of = uses.remove(&id).unwrap_or_default();
             let team = match (backend, team) {
                 (Some(backend), Some(team)) => Some((
                     BackendId::parse(&backend).map_err(|_| RegisterError::Store)?,
@@ -184,36 +162,27 @@ async fn summaries(
                 elements,
                 team,
                 main_of,
-                shown_in,
             })
         })
         .collect()
 }
 
-/// The workspaces whose main register one is, and those that show it.
-type Uses = (Vec<WorkspaceId>, Vec<WorkspaceId>);
-
-/// The workspaces of each register, or of the one of `only`.
+/// The workspaces that use each register, or the one of `only`.
 async fn uses(
     conn: &mut SqliteConnection,
     only: Option<String>,
-) -> Result<HashMap<String, Uses>, RegisterError> {
-    let rows: Vec<(String, String, String)> = sqlx::query_as(
-        "SELECT register_id, workspace_id, role FROM register_workspaces WHERE ?1 IS NULL OR register_id = ?1 \
+) -> Result<HashMap<String, Vec<WorkspaceId>>, RegisterError> {
+    let rows: Vec<(String, String)> = sqlx::query_as(
+        "SELECT register_id, workspace_id FROM register_workspaces WHERE role = 'main' AND (?1 IS NULL OR register_id = ?1) \
          ORDER BY workspace_id",
     )
     .bind(only)
     .fetch_all(conn)
     .await?;
-    let mut uses: HashMap<String, Uses> = HashMap::new();
-    for (register, workspace, role) in rows {
+    let mut uses: HashMap<String, Vec<WorkspaceId>> = HashMap::new();
+    for (register, workspace) in rows {
         let workspace = WorkspaceId::parse(&workspace).map_err(|_| RegisterError::Store)?;
-        let (main_of, shown_in) = uses.entry(register).or_default();
-        if role == "main" {
-            main_of.push(workspace);
-        } else {
-            shown_in.push(workspace);
-        }
+        uses.entry(register).or_default().push(workspace);
     }
     Ok(uses)
 }
@@ -243,7 +212,7 @@ async fn contents_of(
     .fetch_one(&mut *conn)
     .await?;
     let mut uses = uses(conn, Some(id.clone())).await?;
-    let (main_of, shown_in) = uses.remove(&id).unwrap_or_default();
+    let main_of = uses.remove(&id).unwrap_or_default();
     Ok(RegisterContents {
         elements,
         relations,
@@ -251,7 +220,6 @@ async fn contents_of(
         fields,
         unpublished: items + records,
         main_of,
-        shown_in,
     })
 }
 
@@ -298,21 +266,17 @@ impl RegisterService {
         .bind(self.inner.now().to_wire())
         .execute(&mut *tx)
         .await?;
-        let mut shown = 0;
         if let Some(workspace_id) = main_of {
-            let before = choice_of(&mut tx, workspace_id).await?.shown;
-            let before: Vec<RegisterId> = before.iter().map(|r| r.id).collect();
-            shown = before.len();
-            store_choice(&mut tx, workspace_id, id, &before).await?;
+            store_choice(&mut tx, workspace_id, id).await?;
         }
         tx.commit().await?;
         drop(writer);
-        let register = self.one(id, None);
+        let register = self.one(id);
         register.refresh_decls().await?;
         register.event("register_created", json!({})).await;
         if let Some(workspace_id) = main_of {
             self.withdraw_cards_of(workspace_id).await?;
-            let data = json!({ "workspace_id": workspace_id, "shown": shown });
+            let data = json!({ "workspace_id": workspace_id });
             register.event("register_workspace_set", data).await;
         }
         self.summary(id).await
@@ -341,7 +305,7 @@ impl RegisterService {
             .await?;
         tx.commit().await?;
         drop(writer);
-        let renamed = self.one(register, None);
+        let renamed = self.one(register);
         renamed.event("register_renamed", json!({})).await;
         self.summary(register).await
     }
@@ -402,14 +366,12 @@ impl RegisterService {
             "planning": contents.planning,
             "fields": contents.fields,
         });
-        self.one(register, None)
-            .event("register_deleted", data)
-            .await;
+        self.one(register).event("register_deleted", data).await;
         Ok(())
     }
 
-    /// The registers a workspace uses.
-    // spec: ordin-desktop/components/RegisterService#RGS-NR-3
+    /// The register a workspace uses, when it has one.
+    // spec: ordin-desktop/components/RegisterService#RGS-OR-2
     pub async fn workspace(
         &self,
         workspace_id: WorkspaceId,
@@ -418,36 +380,27 @@ impl RegisterService {
         choice_of(&mut conn, workspace_id).await
     }
 
-    // spec: ordin-desktop/components/RegisterService#RGS-NR-3
+    // spec: ordin-desktop/components/RegisterService#RGS-OR-2
     pub async fn set_workspace(
         &self,
         workspace_id: WorkspaceId,
-        choice: RegisterChoice,
+        main: RegisterId,
     ) -> Result<WorkspaceRegisters, RegisterError> {
-        let main = choice.main;
-        let mut named = HashSet::from([main]);
-        let mut shown = choice.shown;
-        shown.retain(|id| named.insert(*id));
-        if shown.len() > SHOWN_MAX {
-            return Err(RegisterError::RegisterLimit);
-        }
         let writer = self.inner.write.lock().await;
         let mut tx = store::begin(&self.inner.pool).await?;
-        for id in named {
-            if !known(&mut tx, id).await? {
-                return Err(RegisterError::RegisterUnknown);
-            }
+        if !known(&mut tx, main).await? {
+            return Err(RegisterError::RegisterUnknown);
         }
         let before = choice_of(&mut tx, workspace_id).await?.main;
-        store_choice(&mut tx, workspace_id, main, &shown).await?;
+        store_choice(&mut tx, workspace_id, main).await?;
         let stored = choice_of(&mut tx, workspace_id).await?;
         tx.commit().await?;
         drop(writer);
         if before.is_some_and(|before| before.id != main) {
             self.withdraw_cards_of(workspace_id).await?;
         }
-        let data = json!({ "workspace_id": workspace_id, "shown": shown.len() });
-        let register = self.one(main, None);
+        let data = json!({ "workspace_id": workspace_id });
+        let register = self.one(main);
         register.event("register_workspace_set", data).await;
         Ok(stored)
     }
@@ -470,11 +423,20 @@ impl RegisterService {
         Ok(())
     }
 
-    pub(crate) fn one(&self, id: RegisterId, workspace: Option<WorkspaceId>) -> Register {
+    /// Deletes what workspaces were set to show beside their register, before there was one for each.
+    // spec: ordin-desktop/components/RegisterService#RGS-OR-3
+    pub(crate) async fn drop_shown(&self) -> Result<(), RegisterError> {
+        let _writer = self.inner.write.lock().await;
+        sqlx::query("DELETE FROM register_workspaces WHERE role = 'shown'")
+            .execute(&self.inner.pool)
+            .await?;
+        Ok(())
+    }
+
+    pub(crate) fn one(&self, id: RegisterId) -> Register {
         Register {
             inner: self.inner.clone(),
             id,
-            workspace,
         }
     }
 
@@ -487,46 +449,22 @@ impl RegisterService {
 
     /// The register a request is for, when the request may do with it what it needs.
     // spec: ordin-desktop/components/RegisterService#RGS-NR-2
+    // spec: ordin-desktop/components/RegisterService#RGS-OR-1
+    // spec: ordin-desktop/components/RegisterService#RGS_OTHER_REGISTER
     pub async fn at(&self, at: RegisterAt, need: Need) -> Result<Register, RegisterError> {
-        let (workspace, named) = match at {
-            RegisterAt::Main { workspace_id } => (workspace_id, None),
-            RegisterAt::Shown {
-                workspace_id,
-                register,
-            } => (workspace_id, Some(register)),
+        match at {
+            RegisterAt::Main { workspace_id } => {
+                let main = self.workspace(workspace_id).await?.main;
+                Ok(self.one(main.ok_or(RegisterError::NoRegister)?.id))
+            }
             RegisterAt::Named { register } => {
                 if !self.ids().await?.contains(&register) {
                     return Err(RegisterError::RegisterUnknown);
                 }
-                return match need {
-                    Need::Change => Err(RegisterError::OtherRegister { at: None }),
-                    Need::Read | Need::SetUp => Ok(self.one(register, None)),
-                };
-            }
-        };
-        let rows: Vec<(String, String)> = sqlx::query_as(
-            "SELECT register_id, role FROM register_workspaces WHERE workspace_id = ?",
-        )
-        .bind(workspace.to_string())
-        .fetch_all(&self.inner.pool)
-        .await?;
-        let role = |id: RegisterId| {
-            let row = rows
-                .iter()
-                .find(|(register, _)| *register == id.to_string());
-            row.map(|(_, role)| role.as_str())
-        };
-        match named {
-            Some(id) if role(id) == Some("shown") => match need {
-                Need::Read => Ok(self.one(id, None)),
-                Need::Change | Need::SetUp => Err(RegisterError::OtherRegister { at: None }),
-            },
-            Some(id) if role(id).is_none() => Err(RegisterError::RegisterUnknown),
-            _ => {
-                let main = rows.iter().find(|(_, role)| role == "main");
-                let (id, _) = main.ok_or(RegisterError::NoRegister)?;
-                let id = parsed(id)?;
-                Ok(self.one(id, Some(workspace)))
+                match need {
+                    Need::Change => Err(RegisterError::OtherRegister),
+                    Need::Read | Need::SetUp => Ok(self.one(register)),
+                }
             }
         }
     }
@@ -540,7 +478,7 @@ impl RegisterService {
                 .await?;
         let id = id.ok_or(RegisterError::NoRegister)?;
         let id = parsed(&id)?;
-        Ok(self.one(id, None))
+        Ok(self.one(id))
     }
 
     /// Names the register of before and makes it the main one of each of `workspaces` that has none.
@@ -605,38 +543,5 @@ impl Register {
 
     pub(crate) fn today(&self) -> chrono::NaiveDate {
         self.now().0.date_naive()
-    }
-
-    /// Refuses a change that names an item this register does not hold and one shown beside it does.
-    // spec: ordin-desktop/components/RegisterService#RGS-NR-2
-    pub(crate) async fn held_elsewhere(
-        &self,
-        conn: &mut SqliteConnection,
-        named: &[(String, RegisterItemId)],
-    ) -> Result<(), RegisterError> {
-        let (Some(workspace), false) = (self.workspace, named.is_empty()) else {
-            return Ok(());
-        };
-        let ids: Vec<RegisterItemId> = named.iter().map(|(_, id)| *id).collect();
-        let found: Option<String> = sqlx::query_scalar(
-            "SELECT n.value FROM register_workspaces w, json_each(?1) n WHERE w.workspace_id = ?2 AND w.role = 'shown' \
-             AND NOT EXISTS (SELECT 1 FROM register_items i WHERE i.register_id = ?3 AND i.id = n.value AND i.state != 'removed') \
-             AND NOT EXISTS (SELECT 1 FROM register_planning p WHERE p.register_id = ?3 AND p.id = n.value AND p.state != 'removed') \
-             AND (EXISTS (SELECT 1 FROM register_items i WHERE i.register_id = w.register_id AND i.id = n.value \
-                          AND i.state NOT IN ('deleted','removed')) \
-               OR EXISTS (SELECT 1 FROM register_planning p WHERE p.register_id = w.register_id AND p.id = n.value \
-                          AND p.state NOT IN ('deleted','removed'))) \
-             ORDER BY n.key LIMIT 1",
-        )
-        .bind(serde_json::to_string(&ids)?)
-        .bind(workspace.to_string())
-        .bind(self.id.to_string())
-        .fetch_optional(conn)
-        .await?;
-        let Some(found) = found else { return Ok(()) };
-        let at = named.iter().find(|(_, id)| id.to_string() == found);
-        Err(RegisterError::OtherRegister {
-            at: at.map(|(at, _)| at.clone()),
-        })
     }
 }

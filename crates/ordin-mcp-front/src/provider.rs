@@ -162,6 +162,13 @@ pub trait ToolProvider: Send + Sync + 'static {
     /// Which of its tools this session is offered. Must answer within 2 s.
     async fn offer(&self, grant: &SessionGrant) -> Result<Vec<ToolKey>, ToolFailure>;
 
+    /// Servers to launch for this session although they offer it no tool yet, because one may be offered
+    /// while the session is open. Must not block. Default: none.
+    // spec: ordin-desktop/components/McpFront#MCP-LS-1
+    fn launched_ahead(&self, _grant: &SessionGrant) -> Vec<ServerName> {
+        Vec::new()
+    }
+
     /// A tool whose call is exempt from the per-call deadline (`call_timeout`): it waits as long
     /// as the work it waits for (OrdinHost.md OH-SA-6). None is, unless the provider says so.
     // spec: ordin-desktop/components/OrdinHost#OH-SA-6

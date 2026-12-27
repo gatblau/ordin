@@ -2055,3 +2055,91 @@ Feature: The register switched on and off (RGS-SW-1 to RGS-SW-3)
 - **Observability:** `register.enabled_set { on, withdrawn }`, at info, with the number of cards withdrawn.
 
 **Gaps:** None.
+
+## Amendment 2026-12-27 (3) — One register for each workspace (RGS-OR-1 to RGS-OR-5) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.36 (decision 141, ADR-151 note of 2026-12-27 on one register for each workspace, UX-A121). Assumptions: phase-1-analysis.md SA-RG-77 to SA-RG-82. Replaces RGS-NR-3 and RGS-NR-5; amends RGS-NR-2, RGS-NR-4 and RGS-NR-6. RGS-NR-1, RGS-NR-7, RGS-NR-8 and RGS-NR-9 stay in force. Where a rule above says "main register", it is the workspace's one register. Counterparts: SharedTypes.md ST-RG-2; ServiceApi.md SVC-RG-11; ScreensModule.md SM-RG-49 to SM-RG-53; ErrorHandling.md EH-RG-6.
+
+### Public interface
+
+These replace the items of the same name in *Named registers*. `RegisterChoice` is removed, and so is the field `shown_in` of `RegisterSummary` and of `RegisterContents`.
+
+```rust
+impl RegisterService {
+    pub async fn set_workspace(&self, workspace_id: WorkspaceId, main: RegisterId) -> Result<WorkspaceRegisters, RegisterError>;
+    pub async fn copy(&self, workspace_id: WorkspaceId, from: RegisterId, what: Vec<CopyWhat> /* 1–100 */) -> Result<Copied, RegisterError>;
+}
+pub struct WorkspaceRegisters { pub main: Option<RegisterName> }
+pub struct Copied { pub ids: Vec<RegisterItemId> /* one for each entry of `what`, in its order */, pub items: u32, pub left_out: Vec<LeftOut> }
+```
+
+### Internal logic
+
+- **RGS-OR-1 Which register a request reaches.** The table of RGS-NR-2 has two rows:
+
+| `at` | Need Read | Need Change | Need SetUp |
+|---|---|---|---|
+| `Main` | the workspace's register | the workspace's register | the workspace's register |
+| `Named` | the register | `RGS_OTHER_REGISTER` | the register |
+
+  1. RGS-NR-2 items 1 and 3 stay, without the exception for the tool's action `status`. A `register` that does not exist → `RGS_REGISTER_UNKNOWN`.
+  2. RGS-NR-2 item 4 is withdrawn: a Change that names an item the register does not hold answers `RGS_NOT_FOUND` or `RGS_PLANNING_REFERENCE`, whichever other register holds it.
+- **RGS-OR-2 A workspace's register.** `set_workspace` stores the one register of a workspace. An unknown one → `RGS_REGISTER_UNKNOWN`, and nothing is stored. When it changes, publish cards that wait and were asked for from this workspace are withdrawn, and the levels of the workspace's agents stay and are for the new register. Naming the register it already has changes nothing.
+- **RGS-OR-3 Choices stored before.** `start` deletes the rows of `register_workspaces` with `role = 'shown'`, before it reads anything else. The table keeps its columns, and no later statement writes that role. No register and no item is deleted, and the workspace's register stays as it was.
+- **RGS-OR-4 Copying.** `copy` is a Change of the workspace's register and a Read of `from`, which is any other register on this computer.
+  1. `from` equal to the workspace's register, or unknown → `RGS_REGISTER_UNKNOWN`. An empty `what`, or more than 100 entries → `RGS_CORE_FIELD_VALUE` at `/what`. A repeated entry is copied once, and its id is answered for each repeat.
+  2. All entries are written in one transaction. When one cannot be read or written, nothing is.
+  3. Each entry is copied by RGS-NR-5 items 1, 2 and 4, whose text stays in force. Two entries copied together are not joined: a relation or a parent between them is not copied, and the parent is named in `left_out`.
+  4. No tie to the first item is stored. A copy is a new item even when the workspace's register holds one of the same name.
+- **RGS-OR-5 Agents.** The tool `register` loses the action `registers` and the argument `register`; RGS-NR-6 items 1, 2 and 4 are replaced by this rule, and items 3, 5 and 6 stay.
+  1. Every call is `Main` for the tool call's workspace.
+  2. A call with the argument `register` is refused by the check of arguments at `/register`: "register: the tool works on this workspace's register only." It is not ignored, because a write would then land in a register the caller did not mean.
+  3. The check of arguments before a call accepts a filter on an extra field that any register declares. The call checks it again and answers `RGS_FILTER_FIELD_UNKNOWN`.
+
+### Example
+
+`copy` for the workspace of "Payments programme", from "Group standards":
+```json
+{"from":"0194a000-0000-7000-8000-0000000000bb","what":[{"element":"0194a000-0000-7000-8000-000000000021"},{"pattern":"0194a000-0000-7000-8000-000000000031"}]}
+```
+Answer:
+```json
+{"ids":["0194a000-0000-7000-8000-000000000041","0194a000-0000-7000-8000-000000000042"],"items":6,"left_out":[{"on":"Standard web application","what":{"approved":{"name":"Container hosting"}}}]}
+```
+
+| Condition | Code | What is written |
+|---|---|---|
+| `copy` names no item, or more than 100 | `RGS_CORE_FIELD_VALUE` at `/what` | Nothing |
+| `copy` names an item that `from` does not hold | `RGS_NOT_FOUND` | Nothing |
+| `copy` from the workspace's own register, or from an unknown one | `RGS_REGISTER_UNKNOWN` | Nothing |
+| The workspace has no register | `RGS_NO_REGISTER` | Nothing |
+| A Change with `at` `Named` | `RGS_OTHER_REGISTER` | Nothing |
+| The rows of RGS-OR-3 cannot be deleted | `RGS_STORE`; the start of the service fails as for its other statements | Nothing |
+
+```gherkin
+Feature: One register for each workspace (RGS-OR-1 to RGS-OR-5)
+  Scenario: Happy path — three items copied together
+    Given "Group standards" holds "Billing", "Ledger" and the pattern "Standard web application"
+    When the three are copied into "Payments programme"
+    Then it holds three new items, each with a new id, state new and provenance local, and "Group standards" is unchanged
+  Scenario: Edge case — a choice stored before
+    Given a workspace whose stored rows are "Payments programme" as main and "Group standards" as shown
+    When the service starts
+    Then the workspace's register is "Payments programme", no row has the role shown, and "Group standards" holds what it held
+  Scenario: Edge case — an item of the same name
+    Given both registers hold "Billing"
+    When "Billing" is copied
+    Then the workspace's register holds two items of that name
+  Scenario: Error path — one of the items is gone
+    When two elements are copied and one of them was deleted in "Group standards"
+    Then RGS_NOT_FOUND is answered and nothing was written
+  Scenario: Error path — an agent names a register
+    When an agent calls search with the argument register
+    Then the call is refused at /register and nothing is read
+```
+
+- **Performance:** copying 100 elements into a register of 5,000 is answered in under 2 s at p95.
+- **Security:** an agent reaches one register, and no argument changes which. `copy` is a command of the desktop's window and not an action of the tool.
+- **Observability:** `register.written { action: "copy", items }` and the journal event `register_copied { items, left_out }`, as before.
+
+**Gaps:** None.

@@ -771,6 +771,60 @@ async fn edge_a_tools_changed_whose_offer_fails_withdraws_the_providers_tools() 
     assert_eq!(call_codes(session.run), ["MCP_TOOL_NOT_OFFERED"]);
 }
 
+// Scenario: a server launched ahead of its tools
+// spec: ordin-desktop/components/McpFront#MCP-LS-2
+// spec: ordin-desktop/components/McpFront#MCP-LS-3
+#[tokio::test]
+async fn a_server_launched_ahead_has_no_tool_until_one_is_offered() {
+    let mail = mail_provider();
+    mail.set_offer(|_| Ok(vec![]));
+    let name = |raw: &str| ServerName::new(raw).unwrap();
+    *mail.ahead.lock().unwrap() = vec![name("mail")];
+    let other = TestProvider::new("other", vec![server("other", vec![spec("one", true)])]);
+    other.set_offer(|_| Ok(vec![]));
+    let (env, _s, _m) = started_with(|_| {}, vec![mail.clone(), other.clone()]).await;
+    let session = env.open(&[], &[]).await;
+    let names = |of: &Opened| -> Vec<String> {
+        let servers = of.config.servers.iter();
+        servers.map(|s| s.name.as_str().to_owned()).collect()
+    };
+    // The one that names no server is not launched.
+    assert!(names(&session).contains(&"mail".to_owned()));
+    assert!(!names(&session).contains(&"other".to_owned()));
+    let tools = env.front.offered_tools(session.run).unwrap();
+    assert!(!tools.iter().any(|t| t.server.as_str() == "mail"));
+    let mut bridge = session.connect("mail").await;
+    assert!(bridge.list().await.is_empty());
+    let answer = bridge.call(5, "email_search", q("x")).await;
+    assert!(is_error(&answer));
+    assert_eq!(call_codes(session.run), ["MCP_TOOL_NOT_OFFERED"]);
+    assert_eq!(mail.call_count(), 0);
+
+    mail.set_offer(|_| Ok(vec![key("mail", "email_search")]));
+    env.front.tools_changed(&name("mail"));
+    let note = bridge.recv().await;
+    assert_eq!(note["method"], "notifications/tools/list_changed");
+    assert_eq!(bridge.list().await, ["email_search"]);
+    assert!(!is_error(&bridge.call(6, "email_search", q("x")).await));
+}
+
+// spec: ordin-desktop/components/McpFront#MCP-LS-2
+#[tokio::test]
+async fn a_provider_can_only_launch_its_own_servers_ahead() {
+    let mail = mail_provider();
+    mail.set_offer(|_| Ok(vec![]));
+    let name = |raw: &str| ServerName::new(raw).unwrap();
+    *mail.ahead.lock().unwrap() = vec![name("other"), name("nobody_ahead")];
+    let other = TestProvider::new("other", vec![server("other", vec![spec("one", true)])]);
+    other.set_offer(|_| Ok(vec![]));
+    let (env, _s, _m) = started_with(|_| {}, vec![mail, other]).await;
+    let session = env.open(&[], &[]).await;
+    for server in &session.config.servers {
+        assert!(!["other", "nobody_ahead"].contains(&server.name.as_str()));
+    }
+    assert!(!log_lines(&["mcp_front.offer_ignored", "nobody_ahead"]).is_empty());
+}
+
 #[tokio::test]
 async fn edge_a_server_added_under_a_claimed_prefix_after_start() {
     let craft = TestProvider::with_prefix("craft-toolkit", "craft_");

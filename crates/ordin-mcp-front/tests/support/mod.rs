@@ -305,6 +305,8 @@ pub struct TestProvider {
     pub closed: Mutex<Vec<RunId>>,
     pub tokens: Mutex<Vec<CancellationToken>>,
     pub check_fn: Mutex<Option<Box<CheckFn>>>,
+    /// The servers it names to be launched although they offer nothing yet.
+    pub ahead: Mutex<Vec<ServerName>>,
 }
 
 type CheckFn = dyn Fn(&Value) -> Result<(), ArgumentProblem> + Send + Sync;
@@ -362,6 +364,7 @@ impl TestProvider {
             closed: Mutex::new(Vec::new()),
             tokens: Mutex::new(Vec::new()),
             check_fn: Mutex::new(None),
+            ahead: Mutex::new(Vec::new()),
         })
     }
 
@@ -406,6 +409,9 @@ impl ToolProvider for TestProvider {
     }
     fn server_prefix(&self) -> Option<&'static str> {
         self.prefix
+    }
+    fn launched_ahead(&self, _grant: &SessionGrant) -> Vec<ServerName> {
+        self.ahead.lock().unwrap().clone()
     }
     async fn offer(&self, grant: &SessionGrant) -> Result<Vec<ToolKey>, ToolFailure> {
         let delay = *self.offer_delay.lock().unwrap();

@@ -70,12 +70,11 @@
     {#if contents !== null}
       <p><strong>{countWords(contents)}</strong></p>
       {#if contents.main_of.length > 0}<p>{t('register-used-in', { workspaces: workspaceWords(contents.main_of, workspaces) })}</p>{/if}
-      {#if contents.shown_in.length > 0}<p>{t('register-shown-in', { workspaces: workspaceWords(contents.shown_in, workspaces) })}</p>{/if}
       {#if contents.unpublished > 0}<p>{t('register-delete-register-unpublished', { count: contents.unpublished })}</p>{/if}
     {/if}
   </div>
   {#if register.team}<p class="hint">{t('register-delete-register-team')}</p>{/if}
-  {#if exporting}<ExportForm handle={registerAt(handle, { in: 'named', register: register.id })} tier="local" onclose={() => (exporting = false)} onsaved={(words) => { exported = words; exporting = false; }} />
+  {#if exporting}<ExportForm handle={registerAt(handle, { in: 'named', register: register.id })} register={register.name} tier="local" onclose={() => (exporting = false)} onsaved={(words) => { exported = words; exporting = false; }} />
   {:else}<p><button type="button" onclick={() => (exporting = true)}>{t('register-delete-export')}</button> <span role="status">{exported}</span></p>{/if}
   <label>{t('register-delete-register-type', { name: register.name })} <input type="text" autocomplete="off" data-field="typed" bind:value={typed} /></label>
 </section>

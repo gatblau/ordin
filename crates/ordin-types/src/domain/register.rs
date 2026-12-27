@@ -28,14 +28,9 @@ pub use refusal::RegisterRefusal;
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "in", rename_all = "snake_case")]
 pub enum RegisterAt {
-    /// The workspace's main register.
+    /// The workspace's register.
     Main { workspace_id: WorkspaceId },
-    /// One the workspace shows beside it; reads only.
-    Shown {
-        workspace_id: WorkspaceId,
-        register: RegisterId,
-    },
-    /// From Settings, with no workspace.
+    /// Any register by its id: from Settings, and to choose what to copy.
     Named { register: RegisterId },
 }
 

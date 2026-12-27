@@ -14,7 +14,7 @@
   import PlanningForm from './PlanningForm.svelte';
   import { elementsOf, type RegisterHandle } from './register-model';
 
-  let { handle, was = null, names, onclose, onsaved }: { handle: RegisterHandle; was?: PlanningOut | null; names: ReadonlyMap<string, { name: string }>; onclose: () => void; onsaved: (id: string) => void } = $props();
+  let { handle, register, was = null, names, onclose, onsaved }: { handle: RegisterHandle; register: string; was?: PlanningOut | null; names: ReadonlyMap<string, { name: string }>; onclose: () => void; onsaved: (id: string) => void } = $props();
   // svelte-ignore state_referenced_locally
   const start = (was?.record ?? {}) as Partial<Target>;
   const text = $state({ name: start.name ?? '', date: start.date ?? '', description: start.description ?? '', scope: start.scope ?? '', leads_to: start.leads_to ?? '', owner_note: start.owner_note ?? '', review_on: start.review_on ?? '', status: start.status ?? 'active' });
@@ -41,7 +41,7 @@
   }
 </script>
 
-<PlanningForm title={was === null ? t('register-target-add-title') : t('register-edit-title', { name: start.name ?? '' })} ready={text.name.trim() !== '' && text.date !== ''} {save} {onclose} onsaved={() => onsaved(saved)}>
+<PlanningForm title={was === null ? t('register-target-add-title', { register }) : t('register-edit-title', { name: start.name ?? '' })} ready={text.name.trim() !== '' && text.date !== ''} {save} {onclose} onsaved={() => onsaved(saved)}>
   {#if fixed}<p class="hint wide">{t('register-target-fixed')}</p>{/if}
   <label class="field">{t('register-col-name')} <input type="text" maxlength="200" required data-field="name" bind:value={text.name} /></label>
   <label class="field">{t('register-target-date')} <input type="date" required disabled={fixed} data-field="date" bind:value={text.date} /></label>

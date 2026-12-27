@@ -11394,3 +11394,60 @@ Feature: Switching the register on and off (SM-RG-45 to SM-RG-48)
 - **Performance:** the tree reads the setting once for each backend, not once for each workspace.
 
 **Gaps:** None.
+
+## Amendment 2026-12-27 — One register on the architecture screens (SM-RG-49 to SM-RG-53) (ADR-151; UX-A121; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.36 (decision 141, ADR-151 note of 2026-12-27 on one register for each workspace, UX-A121). Withdraws SM-RG-34. Replaces SM-RG-33, SM-RG-35 and SM-RG-36; amends SM-RG-31 and SM-RG-37. SM-RG-32 stays in force. Data: RegisterService.md RGS-OR-1 to RGS-OR-4; ServiceApi.md SVC-RG-11.
+
+- **SM-RG-49 One register, always named.** Every architecture screen shows the workspace's one register and nothing of another. No frame, no "Read only" and no column **Register** is drawn. The words "main register" are on no screen: it is "the register".
+- **SM-RG-50 Where an addition goes.** What adds something says to which register.
+  - The plus of an architecture screen, its tooltip and its entries in the ⋯ menu read "Add an element to Payments programme…", and the same for a target and a pattern.
+  - The form's title reads "Add an element to Payments programme", and the same for a target and a pattern. A form that changes an item keeps its title and shows the register's name under it (SM-RG-31).
+  - The form has no field to choose a register.
+- **SM-RG-51 Change register…** replaces **Registers in this workspace…** in the ⋯ menu of every architecture screen. The form, in the centre, holds one list: the person's registers, each with its number of elements and the workspaces that use it, and last **A new register** with a name field. It ends in **Save** and **Cancel** (SM-IB-1). When another register is chosen the form says "Changes made in this workspace will go to [name]. The agents here keep their level of access, for that register."
+- **SM-RG-52 Copy from another register…** is in the ⋯ menu of every architecture screen, on "Your draft". It is not there while the person has one register only. It opens a page in the centre.
+  1. The page's title is "Copy to [name]", with the workspace's register. Its field **From** lists the other registers by name; with one, that one is chosen, and with several, none.
+  2. Under it stand two lists of the chosen register, each row with a tick box: **Elements**, with the search field, the types and the sorting of the element list, and **Reference patterns**. Opened from the screen Reference patterns, that list is first. A list with no rows says so.
+  3. Above the lists: "3 chosen. They become new items in Payments programme, even where it has one of the same name. Later changes to one do not reach the other." At 100 chosen the other tick boxes are disabled, with the words "At most 100 at a time".
+  4. The page's one main action is **Copy**, disabled while nothing is chosen; **Cancel** closes the page and copies nothing. Nothing is asked again, because a copy can be deleted.
+  5. Changing **From** clears what was chosen.
+  6. Afterwards the screen it was opened from is drawn again with the words "Copied 3 items to Payments programme." When something was left out it adds "Left out, because it belongs to Group standards:" and the names. The number is of the items chosen.
+  7. An error is shown on the page, and what was chosen stays chosen.
+- **SM-RG-53 Files, PDF, access and Settings.**
+  - **Export…** proposes the file name "[register name] [date]". The import page says "From the register [name]", when the file names one, and "Into [name]", with the workspace's register. The delete page and its confirmation name the register.
+  - **Save as PDF…** has as its title the view's name and the register's.
+  - The agent access choice of SM-RG-4 says under it "For this workspace's register, [name]."
+  - In Settings › Architecture registers, a register's workspaces are those that use it. Deleting one names those.
+- **Rules.** SM-RG-20 and SM-RG-30 hold for all of the above. Every text is in the four catalogues, and none names a company. Texts that only the withdrawn rules used are removed from the four catalogues.
+
+| Failure | What the person sees |
+|---|---|
+| `register.copy` answers `RGS_NOT_FOUND` | Its sentence on the page, and the lists are read again; what still exists stays chosen |
+| `register.copy` answers `RGS_REGISTER_UNKNOWN`: the register was deleted meanwhile | Its sentence, and **From** is read again with none chosen |
+| A list cannot be read | The error in the place of that list, with **Try again**; the other list can be used |
+
+```gherkin
+Feature: One register on the architecture screens (SM-RG-49 to SM-RG-53)
+  Scenario: Happy path — adding says where
+    Given a workspace that uses "Payments programme"
+    When the person presses the plus on Application portfolio
+    Then the form's title is "Add an element to Payments programme"
+  Scenario: Happy path — copying three items
+    When the person opens Copy from another register…, chooses "Group standards", ticks two elements and a pattern and presses Copy
+    Then the screen says "Copied 3 items to Payments programme." and names what was left out
+  Scenario: Edge case — one register only
+    Given a person with one register
+    Then the ⋯ menu has no Copy from another register…
+  Scenario: Edge case — another register is chosen halfway
+    Given two elements are ticked
+    When the person changes From
+    Then nothing is chosen and Copy is disabled
+  Scenario: Error path — the copy is refused
+    When register.copy answers RGS_NOT_FOUND
+    Then the page shows the sentence, nothing was copied, and the items that still exist stay ticked
+```
+
+- **Accessibility:** each tick box has the item's name as its name; the number chosen is announced when it changes; after **Copy** the focus is on the words that say what was copied.
+- **Performance:** the element list of the page has the limit of the element list screen.
+
+**Gaps:** None.

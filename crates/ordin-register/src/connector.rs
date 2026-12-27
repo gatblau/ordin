@@ -240,8 +240,6 @@ impl Register {
         link: ExternalLink,
     ) -> Result<(), RegisterError> {
         let mut conn = self.inner.pool.acquire().await?;
-        self.held_elsewhere(&mut conn, &[("id".to_owned(), id)])
-            .await?;
         store::load(&mut conn, self.id, id)
             .await?
             .filter(|r| r.state != Stored::Removed)
@@ -271,8 +269,6 @@ impl Register {
         reason: String,
     ) -> Result<ProposedDeletionId, RegisterError> {
         let mut conn = self.inner.pool.acquire().await?;
-        self.held_elsewhere(&mut conn, &[("id".to_owned(), id)])
-            .await?;
         store::load(&mut conn, self.id, id)
             .await?
             .filter(|r| r.state.live())

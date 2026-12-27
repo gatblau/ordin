@@ -194,7 +194,7 @@ impl DesktopServiceApi {
 
 /// A message without the direction marks Fluent puts around each argument: a file holds the text
 /// itself, and a file name must not carry them.
-fn plain(text: &str) -> String {
+pub(super) fn plain(text: &str) -> String {
     text.chars()
         .filter(|c| !matches!(c, '\u{2068}' | '\u{2069}'))
         .collect()

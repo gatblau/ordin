@@ -67,17 +67,18 @@ export interface ConnectTeamInput {
 /** `^[a-z][a-z0-9-]{0,31}$`. */
 export type ConnectorName = string;
 
-/** The copy, the number of items written, and what was left out. */
+/** The copies in the order asked for, the number of items written, and what was left out. */
 export interface Copied {
-  id: string;
+  ids: string[];
   items: number;
   left_out: LeftOut[];
 }
 
-/** `register.copy`: from a register the workspace shows into its main one. */
+/** `register.copy`: from any other register into the workspace's own. */
 export interface CopyInput {
   from: string;
-  what: CopyWhat;
+  /** 1–100 items. */
+  what: CopyWhat[];
   workspace_id: string;
 }
 
@@ -629,10 +630,6 @@ export type RegisterAt = ({
   in: "main";
   workspace_id: string;
 } | {
-  in: "shown";
-  register: string;
-  workspace_id: string;
-} | {
   in: "named";
   register: string;
 });
@@ -649,7 +646,6 @@ export interface RegisterContents {
   main_of: string[];
   planning: number;
   relations: number;
-  shown_in: string[];
   unpublished: number;
 }
 
@@ -723,7 +719,6 @@ export interface RegisterSummary {
   id: string;
   main_of: string[];
   name: string;
-  shown_in: string[];
   team?: [string, string] | null;
 }
 
@@ -834,8 +829,6 @@ export interface SetAccessInput {
 /** `register.set_workspace`. */
 export interface SetWorkspaceRegistersInput {
   main: string;
-  /** In the person's order. */
-  shown: string[];
   workspace_id: string;
 }
 
@@ -909,11 +902,9 @@ export interface UpsertRelationInput {
   relation: Record<string, unknown>;
 }
 
-/** The registers a workspace uses; `main` null is a workspace that has not chosen. */
+/** The register a workspace uses; `main` null is a workspace that has not chosen. */
 export interface WorkspaceRegisters {
   main?: (RegisterName | null);
-  /** In the person's order. */
-  shown: RegisterName[];
 }
 
 /** `register.workspace`. */

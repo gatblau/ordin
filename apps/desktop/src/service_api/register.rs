@@ -5,7 +5,7 @@
 
 use ordin_register::{
     ElementInput, ImportId, Need, PlanningActor, PlanningInput, Register, RegisterAccess,
-    RegisterChoice, RegisterError, RelationInput,
+    RegisterError, RelationInput,
 };
 use ordin_service_api::commands::register as api;
 use ordin_service_api::commands::SavedCopy;
@@ -133,12 +133,10 @@ impl DesktopServiceApi {
         input: api::SetWorkspaceRegistersInput,
     ) -> Result<api::WorkspaceRegisters, ServiceError> {
         self.active(input.workspace_id).await?;
-        let choice = RegisterChoice {
-            main: input.main,
-            shown: input.shown,
-        };
         let registers = self.registers()?;
-        let used = registers.set_workspace(input.workspace_id, choice).await;
+        let used = registers
+            .set_workspace(input.workspace_id, input.main)
+            .await;
         self.restate(used.map_err(|e| self.module_error(e))?)
     }
 
@@ -582,10 +580,10 @@ impl DesktopServiceApi {
             Some(words) => {
                 let args = [("part", part.to_string()), ("parts", parts.to_string())];
                 let args = args.map(|(name, n)| (name, ordin_localisation::ArgValue::Text(n)));
-                words.message(
+                super::dashboards::plain(&words.message(
                     ordin_localisation::id::REGISTER_PDF_PART,
                     &ordin_localisation::MessageArgs(args.to_vec()),
-                )
+                ))
             }
             None => format!("{part} of {parts}"),
         };
