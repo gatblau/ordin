@@ -224,6 +224,98 @@ impl KnowledgeService {
         Ok(true)
     }
 
+    /// KS-FO-6: a file the start-up scan finds whose header names a live page of this workspace, and that
+    /// page's own file is gone: it was moved while nobody looked, and the page follows it. `false` when it
+    /// is no such file.
+    // spec: ordin-desktop/components/KnowledgeService#KS-FO-6
+    async fn moved_unseen(
+        &self,
+        workspace: WorkspaceId,
+        place: PlaceId,
+        path: &str,
+    ) -> Result<bool, KnowledgeError> {
+        let Ok(file) = self.files.read_file(place, path).await else {
+            return Ok(false);
+        };
+        let Some(page_id) = read_page_file(path, &file.bytes)
+            .ok()
+            .and_then(|h| h.page_id)
+        else {
+            return Ok(false);
+        };
+        let mut conn = self.conn().await?;
+        let page = store::page(&mut conn, page_id).await?;
+        drop(conn);
+        let Some(mut row) = page.filter(|r| {
+            r.workspace_id == workspace
+                && r.place_id == place
+                && r.state != KnowledgePageState::Removed
+        }) else {
+            return Ok(false);
+        };
+        let own = self.files.read_file(place, &row.relative_path).await;
+        if !matches!(own, Err(FileError::NotFound)) {
+            return Ok(false);
+        }
+        let known = self
+            .files
+            .versions(place, &row.relative_path)
+            .await
+            .map_err(|e| file_unavailable(&e))?;
+        let here = self
+            .files
+            .current_version(place, path)
+            .await
+            .map_err(|e| file_unavailable(&e))?;
+        let last = known.iter().max_by_key(|v| v.version).or(here.as_ref());
+        let edited = last.is_none_or(|v| v.hash != file.hash);
+        // The history at the new path starts with the file as it is, as for an adopted file.
+        row.file_version = match here {
+            Some(v) => v.version,
+            None => {
+                let first = WriteVersion {
+                    place_id: place,
+                    path: path.to_owned(),
+                    bytes: file.bytes,
+                    origin: FileVersionOrigin::Person,
+                    expected_hash: Some(file.hash),
+                };
+                match self.files.write_version(first).await {
+                    Ok(v) => v.version,
+                    // The next start finds it again.
+                    Err(e) => {
+                        tracing::warn!(
+                            component = "knowledge",
+                            code = e.code(),
+                            "knowledge_page_move_failed"
+                        );
+                        return Ok(true);
+                    }
+                }
+            }
+        };
+        self.renamed_outside(row, path).await?;
+        if edited {
+            let mut conn = self.conn().await?;
+            let moved = store::page(&mut conn, page_id).await?;
+            drop(conn);
+            if let Some(moved) = moved {
+                let change = PlaceChange {
+                    place_id: place,
+                    path: path.to_owned(),
+                    change: PlaceChangeKind::Modified,
+                    observed_at: Timestamp::now(),
+                    by_ordin: false,
+                    version: None,
+                    origin: None,
+                };
+                self.outside_edit(moved, &change).await?;
+            }
+        }
+        self.pages_changed(workspace).await;
+        Ok(true)
+    }
+
     /// C-1 step 1: a known page file changed by another app.
     async fn outside_edit(&self, row: PageRow, change: &PlaceChange) -> Result<(), KnowledgeError> {
         let file = match self.files.read_file(row.place_id, &row.relative_path).await {
@@ -689,6 +781,9 @@ impl KnowledgeService {
                 drop(conn);
                 if row.is_none() && !okf::is_reserved(&path) && is_page_path(&path) {
                     let _guard = self.write_lock.lock().await;
+                    if self.moved_unseen(workspace, place, &path).await? {
+                        continue;
+                    }
                     let before = self.count_pages(workspace).await?;
                     self.adopt_file(workspace, place, &path, Timestamp::now())
                         .await?;

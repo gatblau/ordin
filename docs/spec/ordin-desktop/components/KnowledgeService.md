@@ -3218,7 +3218,7 @@ pub struct WritePage {
 - **KS-FO-3 The agent tool.** `knowledge_write_page` gains an optional `folder` argument with the same meaning and the same refusal, returned to the agent as KS-AW-3 returns other refusals, with the sentence of `KNOW_FOLDER_INVALID`. The `folder` property of the tool's input schema carries the description "Optional folder below the knowledge folder, for example suppliers/rates; leave it out to write at the top." The tool's own description and argument form are unchanged: the desktop profile limits a tool description to 120 characters (MCP Front's tool-spec check) and an argument form to 300, and both are already near their limit (112 and 297).
 - **KS-FO-4 The page's own folder in listings.** `knowledge.list` sets `own_folder` on every page of `this_workspace` to `folder_of(below_knowledge(relative_path))` (`""` for a page at the top), and leaves it `None` for pages of other teams' folders and agents' reference pages.
 - **KS-FO-5 A folder renamed or moved.** A folder under `knowledge/` renamed or moved by the person (FS-FO-6, FS-MV) or by another app reaches this service as one `Renamed { from }` per file (FS-FO-9), so C-1 step 3 updates each page's `relative_path`. A page moved out of `knowledge/` is removed with Undo (C-1 step 3, unchanged). After the batch, one `knowledge_pages_changed` is emitted (KS-PC-1).
-- **KS-FO-6 A folder binned and restored.** Binning a folder under `knowledge/` (FS-FO-7) reaches this service as `Removed` per page file, so each page becomes `removed` (C-1 step 4). When the folder is restored (FS-FO-8), a `Created` page file whose header `page_id` names a page in state `removed` of the same workspace brings that page back: `state` = `state_before_removal`, `relative_path` = the new path, and names, tags, links and memory sections rebuilt as on **Undo** (E-2). A header `page_id` held by a live page at another path is adopted as a new page (§R), as today.
+- **KS-FO-6 A folder binned and restored.** Binning a folder under `knowledge/` (FS-FO-7) reaches this service as `Removed` per page file, so each page becomes `removed` (C-1 step 4). When the folder is restored (FS-FO-8), a `Created` page file whose header `page_id` names a page in state `removed` of the same workspace brings that page back: `state` = `state_before_removal`, `relative_path` = the new path, and names, tags, links and memory sections rebuilt as on **Undo** (E-2). A header `page_id` held by a live page at another path is adopted as a new page (§R), as today, with one exception, at the start-up scan (amended 2026-12-27, approved by the user): when the File Service answers `FILE_NOT_FOUND` for that live page's own file, the page moves to the new path as in C-1 step 3, with its id, tags and links, and nothing is adopted. A file whose text also changed is then read as in C-1 step 1. Of several such files the first in the scan's order is the page; the others are adopted as new pages. A `Renamed` that arrives afterwards finds the page at its new path and changes nothing.
 
 ```gherkin
 Feature: Pages in sub-folders (KS-FO)
@@ -3249,6 +3249,16 @@ Feature: Pages in sub-folders (KS-FO)
     Given pages R and S in "knowledge/vendors/"
     When the folder is binned and then restored
     Then R and S are listed again with their ids, tags and links
+
+  Scenario: Happy path — a folder renamed while ordin was closed (KS-FO-6)
+    Given page R at "knowledge/suppliers/Rates.md", and ordin closed
+    When another app renames "knowledge/suppliers/" to "vendors" and ordin starts
+    Then page R has relative_path "knowledge/vendors/Rates.md", the same id and its links, and there is one page
+
+  Scenario: Edge — a copy made while ordin was closed (KS-FO-6)
+    Given page R at "knowledge/Rates.md", and ordin closed
+    When another app copies it to "knowledge/copy/Rates.md" and ordin starts
+    Then page R stays at "knowledge/Rates.md" and the copy is a new page
 ```
 
 ### Error table additions
