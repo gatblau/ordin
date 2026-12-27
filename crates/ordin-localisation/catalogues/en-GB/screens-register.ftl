@@ -4,7 +4,6 @@
 tree-architecture = Architecture
 tree-architecture-show = Show the architecture views
 tree-architecture-hide = Hide the architecture views
-register-one-for-all = The same register in all your workspaces.
 register-heading = Architecture register
 register-tier-local = Your draft
 register-tier-shared = Shared, revision { $revision }
@@ -654,7 +653,7 @@ register-field-remove = Remove…
 register-field-remove-title = Remove the field { $name }?
 register-field-remove-body = No item uses it, so nothing else changes.
 register-field-remove-verb = Remove the field
-register-form-extra-hint = You can add fields of your own in Settings › Architecture register.
+register-form-extra-hint = You can add fields of your own in Settings › Architecture registers.
 
 ## Export, import and delete (SM-RG-28)
 register-export = Export…
@@ -769,3 +768,46 @@ register-pdf-part = { $part } of { $parts }
 
 ## The register of before, when registers get names (DSK-RG-7)
 register-first-name = My architecture
+
+## Named registers (SM-RG-31 to SM-RG-33, SM-RG-37)
+register-also-in = Also used in { $workspaces }
+register-used-in = Used in { $workspaces }
+register-shown-in = Shown in { $workspaces }
+register-unused = Not used in any workspace
+register-workspaces-away = { $count ->
+    [one] 1 workspace that is archived or in the bin
+   *[other] { $count } workspaces that are archived or in the bin
+}
+register-elements = { $count ->
+    [one] 1 element
+   *[other] { $count } elements
+}
+register-first-question = Which register does this workspace use?
+register-first-hint = Everything you add or change here goes to the register you choose. You can change this later.
+register-first-new = A new register
+register-first-use = Use this register
+register-registers = Registers in this workspace…
+register-registers-title = Registers in this workspace
+register-registers-main = Main register
+register-registers-moves = Changes made in this workspace will go to { $name }. The agents here keep their level of access, for that register.
+register-registers-shown = Also show, to read
+register-registers-agents = Agents here that may read the register can read these too.
+register-registers-most = At most four
+register-registers-none = You have no other register to show.
+register-registers-hint = Choose a register to see its team and its extra fields.
+register-registers-empty = You have no register yet. A new one is empty, and any workspace can use it.
+register-registers-elements = Elements
+register-registers-workspaces = Workspaces
+register-new = New register…
+register-new-title = New register
+register-rename = Rename…
+register-rename-title = Rename { $name }
+register-team-taken = Used by { $name }
+register-delete-register-title = Delete { $name }
+register-delete-register-verb = Delete this register
+register-delete-register-unpublished = { $count ->
+    [one] 1 change is not published.
+   *[other] { $count } changes are not published.
+}
+register-delete-register-team = Your team’s register stays as it is.
+register-delete-register-type = To delete it, type { $name }

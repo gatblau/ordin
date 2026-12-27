@@ -31,6 +31,7 @@ import ReportFigure from '../src/lib/views/register/ReportFigure.svelte';
 import RoadmapWidget from '../src/lib/views/register/RoadmapWidget.svelte';
 import TargetArchitectures from '../src/lib/views/register/TargetArchitectures.svelte';
 import TechnologyRadar from '../src/lib/views/register/TechnologyRadar.svelte';
+import { registersChanged } from '../src/lib/views/register/registers.svelte';
 import { cellPoint, classes, classOf, models, months, radarPoint, REGISTER_VIEWS, registerAt, RELATIONS, treeOrder, wholeClasses, within, yearsFrom } from '../src/lib/views/register/register-model';
 import { err, FakeTransport, hello, ok, R1_GROUPS, settle } from './support/fake-backend';
 import { loadWindowCatalogue } from './support/ssr';
@@ -44,6 +45,7 @@ const WORKSPACE = id(50);
 /** Every screen sends for its workspace's main register, and Settings for one it names. */
 const AT = { in: 'main', workspace_id: WORKSPACE };
 const NAMED = { in: 'named', register: id(60) };
+const MINE = { id: id(60), name: 'Mine', elements: 40, team: null, main_of: [WORKSPACE], shown_in: [] };
 const TYPES = ['application', 'it_component', 'business_capability', 'process', 'organisation', 'data_object',
   'interface', 'provider', 'technical_stack', 'initiative', 'objective', 'platform'] as const;
 
@@ -144,6 +146,8 @@ function transport(extra: (tr: FakeTransport) => void = () => undefined): FakeTr
     return report([figureFor('application.active', 4, 'Applications')]);
   });
   tr.on('register.list_planning', page([]));
+  tr.on('register.list', ok([MINE]));
+  tr.on('register.workspace', ok({ main: { id: MINE.id, name: MINE.name }, shown: [] }));
   extra(tr);
   return tr;
 }
@@ -503,7 +507,7 @@ describe('the Register screen', () => {
     for (const instance of [null, 'no-such-view']) {
       const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: WORKSPACE, instance });
       expect(drawn(target)).toEqual(['element-list']);
-      expect(words(target.textContent)).toContain('The same register in all your workspaces.');
+      expect(words(target.textContent)).toContain('Mine');
     }
   });
 
@@ -1003,12 +1007,12 @@ describe('export, import and delete', () => {
   it('are in the menu of the element list only, and only Export and the PDF on the shared register', async () => {
     const tr = transport((t) => t.on('register.status', TEAM));
     const { target } = await list(tr);
-    expect(await menuOf(target)).toEqual(['Add an element…', 'Pull from the team server', 'Export…', 'Import…', 'Save as PDF…', 'Delete…']);
+    expect(await menuOf(target)).toEqual(['Add an element…', 'Pull from the team server', 'Export…', 'Import…', 'Save as PDF…', 'Delete…', 'Registers in this workspace…']);
     await menuOf(target);
     await shared(target);
-    expect(await menuOf(target)).toEqual(['Pull from the team server', 'Export…', 'Save as PDF…']);
+    expect(await menuOf(target)).toEqual(['Pull from the team server', 'Export…', 'Save as PDF…', 'Registers in this workspace…']);
     const view = await draw(RegisterScreen as Component<never>, { workspaceId: WORKSPACE, instance: 'radar' });
-    expect(await menuOf(view.target)).toEqual(['Add an element…', 'Save as PDF…']);
+    expect(await menuOf(view.target)).toEqual(['Add an element…', 'Save as PDF…', 'Registers in this workspace…']);
   });
 
   // spec: ordin-desktop/components/ScreensModule#SM-RG-28
@@ -1182,11 +1186,10 @@ describe('export, import and delete', () => {
   });
 });
 
-describe('Settings › Architecture register', () => {
+describe('Settings › Architecture registers', () => {
   const FIELD = { decl: { core_type: 'application', key: 'cost_centre', label: 'Cost centre', kind: 'enum', enum_values: ['North', 'South'] }, elements: 12 };
   const FREE = { decl: { core_type: 'provider', key: 'region', label: 'Region', kind: 'string', enum_values: [] }, elements: 0 };
   const settings = (more: (t: FakeTransport) => void = () => undefined) => transport((t) => {
-    t.on('register.list', ok([{ id: id(60), name: 'Mine', elements: 40, team: null, main_of: [WORKSPACE], shown_in: [] }]));
     t.on('register.field_use', ok([FREE, FIELD]));
     t.on('register.declare_field', ok({}));
     t.on('register.remove_field', ok({}));
@@ -1205,6 +1208,11 @@ describe('Settings › Architecture register', () => {
       return ok({ changes: 0, conflicts: 0, team: [SERVER, id(77)], shared_revision: 4, last_pull: null });
     });
   };
+  /** Opens the first register's team and extra fields. */
+  const choose = async (target: HTMLElement, n = 0): Promise<void> => {
+    target.querySelectorAll<HTMLButtonElement>('tr[data-register] th button')[n]?.click();
+    await flush();
+  };
   const type = (root: ParentNode, field: string, value: string): void => {
     const box = root.querySelector(`[data-field="${field}"]`) as HTMLInputElement;
     box.value = value;
@@ -1216,6 +1224,7 @@ describe('Settings › Architecture register', () => {
   it('without a team server it says so and opens Servers', async () => {
     let opened = 0;
     const { target } = await draw(ArchitectureRegister as Component<never>, { onservers: () => (opened += 1) }, settings());
+    await choose(target);
     expect(words(target.querySelector('[data-testid="register-team"]')?.textContent)).toContain('Your register is on this computer only. Connect a team server first.');
     buttonNamed('Open Servers', target)?.click();
     expect(opened).toBe(1);
@@ -1225,6 +1234,7 @@ describe('Settings › Architecture register', () => {
   it('lists the teams that share a register, connects one, and then offers another only on request', async () => {
     const tr = settings(withServer);
     const { target } = await draw(ArchitectureRegister as Component<never>, { onservers: () => undefined }, tr);
+    await choose(target);
     const labels = Array.from(target.querySelectorAll('fieldset label')).map((l) => words(l.textContent));
     expect(labels).toHaveLength(1);
     expect(labels[0]).toContain('Platform on');
@@ -1247,7 +1257,8 @@ describe('Settings › Architecture register', () => {
   it('lists the extra fields by kind with their use, and a field in use cannot be removed', async () => {
     const tr = settings();
     const { target } = await draw(ArchitectureRegister as Component<never>, { onservers: () => undefined }, tr);
-    const rows = Array.from(target.querySelectorAll('tbody tr'));
+    await choose(target);
+    const rows = Array.from(target.querySelectorAll('tr[data-key]'));
     expect(rows.map((r) => Array.from(r.children).slice(0, 5).map((c) => words(c.textContent)))).toEqual([
       ['Application', 'Cost centre', 'Choice', 'North, South', 'Used by 12 items'],
       ['Supplier', 'Region', 'Text', '–', 'Not used'],
@@ -1276,6 +1287,7 @@ describe('Settings › Architecture register', () => {
   it('fills the name in the register from the label, and an edit adds choices without losing one', async () => {
     const tr = settings();
     const { target } = await draw(ArchitectureRegister as Component<never>, { onservers: () => undefined }, tr);
+    await choose(target);
     const submit = async (): Promise<void> => {
       target.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
       await flush();
@@ -1286,7 +1298,7 @@ describe('Settings › Architecture register', () => {
     expect((target.querySelector('[data-field="key"]') as HTMLInputElement).value).toBe('ano_de_compra_2');
     await submit();
     expect(tr.sentOf('register.declare_field')[0]?.input).toEqual({ at: NAMED, field: { core_type: 'application', key: 'ano_de_compra_2', label: 'Año de Compra (2)', kind: 'string', enum_values: [] } });
-    (target.querySelector('tbody button[aria-haspopup="menu"]') as HTMLButtonElement).click();
+    (target.querySelector('tr[data-key] button[aria-haspopup="menu"]') as HTMLButtonElement).click();
     await flush();
     buttonNamed('Edit…', target)?.click();
     await flush();
@@ -1299,7 +1311,270 @@ describe('Settings › Architecture register', () => {
   // spec: ordin-desktop/components/ScreensModule#SM-RG-27
   it('a kind without extra fields says in the form where to add one', async () => {
     const { target } = await draw(ElementForm as Component<never>, { onclose: () => undefined, onsaved: () => undefined }, transport((t) => t.on('register.declarations', ok([]))));
-    expect(words(target.querySelector('[data-testid="extra-hint"]')?.textContent)).toBe('You can add fields of your own in Settings › Architecture register.');
+    expect(words(target.querySelector('[data-testid="extra-hint"]')?.textContent)).toBe('You can add fields of your own in Settings › Architecture registers.');
+  });
+
+  const OTHER = { id: id(61), name: 'Group standards', elements: 7, team: null, main_of: [], shown_in: [] };
+  const menuOfRow = async (target: HTMLElement, n: number, name: string): Promise<void> => {
+    target.querySelectorAll<HTMLButtonElement>('tr[data-register] button[aria-haspopup="menu"]')[n]?.click();
+    await flush();
+    buttonNamed(name, target)?.click();
+    await flush();
+  };
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-37
+  it('lists every register, makes one and renames one, with the plus as its one main action', async () => {
+    const tr = settings((t) => {
+      t.on('register.list', ok([OTHER, MINE]));
+      t.on('register.create', err('RGS_REGISTER_NAME', 'Taken.'));
+      t.on('register.rename', ok(OTHER));
+    });
+    const { target } = await draw(ArchitectureRegister as Component<never>, { onservers: () => undefined }, tr);
+    const rows = Array.from(target.querySelectorAll('tr[data-register]')).map((r) => Array.from(r.children).slice(0, 4).map((c) => words(c.textContent)));
+    expect(rows).toEqual([['Group standards', '7', 'Not used in any workspace', '–'], ['Mine', '40', 'Used in 1 workspace that is archived or in the bin', '–']]);
+    expect(target.querySelector('[data-testid="register-set-up"]')).toBeNull();
+    expect(Array.from(target.querySelectorAll('[data-default="true"]')).map((b) => b.getAttribute('aria-label'))).toEqual(['New register…']);
+    (target.querySelector('[data-default="true"]') as HTMLButtonElement).click();
+    await flush();
+    expect(document.activeElement).toBe(target.querySelector('[data-field="name"]'));
+    type(target, 'name', 'Mine');
+    target.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await flush();
+    // Refused: the form keeps what was typed.
+    expect(tr.sentOf('register.create')[0]?.input).toEqual({ name: 'Mine' });
+    expect((target.querySelector('[data-field="name"]') as HTMLInputElement).value).toBe('Mine');
+    buttonNamed('Cancel', target)?.click();
+    (target.querySelector('button[aria-label="Cancel"]') as HTMLButtonElement | null)?.click();
+    await flush();
+    await menuOfRow(target, 0, 'Rename…');
+    type(target, 'name', 'Standards');
+    target.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await flush();
+    expect(tr.sentOf('register.rename')[0]?.input).toEqual({ register: OTHER.id, name: 'Standards' });
+    expect(target.querySelector('tr[data-register]')).not.toBeNull();
+  });
+
+  // Scenario: Error path — a team that is taken
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-37
+  it('a team another register is connected to is disabled and says which', async () => {
+    const tr = settings((t) => {
+      withServer(t);
+      t.on('register.list', ok([{ ...MINE, team: [SERVER, id(77)] }, OTHER]));
+    });
+    const { target } = await draw(ArchitectureRegister as Component<never>, { onservers: () => undefined }, tr);
+    await choose(target, 1);
+    expect(document.activeElement).toBe(target.querySelector('#settings-register-one'));
+    const team = target.querySelector('fieldset label');
+    expect((team?.querySelector('input') as HTMLInputElement).disabled).toBe(true);
+    expect(words(team?.textContent)).toMatch(/^Platform on .* Used by Mine$/);
+  });
+
+  // Scenario: Error path — a register that changed while the person confirmed
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-37
+  it('deletes a register only by its name, and shows the new numbers when they changed', async () => {
+    const contents = (elements: number) => ({ elements, relations: 380, planning: 6, fields: 0, unpublished: 2, main_of: [], shown_in: [WORKSPACE] });
+    let held = 214;
+    const tr = settings((t) => {
+      t.on('register.list', () => ok([MINE, { ...OTHER, team: [SERVER, id(77)] }]));
+      t.on('register.contents', () => ok(contents(held)));
+      t.on('register.delete_register', (input) => ((input as { expect: { elements: number } }).expect.elements === held ? ok({}) : err('RGS_VERSION_STALE', '')));
+    });
+    const { target } = await draw(ArchitectureRegister as Component<never>, { onservers: () => undefined }, tr);
+    await menuOfRow(target, 1, 'Delete…');
+    const part = (): string => words(target.querySelector('[data-testid="delete-register"]')?.textContent);
+    expect(document.activeElement?.id).toBe('register-delete-register-heading');
+    for (const text of ['Deletes 214 elements, 380 relations and 6 parts of targets and patterns', 'Shown in 1 workspace', '2 changes are not published.', 'Your team’s register stays as it is.', 'Export first…']) expect(part()).toContain(text);
+    const verb = (): HTMLButtonElement => buttonNamed('Delete this register', target) as HTMLButtonElement;
+    expect(verb().disabled).toBe(true);
+    type(target, 'typed', 'Mine');
+    expect(verb().disabled).toBe(true);
+    type(target, 'typed', 'Group standards');
+    held = 215;
+    verb().click();
+    await flush();
+    expect(part()).toContain('The register changed in the meantime. These are the new numbers.');
+    expect(part()).toContain('Deletes 215 elements');
+    expect(verb().disabled).toBe(true);
+    type(target, 'typed', 'Group standards');
+    verb().click();
+    await flush();
+    expect(tr.sentOf('register.delete_register').at(-1)?.input).toEqual({ register: OTHER.id, expect: contents(215) });
+    expect(target.querySelector('[data-testid="delete-register"]')).toBeNull();
+  });
+});
+
+
+describe('choosing a register', () => {
+  const OTHER = { id: id(61), name: 'Group standards', elements: 7, team: null, main_of: [] as string[], shown_in: [] as string[] };
+  const named = (r: { id: string; name: string }) => ({ id: r.id, name: r.name });
+  const screen = (tr: FakeTransport, instance: string | null = 'radar') => draw(RegisterScreen as Component<never>, { workspaceId: WORKSPACE, instance }, tr);
+  const change = async (box: HTMLInputElement | HTMLSelectElement | null, value: string): Promise<void> => {
+    if (box === null) throw new Error('no field');
+    box.value = value;
+    box.dispatchEvent(new Event(box.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+    await flush();
+  };
+  const registersForm = async (target: HTMLElement): Promise<void> => {
+    target.querySelector<HTMLButtonElement>('.screen-header [aria-haspopup="menu"]')?.click();
+    await flush();
+    buttonNamed('Registers in this workspace…', target)?.click();
+    await flush();
+  };
+  const submit = async (target: HTMLElement): Promise<void> => {
+    target.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await flush();
+  };
+  /** A backend whose workspace uses what was last chosen. */
+  const choosing = (registers: (typeof OTHER)[], main: { id: string; name: string } | null = null, more: (t: FakeTransport) => void = () => undefined) => transport((t) => {
+    let used: { main: { id: string; name: string } | null; shown: { id: string; name: string }[] } = { main, shown: [] };
+    const all = [...registers];
+    t.on('register.list', () => ok(all));
+    t.on('register.workspace', () => ok(used));
+    t.on('register.set_workspace', (input) => {
+      const i = input as { main: string; shown: string[] };
+      const of = (x: string) => named(all.find((r) => r.id === x) ?? OTHER);
+      used = { main: of(i.main), shown: i.shown.map(of) };
+      return ok(used);
+    });
+    t.on('register.create', (input) => {
+      const i = input as { name: string; main_of?: string };
+      const made = { ...OTHER, id: id(70), name: i.name, elements: 0 };
+      all.push(made);
+      if (i.main_of !== undefined) used = { ...used, main: named(made) };
+      return ok(made);
+    });
+    more(t);
+  });
+
+  // Scenario: Happy path — the first time in a workspace; Edge case — leaving without choosing
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-32
+  it('asks once which register the workspace uses, then draws the view that was asked for', async () => {
+    const tr = choosing([OTHER]);
+    const { target } = await screen(tr);
+    expect(words(target.textContent)).toContain('Which register does this workspace use?');
+    expect(words(target.textContent)).toContain('Everything you add or change here goes to the register you choose. You can change this later.');
+    expect(target.querySelector('[data-widget]')).toBeNull();
+    // The question has the one main action, and nothing of a register is offered or read before the answer.
+    expect(Array.from(target.querySelectorAll('[data-default="true"]')).map((b) => words(b.textContent))).toEqual(['Use this register']);
+    expect(target.querySelector('.screen-header [aria-haspopup="menu"]')).toBeNull();
+    expect(tr.sent.filter((e) => 'at' in (e.input as object))).toHaveLength(0);
+    // The only register there is is chosen, and has the focus.
+    const radio = target.querySelector<HTMLInputElement>(`input[value="${OTHER.id}"]`);
+    expect(radio?.checked).toBe(true);
+    expect(document.activeElement).toBe(radio);
+    expect(words(radio?.closest('label')?.textContent)).toContain('7 elements');
+    expect([...tr.sentOf('register.create'), ...tr.sentOf('register.set_workspace')]).toHaveLength(0);
+    await submit(target);
+    expect(tr.sentOf('register.set_workspace')[0]?.input).toEqual({ workspace_id: WORKSPACE, main: OTHER.id, shown: [] });
+    expect(target.querySelector('[data-widget="technology-radar"]')).not.toBeNull();
+    expect(words(target.querySelector('[data-testid="register-name"]')?.textContent)).toBe('Group standards');
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-32
+  it('with several registers chooses none, and with none offers only a new one', async () => {
+    const several = await screen(choosing([OTHER, { ...OTHER, id: id(62), name: 'Risk' }]));
+    expect(several.target.querySelector('input:checked')).toBeNull();
+    expect(buttonNamed('Use this register', several.target)?.disabled).toBe(true);
+    const tr = choosing([]);
+    const { target } = await screen(tr, null);
+    expect(target.querySelectorAll('input[type="radio"]')).toHaveLength(1);
+    await change(target.querySelector('[data-field="name"]'), 'Payments programme');
+    await submit(target);
+    expect(tr.sentOf('register.create')[0]?.input).toEqual({ name: 'Payments programme', main_of: WORKSPACE });
+    expect(target.querySelector('[data-widget="element-list"]')).not.toBeNull();
+    expect(words(target.querySelector('[data-testid="register-name"]')?.textContent)).toBe('Payments programme');
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-31
+  it('names the register and who else uses it on every view and over its forms', async () => {
+    const tr = choosing([{ ...OTHER, main_of: [WORKSPACE, id(51)] }], named(OTHER));
+    for (const { view } of REGISTER_VIEWS) {
+      const { target } = await screen(tr, view);
+      expect(words(target.querySelector('[data-testid="register-name"]')?.textContent), view).toBe('Group standards · Also used in 1 workspace that is archived or in the bin');
+    }
+    const { target } = await screen(tr, null);
+    (target.querySelector('.screen-header button[aria-label="Add an element…"]') as HTMLButtonElement).click();
+    await flush();
+    expect(target.querySelector('form')).not.toBeNull();
+    expect(target.querySelector('[data-testid="register-name"]')).not.toBeNull();
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-33
+  it('shows at most four others to read, and says where changes go when the main one is changed', async () => {
+    const more = [62, 63, 64, 65, 66].map((n) => ({ ...OTHER, id: id(n), name: `R${n}` }));
+    const tr = choosing([OTHER, ...more], named(OTHER));
+    const { target } = await screen(tr);
+    await registersForm(target);
+    const main = target.querySelector<HTMLSelectElement>('[data-field="main"]');
+    expect(document.activeElement).toBe(main);
+    expect(words(target.textContent)).toContain('Agents here that may read the register can read these too.');
+    const boxes = (): HTMLInputElement[] => Array.from(target.querySelectorAll<HTMLInputElement>('input[name="shown"]'));
+    expect(boxes()).toHaveLength(5);
+    for (const n of [0, 1, 2]) boxes()[n]?.click();
+    await flush();
+    expect(words(target.textContent)).not.toContain('At most four');
+    boxes()[3]?.click();
+    await flush();
+    expect(boxes().map((b) => b.disabled)).toEqual([false, false, false, false, true]);
+    expect(words(target.textContent)).toContain('At most four');
+    expect(words(target.textContent)).not.toContain('Changes made in this workspace will go to');
+    // The new main register is no longer among the shown ones.
+    await change(main, id(62));
+    expect(words(target.textContent)).toContain('Changes made in this workspace will go to R62. The agents here keep their level of access, for that register.');
+    await submit(target);
+    expect(tr.sentOf('register.set_workspace')[0]?.input).toEqual({ workspace_id: WORKSPACE, main: id(62), shown: [id(63), id(64), id(65)] });
+    expect(words(target.querySelector('[data-testid="register-name"]')?.textContent)).toBe('R62');
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-33
+  it('makes a new main register once, also when choosing it is refused at first', async () => {
+    let refuse = true;
+    const tr = choosing([OTHER], named(OTHER), (t) => {
+      const set = t.replies.get('register.set_workspace');
+      t.on('register.set_workspace', (input, envelope) => {
+        if (refuse) return err('RGS_STORE', '');
+        return typeof set === 'function' ? set(input, envelope) : (set as never);
+      });
+    });
+    const { target } = await screen(tr);
+    await registersForm(target);
+    expect(words(target.textContent)).toContain('You have no other register to show.');
+    await change(target.querySelector('[data-field="main"]'), 'new');
+    await change(target.querySelector('[data-field="name"]'), 'Payments');
+    await submit(target);
+    expect(target.querySelector('form')).not.toBeNull();
+    refuse = false;
+    await submit(target);
+    expect(tr.sentOf('register.create')).toHaveLength(1);
+    expect(tr.sentOf('register.set_workspace').at(-1)?.input).toEqual({ workspace_id: WORKSPACE, main: id(70), shown: [] });
+    expect(words(target.querySelector('[data-testid="register-name"]')?.textContent)).toBe('Payments');
+  });
+
+  // An element half typed for one register must not be saved into another.
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-31
+  it('an open screen follows a change of main register made elsewhere, and closes what was open', async () => {
+    const tr = choosing([MINE as never, OTHER], named(MINE));
+    const { target } = await screen(tr, null);
+    (target.querySelector('.screen-header button[aria-label="Add an element…"]') as HTMLButtonElement).click();
+    await flush();
+    expect(target.querySelector('form')).not.toBeNull();
+    tr.on('register.workspace', ok({ main: named(OTHER), shown: [] }));
+    registersChanged();
+    await flush();
+    expect(target.querySelector('form')).toBeNull();
+    expect(words(target.querySelector('[data-testid="register-name"]')?.textContent)).toBe('Group standards');
+    tr.on('register.workspace', ok({ main: null, shown: [] }));
+    registersChanged();
+    await flush();
+    expect(target.querySelector('[data-testid="first-register"]')).not.toBeNull();
+  });
+
+  it('a list that cannot be read says so and can be tried again', async () => {
+    const tr = transport((t) => t.on('register.workspace', err('RGS_STORE', '')));
+    const { target } = await screen(tr);
+    expect(target.querySelector('.error-line')).not.toBeNull();
+    expect(target.querySelector('[data-testid="first-register"]')).toBeNull();
+    expect(target.querySelector('[data-widget]')).toBeNull();
   });
 });
 
@@ -1412,7 +1687,7 @@ describe('target architectures', () => {
     const { target } = await onScreen('targets', planning({ review_on: '2020-03-01' }));
     const row = target.querySelector(`li[data-id="${T1}"]`);
     expect(words(row?.textContent)).toBe('One platform 31 December 2027 Draft 14 of 22 done Review was due on 1 March 2020');
-    expect(words(target.textContent)).toContain('The same register in all your workspaces.');
+    expect(words(target.textContent)).toContain('Mine');
   });
 
   // spec: ordin-desktop/components/ScreensModule#SM-RG-16

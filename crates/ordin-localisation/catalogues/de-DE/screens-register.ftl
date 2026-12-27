@@ -4,7 +4,6 @@
 tree-architecture = Architektur
 tree-architecture-show = Architekturansichten anzeigen
 tree-architecture-hide = Architekturansichten ausblenden
-register-one-for-all = Dasselbe Register in allen Ihren Arbeitsbereichen.
 register-heading = Architekturregister
 register-tier-local = Ihr Entwurf
 register-tier-shared = Geteilt, Fassung { $revision }
@@ -769,3 +768,46 @@ register-pdf-part = { $part } von { $parts }
 
 ## DSK-RG-7
 register-first-name = Meine Architektur
+
+## Named registers (SM-RG-31 to SM-RG-33, SM-RG-37)
+register-also-in = Auch verwendet in { $workspaces }
+register-used-in = Verwendet in { $workspaces }
+register-shown-in = Angezeigt in { $workspaces }
+register-unused = In keinem Arbeitsbereich verwendet
+register-workspaces-away = { $count ->
+    [one] 1 Arbeitsbereich, der archiviert oder im Papierkorb ist
+   *[other] { $count } Arbeitsbereiche, die archiviert oder im Papierkorb sind
+}
+register-elements = { $count ->
+    [one] 1 Element
+   *[other] { $count } Elemente
+}
+register-first-question = Welches Register verwendet dieser Arbeitsbereich?
+register-first-hint = Alles, was Sie hier hinzufügen oder ändern, geht in das Register, das Sie wählen. Sie können das später ändern.
+register-first-new = Ein neues Register
+register-first-use = Dieses Register verwenden
+register-registers = Register in diesem Arbeitsbereich…
+register-registers-title = Register in diesem Arbeitsbereich
+register-registers-main = Hauptregister
+register-registers-moves = Änderungen in diesem Arbeitsbereich gehen künftig an { $name }. Die Agenten hier behalten ihre Zugriffsstufe, für dieses Register.
+register-registers-shown = Auch anzeigen, zum Lesen
+register-registers-agents = Agenten hier, die das Register lesen dürfen, können auch diese lesen.
+register-registers-most = Höchstens vier
+register-registers-none = Sie haben kein weiteres Register zum Anzeigen.
+register-registers-hint = Wählen Sie ein Register, um sein Team und seine zusätzlichen Felder zu sehen.
+register-registers-empty = Sie haben noch kein Register. Ein neues ist leer, und jeder Arbeitsbereich kann es verwenden.
+register-registers-elements = Elemente
+register-registers-workspaces = Arbeitsbereiche
+register-new = Neues Register…
+register-new-title = Neues Register
+register-rename = Umbenennen…
+register-rename-title = { $name } umbenennen
+register-team-taken = Verwendet von { $name }
+register-delete-register-title = { $name } löschen
+register-delete-register-verb = Dieses Register löschen
+register-delete-register-unpublished = { $count ->
+    [one] 1 Änderung ist nicht veröffentlicht.
+   *[other] { $count } Änderungen sind nicht veröffentlicht.
+}
+register-delete-register-team = Das Register Ihres Teams bleibt, wie es ist.
+register-delete-register-type = Geben Sie zum Löschen { $name } ein

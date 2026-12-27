@@ -3,7 +3,7 @@
   // planning view it names. Each has a header with a switch between "Your draft" and the shared tier, one
   // main action **Publish** shown only when a team is connected and there are local changes, and the ⋯
   // menu: Add an element…, and Pull from the team server when a team is connected; connecting one, and extra
-  // fields, are in Settings › Architecture register (SM-RG-27). The planning widgets are content, not actions (SM-RG-7). **Add an element…** is also a plus in the header;
+  // fields, are in Settings › Architecture registers (SM-RG-37). The planning widgets are content, not actions (SM-RG-7). **Add an element…** is also a plus in the header;
   // while its form or the edit form is open it fills the centre and **Publish** is not shown (SM-RG-13).
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-1
@@ -17,11 +17,13 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RG-28
   // spec: ordin-desktop/components/ScreensModule#SM-RG-29
   // spec: ordin-desktop/components/ScreensModule#SM-RG-30
-  import { onMount, tick } from 'svelte';
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-31
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-33
+  import { onMount, tick, untrack } from 'svelte';
 
   import { stripIsolates, t } from '../../i18n/fluent';
   import Icon from '../../icons/Icon.svelte';
-  import type { DocSection, ImportPreview, RegisterStatus, SearchRequest, Tier } from '../../service-api/register.gen';
+  import type { DocSection, ImportPreview, RegisterStatus, RegisterSummary, SearchRequest, Tier, WorkspaceRegisters } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import type { ScreenProps } from '../../shell/screens';
   import ErrorLine from '../ErrorLine.svelte';
@@ -33,6 +35,7 @@
   import ElementForm from './ElementForm.svelte';
   import ElementList from './ElementList.svelte';
   import ExportForm from './ExportForm.svelte';
+  import FirstRegister from './FirstRegister.svelte';
   import ImportPage from './ImportPage.svelte';
   import LandscapeMap from './LandscapeMap.svelte';
   import MaturityAssessment from './MaturityAssessment.svelte';
@@ -40,19 +43,29 @@
   import { dateWords, todayHere } from './planning-model';
   import { cancelled, everything, fileNameOf, FIRST_TYPE, outcome, REGISTER_VIEWS, registerAt } from './register-model';
   import { registerReport } from './register-report';
+  import { registerChanges, registersChanged, workspaceWords } from './registers.svelte';
   import ReferencePatterns from './ReferencePatterns.svelte';
   import RegisterMatrix from './RegisterMatrix.svelte';
   import ReportFigure from './ReportFigure.svelte';
   import RoadmapWidget from './RoadmapWidget.svelte';
   import TargetArchitectures from './TargetArchitectures.svelte';
   import TechnologyRadar from './TechnologyRadar.svelte';
+  import WorkspaceRegistersForm from './WorkspaceRegistersForm.svelte';
 
   let { backend, workspaceId, instance }: ScreenProps = $props();
   // The tab is drawn afresh for each key, so the view is fixed for the screen's life.
   // svelte-ignore state_referenced_locally
   const view = REGISTER_VIEWS.find((v) => v.view === instance) ?? null;
   // svelte-ignore state_referenced_locally
-  const handle = registerAt(backend.handle, { in: 'main', workspace_id: workspaceId ?? '' });
+  const workspace_id = workspaceId ?? '';
+  // svelte-ignore state_referenced_locally
+  const handle = registerAt(backend.handle, { in: 'main', workspace_id });
+
+  /** The registers of this workspace, and all of the person's; nothing is drawn before they are read. */
+  let used = $state.raw<WorkspaceRegisters | null>(null);
+  let registers = $state.raw<RegisterSummary[]>([]);
+  const main = $derived(used?.main ?? null);
+  const alsoIn = $derived(registers.find((r) => r.id === main?.id)?.main_of.filter((id) => id !== workspace_id) ?? []);
 
   let status = $state<RegisterStatus | null>(null);
   let error = $state<ServiceError | null>(null);
@@ -75,7 +88,7 @@
   // svelte-ignore state_referenced_locally
   const adds = ADDS[view?.view ?? ''] ?? null;
   /** A page of the element list that fills the centre. */
-  let page = $state.raw<{ kind: 'export' | 'delete' } | { kind: 'import'; preview: ImportPreview } | null>(null);
+  let page = $state.raw<{ kind: 'export' | 'delete' | 'registers' } | { kind: 'import'; preview: ImportPreview } | null>(null);
   /** What the last export, import, deletion or PDF did, in words. */
   let said = $state<string | null>(null);
   let came = $state(false);
@@ -106,9 +119,11 @@
   // While the view is open a newer shared revision is pulled as soon as the status names it (DSK-RG-1);
   // a pull never discards a local edit. A failed pull waits for the next newer revision or the person.
   // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-1
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-32
   const LOOK_EVERY_MS = 5_000;
   let tried = 0;
   async function look(): Promise<void> {
+    if (main === null) return;
     const got = outcome(await handle.call('register.status', {}));
     if (got.value === null) {
       if (status === null) error = got.error;
@@ -121,8 +136,34 @@
       await pull();
     }
   }
+  /** Reads which registers the workspace uses. Another main register starts the screen afresh: what was open,
+   * chosen or half typed belongs to the one before, and must not be saved into this one. */
+  async function loadRegisters(): Promise<void> {
+    const [choice, list] = await Promise.all([backend.handle.call('register.workspace', { workspace_id }), backend.handle.call('register.list', {})]);
+    const [got, all] = [outcome(choice), outcome(list)];
+    if (got.value === null || all.value === null) {
+      error = got.error ?? all.error;
+      return;
+    }
+    const before = main?.id;
+    registers = all.value;
+    used = got.value;
+    error = null;
+    if (main?.id === before) return;
+    menuOpen = planning = came = false;
+    pane = 'none';
+    page = form = open = dependencies = record = said = status = null;
+    request = undefined;
+    tier = 'local';
+    tried = 0;
+    stamp += 1;
+    await look();
+  }
+  $effect(() => {
+    registerChanges();
+    untrack(() => void loadRegisters());
+  });
   onMount(() => {
-    void look();
     const timer = setInterval(() => void look(), LOOK_EVERY_MS);
     return () => clearInterval(timer);
   });
@@ -132,7 +173,7 @@
     pane = 'none';
     form = { id };
   }
-  function show(next: 'export' | 'delete'): void {
+  function show(next: 'export' | 'delete' | 'registers'): void {
     menuOpen = false;
     pane = 'none';
     said = null;
@@ -250,7 +291,8 @@
 
 <section class="register screen-section" aria-labelledby="register-heading">
   <header class="screen-header">
-    <div class="title"><h2 id="register-heading">{t(view?.label ?? 'register-heading')}</h2><p class="notice small">{t('register-one-for-all')}</p></div>
+    <div class="title"><h2 id="register-heading">{t(view?.label ?? 'register-heading')}</h2>{#if main !== null}<p class="notice small" data-testid="register-name">{main.name}{#if alsoIn.length > 0}{' · '}{t('register-also-in', { workspaces: workspaceWords(alsoIn, backend.workspaces) })}{/if}</p>{/if}</div>
+    {#if main !== null}
     <label class="tier-switch">{t('register-tier-switch')}
       <select value={tier} onchange={(e) => (tier = e.currentTarget.value as Tier)} disabled={editing} aria-label={t('register-tier-switch')}>
         <option value="local">{t('register-tier-local')}</option>
@@ -273,11 +315,17 @@
           {/if}
           <button type="button" role="menuitem" onclick={() => void savePdf()}>{t('register-save-pdf')}</button>
           {#if view === null && tier === 'local'}<button type="button" role="menuitem" class="danger" onclick={() => show('delete')}>{t('register-delete-many')}</button>{/if}
+          <hr />
+          <button type="button" role="menuitem" onclick={() => show('registers')}>{t('register-registers')}</button>
         </div>
       {/if}
     </div>{/if}
+    {/if}
   </header>
-  <ErrorLine {error} />
+  <ErrorLine {error} onretry={used === null ? () => void loadRegisters() : undefined} />
+  {#if used !== null && main === null}
+    <FirstRegister handle={backend.handle} workspaceId={workspace_id} workspaces={backend.workspaces} {registers} shown={used.shown.map((r) => r.id)} onchosen={registersChanged} />
+  {:else if used !== null}
   <p class="notice said" role="status">{said ?? ''}{#if came}{' '}<button type="button" onclick={() => (pane = 'review')}>{t('register-import-show')}</button>{/if}</p>
   {#if status?.newer_revision}<p class="notice" role="status">{t('register-newer', { revision: status.newer_revision })}</p>{/if}
   {#if (status?.conflicts ?? 0) > 0 && pane !== 'review'}
@@ -290,7 +338,9 @@
     {/key}
   {/if}
 
-  {#if page?.kind === 'export'}
+  {#if page?.kind === 'registers'}
+    <WorkspaceRegistersForm handle={backend.handle} workspaceId={workspace_id} {registers} {used} onclose={() => (page = null)} onsaved={() => { page = null; registersChanged(); }} />
+  {:else if page?.kind === 'export'}
     <ExportForm {handle} {tier} onclose={() => (page = null)} onsaved={(words) => void done(words, 'none')} />
   {:else if page?.kind === 'import'}
     <ImportPage {handle} preview={page.preview} onclose={() => (page = null)} onsaved={(words) => void done(words, 'import')} />
@@ -343,6 +393,7 @@
       </aside>
     {/if}
   </div>
+  {/if}
   {/if}
 </section>
 

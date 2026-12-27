@@ -25,8 +25,8 @@ export const SECTIONS: readonly SectionDef[] = [
   { id: 'jira', titleId: 'settings-section-jira', commands: ['jira.connect_token'] },
   // spec: ordin-desktop/components/ScreensModule#SM-LX-5
   { id: 'leanix', titleId: 'settings-section-leanix', commands: ['leanix.status'], localOnly: true },
-  // spec: ordin-desktop/components/ScreensModule#SM-RG-27
-  { id: 'architecture-register', titleId: 'settings-section-architecture-register', commands: ['register.status', 'register.field_use', 'register.declare_field', 'register.remove_field', 'register.connect_team'], localOnly: true },
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-37
+  { id: 'architecture-register', titleId: 'settings-section-architecture-register', commands: ['register.list', 'register.status', 'register.field_use', 'register.declare_field', 'register.remove_field', 'register.connect_team'], localOnly: true },
   { id: 'servers', titleId: 'settings-section-servers', commands: ['servers.list'] },
   { id: 'dictation', titleId: 'settings-section-dictation', commands: ['dictation.get_availability'] },
   // spec: ordin-desktop/components/ScreensModule#SM-MIN-9

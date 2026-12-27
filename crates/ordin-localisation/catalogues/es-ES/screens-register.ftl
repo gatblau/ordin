@@ -4,7 +4,6 @@
 tree-architecture = Arquitectura
 tree-architecture-show = Mostrar las vistas de arquitectura
 tree-architecture-hide = Ocultar las vistas de arquitectura
-register-one-for-all = El mismo registro en todos tus espacios de trabajo.
 register-heading = Registro de arquitectura
 register-tier-local = Tu borrador
 register-tier-shared = Compartido, revisión { $revision }
@@ -654,7 +653,7 @@ register-field-remove = Quitar…
 register-field-remove-title = ¿Quitar el campo { $name }?
 register-field-remove-body = Ningún elemento lo usa, así que nada más cambia.
 register-field-remove-verb = Quitar el campo
-register-form-extra-hint = Puedes añadir campos propios en Ajustes › Registro de arquitectura.
+register-form-extra-hint = Puedes añadir campos propios en Ajustes › Registros de arquitectura.
 
 ## Export, import and delete (SM-RG-28)
 register-export = Exportar…
@@ -769,3 +768,46 @@ register-pdf-part = { $part } de { $parts }
 
 ## DSK-RG-7
 register-first-name = Mi arquitectura
+
+## Named registers (SM-RG-31 to SM-RG-33, SM-RG-37)
+register-also-in = También se usa en { $workspaces }
+register-used-in = Se usa en { $workspaces }
+register-shown-in = Se muestra en { $workspaces }
+register-unused = No se usa en ningún espacio de trabajo
+register-workspaces-away = { $count ->
+    [one] 1 espacio de trabajo archivado o en la papelera
+   *[other] { $count } espacios de trabajo archivados o en la papelera
+}
+register-elements = { $count ->
+    [one] 1 elemento
+   *[other] { $count } elementos
+}
+register-first-question = ¿Qué registro usa este espacio de trabajo?
+register-first-hint = Todo lo que añadas o cambies aquí va al registro que elijas. Puedes cambiarlo más adelante.
+register-first-new = Un registro nuevo
+register-first-use = Usar este registro
+register-registers = Registros en este espacio de trabajo…
+register-registers-title = Registros en este espacio de trabajo
+register-registers-main = Registro principal
+register-registers-moves = Los cambios hechos en este espacio de trabajo irán a { $name }. Los agentes de aquí conservan su nivel de acceso, para ese registro.
+register-registers-shown = Mostrar también, para leer
+register-registers-agents = Los agentes de aquí que pueden leer el registro también pueden leer estos.
+register-registers-most = Cuatro como máximo
+register-registers-none = No tienes otro registro que mostrar.
+register-registers-hint = Elige un registro para ver su equipo y sus campos adicionales.
+register-registers-empty = Aún no tienes ningún registro. Uno nuevo está vacío y cualquier espacio de trabajo puede usarlo.
+register-registers-elements = Elementos
+register-registers-workspaces = Espacios de trabajo
+register-new = Nuevo registro…
+register-new-title = Nuevo registro
+register-rename = Cambiar nombre…
+register-rename-title = Cambiar el nombre de { $name }
+register-team-taken = Lo usa { $name }
+register-delete-register-title = Eliminar { $name }
+register-delete-register-verb = Eliminar este registro
+register-delete-register-unpublished = { $count ->
+    [one] 1 cambio no está publicado.
+   *[other] { $count } cambios no están publicados.
+}
+register-delete-register-team = El registro de tu equipo se queda como está.
+register-delete-register-type = Para eliminarlo, escribe { $name }

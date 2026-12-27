@@ -7,7 +7,7 @@
   import { onMount } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
 
-  import { i18n, t } from '../../i18n/fluent';
+  import { t } from '../../i18n/fluent';
   import type { CoreType, DeleteCount, DeleteWhat, ReportAnswer } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import ConfirmDialog from '../ConfirmDialog.svelte';
@@ -15,7 +15,7 @@
   import ElementList from './ElementList.svelte';
   import ExportForm from './ExportForm.svelte';
   import { planningOf } from './planning-model';
-  import { kebab, outcome, type RegisterHandle } from './register-model';
+  import { countWords, kebab, outcome, type RegisterHandle } from './register-model';
   import { inventoryOf } from './view-layouts';
 
   interface Props {
@@ -59,10 +59,6 @@
     return { scope, types: [...kinds].filter((k) => k !== 'targets' && k !== 'patterns') as CoreType[], targets: kinds.has('targets'), patterns: kinds.has('patterns') };
   });
   const total = $derived(count === null ? 0 : count.elements + count.relations + count.planning + count.fields);
-  const countWords = (c: DeleteCount): string => {
-    const parts = (['elements', 'relations', 'planning', 'fields'] as const).filter((k) => c[k] > 0).map((k) => t(`register-delete-count-${k}`, { count: c[k] }));
-    return parts.length === 0 ? t('register-delete-nothing') : t('register-delete-counts', { items: new Intl.ListFormat(i18n.locale, { type: 'conjunction' }).format(parts) });
-  };
 
   onMount(() => {
     heading?.focus();

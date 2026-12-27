@@ -280,8 +280,10 @@ describe('icons — the whole window', () => {
       // Zoom in, Zoom out and Fit at the corner of a picture (SM-RG-30; Approved by the user 2026-12-26).
       // spec: ordin-desktop/components/ScreensModule#SM-RG-30
       'src/lib/views/register/PictureView.svelte',
-      // The plus that adds an extra field (SM-RG-27; Approved by the user 2026-12-26).
+      // The pluses that add an extra field (SM-RG-27) and a register (SM-RG-37); Approved by the user 2026-12-26.
       // spec: ordin-desktop/components/ScreensModule#SM-RG-27
+      // spec: ordin-desktop/components/ScreensModule#SM-RG-37
+      'src/lib/views/Settings/RegisterSetUp.svelte',
       'src/lib/views/Settings/ArchitectureRegister.svelte',
     ]);
     const offenders: string[] = [];

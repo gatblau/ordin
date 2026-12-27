@@ -1,7 +1,7 @@
 <script lang="ts">
   // **Architecture** under a workspace (SM-RG-11): its row opens the element list, and its arrow shows one
-  // row per planning view, each opening as its own screen. The register is the same in every workspace, so
-  // the group reads nothing and has no count and no menu; the screens hold the actions.
+  // row per planning view, each opening as its own screen. The group reads nothing and has no count and no
+  // menu: the screens hold the actions, and ask which register the workspace uses (SM-RG-32).
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-11
   import { t } from '../i18n/fluent';

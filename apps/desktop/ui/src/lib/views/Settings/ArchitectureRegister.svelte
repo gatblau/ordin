@@ -1,207 +1,138 @@
 <script lang="ts">
-  // Settings › Architecture register (SM-RG-27), in two parts: the team the register is shared with, and the
-  // extra fields of each kind of element. It is the one place for both; no architecture screen offers them.
+  // Settings › Architecture registers (SM-RG-37): all of the person's registers, with who uses each and its
+  // team; making, renaming and deleting one; and, for the one that is chosen, its team and extra fields.
   //
-  // spec: ordin-desktop/components/ScreensModule#SM-RG-27
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-37
   import { onMount, tick } from 'svelte';
 
   import { answers } from '../../backend/groups';
-  import { i18n, t } from '../../i18n/fluent';
+  import { t } from '../../i18n/fluent';
   import Icon from '../../icons/Icon.svelte';
-  import type { FieldUse, RegisterStatus, RegisterSummary } from '../../service-api/register.gen';
+  import type { RegisterSummary } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import { getApp } from '../../shell/context';
   import type { BackendState } from '../../store/backend-state.svelte';
-  import ConfirmDialog from '../ConfirmDialog.svelte';
   import ErrorLine from '../ErrorLine.svelte';
-  import ExtraFieldForm from '../register/ExtraFieldForm.svelte';
+  import DeleteRegisterPage from '../register/DeleteRegisterPage.svelte';
   import type { Entry } from '../register/planning-model';
   import PlanningMenu from '../register/PlanningMenu.svelte';
-  import { CORE_TYPES, kebab, outcome, registerAt } from '../register/register-model';
+  import { outcome } from '../register/register-model';
+  import RegisterNameForm from '../register/RegisterNameForm.svelte';
+  import { registersChanged, workspaceWords } from '../register/registers.svelte';
+  import type { OfferedTeam } from './register-teams';
+  import RegisterSetUp from './RegisterSetUp.svelte';
 
   let { backend, onservers }: { backend: BackendState; onservers: () => void } = $props();
   const app = getApp();
-  /** The register that is set up here: the first by name. */
-  // spec: ordin-desktop/components/ServiceApi#SVC-RG-7
-  let register = $state.raw<RegisterSummary | null>(null);
-  const handle = $derived(registerAt(backend.handle, { in: 'named', register: register?.id ?? '' }));
-
-  // ---- the team ----
-  interface Offered { backend: string; server: string; team_id: string; name: string }
-  let status = $state.raw<RegisterStatus | null>(null);
-  let teams = $state.raw<Offered[] | null>(null);
+  let registers = $state.raw<RegisterSummary[] | null>(null);
+  let teams = $state.raw<OfferedTeam[] | null>(null);
   let servers = $state(0);
-  let choosing = $state(false);
-  let chosen = $state('');
-  let teamError = $state<ServiceError | null>(null);
-  let busy = $state(false);
-  const keyOf = (server: string, team: string): string => `${server}|${team}`;
-  const current = $derived(status?.team ? keyOf(status.team[0], status.team[1]) : '');
-  const connected = $derived(teams?.find((one) => keyOf(one.backend, one.team_id) === current) ?? null);
-  const pick = $derived(teams?.find((one) => keyOf(one.backend, one.team_id) === chosen));
-
-  async function loadTeam(): Promise<void> {
-    if (register === null) return;
-    const got = outcome(await handle.call('register.status', {}));
-    status = got.value;
-    const reached = app.stores.all().filter((s) => s.kind === 'server' && s.connection === 'connected' && answers(s, 'team.mine'));
-    const lists = await Promise.all(reached.map(async (s) => ({ server: s, got: outcome(await s.handle.call('team.mine', {})) })));
-    servers = reached.length;
-    teamError = got.error ?? lists.find((l) => l.got.error !== null)?.got.error ?? null;
-    teams = lists.flatMap(({ server, got: mine }) =>
-      (mine.value ?? []).filter((one) => one.functions.includes('register')).map((one) => ({ backend: server.id, server: server.displayName, team_id: one.team_id, name: one.name })));
-    chosen = current;
-  }
-  async function connect(): Promise<void> {
-    if (pick === undefined) return;
-    busy = true;
-    const got = outcome(await handle.call('register.connect_team', { backend: pick.backend, team_id: pick.team_id }));
-    if (got.error === null) {
-      choosing = false;
-      // What the team already shares is on this computer when the person next looks.
-      // A pull is made from a workspace that uses the register; without one, the first to use it pulls.
-      const workspace_id = register?.main_of[0];
-      const pulled = workspace_id === undefined ? null : outcome(await registerAt(backend.handle, { in: 'main', workspace_id }).call('register.pull', {}));
-      await loadTeam();
-      teamError ??= pulled?.error ?? null;
-    } else teamError = got.error;
-    busy = false;
-  }
-
-  // ---- the extra fields ----
-  let fields = $state.raw<FieldUse[] | null>(null);
-  let fieldError = $state<ServiceError | null>(null);
-  let form = $state.raw<{ was: FieldUse | null } | null>(null);
-  let removing = $state.raw<FieldUse | null>(null);
+  let error = $state<ServiceError | null>(null);
+  let teamsError = $state<ServiceError | null>(null);
+  let chosen = $state<string | null>(null);
+  const open = $derived(registers?.find((r) => r.id === chosen) ?? null);
+  let page = $state.raw<{ kind: 'name'; was: RegisterSummary | null } | { kind: 'delete'; register: RegisterSummary } | null>(null);
   let plus = $state<HTMLButtonElement | null>(null);
-  const order = (f: FieldUse): number => CORE_TYPES.indexOf(f.decl.core_type);
-  async function loadFields(): Promise<void> {
-    if (register === null) return;
-    const got = outcome(await handle.call('register.field_use', {}));
-    fieldError = got.error;
-    if (got.value !== null) fields = [...got.value].sort((a, b) => order(a) - order(b) || a.decl.label.localeCompare(b.decl.label));
-  }
-  const used = (f: FieldUse): string => t('register-field-used', { count: f.elements });
-  const entriesOf = (f: FieldUse): Entry[] => [
-    { label: 'register-edit-element', run: () => (form = { was: f }) },
-    { label: 'register-field-remove', run: () => (removing = f), danger: true, ...(f.elements > 0 ? { unavailable: used(f) } : {}) },
-  ];
-  async function closeForm(): Promise<void> {
-    form = null;
-    await tick();
-    plus?.focus();
-  }
-  async function remove(f: FieldUse): Promise<void> {
-    removing = null;
-    const got = outcome(await handle.call('register.remove_field', { core_type: f.decl.core_type, key: f.decl.key }));
-    await loadFields();
-    fieldError ??= got.error;
-  }
 
   async function load(): Promise<void> {
     const got = outcome(await backend.handle.call('register.list', {}));
-    teamError = got.error;
-    register = got.value?.[0] ?? null;
-    await Promise.all([loadTeam(), loadFields()]);
+    error = got.error;
+    if (got.value !== null) registers = got.value;
   }
-  onMount(() => void load());
+  async function loadTeams(): Promise<void> {
+    const reached = app.stores.all().filter((s) => s.kind === 'server' && s.connection === 'connected' && answers(s, 'team.mine'));
+    const lists = await Promise.all(reached.map(async (s) => ({ server: s, got: outcome(await s.handle.call('team.mine', {})) })));
+    servers = reached.length;
+    teamsError = lists.find((l) => l.got.error !== null)?.got.error ?? null;
+    teams = lists.flatMap(({ server, got }) =>
+      (got.value ?? []).filter((one) => one.functions.includes('register')).map((one) => ({ backend: server.id, server: server.displayName, team_id: one.team_id, name: one.name })));
+  }
+  onMount(() => {
+    void load();
+    void loadTeams();
+  });
+
+  function teamWords(r: RegisterSummary): string {
+    if (r.team == null) return '–';
+    const [server, id] = r.team;
+    const one = teams?.find((x) => x.backend === server && x.team_id === id);
+    return one === undefined ? t('register-settings-connected-away') : t('register-connect-team', { team: one.name, server: one.server });
+  }
+  const entriesOf = (r: RegisterSummary): Entry[] => [
+    { label: 'register-rename', run: () => (page = { kind: 'name', was: r }) },
+    { label: 'register-delete-many', run: () => (page = { kind: 'delete', register: r }), danger: true },
+  ];
+  async function close(): Promise<void> {
+    page = null;
+    await tick();
+    plus?.focus();
+  }
+  /** A register was made, renamed or deleted: this list and every open architecture screen read again. */
+  async function done(): Promise<void> {
+    registersChanged();
+    await load();
+    await close();
+  }
 </script>
 
-{#snippet choose()}
-  <fieldset>
-    <legend>{t('register-connect-choose')}</legend>
-    {#each teams ?? [] as one (keyOf(one.backend, one.team_id))}
-      <label><input type="radio" name="register-team" value={keyOf(one.backend, one.team_id)} bind:group={chosen} /> {t('register-connect-team', { team: one.name, server: one.server })}</label>
-    {/each}
-  </fieldset>
-  {#if current !== '' && chosen !== current}<p class="hint">{t('register-connect-other')}</p>{/if}
-  <div class="row-actions">
-    <button type="button" data-default="true" disabled={busy || pick === undefined || chosen === current} onclick={() => void connect()}>{t('register-connect-save')}</button>
-    {#if current !== ''}<button type="button" onclick={() => { choosing = false; chosen = current; }}>{t('register-form-cancel')}</button>{/if}
-  </div>
-{/snippet}
-
-<section class="settings-section architecture-register" aria-labelledby="settings-register-heading">
-  <h3 id="settings-register-heading">{t('settings-section-architecture-register')}</h3>
-
-  <h4>{t('register-settings-team')}</h4>
-  <ErrorLine error={teamError} onretry={() => void (register === null ? load() : loadTeam())} />
-  {#if status !== null && teams !== null}
-    <div data-testid="register-team">
-      {#if current === ''}
-        <p>{t('register-settings-alone')}</p>
-        {#if servers === 0}
-          <p class="hint">{t('register-settings-no-server')}</p>
-          <div class="row-actions"><button type="button" onclick={onservers}>{t('register-settings-open-servers')}</button></div>
-        {:else if teams.length === 0}<p class="hint">{t('register-connect-none')}</p>
-        {:else}{@render choose()}{/if}
-      {:else}
-        <p>{connected !== null ? t('register-settings-connected', { team: connected.name, server: connected.server }) : t('register-settings-connected-away')}</p>
-        {#if choosing}{@render choose()}
-        {:else if teams.length > 0}<div class="row-actions"><button type="button" onclick={() => (choosing = true)}>{t('register-settings-change')}</button></div>{/if}
-      {/if}
-    </div>
-  {/if}
-
-  {#if form !== null}
-    <ExtraFieldForm {handle} was={form.was?.decl ?? null} onclose={() => void closeForm()} onsaved={() => { void loadFields(); void closeForm(); }} />
-  {:else if register !== null}
+<section class="settings-section architecture-registers" aria-labelledby="settings-register-heading">
+  {#if page?.kind === 'name'}
+    <h3 id="settings-register-heading">{t('settings-section-architecture-register')}</h3>
+    <RegisterNameForm handle={backend.handle} was={page.was} onclose={() => void close()} onsaved={() => void done()} />
+  {:else if page?.kind === 'delete'}
+    <h3 id="settings-register-heading">{t('settings-section-architecture-register')}</h3>
+    <DeleteRegisterPage handle={backend.handle} register={page.register} workspaces={backend.workspaces} onclose={() => void close()} ondeleted={() => void done()} />
+  {:else}
     <div class="tree-line heading">
-      <h4>{t('register-card-extra')}</h4>
-      <button type="button" class="icon-button" bind:this={plus} aria-label={t('register-field-add')} title={t('register-field-add')} onclick={() => (form = { was: null })}><Icon name="plus" /></button>
+      <h3 id="settings-register-heading">{t('settings-section-architecture-register')}</h3>
+      <button type="button" class="icon-button" data-default="true" bind:this={plus} aria-label={t('register-new')} title={t('register-new')} onclick={() => (page = { kind: 'name', was: null })}><Icon name="plus" /></button>
     </div>
-    <p class="hint">{t('register-settings-fields')}</p>
-    <ErrorLine error={fieldError} onretry={() => void loadFields()} />
-    {#if fields !== null && fields.length > 0}
+    <p class="hint">{t('register-registers-hint')}</p>
+    <ErrorLine {error} onretry={() => void load()} />
+    <ErrorLine error={teamsError} onretry={() => void loadTeams()} />
+    {#if registers !== null && registers.length === 0}<p class="hint">{t('register-registers-empty')}</p>
+    {:else if registers !== null}
       <div class="scroll">
         <table>
-          <thead><tr><th scope="col">{t('register-declare-type')}</th><th scope="col">{t('register-declare-label')}</th><th scope="col">{t('register-declare-kind')}</th><th scope="col">{t('register-field-values')}</th><th scope="col">{t('register-field-use')}</th><td></td></tr></thead>
+          <thead><tr><th scope="col">{t('register-col-name')}</th><th scope="col">{t('register-registers-elements')}</th><th scope="col">{t('register-registers-workspaces')}</th><th scope="col">{t('register-settings-team')}</th><td></td></tr></thead>
           <tbody>
-            {#each fields as f (`${f.decl.core_type}.${f.decl.key}`)}
-              <tr data-key="{f.decl.core_type}.{f.decl.key}">
-                <td>{t(`register-type-${kebab(f.decl.core_type)}`)}</td>
-                <th scope="row">{f.decl.label}</th>
-                <td>{t(`register-kind-${kebab(f.decl.kind)}`)}</td>
-                <td>{(f.decl.enum_values ?? []).length > 0 ? new Intl.ListFormat(i18n.locale, { type: 'unit' }).format(f.decl.enum_values ?? []) : '–'}</td>
-                <td>{used(f)}</td>
-                <td><PlanningMenu name={f.decl.label} entries={entriesOf(f)} /></td>
+            {#each registers as r (r.id)}
+              <tr data-register={r.id}>
+                <th scope="row"><button type="button" class="link" aria-expanded={chosen === r.id} onclick={() => (chosen = chosen === r.id ? null : r.id)}>{r.name}</button></th>
+                <td>{r.elements}</td>
+                <td>
+                  {#if r.main_of.length + r.shown_in.length === 0}{t('register-unused')}{/if}
+                  {#if r.main_of.length > 0}<div>{t('register-used-in', { workspaces: workspaceWords(r.main_of, backend.workspaces) })}</div>{/if}
+                  {#if r.shown_in.length > 0}<div>{t('register-shown-in', { workspaces: workspaceWords(r.shown_in, backend.workspaces) })}</div>{/if}
+                </td>
+                <td>{teamWords(r)}</td>
+                <td><PlanningMenu name={r.name} entries={entriesOf(r)} /></td>
               </tr>
             {/each}
           </tbody>
         </table>
       </div>
+      {#if open !== null && teams !== null}
+        {#key open.id}<RegisterSetUp backend={backend.handle} register={open} {registers} {teams} {servers} {onservers} onchanged={() => void load()} />{/key}
+      {/if}
     {/if}
   {/if}
 </section>
 
-{#if removing !== null}
-  {@const f = removing}
-  <ConfirmDialog title={t('register-field-remove-title', { name: f.decl.label })} body={t('register-field-remove-body')} verb={t('register-field-remove-verb')} initialFocus="cancel" onconfirm={() => void remove(f)} oncancel={() => (removing = null)} />
-{/if}
-
 <style>
-  .architecture-register,
-  .architecture-register > div {
+  .architecture-registers {
     display: flex;
     flex-direction: column;
     gap: var(--space-sm);
   }
-  .architecture-register > .heading {
-    flex-direction: row;
+  .heading {
+    display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-block-start: var(--space-md);
   }
   p,
-  h4 {
+  h3 {
     margin: 0;
-  }
-  fieldset {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-06);
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-md);
   }
   .scroll {
     overflow-x: auto;

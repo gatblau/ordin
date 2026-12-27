@@ -734,7 +734,7 @@ settings-autonomy-never = Ordin nunca decide aprobaciones, acciones que llegan a
 
 # Ajustes › LeanIX (SM-LX-4, SM-LX-5).
 settings-section-leanix = LeanIX
-settings-section-architecture-register = Registro de arquitectura
+settings-section-architecture-register = Registros de arquitectura
 settings-leanix-address = Dirección de LeanIX
 settings-leanix-address-placeholder = https://xx-1.leanix.net/AcmeWs/dashboard
 settings-leanix-address-hint = Copia la dirección de cualquier página de LeanIX que uses en tu navegador.

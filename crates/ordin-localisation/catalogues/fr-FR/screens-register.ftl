@@ -4,7 +4,6 @@
 tree-architecture = Architecture
 tree-architecture-show = Afficher les vues d'architecture
 tree-architecture-hide = Masquer les vues d'architecture
-register-one-for-all = Le même registre dans tous vos espaces de travail.
 register-heading = Registre d'architecture
 register-tier-local = Votre brouillon
 register-tier-shared = Partagé, révision { $revision }
@@ -654,7 +653,7 @@ register-field-remove = Supprimer…
 register-field-remove-title = Supprimer le champ { $name } ?
 register-field-remove-body = Aucun élément ne l'utilise, donc rien d'autre ne change.
 register-field-remove-verb = Supprimer le champ
-register-form-extra-hint = Vous pouvez ajouter vos propres champs dans Paramètres › Registre d'architecture.
+register-form-extra-hint = Vous pouvez ajouter vos propres champs dans Paramètres › Registres d'architecture.
 
 ## Export, import and delete (SM-RG-28)
 register-export = Exporter…
@@ -769,3 +768,46 @@ register-pdf-part = { $part } sur { $parts }
 
 ## DSK-RG-7
 register-first-name = Mon architecture
+
+## Named registers (SM-RG-31 to SM-RG-33, SM-RG-37)
+register-also-in = Aussi utilisé dans { $workspaces }
+register-used-in = Utilisé dans { $workspaces }
+register-shown-in = Affiché dans { $workspaces }
+register-unused = Utilisé dans aucun espace de travail
+register-workspaces-away = { $count ->
+    [one] 1 espace de travail archivé ou dans la corbeille
+   *[other] { $count } espaces de travail archivés ou dans la corbeille
+}
+register-elements = { $count ->
+    [one] 1 élément
+   *[other] { $count } éléments
+}
+register-first-question = Quel registre cet espace de travail utilise-t-il ?
+register-first-hint = Tout ce que vous ajoutez ou modifiez ici va dans le registre que vous choisissez. Vous pourrez changer cela plus tard.
+register-first-new = Un nouveau registre
+register-first-use = Utiliser ce registre
+register-registers = Registres de cet espace de travail…
+register-registers-title = Registres de cet espace de travail
+register-registers-main = Registre principal
+register-registers-moves = Les modifications faites dans cet espace de travail iront dans { $name }. Les agents d'ici gardent leur niveau d'accès, pour ce registre.
+register-registers-shown = Afficher aussi, en lecture
+register-registers-agents = Les agents d'ici qui peuvent lire le registre peuvent aussi lire ceux-ci.
+register-registers-most = Quatre au maximum
+register-registers-none = Vous n'avez pas d'autre registre à afficher.
+register-registers-hint = Choisissez un registre pour voir son équipe et ses champs supplémentaires.
+register-registers-empty = Vous n'avez pas encore de registre. Un nouveau registre est vide, et tout espace de travail peut l'utiliser.
+register-registers-elements = Éléments
+register-registers-workspaces = Espaces de travail
+register-new = Nouveau registre…
+register-new-title = Nouveau registre
+register-rename = Renommer…
+register-rename-title = Renommer { $name }
+register-team-taken = Utilisée par { $name }
+register-delete-register-title = Supprimer { $name }
+register-delete-register-verb = Supprimer ce registre
+register-delete-register-unpublished = { $count ->
+    [one] 1 modification n'est pas publiée.
+   *[other] { $count } modifications ne sont pas publiées.
+}
+register-delete-register-team = Le registre de votre équipe reste tel quel.
+register-delete-register-type = Pour le supprimer, saisissez { $name }

@@ -8,7 +8,7 @@
 import type { BackendHandle, CommandName, CommandOutcome, InputOf, ResultOf } from '../../backend/backend';
 import { i18n, stripIsolates, t } from '../../i18n/fluent';
 import type { ServiceError } from '../../service-api/types.gen';
-import type { CoreType, Criticality, Element, FitLevel, MaturityLevel, RadarQuadrant, RadarRing, RegisterAt, SearchRequest, SharedRevision, Tier } from '../../service-api/register.gen';
+import type { CoreType, Criticality, DeleteCount, Element, FitLevel, MaturityLevel, RadarQuadrant, RadarRing, RegisterAt, SearchRequest, SharedRevision, Tier } from '../../service-api/register.gen';
 
 export const REGISTER_SCREEN = 'register';
 
@@ -208,6 +208,12 @@ export function everything(tier: Tier): SearchRequest {
 /** The result, or the error to draw. */
 export function outcome<T>(out: CommandOutcome<T>): { value: T | null; error: ServiceError | null } {
   return out.kind === 'ok' ? { value: out.result, error: null } : { value: null, error: out.error };
+}
+
+/** What a deletion would take, in words. */
+export function countWords(c: DeleteCount): string {
+  const parts = (['elements', 'relations', 'planning', 'fields'] as const).filter((k) => c[k] > 0).map((k) => t(`register-delete-count-${k}`, { count: c[k] }));
+  return parts.length === 0 ? t('register-delete-nothing') : t('register-delete-counts', { items: new Intl.ListFormat(i18n.locale, { type: 'conjunction' }).format(parts) });
 }
 
 /** One class of the landscape map's measure: `index` 0–4, its range, and its colour token. */
