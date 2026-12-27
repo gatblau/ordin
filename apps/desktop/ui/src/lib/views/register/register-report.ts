@@ -2,14 +2,14 @@
 // when it has nothing. It reads what the views read, with the fields they start from.
 //
 // spec: ordin-desktop/components/ScreensModule#SM-RG-29
-import type { BackendHandle, CommandOutcome } from '../../backend/backend';
+import type { CommandOutcome } from '../../backend/backend';
 import { t } from '../../i18n/fluent';
 import type { DocSection, Pattern, PlanningDetail, PlanningOut, ReportAnswer, ReportKey, Target, TargetLine, Tier } from '../../service-api/register.gen';
 import type { ServiceError } from '../../service-api/types.gen';
 import { patternPicture } from './pattern-picture';
 import { isKind, type LineRow, namesOf, planningOf, type RoleRow, todayHere, type ViewLink, type ViewNode } from './planning-model';
 import { fieldSections, inventorySections, landscapeSections, maturitySections, patternSections, portfolioSections, radarSections, roadmapSections, targetSections } from './register-document';
-import { outcome, yearsFrom } from './register-model';
+import { outcome, yearsFrom, type RegisterHandle } from './register-model';
 import { targetPicture } from './target-picture';
 import { capabilitiesOf, landscapeBoxes } from './view-layouts';
 
@@ -26,7 +26,7 @@ export function patternParts(detail: PlanningDetail) {
   return { names, roles, links, applications };
 }
 
-export async function registerReport(handle: BackendHandle, tier: Tier, today = new Date()): Promise<{ sections: DocSection[]; error: ServiceError | null }> {
+export async function registerReport(handle: RegisterHandle, tier: Tier, today = new Date()): Promise<{ sections: DocSection[]; error: ServiceError | null }> {
   const failed: ServiceError[] = [];
   const read = async <T,>(sent: Promise<CommandOutcome<T>>): Promise<T | null> => {
     const got = outcome(await sent);

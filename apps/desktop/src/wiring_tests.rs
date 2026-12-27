@@ -285,8 +285,8 @@ async fn a_newer_register_revision_shows_in_the_status() {
     let (backend, team) = (BackendId::new(), TeamId::new());
     let journal = runner.modules.journal.clone().expect("the journal");
     sqlx::query(
-        "INSERT INTO register_registers (id, name, name_key, backend_id, team_id, adopt, created_at) \
-         VALUES ('00000000-0000-7000-8000-000000000001', 'Mine', 'mine', ?, ?, 1, '2026-12-01T00:00:00Z')",
+        "INSERT INTO register_registers (id, name, name_key, backend_id, team_id, created_at) \
+         VALUES ('00000000-0000-7000-8000-000000000001', 'Mine', 'mine', ?, ?, '2026-12-01T00:00:00Z')",
     )
     .bind(backend.to_string())
     .bind(team.to_string())
@@ -322,7 +322,11 @@ async fn a_newer_register_revision_shows_in_the_status() {
     // The routing ends when the bridge closes, after everything sent before.
     drop(events);
     routing.await.unwrap();
-    let status = register.adopted().await.unwrap().status().await.unwrap();
+    let at = ordin_types::domain::register::RegisterAt::Named {
+        register: register.list().await.unwrap()[0].id,
+    };
+    let mine = register.at(at, ordin_register::Need::SetUp).await.unwrap();
+    let status = mine.status().await.unwrap();
     assert_eq!(status.newer_revision, Some(SharedRevision(4)));
 }
 

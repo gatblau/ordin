@@ -8,17 +8,16 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RG-2
   // spec: ordin-desktop/components/ScreensModule#SM-RG-3
   // spec: ordin-desktop/components/ScreensModule#SM-RG-20
-  import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
   import type { Choice, ConflictOut, DraftState, ElementDetail, ElementOut, ElementPage, ItemMeta, PlanningOut, SearchRequest, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
   import { namesOf, PLANNING_KINDS, planningOf } from './planning-model';
-  import { everything, kebab, outcome, valueWords } from './register-model';
+  import { everything, kebab, outcome, valueWords, type RegisterHandle } from './register-model';
   import WidgetHeader from './WidgetHeader.svelte';
 
   interface Props {
-    handle: BackendHandle;
+    handle: RegisterHandle;
     tier: Tier;
     /** Whether there is a team to publish to; without one the changes are only shown. */
     connected?: boolean;

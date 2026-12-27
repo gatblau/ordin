@@ -8,17 +8,16 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RG-27
   import { onMount } from 'svelte';
 
-  import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
   import type { CoreType, Element, ExtraFieldDecl, ExtraValue } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
   // spec: ordin-desktop/components/ScreensModule#SM-IB-1
   import SaveButtons from '../SaveButtons.svelte';
-  import { CORE_TYPES, CRITICALITIES, elementsOf, FITS, kebab, LEVELS, outcome, PHASES, QUADRANTS, RINGS, within } from './register-model';
+  import { CORE_TYPES, CRITICALITIES, elementsOf, FITS, kebab, LEVELS, outcome, PHASES, QUADRANTS, RINGS, within, type RegisterHandle } from './register-model';
 
   interface Props {
-    handle: BackendHandle;
+    handle: RegisterHandle;
     /** The element to change; absent to add one. */
     id?: string | null;
     type?: CoreType;

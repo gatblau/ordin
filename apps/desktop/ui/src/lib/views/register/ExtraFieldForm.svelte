@@ -3,14 +3,13 @@
   // name in the register is filled from the label, and is settled once the field is saved.
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-27
-  import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
   import type { CoreType, ExtraFieldDecl, ExtraFieldKind } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import PlanningForm from './PlanningForm.svelte';
-  import { CORE_TYPES, kebab, keyFrom, outcome } from './register-model';
+  import { CORE_TYPES, kebab, keyFrom, outcome, type RegisterHandle } from './register-model';
 
-  let { handle, was = null, onclose, onsaved }: { handle: BackendHandle; was?: ExtraFieldDecl | null; onclose: () => void; onsaved: () => void } = $props();
+  let { handle, was = null, onclose, onsaved }: { handle: RegisterHandle; was?: ExtraFieldDecl | null; onclose: () => void; onsaved: () => void } = $props();
   const KINDS: readonly ExtraFieldKind[] = ['string', 'enum', 'number', 'date', 'boolean'];
   // svelte-ignore state_referenced_locally
   const text = $state({ core_type: was?.core_type ?? ('application' as CoreType), label: was?.label ?? '', key: was?.key ?? '', kind: was?.kind ?? ('string' as ExtraFieldKind), values: '' });
@@ -19,7 +18,7 @@
   const added = $derived(text.values.split('\n').map((v) => v.trim()).filter((v) => v !== ''));
   const ready = $derived(text.label.trim() !== '' && text.key !== '' && (text.kind !== 'enum' || held.length + added.length > 0));
   const save = async (): Promise<ServiceError | null> =>
-    outcome(await handle.call('register.declare_field', { core_type: text.core_type, key: text.key, label: text.label.trim(), kind: text.kind, enum_values: text.kind === 'enum' ? [...new Set([...held, ...added])] : [] })).error;
+    outcome(await handle.call('register.declare_field', { field: { core_type: text.core_type, key: text.key, label: text.label.trim(), kind: text.kind, enum_values: text.kind === 'enum' ? [...new Set([...held, ...added])] : [] } })).error;
 </script>
 
 <PlanningForm title={was === null ? t('register-field-add-title') : t('register-edit-title', { name: was.label })} {ready} {save} {onclose} {onsaved}>

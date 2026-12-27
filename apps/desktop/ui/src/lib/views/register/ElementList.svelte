@@ -3,17 +3,16 @@
   // drill-down opens it with the figure's request.
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-2
-  import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
   import type { ElementOut, SearchRequest, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
   import EmptyView from './EmptyView.svelte';
-  import { everything, kebab, outcome } from './register-model';
+  import { everything, kebab, outcome, type RegisterHandle } from './register-model';
   import WidgetHeader from './WidgetHeader.svelte';
 
   interface Props {
-    handle: BackendHandle;
+    handle: RegisterHandle;
     tier: Tier;
     request?: SearchRequest;
     onopen?: (item: ElementOut) => void;

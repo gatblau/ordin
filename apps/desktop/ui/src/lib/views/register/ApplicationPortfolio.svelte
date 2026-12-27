@@ -6,19 +6,18 @@
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-8
   // spec: ordin-desktop/components/ScreensModule#SM-RG-10
-  import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
   import type { Criticality, FitLevel, ReportAnswer, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
   import EmptyView from './EmptyView.svelte';
   import { portfolioSections } from './register-document';
-  import { CRITICALITIES, FITS, PORTFOLIO, cellPoint, fieldWords, kebab, outcome } from './register-model';
+  import { CRITICALITIES, FITS, PORTFOLIO, cellPoint, fieldWords, kebab, outcome, type RegisterHandle } from './register-model';
   import { type FitRow, portfolioRows } from './view-layouts';
   import WidgetHeader from './WidgetHeader.svelte';
 
   interface Props {
-    handle: BackendHandle;
+    handle: RegisterHandle;
     tier: Tier;
     today?: Date;
     onopen?: (id: string) => void;

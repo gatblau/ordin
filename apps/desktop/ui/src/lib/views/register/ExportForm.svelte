@@ -3,15 +3,14 @@
   // It writes the draft, also when the shared register is shown, and then says so.
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-28
-  import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
   import type { Tier } from '../../service-api/register.gen';
   import PlanningForm from './PlanningForm.svelte';
   import { dateWords, todayHere } from './planning-model';
-  import { cancelled, fileNameOf, outcome } from './register-model';
+  import { cancelled, fileNameOf, outcome, type RegisterHandle } from './register-model';
 
   interface Props {
-    handle: BackendHandle;
+    handle: RegisterHandle;
     tier: Tier;
     onclose: () => void;
     /** What was written, in words. */

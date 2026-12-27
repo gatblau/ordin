@@ -7,7 +7,6 @@
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-5
   // spec: ordin-desktop/components/ScreensModule#SM-RG-14
-  import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
   import type { Element, ReportAnswer, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
@@ -15,12 +14,12 @@
   import EmptyView from './EmptyView.svelte';
   import { pathOf } from './picture';
   import { dependencySections } from './register-document';
-  import { elementsOf, outcome } from './register-model';
+  import { elementsOf, outcome, type RegisterHandle } from './register-model';
   import { columnWords, dependencyDrawing, type DependencyNode, dependencySide, dependencyStart, NODE, nodeWords } from './view-layouts';
   import WidgetHeader from './WidgetHeader.svelte';
 
   interface Props {
-    handle: BackendHandle;
+    handle: RegisterHandle;
     tier: Tier;
     /** Absent on the map's own screen, which offers **Start from**. */
     id?: string;

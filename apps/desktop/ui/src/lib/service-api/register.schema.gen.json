@@ -48,6 +48,9 @@
       "additionalProperties": false,
       "description": "`register.apply_import`; without `update`, only what is not here is imported.",
       "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
         "import_id": {
           "format": "uuid",
           "type": "string"
@@ -57,6 +60,7 @@
         }
       },
       "required": [
+        "at",
         "import_id",
         "update"
       ],
@@ -133,6 +137,9 @@
       "additionalProperties": false,
       "description": "`register.confirm_deletion`.",
       "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
         "confirm": {
           "type": "boolean"
         },
@@ -142,6 +149,7 @@
         }
       },
       "required": [
+        "at",
         "id",
         "confirm"
       ],
@@ -180,6 +188,9 @@
       "additionalProperties": false,
       "description": "`register.connect_team`.",
       "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
         "backend": {
           "format": "uuid",
           "type": "string"
@@ -190,6 +201,7 @@
         }
       },
       "required": [
+        "at",
         "backend",
         "team_id"
       ],
@@ -198,6 +210,85 @@
     "ConnectorName": {
       "description": "`^[a-z][a-z0-9-]{0,31}$`.",
       "type": "string"
+    },
+    "Copied": {
+      "description": "The copy, the number of items written, and what was left out.",
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "items": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "left_out": {
+          "items": {
+            "$ref": "#/$defs/LeftOut"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "items",
+        "left_out"
+      ],
+      "type": "object"
+    },
+    "CopyInput": {
+      "additionalProperties": false,
+      "description": "`register.copy`: from a register the workspace shows into its main one.",
+      "properties": {
+        "from": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "what": {
+          "$ref": "#/$defs/CopyWhat"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "from",
+        "what"
+      ],
+      "type": "object"
+    },
+    "CopyWhat": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "element": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          "required": [
+            "element"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "pattern": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          "required": [
+            "pattern"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "CoreType": {
       "description": "The twelve core types of a register element.",
@@ -221,11 +312,15 @@
       "additionalProperties": false,
       "description": "`register.count_deletion`.",
       "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
         "what": {
           "$ref": "#/$defs/DeleteWhat"
         }
       },
       "required": [
+        "at",
         "what"
       ],
       "type": "object"
@@ -239,6 +334,23 @@
         "mission_critical"
       ],
       "type": "string"
+    },
+    "DeclareFieldInput": {
+      "additionalProperties": false,
+      "description": "`register.declare_field`: label 1–80 characters; 1–50 values for an enum, none otherwise.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
+        "field": {
+          "$ref": "#/$defs/ExtraFieldDecl"
+        }
+      },
+      "required": [
+        "at",
+        "field"
+      ],
+      "type": "object"
     },
     "DeleteCount": {
       "properties": {
@@ -275,6 +387,9 @@
       "additionalProperties": false,
       "description": "`register.delete_many`: `expect` is what the person was shown.",
       "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
         "expect": {
           "$ref": "#/$defs/DeleteCount"
         },
@@ -283,7 +398,26 @@
         }
       },
       "required": [
+        "at",
         "what",
+        "expect"
+      ],
+      "type": "object"
+    },
+    "DeleteRegisterInput": {
+      "additionalProperties": false,
+      "description": "`register.delete_register`: `expect` is what the person was shown.",
+      "properties": {
+        "expect": {
+          "$ref": "#/$defs/RegisterContents"
+        },
+        "register": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "register",
         "expect"
       ],
       "type": "object"
@@ -1174,6 +1308,9 @@
       "additionalProperties": false,
       "description": "`register.history`.",
       "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
         "from": {
           "format": "date",
           "type": [
@@ -1197,6 +1334,7 @@
         }
       },
       "required": [
+        "at",
         "tier",
         "id"
       ],
@@ -1288,6 +1426,13 @@
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
+        },
+        "register_name": {
+          "description": "The register the file was made of; none in a file made before registers had names.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "rows": {
           "description": "The first 500 added or changed, by kind then name.",
@@ -1386,6 +1531,107 @@
       ],
       "type": "object"
     },
+    "LeftOut": {
+      "description": "Something that belongs to the other register.",
+      "properties": {
+        "on": {
+          "description": "The name of the item it was left out of.",
+          "type": "string"
+        },
+        "what": {
+          "$ref": "#/$defs/LeftOutWhat"
+        }
+      },
+      "required": [
+        "on",
+        "what"
+      ],
+      "type": "object"
+    },
+    "LeftOutWhat": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "field": {
+              "properties": {
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "label"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "field"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "approved": {
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "approved"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "family": {
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "family"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "parent": {
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "parent"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "LifecyclePhase": {
       "properties": {
         "phase": {
@@ -1454,6 +1700,9 @@
       "additionalProperties": false,
       "description": "`register.list_planning`: `limit` 0 (the default page) to 200.",
       "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
         "cursor": {
           "type": [
             "string",
@@ -1498,6 +1747,7 @@
         }
       },
       "required": [
+        "at",
         "tier",
         "kind"
       ],
@@ -1558,6 +1808,9 @@
       "additionalProperties": false,
       "description": "`register.neighbours`.",
       "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
         "depth": {
           "format": "uint8",
           "maximum": 255,
@@ -1583,6 +1836,7 @@
         }
       },
       "required": [
+        "at",
         "tier",
         "id",
         "direction",
@@ -2236,6 +2490,9 @@
       "additionalProperties": false,
       "description": "`register.publish`: `items` absent publishes every local change; message 1–500 characters.",
       "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
         "items": {
           "items": {
             "format": "uuid",
@@ -2251,6 +2508,7 @@
         }
       },
       "required": [
+        "at",
         "message"
       ],
       "type": "object"
@@ -2298,6 +2556,172 @@
       ],
       "type": "string"
     },
+    "RegisterAt": {
+      "description": "Which of the person's registers a request is for. No type that crosses to a team server holds one.",
+      "oneOf": [
+        {
+          "description": "The workspace's main register.",
+          "properties": {
+            "in": {
+              "const": "main",
+              "type": "string"
+            },
+            "workspace_id": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          "required": [
+            "in",
+            "workspace_id"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "One the workspace shows beside it; reads only.",
+          "properties": {
+            "in": {
+              "const": "shown",
+              "type": "string"
+            },
+            "register": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "workspace_id": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          "required": [
+            "in",
+            "workspace_id",
+            "register"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "From Settings, with no workspace.",
+          "properties": {
+            "in": {
+              "const": "named",
+              "type": "string"
+            },
+            "register": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          "required": [
+            "in",
+            "register"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RegisterAtInput": {
+      "additionalProperties": false,
+      "description": "`register.status`, `declarations`, `pull`, `read_import` and `field_use`: which register, and no more.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        }
+      },
+      "required": [
+        "at"
+      ],
+      "type": "object"
+    },
+    "RegisterContents": {
+      "description": "What deleting a register would delete, and who uses it.",
+      "properties": {
+        "elements": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "fields": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "main_of": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "planning": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "relations": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "shown_in": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "unpublished": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "elements",
+        "relations",
+        "planning",
+        "fields",
+        "unpublished",
+        "main_of",
+        "shown_in"
+      ],
+      "type": "object"
+    },
+    "RegisterContentsInput": {
+      "additionalProperties": false,
+      "description": "`register.contents`.",
+      "properties": {
+        "register": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "register"
+      ],
+      "type": "object"
+    },
+    "RegisterCreateInput": {
+      "additionalProperties": false,
+      "description": "`register.create`: the name's rules are the service's (`RGS_CORE_FIELD_VALUE`).",
+      "properties": {
+        "main_of": {
+          "description": "The workspace whose main register it becomes.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
     "RegisterDocument": {
       "additionalProperties": false,
       "properties": {
@@ -2325,11 +2749,15 @@
       "additionalProperties": false,
       "description": "`register.export`: `file_name` as in `files.save_export`, without its ending.",
       "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
         "file_name": {
           "type": "string"
         }
       },
       "required": [
+        "at",
         "file_name"
       ],
       "type": "object"
@@ -2355,12 +2783,16 @@
       "additionalProperties": false,
       "description": "`register.delete`.",
       "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
         "id": {
           "format": "uuid",
           "type": "string"
         }
       },
       "required": [
+        "at",
         "id"
       ],
       "type": "object"
@@ -2369,6 +2801,9 @@
       "additionalProperties": false,
       "description": "`register.get`.",
       "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
         "id": {
           "format": "uuid",
           "type": "string"
@@ -2378,8 +2813,44 @@
         }
       },
       "required": [
+        "at",
         "tier",
         "id"
+      ],
+      "type": "object"
+    },
+    "RegisterName": {
+      "description": "A register's id and name.",
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "RegisterRenameInput": {
+      "additionalProperties": false,
+      "description": "`register.rename`.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "register": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "register",
+        "name"
       ],
       "type": "object"
     },
@@ -2447,6 +2918,63 @@
       "required": [
         "changes",
         "conflicts"
+      ],
+      "type": "object"
+    },
+    "RegisterSummary": {
+      "description": "One of the person's registers.",
+      "properties": {
+        "elements": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "main_of": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        },
+        "shown_in": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "team": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "format": "uuid",
+              "type": "string"
+            }
+          ],
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "elements",
+        "main_of",
+        "shown_in"
       ],
       "type": "object"
     },
@@ -2571,6 +3099,9 @@
       "additionalProperties": false,
       "description": "`register.remove_field`.",
       "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
         "core_type": {
           "$ref": "#/$defs/CoreType"
         },
@@ -2579,6 +3110,7 @@
         }
       },
       "required": [
+        "at",
         "core_type",
         "key"
       ],
@@ -2641,6 +3173,9 @@
       "additionalProperties": false,
       "description": "`register.report`.",
       "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
         "key": {
           "$ref": "#/$defs/ReportKey"
         },
@@ -2654,6 +3189,7 @@
         }
       },
       "required": [
+        "at",
         "tier",
         "key"
       ],
@@ -2663,6 +3199,9 @@
       "additionalProperties": false,
       "description": "`register.resolve`.",
       "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
         "choices": {
           "items": {
             "$ref": "#/$defs/FieldChoice"
@@ -2675,6 +3214,7 @@
         }
       },
       "required": [
+        "at",
         "id",
         "choices"
       ],
@@ -2691,6 +3231,9 @@
       "additionalProperties": false,
       "description": "`register.save_pdf`: the document as the screen draws it, in the person's language.",
       "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
         "document": {
           "$ref": "#/$defs/RegisterDocument"
         },
@@ -2699,14 +3242,97 @@
         }
       },
       "required": [
+        "at",
         "file_name",
         "document"
       ],
       "type": "object"
     },
-    "SearchRequest": {
+    "SearchInput": {
       "additionalProperties": false,
       "description": "`register.search`.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
+        "cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "filters": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Filter"
+          },
+          "type": "array"
+        },
+        "limit": {
+          "default": 0,
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "phase": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LifecyclePhaseName"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "states": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/DraftState"
+          },
+          "type": "array"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ElementStatus"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tag": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tier": {
+          "$ref": "#/$defs/Tier"
+        },
+        "types": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/CoreType"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "at",
+        "tier"
+      ],
+      "type": "object"
+    },
+    "SearchRequest": {
+      "additionalProperties": false,
+      "description": "The search behind a figure of a report; the screen adds the register it was read from.",
       "properties": {
         "cursor": {
           "type": [
@@ -2808,6 +3434,34 @@
       "required": [
         "workspace_id",
         "agent_instance_id"
+      ],
+      "type": "object"
+    },
+    "SetWorkspaceRegistersInput": {
+      "additionalProperties": false,
+      "description": "`register.set_workspace`.",
+      "properties": {
+        "main": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "shown": {
+          "description": "In the person's order.",
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "main",
+        "shown"
       ],
       "type": "object"
     },
@@ -3025,6 +3679,9 @@
       "additionalProperties": false,
       "description": "`register.upsert_element`: the element's fields with `id` absent to create (RegisterService.md\nSPEC-GAP-4 in `crates/ordin-register`).",
       "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
         "base": {
           "format": "uint32",
           "minimum": 0,
@@ -3039,6 +3696,7 @@
         }
       },
       "required": [
+        "at",
         "element"
       ],
       "type": "object"
@@ -3047,6 +3705,9 @@
       "additionalProperties": false,
       "description": "`register.upsert_planning`: the record's fields with its `kind`, `id` absent to create. There is no\nfield for who asks: the person does.",
       "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
         "base": {
           "format": "uint32",
           "minimum": 0,
@@ -3061,6 +3722,7 @@
         }
       },
       "required": [
+        "at",
         "record"
       ],
       "type": "object"
@@ -3069,6 +3731,9 @@
       "additionalProperties": false,
       "description": "`register.upsert_relation`.",
       "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
         "base": {
           "format": "uint32",
           "minimum": 0,
@@ -3083,7 +3748,48 @@
         }
       },
       "required": [
+        "at",
         "relation"
+      ],
+      "type": "object"
+    },
+    "WorkspaceRegisters": {
+      "description": "The registers a workspace uses; `main` null is a workspace that has not chosen.",
+      "properties": {
+        "main": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RegisterName"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "shown": {
+          "description": "In the person's order.",
+          "items": {
+            "$ref": "#/$defs/RegisterName"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "shown"
+      ],
+      "type": "object"
+    },
+    "WorkspaceRegistersInput": {
+      "additionalProperties": false,
+      "description": "`register.workspace`.",
+      "properties": {
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id"
       ],
       "type": "object"
     }
@@ -3093,7 +3799,7 @@
     {
       "effect": "read",
       "input": {
-        "$ref": "#/$defs/Done"
+        "$ref": "#/$defs/RegisterAtInput"
       },
       "ipc_name": "register_status",
       "name": "register.status",
@@ -3106,7 +3812,7 @@
     {
       "effect": "read",
       "input": {
-        "$ref": "#/$defs/SearchRequest"
+        "$ref": "#/$defs/SearchInput"
       },
       "ipc_name": "register_search",
       "name": "register.search",
@@ -3171,7 +3877,7 @@
     {
       "effect": "read",
       "input": {
-        "$ref": "#/$defs/Done"
+        "$ref": "#/$defs/RegisterAtInput"
       },
       "ipc_name": "register_declarations",
       "name": "register.declarations",
@@ -3226,7 +3932,7 @@
     {
       "effect": "change",
       "input": {
-        "$ref": "#/$defs/ExtraFieldDecl"
+        "$ref": "#/$defs/DeclareFieldInput"
       },
       "ipc_name": "register_declare_field",
       "name": "register.declare_field",
@@ -3278,7 +3984,7 @@
     {
       "effect": "change",
       "input": {
-        "$ref": "#/$defs/Done"
+        "$ref": "#/$defs/RegisterAtInput"
       },
       "ipc_name": "register_pull",
       "name": "register.pull",
@@ -3395,7 +4101,7 @@
     {
       "effect": "change",
       "input": {
-        "$ref": "#/$defs/Done"
+        "$ref": "#/$defs/RegisterAtInput"
       },
       "ipc_name": "register_read_import",
       "name": "register.read_import",
@@ -3447,7 +4153,7 @@
     {
       "effect": "read",
       "input": {
-        "$ref": "#/$defs/Done"
+        "$ref": "#/$defs/RegisterAtInput"
       },
       "ipc_name": "register_field_use",
       "name": "register.field_use",
@@ -3483,6 +4189,113 @@
       "rest_path": "/v1/register/save_pdf",
       "result": {
         "$ref": "#/$defs/SavedCopy"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/Done"
+      },
+      "ipc_name": "register_list",
+      "name": "register.list",
+      "rest_path": "/v1/register/list",
+      "result": {
+        "items": {
+          "$ref": "#/$defs/RegisterSummary"
+        },
+        "type": "array"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/RegisterCreateInput"
+      },
+      "ipc_name": "register_create",
+      "name": "register.create",
+      "rest_path": "/v1/register/create",
+      "result": {
+        "$ref": "#/$defs/RegisterSummary"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/RegisterRenameInput"
+      },
+      "ipc_name": "register_rename",
+      "name": "register.rename",
+      "rest_path": "/v1/register/rename",
+      "result": {
+        "$ref": "#/$defs/RegisterSummary"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/RegisterContentsInput"
+      },
+      "ipc_name": "register_contents",
+      "name": "register.contents",
+      "rest_path": "/v1/register/contents",
+      "result": {
+        "$ref": "#/$defs/RegisterContents"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/DeleteRegisterInput"
+      },
+      "ipc_name": "register_delete_register",
+      "name": "register.delete_register",
+      "rest_path": "/v1/register/delete_register",
+      "result": {
+        "$ref": "#/$defs/Done"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/WorkspaceRegistersInput"
+      },
+      "ipc_name": "register_workspace",
+      "name": "register.workspace",
+      "rest_path": "/v1/register/workspace",
+      "result": {
+        "$ref": "#/$defs/WorkspaceRegisters"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/SetWorkspaceRegistersInput"
+      },
+      "ipc_name": "register_set_workspace",
+      "name": "register.set_workspace",
+      "rest_path": "/v1/register/set_workspace",
+      "result": {
+        "$ref": "#/$defs/WorkspaceRegisters"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/CopyInput"
+      },
+      "ipc_name": "register_copy",
+      "name": "register.copy",
+      "rest_path": "/v1/register/copy",
+      "result": {
+        "$ref": "#/$defs/Copied"
       },
       "scope": "local"
     }

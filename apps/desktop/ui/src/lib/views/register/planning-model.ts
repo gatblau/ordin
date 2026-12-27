@@ -3,11 +3,10 @@
 //
 // spec: ordin-desktop/components/ScreensModule#SM-RG-16
 // spec: ordin-desktop/components/ScreensModule#SM-RG-20
-import type { BackendHandle } from '../../backend/backend';
 import { i18n, t } from '../../i18n/fluent';
 import type { CoreType, DraftState, Outcome, PlanningDetail, PlanningKind, PlanningOut, PlanningPage, PlanningRecord, Target, TargetLine, Tier } from '../../service-api/register.gen';
 import type { ServiceError } from '../../service-api/types.gen';
-import { outcome } from './register-model';
+import { outcome, type RegisterHandle } from './register-model';
 
 export const OUTCOMES: readonly Outcome[] = ['keep', 'introduce', 'change', 'replace', 'retire'];
 /** The outcomes a relation can have as a line. */
@@ -28,7 +27,7 @@ export type RecordOf<K extends PlanningKind> = Extract<PlanningRecord, { kind: K
 export const isKind = <K extends PlanningKind>(kind: K) => (out: PlanningOut): out is PlanningOut & { record: RecordOf<K> } => out.record.kind === kind;
 
 /** Every live record of a kind, by its name where it has one; with `states`, those in these states. */
-export async function planningOf(handle: BackendHandle, tier: Tier, kind: PlanningKind, more: { parent?: string; states?: DraftState[] } = {}): Promise<{ items: PlanningOut[]; error: ServiceError | null }> {
+export async function planningOf(handle: RegisterHandle, tier: Tier, kind: PlanningKind, more: { parent?: string; states?: DraftState[] } = {}): Promise<{ items: PlanningOut[]; error: ServiceError | null }> {
   const items: PlanningOut[] = [];
   let cursor: string | null = null;
   do {
@@ -42,7 +41,7 @@ export async function planningOf(handle: BackendHandle, tier: Tier, kind: Planni
 }
 
 /** Writes a record; `was` is the one it changes, whose version is sent so that a newer one is never overwritten. */
-export async function savePlanning(handle: BackendHandle, record: Record<string, unknown>, was: PlanningOut | null): Promise<{ value: PlanningOut | null; error: ServiceError | null }> {
+export async function savePlanning(handle: RegisterHandle, record: Record<string, unknown>, was: PlanningOut | null): Promise<{ value: PlanningOut | null; error: ServiceError | null }> {
   const sent: Record<string, unknown> = { ...(was?.record ?? {}), ...record };
   // The service writes these itself.
   delete sent.provenance;

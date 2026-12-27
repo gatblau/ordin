@@ -3,15 +3,14 @@
   // written: new and changed items by name, and those that are refused with their sentence.
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-28
-  import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
   import type { ImportPreview, ImportRowOut } from '../../service-api/register.gen';
   import PlanningForm from './PlanningForm.svelte';
   import { dateWords } from './planning-model';
-  import { outcome } from './register-model';
+  import { outcome, type RegisterHandle } from './register-model';
 
   interface Props {
-    handle: BackendHandle;
+    handle: RegisterHandle;
     preview: ImportPreview;
     onclose: () => void;
     onsaved: (words: string) => void;

@@ -2,16 +2,15 @@
   // Joins two blocks of a pattern, or changes how they are joined (SM-RG-22).
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-22
-  import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
   import type { LinkKind, PatternLink, PatternRole, PlanningOut } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import { APPLICATION, endOf, LINKS } from './pattern-picture';
   import { savePlanning } from './planning-model';
   import PlanningForm from './PlanningForm.svelte';
-  import { kebab } from './register-model';
+  import { kebab, type RegisterHandle } from './register-model';
 
-  let { handle, pattern, roles, was = null, from = '', to = '', onclose, onsaved }: { handle: BackendHandle; pattern: string; roles: PatternRole[]; was?: PlanningOut | null; from?: string; to?: string; onclose: () => void; onsaved: () => void } = $props();
+  let { handle, pattern, roles, was = null, from = '', to = '', onclose, onsaved }: { handle: RegisterHandle; pattern: string; roles: PatternRole[]; was?: PlanningOut | null; from?: string; to?: string; onclose: () => void; onsaved: () => void } = $props();
   // svelte-ignore state_referenced_locally
   const start = was === null ? null : (was.record as PatternLink);
   // svelte-ignore state_referenced_locally

@@ -305,6 +305,12 @@ impl Core {
             if let Err(error) = register.start(self.shutdown_token.clone()).await {
                 tracing::warn!(target: "ordin::desktop", code = error.code(), "register.start_failed");
             }
+            adopt_register(
+                &register,
+                m.localisation.as_deref(),
+                m.workspaces.as_deref(),
+            )
+            .await;
             // Every newer register revision a paired server announces reaches the service, which shows
             // it in its status until the next pull; the open register view reads that and pulls.
             if let Some(bridge) = &m.bridge {
@@ -758,6 +764,41 @@ struct ProjectsClaim(Arc<ordin_projects::ProjectService>);
 impl ordin_session_supervisor::CodingTaskClaim for ProjectsClaim {
     async fn claim(&self, task: ordin_types::CodingTaskId) -> bool {
         self.0.claim_requeued_run(task).await
+    }
+}
+
+/// Gives the register of before its name and its workspaces, those in the bin included. A failure is
+/// logged and the start goes on; the next one tries again.
+// spec: ordin-desktop/components/OrdinDesktop#DSK-RG-7
+#[cfg(feature = "register")]
+pub(crate) async fn adopt_register(
+    register: &ordin_register::RegisterService,
+    localisation: Option<&ordin_localisation::Localisation>,
+    workspaces: Option<&ordin_workspaces::WorkspaceService>,
+) {
+    let (Some(localisation), Some(workspaces)) = (localisation, workspaces) else {
+        return;
+    };
+    let name = localisation.message(
+        ordin_localisation::id::REGISTER_FIRST_NAME,
+        &ordin_localisation::MessageArgs::new(),
+    );
+    let mut ids = Vec::new();
+    for filter in [
+        ordin_workspaces::WorkspaceListFilter::NotInBin,
+        ordin_workspaces::WorkspaceListFilter::InBin,
+    ] {
+        match workspaces.list(filter).await {
+            Ok(listed) => ids.extend(listed.into_iter().map(|w| w.id)),
+            Err(error) => {
+                let code = ordin_types::CodedError::code(&error);
+                tracing::warn!(target: "ordin::desktop", code, "register.adopt_failed");
+                return;
+            }
+        }
+    }
+    if let Err(error) = register.adopt(name, ids).await {
+        tracing::warn!(target: "ordin::desktop", code = error.code(), "register.adopt_failed");
     }
 }
 

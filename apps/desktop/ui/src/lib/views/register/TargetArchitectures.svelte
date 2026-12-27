@@ -8,7 +8,6 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RG-17
   // spec: ordin-desktop/components/ScreensModule#SM-RG-20
   // spec: ordin-desktop/components/ScreensModule#SM-RG-23
-  import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
   import type { PlanningDetail, PlanningOut, ReportAnswer, SharedRevision, Target, TargetLine, TargetState, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
@@ -20,7 +19,7 @@
   import PlanningForm from './PlanningForm.svelte';
   import PlanningMenu from './PlanningMenu.svelte';
   import { listSections, targetSections } from './register-document';
-  import { kebab, outcome } from './register-model';
+  import { kebab, outcome, type RegisterHandle } from './register-model';
   import TargetDrawing from './TargetDrawing.svelte';
   import TargetForm from './TargetForm.svelte';
   import TargetLineForm from './TargetLineForm.svelte';
@@ -32,7 +31,7 @@
     | { kind: 'initiatives' | 'done'; was: PlanningOut; row: LineRow }
     | { kind: 'register'; was: PlanningOut; which: 'proposed' | 'proposed_replacement' };
   interface Props {
-    handle: BackendHandle;
+    handle: RegisterHandle;
     tier: Tier;
     /** The target that is open; `null` is the list. */
     chosen?: string | null;

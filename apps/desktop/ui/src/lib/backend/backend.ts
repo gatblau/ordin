@@ -156,6 +156,8 @@ export const WAITS_FOR_PERSON: ReadonlySet<string> = new Set([
   'register.apply_import',
   'register.delete_many',
   'register.save_pdf',
+  // spec: ordin-desktop/components/ServiceApi#SVC-RG-8
+  'register.delete_register',
 ]);
 
 function failure(code: string): CommandOutcome<never> {

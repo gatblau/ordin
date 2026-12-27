@@ -39,7 +39,7 @@ use support::*;
 const ROWS: usize = (if cfg!(feature = "minutes") { 542 } else { 522 })
     + if cfg!(feature = "authoring") { 11 } else { 0 }
     // The register rows (SVC-RG-1) and the remote team modules' rows (SVC-TS-1).
-    + if cfg!(feature = "register") { 30 } else { 0 }
+    + if cfg!(feature = "register") { 38 } else { 0 }
     + if cfg!(feature = "team-workspace") { 24 } else { 0 };
 
 fn approval_press() -> Value {

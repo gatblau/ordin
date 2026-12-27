@@ -31,7 +31,7 @@ import ReportFigure from '../src/lib/views/register/ReportFigure.svelte';
 import RoadmapWidget from '../src/lib/views/register/RoadmapWidget.svelte';
 import TargetArchitectures from '../src/lib/views/register/TargetArchitectures.svelte';
 import TechnologyRadar from '../src/lib/views/register/TechnologyRadar.svelte';
-import { cellPoint, classes, classOf, models, months, radarPoint, REGISTER_VIEWS, RELATIONS, treeOrder, wholeClasses, within, yearsFrom } from '../src/lib/views/register/register-model';
+import { cellPoint, classes, classOf, models, months, radarPoint, REGISTER_VIEWS, registerAt, RELATIONS, treeOrder, wholeClasses, within, yearsFrom } from '../src/lib/views/register/register-model';
 import { err, FakeTransport, hello, ok, R1_GROUPS, settle } from './support/fake-backend';
 import { loadWindowCatalogue } from './support/ssr';
 
@@ -40,6 +40,10 @@ beforeAll(loadWindowCatalogue);
 const GROUPS = [...R1_GROUPS, 'register'];
 const SERVER = '01940c2e-7a51-7c3a-9a0e-00000000beef';
 const id = (n: number): string => `01940c2e-7a51-7c3a-9a0e-${n.toString(16).padStart(12, '0')}`;
+const WORKSPACE = id(50);
+/** Every screen sends for its workspace's main register, and Settings for one it names. */
+const AT = { in: 'main', workspace_id: WORKSPACE };
+const NAMED = { in: 'named', register: id(60) };
 const TYPES = ['application', 'it_component', 'business_capability', 'process', 'organisation', 'data_object',
   'interface', 'provider', 'technical_stack', 'initiative', 'objective', 'platform'] as const;
 
@@ -171,7 +175,7 @@ async function draw(component: Component<never>, props: Record<string, unknown>,
   const app = await appOn(tr);
   const target = document.createElement('div');
   document.body.appendChild(target);
-  const part = mount(component, { target, props: { handle: app.local.handle, backend: app.local, tier: 'local', ...props } as never, context: new Map<unknown, unknown>([[APP_KEY, app]]) });
+  const part = mount(component, { target, props: { handle: component === (RegisterAccess as Component<never>) ? app.local.handle : registerAt(app.local.handle, { in: 'main', workspace_id: WORKSPACE }), backend: app.local, tier: 'local', ...props } as never, context: new Map<unknown, unknown>([[APP_KEY, app]]) });
   drawn.push({ target, part });
   await flush();
   return { app, tr, target };
@@ -231,7 +235,7 @@ describe('the fourteen widgets', () => {
 describe('drill down from a report figure', () => {
   // spec: ordin-desktop/components/ScreensModule#SM-RG-2
   it('opens an element list filtered to the figure', async () => {
-    const { tr, target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: 'inventory' });
+    const { tr, target } = await draw(RegisterScreen as Component<never>, { workspaceId: WORKSPACE, instance: 'inventory' });
     expect(target.querySelector('[data-widget="element-list"]')).toBeNull();
     tr.sent.length = 0;
     (target.querySelector('[data-widget="report-figure"] button.figure') as HTMLButtonElement).click();
@@ -358,7 +362,7 @@ describe('the application portfolio', () => {
     date.value = '2026-03-01';
     date.dispatchEvent(new Event('input', { bubbles: true }));
     await flush();
-    expect(tr.sentOf('register.report').at(-1)?.input).toEqual({ tier: 'local', key: 'portfolio', params: { as_of: '2026-03-01' } });
+    expect(tr.sentOf('register.report').at(-1)?.input).toEqual({ at: AT, tier: 'local', key: 'portfolio', params: { as_of: '2026-03-01' } });
     expect(target.querySelector(`g.mark[data-id="${id(1)}"]`)?.getAttribute('data-quadrant')).toBe('migrate');
   });
 
@@ -398,7 +402,7 @@ describe('the matrix', () => {
     const opened: unknown[] = [];
     const { target, tr } = await draw(RegisterMatrix as Component<never>, { onopen: (...a: unknown[]) => opened.push(a) });
     expect(tr.sentOf('register.report').map((e) => e.input)).toEqual([
-      { tier: 'local', key: 'matrix', params: { rows: 'application', columns: 'business_capability', cell: 'relation' } },
+      { at: AT, tier: 'local', key: 'matrix', params: { rows: 'application', columns: 'business_capability', cell: 'relation' } },
     ]);
     expect(tr.sentOf('register.neighbours')).toHaveLength(0);
     expect(tr.sentOf('register.search')).toHaveLength(0);
@@ -446,7 +450,7 @@ describe('the Register screen', () => {
     });
     let target!: HTMLElement;
     for (const [view, widget] of [['portfolio', 'application-portfolio'], ['matrix', 'matrix']] as const) {
-      ({ target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: view }, tr));
+      ({ target } = await draw(RegisterScreen as Component<never>, { workspaceId: WORKSPACE, instance: view }, tr));
       expect(Array.from(target.querySelectorAll('[data-default="true"]')).map((b) => words(b.textContent))).toEqual(['Publish']);
       const header = target.querySelector(`[data-widget="${widget}"] .widget-header`);
       expect(header?.querySelectorAll('input, select').length, widget).toBeGreaterThan(0);
@@ -468,7 +472,7 @@ describe('the Register screen', () => {
     const before = Element.prototype.scrollIntoView;
     Element.prototype.scrollIntoView = function (this: Element): void { seen.push(words(this.querySelector('[data-widget="element-card"] h3')?.textContent)); };
     try {
-      const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: null });
+      const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: WORKSPACE, instance: null });
       const name = target.querySelector('[data-widget="element-list"] td button.link') as HTMLButtonElement;
       name.click();
       await flush();
@@ -493,11 +497,11 @@ describe('the Register screen', () => {
     expect(REGISTER_VIEWS.map((v) => v.view).sort()).toEqual(Object.keys(widgets).sort());
     const drawn = (target: HTMLElement): (string | null)[] => Array.from(target.querySelectorAll('[data-widget]')).map((w) => w.getAttribute('data-widget'));
     for (const { view } of REGISTER_VIEWS) {
-      const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: view });
+      const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: WORKSPACE, instance: view });
       expect(drawn(target), view).toEqual([widgets[view]]);
     }
     for (const instance of [null, 'no-such-view']) {
-      const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance });
+      const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: WORKSPACE, instance });
       expect(drawn(target)).toEqual(['element-list']);
       expect(words(target.textContent)).toContain('The same register in all your workspaces.');
     }
@@ -505,14 +509,14 @@ describe('the Register screen', () => {
 
   // spec: ordin-desktop/components/ScreensModule#SM-RG-1
   it('shows no Publish button when no team is connected', async () => {
-    const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: null });
+    const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: WORKSPACE, instance: null });
     expect(buttonNamed('Publish', target)).toBeUndefined();
     expect(target.querySelectorAll('[data-default="true"]')).toHaveLength(0);
   });
 
   it('shows Publish when a team is connected and there are changes', async () => {
     const tr = transport((t) => t.on('register.status', ok({ changes: 2, conflicts: 0, team: ['backend', id(77)], shared_revision: 4, last_pull: null })));
-    const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: null }, tr);
+    const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: WORKSPACE, instance: null }, tr);
     expect(buttonNamed('Publish', target)).toBeDefined();
   });
 
@@ -556,12 +560,12 @@ describe('the Register screen', () => {
     await type(target.querySelector('.message input') as HTMLInputElement, 'New links');
     buttonNamed('Publish 2 changes', target)?.click();
     await flush();
-    expect(tr.sentOf('register.publish')[0]?.input).toEqual({ message: 'New links' });
+    expect(tr.sentOf('register.publish')[0]?.input).toEqual({ at: AT, message: 'New links' });
     (target.querySelectorAll('input[type="checkbox"]')[1] as HTMLInputElement).click();
     await flush();
     buttonNamed('Publish 1 change', target)?.click();
     await flush();
-    expect(tr.sentOf('register.publish')[1]?.input).toEqual({ items: [id(1), id(90)], message: 'New links' });
+    expect(tr.sentOf('register.publish')[1]?.input).toEqual({ at: AT, items: [id(1), id(90)], message: 'New links' });
   });
 
   // spec: ordin-desktop/components/ScreensModule#SM-RG-2
@@ -589,6 +593,7 @@ describe('the Register screen', () => {
     buttonNamed('Use this', groups[1])?.click();
     await flush();
     expect(tr.sentOf('register.resolve')[0]?.input).toEqual({
+      at: AT,
       id: id(1),
       choices: [{ field: 'criticality', choice: { choice: 'take_theirs' } }, { field: 'name', choice: { choice: 'edit', value: 'Both' } }],
     });
@@ -605,7 +610,7 @@ describe('the Register screen', () => {
         return ok({ updated: 1, new_conflicts: 2, revision: 6 });
       });
     });
-    const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: null }, tr);
+    const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: WORKSPACE, instance: null }, tr);
     expect(tr.sentOf('register.pull')).toHaveLength(1);
     expect(words(target.textContent)).toContain('2 items need a choice.');
     buttonNamed('Choose what to keep', target)?.click();
@@ -620,7 +625,7 @@ describe('the Register screen', () => {
     });
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     try {
-      const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: null }, tr);
+      const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: WORKSPACE, instance: null }, tr);
       expect(words(target.textContent)).toContain('Newer shared revision: 6');
       const asked = tr.sentOf('register.status').length;
       vi.advanceTimersByTime(5_000);
@@ -635,7 +640,7 @@ describe('the Register screen', () => {
   // spec: ordin-desktop/components/ScreensModule#SM-RG-27
   it('the ⋯ menu offers no set-up, and Pull only with a team', async () => {
     const menu = async (tr: FakeTransport): Promise<string[]> => {
-      const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: null }, tr);
+      const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: WORKSPACE, instance: null }, tr);
       (target.querySelector('.menu-host > button') as HTMLButtonElement).click();
       await flush();
       return Array.from(target.querySelectorAll('.menu-host [role="menuitem"]')).map((b) => words(b.textContent));
@@ -686,7 +691,7 @@ describe('the architecture screens laid out again', () => {
   it('a view with nothing to draw says what would appear', async () => {
     const tr = transport((t) => t.on('register.report', () => report([])));
     for (const view of REGISTER_VIEWS) {
-      const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: view.view }, tr);
+      const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: WORKSPACE, instance: view.view }, tr);
       expect(target.querySelector('[data-testid="empty-view"]'), view.view).not.toBeNull();
     }
   });
@@ -785,7 +790,7 @@ describe('adding, changing and deleting by hand', () => {
   // spec: ordin-desktop/components/ScreensModule#SM-RG-13
   it('a view starts a new element from its own kind, with Save as the one main action', async () => {
     const tr = editable((t) => t.on('register.status', ok({ changes: 2, conflicts: 0, team: [SERVER, id(77)], shared_revision: 4, last_pull: null })));
-    const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: 'roadmap' }, tr);
+    const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: WORKSPACE, instance: 'roadmap' }, tr);
     (target.querySelector('button[aria-label="Add an element…"]') as HTMLButtonElement).click();
     await flush();
     expect((target.querySelector('[data-field="core_type"]') as HTMLSelectElement).value).toBe('initiative');
@@ -803,7 +808,7 @@ describe('adding, changing and deleting by hand', () => {
   // spec: ordin-desktop/components/ScreensModule#SM-RG-13
   it('an edit sends the whole element at the version it was read, and a refusal keeps the form', async () => {
     const tr = editable((t) => t.on('register.upsert_element', err('RGS_VERSION_STALE', 'The element changed since it was read')));
-    const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: null }, tr);
+    const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: WORKSPACE, instance: null }, tr);
     (target.querySelector('[data-widget="element-list"] td button.link') as HTMLButtonElement).click();
     await flush();
     (target.querySelector('[data-widget="element-card"] button[aria-label="Edit…"]') as HTMLButtonElement).click();
@@ -834,7 +839,7 @@ describe('adding, changing and deleting by hand', () => {
     await pick(kinds, 'in.supports.application');
     await pick(target.querySelector('[data-field="other"]') as HTMLSelectElement, id(1));
     await submit(target, 'relation-form');
-    expect(tr.sentOf('register.upsert_relation')[0]?.input).toEqual({ relation: { kind: 'supports', from: id(1), to: id(3) } });
+    expect(tr.sentOf('register.upsert_relation')[0]?.input).toEqual({ at: AT, relation: { kind: 'supports', from: id(1), to: id(3) } });
   });
 
   // spec: ordin-desktop/components/ScreensModule#SM-RG-13
@@ -849,7 +854,7 @@ describe('adding, changing and deleting by hand', () => {
     expect(words(target.querySelector('[role="alertdialog"]')?.textContent)).toContain('Delete Invoicing?');
     buttonNamed('Delete', target)?.click();
     await flush();
-    expect(tr.sentOf('register.delete')[0]?.input).toEqual({ id: id(3) });
+    expect(tr.sentOf('register.delete')[0]?.input).toEqual({ at: AT, id: id(3) });
     const shared = await draw(ElementCard as Component<never>, { id: id(3), tier: 'shared', onedit: () => undefined }, editable());
     expect(shared.target.querySelector('button[aria-label="Edit…"]')).toBeNull();
   });
@@ -978,7 +983,7 @@ describe('export, import and delete', () => {
     return Array.from(target.querySelectorAll('.screen-header [role="menuitem"]')).map((b) => words(b.textContent));
   };
   const TEAM = ok({ changes: 0, conflicts: 0, team: [SERVER, id(77)], shared_revision: 4, last_pull: null });
-  const list = (tr: FakeTransport) => draw(RegisterScreen as Component<never>, { workspaceId: null, instance: null }, tr);
+  const list = (tr: FakeTransport) => draw(RegisterScreen as Component<never>, { workspaceId: WORKSPACE, instance: null }, tr);
   const press = async (name: string, root: ParentNode = document.body): Promise<void> => {
     const b = buttonNamed(name, root);
     if (b === undefined) throw new Error(`no button ${name} in ${words(root.textContent)}`);
@@ -1002,7 +1007,7 @@ describe('export, import and delete', () => {
     await menuOf(target);
     await shared(target);
     expect(await menuOf(target)).toEqual(['Pull from the team server', 'Export…', 'Save as PDF…']);
-    const view = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: 'radar' });
+    const view = await draw(RegisterScreen as Component<never>, { workspaceId: WORKSPACE, instance: 'radar' });
     expect(await menuOf(view.target)).toEqual(['Add an element…', 'Save as PDF…']);
   });
 
@@ -1047,7 +1052,7 @@ describe('export, import and delete', () => {
     expect(update?.checked).toBe(false);
     await tickBox(update);
     await press('Import 42 items', target);
-    expect(tr.sentOf('register.apply_import').at(-1)?.input).toEqual({ import_id: id(700), update: true });
+    expect(tr.sentOf('register.apply_import').at(-1)?.input).toEqual({ at: AT, import_id: id(700), update: true });
     expect(words(target.querySelector('.said')?.textContent)).toBe('Imported 42 items. Show the changes');
     await press('Show the changes', target);
     expect(target.querySelector('[data-widget="change-set-review"]')).not.toBeNull();
@@ -1120,7 +1125,7 @@ describe('export, import and delete', () => {
     await tickBox(p.querySelector<HTMLInputElement>('input[value="kinds"]'));
     expect(Array.from(p.querySelectorAll('.kinds li')).map((l) => words(l.textContent))).toEqual(['Application · 4']);
     await tickBox(p.querySelector<HTMLInputElement>('input[name="kind"]'));
-    expect(tr.sentOf('register.count_deletion').at(-1)?.input).toEqual({ what: { scope: 'kinds', types: ['application'], targets: false, patterns: false } });
+    expect(tr.sentOf('register.count_deletion').at(-1)?.input).toEqual({ at: AT, what: { scope: 'kinds', types: ['application'], targets: false, patterns: false } });
   });
 
   // Scenario: Error path — deleting everything by mistake
@@ -1144,7 +1149,7 @@ describe('export, import and delete', () => {
     }
     verb().click();
     await flush();
-    expect(tr.sentOf('register.delete_many').at(-1)?.input).toEqual({ what: { scope: 'everything' }, expect: COUNT });
+    expect(tr.sentOf('register.delete_many').at(-1)?.input).toEqual({ at: AT, what: { scope: 'everything' }, expect: COUNT });
   });
 
   // spec: ordin-desktop/components/ScreensModule#SM-RG-28
@@ -1181,6 +1186,7 @@ describe('Settings › Architecture register', () => {
   const FIELD = { decl: { core_type: 'application', key: 'cost_centre', label: 'Cost centre', kind: 'enum', enum_values: ['North', 'South'] }, elements: 12 };
   const FREE = { decl: { core_type: 'provider', key: 'region', label: 'Region', kind: 'string', enum_values: [] }, elements: 0 };
   const settings = (more: (t: FakeTransport) => void = () => undefined) => transport((t) => {
+    t.on('register.list', ok([{ id: id(60), name: 'Mine', elements: 40, team: null, main_of: [WORKSPACE], shown_in: [] }]));
     t.on('register.field_use', ok([FREE, FIELD]));
     t.on('register.declare_field', ok({}));
     t.on('register.remove_field', ok({}));
@@ -1227,8 +1233,9 @@ describe('Settings › Architecture register', () => {
     await flush();
     buttonNamed('Connect', target)?.click();
     await flush();
-    expect(tr.sentOf('register.connect_team')[0]?.input).toEqual({ backend: SERVER, team_id: id(77) });
-    expect(tr.sentOf('register.pull')).toHaveLength(1);
+    expect(tr.sentOf('register.connect_team')[0]?.input).toEqual({ at: NAMED, backend: SERVER, team_id: id(77) });
+    // Connecting is setting up; the pull is the main register's of a workspace that uses it.
+    expect(tr.sentOf('register.pull').map((e) => e.input)).toEqual([{ at: AT }]);
     expect(words(target.querySelector('[data-testid="register-team"]')?.textContent)).toMatch(/^Connected to Platform on .*Change team…$/);
     expect(target.querySelector('fieldset')).toBeNull();
     buttonNamed('Change team…', target)?.click();
@@ -1262,7 +1269,7 @@ describe('Settings › Architecture register', () => {
     await flush();
     buttonNamed('Remove the field', target.ownerDocument)?.click();
     await flush();
-    expect(tr.sentOf('register.remove_field').map((s) => s.input)).toEqual([{ core_type: 'provider', key: 'region' }]);
+    expect(tr.sentOf('register.remove_field').map((s) => s.input)).toEqual([{ at: NAMED, core_type: 'provider', key: 'region' }]);
   });
 
   // spec: ordin-desktop/components/ScreensModule#SM-RG-27
@@ -1278,7 +1285,7 @@ describe('Settings › Architecture register', () => {
     type(target, 'label', 'Año de Compra (2)');
     expect((target.querySelector('[data-field="key"]') as HTMLInputElement).value).toBe('ano_de_compra_2');
     await submit();
-    expect(tr.sentOf('register.declare_field')[0]?.input).toEqual({ core_type: 'application', key: 'ano_de_compra_2', label: 'Año de Compra (2)', kind: 'string', enum_values: [] });
+    expect(tr.sentOf('register.declare_field')[0]?.input).toEqual({ at: NAMED, field: { core_type: 'application', key: 'ano_de_compra_2', label: 'Año de Compra (2)', kind: 'string', enum_values: [] } });
     (target.querySelector('tbody button[aria-haspopup="menu"]') as HTMLButtonElement).click();
     await flush();
     buttonNamed('Edit…', target)?.click();
@@ -1286,7 +1293,7 @@ describe('Settings › Architecture register', () => {
     expect((target.querySelector('[data-field="key"]') as HTMLInputElement).disabled).toBe(true);
     type(target, 'values', 'East\nNorth');
     await submit();
-    expect(tr.sentOf('register.declare_field')[1]?.input).toMatchObject({ key: 'cost_centre', enum_values: ['North', 'South', 'East'] });
+    expect(tr.sentOf('register.declare_field')[1]?.input).toMatchObject({ field: { key: 'cost_centre', enum_values: ['North', 'South', 'East'] } });
   });
 
   // spec: ordin-desktop/components/ScreensModule#SM-RG-27
@@ -1366,7 +1373,7 @@ const planning = (target: Record<string, unknown> = {}, extra: (t: FakeTransport
   });
   extra(t);
 });
-const onScreen = (view: string, tr: FakeTransport) => draw(RegisterScreen as Component<never>, { workspaceId: null, instance: view }, tr);
+const onScreen = (view: string, tr: FakeTransport) => draw(RegisterScreen as Component<never>, { workspaceId: WORKSPACE, instance: view }, tr);
 const click = async (name: string, root?: ParentNode): Promise<void> => {
   const b = buttonNamed(name, root);
   if (b === undefined) throw new Error(`no button ${name} in ${words((root ?? document.body).textContent)}`);
@@ -1765,9 +1772,9 @@ describe('a pattern as a picture', () => {
     expect(tr.sentOf('register.delete')).toHaveLength(0);
     expect(words(target.querySelector('[role="alertdialog"]')?.textContent)).toContain('1 connection and 1 exception will be removed with it.');
     await click('Remove the block', target.querySelector('[role="alertdialog"]') as ParentNode);
-    expect(tr.sentOf('register.delete')[0]?.input).toEqual({ id: id(411) });
+    expect(tr.sentOf('register.delete')[0]?.input).toEqual({ at: AT, id: id(411) });
     await fromMenu(block(target, id(412)), 'Remove the block');
-    expect(tr.sentOf('register.delete')[1]?.input).toEqual({ id: id(412) });
+    expect(tr.sentOf('register.delete')[1]?.input).toEqual({ at: AT, id: id(412) });
     await fromMenu(target.querySelector('.widget-header'), 'Tidy up');
     expect(recordsSent(tr).map((r) => [r.kind, 'place' in r ? r.place : r.application_place])).toEqual([['pattern', null], ['pattern_role', null]]);
   });
@@ -1859,7 +1866,7 @@ describe('targets and patterns among the changes to publish', () => {
     expect(words(groups[1]?.textContent)).toBe('Note Yours: Mine Theirs: Theirs Keep mine Take theirs Edit');
     await click('Take theirs', groups[0] as ParentNode);
     await click('Keep mine', groups[1] as ParentNode);
-    expect(tr.sentOf('register.resolve_planning')[0]?.input).toEqual({ id: id(310), choices: [{ field: 'initiatives', choice: { choice: 'take_theirs' } }, { field: 'note', choice: { choice: 'keep_mine' } }] });
+    expect(tr.sentOf('register.resolve_planning')[0]?.input).toEqual({ at: AT, id: id(310), choices: [{ field: 'initiatives', choice: { choice: 'take_theirs' } }, { field: 'note', choice: { choice: 'keep_mine' } }] });
     expect(tr.sentOf('register.resolve')).toHaveLength(0);
     // Scenario: Error path — an older team server
     const message = target.querySelector('.message input') as HTMLInputElement;
@@ -1869,7 +1876,7 @@ describe('targets and patterns among the changes to publish', () => {
     (target.querySelectorAll('input[type="checkbox"]')[2] as HTMLInputElement).click();
     await flush();
     await click('Publish 2 changes', target);
-    expect(tr.sentOf('register.publish')[0]?.input).toEqual({ items: [T1, id(310)], message: 'Targets' });
+    expect(tr.sentOf('register.publish')[0]?.input).toEqual({ at: AT, items: [T1, id(310)], message: 'Targets' });
     expect(words(target.textContent)).toContain("Your team's shared register needs updating before it can hold targets and patterns. Your draft is safe.");
     expect(target.querySelectorAll('li > label')).toHaveLength(3);
   });
@@ -1879,7 +1886,7 @@ describe('the register as a PDF', () => {
   type Sent = { file_name: string; document: { title: string; as_of: string; sections: { heading: string; parts: { part: string }[] }[] } };
   const save = async (view: string | null, tr: FakeTransport, before: (target: HTMLElement) => Promise<void> = async () => undefined) => {
     tr.on('register.save_pdf', ok({ saved_path: 'Report.pdf' }));
-    const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: view }, tr);
+    const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: WORKSPACE, instance: view }, tr);
     await before(target);
     target.querySelector<HTMLButtonElement>('.screen-header [aria-haspopup="menu"]')?.click();
     await flush();
@@ -1943,7 +1950,7 @@ describe('the register as a PDF', () => {
     const nothing = await save(null, empty);
     expect(nothing.sent).toBeUndefined();
     expect(nothing.said).toBe('There is nothing here to save yet.');
-    const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: null, instance: 'radar' }, transport((t) => t.on('register.save_pdf', err('DSK_DIALOG_CANCELLED', ''))));
+    const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: WORKSPACE, instance: 'radar' }, transport((t) => t.on('register.save_pdf', err('DSK_DIALOG_CANCELLED', ''))));
     target.querySelector<HTMLButtonElement>('.screen-header [aria-haspopup="menu"]')?.click();
     await flush();
     await click('Save as PDF…', target);

@@ -31,7 +31,7 @@ use ordin_types::error_registry::{lookup, owns_prefix};
 const ROWS: usize = (if cfg!(feature = "minutes") { 542 } else { 522 })
     + if cfg!(feature = "authoring") { 11 } else { 0 }
     // The register rows (SVC-RG-1) and the remote team modules' rows (SVC-TS-1).
-    + if cfg!(feature = "register") { 30 } else { 0 }
+    + if cfg!(feature = "register") { 38 } else { 0 }
     + if cfg!(feature = "team-workspace") { 24 } else { 0 };
 
 #[test]
@@ -119,6 +119,9 @@ fn budgets_follow_the_notes() {
         ("register.count_deletion", Budget::Interactive),
         ("register.field_use", Budget::Interactive),
         ("register.remove_field", Budget::Interactive),
+        // spec: ordin-desktop/components/ServiceApi#SVC-RG-8
+        ("register.delete_register", Budget::WaitsForPerson),
+        ("register.copy", Budget::Interactive),
     ] {
         assert_eq!(command(name).unwrap().budget, budget, "{name}");
     }
@@ -162,7 +165,7 @@ fn budgets_follow_the_notes() {
         (if cfg!(feature = "minutes") { 520 } else { 502 })
             + if cfg!(feature = "authoring") { 10 } else { 0 }
             // Every register row (SVC-RG-1); every team row but the eight `Transfer` ones (SVC-TS-1).
-            + if cfg!(feature = "register") { 25 } else { 0 }
+            + if cfg!(feature = "register") { 32 } else { 0 }
             + if cfg!(feature = "team-workspace") { 16 } else { 0 }
     );
 }

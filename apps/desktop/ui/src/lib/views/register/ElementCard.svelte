@@ -8,18 +8,17 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RG-7
   // spec: ordin-desktop/components/ScreensModule#SM-RG-13
   import { tick } from 'svelte';
-  import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
   import Icon from '../../icons/Icon.svelte';
   import type { ElementDetail, Provenance, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
-  import { fieldWords, kebab, kindWords, outcome } from './register-model';
+  import { fieldWords, kebab, kindWords, outcome, type RegisterHandle } from './register-model';
   import RelationForm from './RelationForm.svelte';
   import WidgetHeader from './WidgetHeader.svelte';
 
   interface Props {
-    handle: BackendHandle;
+    handle: RegisterHandle;
     tier: Tier;
     id: string;
     /** The element whose relations to this one the card opens at (SM-RG-9). */

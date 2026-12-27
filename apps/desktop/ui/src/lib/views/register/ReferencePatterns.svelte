@@ -12,7 +12,6 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RG-24
   import { tick } from 'svelte';
 
-  import type { BackendHandle } from '../../backend/backend';
   import { i18n, t } from '../../i18n/fluent';
   import type { Element, Pattern, PatternException, PatternFollowing, PatternLink, PatternRole, Place2 as Place, PlanningDetail, PlanningOut, ReportAnswer, SharedRevision, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
@@ -28,7 +27,7 @@
   import PlanningForm from './PlanningForm.svelte';
   import PlanningMenu from './PlanningMenu.svelte';
   import { listSections, patternSections } from './register-document';
-  import { elementsOf, outcome } from './register-model';
+  import { elementsOf, outcome, type RegisterHandle } from './register-model';
   import TargetLineForm from './TargetLineForm.svelte';
   import WidgetHeader from './WidgetHeader.svelte';
 
@@ -39,7 +38,7 @@
     | { kind: 'exception'; row: RoleRow; was: PlanningOut | null }
     | { kind: 'line'; start: LineStart };
   interface Props {
-    handle: BackendHandle;
+    handle: RegisterHandle;
     tier: Tier;
     /** The pattern that is open; `null` is the list. */
     chosen?: string | null;

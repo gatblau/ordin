@@ -12,7 +12,6 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RG-25
   import { tick } from 'svelte';
 
-  import type { BackendHandle } from '../../backend/backend';
   import { i18n, t } from '../../i18n/fluent';
   import Icon from '../../icons/Icon.svelte';
   import type { CoreType, ReportAnswer, Tier } from '../../service-api/register.gen';
@@ -22,13 +21,13 @@
   import { dateWords, type Entry, isTarget, planningOf } from './planning-model';
   import PlanningMenu from './PlanningMenu.svelte';
   import { roadmapSections } from './register-document';
-  import { kebab, months, outcome, PHASES, position, yearsFrom } from './register-model';
+  import { kebab, months, outcome, PHASES, position, yearsFrom, type RegisterHandle } from './register-model';
   import RelationForm from './RelationForm.svelte';
   import { type Changed, type Initiative, initiativesOf, phasesIn, replacementWords, roadmapLayout, ROWS } from './roadmap-picture';
   import WidgetHeader from './WidgetHeader.svelte';
 
   interface Props {
-    handle: BackendHandle;
+    handle: RegisterHandle;
     tier: Tier;
     today?: Date;
     onopen?: (id: string) => void;

@@ -146,6 +146,8 @@ macro_rules! delegate {
         $api.minutes_workspace_removed(removed).await;
         // spec: ordin-desktop/components/OrdinDesktop#DSK-LX-1
         $api.leanix_workspace_removed(removed).await;
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-8
+        $api.register_workspace_removed(removed).await;
         Ok(::ordin_service_api::Done {})
     }};
     ($api:expr, $ctx:expr, $input:expr, workspaces_empty_bin) => {{
@@ -164,6 +166,8 @@ macro_rules! delegate {
             $api.minutes_workspace_removed(workspace.id).await;
             // spec: ordin-desktop/components/OrdinDesktop#DSK-LX-1
             $api.leanix_workspace_removed(workspace.id).await;
+            // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-8
+            $api.register_workspace_removed(workspace.id).await;
         }
         let mut obj = ::serde_json::Map::new();
         obj.insert("deleted".to_owned(), $api.value(out)?);

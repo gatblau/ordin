@@ -29,8 +29,8 @@ fn contract_twenty_local_commands_in_a_build_with_minutes() {
     // 532 with app.open_link (OrdinDesktop.md DSK-OL-1); 540 with the LeanIX group (SVC-LX-1, SVC-LX-2);
     // 542 with knowledge.link_targets and knowledge.page_headings (SVC-KOB-1).
     let builder = if cfg!(feature = "authoring") { 11 } else { 0 };
-    // 30 with `register` (SVC-RG-1 to SVC-RG-3, SVC-RG-5) and 24 with `team-workspace` (SVC-TS-1, SVC-RG-4).
-    let register = if cfg!(feature = "register") { 30 } else { 0 };
+    // 38 with `register` (SVC-RG-1 to SVC-RG-3, SVC-RG-5, SVC-RG-8) and 24 with `team-workspace` (SVC-TS-1, SVC-RG-4).
+    let register = if cfg!(feature = "register") { 38 } else { 0 };
     let team = if cfg!(feature = "team-workspace") {
         24
     } else {
@@ -73,8 +73,8 @@ fn contract_twenty_local_commands_in_a_build_with_minutes() {
     // 512 with app.open_link (OrdinDesktop.md DSK-OL-1); 518 with the six interactive LeanIX rows
     // (SVC-LX-1); 520 with knowledge.link_targets and knowledge.page_headings (SVC-KOB-1).
     let interactive_builder = if cfg!(feature = "authoring") { 10 } else { 0 };
-    // Every register row but the five that wait for the person (SVC-RG-1, SVC-RG-5); every team row but the eight `Transfer` ones (SVC-TS-1).
-    let interactive_team = if cfg!(feature = "register") { 25 } else { 0 }
+    // Every register row but the six that wait for the person (SVC-RG-1, SVC-RG-5, SVC-RG-8); every team row but the eight `Transfer` ones (SVC-TS-1).
+    let interactive_team = if cfg!(feature = "register") { 32 } else { 0 }
         + if cfg!(feature = "team-workspace") {
             16
         } else {

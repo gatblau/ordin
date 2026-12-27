@@ -4,13 +4,14 @@
 //! form, so each crosses with `restate`.
 
 use ordin_register::{
-    ElementInput, ImportId, PlanningActor, PlanningInput, RegisterAccess, RegisterError,
-    RelationInput,
+    ElementInput, ImportId, Need, PlanningActor, PlanningInput, Register, RegisterAccess,
+    RegisterChoice, RegisterError, RelationInput,
 };
 use ordin_service_api::commands::register as api;
 use ordin_service_api::commands::SavedCopy;
 use ordin_service_api::{Done, RefusedItem, ServiceError};
-use ordin_types::domain::register::Provenance;
+use ordin_types::domain::register::{Provenance, RegisterAt};
+use ordin_types::WorkspaceId;
 
 use crate::service_api::{
     DesktopServiceApi, DIALOG_CANCELLED, INPUT_INVALID, INTERNAL, PICKER_UNAVAILABLE,
@@ -49,20 +50,115 @@ impl DesktopServiceApi {
         self.handle(&self.modules.register)
     }
 
-    /// The register a command is for: the one there was, until each command says which it means.
-    async fn register(&self) -> Result<ordin_register::Register, ServiceError> {
-        self.registers()?
-            .adopted()
+    /// The register a command is for, when it may do with it what it needs.
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-7
+    async fn register(&self, at: RegisterAt, need: Need) -> Result<Register, ServiceError> {
+        let register = self.registers()?.at(at, need).await;
+        register.map_err(|e| self.module_error(e))
+    }
+
+    /// Refuses a workspace that is not there to work in: archived, in the bin or gone.
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-8
+    async fn active(&self, workspace_id: WorkspaceId) -> Result<(), ServiceError> {
+        let workspaces = self.handle(&self.modules.workspaces)?;
+        let active = workspaces
+            .list(ordin_workspaces::WorkspaceListFilter::Active)
             .await
-            .map_err(|e| self.module_error(e))
+            .map_err(|e| self.module_error(e))?;
+        if active.iter().any(|w| w.id == workspace_id) {
+            Ok(())
+        } else {
+            Err(self.module_error(RegisterError::RegisterUnknown))
+        }
+    }
+
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-8
+    pub(in crate::service_api) async fn rg_list(
+        &self,
+        _input: Done,
+    ) -> Result<Vec<api::RegisterSummary>, ServiceError> {
+        let list = self.registers()?.list().await;
+        self.restate(list.map_err(|e| self.module_error(e))?)
+    }
+
+    pub(in crate::service_api) async fn rg_create(
+        &self,
+        input: api::RegisterCreateInput,
+    ) -> Result<api::RegisterSummary, ServiceError> {
+        if let Some(workspace_id) = input.main_of {
+            self.active(workspace_id).await?;
+        }
+        let made = self.registers()?.create(input.name, input.main_of).await;
+        self.restate(made.map_err(|e| self.module_error(e))?)
+    }
+
+    pub(in crate::service_api) async fn rg_rename(
+        &self,
+        input: api::RegisterRenameInput,
+    ) -> Result<api::RegisterSummary, ServiceError> {
+        let named = self.registers()?.rename(input.register, input.name).await;
+        self.restate(named.map_err(|e| self.module_error(e))?)
+    }
+
+    pub(in crate::service_api) async fn rg_contents(
+        &self,
+        input: api::RegisterContentsInput,
+    ) -> Result<api::RegisterContents, ServiceError> {
+        let contents = self.registers()?.contents(input.register).await;
+        self.restate(contents.map_err(|e| self.module_error(e))?)
+    }
+
+    pub(in crate::service_api) async fn rg_delete_register(
+        &self,
+        input: api::DeleteRegisterInput,
+    ) -> Result<Done, ServiceError> {
+        let expect = self.restate(input.expect)?;
+        self.registers()?
+            .delete_register(input.register, expect)
+            .await
+            .map_err(|e| self.module_error(e))?;
+        Ok(Done {})
+    }
+
+    pub(in crate::service_api) async fn rg_workspace(
+        &self,
+        input: api::WorkspaceRegistersInput,
+    ) -> Result<api::WorkspaceRegisters, ServiceError> {
+        let used = self.registers()?.workspace(input.workspace_id).await;
+        self.restate(used.map_err(|e| self.module_error(e))?)
+    }
+
+    pub(in crate::service_api) async fn rg_set_workspace(
+        &self,
+        input: api::SetWorkspaceRegistersInput,
+    ) -> Result<api::WorkspaceRegisters, ServiceError> {
+        self.active(input.workspace_id).await?;
+        let choice = RegisterChoice {
+            main: input.main,
+            shown: input.shown,
+        };
+        let registers = self.registers()?;
+        let used = registers.set_workspace(input.workspace_id, choice).await;
+        self.restate(used.map_err(|e| self.module_error(e))?)
+    }
+
+    pub(in crate::service_api) async fn rg_copy(
+        &self,
+        input: api::CopyInput,
+    ) -> Result<api::Copied, ServiceError> {
+        self.active(input.workspace_id).await?;
+        let what = self.restate(input.what)?;
+        let registers = self.registers()?;
+        let copied = registers.copy(input.workspace_id, input.from, what).await;
+        self.restate(copied.map_err(|e| self.module_error(e))?)
     }
 
     pub(in crate::service_api) async fn rg_status(
         &self,
-        _input: Done,
+        input: api::RegisterAtInput,
     ) -> Result<api::RegisterStatus, ServiceError> {
         let status = self
-            .register()
+            .register(input.at, Need::SetUp)
             .await?
             .status()
             .await
@@ -72,10 +168,10 @@ impl DesktopServiceApi {
 
     pub(in crate::service_api) async fn rg_search(
         &self,
-        input: api::SearchRequest,
+        input: api::SearchInput,
     ) -> Result<api::ElementPage, ServiceError> {
         let page = self
-            .register()
+            .register(input.at, Need::Read)
             .await?
             .search(self.restate(input)?)
             .await
@@ -88,7 +184,7 @@ impl DesktopServiceApi {
         input: api::RegisterItemInput,
     ) -> Result<api::ElementDetail, ServiceError> {
         let detail = self
-            .register()
+            .register(input.at, Need::Read)
             .await?
             .get(input.tier, input.id)
             .await
@@ -101,7 +197,7 @@ impl DesktopServiceApi {
         input: api::NeighboursRequest,
     ) -> Result<api::NeighboursAnswer, ServiceError> {
         let answer = self
-            .register()
+            .register(input.at, Need::Read)
             .await?
             .neighbours(self.restate(input)?)
             .await
@@ -114,7 +210,7 @@ impl DesktopServiceApi {
         input: api::HistoryInput,
     ) -> Result<api::HistoryAnswer, ServiceError> {
         let answer = self
-            .register()
+            .register(input.at, Need::Read)
             .await?
             .history(input.tier, input.id, input.from, input.to)
             .await
@@ -127,7 +223,7 @@ impl DesktopServiceApi {
         input: api::ReportRequest,
     ) -> Result<api::ReportAnswer, ServiceError> {
         let answer = self
-            .register()
+            .register(input.at, Need::Read)
             .await?
             .report(self.restate(input)?)
             .await
@@ -137,9 +233,9 @@ impl DesktopServiceApi {
 
     pub(in crate::service_api) async fn rg_declarations(
         &self,
-        _input: Done,
+        input: api::RegisterAtInput,
     ) -> Result<Vec<api::ExtraFieldDecl>, ServiceError> {
-        self.register()
+        self.register(input.at, Need::SetUp)
             .await?
             .declarations()
             .await
@@ -152,7 +248,7 @@ impl DesktopServiceApi {
     ) -> Result<api::ElementOut, ServiceError> {
         let element: ElementInput = self.restate(input.element)?;
         let out = self
-            .register()
+            .register(input.at, Need::Change)
             .await?
             .upsert_element(element, input.base, Provenance::Local)
             .await
@@ -166,7 +262,7 @@ impl DesktopServiceApi {
     ) -> Result<api::RelationOut, ServiceError> {
         let relation: RelationInput = self.restate(input.relation)?;
         let out = self
-            .register()
+            .register(input.at, Need::Change)
             .await?
             .upsert_relation(relation, input.base, Provenance::Local)
             .await
@@ -178,7 +274,7 @@ impl DesktopServiceApi {
         &self,
         input: api::RegisterIdInput,
     ) -> Result<Done, ServiceError> {
-        self.register()
+        self.register(input.at, Need::Change)
             .await?
             .delete(input.id)
             .await
@@ -191,7 +287,7 @@ impl DesktopServiceApi {
         input: api::ListPlanningInput,
     ) -> Result<api::PlanningPage, ServiceError> {
         let page = self
-            .register()
+            .register(input.at, Need::Read)
             .await?
             .list_planning(self.restate(input)?)
             .await
@@ -204,7 +300,7 @@ impl DesktopServiceApi {
         input: api::RegisterItemInput,
     ) -> Result<api::PlanningDetail, ServiceError> {
         let detail = self
-            .register()
+            .register(input.at, Need::Read)
             .await?
             .get_planning(input.tier, input.id)
             .await
@@ -220,7 +316,7 @@ impl DesktopServiceApi {
     ) -> Result<api::PlanningOut, ServiceError> {
         let record: PlanningInput = self.restate(input.record)?;
         let out = self
-            .register()
+            .register(input.at, Need::Change)
             .await?
             .upsert_planning(record, input.base, PlanningActor::Person)
             .await
@@ -234,7 +330,7 @@ impl DesktopServiceApi {
     ) -> Result<api::PlanningOut, ServiceError> {
         let choices = self.restate(input.choices)?;
         let out = self
-            .register()
+            .register(input.at, Need::Change)
             .await?
             .resolve_planning(input.id, choices)
             .await
@@ -244,11 +340,11 @@ impl DesktopServiceApi {
 
     pub(in crate::service_api) async fn rg_declare_field(
         &self,
-        input: api::ExtraFieldDecl,
+        input: api::DeclareFieldInput,
     ) -> Result<Done, ServiceError> {
-        self.register()
+        self.register(input.at, Need::SetUp)
             .await?
-            .declare_field(input)
+            .declare_field(input.field)
             .await
             .map_err(|e| self.module_error(e))?;
         Ok(Done {})
@@ -259,7 +355,7 @@ impl DesktopServiceApi {
         input: api::ResolveInput,
     ) -> Result<api::ElementOut, ServiceError> {
         let out = self
-            .register()
+            .register(input.at, Need::Change)
             .await?
             .resolve(input.id, self.restate(input.choices)?)
             .await
@@ -272,7 +368,7 @@ impl DesktopServiceApi {
         input: api::ConnectTeamInput,
     ) -> Result<api::RegisterStatus, ServiceError> {
         let status = self
-            .register()
+            .register(input.at, Need::SetUp)
             .await?
             .connect_team(input.backend, input.team_id)
             .await
@@ -286,7 +382,7 @@ impl DesktopServiceApi {
         input: api::PublishRequest,
     ) -> Result<api::PublishOutcome, ServiceError> {
         let outcome = self
-            .register()
+            .register(input.at, Need::Change)
             .await?
             .publish(self.restate(input)?, ordin_register::PublishAsker::Person)
             .await
@@ -296,10 +392,10 @@ impl DesktopServiceApi {
 
     pub(in crate::service_api) async fn rg_pull(
         &self,
-        _input: Done,
+        input: api::RegisterAtInput,
     ) -> Result<api::PullOutcome, ServiceError> {
         let outcome = self
-            .register()
+            .register(input.at, Need::Change)
             .await?
             .pull()
             .await
@@ -349,7 +445,7 @@ impl DesktopServiceApi {
         &self,
         input: api::ConfirmDeletionInput,
     ) -> Result<Done, ServiceError> {
-        self.register()
+        self.register(input.at, Need::Change)
             .await?
             .confirm_deletion(input.id, input.confirm)
             .await
@@ -368,7 +464,7 @@ impl DesktopServiceApi {
     ) -> Result<api::RegisterExported, ServiceError> {
         self.checked_name(&input.file_name)?;
         let file = self
-            .register()
+            .register(input.at, Need::SetUp)
             .await?
             .export_file()
             .await
@@ -384,9 +480,9 @@ impl DesktopServiceApi {
     // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-4
     pub(in crate::service_api) async fn rg_read_import(
         &self,
-        _input: Done,
+        input: api::RegisterAtInput,
     ) -> Result<api::ImportPreview, ServiceError> {
-        let register = self.register().await?;
+        let register = self.register(input.at, Need::Read).await?;
         let shell = self.handle(&self.modules.shell)?;
         let title = self.words(ordin_localisation::id::REGISTER_IMPORT_PICK);
         let filter = self.words(ordin_localisation::id::REGISTER_IMPORT_FILTER);
@@ -415,7 +511,7 @@ impl DesktopServiceApi {
         input: api::ApplyImportInput,
     ) -> Result<api::ImportDone, ServiceError> {
         let done = self
-            .register()
+            .register(input.at, Need::Change)
             .await?
             .apply_import(ImportId(input.import_id), input.update)
             .await
@@ -428,7 +524,7 @@ impl DesktopServiceApi {
         input: api::CountDeletionInput,
     ) -> Result<api::DeleteCount, ServiceError> {
         let count = self
-            .register()
+            .register(input.at, Need::Read)
             .await?
             .count_deletion(self.restate(input.what)?)
             .await
@@ -441,7 +537,7 @@ impl DesktopServiceApi {
         input: api::DeleteManyInput,
     ) -> Result<api::DeleteCount, ServiceError> {
         let deleted = self
-            .register()
+            .register(input.at, Need::Change)
             .await?
             .delete_many(self.restate(input.what)?, self.restate(input.expect)?)
             .await
@@ -451,10 +547,10 @@ impl DesktopServiceApi {
 
     pub(in crate::service_api) async fn rg_field_use(
         &self,
-        _input: Done,
+        input: api::RegisterAtInput,
     ) -> Result<Vec<api::FieldUse>, ServiceError> {
         let fields = self
-            .register()
+            .register(input.at, Need::SetUp)
             .await?
             .field_use()
             .await
@@ -466,7 +562,7 @@ impl DesktopServiceApi {
         &self,
         input: api::RemoveFieldInput,
     ) -> Result<Done, ServiceError> {
-        self.register()
+        self.register(input.at, Need::SetUp)
             .await?
             .remove_field(input.core_type, input.key)
             .await
@@ -480,6 +576,7 @@ impl DesktopServiceApi {
         input: api::SavePdfInput,
     ) -> Result<SavedCopy, ServiceError> {
         self.checked_name(&input.file_name)?;
+        self.register(input.at, Need::Read).await?;
         let localisation = self.modules.localisation.clone();
         let part_of = move |part: usize, parts: usize| match &localisation {
             Some(words) => {
@@ -500,6 +597,22 @@ impl DesktopServiceApi {
         .map_err(|_| self.refuse(INTERNAL, None))?;
         self.save_bytes(&format!("{}.pdf", input.file_name), &bytes)
             .await
+    }
+
+    /// A workspace deleted for good takes its choice of registers and its agents' levels with it. A failure
+    /// is logged; the workspace is removed all the same.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-8
+    pub(in crate::service_api) async fn register_workspace_removed(&self, id: WorkspaceId) {
+        let Some(registers) = self.modules.register.clone() else {
+            return;
+        };
+        if let Err(e) = registers.workspace_removed(id).await {
+            tracing::warn!(
+                component = "desktop",
+                code = e.code(),
+                "register.workspace_removed_failed"
+            );
+        }
     }
 
     fn checked_name(&self, file_name: &str) -> Result<(), ServiceError> {

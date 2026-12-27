@@ -9,7 +9,6 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RG-6
   // spec: ordin-desktop/components/ScreensModule#SM-RG-12
   // spec: ordin-desktop/components/ScreensModule#SM-RG-14
-  import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
   import type { ReportAnswer, SearchRequest, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
@@ -17,11 +16,11 @@
   import EmptyView from './EmptyView.svelte';
   import ModelSelect from './ModelSelect.svelte';
   import { landscapeSections } from './register-document';
-  import { classOf, classes, CRITICALITIES, kebab, models, outcome, wholeClasses, within } from './register-model';
+  import { classOf, classes, CRITICALITIES, kebab, models, outcome, wholeClasses, within, type RegisterHandle } from './register-model';
   import { boxesUnder, type CapabilityBox, CHIPS, type ColourBy, COLOURS, colourWords, landscapeBoxes, landscapeWords } from './view-layouts';
   import WidgetHeader from './WidgetHeader.svelte';
 
-  interface Props { handle: BackendHandle; tier: Tier; ondrill?: (request: SearchRequest) => void; onopen?: (id: string) => void }
+  interface Props { handle: RegisterHandle; tier: Tier; ondrill?: (request: SearchRequest) => void; onopen?: (id: string) => void }
   let { handle, tier, ondrill, onopen }: Props = $props();
   let colourBy = $state<ColourBy>('application_count');
   let model = $state('');

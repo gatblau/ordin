@@ -5,12 +5,23 @@
 // spec: ordin-desktop/components/ScreensModule#SM-RG-2
 // spec: ordin-desktop/components/ScreensModule#SM-RG-5
 // spec: ordin-desktop/components/ScreensModule#SM-RG-6
-import type { BackendHandle, CommandOutcome } from '../../backend/backend';
+import type { BackendHandle, CommandName, CommandOutcome, InputOf, ResultOf } from '../../backend/backend';
 import { i18n, stripIsolates, t } from '../../i18n/fluent';
 import type { ServiceError } from '../../service-api/types.gen';
-import type { CoreType, Criticality, Element, FitLevel, MaturityLevel, RadarQuadrant, RadarRing, SearchRequest, SharedRevision, Tier } from '../../service-api/register.gen';
+import type { CoreType, Criticality, Element, FitLevel, MaturityLevel, RadarQuadrant, RadarRing, RegisterAt, SearchRequest, SharedRevision, Tier } from '../../service-api/register.gen';
 
 export const REGISTER_SCREEN = 'register';
+
+/** The commands that say which register they are for. */
+type AtCommand = { [C in CommandName]: InputOf<C> extends { at: RegisterAt } ? C : never }[CommandName];
+/** A handle whose every command is for one register: what sends through it need not say which. */
+// spec: ordin-desktop/components/ServiceApi#SVC-RG-7
+export interface RegisterHandle {
+  call<C extends AtCommand>(command: C, input: Omit<InputOf<C>, 'at'>): Promise<CommandOutcome<ResultOf<C>>>;
+}
+export function registerAt(handle: BackendHandle, at: RegisterAt): RegisterHandle {
+  return { call: <C extends AtCommand>(command: C, input: Omit<InputOf<C>, 'at'>) => handle.call(command, { ...input, at } as unknown as InputOf<C>) };
+}
 
 /** The commands every widget reads with; the screen is offered only when the backend answers them. */
 export const REGISTER_READS = ['register.status', 'register.search', 'register.get', 'register.neighbours', 'register.report'] as const;
@@ -92,7 +103,7 @@ export const PHASES = ['plan', 'phase_in', 'active', 'phase_out', 'end_of_life']
 /** The most elements a choice list reads. */
 const CHOICES_MAX = 2_000;
 /** The live elements of `types`, by name, for a field that chooses one. */
-export async function elementsOf(handle: BackendHandle, tier: Tier, types: CoreType[]): Promise<{ items: Element[]; error: ServiceError | null }> {
+export async function elementsOf(handle: RegisterHandle, tier: Tier, types: CoreType[]): Promise<{ items: Element[]; error: ServiceError | null }> {
   const items: Element[] = [];
   let cursor: string | null = null;
   do {

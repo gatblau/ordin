@@ -7,7 +7,6 @@
   import { onMount } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
 
-  import type { BackendHandle } from '../../backend/backend';
   import { i18n, t } from '../../i18n/fluent';
   import type { CoreType, DeleteCount, DeleteWhat, ReportAnswer } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
@@ -16,11 +15,11 @@
   import ElementList from './ElementList.svelte';
   import ExportForm from './ExportForm.svelte';
   import { planningOf } from './planning-model';
-  import { kebab, outcome } from './register-model';
+  import { kebab, outcome, type RegisterHandle } from './register-model';
   import { inventoryOf } from './view-layouts';
 
   interface Props {
-    handle: BackendHandle;
+    handle: RegisterHandle;
     /** Whether a team is connected: its register stays as it is until a publish. */
     connected: boolean;
     onclose: () => void;

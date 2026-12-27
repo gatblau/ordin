@@ -8,7 +8,7 @@
   import { answers } from '../../backend/groups';
   import { i18n, t } from '../../i18n/fluent';
   import Icon from '../../icons/Icon.svelte';
-  import type { FieldUse, RegisterStatus } from '../../service-api/register.gen';
+  import type { FieldUse, RegisterStatus, RegisterSummary } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import { getApp } from '../../shell/context';
   import type { BackendState } from '../../store/backend-state.svelte';
@@ -17,11 +17,14 @@
   import ExtraFieldForm from '../register/ExtraFieldForm.svelte';
   import type { Entry } from '../register/planning-model';
   import PlanningMenu from '../register/PlanningMenu.svelte';
-  import { CORE_TYPES, kebab, outcome } from '../register/register-model';
+  import { CORE_TYPES, kebab, outcome, registerAt } from '../register/register-model';
 
   let { backend, onservers }: { backend: BackendState; onservers: () => void } = $props();
   const app = getApp();
-  const handle = $derived(backend.handle);
+  /** The register that is set up here: the first by name. */
+  // spec: ordin-desktop/components/ServiceApi#SVC-RG-7
+  let register = $state.raw<RegisterSummary | null>(null);
+  const handle = $derived(registerAt(backend.handle, { in: 'named', register: register?.id ?? '' }));
 
   // ---- the team ----
   interface Offered { backend: string; server: string; team_id: string; name: string }
@@ -38,6 +41,7 @@
   const pick = $derived(teams?.find((one) => keyOf(one.backend, one.team_id) === chosen));
 
   async function loadTeam(): Promise<void> {
+    if (register === null) return;
     const got = outcome(await handle.call('register.status', {}));
     status = got.value;
     const reached = app.stores.all().filter((s) => s.kind === 'server' && s.connection === 'connected' && answers(s, 'team.mine'));
@@ -55,9 +59,11 @@
     if (got.error === null) {
       choosing = false;
       // What the team already shares is on this computer when the person next looks.
-      const pulled = outcome(await handle.call('register.pull', {}));
+      // A pull is made from a workspace that uses the register; without one, the first to use it pulls.
+      const workspace_id = register?.main_of[0];
+      const pulled = workspace_id === undefined ? null : outcome(await registerAt(backend.handle, { in: 'main', workspace_id }).call('register.pull', {}));
       await loadTeam();
-      teamError ??= pulled.error;
+      teamError ??= pulled?.error ?? null;
     } else teamError = got.error;
     busy = false;
   }
@@ -70,6 +76,7 @@
   let plus = $state<HTMLButtonElement | null>(null);
   const order = (f: FieldUse): number => CORE_TYPES.indexOf(f.decl.core_type);
   async function loadFields(): Promise<void> {
+    if (register === null) return;
     const got = outcome(await handle.call('register.field_use', {}));
     fieldError = got.error;
     if (got.value !== null) fields = [...got.value].sort((a, b) => order(a) - order(b) || a.decl.label.localeCompare(b.decl.label));
@@ -91,10 +98,13 @@
     fieldError ??= got.error;
   }
 
-  onMount(() => {
-    void loadTeam();
-    void loadFields();
-  });
+  async function load(): Promise<void> {
+    const got = outcome(await backend.handle.call('register.list', {}));
+    teamError = got.error;
+    register = got.value?.[0] ?? null;
+    await Promise.all([loadTeam(), loadFields()]);
+  }
+  onMount(() => void load());
 </script>
 
 {#snippet choose()}
@@ -115,7 +125,7 @@
   <h3 id="settings-register-heading">{t('settings-section-architecture-register')}</h3>
 
   <h4>{t('register-settings-team')}</h4>
-  <ErrorLine error={teamError} onretry={() => void loadTeam()} />
+  <ErrorLine error={teamError} onretry={() => void (register === null ? load() : loadTeam())} />
   {#if status !== null && teams !== null}
     <div data-testid="register-team">
       {#if current === ''}
@@ -135,7 +145,7 @@
 
   {#if form !== null}
     <ExtraFieldForm {handle} was={form.was?.decl ?? null} onclose={() => void closeForm()} onsaved={() => { void loadFields(); void closeForm(); }} />
-  {:else}
+  {:else if register !== null}
     <div class="tree-line heading">
       <h4>{t('register-card-extra')}</h4>
       <button type="button" class="icon-button" bind:this={plus} aria-label={t('register-field-add')} title={t('register-field-add')} onclick={() => (form = { was: null })}><Icon name="plus" /></button>

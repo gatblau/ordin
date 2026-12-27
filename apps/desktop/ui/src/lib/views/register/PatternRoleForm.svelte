@@ -4,7 +4,6 @@
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-18
   // spec: ordin-desktop/components/ScreensModule#SM-RG-22
-  import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
   import type { Block2 as Block, PatternRole, PlanningOut, RoleExpects } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
@@ -12,9 +11,9 @@
   import PickList from './PickList.svelte';
   import { savePlanning } from './planning-model';
   import PlanningForm from './PlanningForm.svelte';
-  import { elementsOf, kebab } from './register-model';
+  import { elementsOf, kebab, type RegisterHandle } from './register-model';
 
-  let { handle, pattern, was = null, names, onclose, onsaved }: { handle: BackendHandle; pattern: string; was?: PlanningOut | null; names: ReadonlyMap<string, { name: string }>; onclose: () => void; onsaved: () => void } = $props();
+  let { handle, pattern, was = null, names, onclose, onsaved }: { handle: RegisterHandle; pattern: string; was?: PlanningOut | null; names: ReadonlyMap<string, { name: string }>; onclose: () => void; onsaved: () => void } = $props();
   // svelte-ignore state_referenced_locally
   const start = (was?.record ?? {}) as Partial<PatternRole>;
   const text = $state({ name: start.name ?? '', description: start.description ?? '', family: start.family ?? '' });

@@ -8,7 +8,6 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RG-12
   // spec: ordin-desktop/components/ScreensModule#SM-RG-14
   // spec: ordin-desktop/components/ScreensModule#SM-RG-26
-  import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
   import type { MaturityLevel, ReportAnswer, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
@@ -16,12 +15,12 @@
   import EmptyView from './EmptyView.svelte';
   import ModelSelect from './ModelSelect.svelte';
   import { maturitySections } from './register-document';
-  import { LEVELS, models, outcome, score, within } from './register-model';
+  import { LEVELS, models, outcome, score, within, type RegisterHandle } from './register-model';
   import { dateWords } from './planning-model';
   import { capabilitiesOf, earlierScore, historyWords, levelWords, maturityRows, type Score } from './view-layouts';
   import WidgetHeader from './WidgetHeader.svelte';
 
-  let { handle, tier, onopen }: { handle: BackendHandle; tier: Tier; onopen?: (id: string) => void } = $props();
+  let { handle, tier, onopen }: { handle: RegisterHandle; tier: Tier; onopen?: (id: string) => void } = $props();
   let answer = $state<ReportAnswer | null>(null);
   let error = $state<ServiceError | null>(null);
   let model = $state('');

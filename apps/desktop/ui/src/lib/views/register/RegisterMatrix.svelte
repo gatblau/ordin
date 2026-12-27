@@ -5,20 +5,19 @@
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-9
   // spec: ordin-desktop/components/ScreensModule#SM-RG-10
-  import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
   import type { CoreType, ReportAnswer, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
   import EmptyView from './EmptyView.svelte';
   import { matrixSections } from './register-document';
-  import { CORE_TYPES, fieldWords, fieldsOf, kebab, kindWords, outcome } from './register-model';
+  import { CORE_TYPES, fieldWords, fieldsOf, kebab, kindWords, outcome, type RegisterHandle } from './register-model';
   import WidgetHeader from './WidgetHeader.svelte';
 
   interface Named { id: string; name: string }
   interface Cell { row: string; column: string; kinds: string[]; value?: unknown }
   interface Props {
-    handle: BackendHandle;
+    handle: RegisterHandle;
     tier: Tier;
     rows?: CoreType;
     columns?: CoreType;

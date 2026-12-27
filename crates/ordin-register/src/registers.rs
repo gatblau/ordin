@@ -531,8 +531,7 @@ impl RegisterService {
         }
     }
 
-    /// The register of before, until it is given its workspaces. The Service API reaches
-    /// it here while its requests do not say which register they are for.
+    /// The register of before, until it is given its workspaces. Only tests reach a register this way.
     #[doc(hidden)]
     pub async fn adopted(&self) -> Result<Register, RegisterError> {
         let id: Option<String> =

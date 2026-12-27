@@ -1,16 +1,17 @@
 //! The `register` group (ServiceApi.md SVC-RG-1; RegisterService.md *Public Interface*): the inputs and
-//! results of its thirty rows, restated here with their schemas, since this crate depends on no
+//! results of its thirty-eight rows, restated here with their schemas, since this crate depends on no
 //! module crate. The element model is the shared one of `ordin_types::domain::register`. Compiled only
 //! with the `register` switch, so a build without it has no `register.*` row (SVC-RG-1).
 
 use ordin_types::domain::register::planning::{PlanningKind, PlanningRecord};
 use ordin_types::domain::register::{
-    CoreType, DraftState, Element, ElementStatus, FieldKey, ItemMeta, LifecyclePhaseName, Relation,
-    RelationKind, SharedRevision, Tier,
+    CoreType, DraftState, Element, ElementStatus, FieldKey, ItemMeta, LifecyclePhaseName,
+    RegisterAt, Relation, RelationKind, SharedRevision, Tier,
 };
 use ordin_types::time::Timestamp;
 use ordin_types::{
-    AgentInstanceId, ApprovalId, BackendId, ProposedDeletionId, RegisterItemId, TeamId, WorkspaceId,
+    AgentInstanceId, ApprovalId, BackendId, ProposedDeletionId, RegisterId, RegisterItemId, TeamId,
+    WorkspaceId,
 };
 use serde::{Deserialize, Serialize};
 
@@ -21,8 +22,48 @@ pub use ordin_types::domain::register::ExtraFieldDecl;
 
 // ---- inputs ----
 
+/// `register.status`, `declarations`, `pull`, `read_import` and `field_use`: which register, and no more.
+// spec: ordin-desktop/components/ServiceApi#SVC-RG-7
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct RegisterAtInput {
+    pub at: RegisterAt,
+}
+
+impl CommandInput for RegisterAtInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        Ok(())
+    }
+}
+
 /// `register.search`.
 // spec: ordin-desktop/components/ServiceApi#SVC-RG-1
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct SearchInput {
+    pub at: RegisterAt,
+    pub tier: Tier,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    #[serde(default)]
+    pub types: Vec<CoreType>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<ElementStatus>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phase: Option<LifecyclePhaseName>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tag: Option<String>,
+    #[serde(default)]
+    pub filters: Vec<Filter>,
+    #[serde(default)]
+    pub states: Vec<DraftState>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
+    #[serde(default)]
+    pub limit: u32,
+}
+
+/// The search behind a figure of a report; the screen adds the register it was read from.
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct SearchRequest {
@@ -66,7 +107,7 @@ pub enum FilterOp {
 }
 
 /// Text at most 200 characters, at most 10 filters, `limit` 0 (the default page) to 200.
-impl CommandInput for SearchRequest {
+impl CommandInput for SearchInput {
     fn check(&mut self) -> Result<(), InputRejection> {
         rules::opt_text(&self.text, 0, 200, "/text")?;
         rules::count(&self.filters, 0, 10, "/filters")?;
@@ -79,6 +120,7 @@ impl CommandInput for SearchRequest {
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct RegisterItemInput {
+    pub at: RegisterAt,
     pub tier: Tier,
     pub id: RegisterItemId,
 }
@@ -93,6 +135,7 @@ impl CommandInput for RegisterItemInput {
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct NeighboursRequest {
+    pub at: RegisterAt,
     pub tier: Tier,
     pub id: RegisterItemId,
     #[serde(default)]
@@ -121,6 +164,7 @@ impl CommandInput for NeighboursRequest {
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct HistoryInput {
+    pub at: RegisterAt,
     pub tier: Tier,
     pub id: RegisterItemId,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -142,6 +186,7 @@ impl CommandInput for HistoryInput {
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct ReportRequest {
+    pub at: RegisterAt,
     pub tier: Tier,
     pub key: ReportKey,
     #[serde(default)]
@@ -180,6 +225,7 @@ impl CommandInput for ReportRequest {
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct UpsertElementInput {
+    pub at: RegisterAt,
     pub element: serde_json::Map<String, serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base: Option<u32>,
@@ -195,6 +241,7 @@ impl CommandInput for UpsertElementInput {
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct UpsertRelationInput {
+    pub at: RegisterAt,
     pub relation: serde_json::Map<String, serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base: Option<u32>,
@@ -210,6 +257,7 @@ impl CommandInput for UpsertRelationInput {
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct RegisterIdInput {
+    pub at: RegisterAt,
     pub id: RegisterItemId,
 }
 
@@ -220,17 +268,22 @@ impl CommandInput for RegisterIdInput {
 }
 
 /// `register.declare_field`: label 1–80 characters; 1–50 values for an enum, none otherwise.
-impl CommandInput for ExtraFieldDecl {
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct DeclareFieldInput {
+    pub at: RegisterAt,
+    pub field: ExtraFieldDecl,
+}
+
+impl CommandInput for DeclareFieldInput {
     fn check(&mut self) -> Result<(), InputRejection> {
-        rules::text(&self.label, 1, 80, "/label")?;
-        if matches!(
-            self.kind,
-            ordin_types::domain::register::ExtraFieldKind::Enum
-        ) {
-            rules::count(&self.enum_values, 1, 50, "/enum_values")
-        } else {
-            rules::count(&self.enum_values, 0, 0, "/enum_values")
-        }
+        let field = &self.field;
+        rules::text(&field.label, 1, 80, "/field/label")?;
+        let values = match field.kind {
+            ordin_types::domain::register::ExtraFieldKind::Enum => (1, 50),
+            _ => (0, 0),
+        };
+        rules::count(&field.enum_values, values.0, values.1, "/field/enum_values")
     }
 }
 
@@ -238,6 +291,7 @@ impl CommandInput for ExtraFieldDecl {
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct ResolveInput {
+    pub at: RegisterAt,
     pub id: RegisterItemId,
     pub choices: Vec<FieldChoice>,
 }
@@ -270,6 +324,7 @@ impl CommandInput for ResolveInput {
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct ListPlanningInput {
+    pub at: RegisterAt,
     pub tier: Tier,
     pub kind: PlanningKind,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -298,6 +353,7 @@ impl CommandInput for ListPlanningInput {
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct UpsertPlanningInput {
+    pub at: RegisterAt,
     pub record: serde_json::Map<String, serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base: Option<u32>,
@@ -353,6 +409,7 @@ pub struct PlanningName {
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct ConnectTeamInput {
+    pub at: RegisterAt,
     pub backend: BackendId,
     pub team_id: TeamId,
 }
@@ -367,6 +424,7 @@ impl CommandInput for ConnectTeamInput {
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct PublishRequest {
+    pub at: RegisterAt,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub items: Option<Vec<RegisterItemId>>,
     pub message: String,
@@ -427,6 +485,7 @@ impl CommandInput for SetAccessInput {
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct ConfirmDeletionInput {
+    pub at: RegisterAt,
     pub id: ProposedDeletionId,
     pub confirm: bool,
 }
@@ -435,6 +494,186 @@ impl CommandInput for ConfirmDeletionInput {
     fn check(&mut self) -> Result<(), InputRejection> {
         Ok(())
     }
+}
+
+// ---- named registers (SVC-RG-8) ----
+
+/// `register.create`: the name's rules are the service's (`RGS_CORE_FIELD_VALUE`).
+// spec: ordin-desktop/components/ServiceApi#SVC-RG-8
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct RegisterCreateInput {
+    pub name: String,
+    /// The workspace whose main register it becomes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub main_of: Option<WorkspaceId>,
+}
+
+impl CommandInput for RegisterCreateInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        Ok(())
+    }
+}
+
+/// `register.rename`.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct RegisterRenameInput {
+    pub register: RegisterId,
+    pub name: String,
+}
+
+impl CommandInput for RegisterRenameInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        Ok(())
+    }
+}
+
+/// `register.contents`.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct RegisterContentsInput {
+    pub register: RegisterId,
+}
+
+impl CommandInput for RegisterContentsInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        Ok(())
+    }
+}
+
+/// `register.delete_register`: `expect` is what the person was shown.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct DeleteRegisterInput {
+    pub register: RegisterId,
+    pub expect: RegisterContents,
+}
+
+impl CommandInput for DeleteRegisterInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        Ok(())
+    }
+}
+
+/// `register.workspace`.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct WorkspaceRegistersInput {
+    pub workspace_id: WorkspaceId,
+}
+
+impl CommandInput for WorkspaceRegistersInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        Ok(())
+    }
+}
+
+/// `register.set_workspace`.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct SetWorkspaceRegistersInput {
+    pub workspace_id: WorkspaceId,
+    pub main: RegisterId,
+    /// In the person's order.
+    pub shown: Vec<RegisterId>,
+}
+
+impl CommandInput for SetWorkspaceRegistersInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        Ok(())
+    }
+}
+
+/// `register.copy`: from a register the workspace shows into its main one.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct CopyInput {
+    pub workspace_id: WorkspaceId,
+    pub from: RegisterId,
+    pub what: CopyWhat,
+}
+
+impl CommandInput for CopyInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CopyWhat {
+    Element(RegisterItemId),
+    Pattern(RegisterItemId),
+}
+
+/// One of the person's registers.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct RegisterSummary {
+    pub id: RegisterId,
+    pub name: String,
+    pub elements: u32,
+    pub team: Option<(BackendId, TeamId)>,
+    pub main_of: Vec<WorkspaceId>,
+    pub shown_in: Vec<WorkspaceId>,
+}
+
+/// What deleting a register would delete, and who uses it.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct RegisterContents {
+    pub elements: u32,
+    pub relations: u32,
+    pub planning: u32,
+    pub fields: u32,
+    pub unpublished: u32,
+    pub main_of: Vec<WorkspaceId>,
+    pub shown_in: Vec<WorkspaceId>,
+}
+
+/// The registers a workspace uses; `main` null is a workspace that has not chosen.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct WorkspaceRegisters {
+    pub main: Option<RegisterName>,
+    /// In the person's order.
+    pub shown: Vec<RegisterName>,
+}
+
+/// A register's id and name.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct RegisterName {
+    pub id: RegisterId,
+    pub name: String,
+}
+
+/// The copy, the number of items written, and what was left out.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct Copied {
+    pub id: RegisterItemId,
+    pub items: u32,
+    pub left_out: Vec<LeftOut>,
+}
+
+/// Something that belongs to the other register.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct LeftOut {
+    /// The name of the item it was left out of.
+    pub on: String,
+    pub what: LeftOutWhat,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LeftOutWhat {
+    Field { label: String },
+    Approved { name: String },
+    Family { name: String },
+    Parent { name: String },
 }
 
 // ---- results ----
@@ -575,6 +814,7 @@ pub struct PullOutcome {
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct RegisterExportInput {
+    pub at: RegisterAt,
     pub file_name: String,
 }
 
@@ -596,6 +836,9 @@ pub struct RegisterExported {
 #[serde(rename_all = "snake_case")]
 pub struct ImportPreview {
     pub import_id: uuid::Uuid,
+    /// The register the file was made of; none in a file made before registers had names.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub register_name: Option<String>,
     pub made_at: Timestamp,
     pub added: u32,
     pub changed: u32,
@@ -636,6 +879,7 @@ pub struct ImportRefusal {
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct ApplyImportInput {
+    pub at: RegisterAt,
     pub import_id: uuid::Uuid,
     pub update: bool,
 }
@@ -690,6 +934,7 @@ pub struct DeleteCount {
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct CountDeletionInput {
+    pub at: RegisterAt,
     pub what: DeleteWhat,
 }
 
@@ -703,6 +948,7 @@ impl CommandInput for CountDeletionInput {
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct DeleteManyInput {
+    pub at: RegisterAt,
     pub what: DeleteWhat,
     pub expect: DeleteCount,
 }
@@ -725,6 +971,7 @@ pub struct FieldUse {
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct RemoveFieldInput {
+    pub at: RegisterAt,
     pub core_type: CoreType,
     pub key: FieldKey,
 }
@@ -740,6 +987,7 @@ impl CommandInput for RemoveFieldInput {
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct SavePdfInput {
+    pub at: RegisterAt,
     pub file_name: String,
     pub document: RegisterDocument,
 }
@@ -952,13 +1200,34 @@ impl DocShape {
 mod tests {
     use super::*;
 
+    fn at_main() -> RegisterAt {
+        RegisterAt::Main {
+            workspace_id: WorkspaceId::new(),
+        }
+    }
+
+    // Scenario: Error path — no register is named
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-7
+    #[test]
+    fn a_command_names_its_register() {
+        use serde_json::json;
+        let read = |input: serde_json::Value| serde_json::from_value::<RegisterAtInput>(input);
+        assert!(read(json!({ "at": at_main() })).is_ok());
+        assert!(read(json!({})).is_err());
+        assert!(read(json!({ "at": { "in": "everywhere" } })).is_err());
+        let field = json!({ "core_type": "application", "key": "k", "label": "", "kind": "string", "enum_values": [] });
+        let mut declared: DeclareFieldInput =
+            serde_json::from_value(json!({ "at": at_main(), "field": field })).unwrap();
+        assert_eq!(declared.check().unwrap_err().at, "/input/field/label");
+    }
+
     // Scenario: Error path — a document outside its limits
     // spec: ordin-desktop/components/ServiceApi#SVC-RG-6
     #[test]
     fn document_limits() {
         use serde_json::{json, Value};
         let refused = |part: Value| {
-            let input = json!({ "file_name": "Register", "document": { "title": "T", "as_of": "",
+            let input = json!({ "at": at_main(), "file_name": "Register", "document": { "title": "T", "as_of": "",
                 "sections": [{ "heading": "H", "parts": [part] }] } });
             let mut input: SavePdfInput = serde_json::from_value(input).unwrap();
             input.check().err().map(|e| e.at)
@@ -1017,6 +1286,7 @@ mod tests {
             assert_eq!(refused(part.clone()), at(end), "{part}");
         }
         let mut many = CountDeletionInput {
+            at: at_main(),
             what: DeleteWhat::Items { ids: Vec::new() },
         };
         assert_eq!(many.check().unwrap_err().at, "/input/what/ids");
@@ -1024,17 +1294,18 @@ mod tests {
 
     #[test]
     fn search_limits() {
-        let mut s: SearchRequest =
-            serde_json::from_value(serde_json::json!({"tier": "local"})).unwrap();
+        let mut s: SearchInput =
+            serde_json::from_value(serde_json::json!({"at": at_main(), "tier": "local"})).unwrap();
         assert!(s.check().is_ok());
         s.limit = 201;
         assert_eq!(s.check().unwrap_err().at, "/input/limit");
         let mut n: NeighboursRequest = serde_json::from_value(serde_json::json!({
-            "tier": "local", "id": RegisterItemId::new(), "direction": "out", "depth": 4
+            "at": at_main(), "tier": "local", "id": RegisterItemId::new(), "direction": "out", "depth": 4
         }))
         .unwrap();
         assert_eq!(n.check().unwrap_err().at, "/input/depth");
         let mut p = PublishRequest {
+            at: at_main(),
             items: None,
             message: String::new(),
         };
@@ -1044,18 +1315,22 @@ mod tests {
     // spec: ordin-desktop/components/ServiceApi#SVC-RG-3
     #[test]
     fn planning_limits() {
-        let mut list: ListPlanningInput =
-            serde_json::from_value(serde_json::json!({"tier": "local", "kind": "target"})).unwrap();
+        let mut list: ListPlanningInput = serde_json::from_value(
+            serde_json::json!({"at": at_main(), "tier": "local", "kind": "target"}),
+        )
+        .unwrap();
         assert!(list.check().is_ok());
         list.limit = 201;
         assert_eq!(list.check().unwrap_err().at, "/input/limit");
-        let actor = serde_json::json!({"record": {"kind": "target"}, "by": "person"});
+        let actor =
+            serde_json::json!({"at": at_main(), "record": {"kind": "target"}, "by": "person"});
         assert!(serde_json::from_value::<UpsertPlanningInput>(actor).is_err());
         let choice = FieldChoice {
             field: "name".into(),
             choice: Choice::KeepMine,
         };
         let mut resolve = ResolveInput {
+            at: at_main(),
             id: RegisterItemId::new(),
             choices: vec![choice; 201],
         };

@@ -5,7 +5,6 @@
   // the applications supporting them. Two or more is an overlap, and says so in words.
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-14
-  import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
   import type { ReportAnswer, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
@@ -13,11 +12,11 @@
   import EmptyView from './EmptyView.svelte';
   import ModelSelect from './ModelSelect.svelte';
   import { overlapSections } from './register-document';
-  import { models, outcome, treeOrder, within } from './register-model';
+  import { models, outcome, treeOrder, within, type RegisterHandle } from './register-model';
   import { type Named, overlapCapabilities, overlapCells, overlapColumns } from './view-layouts';
   import WidgetHeader from './WidgetHeader.svelte';
 
-  let { handle, tier, onopen }: { handle: BackendHandle; tier: Tier; onopen?: (id: string) => void } = $props();
+  let { handle, tier, onopen }: { handle: RegisterHandle; tier: Tier; onopen?: (id: string) => void } = $props();
   let shows = $state<'technology' | 'application'>('technology');
   let model = $state('');
   let answer = $state<ReportAnswer | null>(null);

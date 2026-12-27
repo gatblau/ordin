@@ -5,16 +5,15 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RG-17
   import { onMount } from 'svelte';
 
-  import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
   import type { PlanningOut, TargetLine } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import PickList from './PickList.svelte';
   import { type Ref, savePlanning } from './planning-model';
   import PlanningForm from './PlanningForm.svelte';
-  import { elementsOf } from './register-model';
+  import { elementsOf, type RegisterHandle } from './register-model';
 
-  let { handle, was, name, suggestions, onclose, onsaved }: { handle: BackendHandle; was: PlanningOut; name: string; suggestions: Ref[]; onclose: () => void; onsaved: () => void } = $props();
+  let { handle, was, name, suggestions, onclose, onsaved }: { handle: RegisterHandle; was: PlanningOut; name: string; suggestions: Ref[]; onclose: () => void; onsaved: () => void } = $props();
   // svelte-ignore state_referenced_locally
   let chosen = $state<string[]>([...((was.record as TargetLine).initiatives ?? [])]);
   let options = $state<{ id: string; name: string; hint?: string }[]>([]);

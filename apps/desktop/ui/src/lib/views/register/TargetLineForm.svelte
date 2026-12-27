@@ -7,16 +7,15 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RG-18
   import { onMount } from 'svelte';
 
-  import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
   import type { CoreType, Element, Outcome } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import { isTarget, type LineStart, OUTCOMES, planningOf, RELATION_OUTCOMES, savePlanning } from './planning-model';
   import PlanningForm from './PlanningForm.svelte';
-  import { CORE_TYPES, elementsOf, kebab, kindWords, LEVELS, outcome as answered } from './register-model';
+  import { CORE_TYPES, elementsOf, kebab, kindWords, LEVELS, outcome as answered, type RegisterHandle } from './register-model';
 
   interface Props {
-    handle: BackendHandle;
+    handle: RegisterHandle;
     start: LineStart;
     /** The target the line is under; `null` asks for a draft one. */
     target: string | null;

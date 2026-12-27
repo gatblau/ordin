@@ -3,7 +3,6 @@
   // stays where it is when the switch changes, so what appears and what goes can be seen.
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-23
-  import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
   import type { ReportAnswer, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
@@ -12,11 +11,11 @@
   import PictureView from './PictureView.svelte';
   import type { Entry, LineRow, ViewLink, ViewNode } from './planning-model';
   import PlanningMenu from './PlanningMenu.svelte';
-  import { outcome } from './register-model';
+  import { outcome, type RegisterHandle } from './register-model';
   import { type Shown, SHOWN, targetPicture } from './target-picture';
 
   interface Props {
-    handle: BackendHandle;
+    handle: RegisterHandle;
     tier: Tier;
     target: string;
     name: string;

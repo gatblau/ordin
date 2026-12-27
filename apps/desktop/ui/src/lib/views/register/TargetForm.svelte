@@ -6,16 +6,15 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RG-17
   import { onMount } from 'svelte';
 
-  import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
   import type { PlanningOut, Target } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import PickList from './PickList.svelte';
   import { agreed, isTarget, planningOf, savePlanning } from './planning-model';
   import PlanningForm from './PlanningForm.svelte';
-  import { elementsOf } from './register-model';
+  import { elementsOf, type RegisterHandle } from './register-model';
 
-  let { handle, was = null, names, onclose, onsaved }: { handle: BackendHandle; was?: PlanningOut | null; names: ReadonlyMap<string, { name: string }>; onclose: () => void; onsaved: (id: string) => void } = $props();
+  let { handle, was = null, names, onclose, onsaved }: { handle: RegisterHandle; was?: PlanningOut | null; names: ReadonlyMap<string, { name: string }>; onclose: () => void; onsaved: (id: string) => void } = $props();
   // svelte-ignore state_referenced_locally
   const start = (was?.record ?? {}) as Partial<Target>;
   const text = $state({ name: start.name ?? '', date: start.date ?? '', description: start.description ?? '', scope: start.scope ?? '', leads_to: start.leads_to ?? '', owner_note: start.owner_note ?? '', review_on: start.review_on ?? '', status: start.status ?? 'active' });

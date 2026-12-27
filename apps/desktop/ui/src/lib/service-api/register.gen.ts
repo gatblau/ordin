@@ -23,6 +23,7 @@ export interface AgentAccess {
 
 /** `register.apply_import`; without `update`, only what is not here is imported. */
 export interface ApplyImportInput {
+  at: RegisterAt;
   import_id: string;
   update: boolean;
 }
@@ -43,6 +44,7 @@ export type Choice = ({
 
 /** `register.confirm_deletion`. */
 export interface ConfirmDeletionInput {
+  at: RegisterAt;
   confirm: boolean;
   id: string;
 }
@@ -57,6 +59,7 @@ export interface ConflictOut {
 
 /** `register.connect_team`. */
 export interface ConnectTeamInput {
+  at: RegisterAt;
   backend: string;
   team_id: string;
 }
@@ -64,15 +67,42 @@ export interface ConnectTeamInput {
 /** `^[a-z][a-z0-9-]{0,31}$`. */
 export type ConnectorName = string;
 
+/** The copy, the number of items written, and what was left out. */
+export interface Copied {
+  id: string;
+  items: number;
+  left_out: LeftOut[];
+}
+
+/** `register.copy`: from a register the workspace shows into its main one. */
+export interface CopyInput {
+  from: string;
+  what: CopyWhat;
+  workspace_id: string;
+}
+
+export type CopyWhat = ({
+  element: string;
+} | {
+  pattern: string;
+});
+
 /** The twelve core types of a register element. */
 export type CoreType = "application" | "it_component" | "business_capability" | "process" | "organisation" | "data_object" | "interface" | "provider" | "technical_stack" | "initiative" | "objective" | "platform";
 
 /** `register.count_deletion`. */
 export interface CountDeletionInput {
+  at: RegisterAt;
   what: DeleteWhat;
 }
 
 export type Criticality = "none" | "low" | "medium" | "high" | "mission_critical";
+
+/** `register.declare_field`: label 1–80 characters; 1–50 values for an enum, none otherwise. */
+export interface DeclareFieldInput {
+  at: RegisterAt;
+  field: ExtraFieldDecl;
+}
 
 export interface DeleteCount {
   elements: number;
@@ -83,8 +113,15 @@ export interface DeleteCount {
 
 /** `register.delete_many`: `expect` is what the person was shown. */
 export interface DeleteManyInput {
+  at: RegisterAt;
   expect: DeleteCount;
   what: DeleteWhat;
+}
+
+/** `register.delete_register`: `expect` is what the person was shown. */
+export interface DeleteRegisterInput {
+  expect: RegisterContents;
+  register: string;
 }
 
 export type DeleteWhat = ({
@@ -282,6 +319,7 @@ export interface HistoryAnswer {
 
 /** `register.history`. */
 export interface HistoryInput {
+  at: RegisterAt;
   from?: string | null;
   id: string;
   tier: Tier;
@@ -311,6 +349,8 @@ export interface ImportPreview {
   /** The first 500. */
   refused: ImportRefusal[];
   refused_total: number;
+  /** The register the file was made of; none in a file made before registers had names. */
+  register_name?: string | null;
   /** The first 500 added or changed, by kind then name. */
   rows: ImportRowOut[];
   same: number;
@@ -336,6 +376,31 @@ export interface ItemMeta {
   version: number;
 }
 
+/** Something that belongs to the other register. */
+export interface LeftOut {
+  /** The name of the item it was left out of. */
+  on: string;
+  what: LeftOutWhat;
+}
+
+export type LeftOutWhat = ({
+  field: {
+    label: string;
+  };
+} | {
+  approved: {
+    name: string;
+  };
+} | {
+  family: {
+    name: string;
+  };
+} | {
+  parent: {
+    name: string;
+  };
+});
+
 export interface LifecyclePhase {
   phase: LifecyclePhaseName;
   start: string;
@@ -357,6 +422,7 @@ export type LinkKind = "calls" | "sends_events" | "stores_in" | "runs_on";
 
 /** `register.list_planning`: `limit` 0 (the default page) to 200. */
 export interface ListPlanningInput {
+  at: RegisterAt;
   cursor?: string | null;
   kind: PlanningKind;
   limit?: number;
@@ -380,6 +446,7 @@ export interface NeighboursAnswer {
 
 /** `register.neighbours`. */
 export interface NeighboursRequest {
+  at: RegisterAt;
   depth: number;
   direction: RelationDirection;
   id: string;
@@ -542,6 +609,7 @@ export type PublishOutcome = ({
 
 /** `register.publish`: `items` absent publishes every local change; message 1–500 characters. */
 export interface PublishRequest {
+  at: RegisterAt;
   items?: string[] | null;
   message: string;
 }
@@ -556,6 +624,47 @@ export type RadarQuadrant = "none" | "techniques" | "tools" | "platforms" | "lan
 
 export type RadarRing = "none" | "adopt" | "trial" | "assess" | "hold";
 
+/** Which of the person's registers a request is for. No type that crosses to a team server holds one. */
+export type RegisterAt = ({
+  in: "main";
+  workspace_id: string;
+} | {
+  in: "shown";
+  register: string;
+  workspace_id: string;
+} | {
+  in: "named";
+  register: string;
+});
+
+/** `register.status`, `declarations`, `pull`, `read_import` and `field_use`: which register, and no more. */
+export interface RegisterAtInput {
+  at: RegisterAt;
+}
+
+/** What deleting a register would delete, and who uses it. */
+export interface RegisterContents {
+  elements: number;
+  fields: number;
+  main_of: string[];
+  planning: number;
+  relations: number;
+  shown_in: string[];
+  unpublished: number;
+}
+
+/** `register.contents`. */
+export interface RegisterContentsInput {
+  register: string;
+}
+
+/** `register.create`: the name's rules are the service's (`RGS_CORE_FIELD_VALUE`). */
+export interface RegisterCreateInput {
+  /** The workspace whose main register it becomes. */
+  main_of?: string | null;
+  name: string;
+}
+
 export interface RegisterDocument {
   as_of: string;
   sections: DocSection[];
@@ -564,6 +673,7 @@ export interface RegisterDocument {
 
 /** `register.export`: `file_name` as in `files.save_export`, without its ending. */
 export interface RegisterExportInput {
+  at: RegisterAt;
   file_name: string;
 }
 
@@ -574,13 +684,27 @@ export interface RegisterExported {
 
 /** `register.delete`. */
 export interface RegisterIdInput {
+  at: RegisterAt;
   id: string;
 }
 
 /** `register.get`. */
 export interface RegisterItemInput {
+  at: RegisterAt;
   id: string;
   tier: Tier;
+}
+
+/** A register's id and name. */
+export interface RegisterName {
+  id: string;
+  name: string;
+}
+
+/** `register.rename`. */
+export interface RegisterRenameInput {
+  name: string;
+  register: string;
 }
 
 export interface RegisterStatus {
@@ -590,6 +714,16 @@ export interface RegisterStatus {
   /** A revision another desktop published after the last pull. */
   newer_revision?: (SharedRevision | null);
   shared_revision?: (SharedRevision | null);
+  team?: [string, string] | null;
+}
+
+/** One of the person's registers. */
+export interface RegisterSummary {
+  elements: number;
+  id: string;
+  main_of: string[];
+  name: string;
+  shown_in: string[];
   team?: [string, string] | null;
 }
 
@@ -623,6 +757,7 @@ export interface RelationOut {
 
 /** `register.remove_field`. */
 export interface RemoveFieldInput {
+  at: RegisterAt;
   core_type: CoreType;
   key: FieldKey;
 }
@@ -638,6 +773,7 @@ export type ReportKey = "inventory" | "completeness" | "landscape" | "changes" |
 
 /** `register.report`. */
 export interface ReportRequest {
+  at: RegisterAt;
   key: ReportKey;
   params?: Record<string, unknown>;
   tier: Tier;
@@ -645,6 +781,7 @@ export interface ReportRequest {
 
 /** `register.resolve`. */
 export interface ResolveInput {
+  at: RegisterAt;
   choices: FieldChoice[];
   id: string;
 }
@@ -653,11 +790,27 @@ export type RoleExpects = "it_component" | "application";
 
 /** `register.save_pdf`: the document as the screen draws it, in the person's language. */
 export interface SavePdfInput {
+  at: RegisterAt;
   document: RegisterDocument;
   file_name: string;
 }
 
 /** `register.search`. */
+export interface SearchInput {
+  at: RegisterAt;
+  cursor?: string | null;
+  filters?: Filter[];
+  limit?: number;
+  phase?: (LifecyclePhaseName | null);
+  states?: DraftState[];
+  status?: (ElementStatus | null);
+  tag?: string | null;
+  text?: string | null;
+  tier: Tier;
+  types?: CoreType[];
+}
+
+/** The search behind a figure of a report; the screen adds the register it was read from. */
 export interface SearchRequest {
   cursor?: string | null;
   filters?: Filter[];
@@ -675,6 +828,14 @@ export interface SearchRequest {
 export interface SetAccessInput {
   agent_instance_id: string;
   level?: (AccessLevel | null);
+  workspace_id: string;
+}
+
+/** `register.set_workspace`. */
+export interface SetWorkspaceRegistersInput {
+  main: string;
+  /** In the person's order. */
+  shown: string[];
   workspace_id: string;
 }
 
@@ -729,20 +890,35 @@ export type Tone = "plain" | "main" | "good" | "waiting" | "danger" | "quiet";
 
 /** `register.upsert_element`: the element's fields with `id` absent to create (RegisterService.md SPEC-GAP-4 in `crates/ordin-register`). */
 export interface UpsertElementInput {
+  at: RegisterAt;
   base?: number | null;
   element: Record<string, unknown>;
 }
 
 /** `register.upsert_planning`: the record's fields with its `kind`, `id` absent to create. There is no field for who asks: the person does. */
 export interface UpsertPlanningInput {
+  at: RegisterAt;
   base?: number | null;
   record: Record<string, unknown>;
 }
 
 /** `register.upsert_relation`. */
 export interface UpsertRelationInput {
+  at: RegisterAt;
   base?: number | null;
   relation: Record<string, unknown>;
+}
+
+/** The registers a workspace uses; `main` null is a workspace that has not chosen. */
+export interface WorkspaceRegisters {
+  main?: (RegisterName | null);
+  /** In the person's order. */
+  shown: RegisterName[];
+}
+
+/** `register.workspace`. */
+export interface WorkspaceRegistersInput {
+  workspace_id: string;
 }
 
 export type RegisterCommands = {
@@ -750,32 +926,40 @@ export type RegisterCommands = {
   "register.apply_import": { input: ApplyImportInput; result: ImportDone; scope: "local"; effect: "change" };
   "register.confirm_deletion": { input: ConfirmDeletionInput; result: Done; scope: "local"; effect: "change" };
   "register.connect_team": { input: ConnectTeamInput; result: RegisterStatus; scope: "local"; effect: "change" };
+  "register.contents": { input: RegisterContentsInput; result: RegisterContents; scope: "local"; effect: "read" };
+  "register.copy": { input: CopyInput; result: Copied; scope: "local"; effect: "change" };
   "register.count_deletion": { input: CountDeletionInput; result: DeleteCount; scope: "local"; effect: "read" };
-  "register.declarations": { input: Done; result: ExtraFieldDecl[]; scope: "local"; effect: "read" };
-  "register.declare_field": { input: ExtraFieldDecl; result: Done; scope: "local"; effect: "change" };
+  "register.create": { input: RegisterCreateInput; result: RegisterSummary; scope: "local"; effect: "change" };
+  "register.declarations": { input: RegisterAtInput; result: ExtraFieldDecl[]; scope: "local"; effect: "read" };
+  "register.declare_field": { input: DeclareFieldInput; result: Done; scope: "local"; effect: "change" };
   "register.delete": { input: RegisterIdInput; result: Done; scope: "local"; effect: "change" };
   "register.delete_many": { input: DeleteManyInput; result: DeleteCount; scope: "local"; effect: "change" };
+  "register.delete_register": { input: DeleteRegisterInput; result: Done; scope: "local"; effect: "change" };
   "register.export": { input: RegisterExportInput; result: RegisterExported; scope: "local"; effect: "change" };
-  "register.field_use": { input: Done; result: FieldUse[]; scope: "local"; effect: "read" };
+  "register.field_use": { input: RegisterAtInput; result: FieldUse[]; scope: "local"; effect: "read" };
   "register.get": { input: RegisterItemInput; result: ElementDetail; scope: "local"; effect: "read" };
   "register.get_planning": { input: RegisterItemInput; result: PlanningDetail; scope: "local"; effect: "read" };
   "register.history": { input: HistoryInput; result: HistoryAnswer; scope: "local"; effect: "read" };
+  "register.list": { input: Done; result: RegisterSummary[]; scope: "local"; effect: "read" };
   "register.list_planning": { input: ListPlanningInput; result: PlanningPage; scope: "local"; effect: "read" };
   "register.neighbours": { input: NeighboursRequest; result: NeighboursAnswer; scope: "local"; effect: "read" };
   "register.publish": { input: PublishRequest; result: PublishOutcome; scope: "local"; effect: "change" };
-  "register.pull": { input: Done; result: PullOutcome; scope: "local"; effect: "change" };
-  "register.read_import": { input: Done; result: ImportPreview; scope: "local"; effect: "change" };
+  "register.pull": { input: RegisterAtInput; result: PullOutcome; scope: "local"; effect: "change" };
+  "register.read_import": { input: RegisterAtInput; result: ImportPreview; scope: "local"; effect: "change" };
   "register.remove_field": { input: RemoveFieldInput; result: Done; scope: "local"; effect: "change" };
+  "register.rename": { input: RegisterRenameInput; result: RegisterSummary; scope: "local"; effect: "change" };
   "register.report": { input: ReportRequest; result: ReportAnswer; scope: "local"; effect: "read" };
   "register.resolve": { input: ResolveInput; result: ElementOut; scope: "local"; effect: "change" };
   "register.resolve_planning": { input: ResolveInput; result: PlanningOut; scope: "local"; effect: "change" };
   "register.save_pdf": { input: SavePdfInput; result: SavedCopy; scope: "local"; effect: "change" };
-  "register.search": { input: SearchRequest; result: ElementPage; scope: "local"; effect: "read" };
+  "register.search": { input: SearchInput; result: ElementPage; scope: "local"; effect: "read" };
   "register.set_access": { input: SetAccessInput; result: Done; scope: "local"; effect: "change" };
-  "register.status": { input: Done; result: RegisterStatus; scope: "local"; effect: "read" };
+  "register.set_workspace": { input: SetWorkspaceRegistersInput; result: WorkspaceRegisters; scope: "local"; effect: "change" };
+  "register.status": { input: RegisterAtInput; result: RegisterStatus; scope: "local"; effect: "read" };
   "register.upsert_element": { input: UpsertElementInput; result: ElementOut; scope: "local"; effect: "change" };
   "register.upsert_planning": { input: UpsertPlanningInput; result: PlanningOut; scope: "local"; effect: "change" };
   "register.upsert_relation": { input: UpsertRelationInput; result: RelationOut; scope: "local"; effect: "change" };
+  "register.workspace": { input: WorkspaceRegistersInput; result: WorkspaceRegisters; scope: "local"; effect: "read" };
 };
 
 export const REGISTER_IPC_NAMES: Record<keyof RegisterCommands, string> = {
@@ -783,31 +967,39 @@ export const REGISTER_IPC_NAMES: Record<keyof RegisterCommands, string> = {
   "register.apply_import": "register_apply_import",
   "register.confirm_deletion": "register_confirm_deletion",
   "register.connect_team": "register_connect_team",
+  "register.contents": "register_contents",
+  "register.copy": "register_copy",
   "register.count_deletion": "register_count_deletion",
+  "register.create": "register_create",
   "register.declarations": "register_declarations",
   "register.declare_field": "register_declare_field",
   "register.delete": "register_delete",
   "register.delete_many": "register_delete_many",
+  "register.delete_register": "register_delete_register",
   "register.export": "register_export",
   "register.field_use": "register_field_use",
   "register.get": "register_get",
   "register.get_planning": "register_get_planning",
   "register.history": "register_history",
+  "register.list": "register_list",
   "register.list_planning": "register_list_planning",
   "register.neighbours": "register_neighbours",
   "register.publish": "register_publish",
   "register.pull": "register_pull",
   "register.read_import": "register_read_import",
   "register.remove_field": "register_remove_field",
+  "register.rename": "register_rename",
   "register.report": "register_report",
   "register.resolve": "register_resolve",
   "register.resolve_planning": "register_resolve_planning",
   "register.save_pdf": "register_save_pdf",
   "register.search": "register_search",
   "register.set_access": "register_set_access",
+  "register.set_workspace": "register_set_workspace",
   "register.status": "register_status",
   "register.upsert_element": "register_upsert_element",
   "register.upsert_planning": "register_upsert_planning",
   "register.upsert_relation": "register_upsert_relation",
+  "register.workspace": "register_workspace",
 };
 

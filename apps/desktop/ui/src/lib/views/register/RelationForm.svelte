@@ -11,16 +11,15 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RG-25
   import { onMount } from 'svelte';
 
-  import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
   import type { Element } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
   // spec: ordin-desktop/components/ScreensModule#SM-IB-1
   import SaveButtons from '../SaveButtons.svelte';
-  import { elementsOf, kebab, kindWords, outcome, RELATIONS } from './register-model';
+  import { elementsOf, kebab, kindWords, outcome, RELATIONS, type RegisterHandle } from './register-model';
 
-  let { handle, element, kind = null, onclose, onsaved }: { handle: BackendHandle; element: Pick<Element, 'id' | 'name' | 'core_type'>; kind?: string | null; onclose: () => void; onsaved: () => void } = $props();
+  let { handle, element, kind = null, onclose, onsaved }: { handle: RegisterHandle; element: Pick<Element, 'id' | 'name' | 'core_type'>; kind?: string | null; onclose: () => void; onsaved: () => void } = $props();
 
   // One way per direction: between two of the same type a relation can run either way.
   const ways = $derived(RELATIONS.flatMap(([k, from, to]) => (kind !== null && k !== kind ? [] : [

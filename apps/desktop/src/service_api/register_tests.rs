@@ -62,6 +62,7 @@ fn api(runner: &ModuleRunner, shell: Arc<OnePath>) -> DesktopServiceApi {
             journal: m.journal.clone(),
             localisation: m.localisation.clone(),
             register: m.register.clone(),
+            workspaces: m.workspaces.clone(),
             shell: Some(shell),
             ..ApiModules::default()
         },
@@ -69,16 +70,22 @@ fn api(runner: &ModuleRunner, shell: Arc<OnePath>) -> DesktopServiceApi {
     )
 }
 
-/// The register that migration 4 makes of the one before it.
-async fn seed(runner: &ModuleRunner) {
-    let journal = runner.modules.journal.clone().expect("the journal");
-    sqlx::query(
-        "INSERT INTO register_registers (id, name, name_key, adopt, created_at) VALUES \
-         ('00000000-0000-7000-8000-000000000001', 'Mine', 'mine', 1, '2026-12-01T00:00:00Z')",
+/// A new workspace with a new main register, as `at` names it.
+async fn main_of(api: &DesktopServiceApi, runner: &ModuleRunner, name: &str) -> (Value, Value) {
+    let workspaces = runner.modules.workspaces.clone().expect("workspaces");
+    let workspace = json!(workspaces.create(name.to_owned()).await.unwrap().id);
+    let input = json!({ "name": name, "main_of": workspace });
+    let made = call(api, "register.create", input).await.unwrap();
+    (
+        json!({ "in": "main", "workspace_id": workspace }),
+        made["id"].clone(),
     )
-    .execute(journal.datastore().sqlite().expect("sqlite"))
-    .await
-    .unwrap();
+}
+
+/// `input` with the register it is for.
+fn on(at: &Value, mut input: Value) -> Value {
+    input["at"] = at.clone();
+    input
 }
 
 async fn call(api: &DesktopServiceApi, name: &str, input: Value) -> Result<Value, String> {
@@ -94,36 +101,55 @@ async fn call(api: &DesktopServiceApi, name: &str, input: Value) -> Result<Value
 async fn a_register_goes_out_and_comes_back() {
     let dir = TempDir::new("register-file");
     let runner = wire_all(&dir).await;
-    seed(&runner).await;
     let path = dir.path().join("mine.ordin-register.json");
     let shell = Arc::new(OnePath::default());
     *shell.path.lock().unwrap() = Some(path.clone());
     let api = api(&runner, shell.clone());
+    let (at, _) = main_of(&api, &runner, "Payments").await;
     let field = json!({ "core_type": "application", "key": "hosting", "kind": "string", "label": "Hosting", "enum_values": [] });
-    call(&api, "register.declare_field", field).await.unwrap();
+    call(
+        &api,
+        "register.declare_field",
+        on(&at, json!({ "field": field })),
+    )
+    .await
+    .unwrap();
     let element = json!({ "element": { "core_type": "application", "name": "Billing" } });
-    call(&api, "register.upsert_element", element)
+    call(&api, "register.upsert_element", on(&at, element))
         .await
         .unwrap();
 
-    let saved = call(&api, "register.export", json!({ "file_name": "Register" })).await;
+    let saved = call(
+        &api,
+        "register.export",
+        on(&at, json!({ "file_name": "Register" })),
+    )
+    .await;
     assert_eq!(saved.unwrap(), json!({ "saved_path": path, "items": 2 }));
     assert_eq!(
         *shell.asked.lock().unwrap(),
         ["Register.ordin-register.json"]
     );
 
-    let held = call(&api, "register.field_use", json!({})).await.unwrap();
+    let held = call(&api, "register.field_use", on(&at, json!({})))
+        .await
+        .unwrap();
     assert_eq!(
         (held[0]["elements"].as_u64(), &held[0]["decl"]["key"]),
         (Some(0), &json!("hosting"))
     );
     let key = json!({ "core_type": "application", "key": "hosting" });
-    call(&api, "register.remove_field", key).await.unwrap();
-    let all = json!({ "scope": "everything" });
-    let count = call(&api, "register.count_deletion", json!({ "what": all }))
+    call(&api, "register.remove_field", on(&at, key))
         .await
         .unwrap();
+    let all = json!({ "scope": "everything" });
+    let count = call(
+        &api,
+        "register.count_deletion",
+        on(&at, json!({ "what": all })),
+    )
+    .await
+    .unwrap();
     assert_eq!(
         count,
         json!({ "elements": 1, "relations": 0, "planning": 0, "fields": 0 })
@@ -131,12 +157,15 @@ async fn a_register_goes_out_and_comes_back() {
     let deleted = call(
         &api,
         "register.delete_many",
-        json!({ "what": all, "expect": count }),
+        on(&at, json!({ "what": all, "expect": count })),
     )
     .await;
     assert_eq!(deleted, Ok(count));
 
-    let preview = call(&api, "register.read_import", json!({})).await.unwrap();
+    let preview = call(&api, "register.read_import", on(&at, json!({})))
+        .await
+        .unwrap();
+    assert_eq!(preview["register_name"], "Payments");
     assert_eq!(
         (&preview["added"], &preview["refused"]),
         (&json!(2), &json!([]))
@@ -145,7 +174,10 @@ async fn a_register_goes_out_and_comes_back() {
         shell.asked.lock().unwrap()[1],
         "Choose a register file [\"json\"]"
     );
-    let apply = json!({ "import_id": preview["import_id"], "update": false });
+    let apply = on(
+        &at,
+        json!({ "import_id": preview["import_id"], "update": false }),
+    );
     let done = call(&api, "register.apply_import", apply.clone()).await;
     assert_eq!(done, Ok(json!({ "added": 2, "changed": 0 })));
     let again = call(&api, "register.apply_import", apply).await;
@@ -158,16 +190,18 @@ async fn a_register_goes_out_and_comes_back() {
 async fn dialogs_that_end_without_a_file() {
     let dir = TempDir::new("register-dialogs");
     let runner = wire_all(&dir).await;
-    seed(&runner).await;
     let refused = |answer: Result<Value, String>| answer.unwrap_err();
     let document = json!({ "title": "T", "as_of": "", "sections": [{ "heading": "H", "parts": [{ "part": "text", "text": "x" }] }] });
-    let export = json!({ "file_name": "Register" });
-    let pdf = json!({ "file_name": "Register", "document": document });
-
     let cancelled = api(&runner, Arc::new(OnePath::default()));
+    let (at, _) = main_of(&cancelled, &runner, "Payments").await;
+    let export = on(&at, json!({ "file_name": "Register" }));
+    let pdf = on(
+        &at,
+        json!({ "file_name": "Register", "document": document }),
+    );
     for (name, input) in [
         ("register.export", export.clone()),
-        ("register.read_import", json!({})),
+        ("register.read_import", on(&at, json!({}))),
         ("register.save_pdf", pdf.clone()),
     ] {
         assert_eq!(
@@ -181,7 +215,7 @@ async fn dialogs_that_end_without_a_file() {
         ..OnePath::default()
     };
     let no_picker = api(&runner, Arc::new(no_picker));
-    let answer = call(&no_picker, "register.read_import", json!({})).await;
+    let answer = call(&no_picker, "register.read_import", on(&at, json!({}))).await;
     assert_eq!(refused(answer), "DSK_PICKER_UNAVAILABLE");
 
     let shell = Arc::new(OnePath::default());
@@ -199,13 +233,13 @@ async fn dialogs_that_end_without_a_file() {
         );
     }
     let unreadable = "RGS_IMPORT_UNREADABLE";
-    let answer = call(&api, "register.read_import", json!({})).await;
+    let answer = call(&api, "register.read_import", on(&at, json!({}))).await;
     assert_eq!(refused(answer), unreadable);
     let large = dir.path().join("large.json");
     let file = std::fs::File::create(&large).unwrap();
     file.set_len(64 * 1024 * 1024 + 1).unwrap();
     to(large);
-    let answer = call(&api, "register.read_import", json!({})).await;
+    let answer = call(&api, "register.read_import", on(&at, json!({}))).await;
     assert_eq!(refused(answer), unreadable);
 
     let path = dir.path().join("Register.pdf");
@@ -213,4 +247,229 @@ async fn dialogs_that_end_without_a_file() {
     let saved = call(&api, "register.save_pdf", pdf).await.unwrap();
     assert_eq!(saved, json!({ "saved_path": path }));
     assert!(std::fs::read(&path).unwrap().starts_with(b"%PDF-1.4"));
+}
+
+// Scenario: every new row, and which register each command reaches
+// spec: ordin-desktop/components/ServiceApi#SVC-RG-7
+// spec: ordin-desktop/components/ServiceApi#SVC-RG-8
+#[tokio::test]
+async fn registers_are_made_chosen_copied_from_and_deleted() {
+    let dir = TempDir::new("register-named");
+    let runner = wire_all(&dir).await;
+    let api = api(&runner, Arc::new(OnePath::default()));
+    let send = |name: &'static str, input: Value| call(&api, name, input);
+    let (payments, main) = main_of(&api, &runner, "Payments").await;
+    let (standards, shown) = main_of(&api, &runner, "Standards").await;
+    let workspace = payments["workspace_id"].clone();
+
+    // No register, a workspace without one, and an unknown one.
+    let answer = send("register.status", json!({})).await;
+    assert_eq!(answer.unwrap_err(), "SVC_INPUT_INVALID");
+    let fresh = runner.modules.workspaces.clone().unwrap();
+    let fresh = fresh.create("Fresh".to_owned()).await.unwrap().id;
+    let nowhere = json!({ "in": "main", "workspace_id": fresh });
+    let answer = send("register.status", on(&nowhere, json!({}))).await;
+    assert_eq!(answer.unwrap_err(), "RGS_NO_REGISTER");
+    let used = send("register.workspace", json!({ "workspace_id": fresh })).await;
+    assert_eq!(used.unwrap(), json!({ "main": null, "shown": [] }));
+
+    // Shown beside the main one: read, not changed; hidden before it is shown.
+    let beside = json!({ "in": "shown", "workspace_id": workspace, "register": shown });
+    let element = json!({ "element": { "core_type": "application", "name": "Billing" } });
+    let made = send("register.upsert_element", on(&standards, element.clone())).await;
+    let billing = made.unwrap()["element"]["id"].clone();
+    let search = json!({ "tier": "local", "limit": 10 });
+    let hidden = send("register.search", on(&beside, search.clone())).await;
+    assert_eq!(hidden.unwrap_err(), "RGS_REGISTER_UNKNOWN");
+    let choice = json!({ "workspace_id": workspace, "main": main, "shown": [shown] });
+    let used = send("register.set_workspace", choice.clone())
+        .await
+        .unwrap();
+    assert_eq!(
+        used,
+        json!({ "main": { "id": main, "name": "Payments" }, "shown": [{ "id": shown, "name": "Standards" }] })
+    );
+    let found = send("register.search", on(&beside, search.clone())).await;
+    assert_eq!(found.unwrap()["items"].as_array().unwrap().len(), 1);
+    for (name, input) in [
+        ("register.upsert_element", element.clone()),
+        ("register.status", json!({})),
+        ("register.pull", json!({})),
+    ] {
+        let answer = send(name, on(&beside, input)).await;
+        assert_eq!(answer.unwrap_err(), "RGS_OTHER_REGISTER", "{name}");
+    }
+    // By name: set up and read, not changed.
+    let named = json!({ "in": "named", "register": shown });
+    let fields = send("register.field_use", on(&named, json!({}))).await;
+    assert_eq!(fields.unwrap(), json!([]));
+    let answer = send("register.upsert_element", on(&named, element)).await;
+    assert_eq!(answer.unwrap_err(), "RGS_OTHER_REGISTER");
+
+    let copy = json!({ "workspace_id": workspace, "from": shown, "what": { "element": billing } });
+    let copied = send("register.copy", copy.clone()).await.unwrap();
+    assert_eq!(
+        (&copied["items"], &copied["left_out"]),
+        (&json!(1), &json!([]))
+    );
+    assert_ne!(copied["id"], billing);
+    let mine = send("register.search", on(&payments, search)).await;
+    assert_eq!(mine.unwrap()["items"][0]["element"]["id"], copied["id"]);
+
+    let rename = json!({ "register": shown, "name": "Group standards" });
+    let renamed = send("register.rename", rename).await.unwrap();
+    assert_eq!(renamed["name"], "Group standards");
+    let list = send("register.list", json!({})).await.unwrap();
+    assert_eq!(
+        (&list[0]["id"], &list[0]["shown_in"], &list[1]["elements"]),
+        (&shown, &json!([workspace]), &json!(1))
+    );
+
+    // A workspace in the bin is not one to work in.
+    let workspaces = runner.modules.workspaces.clone().unwrap();
+    workspaces.move_to_bin(fresh).await.unwrap();
+    let gone = |mut input: Value| {
+        input["workspace_id"] = json!(fresh);
+        input
+    };
+    for (name, input) in [
+        (
+            "register.create",
+            json!({ "name": "Other", "main_of": fresh }),
+        ),
+        ("register.set_workspace", gone(choice)),
+        ("register.copy", gone(copy)),
+    ] {
+        assert_eq!(
+            send(name, input).await.unwrap_err(),
+            "RGS_REGISTER_UNKNOWN",
+            "{name}"
+        );
+    }
+
+    let which = json!({ "register": shown });
+    let mut expect = send("register.contents", which.clone()).await.unwrap();
+    assert_eq!(expect["elements"], 1);
+    expect["elements"] = json!(2);
+    let delete = |expect: &Value| json!({ "register": shown, "expect": expect });
+    let answer = send("register.delete_register", delete(&expect)).await;
+    assert_eq!(answer.unwrap_err(), "RGS_VERSION_STALE");
+    let expect = send("register.contents", which.clone()).await.unwrap();
+    let answer = send("register.delete_register", delete(&expect)).await;
+    assert_eq!(answer, Ok(json!({})));
+    let answer = send("register.contents", which).await;
+    assert_eq!(answer.unwrap_err(), "RGS_REGISTER_UNKNOWN");
+}
+
+/// Puts the tables of the register back to those of step 3, with one element in them.
+async fn back_to_step_3(dir: &TempDir) {
+    use ordin_journal::{Datastore, DatastoreConfig};
+    let root = dir.path().join("data");
+    let store = Datastore::open(DatastoreConfig::Sqlite {
+        path: root.join("journal.db"),
+        backup_dir: root.join("test-backups"),
+    })
+    .await
+    .unwrap();
+    let mut conn = store.sqlite().unwrap().acquire().await.unwrap();
+    let run = |sql: String| sqlx::query(sqlx::AssertSqlSafe(sql));
+    let off = run("PRAGMA foreign_keys = OFF".to_owned());
+    off.execute(&mut *conn).await.unwrap();
+    let index = run("DROP TABLE register_fts".to_owned());
+    index.execute(&mut *conn).await.unwrap();
+    let tables: Vec<String> = sqlx::query_scalar(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name GLOB 'register_*'",
+    )
+    .fetch_all(&mut *conn)
+    .await
+    .unwrap();
+    for table in tables {
+        let table = run(format!("DROP TABLE {table}"));
+        table.execute(&mut *conn).await.unwrap();
+    }
+    for (_, _, sql) in &ordin_register::RegisterService::migrations().sqlite[..3] {
+        let made = sqlx::raw_sql(*sql).execute(&mut *conn).await;
+        made.unwrap();
+    }
+    sqlx::query("DELETE FROM schema_migrations WHERE module = 'register' AND version > 3")
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO register_items (id, item_kind, core_type, body, state, version, provenance, updated_at) VALUES \
+         ('00000000-0000-7000-8000-0000000000aa', 'element', 'application', \
+          '{\"id\":\"00000000-0000-7000-8000-0000000000aa\",\"core_type\":\"application\",\"name\":\"Billing\"}', \
+          'new', 1, 'local', '2026-12-01T00:00:00Z')",
+    )
+    .execute(&mut *conn)
+    .await
+    .unwrap();
+    drop(conn);
+    store.sqlite().unwrap().close().await;
+}
+
+// Scenarios: the first start after the change; a workspace made later; a workspace deleted for good
+// spec: ordin-desktop/components/OrdinDesktop#DSK-RG-7
+// spec: ordin-desktop/components/OrdinDesktop#DSK-RG-8
+#[tokio::test]
+async fn the_register_of_before_is_every_workspace_s_main_one() {
+    use crate::core::{Core, QuitReason};
+    let dir = TempDir::new("register-adopted");
+    let core = Core::from_runner(wire_all(&dir).await)
+        .await
+        .expect("start");
+    let workspaces = core.modules.workspaces.clone().unwrap();
+    let mut ids = Vec::new();
+    for name in ["One", "Two", "Binned"] {
+        ids.push(workspaces.create(name.to_owned()).await.unwrap().id);
+    }
+    workspaces.move_to_bin(ids[2]).await.unwrap();
+    let _ = core.quit(QuitReason::PersonQuit).await;
+    drop((workspaces, core));
+    back_to_step_3(&dir).await;
+
+    let core = Core::from_runner(wire_all(&dir).await)
+        .await
+        .expect("start");
+    let registers = core.modules.register.clone().unwrap();
+    let listed = registers.list().await.unwrap();
+    assert_eq!(listed.len(), 1);
+    assert_eq!(
+        (listed[0].name.as_str(), listed[0].elements),
+        ("My architecture", 1)
+    );
+    for id in &ids {
+        let main = registers.workspace(*id).await.unwrap().main;
+        assert_eq!(main.map(|m| m.id), Some(listed[0].id));
+    }
+    let workspaces = core.modules.workspaces.clone().unwrap();
+    let later = workspaces.create("Later".to_owned()).await.unwrap().id;
+    let _ = core.quit(QuitReason::PersonQuit).await;
+    drop((registers, workspaces, core));
+
+    let runner = wire_all(&dir).await;
+    let service_api = runner.modules.service_api.clone().unwrap();
+    let core = Core::from_runner(runner).await.expect("second start");
+    let registers = core.modules.register.clone().unwrap();
+    assert_eq!(registers.workspace(later).await.unwrap().main, None);
+
+    // Emptying the bin and deleting one workspace: the register stays, used by the one that is left.
+    let send = |name: &'static str, input: Value| {
+        let api = service_api.clone();
+        async move { dispatch(&*api, &context(), command(name).expect("row"), input).await }
+    };
+    send("workspaces.empty_bin", json!({})).await.unwrap();
+    let list = registers.list().await.unwrap();
+    assert_eq!(list[0].main_of.len(), 2);
+    for id in &ids[..2] {
+        let workspace = json!({ "workspace_id": id });
+        send("workspaces.move_to_bin", workspace.clone())
+            .await
+            .unwrap();
+        send("workspaces.delete_from_bin", workspace).await.unwrap();
+    }
+    let list = registers.list().await.unwrap();
+    assert_eq!((list.len(), list[0].elements), (1, 1));
+    assert!(list[0].main_of.is_empty());
+    let _ = core.quit(QuitReason::PersonQuit).await;
 }

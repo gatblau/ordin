@@ -766,3 +766,6 @@ register-change-pattern-link = Connection: { $from } to { $to }
 register-import-pick = Choose a register file
 register-import-filter = Register files
 register-pdf-part = { $part } of { $parts }
+
+## The register of before, when registers get names (DSK-RG-7)
+register-first-name = My architecture

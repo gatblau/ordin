@@ -3,14 +3,14 @@
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-16
   // spec: ordin-desktop/components/ScreensModule#SM-RG-18
-  import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
   import type { Pattern, PlanningOut } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import { savePlanning } from './planning-model';
   import PlanningForm from './PlanningForm.svelte';
+  import type { RegisterHandle } from './register-model';
 
-  let { handle, was = null, onclose, onsaved }: { handle: BackendHandle; was?: PlanningOut | null; onclose: () => void; onsaved: (id: string) => void } = $props();
+  let { handle, was = null, onclose, onsaved }: { handle: RegisterHandle; was?: PlanningOut | null; onclose: () => void; onsaved: (id: string) => void } = $props();
   // svelte-ignore state_referenced_locally
   const start = (was?.record ?? {}) as Partial<Pattern>;
   const text = $state({ name: start.name ?? '', description: start.description ?? '', owner_note: start.owner_note ?? '', review_on: start.review_on ?? '', status: start.status ?? 'active' });

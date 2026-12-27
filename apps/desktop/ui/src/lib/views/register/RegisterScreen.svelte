@@ -38,7 +38,7 @@
   import MaturityAssessment from './MaturityAssessment.svelte';
   import OverlapMap from './OverlapMap.svelte';
   import { dateWords, todayHere } from './planning-model';
-  import { cancelled, everything, fileNameOf, FIRST_TYPE, outcome, REGISTER_VIEWS } from './register-model';
+  import { cancelled, everything, fileNameOf, FIRST_TYPE, outcome, REGISTER_VIEWS, registerAt } from './register-model';
   import { registerReport } from './register-report';
   import ReferencePatterns from './ReferencePatterns.svelte';
   import RegisterMatrix from './RegisterMatrix.svelte';
@@ -47,12 +47,12 @@
   import TargetArchitectures from './TargetArchitectures.svelte';
   import TechnologyRadar from './TechnologyRadar.svelte';
 
-  let { backend, instance }: ScreenProps = $props();
+  let { backend, workspaceId, instance }: ScreenProps = $props();
   // The tab is drawn afresh for each key, so the view is fixed for the screen's life.
   // svelte-ignore state_referenced_locally
   const view = REGISTER_VIEWS.find((v) => v.view === instance) ?? null;
   // svelte-ignore state_referenced_locally
-  const handle = backend.handle;
+  const handle = registerAt(backend.handle, { in: 'main', workspace_id: workspaceId ?? '' });
 
   let status = $state<RegisterStatus | null>(null);
   let error = $state<ServiceError | null>(null);

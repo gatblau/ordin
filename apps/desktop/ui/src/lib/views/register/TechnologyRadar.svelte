@@ -8,18 +8,17 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RG-5
   // spec: ordin-desktop/components/ScreensModule#SM-RG-12
   // spec: ordin-desktop/components/ScreensModule#SM-RG-14
-  import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
   import type { ReportAnswer, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
   import EmptyView from './EmptyView.svelte';
   import { radarSections } from './register-document';
-  import { QUADRANTS, RINGS, kebab, outcome } from './register-model';
+  import { QUADRANTS, RINGS, kebab, outcome, type RegisterHandle } from './register-model';
   import { quadrantWords, RADAR, radarEdge, type RadarMark, radarMarks, radarNone, radarPlace, ringWords } from './view-layouts';
   import WidgetHeader from './WidgetHeader.svelte';
 
-  interface Props { handle: BackendHandle; tier: Tier; asOf?: string; compareWith?: string; onopen?: (id: string) => void }
+  interface Props { handle: RegisterHandle; tier: Tier; asOf?: string; compareWith?: string; onopen?: (id: string) => void }
   let { handle, tier, asOf = '', compareWith = '', onopen }: Props = $props();
   // svelte-ignore state_referenced_locally
   let as_of = $state(asOf !== '' ? asOf : new Date().toISOString().slice(0, 10));

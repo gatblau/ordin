@@ -1180,6 +1180,15 @@ mod minutes;
 // spec: ordin-desktop/components/ServiceApi#SVC-RG-1
 #[cfg(feature = "register")]
 mod register;
+#[cfg(not(feature = "register"))]
+impl DesktopServiceApi {
+    /// A build without `register` keeps none.
+    pub(in crate::service_api) async fn register_workspace_removed(
+        &self,
+        _id: ordin_types::WorkspaceId,
+    ) {
+    }
+}
 // spec: ordin-desktop/components/ServiceApi#SVC-TS-1
 #[cfg(feature = "team-workspace")]
 #[path = "service_api/team_carrier.rs"]
@@ -2343,6 +2352,38 @@ macro_rules! answer {
     ($api:expr, $ctx:expr, $input:expr, register_save_pdf) => {{
         let _ = $ctx;
         $api.rg_save_pdf($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_list) => {{
+        let _ = $ctx;
+        $api.rg_list($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_create) => {{
+        let _ = $ctx;
+        $api.rg_create($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_rename) => {{
+        let _ = $ctx;
+        $api.rg_rename($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_contents) => {{
+        let _ = $ctx;
+        $api.rg_contents($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_delete_register) => {{
+        let _ = $ctx;
+        $api.rg_delete_register($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_workspace) => {{
+        let _ = $ctx;
+        $api.rg_workspace($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_set_workspace) => {{
+        let _ = $ctx;
+        $api.rg_set_workspace($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_copy) => {{
+        let _ = $ctx;
+        $api.rg_copy($input).await
     }};
     ($api:expr, $ctx:expr, $input:expr, register_confirm_deletion) => {{
         let _ = $ctx;

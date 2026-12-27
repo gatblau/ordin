@@ -608,21 +608,21 @@ macro_rules! with_register {
         with_team_server! {
             $d;
             $($extra)*
-            register status register_status => ::ordin_service_api::Done => ::ordin_service_api::commands::register::RegisterStatus, Local, Read, Interactive;
-            register search register_search => ::ordin_service_api::commands::register::SearchRequest => ::ordin_service_api::commands::register::ElementPage, Local, Read, Interactive;
+            register status register_status => ::ordin_service_api::commands::register::RegisterAtInput => ::ordin_service_api::commands::register::RegisterStatus, Local, Read, Interactive;
+            register search register_search => ::ordin_service_api::commands::register::SearchInput => ::ordin_service_api::commands::register::ElementPage, Local, Read, Interactive;
             register get register_get => ::ordin_service_api::commands::register::RegisterItemInput => ::ordin_service_api::commands::register::ElementDetail, Local, Read, Interactive;
             register neighbours register_neighbours => ::ordin_service_api::commands::register::NeighboursRequest => ::ordin_service_api::commands::register::NeighboursAnswer, Local, Read, Interactive;
             register history register_history => ::ordin_service_api::commands::register::HistoryInput => ::ordin_service_api::commands::register::HistoryAnswer, Local, Read, Interactive;
             register report register_report => ::ordin_service_api::commands::register::ReportRequest => ::ordin_service_api::commands::register::ReportAnswer, Local, Read, Interactive;
-            register declarations register_declarations => ::ordin_service_api::Done => Vec<::ordin_service_api::commands::register::ExtraFieldDecl>, Local, Read, Interactive;
+            register declarations register_declarations => ::ordin_service_api::commands::register::RegisterAtInput => Vec<::ordin_service_api::commands::register::ExtraFieldDecl>, Local, Read, Interactive;
             register upsert_element register_upsert_element => ::ordin_service_api::commands::register::UpsertElementInput => ::ordin_service_api::commands::register::ElementOut, Local, Change, Interactive;
             register upsert_relation register_upsert_relation => ::ordin_service_api::commands::register::UpsertRelationInput => ::ordin_service_api::commands::register::RelationOut, Local, Change, Interactive;
             register delete register_delete => ::ordin_service_api::commands::register::RegisterIdInput => ::ordin_service_api::Done, Local, Change, Interactive;
-            register declare_field register_declare_field => ::ordin_service_api::commands::register::ExtraFieldDecl => ::ordin_service_api::Done, Local, Change, Interactive;
+            register declare_field register_declare_field => ::ordin_service_api::commands::register::DeclareFieldInput => ::ordin_service_api::Done, Local, Change, Interactive;
             register resolve register_resolve => ::ordin_service_api::commands::register::ResolveInput => ::ordin_service_api::commands::register::ElementOut, Local, Change, Interactive;
             register connect_team register_connect_team => ::ordin_service_api::commands::register::ConnectTeamInput => ::ordin_service_api::commands::register::RegisterStatus, Local, Change, Interactive;
             register publish register_publish => ::ordin_service_api::commands::register::PublishRequest => ::ordin_service_api::commands::register::PublishOutcome, Local, Change, Interactive;
-            register pull register_pull => ::ordin_service_api::Done => ::ordin_service_api::commands::register::PullOutcome, Local, Change, Interactive;
+            register pull register_pull => ::ordin_service_api::commands::register::RegisterAtInput => ::ordin_service_api::commands::register::PullOutcome, Local, Change, Interactive;
             register set_access register_set_access => ::ordin_service_api::commands::register::SetAccessInput => ::ordin_service_api::Done, Local, Change, Interactive;
             register access register_access => ::ordin_service_api::commands::register::AccessInput => ::ordin_service_api::commands::register::AgentAccess, Local, Read, Interactive;
             register confirm_deletion register_confirm_deletion => ::ordin_service_api::commands::register::ConfirmDeletionInput => ::ordin_service_api::Done, Local, Change, Interactive;
@@ -631,13 +631,21 @@ macro_rules! with_register {
             register upsert_planning register_upsert_planning => ::ordin_service_api::commands::register::UpsertPlanningInput => ::ordin_service_api::commands::register::PlanningOut, Local, Change, Interactive;
             register resolve_planning register_resolve_planning => ::ordin_service_api::commands::register::ResolveInput => ::ordin_service_api::commands::register::PlanningOut, Local, Change, Interactive;
             register export register_export => ::ordin_service_api::commands::register::RegisterExportInput => ::ordin_service_api::commands::register::RegisterExported, Local, Change, WaitsForPerson;
-            register read_import register_read_import => ::ordin_service_api::Done => ::ordin_service_api::commands::register::ImportPreview, Local, Change, WaitsForPerson;
+            register read_import register_read_import => ::ordin_service_api::commands::register::RegisterAtInput => ::ordin_service_api::commands::register::ImportPreview, Local, Change, WaitsForPerson;
             register apply_import register_apply_import => ::ordin_service_api::commands::register::ApplyImportInput => ::ordin_service_api::commands::register::ImportDone, Local, Change, WaitsForPerson;
             register count_deletion register_count_deletion => ::ordin_service_api::commands::register::CountDeletionInput => ::ordin_service_api::commands::register::DeleteCount, Local, Read, Interactive;
             register delete_many register_delete_many => ::ordin_service_api::commands::register::DeleteManyInput => ::ordin_service_api::commands::register::DeleteCount, Local, Change, WaitsForPerson;
-            register field_use register_field_use => ::ordin_service_api::Done => Vec<::ordin_service_api::commands::register::FieldUse>, Local, Read, Interactive;
+            register field_use register_field_use => ::ordin_service_api::commands::register::RegisterAtInput => Vec<::ordin_service_api::commands::register::FieldUse>, Local, Read, Interactive;
             register remove_field register_remove_field => ::ordin_service_api::commands::register::RemoveFieldInput => ::ordin_service_api::Done, Local, Change, Interactive;
             register save_pdf register_save_pdf => ::ordin_service_api::commands::register::SavePdfInput => ::ordin_service_api::commands::SavedCopy, Local, Change, WaitsForPerson;
+            register list register_list => ::ordin_service_api::Done => Vec<::ordin_service_api::commands::register::RegisterSummary>, Local, Read, Interactive;
+            register create register_create => ::ordin_service_api::commands::register::RegisterCreateInput => ::ordin_service_api::commands::register::RegisterSummary, Local, Change, Interactive;
+            register rename register_rename => ::ordin_service_api::commands::register::RegisterRenameInput => ::ordin_service_api::commands::register::RegisterSummary, Local, Change, Interactive;
+            register contents register_contents => ::ordin_service_api::commands::register::RegisterContentsInput => ::ordin_service_api::commands::register::RegisterContents, Local, Read, Interactive;
+            register delete_register register_delete_register => ::ordin_service_api::commands::register::DeleteRegisterInput => ::ordin_service_api::Done, Local, Change, WaitsForPerson;
+            register workspace register_workspace => ::ordin_service_api::commands::register::WorkspaceRegistersInput => ::ordin_service_api::commands::register::WorkspaceRegisters, Local, Read, Interactive;
+            register set_workspace register_set_workspace => ::ordin_service_api::commands::register::SetWorkspaceRegistersInput => ::ordin_service_api::commands::register::WorkspaceRegisters, Local, Change, Interactive;
+            register copy register_copy => ::ordin_service_api::commands::register::CopyInput => ::ordin_service_api::commands::register::Copied, Local, Change, Interactive;
         }
     };
 }

@@ -3,15 +3,14 @@
   // from its start to the next phase's start and named in words.
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-2
-  import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
   import type { ElementOut, SearchRequest, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
-  import { everything, kebab, outcome, position } from './register-model';
+  import { everything, kebab, outcome, position, type RegisterHandle } from './register-model';
   import WidgetHeader from './WidgetHeader.svelte';
 
-  let { handle, tier, request }: { handle: BackendHandle; tier: Tier; request?: SearchRequest } = $props();
+  let { handle, tier, request }: { handle: RegisterHandle; tier: Tier; request?: SearchRequest } = $props();
   let items = $state<ElementOut[]>([]);
   let error = $state<ServiceError | null>(null);
 

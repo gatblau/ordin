@@ -4,15 +4,14 @@
   // way to read it (11 §10).
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-2
-  import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
   import type { NeighboursAnswer, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
-  import { outcome } from './register-model';
+  import { outcome, type RegisterHandle } from './register-model';
   import WidgetHeader from './WidgetHeader.svelte';
 
-  let { handle, tier, id, name }: { handle: BackendHandle; tier: Tier; id: string; name: string } = $props();
+  let { handle, tier, id, name }: { handle: RegisterHandle; tier: Tier; id: string; name: string } = $props();
   const KINDS = ['supports', 'uses', 'provided_by', 'consumed_by', 'owns', 'changes', 'contributes_to', 'replaces',
     'depends_on', 'provides', 'groups', 'accesses', 'creates', 'carries', 'improves', 'waits_for'];
 

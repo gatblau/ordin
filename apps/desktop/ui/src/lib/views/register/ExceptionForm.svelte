@@ -3,14 +3,14 @@
   // already recorded for the same cell, ended or not, is changed rather than recorded twice.
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-18
-  import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
   import type { PatternException, PlanningOut } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import { savePlanning } from './planning-model';
   import PlanningForm from './PlanningForm.svelte';
+  import type { RegisterHandle } from './register-model';
 
-  let { handle, following, role, application, roleName, was = null, onclose, onsaved }: { handle: BackendHandle; following: string; role: string; application: string; roleName: string; was?: PlanningOut | null; onclose: () => void; onsaved: () => void } = $props();
+  let { handle, following, role, application, roleName, was = null, onclose, onsaved }: { handle: RegisterHandle; following: string; role: string; application: string; roleName: string; was?: PlanningOut | null; onclose: () => void; onsaved: () => void } = $props();
   // svelte-ignore state_referenced_locally
   const start = (was?.record ?? {}) as Partial<PatternException>;
   let reason = $state(start.reason ?? '');
