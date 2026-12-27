@@ -1,4 +1,4 @@
-//! The Register Service (RegisterService.md): the person's local architecture register, kept in the
+//! The Register Service (RegisterService.md): the person's local architecture registers, kept in the
 //! desktop's SQLite datastore and usable with no server (ADR-151 items 1 to 5).
 //!
 //! One module owns the `register_*` tables and every write to them, so draft-state transitions are
@@ -17,6 +17,7 @@ mod parts;
 mod planning;
 mod provider;
 mod query;
+mod registers;
 mod reports;
 mod service;
 mod shared;
@@ -26,6 +27,7 @@ use std::sync::Arc;
 
 pub use error::{RegisterError, ALL_CODES};
 pub use model::*;
+pub use registers::{Need, Register};
 pub use service::{Clock, RegisterService};
 
 impl RegisterService {

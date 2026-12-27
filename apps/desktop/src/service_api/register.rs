@@ -45,8 +45,16 @@ impl DesktopServiceApi {
         }
     }
 
-    fn register(&self) -> Result<ordin_register::RegisterService, ServiceError> {
+    fn registers(&self) -> Result<ordin_register::RegisterService, ServiceError> {
         self.handle(&self.modules.register)
+    }
+
+    /// The register a command is for: the one there was, until each command says which it means.
+    async fn register(&self) -> Result<ordin_register::Register, ServiceError> {
+        self.registers()?
+            .adopted()
+            .await
+            .map_err(|e| self.module_error(e))
     }
 
     pub(in crate::service_api) async fn rg_status(
@@ -54,7 +62,8 @@ impl DesktopServiceApi {
         _input: Done,
     ) -> Result<api::RegisterStatus, ServiceError> {
         let status = self
-            .register()?
+            .register()
+            .await?
             .status()
             .await
             .map_err(|e| self.module_error(e))?;
@@ -66,7 +75,8 @@ impl DesktopServiceApi {
         input: api::SearchRequest,
     ) -> Result<api::ElementPage, ServiceError> {
         let page = self
-            .register()?
+            .register()
+            .await?
             .search(self.restate(input)?)
             .await
             .map_err(|e| self.module_error(e))?;
@@ -78,7 +88,8 @@ impl DesktopServiceApi {
         input: api::RegisterItemInput,
     ) -> Result<api::ElementDetail, ServiceError> {
         let detail = self
-            .register()?
+            .register()
+            .await?
             .get(input.tier, input.id)
             .await
             .map_err(|e| self.module_error(e))?;
@@ -90,7 +101,8 @@ impl DesktopServiceApi {
         input: api::NeighboursRequest,
     ) -> Result<api::NeighboursAnswer, ServiceError> {
         let answer = self
-            .register()?
+            .register()
+            .await?
             .neighbours(self.restate(input)?)
             .await
             .map_err(|e| self.module_error(e))?;
@@ -102,7 +114,8 @@ impl DesktopServiceApi {
         input: api::HistoryInput,
     ) -> Result<api::HistoryAnswer, ServiceError> {
         let answer = self
-            .register()?
+            .register()
+            .await?
             .history(input.tier, input.id, input.from, input.to)
             .await
             .map_err(|e| self.module_error(e))?;
@@ -114,7 +127,8 @@ impl DesktopServiceApi {
         input: api::ReportRequest,
     ) -> Result<api::ReportAnswer, ServiceError> {
         let answer = self
-            .register()?
+            .register()
+            .await?
             .report(self.restate(input)?)
             .await
             .map_err(|e| self.module_error(e))?;
@@ -125,7 +139,8 @@ impl DesktopServiceApi {
         &self,
         _input: Done,
     ) -> Result<Vec<api::ExtraFieldDecl>, ServiceError> {
-        self.register()?
+        self.register()
+            .await?
             .declarations()
             .await
             .map_err(|e| self.module_error(e))
@@ -137,7 +152,8 @@ impl DesktopServiceApi {
     ) -> Result<api::ElementOut, ServiceError> {
         let element: ElementInput = self.restate(input.element)?;
         let out = self
-            .register()?
+            .register()
+            .await?
             .upsert_element(element, input.base, Provenance::Local)
             .await
             .map_err(|e| self.module_error(e))?;
@@ -150,7 +166,8 @@ impl DesktopServiceApi {
     ) -> Result<api::RelationOut, ServiceError> {
         let relation: RelationInput = self.restate(input.relation)?;
         let out = self
-            .register()?
+            .register()
+            .await?
             .upsert_relation(relation, input.base, Provenance::Local)
             .await
             .map_err(|e| self.module_error(e))?;
@@ -161,7 +178,8 @@ impl DesktopServiceApi {
         &self,
         input: api::RegisterIdInput,
     ) -> Result<Done, ServiceError> {
-        self.register()?
+        self.register()
+            .await?
             .delete(input.id)
             .await
             .map_err(|e| self.module_error(e))?;
@@ -173,7 +191,8 @@ impl DesktopServiceApi {
         input: api::ListPlanningInput,
     ) -> Result<api::PlanningPage, ServiceError> {
         let page = self
-            .register()?
+            .register()
+            .await?
             .list_planning(self.restate(input)?)
             .await
             .map_err(|e| self.module_error(e))?;
@@ -185,7 +204,8 @@ impl DesktopServiceApi {
         input: api::RegisterItemInput,
     ) -> Result<api::PlanningDetail, ServiceError> {
         let detail = self
-            .register()?
+            .register()
+            .await?
             .get_planning(input.tier, input.id)
             .await
             .map_err(|e| self.module_error(e))?;
@@ -200,7 +220,8 @@ impl DesktopServiceApi {
     ) -> Result<api::PlanningOut, ServiceError> {
         let record: PlanningInput = self.restate(input.record)?;
         let out = self
-            .register()?
+            .register()
+            .await?
             .upsert_planning(record, input.base, PlanningActor::Person)
             .await
             .map_err(|e| self.module_error(e))?;
@@ -213,7 +234,8 @@ impl DesktopServiceApi {
     ) -> Result<api::PlanningOut, ServiceError> {
         let choices = self.restate(input.choices)?;
         let out = self
-            .register()?
+            .register()
+            .await?
             .resolve_planning(input.id, choices)
             .await
             .map_err(|e| self.module_error(e))?;
@@ -224,7 +246,8 @@ impl DesktopServiceApi {
         &self,
         input: api::ExtraFieldDecl,
     ) -> Result<Done, ServiceError> {
-        self.register()?
+        self.register()
+            .await?
             .declare_field(input)
             .await
             .map_err(|e| self.module_error(e))?;
@@ -236,7 +259,8 @@ impl DesktopServiceApi {
         input: api::ResolveInput,
     ) -> Result<api::ElementOut, ServiceError> {
         let out = self
-            .register()?
+            .register()
+            .await?
             .resolve(input.id, self.restate(input.choices)?)
             .await
             .map_err(|e| self.module_error(e))?;
@@ -248,7 +272,8 @@ impl DesktopServiceApi {
         input: api::ConnectTeamInput,
     ) -> Result<api::RegisterStatus, ServiceError> {
         let status = self
-            .register()?
+            .register()
+            .await?
             .connect_team(input.backend, input.team_id)
             .await
             .map_err(|e| self.register_error(e))?;
@@ -261,7 +286,8 @@ impl DesktopServiceApi {
         input: api::PublishRequest,
     ) -> Result<api::PublishOutcome, ServiceError> {
         let outcome = self
-            .register()?
+            .register()
+            .await?
             .publish(self.restate(input)?, ordin_register::PublishAsker::Person)
             .await
             .map_err(|e| self.register_error(e))?;
@@ -273,7 +299,8 @@ impl DesktopServiceApi {
         _input: Done,
     ) -> Result<api::PullOutcome, ServiceError> {
         let outcome = self
-            .register()?
+            .register()
+            .await?
             .pull()
             .await
             .map_err(|e| self.register_error(e))?;
@@ -289,7 +316,7 @@ impl DesktopServiceApi {
             api::AccessLevel::ReadAndEdit => RegisterAccess::ReadAndEdit,
             api::AccessLevel::ReadEditAndAskToPublish => RegisterAccess::ReadEditAndAskToPublish,
         });
-        self.register()?
+        self.registers()?
             .set_access(input.workspace_id, input.agent_instance_id, level)
             .await
             .map_err(|e| self.module_error(e))?;
@@ -302,7 +329,7 @@ impl DesktopServiceApi {
         input: api::AccessInput,
     ) -> Result<api::AgentAccess, ServiceError> {
         let level = self
-            .register()?
+            .registers()?
             .access(input.workspace_id, input.agent_instance_id)
             .await
             .map_err(|e| self.module_error(e))?;
@@ -322,7 +349,8 @@ impl DesktopServiceApi {
         &self,
         input: api::ConfirmDeletionInput,
     ) -> Result<Done, ServiceError> {
-        self.register()?
+        self.register()
+            .await?
             .confirm_deletion(input.id, input.confirm)
             .await
             .map_err(|e| self.module_error(e))?;
@@ -340,7 +368,8 @@ impl DesktopServiceApi {
     ) -> Result<api::RegisterExported, ServiceError> {
         self.checked_name(&input.file_name)?;
         let file = self
-            .register()?
+            .register()
+            .await?
             .export_file()
             .await
             .map_err(|e| self.module_error(e))?;
@@ -357,7 +386,7 @@ impl DesktopServiceApi {
         &self,
         _input: Done,
     ) -> Result<api::ImportPreview, ServiceError> {
-        let register = self.register()?;
+        let register = self.register().await?;
         let shell = self.handle(&self.modules.shell)?;
         let title = self.words(ordin_localisation::id::REGISTER_IMPORT_PICK);
         let filter = self.words(ordin_localisation::id::REGISTER_IMPORT_FILTER);
@@ -386,7 +415,8 @@ impl DesktopServiceApi {
         input: api::ApplyImportInput,
     ) -> Result<api::ImportDone, ServiceError> {
         let done = self
-            .register()?
+            .register()
+            .await?
             .apply_import(ImportId(input.import_id), input.update)
             .await
             .map_err(|e| self.module_error(e))?;
@@ -398,7 +428,8 @@ impl DesktopServiceApi {
         input: api::CountDeletionInput,
     ) -> Result<api::DeleteCount, ServiceError> {
         let count = self
-            .register()?
+            .register()
+            .await?
             .count_deletion(self.restate(input.what)?)
             .await
             .map_err(|e| self.module_error(e))?;
@@ -410,7 +441,8 @@ impl DesktopServiceApi {
         input: api::DeleteManyInput,
     ) -> Result<api::DeleteCount, ServiceError> {
         let deleted = self
-            .register()?
+            .register()
+            .await?
             .delete_many(self.restate(input.what)?, self.restate(input.expect)?)
             .await
             .map_err(|e| self.module_error(e))?;
@@ -422,7 +454,8 @@ impl DesktopServiceApi {
         _input: Done,
     ) -> Result<Vec<api::FieldUse>, ServiceError> {
         let fields = self
-            .register()?
+            .register()
+            .await?
             .field_use()
             .await
             .map_err(|e| self.module_error(e))?;
@@ -433,7 +466,8 @@ impl DesktopServiceApi {
         &self,
         input: api::RemoveFieldInput,
     ) -> Result<Done, ServiceError> {
-        self.register()?
+        self.register()
+            .await?
             .remove_field(input.core_type, input.key)
             .await
             .map_err(|e| self.module_error(e))?;

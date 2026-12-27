@@ -737,6 +737,7 @@ async fn planning_reports_over_the_large_register() {
         .await;
     }
     tx.commit().await.unwrap();
+    support::four_more(&rig.store).await;
     let target = rig.target("T", "2028-12-31").await;
     for id in ids.iter().skip(1).step_by(2).take(500) {
         line(&rig, target, json!({ "outcome": "retire", "item": id })).await;
@@ -776,9 +777,10 @@ async fn insert(
     body: &Value,
 ) {
     sqlx::query(
-        "INSERT INTO register_items (id, item_kind, core_type, rel_kind, rel_from, rel_to, body, state, version, provenance, updated_at) \
-         VALUES (?,?,?,?,?,?,?,'new',1,'local','2026-12-01T00:00:00Z')",
+        "INSERT INTO register_items (register_id, id, item_kind, core_type, rel_kind, rel_from, rel_to, body, state, version, provenance, updated_at) \
+         VALUES (?,?,?,?,?,?,?,?,'new',1,'local','2026-12-01T00:00:00Z')",
     )
+    .bind(support::FIRST)
     .bind(id.to_string())
     .bind(item_kind)
     .bind(core_type)

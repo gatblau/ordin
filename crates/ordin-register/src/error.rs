@@ -43,6 +43,12 @@ pub const ALL_CODES: &[&str] = &[
     "RGS_IMPORT_TOO_NEW",
     "RGS_IMPORT_STALE",
     "RGS_FIELD_IN_USE",
+    "RGS_NO_REGISTER",
+    "RGS_REGISTER_UNKNOWN",
+    "RGS_REGISTER_NAME",
+    "RGS_REGISTER_LIMIT",
+    "RGS_OTHER_REGISTER",
+    "RGS_TEAM_TAKEN",
 ];
 
 /// One refusal or failure. `at` names the field or parameter where the error table asks for it.
@@ -120,6 +126,18 @@ pub enum RegisterError {
     ImportStale,
     #[error("extra field in use")]
     FieldInUse,
+    #[error("the workspace has no main register")]
+    NoRegister,
+    #[error("register unknown to the workspace")]
+    RegisterUnknown,
+    #[error("register name taken")]
+    RegisterName,
+    #[error("too many registers")]
+    RegisterLimit,
+    #[error("belongs to a register that is only shown")]
+    OtherRegister { at: Option<String> },
+    #[error("the team has another register here")]
+    TeamTaken,
     #[error("register store failed")]
     Store,
     /// The connector's, the team server's or the Approval Service's own code.
@@ -166,6 +184,12 @@ impl RegisterError {
             RegisterError::ImportTooNew => "RGS_IMPORT_TOO_NEW",
             RegisterError::ImportStale => "RGS_IMPORT_STALE",
             RegisterError::FieldInUse => "RGS_FIELD_IN_USE",
+            RegisterError::NoRegister => "RGS_NO_REGISTER",
+            RegisterError::RegisterUnknown => "RGS_REGISTER_UNKNOWN",
+            RegisterError::RegisterName => "RGS_REGISTER_NAME",
+            RegisterError::RegisterLimit => "RGS_REGISTER_LIMIT",
+            RegisterError::OtherRegister { .. } => "RGS_OTHER_REGISTER",
+            RegisterError::TeamTaken => "RGS_TEAM_TAKEN",
             RegisterError::Store => "RGS_STORE",
             RegisterError::Server(refused) => refused.code,
         }
@@ -174,7 +198,7 @@ impl RegisterError {
     /// The status of the error table.
     pub fn status(&self) -> u16 {
         match self {
-            RegisterError::NotFound => 404,
+            RegisterError::NotFound | RegisterError::RegisterUnknown => 404,
             RegisterError::VersionStale
             | RegisterError::StateTransition
             | RegisterError::ConflictsUnresolved { .. }
@@ -184,6 +208,11 @@ impl RegisterError {
             | RegisterError::TargetAgreed
             | RegisterError::ImportStale
             | RegisterError::FieldInUse
+            | RegisterError::NoRegister
+            | RegisterError::RegisterName
+            | RegisterError::RegisterLimit
+            | RegisterError::OtherRegister { .. }
+            | RegisterError::TeamTaken
             | RegisterError::ServerTooOld => 409,
             RegisterError::RoleRefused | RegisterError::Permission | RegisterError::PersonOnly => {
                 403
@@ -216,6 +245,7 @@ impl RegisterError {
             | RegisterError::ReportParam { at }
             | RegisterError::PlanningReference { at }
             | RegisterError::PlanningOutcome { at } => Some(at),
+            RegisterError::OtherRegister { at } => at.as_deref(),
             _ => None,
         }
     }

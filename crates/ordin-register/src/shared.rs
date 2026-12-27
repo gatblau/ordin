@@ -19,7 +19,7 @@ use ordin_types::domain::register::{
 use ordin_types::id::RegisterChangeId;
 use ordin_types::wire::approval::{AffectedItem, ApprovalAsker, ApprovalContent, RejectStyle};
 use ordin_types::wire::rules::ActionProposal;
-use ordin_types::{ApprovalId, BackendId, RegisterItemId, RunId, TeamId, WorkspaceId};
+use ordin_types::{ApprovalId, BackendId, RegisterId, RegisterItemId, RunId, TeamId, WorkspaceId};
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 use sqlx::{Sqlite, SqliteConnection, Transaction};
@@ -32,6 +32,7 @@ use crate::model::{
 };
 use crate::parts;
 use crate::planning::{self, PlanningRow};
+use crate::registers::Register;
 use crate::service::{differing_fields, lock, Inner, RegisterService};
 use crate::store::{self, Event, ItemRow, Stored};
 
@@ -191,11 +192,12 @@ enum Applied {
 
 // ---- the connected team ----
 
-impl RegisterService {
+impl Register {
     pub(crate) async fn connected(&self) -> Result<Connected, RegisterError> {
         let row: Option<(Option<String>, Option<String>, i64)> = sqlx::query_as(
-            "SELECT backend_id, team_id, last_pull_revision FROM register_settings WHERE id = 1",
+            "SELECT backend_id, team_id, last_pull_revision FROM register_registers WHERE id = ?",
         )
+        .bind(self.id.to_string())
         .fetch_optional(&self.inner.pool)
         .await?;
         match row {
@@ -206,11 +208,6 @@ impl RegisterService {
             }),
             _ => Err(RegisterError::NotConnected),
         }
-    }
-
-    /// The team servers this desktop is paired with, for **Connect to a team…**.
-    pub async fn team_servers(&self) -> Result<Vec<TeamServerView>, RegisterError> {
-        Ok(self.inner.connector.team_servers().await?)
     }
 
     /// Connects the register to one team this desktop belongs to.
@@ -247,47 +244,34 @@ impl RegisterService {
             // item deleted for the old team was never in the new one, so it is removed.
             // spec: ordin-desktop/components/RegisterService#RGS-WR-10
             for sql in [
-                "DELETE FROM register_conflicts",
-                "UPDATE register_items SET state = 'removed', base_revision = NULL WHERE state IN ('deleted','removed')",
-                "UPDATE register_items SET state = 'new', base_revision = NULL WHERE state IN ('clean','edited','conflicting')",
-                "DELETE FROM register_planning_conflicts",
-                "UPDATE register_planning SET state = 'removed', base_revision = NULL WHERE state IN ('deleted','removed')",
-                "UPDATE register_planning SET state = 'new', base_revision = NULL WHERE state IN ('clean','edited','conflicting')",
+                "DELETE FROM register_conflicts WHERE register_id = ?",
+                "UPDATE register_items SET state = 'removed', base_revision = NULL WHERE register_id = ? AND state IN ('deleted','removed')",
+                "UPDATE register_items SET state = 'new', base_revision = NULL WHERE register_id = ? AND state IN ('clean','edited','conflicting')",
+                "DELETE FROM register_planning_conflicts WHERE register_id = ?",
+                "UPDATE register_planning SET state = 'removed', base_revision = NULL WHERE register_id = ? AND state IN ('deleted','removed')",
+                "UPDATE register_planning SET state = 'new', base_revision = NULL WHERE register_id = ? AND state IN ('clean','edited','conflicting')",
             ] {
-                sqlx::query(sql).execute(&mut *tx).await?;
+                sqlx::query(sql)
+                    .bind(self.id.to_string())
+                    .execute(&mut *tx)
+                    .await?;
             }
         }
         sqlx::query(
-            "INSERT INTO register_settings (id, backend_id, team_id, last_pull_revision, last_pull_at) VALUES (1,?,?,0,NULL) \
-             ON CONFLICT(id) DO UPDATE SET backend_id = excluded.backend_id, team_id = excluded.team_id, \
-             last_pull_revision = 0, last_pull_at = NULL, last_planning_pull_revision = 0",
+            "UPDATE register_registers SET backend_id = ?, team_id = ?, last_pull_revision = 0, last_pull_at = NULL, \
+             last_planning_pull_revision = 0 WHERE id = ?",
         )
         .bind(backend.to_string())
         .bind(team_id.to_string())
+        .bind(self.id.to_string())
         .execute(&mut *tx)
         .await?;
         tx.commit().await?;
         drop(writer);
-        *lock(&self.inner.newest) = 0;
+        lock(&self.inner.newest).remove(&self.id);
         self.withdraw_cards().await?;
         tracing::info!(target: "ordin::register", team_id = %team_id, "register.connected");
         self.status().await
-    }
-
-    /// Another desktop published to `team` (OrdinDesktop.md DSK-RG-1): the status shows it until the
-    /// next pull.
-    // The program cannot know whether the register view is open, and the Command Bridge keeps this event from
-    // the windows (SC-TS-3). The status carries the newer revision; the open view reads the status every few
-    // seconds and asks for the pull itself.
-    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-1
-    // spec: ordin-desktop/components/RegisterService#RGS-WR-2
-    pub async fn team_revision(&self, backend: BackendId, team: TeamId, revision: i64) {
-        if let Ok(connected) = self.connected().await {
-            if connected.backend == backend && connected.team == team {
-                let mut newest = lock(&self.inner.newest);
-                *newest = (*newest).max(revision);
-            }
-        }
     }
 
     /// One command to the connected server. A refusal keeps the server's code.
@@ -385,6 +369,11 @@ impl RegisterService {
         request: PublishRequest,
         asked_by: PublishAsker,
     ) -> Result<PublishOutcome, RegisterError> {
+        if let Some(ids) = &request.items {
+            let named: Vec<_> = ids.iter().map(|id| ("items".to_owned(), *id)).collect();
+            let mut conn = self.inner.pool.acquire().await?;
+            self.held_elsewhere(&mut conn, &named).await?;
+        }
         let connected = self.connected().await?;
         let team = self.membership(connected).await?;
         match asked_by {
@@ -430,11 +419,13 @@ impl RegisterService {
             newer |= match relation.kind.0.as_str() {
                 "improves" | WAITS_FOR => true,
                 "changes" => {
-                    let to: Option<String> =
-                        sqlx::query_scalar("SELECT core_type FROM register_items WHERE id = ?")
-                            .bind(relation.to.to_string())
-                            .fetch_optional(&self.inner.pool)
-                            .await?;
+                    let to: Option<String> = sqlx::query_scalar(
+                        "SELECT core_type FROM register_items WHERE register_id = ? AND id = ?",
+                    )
+                    .bind(self.id.to_string())
+                    .bind(relation.to.to_string())
+                    .fetch_optional(&self.inner.pool)
+                    .await?;
                     matches!(
                         to.as_deref(),
                         Some("interface" | "data_object" | "platform")
@@ -469,6 +460,7 @@ impl RegisterService {
         let _writer = self.inner.write.lock().await;
         let all: HashMap<RegisterItemId, ItemRow> = store::load_many(
             &self.inner.pool,
+            self.id,
             "state IN ('new','edited','deleted','conflicting')",
             &[],
         )
@@ -480,6 +472,7 @@ impl RegisterService {
             let mut conn = self.inner.pool.acquire().await?;
             planning::load_many(
                 &mut conn,
+                self.id,
                 "state IN ('new','edited','deleted','conflicting')",
                 &[],
             )
@@ -673,19 +666,27 @@ impl RegisterService {
         let _writer = self.inner.write.lock().await;
         let mut tx = store::begin(&self.inner.pool).await?;
         for row in &sent.rows {
-            let Some(now) = store::load(&mut tx, row.id).await? else {
+            let Some(now) = store::load(&mut tx, self.id, row.id).await? else {
                 continue;
             };
             let state = accepted_state((row.state, row.version), (now.state, now.version))?;
-            store::settle(&mut tx, row.id, state, Some(revision.0), self.now()).await?;
+            store::settle(
+                &mut tx,
+                self.id,
+                row.id,
+                state,
+                Some(revision.0),
+                self.now(),
+            )
+            .await?;
         }
         for row in &sent.planning {
             let id = row.record.id();
-            let Some(now) = planning::load(&mut tx, id).await? else {
+            let Some(now) = planning::load(&mut tx, self.id, id).await? else {
                 continue;
             };
             let state = accepted_state((row.state, row.version), (now.state, now.version))?;
-            planning::settle(&mut tx, id, state, Some(revision.0), self.now()).await?;
+            planning::settle(&mut tx, self.id, id, state, Some(revision.0), self.now()).await?;
         }
         tx.commit().await?;
         Ok(())
@@ -765,9 +766,10 @@ impl RegisterService {
             .map_err(|error| RegisterError::passed(error.code(), error.retryable()))?;
         lock(&self.inner.waiting).insert(card.approval_id, Waiting { request, agent });
         sqlx::query(
-            "INSERT INTO register_publish_requests (approval_id, change_set_hash, run_id, state, created_at) VALUES (?,?,?,'pending',?)",
+            "INSERT INTO register_publish_requests (approval_id, register_id, change_set_hash, run_id, state, created_at) VALUES (?,?,?,?,'pending',?)",
         )
         .bind(card.approval_id.to_string())
+        .bind(self.id.to_string())
         .bind(hash)
         .bind(run_id.to_string())
         .bind(self.now().to_wire())
@@ -855,8 +857,9 @@ impl RegisterService {
             let mut ends = Vec::with_capacity(2);
             for end in ["from", "to"] {
                 let name: Option<String> = sqlx::query_scalar(
-                    "SELECT json_extract(body, '$.name') FROM register_items WHERE id = ?",
+                    "SELECT json_extract(body, '$.name') FROM register_items WHERE register_id = ? AND id = ?",
                 )
+                .bind(self.id.to_string())
                 .bind(text(end))
                 .fetch_optional(&self.inner.pool)
                 .await?;
@@ -878,8 +881,9 @@ impl RegisterService {
         let mut conn = self.inner.pool.acquire().await?;
         let app = |id: RegisterItemId| {
             sqlx::query_scalar::<_, Option<String>>(
-                "SELECT json_extract(body, '$.name') FROM register_items WHERE id = ?",
+                "SELECT json_extract(body, '$.name') FROM register_items WHERE register_id = ? AND id = ?",
             )
+            .bind(self.id.to_string())
             .bind(id.to_string())
         };
         Ok(match record {
@@ -899,7 +903,7 @@ impl RegisterService {
             PlanningRecord::PatternLink(r) => {
                 let mut roles = HashMap::new();
                 for id in r.from.into_iter().chain(r.to) {
-                    let role = planning::load(&mut conn, id).await?;
+                    let role = planning::load(&mut conn, self.id, id).await?;
                     let name = role.as_ref().and_then(|p| own_name(&p.record));
                     roles.insert(id, name.unwrap_or_default().to_owned());
                 }
@@ -908,7 +912,7 @@ impl RegisterService {
             PlanningRecord::PatternRole(r) => format!("Pattern role: {}", r.name),
             PlanningRecord::PatternFollowing(r) => {
                 let name = app(r.application).fetch_optional(&mut *conn).await?;
-                let pattern = planning::load(&mut conn, r.pattern).await?;
+                let pattern = planning::load(&mut conn, self.id, r.pattern).await?;
                 format!(
                     "Pattern following: {} follows {}",
                     name.flatten().unwrap_or_default(),
@@ -919,8 +923,8 @@ impl RegisterService {
                 )
             }
             PlanningRecord::PatternException(r) => {
-                let role = planning::load(&mut conn, r.role).await?;
-                let name = match planning::load(&mut conn, r.following).await? {
+                let role = planning::load(&mut conn, self.id, r.role).await?;
+                let name = match planning::load(&mut conn, self.id, r.following).await? {
                     Some(PlanningRow {
                         record: PlanningRecord::PatternFollowing(f),
                         ..
@@ -983,30 +987,23 @@ impl RegisterService {
     /// Moves a pending request to `state`; false when it is not pending, so a card is used once.
     async fn settle_request(&self, id: ApprovalId, state: &str) -> Result<bool, RegisterError> {
         let done = sqlx::query(
-            "UPDATE register_publish_requests SET state = ? WHERE approval_id = ? AND state = 'pending'",
+            "UPDATE register_publish_requests SET state = ? WHERE register_id = ? AND approval_id = ? AND state = 'pending'",
         )
         .bind(state)
+        .bind(self.id.to_string())
         .bind(id.to_string())
         .execute(&self.inner.pool)
         .await?;
         Ok(done.rows_affected() == 1)
     }
 
-    async fn pending_cards(&self) -> Result<Vec<ApprovalId>, RegisterError> {
-        let ids: Vec<String> = sqlx::query_scalar(
-            "SELECT approval_id FROM register_publish_requests WHERE state = 'pending'",
-        )
-        .fetch_all(&self.inner.pool)
-        .await?;
-        Ok(ids
-            .iter()
-            .filter_map(|id| ApprovalId::parse(id).ok())
-            .collect())
-    }
-
     /// Internal Logic 5 and 10: the register changed under a card, so every pending one is withdrawn.
     pub(crate) async fn withdraw_cards(&self) -> Result<(), RegisterError> {
-        for id in self.pending_cards().await? {
+        for (_, id) in pending_cards(&self.inner)
+            .await?
+            .into_iter()
+            .filter(|(register, _)| *register == self.id)
+        {
             if self.settle_request(id, "withdrawn").await? {
                 lock(&self.inner.waiting).remove(&id);
                 if let Err(error) = self.inner.approvals.withdraw(id).await {
@@ -1017,15 +1014,13 @@ impl RegisterService {
         Ok(())
     }
 
-    /// The person decided on a card (`approval_decided`).
-    async fn decided(&self, id: ApprovalId, state: &str) -> Result<(), RegisterError> {
-        let mine: Option<String> = sqlx::query_scalar(
-            "SELECT change_set_hash FROM register_publish_requests WHERE approval_id = ? AND state = 'pending'",
-        )
-        .bind(id.to_string())
-        .fetch_optional(&self.inner.pool)
-        .await?;
-        let Some(hash) = mine else { return Ok(()) };
+    /// The person decided on a card of this register, for the change set of `hash`.
+    async fn decided(
+        &self,
+        id: ApprovalId,
+        hash: String,
+        state: &str,
+    ) -> Result<(), RegisterError> {
         let waiting = lock(&self.inner.waiting).remove(&id);
         if state != "approved" {
             let to = if state == "rejected" {
@@ -1071,37 +1066,14 @@ impl RegisterService {
         // spec: ordin-desktop/components/RegisterService#RGS-WR-8
         if !matches!(outcome, Ok(PublishOutcome::Published { .. })) {
             sqlx::query(
-                "UPDATE register_publish_requests SET state = 'refused' WHERE approval_id = ?",
+                "UPDATE register_publish_requests SET state = 'refused' WHERE register_id = ? AND approval_id = ?",
             )
+            .bind(self.id.to_string())
             .bind(id.to_string())
             .execute(&self.inner.pool)
             .await?;
         }
         outcome.map(drop)
-    }
-
-    /// Internal Logic 1: listens for the decisions. A card left from an earlier run of the program has
-    /// no change set behind it any more.
-    pub(crate) async fn listen_for_decisions(&self) -> Result<(), RegisterError> {
-        self.withdraw_cards().await?;
-        self.inner.journal.subscribe(std::sync::Arc::new(Decisions {
-            inner: std::sync::Arc::downgrade(&self.inner),
-        }));
-        Ok(())
-    }
-
-    /// Decisions the Journal could not deliver are read from the Approval Service.
-    async fn catch_up(&self) -> Result<(), RegisterError> {
-        for id in self.pending_cards().await? {
-            if let Ok(record) = self.inner.approvals.get(id).await {
-                let state = serde_json::to_value(record.state)?;
-                match state.as_str() {
-                    Some("pending") | None => {}
-                    Some(state) => self.decided(id, state).await?,
-                }
-            }
-        }
-        Ok(())
     }
 
     // ---- pull ----
@@ -1132,9 +1104,12 @@ impl RegisterService {
                 // The server went back to an earlier copy of its data (TeamServer.md): start again.
                 since = 0;
                 cursor = None;
-                sqlx::query("UPDATE register_settings SET last_planning_pull_revision = 0")
-                    .execute(&self.inner.pool)
-                    .await?;
+                sqlx::query(
+                    "UPDATE register_registers SET last_planning_pull_revision = 0 WHERE id = ?",
+                )
+                .bind(self.id.to_string())
+                .execute(&self.inner.pool)
+                .await?;
                 continue;
             }
             outcome.revision = page.revision;
@@ -1180,8 +1155,9 @@ impl RegisterService {
     ) -> Result<(), RegisterError> {
         let until = outcome.revision.0;
         let pulled: i64 = sqlx::query_scalar(
-            "SELECT last_planning_pull_revision FROM register_settings WHERE id = 1",
+            "SELECT last_planning_pull_revision FROM register_registers WHERE id = ?",
         )
+        .bind(self.id.to_string())
         .fetch_one(&self.inner.pool)
         .await?;
         let since = if pulled > until { 0 } else { pulled };
@@ -1217,8 +1193,9 @@ impl RegisterService {
                 Applied::Same | Applied::EndMissing => {}
             }
         }
-        sqlx::query("UPDATE register_settings SET last_planning_pull_revision = ? WHERE id = 1")
+        sqlx::query("UPDATE register_registers SET last_planning_pull_revision = ? WHERE id = ?")
             .bind(until)
+            .bind(self.id.to_string())
             .execute(&mut *tx)
             .await?;
         tx.commit().await?;
@@ -1238,7 +1215,7 @@ impl RegisterService {
             RegisterChange::Delete { id, .. } => (*id, None),
             _ => return Ok(Applied::Same),
         };
-        let row = planning::load(tx, id).await?;
+        let row = planning::load(tx, self.id, id).await?;
         let live = row.as_ref().filter(|r| r.state != Stored::Removed);
         let Some(record) = record else {
             return match live {
@@ -1247,7 +1224,8 @@ impl RegisterService {
                     state: Stored::Draft(DraftState::Clean | DraftState::Deleted),
                     ..
                 }) => {
-                    planning::settle(tx, id, Stored::Removed, Some(revision), self.now()).await?;
+                    planning::settle(tx, self.id, id, Stored::Removed, Some(revision), self.now())
+                        .await?;
                     Ok(Applied::Updated)
                 }
                 Some(row) => {
@@ -1264,8 +1242,8 @@ impl RegisterService {
                 if row.base_revision == Some(revision) && row.state == clean {
                     return Ok(Applied::Same);
                 }
-                planning::clear_conflict(tx, id).await?;
-                planning::settle(tx, id, clean, Some(revision), self.now()).await?;
+                planning::clear_conflict(tx, self.id, id).await?;
+                planning::settle(tx, self.id, id, clean, Some(revision), self.now()).await?;
                 return Ok(Applied::Updated);
             }
             if row.state != clean {
@@ -1282,7 +1260,16 @@ impl RegisterService {
         };
         let mut record = record.clone();
         record.set_provenance(Provenance::Shared);
-        planning::write(tx, row.as_ref(), &record, state, Some(revision), self.now()).await?;
+        planning::write(
+            tx,
+            self.id,
+            row.as_ref(),
+            &record,
+            state,
+            Some(revision),
+            self.now(),
+        )
+        .await?;
         Ok(Applied::Updated)
     }
 
@@ -1296,8 +1283,8 @@ impl RegisterService {
         let already = row.state == Stored::Draft(DraftState::Conflicting);
         let state = store::transition(Some(row.state), Event::PullNewer)?;
         let id = row.record.id();
-        planning::record_conflict(tx, id, theirs, revision).await?;
-        planning::settle(tx, id, state, row.base_revision, self.now()).await?;
+        planning::record_conflict(tx, self.id, id, theirs, revision).await?;
+        planning::settle(tx, self.id, id, state, row.base_revision, self.now()).await?;
         Ok(if already {
             Applied::Updated
         } else {
@@ -1344,10 +1331,11 @@ impl RegisterService {
             .map(|item| item.revision.0 - 1)
             .fold(reached, i64::min);
         sqlx::query(
-            "UPDATE register_settings SET last_pull_revision = ?, last_pull_at = ? WHERE id = 1",
+            "UPDATE register_registers SET last_pull_revision = ?, last_pull_at = ? WHERE id = ?",
         )
         .bind(reached.max(0))
         .bind(self.now().to_wire())
+        .bind(self.id.to_string())
         .execute(&mut *tx)
         .await?;
         tx.commit().await?;
@@ -1377,12 +1365,12 @@ impl RegisterService {
         };
         let row = match &item.change {
             RegisterChange::DeclareField { decl, .. } => self.declaration_row(tx, decl).await?,
-            RegisterChange::Delete { id, .. } => match store::load(tx, *id).await? {
+            RegisterChange::Delete { id, .. } => match store::load(tx, self.id, *id).await? {
                 Some(row) => Some(row),
                 None => self.declaration_named(tx, *id).await?,
             },
             _ => match &content {
-                Some(content) => store::load(tx, content.id()).await?,
+                Some(content) => store::load(tx, self.id, content.id()).await?,
                 None => None,
             },
         };
@@ -1397,7 +1385,15 @@ impl RegisterService {
                 // becomes conflicting, with the deletion as the other side.
                 // spec: ordin-desktop/components/RegisterService#RGS-WR-3
                 Stored::Draft(DraftState::Clean | DraftState::Deleted) => {
-                    store::settle(tx, row.id, Stored::Removed, Some(revision), self.now()).await?;
+                    store::settle(
+                        tx,
+                        self.id,
+                        row.id,
+                        Stored::Removed,
+                        Some(revision),
+                        self.now(),
+                    )
+                    .await?;
                     Ok(Applied::Updated)
                 }
                 _ => self.conflict(tx, row, "null".to_owned(), revision).await,
@@ -1405,7 +1401,7 @@ impl RegisterService {
         };
         if let Content::Relation(relation) = &content {
             for end in [relation.from, relation.to] {
-                if store::load(tx, end).await?.is_none() {
+                if store::load(tx, self.id, end).await?.is_none() {
                     return Ok(Applied::EndMissing);
                 }
             }
@@ -1424,9 +1420,9 @@ impl RegisterService {
                 {
                     return Ok(Applied::Same);
                 }
-                store::clear_conflict(tx, row.id).await?;
+                store::clear_conflict(tx, self.id, row.id).await?;
                 let clean = Stored::Draft(DraftState::Clean);
-                store::settle(tx, row.id, clean, Some(revision), self.now()).await?;
+                store::settle(tx, self.id, row.id, clean, Some(revision), self.now()).await?;
                 return Ok(Applied::Updated);
             }
             if row.state != Stored::Draft(DraftState::Clean) {
@@ -1468,13 +1464,14 @@ impl RegisterService {
         let state = store::transition(Some(row.state), Event::PullNewer)?;
         store::record_conflict(
             tx,
+            self.id,
             row.id,
             &theirs,
             Some(revision),
             &Provenance::Shared.stored(),
         )
         .await?;
-        store::set_state(tx, row.id, state, self.now()).await?;
+        store::set_state(tx, self.id, row.id, state, self.now()).await?;
         Ok(if already {
             Applied::Updated
         } else {
@@ -1499,6 +1496,7 @@ impl RegisterService {
     ) -> Result<Option<ItemRow>, RegisterError> {
         Ok(store::load_many(
             conn,
+            self.id,
             "item_kind = 'field_decl' AND json_extract(body, '$.core_type') = ? AND json_extract(body, '$.key') = ? \
              ORDER BY state = 'removed' LIMIT 1",
             &[core_type.as_str().to_owned(), key.0.clone()],
@@ -1513,10 +1511,12 @@ impl RegisterService {
         conn: &mut SqliteConnection,
         id: RegisterItemId,
     ) -> Result<Option<ItemRow>, RegisterError> {
-        Ok(store::load_many(conn, "item_kind = 'field_decl'", &[])
-            .await?
-            .into_iter()
-            .find(|row| shared_id(row) == Some(id)))
+        Ok(
+            store::load_many(conn, self.id, "item_kind = 'field_decl'", &[])
+                .await?
+                .into_iter()
+                .find(|row| shared_id(row) == Some(id)),
+        )
     }
 
     /// The Journal entry of a publish; it names counts and ids, never the items' text.
@@ -1533,6 +1533,101 @@ impl RegisterService {
         if let Err(error) = self.inner.journal.append_entry(entry).await {
             tracing::warn!(target: "ordin::register", kind, error = %error, "register.entry_failed");
         }
+    }
+}
+
+/// Every publish card that waits, with the register it was asked for.
+async fn pending_cards(inner: &Inner) -> Result<Vec<(RegisterId, ApprovalId)>, RegisterError> {
+    let rows: Vec<(String, String)> = sqlx::query_as(
+        "SELECT register_id, approval_id FROM register_publish_requests WHERE state = 'pending'",
+    )
+    .fetch_all(&inner.pool)
+    .await?;
+    Ok(rows
+        .iter()
+        .filter_map(|(register, id)| {
+            Some((
+                RegisterId::parse(register).ok()?,
+                ApprovalId::parse(id).ok()?,
+            ))
+        })
+        .collect())
+}
+
+// ---- what every register shares ----
+
+impl RegisterService {
+    /// The team servers this desktop is paired with, for **Connect to a team…**.
+    pub async fn team_servers(&self) -> Result<Vec<TeamServerView>, RegisterError> {
+        Ok(self.inner.connector.team_servers().await?)
+    }
+
+    /// Another desktop published to `team` (OrdinDesktop.md DSK-RG-1): the status shows it until the
+    /// next pull.
+    // The program cannot know whether the register view is open, and the Command Bridge keeps this event from
+    // the windows (SC-TS-3). The status carries the newer revision; the open view reads the status every few
+    // seconds and asks for the pull itself.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-1
+    // spec: ordin-desktop/components/RegisterService#RGS-WR-2
+    pub async fn team_revision(&self, backend: BackendId, team: TeamId, revision: i64) {
+        let found: Result<Option<String>, sqlx::Error> = sqlx::query_scalar(
+            "SELECT id FROM register_registers WHERE backend_id = ? AND team_id = ?",
+        )
+        .bind(backend.to_string())
+        .bind(team.to_string())
+        .fetch_optional(&self.inner.pool)
+        .await;
+        let id = found
+            .ok()
+            .flatten()
+            .and_then(|id| RegisterId::parse(&id).ok());
+        if let Some(id) = id {
+            let mut newest = lock(&self.inner.newest);
+            let known = newest.entry(id).or_default();
+            *known = (*known).max(revision);
+        }
+    }
+
+    /// The person decided on a card (`approval_decided`): it is carried out on the register it was asked
+    /// for.
+    async fn decided(&self, id: ApprovalId, state: &str) -> Result<(), RegisterError> {
+        let mine: Option<(String, String)> = sqlx::query_as(
+            "SELECT register_id, change_set_hash FROM register_publish_requests WHERE approval_id = ? AND state = 'pending'",
+        )
+        .bind(id.to_string())
+        .fetch_optional(&self.inner.pool)
+        .await?;
+        let Some((register, hash)) = mine else {
+            return Ok(());
+        };
+        let register = RegisterId::parse(&register).map_err(|_| RegisterError::Store)?;
+        self.one(register, None).decided(id, hash, state).await
+    }
+
+    /// Internal Logic 1: listens for the decisions. A card left from an earlier run of the program has
+    /// no change set behind it any more.
+    pub(crate) async fn listen_for_decisions(&self) -> Result<(), RegisterError> {
+        for (register, _) in pending_cards(&self.inner).await? {
+            self.one(register, None).withdraw_cards().await?;
+        }
+        self.inner.journal.subscribe(std::sync::Arc::new(Decisions {
+            inner: std::sync::Arc::downgrade(&self.inner),
+        }));
+        Ok(())
+    }
+
+    /// Decisions the Journal could not deliver are read from the Approval Service.
+    async fn catch_up(&self) -> Result<(), RegisterError> {
+        for (_, id) in pending_cards(&self.inner).await? {
+            if let Ok(record) = self.inner.approvals.get(id).await {
+                let state = serde_json::to_value(record.state)?;
+                match state.as_str() {
+                    Some("pending") | None => {}
+                    Some(state) => self.decided(id, state).await?,
+                }
+            }
+        }
+        Ok(())
     }
 }
 

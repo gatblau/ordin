@@ -17,7 +17,7 @@ use ordin_types::domain::register::{
 };
 use ordin_types::paging::{Cursor, Page};
 use ordin_types::time::Timestamp;
-use ordin_types::RegisterItemId;
+use ordin_types::{RegisterId, RegisterItemId};
 use serde_json::{Map, Value};
 use sqlx::{AssertSqlSafe, Sqlite, SqliteConnection, Transaction};
 
@@ -26,7 +26,8 @@ use crate::model::{
     ConflictOut, FieldChoice, ListPlanning, PlanningActor, PlanningDetail, PlanningInput,
     PlanningOut, RegisterRead, RegisterReadOf,
 };
-use crate::service::{conflict_fields, merge, overlay, RegisterService};
+use crate::registers::Register;
+use crate::service::{conflict_fields, merge, overlay};
 use crate::shared::is_shared;
 use crate::store::{self, Event, Stored};
 
@@ -74,13 +75,14 @@ fn from_row((body, state, base_revision, version): Row) -> Result<PlanningRow, R
 /// The rows a condition selects, in the order of their ids.
 pub(crate) async fn load_many(
     conn: &mut SqliteConnection,
+    register: RegisterId,
     where_sql: &str,
     binds: &[String],
 ) -> Result<Vec<PlanningRow>, RegisterError> {
     let sql = format!(
-        "SELECT body, state, base_revision, version FROM register_planning WHERE {where_sql} ORDER BY id"
+        "SELECT body, state, base_revision, version FROM register_planning WHERE register_id = ? AND {where_sql} ORDER BY id"
     );
-    let mut query = sqlx::query_as::<_, Row>(AssertSqlSafe(sql));
+    let mut query = sqlx::query_as::<_, Row>(AssertSqlSafe(sql)).bind(register.to_string());
     for bind in binds {
         query = query.bind(bind);
     }
@@ -94,15 +96,19 @@ pub(crate) async fn load_many(
 
 pub(crate) async fn load(
     conn: &mut SqliteConnection,
+    register: RegisterId,
     id: RegisterItemId,
 ) -> Result<Option<PlanningRow>, RegisterError> {
-    Ok(load_many(conn, "id = ?", &[id.to_string()]).await?.pop())
+    Ok(load_many(conn, register, "id = ?", &[id.to_string()])
+        .await?
+        .pop())
 }
 
 /// Inserts or replaces a record at its next version and closes the previous version's interval, as
 /// `store::write` does for elements.
 pub(crate) async fn write(
     tx: &mut Transaction<'_, Sqlite>,
+    register: RegisterId,
     previous: Option<&PlanningRow>,
     record: &PlanningRecord,
     state: Stored,
@@ -117,12 +123,13 @@ pub(crate) async fn write(
         serde_json::to_string(record)?,
     );
     sqlx::query(
-        "INSERT INTO register_planning (id, record_kind, parent_id, subject_id, body, state, base_revision, version, provenance, updated_at) \
-         VALUES (?,?,?,?,?,?,?,?,?,?) \
-         ON CONFLICT(id) DO UPDATE SET parent_id = excluded.parent_id, subject_id = excluded.subject_id, body = excluded.body, \
+        "INSERT INTO register_planning (register_id, id, record_kind, parent_id, subject_id, body, state, base_revision, version, provenance, updated_at) \
+         VALUES (?,?,?,?,?,?,?,?,?,?,?) \
+         ON CONFLICT(register_id, id) DO UPDATE SET parent_id = excluded.parent_id, subject_id = excluded.subject_id, body = excluded.body, \
          state = excluded.state, base_revision = excluded.base_revision, version = excluded.version, \
          provenance = excluded.provenance, updated_at = excluded.updated_at",
     )
+    .bind(register.to_string())
     .bind(&id)
     .bind(record.kind().as_str())
     .bind(record.parent().map(|p| p.to_string()))
@@ -136,15 +143,17 @@ pub(crate) async fn write(
     .execute(&mut **tx)
     .await?;
     sqlx::query(
-        "UPDATE register_planning_versions SET recorded_to = ? WHERE record_id = ? AND recorded_to IS NULL",
+        "UPDATE register_planning_versions SET recorded_to = ? WHERE register_id = ? AND record_id = ? AND recorded_to IS NULL",
     )
     .bind(&at)
+    .bind(register.to_string())
     .bind(&id)
     .execute(&mut **tx)
     .await?;
     sqlx::query(
-        "INSERT INTO register_planning_versions (record_id, version, body, recorded_at, recorded_to) VALUES (?,?,?,?,NULL)",
+        "INSERT INTO register_planning_versions (register_id, record_id, version, body, recorded_at, recorded_to) VALUES (?,?,?,?,?,NULL)",
     )
+    .bind(register.to_string())
     .bind(&id)
     .bind(version)
     .bind(&body)
@@ -162,17 +171,19 @@ pub(crate) async fn write(
 /// Sets the state and the shared revision the record is based on (no new version).
 pub(crate) async fn settle(
     tx: &mut Transaction<'_, Sqlite>,
+    register: RegisterId,
     id: RegisterItemId,
     state: Stored,
     base_revision: Option<i64>,
     now: Timestamp,
 ) -> Result<(), RegisterError> {
     sqlx::query(
-        "UPDATE register_planning SET state = ?, base_revision = ?, updated_at = ? WHERE id = ?",
+        "UPDATE register_planning SET state = ?, base_revision = ?, updated_at = ? WHERE register_id = ? AND id = ?",
     )
     .bind(state.as_str())
     .bind(base_revision)
     .bind(now.to_wire())
+    .bind(register.to_string())
     .bind(id.to_string())
     .execute(&mut **tx)
     .await?;
@@ -182,14 +193,16 @@ pub(crate) async fn settle(
 /// Keeps the other side of a record in conflict; null when it was deleted there.
 pub(crate) async fn record_conflict(
     tx: &mut Transaction<'_, Sqlite>,
+    register: RegisterId,
     id: RegisterItemId,
     theirs: &Value,
     revision: i64,
 ) -> Result<(), RegisterError> {
     sqlx::query(
-        "INSERT INTO register_planning_conflicts (record_id, theirs, theirs_revision) VALUES (?,?,?) \
-         ON CONFLICT(record_id) DO UPDATE SET theirs = excluded.theirs, theirs_revision = excluded.theirs_revision",
+        "INSERT INTO register_planning_conflicts (register_id, record_id, theirs, theirs_revision) VALUES (?,?,?,?) \
+         ON CONFLICT(register_id, record_id) DO UPDATE SET theirs = excluded.theirs, theirs_revision = excluded.theirs_revision",
     )
+    .bind(register.to_string())
     .bind(id.to_string())
     .bind(theirs.to_string())
     .bind(revision)
@@ -200,9 +213,11 @@ pub(crate) async fn record_conflict(
 
 pub(crate) async fn clear_conflict(
     tx: &mut Transaction<'_, Sqlite>,
+    register: RegisterId,
     id: RegisterItemId,
 ) -> Result<(), RegisterError> {
-    sqlx::query("DELETE FROM register_planning_conflicts WHERE record_id = ?")
+    sqlx::query("DELETE FROM register_planning_conflicts WHERE register_id = ? AND record_id = ?")
+        .bind(register.to_string())
         .bind(id.to_string())
         .execute(&mut **tx)
         .await?;
@@ -215,18 +230,20 @@ pub(crate) const LIVE: &str = "state NOT IN ('deleted','removed')";
 /// connections that name it.
 async fn below(
     conn: &mut SqliteConnection,
+    register: RegisterId,
     id: RegisterItemId,
 ) -> Result<Vec<PlanningRow>, RegisterError> {
     let id = id.to_string();
     load_many(
         conn,
+        register,
         &format!(
             "{LIVE} AND (parent_id = ? OR (record_kind = 'pattern_exception' AND \
-             (subject_id = ? OR parent_id IN (SELECT id FROM register_planning WHERE parent_id = ?))) \
+             (subject_id = ? OR parent_id IN (SELECT id FROM register_planning WHERE register_id = ? AND parent_id = ?))) \
              OR (record_kind = 'pattern_link' AND \
              (json_extract(body, '$.from') = ? OR json_extract(body, '$.to') = ?)))"
         ),
-        &[id.clone(), id.clone(), id.clone(), id.clone(), id],
+        &[id.clone(), id.clone(), register.to_string(), id.clone(), id.clone(), id],
     )
     .await
 }
@@ -235,6 +252,7 @@ async fn below(
 /// "from-name kind to-name".
 async fn names_of(
     conn: &mut SqliteConnection,
+    register: RegisterId,
     ids: &[RegisterItemId],
 ) -> Result<HashMap<RegisterItemId, (String, ItemType, bool)>, RegisterError> {
     type Named = (
@@ -250,9 +268,11 @@ async fn names_of(
     let rows: Vec<Named> = sqlx::query_as(
         "SELECT i.id, i.item_kind, i.core_type, i.rel_kind, json_extract(i.body, '$.name'), \
          json_extract(f.body, '$.name'), json_extract(t.body, '$.name'), i.state \
-         FROM register_items i LEFT JOIN register_items f ON f.id = i.rel_from LEFT JOIN register_items t ON t.id = i.rel_to \
-         WHERE i.item_kind IN ('element','relation') AND i.id IN (SELECT value FROM json_each(?))",
+         FROM register_items i LEFT JOIN register_items f ON f.register_id = i.register_id AND f.id = i.rel_from \
+         LEFT JOIN register_items t ON t.register_id = i.register_id AND t.id = i.rel_to \
+         WHERE i.register_id = ? AND i.item_kind IN ('element','relation') AND i.id IN (SELECT value FROM json_each(?))",
     )
+    .bind(register.to_string())
     .bind(serde_json::to_string(ids)?)
     .fetch_all(conn)
     .await?;
@@ -277,12 +297,13 @@ async fn names_of(
 /// beside it, and its parent.
 async fn context(
     conn: &mut SqliteConnection,
+    register: RegisterId,
     record: &PlanningRecord,
 ) -> Result<(PlanningContext, HashMap<RegisterItemId, String>), RegisterError> {
     let ids: Vec<RegisterItemId> = record.items().into_iter().map(|(_, id)| id).collect();
     let mut items = HashMap::new();
     let mut names = HashMap::new();
-    for (id, (name, item, live)) in names_of(conn, &ids).await? {
+    for (id, (name, item, live)) in names_of(conn, register, &ids).await? {
         if live {
             items.insert(id, item);
             names.insert(id, name);
@@ -291,7 +312,13 @@ async fn context(
     let around = match record.parent() {
         None => {
             let kind = record.kind().as_str().to_owned();
-            load_many(conn, &format!("{LIVE} AND record_kind = ?"), &[kind]).await?
+            load_many(
+                conn,
+                register,
+                &format!("{LIVE} AND record_kind = ?"),
+                &[kind],
+            )
+            .await?
         }
         Some(parent) => {
             let mut wanted = vec![parent.to_string()];
@@ -299,6 +326,7 @@ async fn context(
             let wanted = serde_json::to_string(&wanted)?;
             load_many(
                 conn,
+                register,
                 &format!(
                     "{LIVE} AND (id IN (SELECT value FROM json_each(?)) OR (parent_id = ? AND record_kind = ?))"
                 ),
@@ -370,14 +398,14 @@ fn check_agreed(
     }
 }
 
-impl RegisterService {
+impl Register {
     /// The record with this id when it is live in the local tier; `None` when no planning record has it.
     pub(crate) async fn live_planning(
         &self,
         id: RegisterItemId,
     ) -> Result<Option<PlanningRow>, RegisterError> {
         let mut conn = self.inner.pool.acquire().await?;
-        match load(&mut conn, id).await? {
+        match load(&mut conn, self.id, id).await? {
             Some(row) if row.state == Stored::Removed => Err(RegisterError::NotFound),
             found => Ok(found),
         }
@@ -428,7 +456,7 @@ impl RegisterService {
         }
         let mut conn = self.inner.pool.acquire().await?;
         let limit = page_size(req.limit) as usize;
-        let mut rows = load_many(&mut conn, &parts.join(" AND "), &binds).await?;
+        let mut rows = load_many(&mut conn, self.id, &parts.join(" AND "), &binds).await?;
         let next_cursor = (rows.len() > limit).then(|| {
             rows.truncate(limit);
             Cursor::encode(&rows[limit - 1].record.id().to_string())
@@ -460,15 +488,16 @@ impl RegisterService {
             .await?
             .ok_or(RegisterError::NotFound)?;
         let mut conn = self.inner.pool.acquire().await?;
-        let children = below(&mut conn, id).await?;
+        let children = below(&mut conn, self.id, id).await?;
         let records =
             || std::iter::once(&row.record).chain(children.iter().map(|child| &child.record));
         let ids = named_items(records());
-        let found = names_of(&mut conn, &ids).await?;
+        let found = names_of(&mut conn, self.id, &ids).await?;
         let names = names(ids, records(), found);
         let theirs: Option<(String, Option<i64>)> = sqlx::query_as(
-            "SELECT theirs, theirs_revision FROM register_planning_conflicts WHERE record_id = ?",
+            "SELECT theirs, theirs_revision FROM register_planning_conflicts WHERE register_id = ? AND record_id = ?",
         )
+        .bind(self.id.to_string())
         .bind(id.to_string())
         .fetch_optional(&mut *conn)
         .await?;
@@ -503,7 +532,10 @@ impl RegisterService {
         let mut fields = input.fields;
         let _writer = self.inner.write.lock().await;
         let mut tx = store::begin(&self.inner.pool).await?;
-        let row = load(&mut tx, id).await?;
+        let mut named = ids_in(&fields);
+        named.extend(input.id.map(|id| ("id".to_owned(), id)));
+        self.held_elsewhere(&mut tx, &named).await?;
+        let row = load(&mut tx, self.id, id).await?;
         let previous = row.as_ref().filter(|r| r.state != Stored::Removed);
         // An agent sends the changes to a record that exists, the person the whole of it.
         // spec: ordin-desktop/components/RegisterService#RGS-PU-1
@@ -522,7 +554,7 @@ impl RegisterService {
         }
         fields.remove("item_name");
         let mut record = read_record(id, &fields, Provenance::Local)?;
-        if store::load(&mut tx, id).await?.is_some() {
+        if store::load(&mut tx, self.id, id).await?.is_some() {
             return Err(RegisterError::NotFound);
         }
         if row
@@ -531,7 +563,7 @@ impl RegisterService {
         {
             return Err(RegisterError::NotFound);
         }
-        let (context, names) = context(&mut tx, &record).await?;
+        let (context, names) = context(&mut tx, self.id, &record).await?;
         let before = previous.map(|r| &r.record);
         context.check(&record, before.as_slice())?;
         if by == PlanningActor::Agent && person_only(before, &record) {
@@ -554,6 +586,7 @@ impl RegisterService {
         name_item(&mut record, before, &names);
         let written = write(
             &mut tx,
+            self.id,
             row.as_ref(),
             &record,
             state,
@@ -576,14 +609,17 @@ impl RegisterService {
     ) -> Result<PlanningOut, RegisterError> {
         let _writer = self.inner.write.lock().await;
         let mut tx = store::begin(&self.inner.pool).await?;
-        let row = load(&mut tx, id)
+        self.held_elsewhere(&mut tx, &[("id".to_owned(), id)])
+            .await?;
+        let row = load(&mut tx, self.id, id)
             .await?
             .filter(|r| r.state != Stored::Removed)
             .ok_or(RegisterError::NotFound)?;
         let state = store::transition(Some(row.state), Event::Resolve)?;
         let conflict: Option<(String, Option<i64>)> = sqlx::query_as(
-            "SELECT theirs, theirs_revision FROM register_planning_conflicts WHERE record_id = ?",
+            "SELECT theirs, theirs_revision FROM register_planning_conflicts WHERE register_id = ? AND record_id = ?",
         )
+        .bind(self.id.to_string())
         .bind(id.to_string())
         .fetch_optional(&mut *tx)
         .await?;
@@ -592,7 +628,7 @@ impl RegisterService {
         let base = theirs_revision.or(row.base_revision);
         let written = match merge(&body(&row.record)?, &theirs, &choices)? {
             None => {
-                settle(&mut tx, id, Stored::Removed, base, self.now()).await?;
+                settle(&mut tx, self.id, id, Stored::Removed, base, self.now()).await?;
                 PlanningRow {
                     state: Stored::Removed,
                     ..row
@@ -601,16 +637,25 @@ impl RegisterService {
             Some(merged) => {
                 let mut record = read_record(id, &merged, Provenance::Local)?;
                 let theirs: Option<PlanningRecord> = serde_json::from_value(theirs)?;
-                let (context, names) = context(&mut tx, &record).await?;
+                let (context, names) = context(&mut tx, self.id, &record).await?;
                 let mut sides = vec![&row.record];
                 sides.extend(&theirs);
                 context.check(&record, &sides)?;
                 check_agreed(&context, theirs.as_ref(), &record)?;
                 name_item(&mut record, Some(&row.record), &names);
-                write(&mut tx, Some(&row), &record, state, base, self.now()).await?
+                write(
+                    &mut tx,
+                    self.id,
+                    Some(&row),
+                    &record,
+                    state,
+                    base,
+                    self.now(),
+                )
+                .await?
             }
         };
-        clear_conflict(&mut tx, id).await?;
+        clear_conflict(&mut tx, self.id, id).await?;
         tx.commit().await?;
         drop(_writer);
         self.planning_changed(&written).await?;
@@ -625,13 +670,13 @@ impl RegisterService {
         id: RegisterItemId,
         by: PlanningActor,
     ) -> Result<Option<Stored>, RegisterError> {
-        let Some(row) = load(tx, id).await? else {
+        let Some(row) = load(tx, self.id, id).await? else {
             return Ok(None);
         };
         if row.state == Stored::Removed {
             return Err(RegisterError::NotFound);
         }
-        let under = below(tx, id).await?;
+        let under = below(tx, self.id, id).await?;
         let exception = |r: &PlanningRow| r.record.kind() == PlanningKind::PatternException;
         if by == PlanningActor::Agent
             && (is_agreed(&row.record) || exception(&row) || under.iter().any(exception))
@@ -639,44 +684,26 @@ impl RegisterService {
             return Err(RegisterError::PersonOnly);
         }
         if row.record.kind() == PlanningKind::TargetLine {
-            let (context, _) = context(tx, &row.record).await?;
+            let (context, _) = context(tx, self.id, &row.record).await?;
             if of_agreed(&context, &row.record) {
                 context.line_of_agreed(as_line(Some(&row.record)), None)?;
             }
         }
         let state = store::transition(Some(row.state), Event::LocalDelete)?;
         let now = self.now();
-        settle(tx, id, state, row.base_revision, now).await?;
+        settle(tx, self.id, id, state, row.base_revision, now).await?;
         for child in under {
             let to = match child.state {
                 // The deletion of its parent settles a conflict: the record goes either way.
                 Stored::Draft(DraftState::Conflicting) => {
-                    clear_conflict(tx, child.record.id()).await?;
+                    clear_conflict(tx, self.id, child.record.id()).await?;
                     Stored::Draft(DraftState::Deleted)
                 }
                 from => store::transition(Some(from), Event::LocalDelete)?,
             };
-            settle(tx, child.record.id(), to, child.base_revision, now).await?;
+            settle(tx, self.id, child.record.id(), to, child.base_revision, now).await?;
         }
         Ok(Some(state))
-    }
-
-    /// Internal Logic 16 for planning records.
-    pub(crate) async fn prune_planning(
-        &self,
-        tx: &mut Transaction<'_, Sqlite>,
-        cutoff: &str,
-    ) -> Result<(), RegisterError> {
-        for sql in [
-            "DELETE FROM register_planning_versions WHERE recorded_to IS NOT NULL AND recorded_to < ?1 AND EXISTS \
-             (SELECT 1 FROM register_planning p WHERE p.id = record_id AND p.state = 'clean' AND p.version > register_planning_versions.version)",
-            "DELETE FROM register_planning_versions WHERE record_id IN (SELECT id FROM register_planning WHERE state = 'removed' AND updated_at < ?1)",
-            "DELETE FROM register_planning_conflicts WHERE record_id IN (SELECT id FROM register_planning WHERE state = 'removed' AND updated_at < ?1)",
-            "DELETE FROM register_planning WHERE state = 'removed' AND updated_at < ?1",
-        ] {
-            sqlx::query(sql).bind(cutoff).execute(&mut **tx).await?;
-        }
-        Ok(())
     }
 
     async fn planning_changed(&self, row: &PlanningRow) -> Result<(), RegisterError> {
@@ -694,6 +721,49 @@ impl RegisterService {
         .await;
         Ok(())
     }
+}
+
+/// Internal Logic 16 for the planning records of every register.
+pub(crate) async fn prune(
+    tx: &mut Transaction<'_, Sqlite>,
+    cutoff: &str,
+) -> Result<(), RegisterError> {
+    for sql in [
+        "DELETE FROM register_planning_versions WHERE recorded_to IS NOT NULL AND recorded_to < ?1 AND EXISTS \
+         (SELECT 1 FROM register_planning p WHERE p.register_id = register_planning_versions.register_id AND p.id = record_id \
+         AND p.state = 'clean' AND p.version > register_planning_versions.version)",
+        "DELETE FROM register_planning_versions WHERE (register_id, record_id) IN \
+         (SELECT register_id, id FROM register_planning WHERE state = 'removed' AND updated_at < ?1)",
+        "DELETE FROM register_planning_conflicts WHERE (register_id, record_id) IN \
+         (SELECT register_id, id FROM register_planning WHERE state = 'removed' AND updated_at < ?1)",
+        "DELETE FROM register_planning WHERE state = 'removed' AND updated_at < ?1 AND register_id IS NOT NULL",
+    ] {
+        sqlx::query(sql).bind(cutoff).execute(&mut **tx).await?;
+    }
+    Ok(())
+}
+
+/// Every id a record's fields name, each with its field.
+fn ids_in(fields: &Map<String, Value>) -> Vec<(String, RegisterItemId)> {
+    fn walk(at: &str, value: &Value, found: &mut Vec<(String, RegisterItemId)>) {
+        match value {
+            Value::String(text) => {
+                found.extend(
+                    RegisterItemId::parse(text)
+                        .ok()
+                        .map(|id| (at.to_owned(), id)),
+                );
+            }
+            Value::Array(values) => values.iter().for_each(|v| walk(at, v, found)),
+            Value::Object(fields) => fields.values().for_each(|v| walk(at, v, found)),
+            _ => {}
+        }
+    }
+    let mut found = Vec::new();
+    for (at, value) in fields {
+        walk(at, value, &mut found);
+    }
+    found
 }
 
 /// A record's body as its fields.

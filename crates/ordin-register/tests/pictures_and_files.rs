@@ -1091,6 +1091,27 @@ async fn files_and_pictures_of_the_large_register() {
     let file = json!({ "format": "ordin-register", "version": 1, "made_at": "2026-12-26T09:00:00.000Z",
         "app_version": "0", "fields": [], "elements": elements, "relations": relations, "planning": planning });
 
+    // Four other registers hold the same, and this one is empty again.
+    let preview = read(&rig, &file).await.unwrap();
+    let import = preview.import_id;
+    rig.service.apply_import(import, true).await.unwrap();
+    support::four_more(&rig.store).await;
+    for table in support::TABLES {
+        // Relations go before the elements they join.
+        let all = format!("DELETE FROM {table} WHERE register_id = ?");
+        let first = match table {
+            "register_items" => format!("{all} AND item_kind = 'relation'"),
+            _ => all.clone(),
+        };
+        for sql in [first, all] {
+            sqlx::query(sqlx::AssertSqlSafe(sql))
+                .bind(support::FIRST)
+                .execute(rig.store.sqlite().unwrap())
+                .await
+                .unwrap();
+        }
+    }
+
     let mut took = Vec::new();
     let started = Instant::now();
     let preview = read(&rig, &file).await.unwrap();

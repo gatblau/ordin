@@ -1862,7 +1862,11 @@ INSERT INTO register_planning_conflicts SELECT '00000000-0000-7000-8000-00000000
 
 DROP TABLE old_register_planning_conflicts; DROP TABLE old_register_planning_versions; DROP TABLE old_register_planning;
 DROP TABLE old_register_proposed_deletions; DROP TABLE old_register_publish_requests; DROP TABLE old_register_conflicts;
-DROP TABLE old_register_links; DROP TABLE old_register_versions; DROP TABLE old_register_items;
+DROP TABLE old_register_links; DROP TABLE old_register_versions;
+-- Dropping a table looks for rows that name each of its rows; without these two the time grows with the square of their number.
+CREATE INDEX old_register_items_from ON old_register_items(rel_from);
+CREATE INDEX old_register_items_to ON old_register_items(rel_to);
+DROP TABLE old_register_items;
 DROP TABLE register_settings;          -- its one row is now in register_registers
 
 CREATE VIRTUAL TABLE register_fts USING fts5(name, description, tags, content='', tokenize='unicode61');

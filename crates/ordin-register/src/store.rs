@@ -1,9 +1,9 @@
-//! Rows of `register_items` and `register_versions`, and the one draft-state transition function
+//! Rows of `register_items` and `register_versions`, each of one register, and the one draft-state transition function
 //! (RegisterService.md *Internal Logic* 4).
 
 use ordin_types::domain::register::{DraftState, ItemMeta, Provenance, SharedRevision};
 use ordin_types::time::Timestamp;
-use ordin_types::RegisterItemId;
+use ordin_types::{RegisterId, RegisterItemId};
 use sqlx::{Sqlite, SqliteConnection, Transaction};
 
 use sqlx::AssertSqlSafe;
@@ -168,10 +168,12 @@ pub(crate) fn from_row(row: Row) -> Result<ItemRow, RegisterError> {
 
 pub(crate) async fn load(
     conn: &mut SqliteConnection,
+    register: RegisterId,
     id: RegisterItemId,
 ) -> Result<Option<ItemRow>, RegisterError> {
-    let sql = format!("SELECT {ITEM_COLUMNS} FROM register_items WHERE id = ?");
+    let sql = format!("SELECT {ITEM_COLUMNS} FROM register_items WHERE register_id = ? AND id = ?");
     let row: Option<Row> = sqlx::query_as(AssertSqlSafe(sql))
+        .bind(register.to_string())
         .bind(id.to_string())
         .fetch_optional(conn)
         .await?;
@@ -180,14 +182,16 @@ pub(crate) async fn load(
 
 pub(crate) async fn load_many<'e, E>(
     exec: E,
+    register: RegisterId,
     where_sql: &str,
     binds: &[String],
 ) -> Result<Vec<ItemRow>, RegisterError>
 where
     E: sqlx::Executor<'e, Database = Sqlite>,
 {
-    let sql = format!("SELECT {ITEM_COLUMNS} FROM register_items WHERE {where_sql}");
-    let mut query = sqlx::query_as::<_, Row>(AssertSqlSafe(sql));
+    let sql =
+        format!("SELECT {ITEM_COLUMNS} FROM register_items WHERE register_id = ? AND {where_sql}");
+    let mut query = sqlx::query_as::<_, Row>(AssertSqlSafe(sql)).bind(register.to_string());
     for bind in binds {
         query = query.bind(bind);
     }
@@ -220,6 +224,7 @@ pub(crate) struct Columns {
 
 /// Everything one write puts in `register_items`.
 pub(crate) struct Write<'a> {
+    pub register: RegisterId,
     pub id: RegisterItemId,
     pub item_kind: &'static str,
     pub columns: Columns,
@@ -241,11 +246,11 @@ pub(crate) async fn write(
     let at = now.to_wire();
     let c = &item.columns;
     sqlx::query(
-        "INSERT INTO register_items (id, item_kind, core_type, rel_kind, rel_from, rel_to, body, state, base_revision, \
+        "INSERT INTO register_items (register_id, id, item_kind, core_type, rel_kind, rel_from, rel_to, body, state, base_revision, \
          version, provenance, updated_at, criticality, radar_ring, radar_quadrant, maturity_current, maturity_target, \
          maturity_assessed_on, business_fit, technical_fit, start_date, end_date) \
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) \
-         ON CONFLICT(id) DO UPDATE SET core_type = excluded.core_type, rel_kind = excluded.rel_kind, \
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) \
+         ON CONFLICT(register_id, id) DO UPDATE SET core_type = excluded.core_type, rel_kind = excluded.rel_kind, \
          rel_from = excluded.rel_from, rel_to = excluded.rel_to, body = excluded.body, state = excluded.state, \
          base_revision = excluded.base_revision, version = excluded.version, provenance = excluded.provenance, \
          updated_at = excluded.updated_at, criticality = excluded.criticality, radar_ring = excluded.radar_ring, \
@@ -254,6 +259,7 @@ pub(crate) async fn write(
          business_fit = excluded.business_fit, technical_fit = excluded.technical_fit, \
          start_date = excluded.start_date, end_date = excluded.end_date",
     )
+    .bind(item.register.to_string())
     .bind(item.id.to_string())
     .bind(item.item_kind)
     .bind(&c.core_type)
@@ -279,13 +285,15 @@ pub(crate) async fn write(
     .execute(&mut **tx)
     .await?;
     sqlx::query(
-        "UPDATE register_versions SET recorded_to = ? WHERE item_id = ? AND recorded_to IS NULL",
+        "UPDATE register_versions SET recorded_to = ? WHERE register_id = ? AND item_id = ? AND recorded_to IS NULL",
     )
     .bind(&at)
+    .bind(item.register.to_string())
     .bind(item.id.to_string())
     .execute(&mut **tx)
     .await?;
-    sqlx::query("INSERT INTO register_versions (item_id, version, body, recorded_at, recorded_to) VALUES (?,?,?,?,NULL)")
+    sqlx::query("INSERT INTO register_versions (register_id, item_id, version, body, recorded_at, recorded_to) VALUES (?,?,?,?,?,NULL)")
+        .bind(item.register.to_string())
         .bind(item.id.to_string())
         .bind(version)
         .bind(item.body)
@@ -298,33 +306,39 @@ pub(crate) async fn write(
 /// Changes only the state of a row (no new version: the content is unchanged).
 pub(crate) async fn set_state(
     tx: &mut Transaction<'_, Sqlite>,
+    register: RegisterId,
     id: RegisterItemId,
     state: Stored,
     now: Timestamp,
 ) -> Result<(), RegisterError> {
-    sqlx::query("UPDATE register_items SET state = ?, updated_at = ? WHERE id = ?")
-        .bind(state.as_str())
-        .bind(now.to_wire())
-        .bind(id.to_string())
-        .execute(&mut **tx)
-        .await?;
+    sqlx::query(
+        "UPDATE register_items SET state = ?, updated_at = ? WHERE register_id = ? AND id = ?",
+    )
+    .bind(state.as_str())
+    .bind(now.to_wire())
+    .bind(register.to_string())
+    .bind(id.to_string())
+    .execute(&mut **tx)
+    .await?;
     Ok(())
 }
 
 /// Sets the state and the shared revision the row is based on (no new version).
 pub(crate) async fn settle(
     tx: &mut Transaction<'_, Sqlite>,
+    register: RegisterId,
     id: RegisterItemId,
     state: Stored,
     base_revision: Option<i64>,
     now: Timestamp,
 ) -> Result<(), RegisterError> {
     sqlx::query(
-        "UPDATE register_items SET state = ?, base_revision = ?, updated_at = ? WHERE id = ?",
+        "UPDATE register_items SET state = ?, base_revision = ?, updated_at = ? WHERE register_id = ? AND id = ?",
     )
     .bind(state.as_str())
     .bind(base_revision)
     .bind(now.to_wire())
+    .bind(register.to_string())
     .bind(id.to_string())
     .execute(&mut **tx)
     .await?;
@@ -334,15 +348,17 @@ pub(crate) async fn settle(
 /// Keeps the other side of a conflict, replacing an earlier one.
 pub(crate) async fn record_conflict(
     tx: &mut Transaction<'_, Sqlite>,
+    register: RegisterId,
     id: RegisterItemId,
     theirs: &str,
     revision: Option<i64>,
     source: &str,
 ) -> Result<(), RegisterError> {
     sqlx::query(
-        "INSERT INTO register_conflicts (item_id, theirs, theirs_revision, source) VALUES (?,?,?,?) \
-         ON CONFLICT(item_id) DO UPDATE SET theirs = excluded.theirs, theirs_revision = excluded.theirs_revision, source = excluded.source",
+        "INSERT INTO register_conflicts (register_id, item_id, theirs, theirs_revision, source) VALUES (?,?,?,?,?) \
+         ON CONFLICT(register_id, item_id) DO UPDATE SET theirs = excluded.theirs, theirs_revision = excluded.theirs_revision, source = excluded.source",
     )
+    .bind(register.to_string())
     .bind(id.to_string())
     .bind(theirs)
     .bind(revision)
@@ -354,9 +370,11 @@ pub(crate) async fn record_conflict(
 
 pub(crate) async fn clear_conflict(
     tx: &mut Transaction<'_, Sqlite>,
+    register: RegisterId,
     id: RegisterItemId,
 ) -> Result<(), RegisterError> {
-    sqlx::query("DELETE FROM register_conflicts WHERE item_id = ?")
+    sqlx::query("DELETE FROM register_conflicts WHERE register_id = ? AND item_id = ?")
+        .bind(register.to_string())
         .bind(id.to_string())
         .execute(&mut **tx)
         .await?;

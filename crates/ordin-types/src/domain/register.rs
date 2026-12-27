@@ -10,6 +10,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::{RegisterId, WorkspaceId};
+
 pub mod planning;
 mod planning_reports;
 pub mod query;
@@ -19,6 +21,23 @@ pub mod rules;
 pub mod wire;
 
 pub use refusal::RegisterRefusal;
+
+/// Which of the person's registers a request is for. No type that crosses to a team server holds one.
+// spec: ordin-desktop/components/SharedTypes#ST-RG-1
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(tag = "in", rename_all = "snake_case")]
+pub enum RegisterAt {
+    /// The workspace's main register.
+    Main { workspace_id: WorkspaceId },
+    /// One the workspace shows beside it; reads only.
+    Shown {
+        workspace_id: WorkspaceId,
+        register: RegisterId,
+    },
+    /// From Settings, with no workspace.
+    Named { register: RegisterId },
+}
 
 /// The twelve core types of a register element.
 // spec: ordin-desktop/components/SharedTypes#ST-TS-1

@@ -141,6 +141,8 @@ uuid_id!(
     // spec: ordin-desktop/components/SharedTypes#ST-TS-1
     RegisterItemId,
     RegisterChangeId,
+    // spec: ordin-desktop/components/SharedTypes#ST-RG-1
+    RegisterId,
     TeamId,
     TeamItemId,
     TeamChangeSetId,

@@ -18,7 +18,7 @@ use crate::model::{
     Direction, ElementOut, Filter, FilterOp, NeighboursAnswer, NeighboursRequest, RegisterRead,
     RegisterReadOf, SearchRequest,
 };
-use crate::service::RegisterService;
+use crate::registers::Register;
 use crate::shared::is_shared;
 use crate::store;
 
@@ -150,7 +150,7 @@ fn fts_phrase(text: &str) -> String {
     format!("\"{}\"", text.replace('"', "\"\""))
 }
 
-impl RegisterService {
+impl Register {
     /// Internal Logic 8, local tier.
     pub async fn search(&self, req: SearchRequest) -> Result<Page<ElementOut>, RegisterError> {
         if is_shared(req.tier) {
@@ -166,7 +166,7 @@ impl RegisterService {
             "i.item_kind = 'element'".into(),
             "i.state != 'removed'".into(),
         ];
-        let mut binds: Vec<Bind> = Vec::new();
+        let mut binds: Vec<Bind> = vec![Bind::Text(self.id.to_string())];
         if !req.types.is_empty() {
             parts.push(format!(
                 "i.core_type IN ({})",
@@ -180,7 +180,7 @@ impl RegisterService {
             // spec: ordin-desktop/components/RegisterService#RGS-WR-6
             let marks = vec!["?"; req.states.len()].join(",");
             parts.push(format!(
-                "(i.state IN ({marks}) OR EXISTS (SELECT 1 FROM register_items r WHERE r.item_kind = 'relation' \
+                "(i.state IN ({marks}) OR EXISTS (SELECT 1 FROM register_items r WHERE r.register_id = i.register_id AND r.item_kind = 'relation' \
                  AND r.rel_from = i.id AND r.state IN ({marks})))"
             ));
             for _ in 0..2 {
@@ -214,7 +214,7 @@ impl RegisterService {
         }
         if let Some(text) = req.text.as_deref().filter(|t| !t.is_empty()) {
             parts.push(
-                "i.rowid IN (SELECT rowid FROM register_fts WHERE register_fts MATCH ?)".into(),
+                "i.row IN (SELECT rowid FROM register_fts WHERE register_fts MATCH ?)".into(),
             );
             binds.push(Bind::Text(fts_phrase(text)));
         }
@@ -237,7 +237,7 @@ impl RegisterService {
             binds.push(Bind::Text(last));
         }
         let sql = format!(
-            "SELECT {} FROM register_items i WHERE {} ORDER BY i.id LIMIT {}",
+            "SELECT {} FROM register_items i WHERE i.register_id = ? AND {} ORDER BY i.id LIMIT {}",
             store_columns(),
             parts.join(" AND "),
             limit + 1
@@ -296,7 +296,7 @@ impl RegisterService {
             });
         }
         let mut conn = self.inner.pool.acquire().await?;
-        store::load(&mut conn, req.id)
+        store::load(&mut conn, self.id, req.id)
             .await?
             .filter(|r| r.state.live())
             .ok_or(RegisterError::NotFound)?;
@@ -309,7 +309,7 @@ impl RegisterService {
                 "CASE WHEN r.rel_from = {node} THEN r.rel_to ELSE r.rel_from END",
             ),
         };
-        // Numbered parameters only: ?1 the item, ?2.. the kinds, then the depth.
+        // Numbered parameters only: ?1 the item, ?2.. the kinds, then the depth and the register.
         let kinds = if req.kinds.is_empty() {
             String::new()
         } else {
@@ -319,13 +319,14 @@ impl RegisterService {
             format!(" AND r.rel_kind IN ({})", marks.join(","))
         };
         let depth_mark = format!("?{}", req.kinds.len() + 2);
+        let register = format!("?{}", req.kinds.len() + 3);
         let live = "r.item_kind = 'relation' AND r.state NOT IN ('deleted','removed')";
         let sql = format!(
             "WITH RECURSIVE walk(rel_id, node, depth) AS ( \
-               SELECT r.id, {next0}, 1 FROM register_items r WHERE {live} AND {step0}{kinds} \
+               SELECT r.id, {next0}, 1 FROM register_items r WHERE r.register_id = {register} AND {live} AND {step0}{kinds} \
                UNION \
                SELECT r.id, {next1}, w.depth + 1 FROM register_items r JOIN walk w ON {step1} \
-               WHERE w.depth < {depth_mark} AND {live}{kinds} ) \
+               WHERE r.register_id = {register} AND w.depth < {depth_mark} AND {live}{kinds} ) \
              SELECT rel_id FROM (SELECT rel_id, min(depth) AS d FROM walk GROUP BY rel_id) ORDER BY d, rel_id LIMIT {cap}",
             next0 = next.replace("{node}", "?1"),
             step0 = step.replace("{node}", "?1"),
@@ -337,7 +338,7 @@ impl RegisterService {
         for kind in &req.kinds {
             query = query.bind(&kind.0);
         }
-        query = query.bind(i64::from(req.depth));
+        query = query.bind(i64::from(req.depth)).bind(self.id.to_string());
         let mut ids: Vec<String> = query
             .fetch_all(&self.inner.pool)
             .await?
@@ -352,6 +353,7 @@ impl RegisterService {
             let marks = vec!["?"; chunk.len()].join(",");
             let rows = store::load_many(
                 &self.inner.pool,
+                self.id,
                 &format!("id IN ({marks}) ORDER BY id"),
                 chunk,
             )
@@ -380,6 +382,7 @@ impl RegisterService {
             let marks = vec!["?"; chunk.len()].join(",");
             for row in store::load_many(
                 &self.inner.pool,
+                self.id,
                 &format!("id IN ({marks}) ORDER BY id"),
                 chunk,
             )

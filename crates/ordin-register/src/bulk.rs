@@ -7,14 +7,14 @@ use ordin_types::domain::register::planning::{PlanningKind, PlanningRecord, Targ
 use ordin_types::domain::register::{
     rules, CoreType, DraftState, ExtraFieldDecl, ExtraValue, FieldKey,
 };
-use ordin_types::RegisterItemId;
+use ordin_types::{RegisterId, RegisterItemId};
 use serde_json::json;
 use sqlx::{AssertSqlSafe, Sqlite, SqliteConnection, Transaction};
 
 use crate::error::RegisterError;
 use crate::model::{DeleteCount, DeleteWhat, FieldUse};
 use crate::planning::{self, PlanningRow};
-use crate::service::RegisterService;
+use crate::registers::Register;
 use crate::store::{self, Event, ItemRow, Stored};
 
 /// The most ids one request names.
@@ -44,9 +44,14 @@ impl Doomed {
     }
 }
 
-async fn doomed(conn: &mut SqliteConnection, what: &DeleteWhat) -> Result<Doomed, RegisterError> {
-    let items = store::load_many(&mut *conn, "state != 'removed' ORDER BY id", &[]).await?;
-    let records = planning::load_many(&mut *conn, "state != 'removed'", &[]).await?;
+async fn doomed(
+    conn: &mut SqliteConnection,
+    register: RegisterId,
+    what: &DeleteWhat,
+) -> Result<Doomed, RegisterError> {
+    let items =
+        store::load_many(&mut *conn, register, "state != 'removed' ORDER BY id", &[]).await?;
+    let records = planning::load_many(&mut *conn, register, "state != 'removed'", &[]).await?;
     let mut taken: HashSet<RegisterItemId> = HashSet::new();
     match what {
         DeleteWhat::Items { ids } => {
@@ -140,9 +145,10 @@ async fn doomed(conn: &mut SqliteConnection, what: &DeleteWhat) -> Result<Doomed
     for field in items.iter().filter(|r| r.item_kind == "field_decl") {
         let decl: ExtraFieldDecl = serde_json::from_str(&field.body)?;
         let held: Vec<String> = sqlx::query_scalar(
-            "SELECT id FROM register_items WHERE item_kind = 'element' AND core_type = ? \
+            "SELECT id FROM register_items WHERE register_id = ? AND item_kind = 'element' AND core_type = ? \
              AND state NOT IN ('deleted','removed') AND EXISTS (SELECT 1 FROM json_each(body, '$.extra') e WHERE e.key = ?)",
         )
+        .bind(register.to_string())
         .bind(decl.core_type.as_str())
         .bind(&decl.key.0)
         .fetch_all(&mut *conn)
@@ -158,6 +164,7 @@ async fn doomed(conn: &mut SqliteConnection, what: &DeleteWhat) -> Result<Doomed
 /// Moves rows of one table to the states their deletion gives them.
 async fn mark(
     tx: &mut Transaction<'_, Sqlite>,
+    register: RegisterId,
     table: &str,
     rows: impl Iterator<Item = (RegisterItemId, Stored)>,
     at: &str,
@@ -169,10 +176,11 @@ async fn mark(
     }
     for (state, ids) in to {
         sqlx::query(AssertSqlSafe(format!(
-            "UPDATE {table} SET state = ?, updated_at = ? WHERE id IN (SELECT value FROM json_each(?))"
+            "UPDATE {table} SET state = ?, updated_at = ? WHERE register_id = ? AND id IN (SELECT value FROM json_each(?))"
         )))
         .bind(state)
         .bind(at)
+        .bind(register.to_string())
         .bind(serde_json::to_string(&ids)?)
         .execute(&mut **tx)
         .await?;
@@ -180,12 +188,12 @@ async fn mark(
     Ok(())
 }
 
-impl RegisterService {
-    /// What [`RegisterService::delete_many`] would delete.
+impl Register {
+    /// What [`Register::delete_many`] would delete.
     // spec: ordin-desktop/components/RegisterService#RGS-IO-4
     pub async fn count_deletion(&self, what: DeleteWhat) -> Result<DeleteCount, RegisterError> {
         let mut tx = self.inner.pool.begin().await?;
-        Ok(doomed(&mut tx, &what).await?.count())
+        Ok(doomed(&mut tx, self.id, &what).await?.count())
     }
 
     /// Deletes what `what` names with what goes with it, when it is still what `expect` counted.
@@ -197,7 +205,11 @@ impl RegisterService {
     ) -> Result<DeleteCount, RegisterError> {
         let writer = self.inner.write.lock().await;
         let mut tx = store::begin(&self.inner.pool).await?;
-        let doomed = doomed(&mut tx, &what).await?;
+        if let DeleteWhat::Items { ids } = &what {
+            let named: Vec<_> = ids.iter().map(|id| ("ids".to_owned(), *id)).collect();
+            self.held_elsewhere(&mut tx, &named).await?;
+        }
+        let doomed = doomed(&mut tx, self.id, &what).await?;
         let count = doomed.count();
         if count != expect {
             return Err(RegisterError::VersionStale);
@@ -215,9 +227,9 @@ impl RegisterService {
         }
         let at = self.now().to_wire();
         let items = doomed.items.iter().map(|r| (r.id, r.state));
-        mark(&mut tx, "register_items", items, &at).await?;
+        mark(&mut tx, self.id, "register_items", items, &at).await?;
         let planning = doomed.planning.iter().map(|r| (r.record.id(), r.state));
-        mark(&mut tx, "register_planning", planning, &at).await?;
+        mark(&mut tx, self.id, "register_planning", planning, &at).await?;
         tx.commit().await?;
         drop(writer);
         self.withdraw_cards().await?;
@@ -240,8 +252,9 @@ impl RegisterService {
     pub async fn field_use(&self) -> Result<Vec<FieldUse>, RegisterError> {
         let held: Vec<(String, String, i64)> = sqlx::query_as(
             "SELECT i.core_type, e.key, count(*) FROM register_items i, json_each(i.body, '$.extra') e \
-             WHERE i.item_kind = 'element' AND i.state NOT IN ('deleted','removed') GROUP BY i.core_type, e.key",
+             WHERE i.register_id = ? AND i.item_kind = 'element' AND i.state NOT IN ('deleted','removed') GROUP BY i.core_type, e.key",
         )
+        .bind(self.id.to_string())
         .fetch_all(&self.inner.pool)
         .await?;
         let held: HashMap<(String, String), i64> =
@@ -276,7 +289,10 @@ impl RegisterService {
             .await?
             .filter(|r| r.state.live())
             .ok_or(RegisterError::NotFound)?;
-        if !held_values(&mut tx, core_type, &key).await?.is_empty() {
+        if !held_values(&mut tx, self.id, core_type, &key)
+            .await?
+            .is_empty()
+        {
             return Err(RegisterError::FieldInUse);
         }
         let state = self.delete_in(&mut tx, row.id).await?;
@@ -298,7 +314,7 @@ impl RegisterService {
         conn: &mut SqliteConnection,
         decl: &ExtraFieldDecl,
     ) -> Result<bool, RegisterError> {
-        let held = held_values(conn, decl.core_type, &decl.key).await?;
+        let held = held_values(conn, self.id, decl.core_type, &decl.key).await?;
         Ok(held.iter().any(|value| !rules::fits(decl, value)))
     }
 }
@@ -306,13 +322,15 @@ impl RegisterService {
 /// The different values the live elements of `core_type` hold for `key`.
 async fn held_values(
     conn: &mut SqliteConnection,
+    register: RegisterId,
     core_type: CoreType,
     key: &FieldKey,
 ) -> Result<Vec<ExtraValue>, RegisterError> {
     let values: Vec<String> = sqlx::query_scalar(
         "SELECT DISTINCT e.value FROM register_items i, json_each(i.body, '$.extra') e \
-         WHERE i.item_kind = 'element' AND i.core_type = ? AND i.state NOT IN ('deleted','removed') AND e.key = ?",
+         WHERE i.register_id = ? AND i.item_kind = 'element' AND i.core_type = ? AND i.state NOT IN ('deleted','removed') AND e.key = ?",
     )
+    .bind(register.to_string())
     .bind(core_type.as_str())
     .bind(&key.0)
     .fetch_all(conn)

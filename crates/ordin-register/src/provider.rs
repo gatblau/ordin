@@ -203,7 +203,8 @@ impl RegisterTool {
         arguments: Value,
     ) -> Result<ToolOutput, RegisterError> {
         let wrap = |r: Result<ToolOutput, ToolFailure>| r.map_err(|_| RegisterError::Store);
-        let s = &self.service;
+        // Every call reaches the one register there was, until a tool call names its register.
+        let s = &self.service.adopted().await?;
         match action {
             "search" => wrap(output(s.search(parse::<SearchRequest>(arguments)?).await?)),
             "get" => {
@@ -350,15 +351,22 @@ impl ToolProvider for RegisterTool {
                 .get("types")
                 .and_then(|t| serde_json::from_value(t.clone()).ok())
                 .unwrap_or_default();
-            check_filters(&filters, &types, &self.service.cached_decls()).map_err(|error| {
-                match error {
-                    RegisterRefusal::FilterFieldUnknown { at } => {
-                        problem(&at, "RGS_FILTER_FIELD_UNKNOWN")
-                    }
-                    RegisterRefusal::FilterOperator { at } => problem(&at, "RGS_FILTER_OPERATOR"),
-                    other => problem("/filters", other.code()),
+            // A field that any register declares passes: the call checks it again against its own.
+            let mut refused = None;
+            for decls in self.service.cached_decls() {
+                match check_filters(&filters, &types, &decls) {
+                    Ok(_) => return Ok(()),
+                    Err(error) => refused = Some(error),
                 }
-            })?;
+            }
+            return Err(match refused {
+                Some(RegisterRefusal::FilterFieldUnknown { at }) => {
+                    problem(&at, "RGS_FILTER_FIELD_UNKNOWN")
+                }
+                Some(RegisterRefusal::FilterOperator { at }) => problem(&at, "RGS_FILTER_OPERATOR"),
+                Some(other) => problem("/filters", other.code()),
+                None => problem("/filters", "filters: field, op and value each."),
+            });
         }
         Ok(())
     }

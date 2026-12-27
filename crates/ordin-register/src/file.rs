@@ -19,7 +19,7 @@ use ordin_types::domain::register::{
     RegisterRefusal, Relation, RelationEnd, WAITS_FOR,
 };
 use ordin_types::time::Timestamp;
-use ordin_types::RegisterItemId;
+use ordin_types::{RegisterId, RegisterItemId};
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 use sqlx::SqliteConnection;
@@ -30,7 +30,8 @@ use crate::model::{
     ImportChange, ImportDone, ImportId, ImportPreview, ImportRefusal, ImportRowOut, RegisterFile,
 };
 use crate::planning::{self, PlanningRow, ITEM_NAME_MAX};
-use crate::service::{lock, RegisterService};
+use crate::registers::Register;
+use crate::service::lock;
 use crate::shared::shared_id;
 use crate::store::{self, Event, ItemRow, Stored};
 
@@ -161,9 +162,12 @@ fn content_of(row: &ItemRow) -> Result<Content, RegisterError> {
 }
 
 impl Local {
-    async fn load(conn: &mut SqliteConnection) -> Result<(Local, [u8; 32]), RegisterError> {
-        let rows = store::load_many(&mut *conn, "1 = 1 ORDER BY id", &[]).await?;
-        let records = planning::load_many(conn, "1 = 1", &[]).await?;
+    async fn load(
+        conn: &mut SqliteConnection,
+        register: RegisterId,
+    ) -> Result<(Local, [u8; 32]), RegisterError> {
+        let rows = store::load_many(&mut *conn, register, "1 = 1 ORDER BY id", &[]).await?;
+        let records = planning::load_many(conn, register, "1 = 1", &[]).await?;
         // Any write changes a row's version, state or shared revision.
         let mut seen = Sha256::new();
         let mut all: HashMap<RegisterItemId, Held> = HashMap::new();
@@ -697,12 +701,12 @@ async fn aside<T: Send + 'static>(
     })
 }
 
-impl RegisterService {
+impl Register {
     /// The whole local register as one file.
     // spec: ordin-desktop/components/RegisterService#RGS-IO-1
     pub async fn export_file(&self) -> Result<RegisterFile, RegisterError> {
         let mut tx = self.inner.pool.begin().await?;
-        let (local, _) = Local::load(&mut tx).await?;
+        let (local, _) = Local::load(&mut tx, self.id).await?;
         drop(tx);
         let made_at = self.now();
         let file = aside(move || {
@@ -744,18 +748,19 @@ impl RegisterService {
     pub async fn read_import(&self, bytes: Vec<u8>) -> Result<ImportPreview, RegisterError> {
         let (made_at, items) = aside(move || parse(&bytes)).await??;
         let mut tx = self.inner.pool.begin().await?;
-        let (local, register) = Local::load(&mut tx).await?;
+        let (local, register) = Local::load(&mut tx, self.id).await?;
         drop(tx);
         let items = Arc::new(items);
         let read = items.clone();
         let plan = aside(move || plan(&local, &read, true)).await?;
         let id = ImportId(uuid::Uuid::now_v7());
-        *lock(&self.inner.preview) = Some(Preview {
+        let read = Preview {
             id,
             at: self.now(),
             register,
             items,
-        });
+        };
+        lock(&self.inner.previews).insert(self.id, read);
         let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
         let preview = ImportPreview {
             import_id: id,
@@ -789,17 +794,17 @@ impl RegisterService {
         let writer = self.inner.write.lock().await;
         let oldest = self.now().0 - chrono::Duration::minutes(PREVIEW_MINUTES);
         let (register, items) = {
-            let mut preview = lock(&self.inner.preview);
-            if preview.as_ref().is_some_and(|p| p.at.0 < oldest) {
-                *preview = None;
+            let mut previews = lock(&self.inner.previews);
+            if previews.get(&self.id).is_some_and(|p| p.at.0 < oldest) {
+                previews.remove(&self.id);
             }
-            match preview.as_ref().filter(|p| p.id == import_id) {
+            match previews.get(&self.id).filter(|p| p.id == import_id) {
                 Some(p) => (p.register, p.items.clone()),
                 None => return Err(RegisterError::ImportStale),
             }
         };
         let mut tx = store::begin(&self.inner.pool).await?;
-        let (local, now) = Local::load(&mut tx).await?;
+        let (local, now) = Local::load(&mut tx, self.id).await?;
         if now != register {
             return Err(RegisterError::ImportStale);
         }
@@ -832,12 +837,12 @@ impl RegisterService {
                         Some(HeldRow::Planning(row)) => Some(row),
                         _ => None,
                     };
-                    planning::write(&mut tx, row, record, state, base, self.now()).await?;
+                    planning::write(&mut tx, self.id, row, record, state, base, self.now()).await?;
                 }
             }
         }
         tx.commit().await?;
-        *lock(&self.inner.preview) = None;
+        lock(&self.inner.previews).remove(&self.id);
         drop(writer);
         self.withdraw_cards().await?;
         self.refresh_decls().await?;

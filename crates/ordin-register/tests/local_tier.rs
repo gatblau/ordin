@@ -691,7 +691,7 @@ mod tool {
     #[tokio::test]
     async fn permissions_per_action_and_level() {
         let rig = Rig::new().await;
-        let provider = rig.service.tool_provider();
+        let provider = rig.registers.tool_provider();
         let ws = WorkspaceId::new();
         let agent = AgentInstanceId::new();
         let args = |action: &str, app: ordin_types::RegisterItemId| match action {
@@ -726,9 +726,9 @@ mod tool {
             Some(RegisterAccess::ReadAndEdit),
             Some(RegisterAccess::ReadEditAndAskToPublish),
         ] {
-            rig.service.set_access(ws, agent, level).await.unwrap();
+            rig.registers.set_access(ws, agent, level).await.unwrap();
             assert_eq!(
-                rig.service.access(ws, agent).await.unwrap(),
+                rig.registers.access(ws, agent).await.unwrap(),
                 level.unwrap_or(RegisterAccess::None)
             );
             let offered = provider
@@ -782,7 +782,7 @@ mod tool {
 
     /// One call of the tool by Ordin: the structured answer, or the refusal's code.
     async fn ask(rig: &Rig, arguments: Value) -> Result<Value, String> {
-        let provider = rig.service.tool_provider();
+        let provider = rig.registers.tool_provider();
         provider
             .check_arguments(&key(), &arguments)
             .expect("arguments");
@@ -1357,7 +1357,7 @@ mod tool {
     #[tokio::test]
     async fn an_agent_reaches_targets_within_its_level_and_never_decides() {
         let rig = Rig::new().await;
-        let provider = rig.service.tool_provider();
+        let provider = rig.registers.tool_provider();
         let (ws, agent) = (WorkspaceId::new(), AgentInstanceId::new());
         let call = |arguments: Value| {
             let provider = provider.clone();
@@ -1388,7 +1388,7 @@ mod tool {
         let draft = json!({"action": "upsert_planning", "record": {"kind": "target", "name": "Drafted", "date": "2028-12-31"}});
 
         let read = Some(RegisterAccess::Read);
-        rig.service.set_access(ws, agent, read).await.unwrap();
+        rig.registers.set_access(ws, agent, read).await.unwrap();
         let listed = call(json!({"action": "list_planning", "kind": "target"}))
             .await
             .unwrap();
@@ -1408,7 +1408,7 @@ mod tool {
         assert_eq!(call(draft.clone()).await.unwrap_err(), "RGS_PERMISSION");
 
         let top = Some(RegisterAccess::ReadEditAndAskToPublish);
-        rig.service.set_access(ws, agent, top).await.unwrap();
+        rig.registers.set_access(ws, agent, top).await.unwrap();
         let drafted = call(draft).await.unwrap();
         assert_eq!(drafted["record"]["state"], "draft");
         let base = json!({"id": line, "kind": "target_line", "target": target, "outcome": "change", "item": app});
@@ -1443,7 +1443,7 @@ mod tool {
     #[tokio::test]
     async fn the_report_action_answers_the_portfolio_and_the_matrix() {
         let rig = Rig::new().await;
-        let provider = rig.service.tool_provider();
+        let provider = rig.registers.tool_provider();
         for (key_name, params, figures) in [
             ("portfolio", json!({}), 5),
             (
@@ -1476,7 +1476,7 @@ mod tool {
     #[tokio::test]
     async fn the_argument_check_names_an_unknown_filter_field() {
         let rig = Rig::new().await;
-        let provider = rig.service.tool_provider();
+        let provider = rig.registers.tool_provider();
         let problem = provider
             .check_arguments(&key(), &json!({"action": "search", "filters": [{"field": "nope", "op": "equals", "value": 1}]}))
             .unwrap_err();
@@ -1786,7 +1786,7 @@ async fn migration_2_over_a_register_at_migration_1() {
     .unwrap();
     apply(all).await;
     let after = steps().await;
-    assert_eq!(after.iter().map(|s| s.0).collect::<Vec<_>>(), [1, 2, 3]);
+    assert_eq!(after.iter().map(|s| s.0).collect::<Vec<_>>(), [1, 2, 3, 4]);
     assert_eq!(after[0], before[0], "migration 1 is as it was");
     let row: (String, Option<String>, Option<String>) = sqlx::query_as(
         "SELECT criticality, business_fit, technical_fit FROM register_items WHERE id = 'a'",
@@ -2776,9 +2776,10 @@ async fn portfolio_and_matrix_over_the_large_register() {
     for (id, item_kind, core_type, ends, body) in &items {
         let body = body.to_string();
         sqlx::query(
-            "INSERT INTO register_items (id, item_kind, core_type, rel_kind, rel_from, rel_to, body, state, version, provenance, updated_at) \
-             VALUES (?,?,?,?,?,?,?,'new',1,'local',?)",
+            "INSERT INTO register_items (register_id, id, item_kind, core_type, rel_kind, rel_from, rel_to, body, state, version, provenance, updated_at) \
+             VALUES (?,?,?,?,?,?,?,?,'new',1,'local',?)",
         )
+        .bind(support::FIRST)
         .bind(id)
         .bind(item_kind)
         .bind(core_type)
@@ -2791,8 +2792,9 @@ async fn portfolio_and_matrix_over_the_large_register() {
         .await
         .unwrap();
         sqlx::query(
-            "INSERT INTO register_versions (item_id, version, body, recorded_at) VALUES (?,1,?,?)",
+            "INSERT INTO register_versions (register_id, item_id, version, body, recorded_at) VALUES (?,?,1,?,?)",
         )
+        .bind(support::FIRST)
         .bind(id)
         .bind(&body)
         .bind(&at)
@@ -2801,6 +2803,7 @@ async fn portfolio_and_matrix_over_the_large_register() {
         .unwrap();
     }
     tx.commit().await.unwrap();
+    support::four_more(&rig.store).await;
     assert_eq!(items.len(), 25_000);
     for (key, params) in [
         (ReportKey::Portfolio, json!({})),

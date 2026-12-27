@@ -14,7 +14,7 @@ use ordin_journal::{
     MIGRATIONS,
 };
 use ordin_register::{
-    ElementInput, ElementOut, PlanningActor, PlanningInput, PlanningOut, RegisterService,
+    ElementInput, ElementOut, PlanningActor, PlanningInput, PlanningOut, Register, RegisterService,
     RelationInput, RelationOut, ReportAnswer, ReportKey, ReportRequest,
 };
 use ordin_server_connector::{ConnectorConfig, ServerConnector};
@@ -64,11 +64,104 @@ impl DesktopKeyStore for NoKeys {
 }
 
 pub struct Rig {
-    pub service: RegisterService,
+    /// Every register, and what belongs to none.
+    pub registers: RegisterService,
+    /// The one register the rig starts with.
+    pub service: Register,
     pub store: Datastore,
     pub journal: Journal,
     pub now: Arc<Mutex<Timestamp>>,
     _dir: TempDir,
+}
+
+/// The register migration 4 makes of the one before it.
+pub const FIRST: &str = "00000000-0000-7000-8000-000000000001";
+
+/// Makes that register as the migration does, for a store that starts empty.
+pub async fn seed(store: &Datastore) {
+    sqlx::query(
+        "INSERT INTO register_registers (id, name, name_key, adopt, created_at) \
+         VALUES (?, 'My architecture', 'my architecture', 1, '2026-12-01T00:00:00Z')",
+    )
+    .bind(FIRST)
+    .execute(store.sqlite().expect("sqlite"))
+    .await
+    .expect("a register");
+}
+
+/// The tables whose rows belong to a register, those that name others first.
+pub const TABLES: [&str; 9] = [
+    "register_planning_conflicts",
+    "register_planning_versions",
+    "register_planning",
+    "register_proposed_deletions",
+    "register_publish_requests",
+    "register_conflicts",
+    "register_links",
+    "register_versions",
+    "register_items",
+];
+
+async fn columns(store: &Datastore, table: &str) -> Vec<String> {
+    let sql = format!("SELECT name FROM pragma_table_info('{table}') WHERE name != 'row'");
+    let pool = store.sqlite().expect("sqlite");
+    let names = sqlx::query_scalar(sqlx::AssertSqlSafe(sql));
+    names.fetch_all(pool).await.expect("columns")
+}
+
+/// Every row of one register, its own included.
+pub async fn rows_of(store: &Datastore, register: &str) -> Vec<String> {
+    let mut rows = Vec::new();
+    for (table, key) in [("register_registers", "id")]
+        .into_iter()
+        .chain(TABLES.map(|t| (t, "register_id")))
+    {
+        let names = columns(store, table).await.join(", ");
+        let sql = format!(
+            "SELECT json_array('{table}', {names}) AS line FROM {table} WHERE {key} = ? ORDER BY line"
+        );
+        let found: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+            .bind(register)
+            .fetch_all(store.sqlite().expect("sqlite"))
+            .await
+            .expect("rows");
+        rows.extend(found);
+    }
+    rows
+}
+
+/// Four more registers with everything the first one holds, under the same ids.
+pub async fn four_more(store: &Datastore) {
+    let pool = store.sqlite().expect("sqlite");
+    let mut tx = pool.begin().await.expect("begin");
+    for n in 2..=5 {
+        let id = format!("00000000-0000-7000-8000-00000000000{n}");
+        sqlx::query("INSERT INTO register_registers (id, name, name_key, created_at) VALUES (?1, ?1, ?1, '2026-12-01T00:00:00Z')")
+            .bind(&id)
+            .execute(&mut *tx)
+            .await
+            .expect("a register");
+        for (table, order) in [
+            ("register_items", "ORDER BY item_kind = 'relation'"),
+            ("register_versions", ""),
+            ("register_planning", ""),
+            ("register_planning_versions", ""),
+        ] {
+            let mut names = columns(store, table).await;
+            names.retain(|name| name != "register_id");
+            let names = names.join(", ");
+            let sql = format!(
+                "INSERT INTO {table} (register_id, {names}) SELECT ?, {names} FROM {table} WHERE register_id = ? {order}"
+            );
+            sqlx::query(sqlx::AssertSqlSafe(sql))
+                .bind(&id)
+                .bind(FIRST)
+                .execute(&mut *tx)
+                .await
+                .expect("copied");
+        }
+    }
+    tx.commit().await.expect("commit");
 }
 
 pub fn day(raw: &str) -> NaiveDate {
@@ -103,6 +196,7 @@ impl Rig {
             .apply(&store, ApplyMode::ApplyPending)
             .await
             .expect("migrations");
+        seed(&store).await;
         let journal = Journal::start(
             store.clone(),
             JournalOptions {
@@ -134,23 +228,25 @@ impl Rig {
             Arc::new(NoKeys),
         )
         .expect("connector");
-        let service = RegisterService::new(journal.clone(), approvals, Arc::new(connector))
+        let registers = RegisterService::new(journal.clone(), approvals, Arc::new(connector))
             .expect("register");
         let now = Arc::new(Mutex::new(at("2027-01-01")));
         let clock = now.clone();
         let tick = Arc::new(Mutex::new(0i64));
-        service.set_clock(Arc::new(move || {
+        registers.set_clock(Arc::new(move || {
             // Each read is one millisecond later, so two writes never share an instant.
             let mut n = tick.lock().unwrap();
             *n += 1;
             let base = *clock.lock().unwrap();
             Timestamp(base.0 + chrono::Duration::milliseconds(*n))
         }));
-        service
+        registers
             .start(tokio_util::sync::CancellationToken::new())
             .await
             .expect("start");
+        let service = registers.adopted().await.expect("the register");
         Rig {
+            registers,
             service,
             store,
             journal,

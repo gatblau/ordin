@@ -36,6 +36,12 @@ error-rgs-import-unreadable = Ce fichier n'est pas un registre d'architecture, o
 error-rgs-import-too-new = Ce fichier a été créé avec une version plus récente d'ordin. Mettez ordin à jour, puis réessayez.
 error-rgs-import-stale = Votre registre a changé depuis que vous avez ouvert le fichier. Ouvrez-le à nouveau pour voir ce qu'il changerait maintenant.
 error-rgs-field-in-use = Certains éléments utilisent encore ce champ. Videz-le d'abord sur ces éléments.
+error-rgs-no-register = Cet espace de travail n'a pas encore de registre d'architecture. Ouvrez Architecture pour en choisir un.
+error-rgs-register-unknown = Cet espace de travail n'utilise pas ce registre.
+error-rgs-register-name = Vous avez déjà un registre portant ce nom. Choisissez un autre nom.
+error-rgs-register-limit = C'est plus de registres qu'ordin ne peut en conserver ou en afficher ici. Supprimez-en un d'abord.
+error-rgs-other-register = Cela appartient à un autre registre, qui peut seulement être lu ici. Copiez-le dans ce registre pour y travailler.
+error-rgs-team-taken = Un autre de vos registres est déjà connecté à cette équipe. Une équipe a un registre sur chaque ordinateur.
 # ordin-register-runtime, Register Runtime: the shared register on the team server
 error-rrt-invalid = Certaines de ces modifications enfreignent les règles du registre, aucune n'a donc été partagée. Corrigez-les et publiez à nouveau.
 error-rrt-not-found = Cet élément n'est pas dans le registre partagé.

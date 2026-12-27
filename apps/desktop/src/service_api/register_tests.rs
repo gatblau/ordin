@@ -69,6 +69,18 @@ fn api(runner: &ModuleRunner, shell: Arc<OnePath>) -> DesktopServiceApi {
     )
 }
 
+/// The register that migration 4 makes of the one before it.
+async fn seed(runner: &ModuleRunner) {
+    let journal = runner.modules.journal.clone().expect("the journal");
+    sqlx::query(
+        "INSERT INTO register_registers (id, name, name_key, adopt, created_at) VALUES \
+         ('00000000-0000-7000-8000-000000000001', 'Mine', 'mine', 1, '2026-12-01T00:00:00Z')",
+    )
+    .execute(journal.datastore().sqlite().expect("sqlite"))
+    .await
+    .unwrap();
+}
+
 async fn call(api: &DesktopServiceApi, name: &str, input: Value) -> Result<Value, String> {
     dispatch(api, &context(), command(name).expect("row"), input)
         .await
@@ -82,6 +94,7 @@ async fn call(api: &DesktopServiceApi, name: &str, input: Value) -> Result<Value
 async fn a_register_goes_out_and_comes_back() {
     let dir = TempDir::new("register-file");
     let runner = wire_all(&dir).await;
+    seed(&runner).await;
     let path = dir.path().join("mine.ordin-register.json");
     let shell = Arc::new(OnePath::default());
     *shell.path.lock().unwrap() = Some(path.clone());
@@ -145,6 +158,7 @@ async fn a_register_goes_out_and_comes_back() {
 async fn dialogs_that_end_without_a_file() {
     let dir = TempDir::new("register-dialogs");
     let runner = wire_all(&dir).await;
+    seed(&runner).await;
     let refused = |answer: Result<Value, String>| answer.unwrap_err();
     let document = json!({ "title": "T", "as_of": "", "sections": [{ "heading": "H", "parts": [{ "part": "text", "text": "x" }] }] });
     let export = json!({ "file_name": "Register" });

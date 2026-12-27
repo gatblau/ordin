@@ -189,6 +189,6 @@ async fn the_front_accepts_the_register_tool_as_the_desktop_starts() {
         None,
     );
     front
-        .register(rig.service.tool_provider())
+        .register(rig.registers.tool_provider())
         .expect("the front takes the register tool");
 }

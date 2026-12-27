@@ -10,7 +10,7 @@ use serde_json::{json, Map, Value};
 
 use crate::error::RegisterError;
 use crate::model::{ExportItem, ImportBatch, ImportItem, ImportManifest, ImportRow, RejectedRow};
-use crate::service::RegisterService;
+use crate::registers::Register;
 use crate::store::{self, Columns, Event, Stored, Write};
 
 /// Rows per transaction of an import.
@@ -22,7 +22,7 @@ enum Applied {
     Conflict(RegisterItemId),
 }
 
-impl RegisterService {
+impl Register {
     /// Internal Logic 13.
     // spec: ordin-desktop/components/RegisterService#RGS_UNKNOWN_TYPE
     pub async fn import_change_set(
@@ -77,7 +77,8 @@ impl RegisterService {
         scope: &str,
         external_id: &str,
     ) -> Result<Option<RegisterItemId>, RegisterError> {
-        let id: Option<(String,)> = sqlx::query_as("SELECT item_id FROM register_links WHERE connector = ? AND scope = ? AND external_id = ?")
+        let id: Option<(String,)> = sqlx::query_as("SELECT item_id FROM register_links WHERE register_id = ? AND connector = ? AND scope = ? AND external_id = ?")
+            .bind(self.id.to_string())
             .bind(&connector.0)
             .bind(scope)
             .bind(external_id)
@@ -99,7 +100,7 @@ impl RegisterService {
             .linked(tx, connector, &row.scope, &row.external_id)
             .await?
         {
-            Some(id) => store::load(tx, id)
+            Some(id) => store::load(tx, self.id, id)
                 .await?
                 .filter(|r| r.state != Stored::Removed),
             None => None,
@@ -143,9 +144,16 @@ impl RegisterService {
             Some(previous) => {
                 let state = store::transition(Some(previous.state), Event::ImportUpdate)?;
                 if state == Stored::Draft(ordin_types::domain::register::DraftState::Conflicting) {
-                    store::record_conflict(tx, id, &content.body()?, None, &provenance.stored())
-                        .await?;
-                    store::set_state(tx, id, state, self.now()).await?;
+                    store::record_conflict(
+                        tx,
+                        self.id,
+                        id,
+                        &content.body()?,
+                        None,
+                        &provenance.stored(),
+                    )
+                    .await?;
+                    store::set_state(tx, self.id, id, state, self.now()).await?;
                     Applied::Conflict(id)
                 } else {
                     content
@@ -164,10 +172,11 @@ impl RegisterService {
         };
         let now = self.now().to_wire();
         sqlx::query(
-            "INSERT INTO register_links (item_id, connector, scope, external_id, external_revision, exchanged_at) VALUES (?,?,?,?,?,?) \
-             ON CONFLICT(item_id, connector, scope) DO UPDATE SET external_id = excluded.external_id, \
+            "INSERT INTO register_links (register_id, item_id, connector, scope, external_id, external_revision, exchanged_at) VALUES (?,?,?,?,?,?,?) \
+             ON CONFLICT(register_id, item_id, connector, scope) DO UPDATE SET external_id = excluded.external_id, \
              external_revision = excluded.external_revision, exchanged_at = excluded.exchanged_at",
         )
+        .bind(self.id.to_string())
         .bind(id.to_string())
         .bind(&connector.0)
         .bind(&row.scope)
@@ -188,7 +197,7 @@ impl RegisterService {
         let mut out = Vec::with_capacity(ids.len());
         for id in ids {
             let mut conn = self.inner.pool.acquire().await?;
-            let row = store::load(&mut conn, id)
+            let row = store::load(&mut conn, self.id, id)
                 .await?
                 .filter(|r| r.state.live())
                 .ok_or(RegisterError::NotFound)?;
@@ -202,8 +211,9 @@ impl RegisterService {
             let last_exchanged = match links.iter().map(|l| l.exchanged_at).max() {
                 Some(at) => {
                     let body: Option<(String,)> = sqlx::query_as(
-                        "SELECT body FROM register_versions WHERE item_id = ? AND recorded_at <= ? ORDER BY version DESC LIMIT 1",
+                        "SELECT body FROM register_versions WHERE register_id = ? AND item_id = ? AND recorded_at <= ? ORDER BY version DESC LIMIT 1",
                     )
+                    .bind(self.id.to_string())
                     .bind(id.to_string())
                     .bind(at.to_wire())
                     .fetch_optional(&self.inner.pool)
@@ -230,15 +240,18 @@ impl RegisterService {
         link: ExternalLink,
     ) -> Result<(), RegisterError> {
         let mut conn = self.inner.pool.acquire().await?;
-        store::load(&mut conn, id)
+        self.held_elsewhere(&mut conn, &[("id".to_owned(), id)])
+            .await?;
+        store::load(&mut conn, self.id, id)
             .await?
             .filter(|r| r.state != Stored::Removed)
             .ok_or(RegisterError::NotFound)?;
         sqlx::query(
-            "INSERT INTO register_links (item_id, connector, scope, external_id, external_revision, exchanged_at) VALUES (?,?,?,?,?,?) \
-             ON CONFLICT(item_id, connector, scope) DO UPDATE SET external_id = excluded.external_id, \
+            "INSERT INTO register_links (register_id, item_id, connector, scope, external_id, external_revision, exchanged_at) VALUES (?,?,?,?,?,?,?) \
+             ON CONFLICT(register_id, item_id, connector, scope) DO UPDATE SET external_id = excluded.external_id, \
              external_revision = excluded.external_revision, exchanged_at = excluded.exchanged_at",
         )
+        .bind(self.id.to_string())
         .bind(id.to_string())
         .bind(&link.connector.0)
         .bind(&link.scope)
@@ -258,13 +271,16 @@ impl RegisterService {
         reason: String,
     ) -> Result<ProposedDeletionId, RegisterError> {
         let mut conn = self.inner.pool.acquire().await?;
-        store::load(&mut conn, id)
+        self.held_elsewhere(&mut conn, &[("id".to_owned(), id)])
+            .await?;
+        store::load(&mut conn, self.id, id)
             .await?
             .filter(|r| r.state.live())
             .ok_or(RegisterError::NotFound)?;
         let proposal = ProposedDeletionId::new();
-        sqlx::query("INSERT INTO register_proposed_deletions (id, item_id, connector, reason, state, created_at) VALUES (?,?,?,?,'proposed',?)")
+        sqlx::query("INSERT INTO register_proposed_deletions (id, register_id, item_id, connector, reason, state, created_at) VALUES (?,?,?,?,?,'proposed',?)")
             .bind(proposal.to_string())
+            .bind(self.id.to_string())
             .bind(id.to_string())
             .bind(&connector.0)
             .bind(&reason)
@@ -272,17 +288,11 @@ impl RegisterService {
             .execute(&mut *conn)
             .await?;
         drop(conn);
-        if let Err(error) = self
-            .inner
-            .journal
-            .append_event(
-                "register_deletion_proposed",
-                json!({ "id": proposal, "item_id": id, "connector": connector.0 }),
-            )
-            .await
-        {
-            tracing::warn!(target: "ordin::register", error = %error, "register.event_failed");
-        }
+        self.event(
+            "register_deletion_proposed",
+            json!({ "id": proposal, "item_id": id, "connector": connector.0 }),
+        )
+        .await;
         Ok(proposal)
     }
 
@@ -295,7 +305,8 @@ impl RegisterService {
         let _writer = self.inner.write.lock().await;
         let mut tx = store::begin(&self.inner.pool).await?;
         let row: Option<(String, String)> =
-            sqlx::query_as("SELECT item_id, state FROM register_proposed_deletions WHERE id = ?")
+            sqlx::query_as("SELECT item_id, state FROM register_proposed_deletions WHERE register_id = ? AND id = ?")
+                .bind(self.id.to_string())
                 .bind(id.to_string())
                 .fetch_optional(&mut *tx)
                 .await?;
@@ -307,11 +318,14 @@ impl RegisterService {
             let item = RegisterItemId::parse(&item).map_err(|_| RegisterError::Store)?;
             self.delete_in(&mut tx, item).await?;
         }
-        sqlx::query("UPDATE register_proposed_deletions SET state = ? WHERE id = ?")
-            .bind(if confirm { "confirmed" } else { "declined" })
-            .bind(id.to_string())
-            .execute(&mut *tx)
-            .await?;
+        sqlx::query(
+            "UPDATE register_proposed_deletions SET state = ? WHERE register_id = ? AND id = ?",
+        )
+        .bind(if confirm { "confirmed" } else { "declined" })
+        .bind(self.id.to_string())
+        .bind(id.to_string())
+        .execute(&mut *tx)
+        .await?;
         tx.commit().await?;
         if confirm {
             self.withdraw_cards().await?;
@@ -347,7 +361,7 @@ impl Content {
 
     pub(crate) async fn write(
         &self,
-        service: &RegisterService,
+        service: &Register,
         tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
         previous: Option<&store::ItemRow>,
         state: Stored,
@@ -367,6 +381,7 @@ impl Content {
                 tx,
                 previous,
                 Write {
+                    register: service.id,
                     id: previous.map_or(*id, |row| row.id),
                     item_kind: "field_decl",
                     columns: Columns::default(),

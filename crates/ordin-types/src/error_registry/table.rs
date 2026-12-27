@@ -5,7 +5,7 @@
 use super::RegistryEntry;
 
 #[rustfmt::skip]
-pub(super) static REGISTRY: [RegistryEntry; 2353] = [
+pub(super) static REGISTRY: [RegistryEntry; 2359] = [
     RegistryEntry { code: "ADRAFT_BRANCH_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-branch-invalid" },
     RegistryEntry { code: "ADRAFT_LIST_TOO_LONG", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-list-too-long" },
     RegistryEntry { code: "ADRAFT_NAME_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-name-invalid" },
@@ -1613,6 +1613,8 @@ pub(super) static REGISTRY: [RegistryEntry; 2353] = [
     RegistryEntry { code: "RGS_IMPORT_UNREADABLE", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-import-unreadable" },
     RegistryEntry { code: "RGS_NOT_CONNECTED", owner_crate: "ordin-register", http_status: Some(409), retryable: false, sentence_id: "rgs-not-connected" },
     RegistryEntry { code: "RGS_NOT_FOUND", owner_crate: "ordin-register", http_status: Some(404), retryable: false, sentence_id: "rgs-not-found" },
+    RegistryEntry { code: "RGS_NO_REGISTER", owner_crate: "ordin-register", http_status: Some(409), retryable: false, sentence_id: "rgs-no-register" },
+    RegistryEntry { code: "RGS_OTHER_REGISTER", owner_crate: "ordin-register", http_status: Some(409), retryable: false, sentence_id: "rgs-other-register" },
     RegistryEntry { code: "RGS_PARENT_LOOP", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-parent-loop" },
     RegistryEntry { code: "RGS_PARENT_NOT_ALLOWED", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-parent-not-allowed" },
     RegistryEntry { code: "RGS_PERMISSION", owner_crate: "ordin-register", http_status: Some(403), retryable: false, sentence_id: "rgs-permission" },
@@ -1621,6 +1623,9 @@ pub(super) static REGISTRY: [RegistryEntry; 2353] = [
     RegistryEntry { code: "RGS_PLANNING_LIMIT", owner_crate: "ordin-register", http_status: Some(409), retryable: false, sentence_id: "rgs-planning-limit" },
     RegistryEntry { code: "RGS_PLANNING_OUTCOME", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-planning-outcome" },
     RegistryEntry { code: "RGS_PLANNING_REFERENCE", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-planning-reference" },
+    RegistryEntry { code: "RGS_REGISTER_LIMIT", owner_crate: "ordin-register", http_status: Some(409), retryable: false, sentence_id: "rgs-register-limit" },
+    RegistryEntry { code: "RGS_REGISTER_NAME", owner_crate: "ordin-register", http_status: Some(409), retryable: false, sentence_id: "rgs-register-name" },
+    RegistryEntry { code: "RGS_REGISTER_UNKNOWN", owner_crate: "ordin-register", http_status: Some(404), retryable: false, sentence_id: "rgs-register-unknown" },
     RegistryEntry { code: "RGS_RELATION_CARDINALITY", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-relation-cardinality" },
     RegistryEntry { code: "RGS_RELATION_NOT_ALLOWED", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-relation-not-allowed" },
     RegistryEntry { code: "RGS_REPORT_PARAM", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-report-param" },
@@ -1632,6 +1637,7 @@ pub(super) static REGISTRY: [RegistryEntry; 2353] = [
     RegistryEntry { code: "RGS_STATE_TRANSITION", owner_crate: "ordin-register", http_status: Some(409), retryable: false, sentence_id: "rgs-state-transition" },
     RegistryEntry { code: "RGS_STORE", owner_crate: "ordin-register", http_status: Some(500), retryable: true, sentence_id: "rgs-store" },
     RegistryEntry { code: "RGS_TARGET_AGREED", owner_crate: "ordin-register", http_status: Some(409), retryable: false, sentence_id: "rgs-target-agreed" },
+    RegistryEntry { code: "RGS_TEAM_TAKEN", owner_crate: "ordin-register", http_status: Some(409), retryable: false, sentence_id: "rgs-team-taken" },
     RegistryEntry { code: "RGS_UNKNOWN_FIELD", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-unknown-field" },
     RegistryEntry { code: "RGS_UNKNOWN_TYPE", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-unknown-type" },
     RegistryEntry { code: "RGS_VALIDITY", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-validity" },

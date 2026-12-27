@@ -11,10 +11,10 @@ use ordin_types::time::Timestamp;
 use crate::error::RegisterError;
 use crate::model::{RegisterRead, RegisterReadOf, ReportAnswer, ReportRequest};
 use crate::planning;
-use crate::service::RegisterService;
+use crate::registers::Register;
 use crate::store;
 
-impl RegisterService {
+impl Register {
     /// Internal Logic 15.
     pub async fn report(&self, req: ReportRequest) -> Result<ReportAnswer, RegisterError> {
         let plan = ReportPlan::parse(&req, self.today())?;
@@ -37,6 +37,7 @@ impl RegisterService {
         };
         let rows = store::load_many(
             &self.inner.pool,
+            self.id,
             "item_kind IN ('element','relation') AND state NOT IN ('deleted','removed') ORDER BY id",
             &[],
         )
@@ -57,7 +58,7 @@ impl RegisterService {
         }
         if plan.reads_planning() {
             let mut conn = self.inner.pool.acquire().await?;
-            let records = planning::load_many(&mut conn, planning::LIVE, &[]).await?;
+            let records = planning::load_many(&mut conn, self.id, planning::LIVE, &[]).await?;
             inputs.planning = records.into_iter().map(|row| row.record).collect();
         }
         let (figures, truncated) = plan.run(&inputs)?;
@@ -80,10 +81,11 @@ impl RegisterService {
         core_type: CoreType,
     ) -> Result<Vec<RecordedVersion>, RegisterError> {
         let rows: Vec<(String, String, Option<String>)> = sqlx::query_as(
-            "SELECT v.body, v.recorded_at, v.recorded_to FROM register_versions v JOIN register_items i ON i.id = v.item_id \
-             WHERE i.item_kind = 'element' AND i.core_type = ? AND i.state NOT IN ('deleted','removed') \
+            "SELECT v.body, v.recorded_at, v.recorded_to FROM register_versions v JOIN register_items i ON i.register_id = v.register_id AND i.id = v.item_id \
+             WHERE i.register_id = ? AND i.item_kind = 'element' AND i.core_type = ? AND i.state NOT IN ('deleted','removed') \
              ORDER BY v.recorded_at, v.version",
         )
+        .bind(self.id.to_string())
         .bind(core_type.as_str())
         .fetch_all(&self.inner.pool)
         .await?;
@@ -101,10 +103,11 @@ impl RegisterService {
     /// Every version of the live relations of `kind`, oldest first.
     async fn recorded_relations(&self, kind: &str) -> Result<Vec<RecordedRelation>, RegisterError> {
         let rows: Vec<(String, String, Option<String>)> = sqlx::query_as(
-            "SELECT v.body, v.recorded_at, v.recorded_to FROM register_versions v JOIN register_items i ON i.id = v.item_id \
-             WHERE i.item_kind = 'relation' AND i.rel_kind = ? AND i.state NOT IN ('deleted','removed') \
+            "SELECT v.body, v.recorded_at, v.recorded_to FROM register_versions v JOIN register_items i ON i.register_id = v.register_id AND i.id = v.item_id \
+             WHERE i.register_id = ? AND i.item_kind = 'relation' AND i.rel_kind = ? AND i.state NOT IN ('deleted','removed') \
              ORDER BY v.recorded_at, v.version",
         )
+        .bind(self.id.to_string())
         .bind(kind)
         .fetch_all(&self.inner.pool)
         .await?;

@@ -285,7 +285,8 @@ async fn a_newer_register_revision_shows_in_the_status() {
     let (backend, team) = (BackendId::new(), TeamId::new());
     let journal = runner.modules.journal.clone().expect("the journal");
     sqlx::query(
-        "INSERT OR REPLACE INTO register_settings (id, backend_id, team_id) VALUES (1, ?, ?)",
+        "INSERT INTO register_registers (id, name, name_key, backend_id, team_id, adopt, created_at) \
+         VALUES ('00000000-0000-7000-8000-000000000001', 'Mine', 'mine', ?, ?, 1, '2026-12-01T00:00:00Z')",
     )
     .bind(backend.to_string())
     .bind(team.to_string())
@@ -321,7 +322,7 @@ async fn a_newer_register_revision_shows_in_the_status() {
     // The routing ends when the bridge closes, after everything sent before.
     drop(events);
     routing.await.unwrap();
-    let status = register.status().await.unwrap();
+    let status = register.adopted().await.unwrap().status().await.unwrap();
     assert_eq!(status.newer_revision, Some(SharedRevision(4)));
 }
 

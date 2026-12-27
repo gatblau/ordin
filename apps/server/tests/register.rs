@@ -23,16 +23,16 @@ use ordin_mcp_front::{
 };
 use ordin_register::{
     Choice, DeleteWhat, ElementDetail, ElementInput, FieldChoice, ImportBatch, ImportItem,
-    ImportRow, PlanningActor, PlanningDetail, PlanningInput, PublishAsker, PublishOutcome,
-    PublishRequest, PullOutcome, RegisterAccess, RegisterError, RegisterService, RelationInput,
-    ReportAnswer, ReportKey, ReportRequest, SearchRequest,
+    ImportRow, Need, PlanningActor, PlanningDetail, PlanningInput, PublishAsker, PublishOutcome,
+    PublishRequest, PullOutcome, Register, RegisterAccess, RegisterError, RegisterService,
+    RelationInput, ReportAnswer, ReportKey, ReportRequest, SearchRequest,
 };
 use ordin_server_connector::{ConnectorConfig, ServerConnector};
 use ordin_service_api::commands::ConnectServer;
 use ordin_types::domain::register::planning::PlanningRecord;
 use ordin_types::domain::register::{
-    ConnectorName, DraftState, ExtraFieldDecl, Provenance, SharedRevision, TeamFunction, TeamRole,
-    Tier,
+    ConnectorName, DraftState, ExtraFieldDecl, Provenance, RegisterAt, SharedRevision,
+    TeamFunction, TeamRole, Tier,
 };
 use ordin_types::domain::runs::ApprovalState;
 use ordin_types::wire::approval::{ApprovalContent, ApprovalPress, PressDecision};
@@ -46,7 +46,9 @@ use tokio_util::sync::CancellationToken;
 
 /// A desktop with the register: paired with the server and connected to its team.
 struct Desk {
-    register: RegisterService,
+    /// Every register of the desktop, and the one it works in.
+    registers: RegisterService,
+    register: Register,
     approvals: Arc<ApprovalService>,
     connector: Arc<ServerConnector>,
     store: Datastore,
@@ -131,9 +133,20 @@ impl Desk {
             .connect(ConnectServer::PairingLine { line })
             .await
             .expect("pair");
-        let register = RegisterService::new(journal, approvals.clone(), connector.clone()).unwrap();
-        register.start(stop.clone()).await.unwrap();
+        // The register migration 4 makes of the one before it.
+        sqlx::query(
+            "INSERT INTO register_registers (id, name, name_key, adopt, created_at) VALUES \
+             ('00000000-0000-7000-8000-000000000001', 'My architecture', 'my architecture', 1, '2026-12-01T00:00:00Z')",
+        )
+        .execute(store.sqlite().unwrap())
+        .await
+        .unwrap();
+        let registers =
+            RegisterService::new(journal, approvals.clone(), connector.clone()).unwrap();
+        registers.start(stop.clone()).await.unwrap();
+        let register = registers.adopted().await.unwrap();
         let desk = Desk {
+            registers,
             register,
             approvals,
             connector,
@@ -293,14 +306,14 @@ impl Desk {
             only_needed_parts: false,
             via: CallVia::Harness,
         };
-        self.register
+        self.registers
             .tool_provider()
             .call(ctx, &key, arguments)
             .await
     }
 
     async fn level(&self, level: RegisterAccess) {
-        self.register
+        self.registers
             .set_access(self.workspace, self.agent, Some(level))
             .await
             .unwrap();
@@ -407,6 +420,75 @@ async fn the_register_function_switched_off_through_the_program() {
         }
         tokio::time::sleep(Duration::from_millis(200)).await;
     }
+}
+
+/// Connecting, publishing and pulling one register leaves another that holds the same ids as it was.
+// spec: ordin-desktop/components/RegisterService#RGS-NR-2
+#[tokio::test(flavor = "multi_thread")]
+async fn a_team_reaches_only_the_register_connected_to_it() {
+    let site = Site::started(&["Platform"]).await;
+    let mut ana = Desk::paired(&site, "ANA-MBP", "owner").await;
+    let ben = Desk::new(&site, "BEN-PC", "member").await;
+    let (a, b) = (ana.app("Billing").await, ana.app("Payments").await);
+    ana.relate("depends_on", a, b).await;
+    let date = json!({ "kind": "target", "name": "Stage", "date": "2028-12-31" });
+    let target = ana.plan(None, date).await;
+
+    // A second register, with the same content under the same ids.
+    let workspace_id = WorkspaceId::new();
+    for sql in [
+        "INSERT INTO register_registers (id, name, name_key, created_at) VALUES ('00000000-0000-7000-8000-000000000002', ?1, ?1, '')",
+        "INSERT INTO register_workspaces (workspace_id, register_id, role) VALUES (?1, '00000000-0000-7000-8000-000000000002', 'main')",
+    ] {
+        let done = sqlx::query(sql).bind(workspace_id.to_string());
+        done.execute(ana.store.sqlite().unwrap()).await.unwrap();
+    }
+    let at = RegisterAt::Main { workspace_id };
+    let other = ana.registers.at(at, Need::Change).await.unwrap();
+    let file = ana.register.export_file().await.unwrap().bytes;
+    let preview = other.read_import(file).await.unwrap();
+    other.apply_import(preview.import_id, true).await.unwrap();
+    let state = |register: Register| async move {
+        let mut seen = vec![format!("{:?}", register.status().await.unwrap())];
+        for id in [a, b] {
+            seen.push(format!(
+                "{:?}",
+                register.get(Tier::Local, id).await.unwrap()
+            ));
+        }
+        seen.push(format!(
+            "{:?}",
+            register.get_planning(Tier::Local, target).await
+        ));
+        seen
+    };
+    let before = state(other.clone()).await;
+
+    ana.register
+        .connect_team(ana.backend, ana.team)
+        .await
+        .unwrap();
+    assert_eq!(ana.publish(None).await, published(1, 4));
+    ben.pull().await;
+    ben.rename(a, "Billing 2").await;
+    ben.publish(None).await;
+    ana.registers.team_revision(ana.backend, ana.team, 2).await;
+    let newer = ana.register.status().await.unwrap().newer_revision;
+    assert_eq!(newer, Some(SharedRevision(2)));
+    assert_eq!(ana.pull().await.updated, 1);
+    assert_eq!(ana.now(a).await.0, "Billing 2");
+    assert_eq!(state(other.clone()).await, before);
+
+    // The second register has no team of its own.
+    ana.register = other;
+    assert_eq!(
+        ana.register.pull().await.unwrap_err().code(),
+        "RGS_NOT_CONNECTED"
+    );
+    assert_eq!(
+        ana.try_publish(None).await.unwrap_err().code(),
+        "RGS_NOT_CONNECTED"
+    );
 }
 
 // Scenario: Draft states through a publish, an edit, a pull and a deletion; and where each value came from.
@@ -1028,7 +1110,7 @@ async fn connecting_to_another_team_starts_from_the_whole_draft() {
     let (a, b) = (ana.app("A").await, ana.app("B").await);
     ana.publish(None).await;
     ana.register.delete(b).await.unwrap();
-    ana.register.team_revision(ana.backend, ana.team, 7).await;
+    ana.registers.team_revision(ana.backend, ana.team, 7).await;
     let status = ana.register.status().await.unwrap();
     assert_eq!(status.newer_revision, Some(SharedRevision(7)));
 
