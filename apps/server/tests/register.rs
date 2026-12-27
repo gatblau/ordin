@@ -24,8 +24,8 @@ use ordin_mcp_front::{
 use ordin_register::{
     Choice, DeleteWhat, ElementDetail, ElementInput, FieldChoice, ImportBatch, ImportItem,
     ImportRow, Need, PlanningActor, PlanningDetail, PlanningInput, PublishAsker, PublishOutcome,
-    PublishRequest, PullOutcome, Register, RegisterAccess, RegisterError, RegisterService,
-    RelationInput, ReportAnswer, ReportKey, ReportRequest, SearchRequest,
+    PublishRequest, PullOutcome, Register, RegisterAccess, RegisterChoice, RegisterError,
+    RegisterService, RelationInput, ReportAnswer, ReportKey, ReportRequest, SearchRequest,
 };
 use ordin_server_connector::{ConnectorConfig, ServerConnector};
 use ordin_service_api::commands::ConnectServer;
@@ -971,6 +971,48 @@ async fn an_edit_withdraws_an_agents_card_and_a_rejection_sends_nothing() {
     );
     let empty = ana.register.get(Tier::Shared, a).await;
     assert_eq!(empty.unwrap_err().code(), "RRT_NOT_FOUND");
+}
+
+/// A card that waits is withdrawn when the workspace it was asked from takes another main register, and when
+/// its register is deleted; the team's register stays as it is.
+// spec: ordin-desktop/components/RegisterService#RGS-NR-3
+// spec: ordin-desktop/components/RegisterService#RGS-NR-4
+#[tokio::test(flavor = "multi_thread")]
+async fn a_card_goes_with_the_choice_or_the_register_it_was_asked_for() {
+    let site = Site::started(&["Platform"]).await;
+    let ana = Desk::new(&site, "ANA-MBP", "member").await;
+    let ben = Desk::new(&site, "BEN-PC", "member").await;
+    ana.level(RegisterAccess::ReadEditAndAskToPublish).await;
+    let a = ana.app("Billing").await;
+    ana.publish(None).await;
+    ana.rename(a, "Billing 2").await;
+    let first = ana.register.id();
+    let second = ana.registers.create("Second".into(), None).await.unwrap();
+    let set = |workspace_id, main, shown| {
+        let choice = RegisterChoice { main, shown };
+        ana.registers.set_workspace(workspace_id, choice)
+    };
+    set(ana.workspace, first, vec![]).await.unwrap();
+    let other = WorkspaceId::new();
+    set(other, first, vec![]).await.unwrap();
+
+    let card = ana.agent_publish().await;
+    set(ana.workspace, first, vec![second.id]).await.unwrap();
+    set(other, second.id, vec![]).await.unwrap();
+    assert_eq!(ana.request_state(card).await, "pending");
+    set(ana.workspace, second.id, vec![first]).await.unwrap();
+    assert_eq!(ana.request_state(card).await, "withdrawn");
+    assert!(ana.press(card, PressDecision::Approve).await.is_err());
+
+    let card = ana.agent_publish().await;
+    let contents = ana.registers.contents(first).await.unwrap();
+    assert_eq!((contents.elements, contents.unpublished), (1, 1));
+    let deleted = ana.registers.delete_register(first, contents).await;
+    deleted.unwrap();
+    assert_eq!(ana.request_state(card).await, "withdrawn");
+    assert!(ana.press(card, PressDecision::Approve).await.is_err());
+    ben.pull().await;
+    assert_eq!(ben.now(a).await.0, "Billing");
 }
 
 // Scenario Outline: the permissions of `pull` and `publish` with a connected team.

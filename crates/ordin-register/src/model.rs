@@ -3,10 +3,64 @@
 
 use ordin_types::domain::register::{ExternalLink, SharedRevision};
 use ordin_types::time::Timestamp;
-use ordin_types::{ApprovalId, RegisterItemId, RunId, WorkspaceId};
+use ordin_types::{ApprovalId, BackendId, RegisterId, RegisterItemId, RunId, TeamId, WorkspaceId};
 use serde::{Deserialize, Serialize};
 
 pub use ordin_types::domain::register::wire::*;
+
+/// One register in the list of all.
+// spec: ordin-desktop/components/RegisterService#RGS-NR-1
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct RegisterSummary {
+    pub id: RegisterId,
+    pub name: String,
+    /// The live ones.
+    pub elements: u32,
+    pub team: Option<(BackendId, TeamId)>,
+    pub main_of: Vec<WorkspaceId>,
+    pub shown_in: Vec<WorkspaceId>,
+}
+
+/// What deleting a register would take, and which workspaces use it.
+// spec: ordin-desktop/components/RegisterService#RGS-NR-4
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct RegisterContents {
+    pub elements: u32,
+    pub relations: u32,
+    pub planning: u32,
+    pub fields: u32,
+    /// Changes no team server has, those in conflict included.
+    pub unpublished: u32,
+    pub main_of: Vec<WorkspaceId>,
+    pub shown_in: Vec<WorkspaceId>,
+}
+
+/// The registers of one workspace; the shown ones in the person's order.
+// spec: ordin-desktop/components/RegisterService#RGS-NR-3
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct WorkspaceRegisters {
+    pub main: Option<RegisterName>,
+    pub shown: Vec<RegisterName>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct RegisterName {
+    pub id: RegisterId,
+    pub name: String,
+}
+
+/// What a workspace is to use: one main register and at most four shown beside it.
+// spec: ordin-desktop/components/RegisterService#RGS-NR-3
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct RegisterChoice {
+    pub main: RegisterId,
+    pub shown: Vec<RegisterId>,
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

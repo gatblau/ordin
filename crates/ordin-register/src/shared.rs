@@ -55,6 +55,8 @@ pub(crate) const DELETED: &str = "deleted";
 pub(crate) struct Waiting {
     request: PublishRequest,
     agent: String,
+    /// The workspace the agent asked from.
+    workspace_id: WorkspaceId,
 }
 
 /// The team the register is connected to, and the last revision pulled from it.
@@ -764,7 +766,14 @@ impl Register {
             })
             .await
             .map_err(|error| RegisterError::passed(error.code(), error.retryable()))?;
-        lock(&self.inner.waiting).insert(card.approval_id, Waiting { request, agent });
+        lock(&self.inner.waiting).insert(
+            card.approval_id,
+            Waiting {
+                request,
+                agent,
+                workspace_id,
+            },
+        );
         sqlx::query(
             "INSERT INTO register_publish_requests (approval_id, register_id, change_set_hash, run_id, state, created_at) VALUES (?,?,?,?,'pending',?)",
         )
@@ -1004,12 +1013,14 @@ impl Register {
             .into_iter()
             .filter(|(register, _)| *register == self.id)
         {
-            if self.settle_request(id, "withdrawn").await? {
-                lock(&self.inner.waiting).remove(&id);
-                if let Err(error) = self.inner.approvals.withdraw(id).await {
-                    tracing::warn!(target: "ordin::register", code = error.code(), "register.withdraw_failed");
-                }
-            }
+            self.withdraw_card(id).await?;
+        }
+        Ok(())
+    }
+
+    async fn withdraw_card(&self, id: ApprovalId) -> Result<(), RegisterError> {
+        if self.settle_request(id, "withdrawn").await? {
+            take_back(&self.inner, id).await;
         }
         Ok(())
     }
@@ -1536,8 +1547,18 @@ impl Register {
     }
 }
 
+/// Takes a card whose request is settled away from the person.
+pub(crate) async fn take_back(inner: &Inner, id: ApprovalId) {
+    lock(&inner.waiting).remove(&id);
+    if let Err(error) = inner.approvals.withdraw(id).await {
+        tracing::warn!(target: "ordin::register", code = error.code(), "register.withdraw_failed");
+    }
+}
+
 /// Every publish card that waits, with the register it was asked for.
-async fn pending_cards(inner: &Inner) -> Result<Vec<(RegisterId, ApprovalId)>, RegisterError> {
+pub(crate) async fn pending_cards(
+    inner: &Inner,
+) -> Result<Vec<(RegisterId, ApprovalId)>, RegisterError> {
     let rows: Vec<(String, String)> = sqlx::query_as(
         "SELECT register_id, approval_id FROM register_publish_requests WHERE state = 'pending'",
     )
@@ -1586,6 +1607,21 @@ impl RegisterService {
             let known = newest.entry(id).or_default();
             *known = (*known).max(revision);
         }
+    }
+
+    /// Withdraws the publish cards that wait and were asked for from one workspace.
+    // spec: ordin-desktop/components/RegisterService#RGS-NR-3
+    pub(crate) async fn withdraw_cards_of(
+        &self,
+        workspace_id: WorkspaceId,
+    ) -> Result<(), RegisterError> {
+        for (register, id) in pending_cards(&self.inner).await? {
+            let from = lock(&self.inner.waiting).get(&id).map(|w| w.workspace_id);
+            if from == Some(workspace_id) {
+                self.one(register, None).withdraw_card(id).await?;
+            }
+        }
+        Ok(())
     }
 
     /// The person decided on a card (`approval_decided`): it is carried out on the register it was asked
