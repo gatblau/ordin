@@ -600,3 +600,20 @@ Feature: The register shared through a repository, in the database (DM-RG-6)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-28 — Tables for tickets and gaps (DM-GR-1) (ADR-153)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. **derivedFromHld:** 0.99.42 (ADR-153, decision 150).
+- **DM-GR-1** Three modules, each with its next forward step: the Authoring Service (`tickets`, `regroup_workflows`, two columns of `builder_runs`; AuthoringService.md), the Package Catalogue (step 4, two columns of `agent_instance_workspaces`; PKG-GR-4), and Self Improvement (its first step, with the tables of SelfImprovement.md as amended by SI-GR; nothing earlier exists). Every change adds; nothing is dropped, narrowed or filled in. Self Improvement and the Authoring Service have the same step for the personal server's database.
+
+```gherkin
+Feature: Tables for tickets and gaps (DM-GR-1)
+  Scenario: Happy path — a database in use
+    Then builder runs and agent instances have the content they had, and the new columns their defaults
+  Scenario: Edge case — an empty database
+    Then every step runs
+  Scenario: Error path — the step fails at its last statement
+    Then JRNL_MIGRATION_FAILED is reported and the file is as it was
+```
+
+**Gaps:** None.

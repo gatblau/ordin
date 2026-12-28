@@ -1411,3 +1411,53 @@ Feature: CHK-SA-1
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-28 — The grouping rules (CHK-GR-1 to CHK-GR-4) (ADR-153)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. **derivedFromHld:** 0.99.42 (ADR-153, decision 150). Counterparts: AgentModel.md AM-GR-1; AuthoringService.md AB-GR-2 to AB-GR-4, AB-EX-1. Fixed code; no model.
+
+- **CHK-GR-1 `check_regroup(plan: &RegroupPlan, scope: &SourceScope) -> Result<RegroupVerdict, CheckerError>`** (new). `RegroupVerdict { findings: Vec<Finding>, unknown: Vec<UnknownPair> }`, `UnknownPair { skill: String, other: String, about: judges | information }`. For each agent in `agents_after`, over its skills:
+  1. **Authority.** The authorities of the agents the skills came from, and of the agent they go to, are one value; else `group_authority_mixed`. A skill's authority is that of the agent it comes from. A skill only referred to has the authority of every agent of its repository that uses it; more than one value → the narrowest agent that uses it, in the order `RoutingOnly`, `DocumentOnly`, `SystemChanging`.
+  2. **Independence.** No skill's `judges` names another skill of the same agent; else `group_judges_own_work`. When either skill has no `grouping` → an `UnknownPair` about `judges`, once for each pair of a moved skill with another.
+  3. **Information.** The `information` lists of the skills are equal as sets; else `group_information_mixed`. One declared and the other not → an `UnknownPair` about `information`. Both not declared → the same pair.
+  4. **One job.** Two agents of the plan with the same `job` after trimming, lower case and single spaces → `group_same_job`.
+  5. **One copy.** Two parts of one kind in the target repository with equal content digests, or a skill of the plan copied where a reference resolves (ADR-090 order) → `group_two_copies`.
+  6. **Closure.** A command, rule, context resource or tool binding that a moved skill refers to and that does not resolve from the target agent → `group_part_left_behind`, naming it.
+- **CHK-GR-2 What cannot be waived.** `group_authority_mixed`, `group_judges_own_work`, `group_information_mixed` and `group_permissions_wider` are failures with no waiver, whoever asks. An `UnknownPair` is settled by the builder reviewer (AB-GR-3); *cannot tell* is a failure with the matching code.
+- **CHK-GR-3 Learning never widens.** `check_learned_change(added: &[String], rules_before: &[PartDigest], rules_after: &[PartDigest]) -> Vec<Finding>` (new); `PartDigest { identifier: String, digest: Sha256Hex }`. The Authoring Service's port `may_do_added(before, after) -> Vec<String>`, which the program answers with the Package Inspector's `compare_may_do`, gives `added`: each thing the agent could not do or read before. Any entry → `group_permissions_wider`. A rule or an evaluation of `rules_before` that is absent or changed in `rules_after` → `learned_change_removes_rule`, naming it. It runs for every change that begins with a proposal of Ordin, and for every regrouping.
+- **CHK-GR-4 Two expectations for test examples.** `ExpectationRule` gains `ResultLacks { text: String }` (case-insensitive substring absent from `final_message`) and `ResultWordsAtMost { words: u32 }` (words split on white space). `evidence` for the second is "81 words; at most 80".
+
+### Findings (rows added)
+
+| Condition | Finding code | Fix |
+|---|---|---|
+| Skills of different authority together | `group_authority_mixed` | `AskOrdin` |
+| A skill beside the skill it judges | `group_judges_own_work` | `AskOrdin` |
+| Skills with different kinds of information together | `group_information_mixed` | `AskOrdin` |
+| Two agents with one job | `group_same_job` | `ChangeItYourself { field: "job" }` |
+| A copy where a reference works | `group_two_copies` | `AskOrdin` |
+| Something the skill needs stays behind | `group_part_left_behind` | `AskOrdin` |
+| The change adds to what the agent may do or read | `group_permissions_wider` | `AskOrdin` |
+| The change drops or alters a rule or a check | `learned_change_removes_rule` | `AskOrdin` |
+
+```gherkin
+Feature: Grouping rules (CHK-GR)
+  Scenario: Happy path — two document skills with declared, equal lists
+    Then check_regroup returns no finding and no unknown pair
+  Scenario: Edge case — nothing declared
+    Then the pair is returned as unknown about judges and about information
+  Scenario: Error path — a skill that changes systems joins a documents-only agent
+    Then the finding is group_authority_mixed and no waiver is offered
+  Scenario: Error path — a reviewer joins the skill it judges
+    Then the finding is group_judges_own_work
+  Scenario: Error path — one skill uses personnel information
+    Given information "personnel" on one skill and an empty list on the other
+    Then the finding is group_information_mixed
+  Scenario: Error path — a learned change adds a tool
+    Then check_learned_change returns group_permissions_wider
+  Scenario: Edge case — exactly the limit of words
+    Given a result of 80 words and ResultWordsAtMost 80
+    Then the expectation is met, and with 81 words it is not
+```
+
+**Performance, Security, Observability.** `check_regroup` ≤ 200 ms p95 for 4 agents of 40 skills. No text of a part is logged; `checker.regroup_checked { findings, unknown }` at `info`. **Gaps:** None.

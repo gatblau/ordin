@@ -439,6 +439,10 @@
 - **R-152 — A shared register is changed by hand and broken.** *Added in revision 0.99.41 (ADR-151, decision 149).* Every desktop checks each file it reads; what is broken is left out by name and the last good version stays. An emptied or replaced folder is reported and never read as a deletion.
 - **R-153 — A repository keeps what was deleted.** *Added in revision 0.99.41 (ADR-151, decision 149).* A deleted item stays in the history of the repository, where whoever can read it finds it. Removing it from there is the work of whoever looks after the repository; every desktop goes on working when the history is rewritten.
 - **R-154 — A team cannot publish, because its repository takes changes by review only.** *Added in revision 0.99.41 (ADR-151, decision 149).* Ordin says so and keeps the draft; the team allows direct changes or shares the register in another repository.
+- **R-155 — Ordin names the wrong cause and improves the wrong thing.** *Added in revision 0.99.42 (ADR-153).* Proposals stay off until an evaluation of causes is passed; *not clear* is an allowed answer; two improvements without gain end the attempts; the next five runs are watched and undo is offered.
+- **R-156 — A planted document teaches Ordin something harmful.** *Added in revision 0.99.42 (ADR-153).* Learning never widens permissions, relaxes a rule or removes a check; findings are in general words and quote nothing; gaps seen only in work that read outside material bring no proposal.
+- **R-157 — Nobody answers tickets.** *Added in revision 0.99.42 (ADR-153).* After 30 days the sender is told and may make an arrangement of their own; a repository shows how many tickets wait and for how long.
+- **R-158 — A ticket shows private work to others.** *Added in revision 0.99.42 (ADR-153).* The person reads the exact text and who can read it before it is sent, and the text passes the content check.
 
 ## Alternatives considered
 

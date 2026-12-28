@@ -3109,3 +3109,51 @@ Feature: Codes for a shared register (EH-RG-7)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-28 — Codes for tickets and regrouping (EH-GR-1, EH-GR-2) (ADR-153)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. **derivedFromHld:** 0.99.42 (ADR-153, decision 150).
+- **EH-GR-1 Rows added to the registry,** each with a sentence in en-GB, de-DE, es-ES and fr-FR:
+
+| Code | Owner | Retryable | Sentence (en-GB) |
+|---|---|---|---|
+| `AUTHR_TICKET_NEEDED` | Authoring Service | no | This repository takes changes from an accepted ticket. Send one first. |
+| `AUTHR_TICKET_NOT_ACCEPTED` | Authoring Service | yes | The people who look after this repository haven't accepted the ticket yet. |
+| `AUTHR_TICKET_PRIVATE` | Authoring Service | no | This text names something from your work. Take it out, then send it. |
+| `AUTHR_EXAMPLES_MISSING` | Authoring Service | no | This skill needs at least three test examples before it can be shared. |
+| `AUTHR_WORKFLOW_BLOCKED` | Authoring Service | no | A saved workflow can't follow this change, so nothing was changed. |
+| `CAT_UNDO_BLOCKED` | Catalogue Service | no | A later change touched the same files. Undo that one first. |
+| `CAT_CHANGE_UNKNOWN` | Catalogue Service | no | That change isn't in My agents. |
+| `PKG_AGENT_RUNNING` | Package Catalogue | yes | This agent is working. Try again when it has finished. |
+| `OH_TRIAGE_TIMEOUT` | Ordin Host | no | Never shown; the gap is *not clear*. |
+| `OH_CHOOSING_TIMEOUT` | Ordin Host | yes | Ordin couldn't test the new arrangement. Try again. |
+| `SI_AUTHORING_UNAVAILABLE` | Self Improvement | no | This version of Ordin can't change agents. |
+
+- **EH-GR-2 The codes of Self Improvement.** SelfImprovement.md has named them since ADR-127, and the registry never had them. Same languages. `SI_ISSUE_UNAVAILABLE` and `SI_ISSUE_FAILED` are withdrawn before being built.
+
+| Code | Retryable | Sentence (en-GB) |
+|---|---|---|
+| `SI_STORE_UNAVAILABLE` | yes | Self improvement could not start. |
+| `SI_DISABLED` | no | Self improvement is off. Turn it on in Settings first. |
+| `SI_CONFIRM_REQUIRED` | no | Read what will be recorded, then confirm. |
+| `SI_ISSUES_OFF` | no | Sending tickets is turned off in Settings. |
+| `SI_TRIALS_OFF` | no | Trying changes on this computer is turned off in Settings. |
+| `SI_TRIAL_OPEN` | no | You are already trying a change to this agent. |
+| `SI_TRIAL_REFUSED` | no | The changed agent didn't pass Ordin's checks, so nothing was changed. |
+| `SI_DRAFT_REFUSED` | no | Remove names from your work, then try again. |
+| `SI_RESET_FAILED` | yes | Ordin couldn't put the original back. Try again. |
+| `SI_COUNT_CHANGED` | yes | The number of records has changed. Look again, then confirm. |
+| `SI_INPUT_INVALID` | no | This text is empty or too long. |
+| `SI_NOT_FOUND` | no | That record isn't there any more. |
+
+```gherkin
+Feature: Codes for tickets and regrouping (EH-GR-1)
+  Scenario: Happy path — every code has its row
+    Then each of the 23 codes of both tables has a registry row and four sentences
+  Scenario: Edge case — the retryable ones
+    Then only AUTHR_TICKET_NOT_ACCEPTED, PKG_AGENT_RUNNING and OH_CHOOSING_TIMEOUT of the first table, and SI_STORE_UNAVAILABLE, SI_RESET_FAILED and SI_COUNT_CHANGED of the second, are retryable
+  Scenario: Error path — a code without a row
+    Then the registry test fails
+```
+
+**Gaps:** None.

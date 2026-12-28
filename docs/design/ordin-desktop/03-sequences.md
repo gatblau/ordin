@@ -2407,6 +2407,41 @@ sequenceDiagram
 
 Trigger: the person chooses **Try it here** on a suggestion. Flow: Screens → Self Improvement → Package Catalogue `apply_local_change` (Checker) → runs → Self Improvement scores after 5 runs → `trial_ended` → card: **Raise an issue** (Approval Service → Project Service → GitHub issue) or **Back to the original** (Package Catalogue `reset_to_installed`). Error posture: a failed check refuses the trial; a failed reset leaves the agent marked, with a retry.
 
+### Sequence: From a gap to a change (*added in revision 0.99.42, ADR-153*)
+
+Trigger: a check ends in *shortfall*, the person corrects or rejects a result, no agent fits a request, or two agents read the same documents one after the other; self improvement is on.
+
+```mermaid
+sequenceDiagram
+    participant H as Ordin Host
+    participant SI as Self Improvement
+    participant P as Person
+    participant A as Authoring Service
+    participant G as Agent repository
+    H->>SI: signal (run, agent, kind of work)
+    SI->>H: triage request (quiet turn in the same workspace)
+    H-->>SI: cause, skill, finding in general words
+    SI->>SI: content check, counts, thresholds (fixed code)
+    alt a wish, a missing thing or not clear
+        SI-->>P: nothing, or one short question
+    else a skill or a grouping, seen often enough
+        SI->>P: one card with cause, counts, remedy
+        P->>A: prepare the change
+        alt part of My agents
+            A->>A: builder run, checks, test examples
+            A->>G: one commit that names its change record
+        else part of a shared repository
+            A->>P: full text of the ticket, and who can read it
+            P->>G: ticket (approval card)
+            G-->>A: accepted by someone who may change the repository
+            A->>G: pull request that names the ticket
+        end
+    end
+    SI->>SI: watch the next five runs, offer to undo
+```
+
+Error posture: a triage that fails or times out records the gap as *not clear* and is not repeated; a finding that fails the content check is dropped and its counts are kept; a ticket whose acceptance cannot be verified counts as not accepted; a regrouping that fails for one agent or one workflow changes nothing.
+
 ### Sequence: Add a repository from GitHub (*added in revision 0.79.0, ADR-129*)
 
 Trigger: the person chooses **A code repository on GitHub** in *Add to this workspace*. Flow: Screens → Service API `projects.remote_branches` → Project Service lists the remote's branches (anonymous first, then the person's GitHub sign-in) → the person picks the branch and, optionally, another folder → `projects.start_clone` → Project Service downloads into a hidden partial folder, then renames it into place and records it → Screens poll `projects.clone_progress` → `workspaces.add_link` as a code repository → *Added*. Error posture: any failure or Stop removes the partial folder and links nothing; sign-in needed sends the person to Settings › Sign-ins. On removal: `projects.clone_removal_facts` → keep (default) or `projects.delete_downloaded_copy` to the bin, refused while another workspace links the folder.

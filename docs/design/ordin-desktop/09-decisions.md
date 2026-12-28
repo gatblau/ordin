@@ -3258,6 +3258,7 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
 
 ### ADR-127: Self improvement is opt-in, keeps its own global memory, and changes agents only through their repositories
 - **Status.** Decided by the user, 2026-02-24 (RFC 21: "one RFC with four parts"; "self improvement is disabled by default"; "self improvement memory is global and not tied to workspace memory"; local change "only if explicitly stated in the settings section and show the risks"; "go with your recommendation" on scoring).
+- **Amended 2026-12-28 by ADR-153** (revision 0.99.42): the cause is found before a remedy is proposed, a remedy may be other than a changed instruction, and item 4's issue is the ticket from which a change starts.
 - **Context.** Published research on agents that improve their own instructions (arXiv 2611.18856) finds that the evidence behind each change matters more than its label. That evidence is: why the change was made, what it should fix, what it did fix, and which model it was learned on. Changes carried to a new model without that evidence can do worse than none. An agent's instructions belong to its definition in an agent repository, so a local change is a fork the person would have to maintain.
 - **Decision.**
   1. Off by default; turned on, and controlled, in Settings › Self improvement.
@@ -3803,3 +3804,25 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
   - *The screen fetches each embedded page itself.* Rejected: the depth and loop rules would live in the screen, and a page with many embeds would cost one request each.
   - *Matching the other app's editor and graph in full.* Rejected by the user: ordin works alongside such an app rather than replacing it.
   - *Image embeds now.* Deferred (RFC 33 assumption 2): they depend on file previews inside a page.
+
+### ADR-153: Ordin grows by its skills; agents are groups of skills with a boundary; every change starts with a ticket
+
+- **Status.** Approved by the user 2026-12-28 (decision 150). **Extends ADR-127** (items 3 and 4), ADR-084, ADR-091 (its "demand signals" are taken up here) and ADR-145. Nothing in ADR-006, ADR-027, ADR-085 or ADR-090 changes.
+- **Decision.**
+  1. **The skill is what is improved, added, moved and retired. An agent is a group of skills that make sense to use together, under one set of permissions, with a job no other agent in the workspace claims.** It is a boundary, kept for permissions, independence or attention. A run is not an agent: a boundary needed once is a separate run.
+  2. **The cause comes before the remedy.** Causes are examined in a fixed order: unclear request, wrong choice, something missing or broken, weak skill, missing skill, order or handover. *Not clear* is an answer, and leads to no proposal. A lesson goes in the smallest place that fits: memory, this piece of work, knowledge, the skill, or a rule that only a person sets.
+  3. **Fixed code decides when Ordin may propose:** after three like gaps in at least one run in ten, or one serious gap; within the weekly limit; and only once Ordin has passed an evaluation of causes. Until then it records and does not propose. A person may ask at any time.
+  4. **Grouping rules, in this order:** one authority; no skill beside the skill whose work it judges; the same kinds of sensitive information; one job, one agent; one copy of each skill; heavy reading apart from careful work; used together; same ground. The first three are never waived, whoever asks.
+  5. **Every change to a part starts with a ticket.** In a repository on GitHub it is an issue there. A change starts when someone who may change the repository has accepted it, by GitHub's own records. *My agents* keeps a change record in its place, and accepting the card is the decision. Withdrawing a harmful part does not wait for a ticket.
+  6. **Learning never widens** what an agent may do or read, relaxes a rule or removes a check. A finding is in general words, passes the content check and quotes nothing.
+  7. **A shared change must not harm those who depend on it.** It is tested in every agent of its repository that uses the part. A personal agent that borrows the part is tested on the person's computer before it takes the new version, and otherwise keeps the old one.
+  8. **"Agent" stays, "crew" is no longer shown.** Code, stored data and file formats keep the word.
+- **Context.** Ordin's agents are a fixed set while people's work changes. ADR-127 knew one remedy, a changed instruction, and did not ask whether the cause was elsewhere. Published tests find that choosing gets harder with more skills and with similar ones (arXiv 2601.04748), that failures between agents are one of three main groups (arXiv 2503.13657), and that a few focused skills help more than many (arXiv 2602.12670). None of them tests finding causes or regrouping from use, so each step here is small, checked and reversible.
+- **Consequences.** Self Improvement is amended before it is built. The agent builder gains regrouping. The Authoring Service gains tickets, and publishing to a GitHub repository without an accepted ticket is refused, also for a new agent. An owner who proposes a change can open and accept the ticket in one step. Two optional metadata keys are added to skills and commands; unknown keys already pass through older versions.
+- **Alternatives considered.**
+  - *Add an agent for each new need.* Rejected: agents come to overlap and choosing gets harder.
+  - *One agent with every skill, or the skills given to Ordin.* Rejected: it would hold every permission and check its own work, and Ordin reads untrusted text (ADR-027).
+  - *Repositories that change by themselves.* Rejected: errors would build up unseen.
+  - *Pull requests without tickets.* Rejected by the user: the need and the declined ideas would leave no trace.
+  - *Tickets for My agents.* Rejected: a person without an account could no longer improve their own agents.
+  - *A large comparison before building.* Rejected by the user; the evaluation of causes is the one gate.

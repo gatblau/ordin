@@ -470,6 +470,9 @@ Key fields are named without types; `/spec` fixes types and shapes.
 - **Schedule firing, Job record, Setting value, Knowledge entry, Note** (revision 0.43.0; ADR-098). Owned by the Duty Timer, the Job Runner, the Settings Store and the Knowledge Service respectively. *Amended in revision 0.48.0: five entities have four owners; the Knowledge Service owns both the Knowledge entry and the Note.*
 
 - **Problem, Lesson, LessonResult, Suggestion, Trial** (revision 0.77.0; ADR-127). owned by Self Improvement; global per person's ordin; carry workspace, model, harness and kind of work as labels only.
+- **Gap, RunCount** (revision 0.99.42; ADR-153). Owned by Self Improvement. A Gap belongs to one Problem once a second gap like it exists; it carries a cause, a signal and the agent, the skill where known, and no content of the work. A RunCount is the number of runs of one agent on one kind of work on one day.
+- **Ticket, TestRun** (revision 0.99.42; ADR-153). Owned by the Authoring Service. A Ticket is this computer's record of an issue in an agent repository, or of a change record in *My agents*: its state, its fingerprint and the change it led to.
+- **PartGrouping** (revision 0.99.42; ADR-153). Optional metadata of a Skill or a Command: whose work it judges, and which kinds of sensitive information it uses.
 
 ## Data Lifecycle
 

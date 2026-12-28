@@ -5189,3 +5189,32 @@ Feature: Commands for a shared register (SVC-RG-13)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-28 — Commands for gaps, tickets and My agents (SVC-GR-1) (ADR-153)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. **derivedFromHld:** 0.99.42 (ADR-153, decision 150). Extends SVC-SI-1 and SVC-AB-1. Arguments, results and codes are those of the owning specs, unchanged. For the desktop's own screens only.
+
+- **SVC-GR-1**
+
+| Command | Owner | Class |
+|---|---|---|
+| `self_improvement.gaps`, `self_improvement.set_cause` | SI-GR-12 | Read, Change |
+| `authoring.ticket_draft`, `authoring.repository_tickets`, `authoring.tickets` | AB-TK-2, AB-TK-7, AB-TK-6 | Read |
+| `authoring.ticket_send`, `authoring.ticket_accept`, `authoring.ticket_start`, `authoring.ticket_keep_waiting` | AB-TK-4 to AB-TK-6 | Change |
+| `authoring.apply_to_my_agents`, `authoring.regroup_undo` | AB-GR-5, AB-GR-8 | Change |
+| `catalogue.my_agents_history`, `catalogue.undo_my_agents` | CAT-GR-3, CAT-GR-4 | Read, Change |
+| `agents.put_away`, `agents.bring_back`, `agents.set_now_and_then` | PKG-GR-4 | Change |
+
+`self_improvement.decide_suggestion` takes the decisions of SI-GR-10. Event kinds added: `ticket_changed`, `agent_update_held`, `my_agents_changed`. The `self_improvement` commands need the build switch `self_improvement`, those of `authoring` the switch `authoring`; without it → `SVC_NOT_IN_THIS_VERSION`.
+
+```gherkin
+Feature: Commands for tickets (SVC-GR-1)
+  Scenario: Happy path — a ticket is drafted
+    Then authoring.ticket_draft returns the text and the similar tickets, and nothing was sent
+  Scenario: Edge case — self improvement is off
+    Then the authoring, catalogue and agents commands of this table still answer
+  Scenario: Error path — a build without authoring
+    Then authoring.ticket_send answers SVC_NOT_IN_THIS_VERSION
+```
+
+**Gaps:** None.

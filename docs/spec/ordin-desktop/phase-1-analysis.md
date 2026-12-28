@@ -1238,11 +1238,30 @@ None blocking.
 | SA-RG-95 | Who publishes | Whoever can write to the repository. The roles of the team server have no counterpart. | The host's own access rules decide, and there is one list of people to look after. | A list of roles in the folder could not be enforced. |
 | SA-RG-96 | The offer | It is one address for each team workspace, set by whoever connects or changes it. | A workspace has one register (SA-RG-77). | Several need a list and a choice when opening. |
 | SA-RG-97 | The code of the team server | It stays, built and tested, and is not in the default desktop until it is removed. | Its removal is a change of its own. | Removing it at once joins two large changes. |
-| SA-RG-98 | Copies of one repository (*added 2026-12-28, for the user's approval*) | The registers of a repository share one copy; a team workspace in it keeps its own. | The single copy of TeamKnowledgeService.md §J was never built. Changing where team workspaces keep theirs is a change of its own. | Some disk space is used twice, and the repository is fetched twice. |
-| SA-RG-99 | When a copy is tidied (*added 2026-12-28, for the user's approval*) | Above 100 packs or 5,000 loose objects, at most once in 24 hours. | 100 packs cost a few milliseconds, as measured; the limit for loose objects is not measured. | A constant changes. |
+| SA-RG-98 | Copies of one repository (*added 2026-12-28, approved by the user 2026-12-28*) | The registers of a repository share one copy; a team workspace in it keeps its own. | The single copy of TeamKnowledgeService.md §J was never built. Changing where team workspaces keep theirs is a change of its own. | Some disk space is used twice, and the repository is fetched twice. |
+| SA-RG-99 | When a copy is tidied (*added 2026-12-28, approved by the user 2026-12-28*) | Above 100 packs or 5,000 loose objects, at most once in 24 hours. | 100 packs cost a few milliseconds, as measured; the limit for loose objects is not measured. | A constant changes. |
 
 ### Open Questions
 
 None blocking.
 
 **Gaps:** None.
+
+## Amendment 2026-12-28 — Assumptions for gaps, tickets and regrouping (ADR-153)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. **derivedFromHld:** 0.99.42 (ADR-153, decision 150).
+
+| ID | Area | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|---|
+| SA-GR-01 | How a ticket is accepted | The label `ordin-accepted`, set by someone GitHub says may write. | GitHub records who set a label and what they may do; nothing of ordin's own has to be trusted. | Another sign in PRJ-TK-2 only. |
+| SA-GR-02 | New agents need tickets too | Publishing a new agent to a repository on GitHub needs an accepted ticket. Whoever may write there opens and accepts it in one step. | The user asked for a ticket for changing and evolving agents; one rule without exceptions is easier to know. | The check in AB-TK-1 is limited to existing parts. |
+| SA-GR-03 | Repositories on another host | No ticket; the pull request carries the text. | Refusing would stop publishing that works today. | Ticket methods for that host. |
+| SA-GR-04 | Same gap | Same repository, parts and cause; the person confirms it. | Two gaps of one skill can differ, and only a reader can tell. | One needless comment or ticket. |
+| SA-GR-05 | What a skill judges and which information it uses | Two optional metadata keys; what is not declared goes to the reviewer, and *cannot tell* counts as no. | No such field exists, and guessing would weaken the two safety rules. | More regroupings are refused than necessary until skills declare it. |
+| SA-GR-06 | Numbers | 3 gaps, 10 % of runs, 90 days; 5 runs watched; 30 days for a ticket and between moves. | Taken from the approved direction; to be looked at after first use. | Constants change. |
+| SA-GR-07 | A wrong result nobody mentions | It is not noticed, and the screen says so. | No signal exists. | None; stated. |
+| SA-GR-08 | The gate is in the build | A constant with a recorded result, not a setting. | A person cannot judge whether Ordin finds causes well enough. | It becomes a setting. |
+| SA-GR-09 | Test examples run as rehearsals | The rehearsal runner with two more expectations. | It exists, runs on made-up content and has fixed checks. | A runner of its own. |
+| SA-GR-10 | Backing up *My agents* | Not part of this. | A separate decision. | None here. |
+
+**Open questions:** none blocking.

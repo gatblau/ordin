@@ -2414,3 +2414,42 @@ None.
 ### Gaps
 
 None.
+
+## Amendment 2026-12-28 — Tickets in an agent repository (PRJ-TK-1 to PRJ-TK-4) (ADR-153; extends PRJ-SI-1)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. **derivedFromHld:** 0.99.42 (ADR-153, decision 150). Counterpart: AuthoringService.md AB-TK-1 to AB-TK-7, which becomes the only caller of PRJ-SI-1's methods in place of Self Improvement. GitHub only, through `gh api`, with PRJ-SI-1's timeouts, retry and error rows.
+
+- **PRJ-TK-1 Methods added.**
+  - `find_tickets(repo, fingerprint: String) -> Result<Vec<IssueSummary>, ProjectError>`: as `find_issue`, returning at most 5 open issues, newest first. `IssueSummary { number: u64, url: String, title: String, opened_at: Timestamp, comments: u32 }`. The marker line stays `ordin-fingerprint: <hex>` (*corrects SelfImprovement.md step 12, which wrote `ordin-improvement:`*).
+  - `repository_is_public(repo) -> Result<bool, ProjectError>`: `GET repos/{owner}/{name}`, the negation of `private`.
+  - `ticket_state(repo, number) -> Result<TicketState, ProjectError>` (PRJ-TK-2).
+  - `open_tickets(repo) -> Result<Vec<IssueSummary>, ProjectError>`: open issues whose body holds the marker line, up to 5 pages of 100.
+  - `accept_ticket(repo, number)`: `POST repos/{owner}/{name}/labels` with name `ordin-accepted` (an answer that it exists already is success), then `POST …/issues/{number}/labels`.
+  - `reopen_ticket(repo, number, body)` and `close_ticket(repo, number)`: `PATCH …/issues/{number}` with `state`, and for reopening one comment of 1–4,000 characters.
+- **PRJ-TK-2 `ticket_state`.** Reads the issue, its events (`GET …/issues/{number}/events`, up to 5 pages) and, for an actor, `GET …/collaborators/{login}/permission`. `TicketState { state: Open | Accepted { by: String } | Declined { reason: Option<String> } | Done, checked_at }`, first match:
+  1. closed with `state_reason` `not_planned` → `Declined`, `reason` = the last comment of the person who closed it, cut at 500 characters;
+  2. closed otherwise → `Done`;
+  3. the label `ordin-accepted` is on the issue, and the actor of its latest `labeled` event has permission `write`, `maintain` or `admin` → `Accepted`;
+  4. else `Open`. When the permission cannot be read (403 or 404), the state is `Open` and `projects.ticket_acceptance_unverified { repo_host }` is logged at `warn`.
+- **PRJ-TK-3 Text of others is data.** Titles, bodies, comments and logins are returned as text to show. No part of them reaches a model through this service.
+- **PRJ-TK-4 Limits.** `ticket_state` is asked at most once in 15 minutes for each ticket, and at once when its screen opens or work starts from it. GitHub's rate limit answers with the existing `PROJ_RATE_LIMITED`.
+
+```gherkin
+Feature: Tickets (PRJ-TK)
+  Scenario: Happy path — accepted by an owner
+    Given the label set by a login with permission write
+    Then ticket_state is Accepted by that login
+  Scenario: Edge case — accepted by someone who may only read
+    Given the label set by a login with permission read
+    Then ticket_state is Open
+  Scenario: Error path — the permission cannot be read
+    Given GitHub answers 403 for the permission
+    Then ticket_state is Open and the warning is logged
+  Scenario: Edge case — declined with a reason
+    Given the issue closed as not planned after the comment "covered by the length option"
+    Then ticket_state is Declined with that reason
+  Scenario: Error path — issues turned off
+    Then find_tickets answers PROJ_ISSUES_DISABLED and nothing is sent
+```
+
+**Gaps:** None. That a person with write access can read another login's permission, and the exact answers of the label calls, are proven in the first phase (phase-5-playbook.md §7.39 step 1).

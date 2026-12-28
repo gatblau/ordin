@@ -303,7 +303,7 @@ Phase = depth in the dependency graph (0 = the shared types crate; 1 = depends o
 | ordin desktop | `apps/desktop` (Tauri) | program (composition root) | 12 | every module listed for D | M | D |
 | App Shell, Block Renderer (drawing side) | `apps/desktop/ui/` | screens module (TypeScript) | 12 | Service API (generated TypeScript types) | XL | D |
 | Architecture test | `crates/ordin-arch-test` | build check | 12 | — (reads `cargo metadata`) | S | build only |
-| Self Improvement | `ordin-self-improvement` | service | 8 | Journal, Settings Store, Memory Service (`check_content` only), Package Catalogue, Project Service, Approval Service, Crew Orchestrator, Ordin Host | M | D P |
+| Self Improvement | `ordin-self-improvement` | service | 9 (*was 8; after the Authoring Service*) | Journal, Settings Store, Memory Service (`check_content` only), Package Catalogue, Authoring Service (*2026-12-28, ADR-153; in place of the Project Service*), Approval Service, Crew Orchestrator, Ordin Host | L | D P |
 
 External programs, not built here: Claude Code CLI (person's install; organisation's image in A), Copilot CLI server (person's install, found like Claude Code; operator's install at the profile's pinned path on the personal server; *amended 2026-02-02, ADR-123; Approved by the user 2026-02-02*), ArtCraft CLIs and apps, language servers (gopls, rust-analyzer, Java and TypeScript servers per Phase 1A), `gh`, `glab`.
 

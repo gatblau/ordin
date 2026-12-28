@@ -3743,7 +3743,7 @@ impl TeamKnowledgeService {
 
 ### Internal logic
 
-- **TW-RG-1 The copy on this computer** (*corrected 2026-12-28, for the user's approval: §J is not built, and every team workspace keeps a bare copy of its own under its own lock*). The `repo_*` calls use one bare copy for each repository, at the path of §J step 1, `<clones_dir>/repos/<repo key>.git`, with a lock of its own. Every register shared in that repository uses it. A team workspace in the same repository keeps its own copy beside it until §J is built. `repos_in_use` replaces the list of places used by registers; a copy under `repos/` that no place in it names is removed. Only the repository's lock is taken, never a workspace's.
+- **TW-RG-1 The copy on this computer** (*corrected 2026-12-28, approved by the user 2026-12-28: §J is not built, and every team workspace keeps a bare copy of its own under its own lock*). The `repo_*` calls use one bare copy for each repository, at the path of §J step 1, `<clones_dir>/repos/<repo key>.git`, with a lock of its own. Every register shared in that repository uses it. A team workspace in the same repository keeps its own copy beside it until §J is built. `repos_in_use` replaces the list of places used by registers; a copy under `repos/` that no place in it names is removed. Only the repository's lock is taken, never a workspace's.
 - **TW-RG-2 The calls.**
   1. `repo_place` reads an address as TW-C step 1 and TW-RA-1 do, with the default branch when none is given.
   2. `repo_access` answers from `TeamRepos::repository_permission` by the rule of §B step 3. None → `TEAM_NO_ACCESS`.
@@ -3823,9 +3823,9 @@ Feature: A folder of a repository for the register (TW-RG-1 to TW-RG-5)
 
 **Gaps:** None.
 
-## Amendment 2026-12-28 — Tidying the copies of repositories (TW-TD-1 to TW-TD-3) (ADR-151; requested by the user 2026-12-28; for the user's approval)
+## Amendment 2026-12-28 — Tidying the copies of repositories (TW-TD-1 to TW-TD-3) (ADR-151; requested by the user 2026-12-28; approved by the user 2026-12-28)
 
-> **Status:** Requested by the user 2026-12-28 ("yes, add the tidying rule, for team workspaces too"); the details are for the user's approval. derivedFromHld: 0.99.41 (decision 149). Adds to TW-RG-1 and to the copies of team workspaces (§B step 4); nothing that is sent, got or shown changes.
+> **Status:** Requested by the user 2026-12-28 ("yes, add the tidying rule, for team workspaces too"); the details approved by the user the same day. derivedFromHld: 0.99.41 (decision 149). Adds to TW-RG-1 and to the copies of team workspaces (§B step 4); nothing that is sent, got or shown changes.
 >
 > Evidence: `git2` 0.21.0 never joins the packs of a copy, and each fetch that brings something adds one. Measured on the test server on 2026-12-28 with 15,000 files and 10,000 commits: listing the files took 25 ms p95 over the first 100 fetches and 178 ms over the 401st to 500th. Joining 200 packs with `PackBuilder` took 1.4 s and at most 167 MB of memory; joining the whole copy took 16 s. No object was lost, two threads read the copy all the while without a failure, and `git fsck` found nothing. On Windows the same held, and 120 files that were in use could not be deleted at once.
 

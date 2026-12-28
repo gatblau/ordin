@@ -1235,3 +1235,34 @@ Feature: The agent maker is the agent builder (PKG-AB-1)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-28 — Borrowed parts, versions of a run, putting away (PKG-GR-1 to PKG-GR-5) (ADR-153; extends §C)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. **derivedFromHld:** 0.99.42 (ADR-153, decision 150). Counterparts: AuthoringService.md AB-EX-3; OrdinHost.md OH-GR-6.
+
+- **PKG-GR-1 Updates of borrowed parts.** §C also runs for a `ready` instance when a repository updates from which its lock file names a part, not only when its own repository does. §C1's comparison of plan hashes decides whether anything changed.
+- **PKG-GR-2 A personal agent is tested first.** For an instance from *My agents*, before the silent update of §C3 and before the card for a choice: `tests.run_for(candidate)` (port, AB-EX-3). Any fixed expectation that passed with the installed version and fails with the candidate → the installed version stays, `agent_update_held { agent_instance_id, part }` is journalled, and the notice `UpdateHeld { part, failed: Vec<String> }` is sent. No tests, or tests that cannot run (`TestsUnavailable`) → the update waits for the person's choice, with "ordin could not test this change". The same candidate plan hash is not tested again.
+- **PKG-GR-3 `version_of(id) -> InstalledVersion { package_version, commit: Option<String>, plan_hash }`** (new, read). A running instance is never updated (§C3), so a run ends with the version it started with. A withdrawal still stops it.
+- **PKG-GR-4 Put away.** `put_away(id, workspace_id)` and `bring_back(id, workspace_id)` (new). Migration 4 adds two columns to `agent_instance_workspaces`: `put_away_at TEXT NULL` and `now_and_then INTEGER NOT NULL DEFAULT 0 CHECK (now_and_then IN (0,1))`. An instance put away is left out of `agents_in_workspace` for that workspace; its files, choices and updates stay. An instance that is running → `PKG_AGENT_RUNNING`. `set_now_and_then(id, workspace_id, on)`.
+- **PKG-GR-5 Listing.** A personal agent is a member only of the workspaces it was added to, as every instance is; no other workspace's list holds it. Removing an agent that a new one replaces uses the existing `remove` with that `workspace_id`.
+
+| Condition | Code | Retryable |
+|---|---|---|
+| Putting away an agent that is working | `PKG_AGENT_RUNNING` | yes |
+
+```gherkin
+Feature: Borrowed parts and putting away (PKG-GR)
+  Scenario: Happy path — a bundled skill improves
+    Given an agent of My agents that refers to a bundled skill, and tests that pass
+    When the bundled skill has a new version
+    Then the agent is updated between runs without a question
+  Scenario: Error path — the new version fails the agent's tests
+    Then the agent keeps the old version and UpdateHeld names the part
+  Scenario: Edge case — updated while working
+    Given a run of the agent is under way
+    Then the run ends with the version it started with
+  Scenario: Edge case — put away and brought back
+    Then the agent leaves the list of that workspace only, and returns with its choices
+```
+
+**Rollback:** the two columns are additive; an earlier version ignores them and lists the agent again. **Gaps:** None.

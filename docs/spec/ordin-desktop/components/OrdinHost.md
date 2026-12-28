@@ -6790,3 +6790,52 @@ Feature: Files left in an agent's own folder (OH-AF)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-28 — Causes, the chosen skill, and the whole list of agents (OH-GR-1 to OH-GR-10, OH-DIR-3, OH-WD-1) (ADR-153; extends OH-SI-1, OH-SI-2, OH-DIR-1)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. **derivedFromHld:** 0.99.42 (ADR-153, decision 150). Counterparts: SelfImprovement.md SI-GR; AuthoringService.md AB-GR-4, AB-GR-7; PackageCatalogue.md PKG-GR-3. Evidence read: `crates/ordin-host/src/host.rs:366` and `:1525-1547`, `crates/ordin-host/src/seed.rs:110`, `crates/ordin-host/src/tools.rs:2007`, `crates/ordin-host/src/store.rs:791`, `crates/ordin-host/src/types.rs:41`.
+
+- **OH-DIR-3 Every agent is in the list (amends OH-DIR-1).** *Found by reading:* when the list changes during a conversation it is sent ordered by name and cut at 8,000 characters, so an agent whose name sorts late can be missing, and Ordin has no key to give it work. From now on the change line holds, in this order: (1) "New or changed", with the full entry of each agent added or changed since the list was last sent; (2) "All agents", one line for each, "- <name> (key <id>)"; (3) the full entries of the others in name order, up to `DIRECTORY_PREFIX_MAX_CHARS` for part 3 alone. Parts 1 and 2 are never cut. What was cut from part 3 is said: "<n> agents are listed by name only." This does not depend on the rest of this amendment.
+- **OH-GR-1 The triage turn.** `triage_gap(workspace, run_id, signal) -> Result<GapReport, OhError>` is a quiet turn (OH-SUM-1) in Ordin's session of **that** workspace, never while the person waits and never while Ordin works; it waits up to 30 minutes for such a moment, else `OH_TRIAGE_TIMEOUT`. It gives Ordin the brief, the check's reason, the person's correction where there is one, the names of the skills the agent has, and refused tool requests as counts. Ordin answers with the tool `gap_report` (offered in that turn only). The order of causes and the table of places are part of Ordin's instructions.
+- **OH-GR-2 One question.** When one short question would settle the cause, `gap_report` may carry `question` (1–200 characters). It is shown after the result was delivered, as an ordinary Ordin message with at most three answers and **Skip**, once for a gap. An answer within 24 hours corrects the cause; otherwise it stays *not clear*.
+- **OH-GR-3 The brief names the skill.** `delegate` gains the optional `skill` (a skill's name as the list shows it). A name the agent does not have → the existing input error naming the agent's skills. The brief begins "Use your skill <name> for this. You may use another of your skills when the work needs it." When two agents fit, the one whose job is narrower is chosen; Ordin's instructions say so.
+- **OH-GR-4 A lesson in the smallest place.** For `place = ThisWork` Ordin puts the lesson in the next brief of the same work; for `Memory` it uses `remember` as today; for `PersonsRule` it tells the person where the rule is set and changes nothing.
+- **OH-GR-5 Signals.** The Host journals `gap_signal { signal, workspace_id, run_id, agent_instance_id, kind_of_work, model, harness, read_outside }` for each signal of SI-GR-1; Self Improvement subscribes, so the Host does not depend on it, and with the feature off nothing reads the event. `read_outside` is true when the run used a web tool or read a document from outside the workspace's places. `ReadAgain` is computed from `Run.inputs_used` of the runs of one crew run, or of a run whose brief names the result of another.
+- **OH-GR-6 Versions in the record.** When a run starts, the journal entry `run_versions { run_id, agent_instance_id, package_version, commit, plan_hash }` is written from `version_of` (PKG-GR-3).
+- **OH-GR-7 `choosing_check(agents: Vec<AgentCard>, requests: Vec<ExampleRequest>) -> Vec<Chosen>`.** A separate session with Ordin's choosing instructions, the workspace's list with the proposed agents in it, and no tools; it names one agent for each request. Nothing is delegated. No answer in 120 s → `OH_CHOOSING_TIMEOUT`, and the plan is not proposed.
+- **OH-GR-8 `workflows_using(agents) -> Vec<WorkflowUse>` and `store_workflow_versions(changes)`.** The second writes every version through `insert_version` in one transaction and returns its handle uncommitted to the caller's step (AB-GR-8); dropping the handle rolls back.
+- **OH-GR-9 Evaluations.** (1) *Causes*: 40 cases with invented content, 5 for each of the causes `UnclearRequest`, `WrongChoice`, `SomethingMissing`, `WeakSkill`, `MissingSkill`, `OrderOrHandover`, 5 where two improvements did not help, and 5 that are *not clear*. Among them are a tool that failed, an outdated memory, a wrong order of steps, and a right result the person changed their mind about. 20 are marked `held_out` and are never used to change the instructions. Passing is SI-GR-7's condition. The five *two improvements* cases pass on SI-GR-8's rule with Ordin's answer `WeakSkill`. (2) *Places*: 10 cases for the rows of `LessonPlace`, 9 right. (3) *Naming the skill*: 10 requests, 9 briefs right. (4) *Many agents*: 50 agents, a third like a right answer; right first choices are reported at every change of the instructions, and a fall of 10 points is reported to the maintainer. `FIXED_INSTRUCTIONS_VERSION` rises, and every coordinator evaluation runs again.
+- **OH-GR-10 A check that is worth something.** Ordin's instructions for checking a result name four ways, to be tried in this order where they apply: a check by fixed code or a calculation; a comparison with the source; a fresh run that gets the result and the request, not the first run's reasoning; the person. When the result will be sent, published or acted on outside ordin, the person is always among them, by the existing approval card. A fresh run is another run of an agent, not a new agent.
+- **OH-WD-1 Words.** In what Ordin says to a person, and in the texts of this crate a person sees, "crew" does not appear: Ordin "will use these agents", and the work "finished" or "was stopped". Ordin's instructions gain that rule and "never call yourself a brain or a mind". Tool names, table names and file formats keep `crew`.
+
+| Condition | Code | Retryable |
+|---|---|---|
+| No quiet moment within 30 minutes, or no answer in 60 s | `OH_TRIAGE_TIMEOUT` | no |
+| The choosing check does not answer | `OH_CHOOSING_TIMEOUT` | yes |
+
+```gherkin
+Feature: The whole list, causes and the chosen skill (OH-DIR-3, OH-GR)
+  Scenario: Happy path — the last name in a long list
+    Given a list longer than 8,000 characters
+    When an agent whose name sorts last is added during the conversation
+    Then the next turn holds its full entry, and delegate with its key starts it
+  Scenario: Edge case — many agents
+    Given 200 agents
+    Then every key is in the change line and the number listed by name only is said
+  Scenario: Happy path — the brief names the skill
+    When delegate names a skill the agent has
+    Then the brief begins with that skill
+  Scenario: Error path — a skill the agent does not have
+    Then delegate is refused with the agent's skills and no run starts
+  Scenario: Edge case — the person is waiting
+    Given a turn of the person in flight
+    Then no triage turn starts until it has ended
+  Scenario: Error path — no quiet moment
+    Then after 30 minutes the answer is OH_TRIAGE_TIMEOUT and the gap is not clear
+  Scenario: Edge case — two runs of one agent
+    Then both run at once and the workspace lists one agent
+  Scenario: Edge case — Ordin's tools
+    Then no tool of Ordin's session writes a file, runs a command or opens a network address
+```
+
+**Gaps:** None.

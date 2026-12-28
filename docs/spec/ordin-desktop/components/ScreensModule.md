@@ -11888,3 +11888,36 @@ Feature: Principles easier to find (SM-RG-69, SM-RG-70)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-28 — Improvements, tickets and My agents; "crew" leaves the screens (SM-GR-1 to SM-GR-7, SM-WD-1) (ADR-153; UX-A130, UX-A131; extends SM-SI-1)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. **derivedFromHld:** 0.99.42 (ADR-153, decision 150). Counterparts: SVC-GR-1. All texts in en-GB, de-DE, es-ES and fr-FR. Icon buttons, menus and one main action follow SM-IB and UX §4.
+
+- **SM-GR-1 Settings › Self improvement.** The list shows problems by agent, each with its cause in words, the skill where known, "3 times in 20 runs", and its state (*watching for more*, *suggested*, *being changed*, *two changes did not help*). A gap opens to its cause, which the person may change in place. At the top: "Ordin notices a problem when its own check finds one, or when you correct, undo or repeat something. It does not notice a wrong result that nobody mentions." While the gate is closed: "For now Ordin only notes causes. It does not suggest changes yet." **Keep records for** is 30–730 days (*corrects SM-SI-1*).
+- **SM-GR-2 The suggestion card.** In this order: what changes; what it could affect (agents and workflows by name); "What it may do and read stays the same."; why, with the counts, how serious, and what it saves; "Some of this work read pages from outside" when true. For a regrouping: what goes from where to where, the job of each agent in one sentence beside the agents it resembles, and the workflows, each with a choice where AB-GR-7 leaves one. Main action **Prepare the change**; in ⋯: **Edit**, **Try it here** (as SM-SI-1), **Not now**.
+- **SM-GR-3 The finished change.** Results of the test examples before and after, side by side, with failed fixed expectations in words. An opinion is labelled "from a model". For *My agents*: **Use it**. For a shared repository: **Show the ticket…**
+- **SM-GR-4 The ticket sheet.** The whole text, read-only but for **Edit**; who can read it, in the sentence of AB-TK-4; similar open tickets with "Is it the same as one of these?"; main action **Send**; with write permission also the tick "Accept it straight away". **Not now** sends nothing and keeps the draft.
+- **SM-GR-5 A repository's page.** A section **Tickets**: number, age of the oldest, and each with its state; "Nobody looks after this repository" when AB-TK-7 says so. Someone who may change the repository has **Accept**, then **Prepare the change**; declining is done on GitHub, opened by **Open on GitHub**. A ticket of the person's own shows its state, a decline with its reason, and after 30 days the two choices.
+- **SM-GR-6 My agents.** A section **Changes**: date, title and reason, with **Undo** in ⋯; when it cannot be undone, the reason is shown in its place.
+- **SM-GR-7 Agents put away.** On the workspace's agent page, a closed section "Put away (<n>)" with **Bring back**. An agent whose update was held says "Kept the version that works. The new one failed: <example>."
+- **SM-WD-1 Words.** Every value of a message in the catalogues whose en-GB text held "crew" is rewritten by UX-A131: *A crew of agents* → "Plan"; *Crew finished* → "Work finished"; *Crew progress* → "Progress"; *Crew: { $purpose }* → "Work: { $purpose }"; *This crew has already finished.* → "This work has already finished."; the others by the same rule: the work, the plan or the agents, never a new noun for the group. Message keys stay. In de-DE, es-ES and fr-FR the values of the same keys are rewritten; "equipo" and "équipe" stay where they mean a team workspace. `docs/features/` follows, and `crews.md` becomes `agents-together.md` with its links. A test reads every catalogue and `docs/features/`: no value holds the words "crew" or "brain" or their translations for those keys, and none of those keys holds "equipo" or "équipe". Comments and keys are not read. **Stop** ends all agents' work as before.
+
+```gherkin
+Feature: Improvements, tickets and words (SM-GR, SM-WD-1)
+  Scenario: Happy path — the order of the card
+    Then the change comes first and the permissions sentence before the reasons
+  Scenario: Edge case — a public repository
+    Then the sheet says that anyone on the internet can read the ticket
+  Scenario: Edge case — Not now
+    Then no request has left the computer and the draft is there when the card is opened again
+  Scenario: Error path — a change that cannot be undone
+    Then the reason names the later change and there is no Undo
+  Scenario: Edge case — a declined ticket
+    Then its reason is on the ticket's row
+  Scenario: Happy path — no crew
+    Then no shown text in the four languages holds the word, and Stop ends every agent's run
+  Scenario: Edge case — keyboard only
+    Then the card, the sheet and the list of changes can be used with the keyboard alone
+```
+
+**Gaps:** None.

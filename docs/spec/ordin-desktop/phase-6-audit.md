@@ -1134,9 +1134,36 @@ None.
 
 - **Defect found and put right:** TW-RG-1 relied on one copy and one lock for each repository (§J). The code keeps one for each team workspace, and §J is not built. TW-RG-1, its scenario and SA-RG-98 now say what is there.
 - **TW-TD-1 to TW-TD-3:** trigger, steps, failures, log and scenarios are stated; every step was run through `git2` 0.21.0 on Linux and Windows but for a fetch during the tidying, stopping half-way, a full disk and the lock, which are for the build to prove. No table, no code for the person and no design rule changes, so the design revision stays 0.99.41.
-- **Gaps:** none. **Verdict: passed,** for the user's approval.
+- **Gaps:** none. **Verdict: passed.** Approved by the user 2026-12-28.
 
 ### Addition of 2026-12-28 — principles easier to find (SM-RG-69, SM-RG-70)
 
 - Trigger, place, order, what is left out, both tiers, the failure and the scenarios are stated. No table, command, code for the person or design rule changes, so the design revision stays the same.
 - **Gaps:** none. **Verdict: passed.** The wording and look are for the user's approval with the test app.
+
+## Audit of 2026-12-28 — Gaps, tickets and regrouping (revision 0.99.42, ADR-153)
+
+> **derivedFromHld:** 0.99.42. Scope: the amendments named SI-GR, AB-TK, AB-GR, AB-EX, CHK-GR, AM-GR, CAT-GR, PKG-GR, PRJ-TK, OH-GR, OH-DIR-3, OH-WD-1, SVC-GR, SM-GR, SM-WD-1, D-GR, EH-GR, DM-GR, SA-GR and playbook §7.39.
+
+| Item | Result |
+|---|---|
+| Data models with types and limits | Pass — tickets, regroup_workflows, si_problems, si_gaps, si_run_counts, si_suggestions, four added columns |
+| Inputs, outputs, steps and errors of every action | Pass |
+| No banned phrase | Pass (searched) |
+| Three or more scenarios and two or more error rows for each component | Pass; AM-GR, OH-DIR and SVC-GR use existing codes |
+| Every code in the registry and in the retryability column | Pass after a fix — 11 new codes (EH-GR-1), and 12 of Self Improvement that the registry had lacked since ADR-127 (EH-GR-2). `CAT_LOCAL_AGENT_INVALID`, an older code, is in the registry of the code but not in ErrorHandling.md; it is left as found. Stop reasons are states, not codes |
+| Both sides of every interaction | Pass — listed as counterparts in each section |
+| Build order without a loop | Pass — Self Improvement moves after the Authoring Service; signals go through the journal; tickets and test runs through ports |
+| Settings and variables | Pass — no variable added; one range corrected |
+| Assumptions, open questions | Pass — SA-GR-01 to SA-GR-10; none blocking |
+| Security of every entry | Pass — screens only; tickets are data; three grouping rules without waiver |
+| Speed | Pass |
+| Destructive schema change | None |
+| Pins and changelog | Pass — 0.99.42 in every section and in 99-changelog.md |
+| New terms in the glossary | Pass — six |
+
+**Defects found in approved specs and put right:** the marker line of a report was written in two ways (SelfImprovement.md step 12, ProjectService.md PRJ-SI-1); the range of *Keep records for* differed between SelfImprovement.md and ScreensModule.md SM-SI-1; a list of agents that changes during a conversation can lose the last ones (OH-DIR-3; found by reading, not reproduced).
+
+**What only the build can show.** The answers to playbook §7.39 step 1, and whether Ordin passes the evaluation of causes.
+
+**Gaps:** none. **Verdict: passed.** Approved by the user 2026-12-28.

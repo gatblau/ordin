@@ -1686,3 +1686,24 @@ Feature: The webSearch key (AM-WS-1 to AM-WS-3)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-28 — What a skill judges and which information it uses (AM-GR-1) (ADR-153)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. **derivedFromHld:** 0.99.42 (ADR-153, decision 150). Counterpart: Checker.md CHK-GR-1.
+
+- **AM-GR-1 The key `metadata.grouping`.** Optional, on the kinds Skill and Command: `judges`, a list of part identifiers whose work this part judges, and `information`, a list of words for the kinds of sensitive information it uses, such as `personnel` or `pay`. The typed reader exposes `grouping: Option<PartGrouping>` (2C D-GR-1); absent reads as `None`, which means *not declared* and is different from two empty lists, which mean *declared: none*. A value of the wrong type or outside its bounds → the reader's existing field error for that key. `form(kind)` gains the key for both kinds. Older versions pass unknown metadata keys through unchanged (step 15).
+
+```gherkin
+Feature: The grouping key (AM-GR-1)
+  Scenario: Happy path — declared
+    Given a Skill with metadata.grouping.judges naming one skill
+    Then grouping holds that identifier and an empty information list
+  Scenario: Edge case — absent is not empty
+    Given a Skill without the key and one with two empty lists
+    Then the first reads as None and the second as two empty lists
+  Scenario: Error path — wrong type
+    Given judges written as a single number
+    Then the part is refused with the field error naming metadata.grouping.judges
+```
+
+**Gaps:** None.

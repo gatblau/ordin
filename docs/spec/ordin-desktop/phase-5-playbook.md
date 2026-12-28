@@ -1881,3 +1881,18 @@ None. G-SY-1 is closed (CatalogueService.md CAT-TA-1 to CAT-TA-5).
 > derivedFromHld: 0.99.40. Specs: ScreensModule.md SM-RG-69, SM-RG-70. After §7.36 and before the architecture principles are merged. No command and no table.
 
 1. **Screens.** SM-RG-69 and SM-RG-70 in four languages. Gate: the whole suite of `apps/desktop/ui`, one test for each scenario row, the type check, the catalogue check and the check of recorded requests.
+
+## 7.39 Gaps, tickets and regrouping (*added 2026-12-28, decision 150, ADR-153*)
+
+> derivedFromHld: 0.99.42. Specs: phase-2c-shared-types-domain.md D-GR-1; AgentModel.md AM-GR-1; Checker.md CHK-GR; ProjectService.md PRJ-TK; CatalogueService.md CAT-GR; PackageCatalogue.md PKG-GR; AuthoringService.md AB-TK, AB-GR, AB-EX; OrdinHost.md OH-DIR-3, OH-GR, OH-WD-1; SelfImprovement.md SI-GR; ServiceApi.md SVC-GR-1; ScreensModule.md SM-GR, SM-WD-1; ErrorHandling.md EH-GR-1; DatabaseMigrations.md DM-GR-1. Includes and replaces the order of §7.16 (PB-SI-1), whose steps are not built. Every gate runs on the test server.
+
+1. **What must be known first.** No product code. (a) Whether the skill used in a run can be seen on Claude Code and on GitHub Copilot. (b) On a repository made for it: the label calls, the events, the permission of another login as someone with write and with read access, a closed reason, and "Closes #" on a branch that is not the default. (c) Whether `inputs_used` lists the documents of a run on both assistants. Exit: a written answer to each, and the amendments it asks for.
+2. **The whole list of agents.** OH-DIR-3. Stands alone. Gate: `cargo test -p ordin-host`.
+3. **Words.** SM-WD-1, OH-WD-1. Stands alone. Gate: the catalogue check, the test for the word, the whole suite of `apps/desktop/ui`, and every coordinator evaluation.
+4. **Types, format and checks.** D-GR-1, AM-GR-1, CHK-GR, EH-GR-1, EH-GR-2. Gate: `cargo test -p ordin-types -p ordin-agent-model -p ordin-checker -p ordin-localisation`.
+5. **My agents and installed agents.** CAT-GR, PKG-GR, PKG-SI-1 to PKG-SI-3. After 4. Gate: `cargo test -p ordin-catalogue -p ordin-package-catalogue`, with an undo compared byte for byte.
+6. **Tickets.** PRJ-SI-1, PRJ-TK, AB-TK. After 1 and 4. Gate: `cargo test -p ordin-projects -p ordin-authoring` against recorded answers, then one ticket from sending to merging on a repository made for it.
+7. **Test examples and regrouping.** AB-EX, AB-GR, OH-GR-7, OH-GR-8. After 5 and 6. Gate: `cargo test -p ordin-authoring -p ordin-host`, a move, a split and a merge in *My agents* with a saved workflow, and their undo.
+8. **Gaps and their causes.** OH-SI-1, OH-SI-2, OH-GR-1 to OH-GR-6, SelfImprovement.md with SI-GR, `PROPOSALS_ON = false`. After 7. Gate: `cargo test -p ordin-self-improvement -p ordin-host`.
+9. **Commands and screens.** SVC-SI-1, SVC-GR-1, SM-SI-1, SM-GR. After 8; the screens for tickets and *My agents* may follow 7. Gate: `cargo test -p ordin-service-api -p ordin-desktop`, the whole suite of `apps/desktop/ui`, the check of recorded requests, the keyboard alone.
+10. **The evaluation of causes.** OH-GR-9 on both assistants. After 8. Passed → `PROPOSALS_ON = true`. Not passed → it stays off, the rest is delivered, and the result goes to the user. Then one full gate, with `make doc-ref-check`.

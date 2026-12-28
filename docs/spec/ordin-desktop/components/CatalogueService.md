@@ -1832,3 +1832,34 @@ Feature: Catalogue Service — a built agent is approved (CAT-MY-8)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-28 — My agents changes part by part (CAT-GR-1 to CAT-GR-4) (ADR-153; extends CAT-MY-3)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. **derivedFromHld:** 0.99.42 (ADR-153, decision 150). Callers: the desktop program's `LocalAgents` port for the Authoring Service (AB-GR-5).
+
+- **CAT-GR-1 `change_my_agents(change: LocalChange) -> Result<LocalCommit, CatalogueError>`** (new). `LocalChange { put: Vec<(RelativePath, String)>, remove: Vec<RelativePath>, title: String /* 1–72 chars */, record: ChangeRecord }`; at least one entry in `put` or `remove`; paths under `models/`, no `..`, no `.git`; the limits of `CAT_AGENT_TOO_LARGE`. In one commit it writes the files, removes the named ones, and adds the record file. The message is `title`, an empty line, and `Change: <record file>`. Then the repository is read again; a part or profile offered before and withheld now → the commit is taken back as CAT-MY-5 does, `CAT_LOCAL_AGENT_INVALID` with the part and reason. `LocalCommit { commit: String, record: RelativePath }`. `add_built_agent` writes a record the same way.
+- **CAT-GR-2 The change record.** `.ordin/changes/<yyyy-mm-dd>-<slug>.md`, slug from the title (`[a-z0-9-]`, 1–60 characters; a taken name gains `-2`, `-3`). Sections: *What was noticed*, *Cause*, *How often*, *What changes*, *Why this way*, *What it may do and read* (always stated). `ChangeRecord` has one text of 1–1,000 characters for each. Files under `.ordin/` are never read as parts.
+- **CAT-GR-3 `my_agents_history(cursor) -> Page<LocalChangeView>`** (new): newest first, 50 a page, `{ commit, at, title, record: Option<ChangeRecord>, undone_by: Option<String>, can_undo }`. `can_undo` is false when a later commit changed one of the same files.
+- **CAT-GR-4 `undo_my_agents(commit, reason) -> Result<LocalCommit, CatalogueError>`** (new): a new commit that puts the files back byte for byte as they were before `commit`, with its own record. A later change to one of the same files → `CAT_UNDO_BLOCKED` naming the later change. The record of the undone change stays.
+
+| Condition | Code | Retryable |
+|---|---|---|
+| A later change touched the same files | `CAT_UNDO_BLOCKED` | no |
+| The commit is not in *My agents* | `CAT_CHANGE_UNKNOWN` | no |
+
+```gherkin
+Feature: My agents, part by part (CAT-GR)
+  Scenario: Happy path — one skill is added, changed, moved and removed
+    Then there are four commits and each message names its record
+  Scenario: Edge case — undo gives the same bytes
+    Given a move of one skill between two agents
+    When it is undone
+    Then every file under models/ equals its content before the move
+  Scenario: Error path — undo after a later change
+    Then the call fails with CAT_UNDO_BLOCKED and nothing changes
+  Scenario: Error path — a change that breaks another agent
+    Given a removal of a skill that a second agent refers to
+    Then the call fails with CAT_LOCAL_AGENT_INVALID and My agents is as before
+```
+
+**Gaps:** None.
