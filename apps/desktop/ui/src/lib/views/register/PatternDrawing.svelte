@@ -5,11 +5,12 @@
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-21
   // spec: ordin-desktop/components/ScreensModule#SM-RG-22
-  import { tick } from 'svelte';
+  import { type Snippet, tick } from 'svelte';
 
   import { t } from '../../i18n/fluent';
   import type { Pattern, PatternLink, PatternRole, Place2 as Place } from '../../service-api/register.gen';
   import { APPLICATION, BLOCKS, cellAt, cornerOf, FORMS, LINKS, nextFree, patternPicture, STYLES } from './pattern-picture';
+  import type { FileKind, SavedWords, Shot } from './picture-files';
   import type { Entry, RoleRow } from './planning-model';
   import PictureLegend from './PictureLegend.svelte';
   import PictureView from './PictureView.svelte';
@@ -32,8 +33,13 @@
     onconnect: (from: string, to: string) => void;
     /** Shows what is behind a block, when an application is chosen. */
     onblock: (key: string) => void;
+    /** **Show for**, which stands above the picture. */
+    choices?: Snippet;
+    onsave?: (kind: FileKind) => Promise<SavedWords>;
+    /** Something on the pattern's page has to be read. */
+    attention?: boolean;
   }
-  let { pattern, roles, links, shown, editable, blockEntries, lineEntries, movable, onplace, onconnect, onblock }: Props = $props();
+  let { pattern, roles, links, shown, editable, blockEntries, lineEntries, movable, onplace, onconnect, onblock, choices, onsave, attention = false }: Props = $props();
 
   let moved = $state.raw<ReadonlyMap<string, Place>>(new Map());
   let moving = $state.raw<{ key: string; from: Place; at: Place } | null>(null);
@@ -118,15 +124,18 @@
   /** The picture as it is shown, for **Save as PDF…**. */
   // spec: ordin-desktop/components/ScreensModule#SM-RG-29
   export const asShown = () => picture;
+  /** The picture with the explanation of its shapes, for a file; `null` while there is nothing to save. */
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-55
+  export const shot = (): Shot | null => (picture.blocks.length === 0 ? null : { name: pattern.name, picture, keys: { shapes, lines: styles } });
 </script>
 
 {#snippet blockMenu(b: { key: string; title: string })}<PlanningMenu bind:this={menus[b.key]} name={b.title} entries={entriesOf(b.key)} />{/snippet}
 {#snippet lineMenu(l: { key: string; words: string })}<PlanningMenu bind:this={menus[l.key]} name={l.words} entries={lineEntries(l.key)} />{/snippet}
 
 <PictureView
-  bind:this={view} label={t('register-pattern-picture', { name: pattern.name })} {picture} {onkey} drag={drawing ? drag : null}
+  bind:this={view} name={pattern.name} {choices} {onsave} {attention} label={t('register-pattern-picture', { name: pattern.name })} {picture} {onkey} drag={drawing ? drag : null}
   blockMenu={drawing ? blockMenu : undefined} lineMenu={drawing ? lineMenu : undefined}
-  onblock={drawing ? (key) => void menus[key]?.openMenu() : shown !== null ? onblock : null}
+  onblock={drawing ? (key) => void menus[key]?.openMenu() : shown !== null ? (key) => { view?.shrink(); onblock(key); } : null}
 >
   {#if roles.length === 0}<p class="note" data-testid="picture-empty">{t('register-roles-empty')}</p>{/if}
   <p class="note" role="status" data-testid="moving">{#if moving !== null}{t('register-block-moving', { name: nameOf(moving.key), column: moving.at.column + 1, row: moving.at.row + 1 })}{/if}</p>

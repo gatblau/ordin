@@ -10,8 +10,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use ordin_types::domain::register::planning::{
-    self as rules_of, link_name, own_name, target_fixed, ItemType, PlanningContext, PlanningRecord,
-    TargetLine, TargetState,
+    self as rules_of, link_name, own_name, principle_fixed, target_fixed, ItemType,
+    PlanningContext, PlanningRecord, PrincipleState, TargetLine, TargetState,
 };
 use ordin_types::domain::register::rules::{self, declaration_id};
 use ordin_types::domain::register::{
@@ -29,7 +29,7 @@ use crate::error::RegisterError;
 use crate::model::{
     ImportChange, ImportDone, ImportId, ImportPreview, ImportRefusal, ImportRowOut, RegisterFile,
 };
-use crate::planning::{self, PlanningRow, ITEM_NAME_MAX};
+use crate::planning::{self, PlanningRow, ELEMENT_NAME_MAX, ITEM_NAME_MAX};
 use crate::registers::{name_of, Register};
 use crate::service::lock;
 use crate::shared::shared_id;
@@ -108,8 +108,11 @@ impl Item {
             Item::Register(Content::Declaration(..)) => {}
             Item::Planning(record) => {
                 record.set_provenance(Provenance::Local);
-                if let PlanningRecord::TargetLine(line) = record {
-                    line.item_name = String::new();
+                match record {
+                    PlanningRecord::TargetLine(line) => line.item_name = String::new(),
+                    PlanningRecord::PrincipleAssessment(a) => a.element_name = String::new(),
+                    PlanningRecord::PrincipleException(e) => e.element_name = String::new(),
+                    _ => {}
                 }
             }
         }
@@ -141,8 +144,8 @@ struct Held {
 
 #[derive(Clone)]
 enum HeldRow {
-    Item(ItemRow),
-    Planning(PlanningRow),
+    Item(Box<ItemRow>),
+    Planning(Box<PlanningRow>),
 }
 
 impl HeldRow {
@@ -189,7 +192,7 @@ impl Local {
             let held = Held {
                 item: Item::Register(content_of(&row)?),
                 state: row.state,
-                row: HeldRow::Item(row),
+                row: HeldRow::Item(Box::new(row)),
             };
             // A field removed and declared again may have left two rows; the live one counts.
             let id = held.item.id();
@@ -207,7 +210,7 @@ impl Local {
             let held = Held {
                 item: Item::Planning(row.record.clone()),
                 state: row.state,
-                row: HeldRow::Planning(row),
+                row: HeldRow::Planning(Box::new(row)),
             };
             all.insert(id, held);
         }
@@ -445,6 +448,15 @@ impl Check<'_> {
             (PlanningRecord::Target(next), Some(PlanningRecord::Target(before))) => {
                 target_fixed(before, next)?;
             }
+            // A later agreement elsewhere may have other words.
+            // spec: ordin-desktop/components/RegisterService#RGS-AP-3
+            (PlanningRecord::Principle(next), Some(PlanningRecord::Principle(before)))
+                if next.state == PrincipleState::Agreed
+                    && before.state == PrincipleState::Agreed
+                    && next.agreed_at == before.agreed_at =>
+            {
+                principle_fixed(before, next)?;
+            }
             // The lines of a target that is agreed here, and stays so.
             // spec: ordin-desktop/components/RegisterService#RGS-TP-7
             (PlanningRecord::TargetLine(next), before)
@@ -473,6 +485,15 @@ impl Check<'_> {
                 };
                 line.item_name = name.chars().take(ITEM_NAME_MAX).collect();
             }
+        }
+        let (element, name) = match &mut record {
+            PlanningRecord::PrincipleAssessment(a) => (a.element, &mut a.element_name),
+            PlanningRecord::PrincipleException(e) => (e.element, &mut e.element_name),
+            _ => return Ok(record),
+        };
+        if name.is_empty() {
+            let of = self.world.element_name(element);
+            *name = of.chars().take(ELEMENT_NAME_MAX).collect();
         }
         Ok(record)
     }
@@ -850,7 +871,7 @@ impl Register {
             match (item, held.map(|h| &h.row)) {
                 (Item::Register(content), Some(HeldRow::Item(row))) => {
                     content
-                        .write(self, &mut tx, Some(row), state, base, &by)
+                        .write(self, &mut tx, Some(&**row), state, base, &by)
                         .await?;
                 }
                 (Item::Register(content), _) => {
@@ -858,7 +879,7 @@ impl Register {
                 }
                 (Item::Planning(record), row) => {
                     let row = match row {
-                        Some(HeldRow::Planning(row)) => Some(row),
+                        Some(HeldRow::Planning(row)) => Some(&**row),
                         _ => None,
                     };
                     planning::write(&mut tx, self.id, row, record, state, base, self.now()).await?;

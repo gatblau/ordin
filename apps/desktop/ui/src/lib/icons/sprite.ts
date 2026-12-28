@@ -37,6 +37,8 @@ export const ICON_NAMES = [
   // The pictures of the architecture register, whose third button, Fit, uses 'expand'.
   // spec: ordin-desktop/components/ScreensModule#SM-RG-30
   'zoom-in', 'zoom-out',
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-54
+  'enlarge',
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];

@@ -743,6 +743,61 @@ impl CommandInput for WorkspacesSetAutonomyInput {
     }
 }
 
+/// A function the person shows or hides for each workspace.
+// spec: ordin-desktop/components/WorkspaceService#WS-FN-1
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkspaceFunction {
+    Agents,
+    Architecture,
+    Dashboards,
+    Minutes,
+    Email,
+    Telegram,
+    Slack,
+    Knowledge,
+}
+
+/// One function of a workspace. While `in_use` it cannot be hidden.
+// spec: ordin-desktop/components/ServiceApi#SVC-FN-1
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct FunctionView {
+    pub function: WorkspaceFunction,
+    pub shown: bool,
+    pub in_use: bool,
+}
+
+/// `workspaces.functions`.
+// spec: ordin-desktop/components/ServiceApi#SVC-FN-1
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct WorkspacesFunctionsInput {
+    pub workspace_id: WorkspaceId,
+}
+
+impl CommandInput for WorkspacesFunctionsInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        Ok(())
+    }
+}
+
+/// `workspaces.set_function`.
+// spec: ordin-desktop/components/ServiceApi#SVC-FN-2
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct WorkspacesSetFunctionInput {
+    pub workspace_id: WorkspaceId,
+    pub function: WorkspaceFunction,
+    pub on: bool,
+}
+
+impl CommandInput for WorkspacesSetFunctionInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

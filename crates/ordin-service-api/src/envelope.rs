@@ -26,6 +26,9 @@ pub const MAX_TEAM_FILE_BYTES: usize = 50 * 1024 * 1024;
 /// The largest body that carries such a file, `team_sync.put_file`'s request and
 /// `team_sync.get_file`'s reply: the file in base64, and 64 KiB for the envelope around it.
 pub const MAX_TEAM_FILE_BODY_BYTES: usize = MAX_TEAM_FILE_BYTES.div_ceil(3) * 4 + 64 * 1024;
+/// The largest body of `files.save_picture`: a picture of 20 MiB in base64, and the envelope.
+// spec: ordin-desktop/components/ServiceApi#SVC-RG-12
+pub const MAX_PICTURE_BODY_BYTES: usize = 27 * 1024 * 1024;
 /// The largest serialised event `data` (LW-6).
 pub use crate::events::MAX_EVENT_DATA_BYTES;
 
@@ -48,6 +51,9 @@ const TEXT_SAVE_COMMANDS: [&str; 8] = [
 
 /// The command whose body may reach [`MAX_TEAM_FILE_BODY_BYTES`].
 const TEAM_FILE_COMMAND: &str = "team_sync.put_file";
+
+/// The command whose body may reach [`MAX_PICTURE_BODY_BYTES`].
+const PICTURE_COMMAND: &str = "files.save_picture";
 
 /// A transport's view of one incoming command, after the transport authenticated the caller.
 #[derive(Debug, Clone)]
@@ -166,6 +172,8 @@ pub fn accept(incoming: &Incoming<'_>) -> Result<Accepted, Refusal> {
     // 1. Size.
     let limit = if incoming.routed_name == TEAM_FILE_COMMAND {
         MAX_TEAM_FILE_BODY_BYTES
+    } else if incoming.routed_name == PICTURE_COMMAND {
+        MAX_PICTURE_BODY_BYTES
     } else if TEXT_SAVE_COMMANDS.contains(&incoming.routed_name) {
         MAX_TEXT_SAVE_BODY_BYTES
     } else {

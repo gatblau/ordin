@@ -10,6 +10,8 @@
   import { t } from '../../i18n/fluent';
   import type { BackendState } from '../../store/backend-state.svelte';
   import ErrorLine from '../ErrorLine.svelte';
+  import IconButton from '../IconButton.svelte';
+  import SaveButtons from '../SaveButtons.svelte';
   import { reloadOnSignIn } from './signins-model.svelte';
   import { SlackModel } from './slack-model.svelte';
 
@@ -80,7 +82,7 @@
               {t('settings-slack-description')}
               <textarea readonly rows="8">{status.manifest}</textarea>
             </label>
-            <button type="button" class="small" onclick={() => void copy(status.manifest ?? '')}>{t('settings-slack-copy')}</button>
+            <IconButton icon="copy" label={t('settings-slack-copy')} onclick={() => copy(status.manifest ?? '')} />
             <p class="hint" role="status" aria-live="polite">{model.copied ? t('settings-slack-copied') : ''}</p>
           {/if}
           <label>
@@ -88,8 +90,7 @@
             <input type="text" bind:value={model.clientId} autocomplete="off" />
           </label>
           <div class="row-actions">
-            <button type="submit" data-default="true">{t('settings-slack-connect')}</button>
-            <button type="button" onclick={() => (model.ownAppOpen = false)}>{t('confirm-cancel')}</button>
+            <SaveButtons verb={t('settings-slack-connect')} oncancel={() => (model.ownAppOpen = false)} />
           </div>
         </form>
       {:else}

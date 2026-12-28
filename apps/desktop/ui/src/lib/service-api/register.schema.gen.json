@@ -44,6 +44,29 @@
       },
       "type": "object"
     },
+    "AppliesTo2": {
+      "additionalProperties": false,
+      "description": "The elements a principle is about: those of its types that carry one of its tags, when it has any.",
+      "properties": {
+        "tags": {
+          "default": [],
+          "description": "At most 30 of 1–40 characters, none twice; empty unless `types` is set.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "types": {
+          "default": [],
+          "description": "At most 12, none twice; empty = guidance only.",
+          "items": {
+            "$ref": "#/$defs/CoreType"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
     "ApplyImportInput": {
       "additionalProperties": false,
       "description": "`register.apply_import`; without `update`, only what is not here is imported.",
@@ -65,6 +88,15 @@
         "update"
       ],
       "type": "object"
+    },
+    "Assessed": {
+      "description": "How one element stands against one principle.",
+      "enum": [
+        "follows",
+        "departs",
+        "not_relevant"
+      ],
+      "type": "string"
     },
     "Block2": {
       "description": "What a role's block stands for, which gives the block its shape in the pattern's picture.",
@@ -132,6 +164,46 @@
           "type": "object"
         }
       ]
+    },
+    "Clash": {
+      "additionalProperties": false,
+      "description": "Another principle this one pulls against, and how to choose between them.",
+      "properties": {
+        "note": {
+          "description": "1–2,000 characters.",
+          "type": "string"
+        },
+        "principle": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "principle",
+        "note"
+      ],
+      "type": "object"
+    },
+    "ClashedBy": {
+      "description": "Another principle that clashes with the one that was read, with its note.",
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "note"
+      ],
+      "type": "object"
     },
     "ConfirmDeletionInput": {
       "additionalProperties": false,
@@ -292,6 +364,19 @@
           },
           "required": [
             "pattern"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "principle": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          "required": [
+            "principle"
           ],
           "type": "object"
         }
@@ -457,6 +542,9 @@
             "patterns": {
               "type": "boolean"
             },
+            "principles": {
+              "type": "boolean"
+            },
             "scope": {
               "const": "kinds",
               "type": "string"
@@ -475,7 +563,8 @@
             "scope",
             "types",
             "targets",
-            "patterns"
+            "patterns",
+            "principles"
           ],
           "type": "object"
         },
@@ -1636,6 +1725,130 @@
             "parent"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "objective": {
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "objective"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "pattern": {
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "pattern"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "initiative": {
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "initiative"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "clash": {
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "clash"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "assessments": {
+              "properties": {
+                "count": {
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "count"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "assessments"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "exceptions": {
+              "properties": {
+                "count": {
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "count"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "exceptions"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -1759,6 +1972,13 @@
         "kind"
       ],
       "type": "object"
+    },
+    "MadeBy": {
+      "enum": [
+        "person",
+        "agent"
+      ],
+      "type": "string"
     },
     "MaturityLevel": {
       "description": "L0 Absent, L1 Initial, L2 Repeatable, L3 Defined, L4 Managed, L5 Optimising; wire `\"L0\"`..`\"L5\"`.",
@@ -2138,9 +2358,16 @@
     "PlanningDetail": {
       "properties": {
         "children": {
-          "description": "A target's lines, or a pattern's roles, followings and their exceptions.",
+          "description": "A target's lines, a pattern's roles, followings and their exceptions, or a principle's exceptions.",
           "items": {
             "$ref": "#/$defs/PlanningOut"
+          },
+          "type": "array"
+        },
+        "clashed_by": {
+          "description": "The principles that name this one in their clashes, by name; empty for every other record.",
+          "items": {
+            "$ref": "#/$defs/ClashedBy"
           },
           "type": "array"
         },
@@ -2168,7 +2395,8 @@
       "required": [
         "record",
         "children",
-        "names"
+        "names",
+        "clashed_by"
       ],
       "type": "object"
     },
@@ -2180,12 +2408,15 @@
         "pattern_role",
         "pattern_following",
         "pattern_exception",
-        "pattern_link"
+        "pattern_link",
+        "principle",
+        "principle_assessment",
+        "principle_exception"
       ],
       "type": "string"
     },
     "PlanningName": {
-      "description": "What an element or relation that a planning record names is called.",
+      "description": "What an item that a planning record names is called.",
       "properties": {
         "core_type": {
           "anyOf": [
@@ -2196,7 +2427,7 @@
               "type": "null"
             }
           ],
-          "description": "Null for a relation."
+          "description": "Null for a relation and for a planning record."
         },
         "gone": {
           "description": "True when the item is deleted.",
@@ -2208,6 +2439,17 @@
         },
         "name": {
           "type": "string"
+        },
+        "planning_kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlanningKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Set when the item is a planning record."
         }
       },
       "required": [
@@ -2365,8 +2607,319 @@
             "kind"
           ],
           "type": "object"
+        },
+        {
+          "$ref": "#/$defs/Principle",
+          "properties": {
+            "kind": {
+              "const": "principle",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/$defs/PrincipleAssessment",
+          "properties": {
+            "kind": {
+              "const": "principle_assessment",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/$defs/PrincipleException",
+          "properties": {
+            "kind": {
+              "const": "principle_exception",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
         }
       ]
+    },
+    "Principle": {
+      "description": "A rule for how the architecture is built and changed.",
+      "properties": {
+        "agreed_at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Written by the service; set whenever the state is agreed."
+        },
+        "applies_to": {
+          "$ref": "#/$defs/AppliesTo2",
+          "default": {
+            "tags": [],
+            "types": []
+          }
+        },
+        "area": {
+          "$ref": "#/$defs/PrincipleArea",
+          "default": "general"
+        },
+        "clashes": {
+          "default": [],
+          "description": "At most 20, one for each principle.",
+          "items": {
+            "$ref": "#/$defs/Clash"
+          },
+          "type": "array"
+        },
+        "code": {
+          "description": "1–20 characters.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "implications": {
+          "default": [],
+          "description": "At most 20 of 1–500 characters.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "initiatives": {
+          "default": [],
+          "description": "At most 20, each confirmed by a person.",
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "name": {
+          "description": "1–200 characters.",
+          "type": "string"
+        },
+        "objectives": {
+          "default": [],
+          "description": "At most 20.",
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "owner_note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "patterns": {
+          "default": [],
+          "description": "At most 20.",
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance",
+          "default": {
+            "source": "local"
+          }
+        },
+        "rationale": {
+          "description": "1–5,000 characters.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "review_on": {
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sources": {
+          "default": [],
+          "description": "At most 20 of 1–500 characters.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "state": {
+          "$ref": "#/$defs/PrincipleState",
+          "default": "draft"
+        },
+        "statement": {
+          "description": "1–500 characters.",
+          "type": "string"
+        },
+        "strength": {
+          "$ref": "#/$defs/Strength",
+          "default": "must"
+        },
+        "test": {
+          "description": "1–2,000 characters.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "statement"
+      ],
+      "type": "object"
+    },
+    "PrincipleArea": {
+      "description": "The part of the architecture a principle is about.",
+      "enum": [
+        "general",
+        "business",
+        "product",
+        "application",
+        "data",
+        "technology",
+        "security",
+        "governance"
+      ],
+      "type": "string"
+    },
+    "PrincipleAssessment": {
+      "description": "How one element stands against one principle, and who said so.",
+      "properties": {
+        "element": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "element_name": {
+          "default": "",
+          "description": "The element's name when the record was last written, kept for when the element is gone.",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "made_at": {
+          "$ref": "#/$defs/Timestamp",
+          "description": "Written by the service, as `made_by` is."
+        },
+        "made_by": {
+          "$ref": "#/$defs/MadeBy"
+        },
+        "note": {
+          "description": "1–2,000 characters.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "principle": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance",
+          "default": {
+            "source": "local"
+          }
+        },
+        "result": {
+          "$ref": "#/$defs/Assessed"
+        }
+      },
+      "required": [
+        "id",
+        "principle",
+        "element",
+        "result",
+        "made_at",
+        "made_by"
+      ],
+      "type": "object"
+    },
+    "PrincipleException": {
+      "description": "Why one element may depart from one principle, and until when.",
+      "properties": {
+        "element": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "element_name": {
+          "default": "",
+          "description": "The element's name when the record was last written, kept for when the element is gone.",
+          "type": "string"
+        },
+        "ends_on": {
+          "description": "The last day the exception applies.",
+          "format": "date",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "initiative": {
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "principle": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance",
+          "default": {
+            "source": "local"
+          }
+        },
+        "reason": {
+          "description": "1–2,000 characters.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "principle",
+        "element",
+        "reason",
+        "ends_on"
+      ],
+      "type": "object"
+    },
+    "PrincipleState": {
+      "enum": [
+        "draft",
+        "agreed",
+        "retired"
+      ],
+      "type": "string"
     },
     "ProposedElement": {
       "additionalProperties": false,
@@ -3133,7 +3686,8 @@
         "matrix",
         "target_gap",
         "pattern_check",
-        "target_view"
+        "target_view",
+        "principle_check"
       ],
       "type": "string"
     },
@@ -3428,6 +3982,13 @@
       "description": "A shared register revision: at least 1; 0 is never issued.",
       "format": "int64",
       "type": "integer"
+    },
+    "Strength": {
+      "enum": [
+        "must",
+        "should"
+      ],
+      "type": "string"
     },
     "Target": {
       "description": "What a named part of the landscape should look like by a date.",

@@ -23,11 +23,13 @@
   import PatternForm from './PatternForm.svelte';
   import PatternLinkForm from './PatternLinkForm.svelte';
   import PatternRoleForm from './PatternRoleForm.svelte';
+  import type { FileKind, SavedWords } from './picture-files';
   import { conflicting, type Entry, isKind, type LineStart, namesOf, planningOf, reviewWords, type RoleRow, savePlanning } from './planning-model';
   import PlanningForm from './PlanningForm.svelte';
   import PlanningMenu from './PlanningMenu.svelte';
   import { listSections, patternSections } from './register-document';
   import { elementsOf, outcome, type RegisterHandle } from './register-model';
+  import { patternsInFull } from './register-report';
   import TargetLineForm from './TargetLineForm.svelte';
   import WidgetHeader from './WidgetHeader.svelte';
 
@@ -48,10 +50,12 @@
     adding?: boolean;
     onopen?: (id: string) => void;
     onchanged?: () => void;
+    /** Saves the picture as a file. */
+    onsave?: (kind: FileKind) => Promise<SavedWords>;
     /** Something was changed on the picture, which this screen has read again itself. */
     onedited?: () => void;
   }
-  let { handle, register, tier, chosen = $bindable(null), adding = $bindable(false), onopen, onchanged, onedited }: Props = $props();
+  let { handle, register, tier, chosen = $bindable(null), adding = $bindable(false), onopen, onsave, onchanged, onedited }: Props = $props();
 
   let patterns = $state.raw<PlanningOut[]>([]);
   let tally = $state.raw<ReadonlyMap<string, { roles: number; applications: number }>>(new Map());
@@ -251,19 +255,35 @@
     void menus[key]?.openMenu();
   }
 
-  /** What **Save as PDF…** writes: the pattern that is open, or the list. */
+  /** What **Save as PDF…** writes: the pattern that is open, or the list and then each pattern it shows in full. */
   // spec: ordin-desktop/components/ScreensModule#SM-RG-29
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-59
   export const sections = () => (pattern !== null
     ? patternSections({
       pattern, roles: roles.map((r) => r.record), links: links.map((l) => l.record), rows, names, picture: drawing?.asShown() ?? patternPicture({ pattern, roles: [], links: [] }), shownFor: shownApplication?.name,
       applications: followings.map((f) => ({ id: f.record.application, name: nameOf(f.record.application) })),
     })
-    : listSections(t('register-patterns'), [t('register-col-name'), t('register-pattern-roles-heading'), t('register-pattern-applications')], shown.map((x) => {
+    : listInFull());
+  async function listInFull() {
+    const list = listSections(t('register-patterns'), [t('register-col-name'), t('register-pattern-roles-heading'), t('register-pattern-applications')], shown.map((x) => {
       const of = tally.get(x.record.id);
       return [(x.record as Pattern).name, String(of?.roles ?? 0), String(of?.applications ?? 0)];
-    })));
+    }));
+    const full = await patternsInFull(handle, tier, shown.map((x) => x.record.id));
+    return full.error === null ? { sections: [...list, ...full.sections], error: null } : full;
+  }
+  /** The picture of the pattern that is open, for a file. */
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-55
+  export const shot = () => (pattern === null ? null : (drawing?.shot() ?? null));
 </script>
 
+{#snippet showFor()}
+  {#if followings.length > 0}
+    <label class="field">{t('register-pattern-show-for')}
+      <select name="shown-for" value={shownFor} onchange={(e) => { shownFor = e.currentTarget.value; cell = null; }}><option value="">{t('register-pattern-show-itself')}</option>{#each followings as f (f.record.id)}<option value={f.record.application}>{nameOf(f.record.application)}</option>{/each}</select>
+    </label>
+  {/if}
+{/snippet}
 {#snippet behindCell()}
   {#if behind !== null}
     <div class="behind" role="status" data-testid="behind">
@@ -334,11 +354,6 @@
       </div>
     {/if}
     {#if pattern.description}<p class="text">{pattern.description}</p>{/if}
-    {#if followings.length > 0}
-      <label class="field">{t('register-pattern-show-for')}
-        <select name="shown-for" value={shownFor} onchange={(e) => { shownFor = e.currentTarget.value; cell = null; }}><option value="">{t('register-pattern-show-itself')}</option>{#each followings as f (f.record.id)}<option value={f.record.application}>{nameOf(f.record.application)}</option>{/each}</select>
-      </label>
-    {/if}
     {#if removing !== null}
       {@const block = removing.record as PatternRole}
       <div class="confirm" role="alertdialog" aria-label={t('register-block-remove-ask', { name: block.name })} bind:this={ask}>
@@ -350,6 +365,7 @@
     <PatternDrawing
       bind:this={drawing} {pattern} roles={roles.map((r) => r.record)} links={links.map((l) => l.record)} shown={shownApplication} {editable} {blockEntries} lineEntries={linkEntries} {movable}
       onplace={(key, place) => onPicture(placed(key, place))} onconnect={(from, to) => open({ kind: 'link', was: null, from, to })} onblock={behindBlock}
+      choices={showFor} {onsave} attention={error !== null || removing !== null}
     />
     {#if chosenOn === 'picture'}{@render behindCell()}{/if}
     <h4>{t('register-pattern-roles-heading')}</h4>

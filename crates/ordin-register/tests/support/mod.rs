@@ -10,8 +10,8 @@ use chrono::NaiveDate;
 use ordin_approval::{ApprovalConfig, ApprovalService};
 use ordin_identity::{CredError, DesktopKeyStore};
 use ordin_journal::{
-    ApplyMode, Datastore, DatastoreConfig, Journal, JournalOptions, MigrationRegistry, SystemClock,
-    MIGRATIONS,
+    ApplyMode, Datastore, DatastoreConfig, Journal, JournalError, JournalOptions,
+    MigrationRegistry, ModuleMigrations, SystemClock, MIGRATIONS,
 };
 use ordin_register::{
     ElementInput, ElementOut, PlanningActor, PlanningInput, PlanningOut, Register, RegisterService,
@@ -172,8 +172,33 @@ pub fn at(raw: &str) -> Timestamp {
     Timestamp(day(raw).and_hms_opt(12, 0, 0).expect("noon").and_utc())
 }
 
+/// Runs the pending steps of the register and of the modules it stands on.
+pub async fn migrate(store: &Datastore, register: ModuleMigrations) -> Result<(), JournalError> {
+    let mut registry = MigrationRegistry::new();
+    for module in [
+        MIGRATIONS,
+        ApprovalService::migrations(),
+        ServerConnector::migrations(),
+        register,
+    ] {
+        registry.register(module)?;
+    }
+    let applied = registry.apply(store, ApplyMode::ApplyPending).await;
+    applied.map(drop)
+}
+
 impl Rig {
     pub async fn new() -> Rig {
+        Rig::at_step(RegisterService::migrations().sqlite.len()).await
+    }
+
+    /// The rig over a register whose tables are as step `steps` leaves them.
+    pub async fn at_step(steps: usize) -> Rig {
+        let all = RegisterService::migrations();
+        let register = ModuleMigrations {
+            sqlite: &all.sqlite[..steps],
+            ..all
+        };
         let dir = TempDir::new();
         let store = Datastore::open(DatastoreConfig::Sqlite {
             path: dir.0.join("journal.db"),
@@ -181,21 +206,7 @@ impl Rig {
         })
         .await
         .expect("datastore");
-        let mut registry = MigrationRegistry::new();
-        registry.register(MIGRATIONS).expect("journal");
-        registry
-            .register(ApprovalService::migrations())
-            .expect("approval");
-        registry
-            .register(ServerConnector::migrations())
-            .expect("connector");
-        registry
-            .register(RegisterService::migrations())
-            .expect("register");
-        registry
-            .apply(&store, ApplyMode::ApplyPending)
-            .await
-            .expect("migrations");
+        migrate(&store, register).await.expect("migrations");
         seed(&store).await;
         let journal = Journal::start(
             store.clone(),
@@ -244,8 +255,6 @@ impl Rig {
             .start(tokio_util::sync::CancellationToken::new())
             .await
             .expect("start");
-        // As in a desktop where the register is switched on.
-        registers.set_enabled(true).await.expect("enabled");
         let service = registers.adopted().await.expect("the register");
         Rig {
             registers,
@@ -263,6 +272,9 @@ impl Rig {
         let main = self.service.id();
         let set = self.registers.set_workspace(workspace, main).await;
         set.expect("the workspace's register");
+        // As in a workspace where Architecture is shown.
+        let on = self.registers.set_enabled_in(workspace, true).await;
+        on.expect("enabled");
         workspace
     }
 
@@ -368,6 +380,22 @@ impl Rig {
     pub async fn target(&self, name: &str, date: &str) -> RegisterItemId {
         self.planned(json!({ "kind": "target", "name": name, "date": date }))
             .await
+    }
+
+    /// A principle with an assessment of the element and an exception for it.
+    pub async fn principle(&self, element: RegisterItemId) -> [RegisterItemId; 3] {
+        let principle = self
+            .planned(json!({ "kind": "principle", "name": "Buy before build", "statement": "We buy.", "applies_to": { "types": ["application"] } }))
+            .await;
+        let assessment = json!({ "kind": "principle_assessment", "principle": principle, "element": element, "element_name": "CRM",
+            "result": "departs", "note": "n", "made_at": "2027-01-01T10:00:00.000Z", "made_by": "person" });
+        let exception = json!({ "kind": "principle_exception", "principle": principle, "element": element, "element_name": "CRM",
+            "reason": "r", "ends_on": "2027-12-31" });
+        [
+            principle,
+            self.planned(assessment).await,
+            self.planned(exception).await,
+        ]
     }
 
     pub async fn count(&self, sql: &str) -> i64 {

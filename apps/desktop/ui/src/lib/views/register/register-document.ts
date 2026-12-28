@@ -3,14 +3,14 @@
 //
 // spec: ordin-desktop/components/ScreensModule#SM-RG-29
 import { i18n, t } from '../../i18n/fluent';
-import type { CoreType, DocPart, DocSection, ExtraFieldDecl, Figure, LifecyclePhaseName, MaturityLevel, Pattern, PatternLink, PatternRole, ReportAnswer, Target, TargetLine, Tone } from '../../service-api/register.gen';
+import type { ClashedBy, CoreType, DocPart, DocSection, ExtraFieldDecl, Figure, LifecyclePhaseName, MaturityLevel, Pattern, PatternLink, PatternRole, Principle, PrincipleState, ReportAnswer, Target, TargetLine, Tone } from '../../service-api/register.gen';
 import { Drawing, section, SHAPES_MAX, SIDE_MAX, table, text } from './doc-parts';
 import { type Picture, type Point, SCREEN_BAR } from './picture';
 import { linkWords, wordsOfResult } from './pattern-picture';
-import { type Counts, dateWords, type LineRow, reviewWords, type RoleRow, type StageRow, type TimingRow } from './planning-model';
-import { kebab, LEVELS, months, PHASES, PORTFOLIO, position, QUADRANTS, RINGS, score } from './register-model';
+import { appliesWords, type Counts, countsWords, dateWords, dayWords, departureWords, type LineRow, type PrincipleCounts, type PrincipleRow, reasonOf, reviewWords, type RoleRow, type StageRow, standingWords, type TimingRow } from './planning-model';
+import { FITS, kebab, LEVELS, months, PHASES, PORTFOLIO, position, QUADRANTS, RINGS, score } from './register-model';
 import { type Initiative, initiativesOf, phasesIn, replacementWords, roadmapLayout, ROWS } from './roadmap-picture';
-import { boxesUnder, type Capability, type CapabilityBox, CHIPS, type ColourBy, columnWords, colourWords, type dependencyDrawing, earlierScore, historyWords, inventoryOf, landscapeWords, levelWords, maturityRows, type Named, NODE, nodeWords, portfolioRows, quadrantWords, RADAR, radarEdge, radarMarks, radarNone, radarPlace, ringWords } from './view-layouts';
+import { boxesUnder, type Capability, type CapabilityBox, CHIPS, type ColourBy, columnWords, colourWords, criticalityCorners, type dependencyDrawing, earlierScore, type FitRow, historyWords, inventoryOf, landscapeWords, levelWords, maturityRows, type Named, NODE, nodeWords, PORTFOLIO_CHART, type PortfolioMark, portfolioMarks, portfolioRows, QUADRANT_AT, quadrantWords, RADAR, radarEdge, radarMarks, radarNone, radarPlace, ringWords } from './view-layouts';
 
 /** "As of: 3 March 2026", in the language's own punctuation. */
 const pair = (label: string, value: string): string => t('register-portfolio-fit', { fit: label, level: value });
@@ -126,16 +126,47 @@ export function landscapeSections(boxes: readonly CapabilityBox[], by: ColourBy)
 
 // ---- application portfolio ----
 
+const fit = (level: string | null): string => (level === null || level === undefined ? '–' : t(`register-fit-${level}`));
 export function portfolioSections(answer: ReportAnswer | null, as_of: string, heading = t('register-portfolio')): DocSection[] {
-  const fit = (level: string | null): string => (level === null || level === undefined ? '–' : t(`register-fit-${level}`));
-  const rows = [...PORTFOLIO, 'not_assessed' as const].flatMap((key) => portfolioRows(answer, key).map((r) => [
-    r.name, key === 'not_assessed' ? t('register-not-assessed') : t(`register-portfolio-${key}`), fit(r.business_fit), fit(r.technical_fit), t(`register-criticality-${kebab(r.criticality)}`),
-  ]));
+  const marks = portfolioMarks(answer);
+  const row = (r: FitRow, n: string, place: string): string[] => [r.name, n, place, fit(r.business_fit), fit(r.technical_fit), t(`register-criticality-${kebab(r.criticality)}`)];
+  const rows = [
+    ...marks.map((m) => row(m.row, String(m.n), t(`register-portfolio-${m.quadrant}`))),
+    ...portfolioRows(answer, 'not_assessed').map((r) => row(r, '–', t('register-not-assessed'))),
+  ];
   if (rows.length === 0) return [];
   return section(heading, [
     ...text([as_of !== '' && pair(t('register-as-of'), dateWords(as_of)), answer?.truncated && t('register-portfolio-truncated')]),
-    ...table([t('register-type-application'), t('register-portfolio'), t('register-field-business-fit'), t('register-field-technical-fit'), t('register-field-criticality')], rows),
+    ...(marks.length === 0 ? [] : [portfolioDrawing(marks).part(t('register-doc-portfolio-says'))]),
+    ...table([t('register-type-application'), t('register-doc-number'), t('register-portfolio'), t('register-field-business-fit'), t('register-field-technical-fit'), t('register-field-criticality')], rows),
   ]);
+}
+/** A small circle as 18 short pieces: with its closing point it stays within the 20 points a line may have. */
+const circle = ([x, y]: Point, r: number): Point[] => Array.from({ length: 18 }, (_, n): Point => [x + r * Math.cos((n * Math.PI) / 9), y - r * Math.sin((n * Math.PI) / 9)]);
+/** The four quadrants with the numbered marks, as on the screen; a mark has the shape of its criticality. */
+function portfolioDrawing(marks: readonly PortfolioMark[]): Drawing {
+  const { left, head, foot, cell, size } = PORTFOLIO_CHART;
+  const d = new Drawing(left + size + 10, head + size + foot);
+  const half = size / 2;
+  for (const q of PORTFOLIO) {
+    const [across, down] = QUADRANT_AT[q];
+    d.box(left + across * half, head + down * half, half, half);
+    d.words(left + across * half + half / 2, down === 0 ? head - 6 : head + size + 14, t(`register-portfolio-${q}`), { size: 11, bold: true, middle: true, width: half });
+  }
+  FITS.forEach((level, i) => {
+    d.words(0, head + size - i * cell - cell / 2, fit(level), { width: left - 6 });
+    d.words(left + i * cell + cell / 2, head + size + 32, fit(level), { middle: true, width: cell });
+  });
+  d.words(0, head - 6, t('register-field-business-fit'), { bold: true, width: left - 6 });
+  d.words(left + half, head + size + 52, t('register-field-technical-fit'), { bold: true, middle: true, width: size });
+  // Two shapes for each mark: its outline and its number.
+  for (const m of marks.slice(0, Math.floor((SHAPES_MAX - 20) / 2))) {
+    const c = m.row.criticality;
+    const at = c === 'none' ? circle([m.x, m.y], m.r) : criticalityCorners(c, m.x, m.y, m.r);
+    d.line([...at, at[0] as Point], { tone: CRITICAL[c] ?? 'plain' });
+    d.words(m.x, m.y + m.r * 0.3, String(m.n), { size: Math.max(6.3, m.r * 0.9), middle: true });
+  }
+  return d;
 }
 
 // ---- technology radar ----
@@ -173,13 +204,42 @@ export function radarSections(answer: ReportAnswer | null, chosen: { as_of: stri
 
 // ---- overlap heat map and matrix ----
 
-export function overlapSections(of: { rows: readonly Named[]; columns: readonly { id: string | null; name: string }[]; count: (row: string, column: string | null) => number } | { ranked: readonly (Named & { count: number; applications: Named[] })[] }): DocSection[] {
-  if ('ranked' in of) {
-    return section(t('register-overlap'), table([t('register-type-business-capability'), t('register-doc-number'), t('register-overlap-applications')], of.ranked.map((r) => [r.name, String(r.count), r.applications.map((a) => a.name).join(', ')])));
+/** The heat map's drawing; what is over its rows or columns is in the table below it. */
+const HEAT = { names: 220, column: 110, row: 30, head: 28, rows: 600, columns: 150 } as const;
+const heatTone = (count: number): Tone => (count >= 4 ? 'danger' : count >= 2 ? 'waiting' : 'good');
+export function overlapSections(of: { rows: readonly Named[]; columns: readonly { id: string | null; name: string }[]; count: (row: string, column: string | null) => number } | { supported: readonly (Named & { applications: readonly Named[] })[] }): DocSection[] {
+  const says = t('register-doc-overlap-says');
+  if ('supported' in of) {
+    if (of.supported.length === 0) return [];
+    const drawn = of.supported.slice(0, HEAT.rows);
+    const d = new Drawing(HEAT.names + HEAT.column, HEAT.head + drawn.length * HEAT.row);
+    d.words(HEAT.names + 0.5 * HEAT.column, HEAT.head - 8, t('register-doc-number'), { bold: true, middle: true, width: HEAT.column - 6 });
+    drawn.forEach((r, y) => {
+      const n = r.applications.length;
+      d.words(0, HEAT.head + y * HEAT.row + 19, r.name, { width: HEAT.names - 8 });
+      d.box(HEAT.names + 2, HEAT.head + y * HEAT.row + 2, HEAT.column - 4, HEAT.row - 4, { tone: heatTone(n), lines: [String(n)] });
+    });
+    return section(t('register-overlap'), [
+      ...text([t('register-overlap-read-applications')]),
+      d.part(says),
+      ...table([t('register-type-business-capability'), t('register-doc-number'), t('register-overlap-applications')], of.supported.map((r) => [r.name, String(r.applications.length), r.applications.map((a) => a.name).join(', ')])),
+    ]);
   }
   if (of.rows.length === 0) return [];
+  const columns = of.columns.slice(0, HEAT.columns);
+  const rows = of.rows.slice(0, Math.min(HEAT.rows, Math.floor((SHAPES_MAX - columns.length) / (columns.length + 1))));
+  const d = new Drawing(HEAT.names + columns.length * HEAT.column, HEAT.head + rows.length * HEAT.row);
+  columns.forEach((c, x) => d.words(HEAT.names + (x + 0.5) * HEAT.column, HEAT.head - 8, c.name, { bold: true, middle: true, width: HEAT.column - 6 }));
+  rows.forEach((r, y) => {
+    d.words(0, HEAT.head + y * HEAT.row + 19, r.name, { width: HEAT.names - 8 });
+    columns.forEach((c, x) => {
+      const n = of.count(r.id, c.id);
+      if (n > 0) d.box(HEAT.names + x * HEAT.column + 2, HEAT.head + y * HEAT.row + 2, HEAT.column - 4, HEAT.row - 4, { tone: heatTone(n), lines: [String(n)] });
+    });
+  });
   return section(t('register-overlap'), [
     ...text([t('register-overlap-read')]),
+    d.part(says),
     ...table([t('register-type-business-capability'), ...of.columns.map((c) => c.name)], of.rows.map((r) => [r.name, ...of.columns.map((c) => { const n = of.count(r.id, c.id); return n === 0 ? '' : String(n); })])),
   ]);
 }
@@ -379,10 +439,12 @@ export interface TargetShown {
   gap: ReportAnswer | null;
   lineOf: (id: string) => TargetLine | undefined;
   names: Names;
+  /** The items of its lines that depart from a principle. */
+  departures: readonly PrincipleRow[];
   /** The picture as it is shown, and which of the three it is. */
   picture: { picture: Picture; shown: string } | null;
 }
-export function targetSections({ target, gap, lineOf, names, picture }: TargetShown, heading = t('register-change-target', { name: target.name })): DocSection[] {
+export function targetSections({ target, gap, lineOf, names, departures, picture }: TargetShown, heading = t('register-change-target', { name: target.name })): DocSection[] {
   const summary = figure<Counts>(gap, 'summary');
   const lines = figure<LineRow[]>(gap, 'lines') ?? [];
   const problem = (r: TimingRow): string => t(`register-timing-${kebab(r.problem)}`, { name: r.name, other: r.other?.name ?? '', date: dateWords(target.date) });
@@ -407,6 +469,7 @@ export function targetSections({ target, gap, lineOf, names, picture }: TargetSh
     })),
     ...table([t('register-target-stages'), t('register-target-date'), t('register-field-status')], (figure<StageRow[]>(gap, 'stages') ?? []).map((s) => [s.name, dateWords(s.date), t('register-target-done-of', { done: s.met, total: s.total })])),
     ...text([...(figure<TimingRow[]>(gap, 'timing') ?? []).map(problem), gap?.truncated && t('register-planning-truncated')]),
+    ...text(departures.length === 0 ? [] : [`${t('register-departures')}\n${departures.map((r) => `- ${departureWords(r)}`).join('\n')}`]),
     ...text(picture === null ? [] : picture.picture.lines.map((l) => l.words)),
   ]);
 }
@@ -442,6 +505,53 @@ export function patternSections({ pattern, roles, links, applications, rows, nam
 
 /** The list of targets or of patterns, when none is open. */
 export const listSections = (heading: string, columns: string[], rows: string[][]): DocSection[] => section(heading, table(columns, rows));
+
+// ---- architecture principles ----
+
+const strengthOf = (p: Principle): string => t(`register-principle-strength-${p.strength ?? 'must'}`);
+const stateOf = (p: Principle): string => (p.state === 'agreed' && p.agreed_at ? t('register-principle-agreed-on', { date: dayWords(p.agreed_at) }) : t(`register-principle-state-${p.state ?? 'draft'}`));
+
+type InStates = readonly { state: PrincipleState; items: readonly { principle: Principle; stands: string }[] }[];
+const principleTable = (items: InStates[number]['items']): DocPart[] => table(
+  [t('register-col-name'), t('register-principle-statement'), t('register-principle-strength'), t('register-principle-area'), t('register-principle-stand')],
+  items.map(({ principle: p, stands }) => [[p.code, p.name].filter(Boolean).join(' '), p.statement, strengthOf(p), t(`register-principle-area-${p.area ?? 'general'}`), stands]));
+const groupOf = ({ state, items }: InStates[number]): string => t(`register-principles-in-${state}`, { count: items.length });
+/** The principles under their states, as the list shows them. */
+// spec: ordin-desktop/components/ScreensModule#SM-RG-60
+export const principleListSections = (states: InStates): DocSection[] => states.flatMap((s) => section(groupOf(s), principleTable(s.items)));
+/** The same in the register report, as one section. */
+export const principleReportSections = (states: InStates): DocSection[] =>
+  section(t('register-principles'), states.flatMap((s) => [...text([groupOf(s)]), ...principleTable(s.items)]));
+
+export interface PrincipleShown {
+  principle: Principle;
+  names: Names;
+  clashedBy: readonly ClashedBy[];
+  counts: PrincipleCounts | null;
+  /** The rows of the table that are shown; those there are more of are said. */
+  rows: readonly PrincipleRow[];
+  truncated: boolean;
+}
+export function principleSections({ principle: p, names, clashedBy, counts, rows, truncated }: PrincipleShown): DocSection[] {
+  const nameOf = (id: string): string => names.get(id)?.name || t('register-reason-gone');
+  const named = (label: string, ids: readonly string[] | undefined): string | false => (ids ?? []).length > 0 && pair(t(label), (ids ?? []).map(nameOf).join(', '));
+  const lines = (label: string, items: readonly string[] | undefined): string | false => (items ?? []).length > 0 && `${t(label)}\n${(items ?? []).map((x) => `- ${x}`).join('\n')}`;
+  return [
+    ...section(p.name, text([
+      [p.code, t(`register-principle-area-${p.area ?? 'general'}`), strengthOf(p), stateOf(p), p.owner_note, reviewWords(p.review_on)].filter(Boolean).join(' · '), p.statement,
+      p.rationale && pair(t('register-principle-why'), p.rationale), lines('register-principle-practice', p.implications), p.test && pair(t('register-principle-test'), p.test),
+      pair(t('register-principle-applies'), appliesWords(p.applies_to)), named('register-principle-objectives', p.objectives), named('register-principle-patterns', p.patterns), named('register-principle-initiatives', p.initiatives),
+      lines('register-principle-sources', p.sources), lines('register-principle-clashes', [...(p.clashes ?? []).map((c) => pair(nameOf(c.principle), c.note)), ...clashedBy.map((c) => pair(c.name, c.note))]),
+    ])),
+    ...(counts === null || counts.total === 0 ? [] : section(t('register-principle-stand'), [
+      ...text([countsWords(counts), counts.by_agent > 0 && t('register-principle-by-agent', { count: counts.by_agent }), truncated && t('register-principle-first')]),
+      ...table([t('register-principle-col-item'), t('register-principle-col-result'), t('register-principle-col-note'), t('register-principle-col-date')], rows.map((r) => {
+        const words = standingWords(r);
+        return [r.element.name, [words.result, ...words.also].join(' · '), reasonOf(r), r.assessment === null ? '–' : dayWords(r.assessment.made_at)];
+      })),
+    ])),
+  ];
+}
 
 // ---- extra fields ----
 

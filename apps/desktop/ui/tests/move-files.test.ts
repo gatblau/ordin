@@ -64,7 +64,12 @@ async function draw(options: { move?: MoveReply; show?: MoveReply; movable?: boo
 const rowOf = (target: HTMLElement, name: string): HTMLElement =>
   [...target.querySelectorAll<HTMLElement>('.tree-line')].find((l) => clean(l.querySelector('.tree-row')?.textContent) === name) as HTMLElement;
 const items = (): string[] => [...document.querySelectorAll('[role=menuitem]')].map((b) => clean(b.textContent));
-const button = (label: string): HTMLButtonElement => [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => clean(b.textContent) === label) as HTMLButtonElement;
+/** By its words; a button without words by its name. */
+const byLabel = (label: string, within = 'button'): HTMLButtonElement => {
+  const all = [...document.querySelectorAll<HTMLButtonElement>(within)];
+  return (all.find((b) => clean(b.textContent) === label) ?? all.find((b) => clean(b.getAttribute('aria-label')) === label)) as HTMLButtonElement;
+};
+const button = (label: string): HTMLButtonElement => byLabel(label);
 async function openMenu(target: HTMLElement, name: string): Promise<void> {
   (rowOf(target, name).querySelector('.tree-action') as HTMLButtonElement).click();
   await flush();
@@ -77,7 +82,7 @@ async function chooseDesignsAndMove(): Promise<void> {
   // The own folder's twisty opens it; "designs" is chosen; Move here sends.
   (document.querySelector('.move-twisty') as HTMLButtonElement).click();
   await flush();
-  const inDialog = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('[role=dialog] button')].find((x) => clean(x.textContent) === label) as HTMLButtonElement;
+  const inDialog = (label: string) => byLabel(label, '[role=dialog] button');
   inDialog('designs').click();
   await flush();
   inDialog('Move here').click();
@@ -95,7 +100,7 @@ describe('Where the items sit (SM-MV-1, SM-MV-7)', () => {
   it('a document menu holds Show in folder and Move to… between Open in its app and Move to Bin…', async () => {
     const { target } = await draw();
     await openMenu(target, 'a.md');
-    expect(items()).toEqual(['Ask Ordin about this', 'Add to knowledge', 'Add to memory', 'Show in folder', 'Move to…', 'Move to Bin…']);
+    expect(items()).toEqual(['Ask Ordin about this', 'Add to the wiki', 'Add to memory', 'New document…', 'Show in folder', 'Move to…', 'Move to Bin…']);
   });
 
   // SM-FO-1 (amended 2026-02-28): Rename… and Move to Bin… follow Move to… on a folder of such a place.

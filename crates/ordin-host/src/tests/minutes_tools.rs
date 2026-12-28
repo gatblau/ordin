@@ -528,6 +528,31 @@ async fn edge_what_stays_the_persons() {
     assert_eq!(minutes_tools, expected);
 }
 
+// spec: ordin-desktop/components/OrdinDesktop#DSK-FN-2
+#[tokio::test]
+async fn where_minutes_are_not_shown_ordin_has_only_the_tools_for_a_given_file() {
+    let r = rig().await;
+    let hidden = &r.f.workspaces.minutes_hidden;
+    hidden.store(true, std::sync::atomic::Ordering::SeqCst);
+    let offered = r.offered().await;
+    let mut left: Vec<&str> = crate::minutes_tools::MINUTES_TOOLS
+        .iter()
+        .copied()
+        .filter(|t| offered.iter().any(|o| o == t))
+        .collect();
+    left.sort_unstable();
+    assert_eq!(
+        left,
+        [
+            "cancel_minutes_job",
+            "list_minutes_jobs",
+            "read_transcription",
+            "retry_minutes_job",
+            "transcribe_recording"
+        ]
+    );
+}
+
 // Scenario: Edge — the tools are absent without the port (the build without `minutes` has none)
 #[tokio::test]
 async fn edge_the_tools_are_absent_without_the_port() {

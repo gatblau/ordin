@@ -16,6 +16,8 @@
   import { makeKey } from '../../shell/screens';
   import type { BackendState } from '../../store/backend-state.svelte';
   import ConfirmDialog from '../ConfirmDialog.svelte';
+  import IconButton from '../IconButton.svelte';
+  import SaveButtons from '../SaveButtons.svelte';
   import ErrorLine from '../ErrorLine.svelte';
   import { appOrNull } from '../fixed/util';
   import { NAME_MAX, ReposModel, validName } from './repos-model.svelte';
@@ -106,8 +108,8 @@
               <button type="button" class="small" onclick={() => showParts(row.repository.id)}>{t('settings-repos-show-parts')}</button>
             {/if}
             {#if !row.set_by_company && row.repository.source !== 'local'}
-              <button type="button" class="small" onclick={() => model.startRename(row)}>{t('settings-repos-rename')}</button>
-              <button type="button" class="small" onclick={() => (model.removing = row)}>{t('settings-repos-remove')}</button>
+              <IconButton icon="edit" label={t('settings-repos-rename')} onclick={() => model.startRename(row)} />
+              <IconButton icon="bin" label={t('settings-repos-remove')} onclick={() => (model.removing = row)} />
             {/if}
           </span>
         </li>
@@ -137,8 +139,7 @@
           <input type="text" bind:value={model.renameText} maxlength={NAME_MAX} autocomplete="off" />
         </label>
         <div class="dialog-buttons">
-          <button type="submit" class="go" disabled={!validName(model.renameText)}>{t('settings-repos-rename-verb')}</button>
-          <button type="button" data-default="true" onclick={() => (model.renaming = null)}>{t('confirm-cancel')}</button>
+          <SaveButtons verb={t('settings-repos-rename-verb')} blocked={!validName(model.renameText)} oncancel={() => (model.renaming = null)} />
         </div>
       </form>
     </div>
@@ -173,9 +174,10 @@
         <ErrorLine error={model.dialogError} />
         <div class="dialog-buttons">
           {#if model.probe !== null}
-            <button type="submit" data-default="true" disabled={!validName(model.name)}>{t('settings-repos-add-verb')}</button>
+            <SaveButtons verb={t('settings-repos-add-verb')} blocked={!validName(model.name)} oncancel={() => model.closeAdd()} />
+          {:else}
+            <IconButton icon="remove" label={t('confirm-cancel')} onclick={() => model.closeAdd()} />
           {/if}
-          <button type="button" onclick={() => model.closeAdd()}>{t('confirm-cancel')}</button>
         </div>
       </form>
     </div>

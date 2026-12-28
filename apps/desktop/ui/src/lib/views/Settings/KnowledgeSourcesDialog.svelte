@@ -13,6 +13,8 @@
   import type { ServiceError } from '../../service-api/types.gen';
   import { focusableIn, trapIndex } from '../../shell/focus';
   import ErrorLine from '../ErrorLine.svelte';
+  import IconButton from '../IconButton.svelte';
+  import SaveButtons from '../SaveButtons.svelte';
   import type { TeamOnServer } from '../fixed/team-servers.svelte';
   import type { Handle } from '../fixed/util';
 
@@ -194,8 +196,7 @@
         </label>
         <ErrorLine error={actionError} onretry={() => void add()} />
         <div class="dialog-buttons">
-          <button type="button" disabled={busy} onclick={back}>{t('confirm-cancel')}</button>
-          <button type="submit" class="go" disabled={!ready}>{t('knowledge-source-add-verb')}</button>
+          <SaveButtons verb={t('knowledge-source-add-verb')} blocked={!ready} held={busy} oncancel={back} />
         </div>
       </form>
     {:else}
@@ -215,15 +216,14 @@
                 <small>{t('knowledge-source-stated', { person: source.stated_by, time: formatTime(source.stated_at) })}</small>
               </span>
               {#if owner}
-                <button
-                  type="button"
-                  class="small"
-                  aria-label={t('knowledge-source-remove-named', { source: placeOf(source.spec) })}
+                <IconButton
+                  icon="bin"
+                  label={t('knowledge-source-remove-named', { source: placeOf(source.spec) })}
                   onclick={() => {
                     actionError = null;
                     removing = source;
-                  }}>{t('knowledge-source-remove')}</button
-                >
+                  }}
+                />
               {/if}
             </li>
           {/each}

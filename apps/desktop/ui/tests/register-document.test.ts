@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { DocPart, DocSection, DocShape, Pattern, PatternRole, ReportAnswer } from '../src/lib/service-api/register.gen';
 import { Drawing, section, table, text } from '../src/lib/views/register/doc-parts';
 import { patternPicture } from '../src/lib/views/register/pattern-picture';
-import { dependencySections, landscapeSections, matrixSections, maturitySections, patternSections, radarSections, roadmapSections } from '../src/lib/views/register/register-document';
+import { dependencySections, landscapeSections, matrixSections, maturitySections, overlapSections, patternSections, portfolioSections, radarSections, roadmapSections } from '../src/lib/views/register/register-document';
 import { capabilitiesOf, dependencyDrawing, landscapeBoxes, radarMarks, radarPlace } from '../src/lib/views/register/view-layouts';
 import { loadWindowCatalogue } from './support/ssr';
 
@@ -107,6 +107,25 @@ describe('the views as a PDF', () => {
     });
     expect(boxes(got).find((b) => b.dashed)?.lines).toEqual([String((marks.findIndex((m) => m.name === 'Kafka')) + 1)]);
     expect(parts(got, 'table')[0]?.rows.find((r) => r[0] === 'Kafka')?.[4]).toBe('Not in use yet, Moved in');
+  });
+
+  it('draws the portfolio with a mark for every criticality, and many in one cell, within the limits', () => {
+    const fit = (n: number, criticality: string) => ({ id: `a${n}`, name: `App ${n}`, business_fit: 'excellent', technical_fit: 'excellent', criticality });
+    const rows = Array.from({ length: 200 }, (_, n) => fit(n, ['none', 'low', 'medium', 'high', 'mission_critical'][n % 5] ?? 'none'));
+    const got = portfolioSections(answer(['invest', { rows }]), '2026-12-28');
+    expect(wrong(got)).toEqual([]);
+    expect(parts(got, 'drawing')[0]?.shapes.filter((s) => s.shape === 'line')).toHaveLength(200);
+    expect(parts(got, 'table')[0]?.rows).toHaveLength(200);
+  });
+
+  it('draws both overlap views within the limits, however many there are', () => {
+    const named = (n: number, w: string) => ({ id: `${w}${n}`, name: `${w} ${n}` });
+    const rows = Array.from({ length: 150 }, (_, n) => named(n, 'Capability'));
+    const matrix = overlapSections({ rows, columns: Array.from({ length: 40 }, (_, n) => named(n, 'Family')), count: (row, column) => (row.length + (column ?? '').length) % 6 });
+    expect(wrong(matrix)).toEqual([]);
+    const ranked = overlapSections({ supported: rows.map((r, n) => ({ ...r, applications: Array.from({ length: 1 + (n % 7) }, (_, a) => named(a, 'App')) })) });
+    expect(wrong(ranked)).toEqual([]);
+    expect([matrix, ranked].map((got) => parts(got, 'drawing').length)).toEqual([1, 1]);
   });
 
   it('draws the dependency map with the points of the screen, and lists every link in words', () => {

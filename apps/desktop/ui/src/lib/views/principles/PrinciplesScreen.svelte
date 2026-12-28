@@ -10,11 +10,14 @@
   // spec: ordin-desktop/components/ScreensModule#SM-AU-18
   import { onMount } from 'svelte';
 
+  import { answersAll } from '../../backend/groups';
   import { t } from '../../i18n/fluent';
   import Icon from '../../icons/Icon.svelte';
   import { getApp } from '../../shell/context';
   import { ScreenAreaState } from '../../shell/screen-area.svelte';
   import { makeKey, type ScreenProps } from '../../shell/screens';
+  import { REGISTER_READS } from '../register/register-model';
+  import { functionsOf, showsFunction } from '../../shell/workspace-functions.svelte';
   import ErrorLine from '../ErrorLine.svelte';
   // spec: ordin-desktop/components/ScreensModule#SM-IB-1
   import SaveButtons from '../SaveButtons.svelte';
@@ -36,6 +39,14 @@
     if (backend.kind === 'local') void model.loadTeam();
   });
 
+  /** The register's principles are named only where there is a register to find them in. */
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-44
+  const registerAnswered = $derived(answersAll(backend, REGISTER_READS));
+  $effect(() => {
+    if (registerAnswered) functionsOf(backend, wsId)?.follow(backend.workspaceRevision(wsId));
+  });
+  const registerShown = $derived(registerAnswered && showsFunction(backend, wsId, 'architecture'));
+
   function close(): void {
     forgetPrinciplesModel(backend.handle, wsId);
     app.screens.forceClose(scope, key);
@@ -55,6 +66,7 @@
 
 <section class="principles screen-section" aria-labelledby="principles-heading">
   <h2 id="principles-heading" class="visually-hidden">{t('tree-principles')}</h2>
+  <p class="hint about">{t('principles-about')}{#if registerShown}{' '}{t('principles-about-register')}{/if}</p>
   <ErrorLine error={model.loadError} onretry={() => void model.load()} />
   {#if model.stored !== null}
     <div class="switch">
@@ -118,6 +130,9 @@
   .hint {
     color: var(--color-text-muted);
     margin: var(--space-sm) 0 0;
+  }
+  .about {
+    margin: 0;
   }
   ol {
     list-style: none;

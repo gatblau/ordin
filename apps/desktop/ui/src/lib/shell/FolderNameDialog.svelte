@@ -10,6 +10,7 @@
   import { t } from '../i18n/fluent';
   import type { ServiceError } from '../service-api/types.gen';
   import ErrorLine from '../views/ErrorLine.svelte';
+  import SaveButtons from '../views/SaveButtons.svelte';
   import { focusableIn, trapIndex } from './focus';
 
   interface Props {
@@ -81,8 +82,7 @@
       <input id={fieldId} bind:this={field} bind:value={name} type="text" autocomplete="off" spellcheck="false" aria-invalid={error !== null} />
       <ErrorLine {error} />
       <div class="dialog-buttons">
-        <button type="submit" class="go" data-default="true" disabled={name.trim() === '' || sending}>{verb}</button>
-        <button type="button" onclick={oncancel}>{t('confirm-cancel')}</button>
+        <SaveButtons {verb} blocked={name.trim() === '' || sending} {oncancel} />
       </div>
     </form>
   </div>

@@ -1786,7 +1786,10 @@ async fn migration_2_over_a_register_at_migration_1() {
     .unwrap();
     apply(all).await;
     let after = steps().await;
-    assert_eq!(after.iter().map(|s| s.0).collect::<Vec<_>>(), [1, 2, 3, 4]);
+    assert_eq!(
+        after.iter().map(|s| s.0).collect::<Vec<_>>(),
+        [1, 2, 3, 4, 5]
+    );
     assert_eq!(after[0], before[0], "migration 1 is as it was");
     let row: (String, Option<String>, Option<String>) = sqlx::query_as(
         "SELECT criticality, business_fit, technical_fit FROM register_items WHERE id = 'a'",

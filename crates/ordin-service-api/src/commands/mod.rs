@@ -95,6 +95,8 @@ pub mod limits {
     pub const CURSOR_MAX_CHARS: usize = 1024;
     /// `files.save_export.text`: at most 8 MiB of UTF-8.
     pub const SAVE_EXPORT_TEXT_MAX_BYTES: usize = 8 * 1024 * 1024;
+    /// `files.save_picture.png_b64`: a picture of at most 20 MiB (OrdinDesktop.md DSK-RG-12).
+    pub const SAVE_PICTURE_B64_MAX_BYTES: usize = (20 * 1024 * 1024_usize).div_ceil(3) * 4;
     /// `files.save_exports.files`: 1–200 entries (OrdinDesktop.md DSK-EXA-1).
     pub const SAVE_EXPORTS_MAX_FILES: usize = 200;
 }
@@ -349,9 +351,6 @@ pub enum SettingsSection {
     /// Settings › Autonomous decisions, one key `autonomy.enabled` (SVC-AU-6).
     // spec: ordin-desktop/components/ServiceApi#SVC-AU-6
     AutonomousDecisions,
-    /// Settings › Architecture registers' switch, one key `register.enabled`.
-    // spec: ordin-desktop/components/ServiceApi#SVC-RG-10
-    ArchitectureRegister,
     Diagnostics,
     /// The version running, **Check for updates** and **What's new** (amended January 2026, ADR-114).
     About,
@@ -403,6 +402,16 @@ pub struct SavedCopy {
 pub struct FilesSaveExportInput {
     pub file_name: String,
     pub text: String,
+}
+
+/// `files.save_picture` (OrdinDesktop.md DSK-RG-12): the save dialog, then a local write of a PNG.
+// spec: ordin-desktop/components/OrdinDesktop#DSK-RG-12
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct FilesSavePictureInput {
+    pub file_name: String,
+    /// The PNG's bytes in base64, at most 20 MiB of them.
+    pub png_b64: String,
 }
 
 /// `files.save_exports` (OrdinDesktop.md DSK-EXA-1): one folder picker, then a local write of each file.
@@ -748,6 +757,18 @@ impl CommandInput for FilesSaveExportInput {
     fn check(&mut self) -> Result<(), InputRejection> {
         rules::file_name(&self.file_name, "/file_name")?;
         rules::bytes(&self.text, 0, limits::SAVE_EXPORT_TEXT_MAX_BYTES, "/text")
+    }
+}
+
+impl CommandInput for FilesSavePictureInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        rules::file_name(&self.file_name, "/file_name")?;
+        rules::bytes(
+            &self.png_b64,
+            1,
+            limits::SAVE_PICTURE_B64_MAX_BYTES,
+            "/png_b64",
+        )
     }
 }
 

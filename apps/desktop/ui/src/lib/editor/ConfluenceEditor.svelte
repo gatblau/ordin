@@ -16,6 +16,8 @@
 
   import { t } from '../i18n/fluent';
   import Icon from '../icons/Icon.svelte';
+  import IconButton from '../views/IconButton.svelte';
+  import SaveButtons from '../views/SaveButtons.svelte';
   import type { IconName } from '../icons/sprite';
   import { diagramDrawer, type ReadFile } from './confluence-diagrams';
   import { loadStorage, writeStorage, type StorageContext } from './confluence-storage';
@@ -405,9 +407,8 @@
       }}
     >
       <label>{t('editor-link-address')}<input bind:this={linkInput} type="text" inputmode="url" bind:value={linkText} aria-invalid={linkInvalid ? 'true' : undefined} aria-describedby={linkInvalid ? 'md-link-invalid' : undefined} /></label>
-      <button type="button" onclick={applyLink}>{t('editor-link-apply')}</button>
-      {#if active('link')}<button type="button" onclick={removeLink}>{t('editor-link-remove')}</button>{/if}
-      <button type="button" onclick={closeLink}>{t('editor-link-cancel')}</button>
+      <SaveButtons small main={false} verb={t('editor-link-apply')} doing="" onsave={applyLink} oncancel={closeLink} />
+      {#if active('link')}<IconButton icon="bin" label={t('editor-link-remove')} onclick={removeLink} />{/if}
       {#if linkInvalid}<p id="md-link-invalid" class="invalid" role="alert">{t('editor-link-invalid')}</p>{/if}
     </div>
   {/if}

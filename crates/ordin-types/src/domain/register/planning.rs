@@ -11,8 +11,9 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::wire::PlanningName;
+use super::wire::{ClashedBy, PlanningName};
 use super::{CoreType, ElementStatus, MaturityLevel, Provenance, RegisterRefusal};
+use crate::time::Timestamp;
 use crate::RegisterItemId;
 
 /// The most live targets, and the most live patterns, of one register.
@@ -34,6 +35,18 @@ const APPROVED_MAX: usize = 50;
 /// The most live connections of one pattern.
 pub const LINKS_MAX: usize = 200;
 const LINK_LABEL_MAX: usize = 80;
+/// The most live principles of one register, and the most live assessments and exceptions of one principle.
+pub const PRINCIPLES_MAX: usize = 200;
+pub const ASSESSMENTS_MAX: usize = 5_000;
+pub const EXCEPTIONS_MAX: usize = 500;
+const STATEMENT_MAX: usize = 500;
+const CODE_MAX: usize = 20;
+const RATIONALE_MAX: usize = 5_000;
+const LISTED_MAX: usize = 20;
+const LISTED_TEXT_MAX: usize = 500;
+const TYPES_MAX: usize = 12;
+const TAGS_MAX: usize = 30;
+const TAG_MAX: usize = 40;
 /// The last column, and the last row, of a pattern's picture.
 const PLACE_LAST: u8 = 23;
 
@@ -50,10 +63,14 @@ pub enum PlanningKind {
     PatternException,
     // spec: ordin-desktop/components/SharedTypes#ST-TP-3
     PatternLink,
+    // spec: ordin-desktop/components/SharedTypes#ST-AP-1
+    Principle,
+    PrincipleAssessment,
+    PrincipleException,
 }
 
 impl PlanningKind {
-    pub const ALL: [PlanningKind; 7] = [
+    pub const ALL: [PlanningKind; 10] = [
         PlanningKind::Target,
         PlanningKind::TargetLine,
         PlanningKind::Pattern,
@@ -61,6 +78,9 @@ impl PlanningKind {
         PlanningKind::PatternFollowing,
         PlanningKind::PatternException,
         PlanningKind::PatternLink,
+        PlanningKind::Principle,
+        PlanningKind::PrincipleAssessment,
+        PlanningKind::PrincipleException,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -72,20 +92,27 @@ impl PlanningKind {
             PlanningKind::PatternFollowing => "pattern_following",
             PlanningKind::PatternException => "pattern_exception",
             PlanningKind::PatternLink => "pattern_link",
+            PlanningKind::Principle => "principle",
+            PlanningKind::PrincipleAssessment => "principle_assessment",
+            PlanningKind::PrincipleException => "principle_exception",
         }
     }
     pub fn parse(raw: &str) -> Option<PlanningKind> {
         PlanningKind::ALL.into_iter().find(|k| k.as_str() == raw)
     }
     /// The order records are written in: a record comes after every one it names. A connection names
-    /// roles, so it comes after them though both are parts of the pattern.
+    /// roles, so it comes after them though both are parts of the pattern. A principle names patterns.
     pub const fn depth(self) -> u8 {
         match self {
             PlanningKind::Target | PlanningKind::Pattern => 0,
             PlanningKind::TargetLine
             | PlanningKind::PatternRole
-            | PlanningKind::PatternFollowing => 1,
-            PlanningKind::PatternException | PlanningKind::PatternLink => 2,
+            | PlanningKind::PatternFollowing
+            | PlanningKind::Principle => 1,
+            PlanningKind::PatternException
+            | PlanningKind::PatternLink
+            | PlanningKind::PrincipleAssessment
+            | PlanningKind::PrincipleException => 2,
         }
     }
 }
@@ -375,6 +402,225 @@ pub struct PatternLink {
     pub provenance: Provenance,
 }
 
+/// The part of the architecture a principle is about.
+// spec: ordin-desktop/components/SharedTypes#ST-AP-1
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum PrincipleArea {
+    #[default]
+    General,
+    Business,
+    Product,
+    Application,
+    Data,
+    Technology,
+    Security,
+    Governance,
+}
+
+impl PrincipleArea {
+    /// Every area, in the order they are shown.
+    pub const ALL: [PrincipleArea; 8] = [
+        PrincipleArea::General,
+        PrincipleArea::Business,
+        PrincipleArea::Product,
+        PrincipleArea::Application,
+        PrincipleArea::Data,
+        PrincipleArea::Technology,
+        PrincipleArea::Security,
+        PrincipleArea::Governance,
+    ];
+
+    /// The core types offered for a new principle of the area; the one place that holds them.
+    pub const fn default_types(self) -> &'static [CoreType] {
+        match self {
+            PrincipleArea::General | PrincipleArea::Product => {
+                &[CoreType::Application, CoreType::Platform]
+            }
+            PrincipleArea::Business => &[CoreType::BusinessCapability, CoreType::Process],
+            PrincipleArea::Application => &[CoreType::Application, CoreType::Interface],
+            PrincipleArea::Data => &[CoreType::DataObject, CoreType::Interface],
+            PrincipleArea::Technology => &[CoreType::ItComponent, CoreType::TechnicalStack],
+            PrincipleArea::Security => &[
+                CoreType::Application,
+                CoreType::Interface,
+                CoreType::DataObject,
+                CoreType::ItComponent,
+            ],
+            PrincipleArea::Governance => &[CoreType::Initiative],
+        }
+    }
+}
+
+// spec: ordin-desktop/components/SharedTypes#ST-AP-1
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum Strength {
+    #[default]
+    Must,
+    Should,
+}
+
+// spec: ordin-desktop/components/SharedTypes#ST-AP-1
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum PrincipleState {
+    #[default]
+    Draft,
+    Agreed,
+    Retired,
+}
+
+/// How one element stands against one principle.
+// spec: ordin-desktop/components/SharedTypes#ST-AP-1
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum Assessed {
+    Follows,
+    Departs,
+    NotRelevant,
+}
+
+// spec: ordin-desktop/components/SharedTypes#ST-AP-1
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum MadeBy {
+    Person,
+    Agent,
+}
+
+/// The elements a principle is about: those of its types that carry one of its tags, when it has any.
+// spec: ordin-desktop/components/SharedTypes#ST-AP-1
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct AppliesTo {
+    /// At most 12, none twice; empty = guidance only.
+    #[serde(default)]
+    pub types: Vec<CoreType>,
+    /// At most 30 of 1–40 characters, none twice; empty unless `types` is set.
+    #[serde(default)]
+    pub tags: Vec<String>,
+}
+
+/// Another principle this one pulls against, and how to choose between them.
+// spec: ordin-desktop/components/SharedTypes#ST-AP-1
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct Clash {
+    pub principle: RegisterItemId,
+    /// 1–2,000 characters.
+    pub note: String,
+}
+
+/// A rule for how the architecture is built and changed.
+// spec: ordin-desktop/components/SharedTypes#ST-AP-1
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub struct Principle {
+    pub id: RegisterItemId,
+    /// 1–200 characters.
+    pub name: String,
+    /// 1–500 characters.
+    pub statement: String,
+    #[serde(default)]
+    pub area: PrincipleArea,
+    #[serde(default)]
+    pub strength: Strength,
+    /// 1–20 characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+    /// 1–5,000 characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rationale: Option<String>,
+    /// At most 20 of 1–500 characters.
+    #[serde(default)]
+    pub implications: Vec<String>,
+    /// 1–2,000 characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub test: Option<String>,
+    #[serde(default)]
+    pub applies_to: AppliesTo,
+    /// At most 20 of 1–500 characters.
+    #[serde(default)]
+    pub sources: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner_note: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub review_on: Option<NaiveDate>,
+    #[serde(default)]
+    pub state: PrincipleState,
+    /// Written by the service; set whenever the state is agreed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agreed_at: Option<Timestamp>,
+    /// At most 20.
+    #[serde(default)]
+    pub objectives: Vec<RegisterItemId>,
+    /// At most 20.
+    #[serde(default)]
+    pub patterns: Vec<RegisterItemId>,
+    /// At most 20, each confirmed by a person.
+    #[serde(default)]
+    pub initiatives: Vec<RegisterItemId>,
+    /// At most 20, one for each principle.
+    #[serde(default)]
+    pub clashes: Vec<Clash>,
+    #[serde(default)]
+    pub provenance: Provenance,
+}
+
+/// How one element stands against one principle, and who said so.
+// spec: ordin-desktop/components/SharedTypes#ST-AP-1
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub struct PrincipleAssessment {
+    pub id: RegisterItemId,
+    pub principle: RegisterItemId,
+    pub element: RegisterItemId,
+    /// The element's name when the record was last written, kept for when the element is gone.
+    #[serde(default)]
+    pub element_name: String,
+    pub result: Assessed,
+    /// 1–2,000 characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    /// Written by the service, as `made_by` is.
+    pub made_at: Timestamp,
+    pub made_by: MadeBy,
+    #[serde(default)]
+    pub provenance: Provenance,
+}
+
+/// Why one element may depart from one principle, and until when.
+// spec: ordin-desktop/components/SharedTypes#ST-AP-1
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub struct PrincipleException {
+    pub id: RegisterItemId,
+    pub principle: RegisterItemId,
+    pub element: RegisterItemId,
+    /// The element's name when the record was last written, kept for when the element is gone.
+    #[serde(default)]
+    pub element_name: String,
+    /// 1–2,000 characters.
+    pub reason: String,
+    /// The last day the exception applies.
+    pub ends_on: NaiveDate,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub initiative: Option<RegisterItemId>,
+    #[serde(default)]
+    pub provenance: Provenance,
+}
+
 /// A register item that is not an element, a relation or a field declaration.
 // spec: ordin-desktop/components/SharedTypes#ST-TP-1
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -388,6 +634,9 @@ pub enum PlanningRecord {
     PatternFollowing(PatternFollowing),
     PatternException(PatternException),
     PatternLink(PatternLink),
+    Principle(Principle),
+    PrincipleAssessment(PrincipleAssessment),
+    PrincipleException(PrincipleException),
 }
 
 impl PlanningRecord {
@@ -400,6 +649,9 @@ impl PlanningRecord {
             PlanningRecord::PatternFollowing(_) => PlanningKind::PatternFollowing,
             PlanningRecord::PatternException(_) => PlanningKind::PatternException,
             PlanningRecord::PatternLink(_) => PlanningKind::PatternLink,
+            PlanningRecord::Principle(_) => PlanningKind::Principle,
+            PlanningRecord::PrincipleAssessment(_) => PlanningKind::PrincipleAssessment,
+            PlanningRecord::PrincipleException(_) => PlanningKind::PrincipleException,
         }
     }
     pub fn id(&self) -> RegisterItemId {
@@ -411,17 +663,24 @@ impl PlanningRecord {
             PlanningRecord::PatternFollowing(r) => r.id,
             PlanningRecord::PatternException(r) => r.id,
             PlanningRecord::PatternLink(r) => r.id,
+            PlanningRecord::Principle(r) => r.id,
+            PlanningRecord::PrincipleAssessment(r) => r.id,
+            PlanningRecord::PrincipleException(r) => r.id,
         }
     }
     /// The record this one is a part of.
     pub fn parent(&self) -> Option<RegisterItemId> {
         match self {
-            PlanningRecord::Target(_) | PlanningRecord::Pattern(_) => None,
+            PlanningRecord::Target(_)
+            | PlanningRecord::Pattern(_)
+            | PlanningRecord::Principle(_) => None,
             PlanningRecord::TargetLine(r) => Some(r.target),
             PlanningRecord::PatternRole(r) => Some(r.pattern),
             PlanningRecord::PatternFollowing(r) => Some(r.pattern),
             PlanningRecord::PatternException(r) => Some(r.following),
             PlanningRecord::PatternLink(r) => Some(r.pattern),
+            PlanningRecord::PrincipleAssessment(r) => Some(r.principle),
+            PlanningRecord::PrincipleException(r) => Some(r.principle),
         }
     }
     /// The records whose deletion deletes this one too: its parent, the role an exception is for, and
@@ -443,6 +702,8 @@ impl PlanningRecord {
             PlanningRecord::TargetLine(r) => r.item,
             PlanningRecord::PatternFollowing(r) => Some(r.application),
             PlanningRecord::PatternException(r) => Some(r.role),
+            PlanningRecord::PrincipleAssessment(r) => Some(r.element),
+            PlanningRecord::PrincipleException(r) => Some(r.element),
             _ => None,
         }
     }
@@ -462,6 +723,9 @@ impl PlanningRecord {
             PlanningRecord::PatternFollowing(r) => &r.provenance,
             PlanningRecord::PatternException(r) => &r.provenance,
             PlanningRecord::PatternLink(r) => &r.provenance,
+            PlanningRecord::Principle(r) => &r.provenance,
+            PlanningRecord::PrincipleAssessment(r) => &r.provenance,
+            PlanningRecord::PrincipleException(r) => &r.provenance,
         }
     }
     pub fn set_provenance(&mut self, provenance: Provenance) {
@@ -473,6 +737,9 @@ impl PlanningRecord {
             PlanningRecord::PatternFollowing(r) => r.provenance = provenance,
             PlanningRecord::PatternException(r) => r.provenance = provenance,
             PlanningRecord::PatternLink(r) => r.provenance = provenance,
+            PlanningRecord::Principle(r) => r.provenance = provenance,
+            PlanningRecord::PrincipleAssessment(r) => r.provenance = provenance,
+            PlanningRecord::PrincipleException(r) => r.provenance = provenance,
         }
     }
     /// The elements and relations the record names, each with its field.
@@ -497,6 +764,17 @@ impl PlanningRecord {
                 named
             }
             PlanningRecord::PatternFollowing(r) => vec![("application", r.application)],
+            PlanningRecord::Principle(r) => {
+                let mut named = list("objectives", &r.objectives);
+                named.extend(list("initiatives", &r.initiatives));
+                named
+            }
+            PlanningRecord::PrincipleAssessment(r) => vec![("element", r.element)],
+            PlanningRecord::PrincipleException(r) => {
+                let mut named = vec![("element", r.element)];
+                named.extend(r.initiative.map(|id| ("initiative", id)));
+                named
+            }
         }
     }
     /// The other planning records the record names, its parent among them, each with its field.
@@ -518,6 +796,13 @@ impl PlanningRecord {
                 named.extend(r.to.map(|id| ("to", id)));
                 named
             }
+            PlanningRecord::Principle(r) => {
+                let patterns = r.patterns.iter().map(|id| ("patterns", *id));
+                let clashes = r.clashes.iter().map(|c| ("clashes", c.principle));
+                patterns.chain(clashes).collect()
+            }
+            PlanningRecord::PrincipleAssessment(r) => vec![("principle", r.principle)],
+            PlanningRecord::PrincipleException(r) => vec![("principle", r.principle)],
         }
     }
 }
@@ -548,6 +833,13 @@ impl Fields<'_> {
             other => Ok(other),
         }
     }
+    /// A text whose absence has a rule of its own: a blank one counts as missing.
+    // spec: ordin-desktop/components/RegisterService#RGS-AP-2
+    // spec: ordin-desktop/components/RegisterService#RGS-AP-5
+    fn filled(&self, key: &str, max: usize) -> Result<Option<String>, RegisterRefusal> {
+        let text = self.text(key, 0, max)?;
+        Ok(text.filter(|t| !t.trim().is_empty()))
+    }
     fn need_text(&self, key: &str, max: usize) -> Result<String, RegisterRefusal> {
         self.text(key, 1, max)?
             .ok_or_else(|| RegisterRefusal::core_value(key))
@@ -560,6 +852,42 @@ impl Fields<'_> {
             return Err(RegisterRefusal::core_value(key));
         }
         Ok(ids)
+    }
+    /// A list of texts, each with 1 to `each` characters.
+    fn texts(&self, key: &str, max: usize, each: usize) -> Result<Vec<String>, RegisterRefusal> {
+        let texts: Vec<String> = self.take(key)?.unwrap_or_default();
+        let fits = |t: &String| (1..=each).contains(&t.chars().count());
+        if texts.len() > max || !texts.iter().all(fits) {
+            return Err(RegisterRefusal::core_value(key));
+        }
+        Ok(texts)
+    }
+    // spec: ordin-desktop/components/SharedTypes#ST-AP-1
+    fn applies_to(&self, key: &str) -> Result<AppliesTo, RegisterRefusal> {
+        let to: AppliesTo = self.take(key)?.unwrap_or_default();
+        let types: HashSet<&CoreType> = to.types.iter().collect();
+        let tags: HashSet<&String> = to.tags.iter().collect();
+        let once = types.len() == to.types.len() && tags.len() == to.tags.len();
+        let fits = |t: &String| (1..=TAG_MAX).contains(&t.chars().count());
+        if !once
+            || to.types.len() > TYPES_MAX
+            || to.tags.len() > TAGS_MAX
+            || !to.tags.iter().all(fits)
+            || to.types.is_empty() && !to.tags.is_empty()
+        {
+            return Err(RegisterRefusal::core_value(key));
+        }
+        Ok(to)
+    }
+    // spec: ordin-desktop/components/SharedTypes#ST-AP-1
+    fn clashes(&self, key: &str) -> Result<Vec<Clash>, RegisterRefusal> {
+        let clashes: Vec<Clash> = self.take(key)?.unwrap_or_default();
+        let once: HashSet<RegisterItemId> = clashes.iter().map(|c| c.principle).collect();
+        let fits = |c: &Clash| (1..=NOTE_MAX).contains(&c.note.chars().count());
+        if clashes.len() > LINKED_MAX || once.len() != clashes.len() || !clashes.iter().all(fits) {
+            return Err(RegisterRefusal::core_value(key));
+        }
+        Ok(clashes)
     }
     // spec: ordin-desktop/components/RegisterService#RGS-TP-15
     fn place(&self, key: &str) -> Result<Option<Place>, RegisterRefusal> {
@@ -632,6 +960,43 @@ const fn fields_of(kind: PlanningKind) -> &'static [&'static str] {
         PlanningKind::PatternFollowing => &["pattern", "application"],
         PlanningKind::PatternException => &["following", "role", "reason", "ends_on"],
         PlanningKind::PatternLink => &["pattern", "from", "to", "link", "label"],
+        PlanningKind::Principle => &[
+            "name",
+            "statement",
+            "area",
+            "strength",
+            "code",
+            "rationale",
+            "implications",
+            "test",
+            "applies_to",
+            "sources",
+            "owner_note",
+            "review_on",
+            "state",
+            "agreed_at",
+            "objectives",
+            "patterns",
+            "initiatives",
+            "clashes",
+        ],
+        PlanningKind::PrincipleAssessment => &[
+            "principle",
+            "element",
+            "element_name",
+            "result",
+            "note",
+            "made_at",
+            "made_by",
+        ],
+        PlanningKind::PrincipleException => &[
+            "principle",
+            "element",
+            "element_name",
+            "reason",
+            "ends_on",
+            "initiative",
+        ],
     }
 }
 
@@ -750,6 +1115,54 @@ pub fn record(
             }
             PlanningRecord::PatternLink(link)
         }
+        // spec: ordin-desktop/components/SharedTypes#ST-AP-1
+        PlanningKind::Principle => PlanningRecord::Principle(Principle {
+            id,
+            name: f.need_text("name", NAME_MAX)?,
+            statement: f.need_text("statement", STATEMENT_MAX)?,
+            area: f.take("area")?.unwrap_or_default(),
+            strength: f.take("strength")?.unwrap_or_default(),
+            code: f.text("code", 1, CODE_MAX)?,
+            rationale: f.filled("rationale", RATIONALE_MAX)?,
+            implications: f.texts("implications", LISTED_MAX, LISTED_TEXT_MAX)?,
+            test: f.filled("test", NOTE_MAX)?,
+            applies_to: f.applies_to("applies_to")?,
+            sources: f.texts("sources", LISTED_MAX, LISTED_TEXT_MAX)?,
+            owner_note: f.text("owner_note", 0, OWNER_NOTE_MAX)?,
+            review_on: f.take("review_on")?,
+            state: f.take("state")?.unwrap_or_default(),
+            agreed_at: f.take("agreed_at")?,
+            objectives: f.ids("objectives", LINKED_MAX)?,
+            patterns: f.ids("patterns", LINKED_MAX)?,
+            initiatives: f.ids("initiatives", LINKED_MAX)?,
+            clashes: f.clashes("clashes")?,
+            provenance,
+        }),
+        PlanningKind::PrincipleAssessment => {
+            PlanningRecord::PrincipleAssessment(PrincipleAssessment {
+                id,
+                principle: f.need("principle")?,
+                element: f.need("element")?,
+                element_name: f.text("element_name", 0, NAME_MAX)?.unwrap_or_default(),
+                result: f.need("result")?,
+                note: f.filled("note", NOTE_MAX)?,
+                made_at: f.need("made_at")?,
+                made_by: f.need("made_by")?,
+                provenance,
+            })
+        }
+        PlanningKind::PrincipleException => {
+            PlanningRecord::PrincipleException(PrincipleException {
+                id,
+                principle: f.need("principle")?,
+                element: f.need("element")?,
+                element_name: f.text("element_name", 0, NAME_MAX)?.unwrap_or_default(),
+                reason: f.need_text("reason", NOTE_MAX)?,
+                ends_on: f.need("ends_on")?,
+                initiative: f.take("initiative")?,
+                provenance,
+            })
+        }
     })
 }
 
@@ -768,7 +1181,7 @@ pub enum ItemType {
 pub struct PlanningContext {
     items: HashMap<RegisterItemId, ItemType>,
     records: HashMap<RegisterItemId, PlanningRecord>,
-    /// The records of each parent; targets and patterns are under `None`.
+    /// The records of each parent; targets, patterns and principles are under `None`.
     children: HashMap<Option<RegisterItemId>, Vec<RegisterItemId>>,
 }
 
@@ -857,11 +1270,19 @@ impl PlanningContext {
         record: &PlanningRecord,
         previous: &[&PlanningRecord],
     ) -> Result<(), RegisterRefusal> {
+        fixed_subject(record, previous)?;
         self.check_items(record, previous)?;
         self.check_records(record, previous)?;
         match record {
             PlanningRecord::TargetLine(line) => self.check_line(line)?,
             PlanningRecord::Target(target) => self.check_stages(target)?,
+            PlanningRecord::Principle(principle) => check_principle(principle)?,
+            // spec: ordin-desktop/components/RegisterService#RGS-AP-5
+            PlanningRecord::PrincipleAssessment(a)
+                if a.result != Assessed::Follows && a.note.is_none() =>
+            {
+                return Err(RegisterRefusal::AssessmentNote);
+            }
             _ => {}
         }
         if let Some(subject) = record.subject() {
@@ -887,6 +1308,7 @@ impl PlanningContext {
 
     /// Refuses one record more than its parent, or the register, may hold.
     // spec: ordin-desktop/components/RegisterService#RGS-TP-13
+    // spec: ordin-desktop/components/RegisterService#RGS-AP-7
     pub fn room(&self, record: &PlanningRecord) -> Result<(), RegisterRefusal> {
         let most = match record.kind() {
             PlanningKind::Target => TARGETS_MAX,
@@ -894,6 +1316,9 @@ impl PlanningContext {
             PlanningKind::TargetLine => LINES_MAX,
             PlanningKind::PatternRole => ROLES_MAX,
             PlanningKind::PatternLink => LINKS_MAX,
+            PlanningKind::Principle => PRINCIPLES_MAX,
+            PlanningKind::PrincipleAssessment => ASSESSMENTS_MAX,
+            PlanningKind::PrincipleException => EXCEPTIONS_MAX,
             PlanningKind::PatternFollowing | PlanningKind::PatternException => usize::MAX,
         };
         if self.beside(record).count() >= most {
@@ -919,11 +1344,11 @@ impl PlanningContext {
             let is = |t: CoreType| *found == ItemType::Element(t);
             let fits = match (field, record) {
                 ("objectives", _) => is(CoreType::Objective),
-                ("initiatives", _) => is(CoreType::Initiative),
+                ("initiatives" | "initiative", _) => is(CoreType::Initiative),
                 ("application", _) => is(CoreType::Application),
                 ("approved", PlanningRecord::PatternRole(r)) => is(r.expects.core_type()),
                 ("family", PlanningRecord::PatternRole(r)) => is(r.expects.family_type()),
-                ("replacement", _) => matches!(found, ItemType::Element(_)),
+                ("replacement" | "element", _) => matches!(found, ItemType::Element(_)),
                 _ => true,
             };
             if !fits {
@@ -958,6 +1383,15 @@ impl PlanningContext {
                         || p.status == ElementStatus::Active
                 }
                 ("following", Some(PlanningRecord::PatternFollowing(_))) => true,
+                // It may have been deleted since.
+                // spec: ordin-desktop/components/RegisterService#RGS-AP-1
+                // spec: ordin-desktop/components/RegisterService#RGS-AP-7
+                ("patterns" | "clashes", None) => {
+                    previous.iter().any(|p| p.records().contains(&(field, id)))
+                }
+                ("patterns", Some(PlanningRecord::Pattern(_))) => true,
+                ("clashes", Some(PlanningRecord::Principle(p))) => p.id != record.id(),
+                ("principle", Some(PlanningRecord::Principle(_))) => true,
                 ("role", Some(PlanningRecord::PatternRole(role))) => match record {
                     PlanningRecord::PatternException(e) => {
                         matches!(self.records.get(&e.following),
@@ -1106,6 +1540,103 @@ pub fn target_fixed(previous: &Target, next: &Target) -> Result<(), RegisterRefu
     Ok(())
 }
 
+/// An assessment and an exception stay with the principle and the element they were made for.
+// spec: ordin-desktop/components/RegisterService#RGS-AP-1
+fn fixed_subject(
+    record: &PlanningRecord,
+    previous: &[&PlanningRecord],
+) -> Result<(), RegisterRefusal> {
+    if !matches!(
+        record.kind(),
+        PlanningKind::PrincipleAssessment | PlanningKind::PrincipleException
+    ) {
+        return Ok(());
+    }
+    for before in previous {
+        if before.parent() != record.parent() {
+            return Err(RegisterRefusal::core_value("principle"));
+        }
+        if before.subject() != record.subject() {
+            return Err(RegisterRefusal::core_value("element"));
+        }
+    }
+    Ok(())
+}
+
+/// What an agreed principle must hold.
+// spec: ordin-desktop/components/RegisterService#RGS-AP-2
+// spec: ordin-desktop/components/RegisterService#RGS-AP-3
+fn check_principle(principle: &Principle) -> Result<(), RegisterRefusal> {
+    if principle.state != PrincipleState::Agreed {
+        return Ok(());
+    }
+    let missing = |at: &str| Err(RegisterRefusal::PrincipleIncomplete { at: at.to_owned() });
+    if principle.rationale.is_none() {
+        return missing("rationale");
+    }
+    if principle.test.is_none() && !principle.applies_to.types.is_empty() {
+        return missing("test");
+    }
+    if principle.agreed_at.is_none() {
+        return Err(RegisterRefusal::core_value("agreed_at"));
+    }
+    Ok(())
+}
+
+/// The first field of a principle's wording that differs between two versions of it. The order of its
+/// types and tags does not count.
+// spec: ordin-desktop/components/RegisterService#RGS-AP-3
+pub fn wording_changed(a: &Principle, b: &Principle) -> Option<&'static str> {
+    let types = |p: &Principle| p.applies_to.types.iter().copied().collect::<HashSet<_>>();
+    let tags = |p: &Principle| p.applies_to.tags.iter().cloned().collect::<HashSet<_>>();
+    if a.statement != b.statement {
+        Some("statement")
+    } else if a.test != b.test {
+        Some("test")
+    } else if a.strength != b.strength {
+        Some("strength")
+    } else if types(a) != types(b) || tags(a) != tags(b) {
+        Some("applies_to")
+    } else {
+        None
+    }
+}
+
+/// The wording of a principle changes only while its state stays draft or retired, and never in the write
+/// that sets the state.
+// spec: ordin-desktop/components/RegisterService#RGS-AP-3
+pub fn principle_fixed(previous: &Principle, next: &Principle) -> Result<(), RegisterRefusal> {
+    let fixed = previous.state == PrincipleState::Agreed || previous.state != next.state;
+    match wording_changed(previous, next).filter(|_| fixed) {
+        Some(at) => Err(RegisterRefusal::PrincipleAgreed { at: at.to_owned() }),
+        None => Ok(()),
+    }
+}
+
+/// What a principle, an assessment or an exception is called on a publish card and in the `changes`
+/// report; `None` for every other record. `principle` gives a principle's name.
+// spec: ordin-desktop/components/RegisterService#RGS-AP-11
+pub fn principle_title(
+    record: &PlanningRecord,
+    principle: impl Fn(RegisterItemId) -> Option<String>,
+) -> Option<String> {
+    let of = |id| principle(id).unwrap_or_default();
+    Some(match record {
+        PlanningRecord::Principle(r) => format!("Principle: {}", r.name),
+        PlanningRecord::PrincipleAssessment(r) => format!(
+            "Principle assessment: {}, {}",
+            r.element_name,
+            of(r.principle)
+        ),
+        PlanningRecord::PrincipleException(r) => format!(
+            "Principle exception: {}, {}",
+            r.element_name,
+            of(r.principle)
+        ),
+        _ => return None,
+    })
+}
+
 /// What a planning record is called on a publish card and in the `changes` report: its own name, or
 /// the name of what it is about.
 pub fn own_name(record: &PlanningRecord) -> Option<&str> {
@@ -1117,6 +1648,9 @@ pub fn own_name(record: &PlanningRecord) -> Option<&str> {
         PlanningRecord::PatternFollowing(_)
         | PlanningRecord::PatternException(_)
         | PlanningRecord::PatternLink(_) => None,
+        PlanningRecord::Principle(r) => Some(&r.name),
+        PlanningRecord::PrincipleAssessment(r) => Some(&r.element_name),
+        PlanningRecord::PrincipleException(r) => Some(&r.element_name),
     }
 }
 
@@ -1154,8 +1688,18 @@ pub fn names<'a>(
 ) -> Vec<PlanningName> {
     let mut kept: HashMap<RegisterItemId, &str> = HashMap::new();
     for record in records {
-        if let PlanningRecord::TargetLine(line) = record {
-            kept.extend(line.item.map(|item| (item, line.item_name.as_str())));
+        match record {
+            PlanningRecord::TargetLine(line) => {
+                kept.extend(line.item.map(|item| (item, line.item_name.as_str())));
+            }
+            // spec: ordin-desktop/components/RegisterService#RGS-AP-7
+            PlanningRecord::PrincipleAssessment(a) => {
+                kept.insert(a.element, &a.element_name);
+            }
+            PlanningRecord::PrincipleException(e) => {
+                kept.insert(e.element, &e.element_name);
+            }
+            _ => {}
         }
     }
     ids.into_iter()
@@ -1172,8 +1716,62 @@ pub fn names<'a>(
                     _ => name,
                 },
                 core_type,
+                planning_kind: None,
                 gone: !live,
             }
         })
         .collect()
+}
+
+/// What the other planning records are called that a principle, an assessment or an exception names; empty
+/// for every other record. `found` gives a record's name and whether it is live.
+// spec: ordin-desktop/components/RegisterService#RGS-AP-7
+pub fn record_names(
+    record: &PlanningRecord,
+    mut found: HashMap<RegisterItemId, (String, bool)>,
+) -> Vec<PlanningName> {
+    if !matches!(
+        record.kind(),
+        PlanningKind::Principle
+            | PlanningKind::PrincipleAssessment
+            | PlanningKind::PrincipleException
+    ) {
+        return Vec::new();
+    }
+    let named = record.records().into_iter().map(|(field, id)| {
+        let (name, live) = found.remove(&id).unwrap_or_default();
+        PlanningName {
+            id,
+            name,
+            core_type: None,
+            planning_kind: Some(match field {
+                "patterns" => PlanningKind::Pattern,
+                _ => PlanningKind::Principle,
+            }),
+            gone: !live,
+        }
+    });
+    named.collect()
+}
+
+/// The principles among `records` that name `id` in their clashes, by name.
+// spec: ordin-desktop/components/RegisterService#RGS-AP-1
+pub fn clashed_by(
+    id: RegisterItemId,
+    records: impl IntoIterator<Item = PlanningRecord>,
+) -> Vec<ClashedBy> {
+    let naming = |record| {
+        let PlanningRecord::Principle(p) = record else {
+            return None;
+        };
+        let clash = p.clashes.into_iter().find(|c| c.principle == id)?;
+        Some(ClashedBy {
+            id: p.id,
+            name: p.name,
+            note: clash.note,
+        })
+    };
+    let mut clashed: Vec<ClashedBy> = records.into_iter().filter_map(naming).collect();
+    clashed.sort_by(|a, b| (&a.name, a.id).cmp(&(&b.name, b.id)));
+    clashed
 }

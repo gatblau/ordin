@@ -1,17 +1,18 @@
-// The rules the target and pattern screens share (ScreensModule.md SM-RG-16 to SM-RG-20): reading and
-// writing planning records, dates in words, and the shapes of the two reports they draw.
+// The rules the target, pattern and principle screens share (ScreensModule.md SM-RG-16 to SM-RG-20, SM-RG-38
+// to SM-RG-41): reading and writing planning records, dates in words, and the shapes of the reports they
+// draw.
 //
 // spec: ordin-desktop/components/ScreensModule#SM-RG-16
 // spec: ordin-desktop/components/ScreensModule#SM-RG-20
 import { i18n, t } from '../../i18n/fluent';
-import type { CoreType, DraftState, Outcome, PlanningDetail, PlanningKind, PlanningOut, PlanningPage, PlanningRecord, Target, TargetLine, Tier } from '../../service-api/register.gen';
+import type { AppliesTo2 as AppliesTo, CoreType, DraftState, Outcome, PlanningDetail, PlanningKind, PlanningOut, PlanningPage, PlanningRecord, Principle, PrincipleArea, PrincipleState, Strength, Target, TargetLine, Tier } from '../../service-api/register.gen';
 import type { ServiceError } from '../../service-api/types.gen';
-import { outcome, type RegisterHandle } from './register-model';
+import { kebab, outcome, type RegisterHandle } from './register-model';
 
 export const OUTCOMES: readonly Outcome[] = ['keep', 'introduce', 'change', 'replace', 'retire'];
 /** The outcomes a relation can have as a line. */
 export const RELATION_OUTCOMES: readonly Outcome[] = ['keep', 'introduce', 'retire'];
-export const PLANNING_KINDS: readonly PlanningKind[] = ['target', 'target_line', 'pattern', 'pattern_role', 'pattern_following', 'pattern_exception', 'pattern_link'];
+export const PLANNING_KINDS: readonly PlanningKind[] = ['target', 'target_line', 'pattern', 'pattern_role', 'pattern_following', 'pattern_exception', 'pattern_link', 'principle', 'principle_assessment', 'principle_exception'];
 
 /** One entry of a ⋯ menu. */
 export interface Entry {
@@ -55,6 +56,8 @@ export function dateWords(date: string): string {
   const at = new Date(`${date}T00:00:00Z`);
   return Number.isNaN(at.getTime()) ? date : new Intl.DateTimeFormat(i18n.locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(at);
 }
+/** The day of a moment, on the person's own calendar. */
+export const dayWords = (at: string): string => dateWords(todayHere(new Date(at)));
 /** Today on the person's own calendar. */
 export function todayHere(now = new Date()): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -122,6 +125,95 @@ export interface RoleRow {
   result: RoleResult;
   elements: Ref[];
   exception: { id: string; reason: string; ends_on: string } | null;
+}
+
+// ---- the figures of `principle_check` ----
+
+/** The areas, in the order they are listed. */
+// spec: ordin-desktop/components/ScreensModule#SM-RG-38
+export const AREAS: readonly PrincipleArea[] = ['general', 'business', 'product', 'application', 'data', 'technology', 'security', 'governance'];
+/** The results, departures first. */
+export const STANDINGS = ['departs', 'departs_explained', 'accepted', 'not_assessed', 'not_relevant', 'follows'] as const;
+export type Standing = (typeof STANDINGS)[number];
+export type PrincipleCounts = Record<Standing, number> & {
+  principle: { id: string; name: string; code: string | null; area: PrincipleArea; strength: Strength };
+  total: number;
+  by_agent: number;
+  earlier_wording: number;
+  suggested: number;
+};
+export interface PrincipleRow {
+  principle: { id: string; name: string };
+  element: Ref & { id: string };
+  result: Standing;
+  assessment: { id: string; result: string; note: string | null; made_at: string; made_by: 'person' | 'agent'; earlier_wording: boolean } | null;
+  exception: { id: string; reason: string; ends_on: string; ended: boolean; initiative: string | null } | null;
+  element_changed_at: string | null;
+  suggestion: { pattern: { id: string; name: string } } | null;
+  second: string | null;
+}
+/** What **Show** keeps of the table; `all` keeps everything. */
+export const SHOWS = { departures: ['departs', 'departs_explained'], not_assessed: ['not_assessed'], all: null } as const satisfies Record<string, readonly Standing[] | null>;
+export type Shows = keyof typeof SHOWS;
+export interface PrincipleCheck { counts: PrincipleCounts[]; rows: PrincipleRow[]; truncated: boolean; error: ServiceError | null }
+/** How the register stands against the principles that are agreed; `params` keeps one principle, element, target or initiative. */
+export async function principleCheck(handle: RegisterHandle, tier: Tier, params: Record<string, unknown>): Promise<PrincipleCheck> {
+  const got = outcome(await handle.call('register.report', { tier, key: 'principle_check', params }));
+  const of = (key: string): unknown => got.value?.figures.find((f) => f.key === key)?.value;
+  return { counts: (of('summary') ?? []) as PrincipleCounts[], rows: (of('rows') ?? []) as PrincipleRow[], truncated: got.value?.truncated ?? false, error: got.error };
+}
+/** The same for a part of another screen: a team server that is older has no principles, and that part is then left out. */
+// spec: ordin-desktop/components/ScreensModule#SM-RG-42
+export async function principleCheckFor(handle: RegisterHandle, tier: Tier, params: Record<string, unknown>): Promise<PrincipleCheck> {
+  const got = await principleCheck(handle, tier, params);
+  return tier === 'shared' ? { ...got, error: null } : got;
+}
+/** "Billing departs from Buy before build." */
+export const departureWords = (row: PrincipleRow): string => t('register-departure', { element: row.element.name, principle: row.principle.name });
+export const departuresOf = (c: PrincipleCounts): number => c.departs + c.departs_explained;
+
+/** A row's result in words, and what else is to be said of it. */
+// spec: ordin-desktop/components/ScreensModule#SM-RG-40
+export function standingWords(row: PrincipleRow, day: (date: string) => string = dateWords): { result: string; also: string[] } {
+  const { assessment, exception, suggestion } = row;
+  return {
+    result: t(`register-principle-result-${kebab(row.result)}`, { date: exception === null ? '' : day(exception.ends_on) }),
+    also: [
+      ...(exception?.ended ? [t('register-principle-exception-ended', { date: day(exception.ends_on) })] : []),
+      ...(assessment?.made_by === 'agent' ? [t('register-principle-agent')] : []),
+      ...(assessment?.earlier_wording ? [t('register-principle-earlier')] : []),
+      ...(suggestion !== null ? [t('register-principle-suggested', { pattern: suggestion.pattern.name })] : []),
+      ...(row.second !== null ? [t('register-principle-twice')] : []),
+    ],
+  };
+}
+/** Why the item stands as it does: the exception that is accepted, else the assessment's note. */
+export const reasonOf = (row: PrincipleRow): string => (row.result === 'accepted' ? row.exception?.reason : (row.assessment?.note ?? row.exception?.reason)) ?? '';
+/** The counts that are not nought, departures first. */
+export const countsWords = (c: PrincipleCounts): string =>
+  STANDINGS.filter((s) => c[s] > 0).map((s) => t(`register-principle-count-${kebab(s)}`, { count: c[s] })).join(' · ');
+/** "3 depart · 1 accepted · 12 not assessed", or that there is nothing to check. */
+export function standWords(p: Principle, c: PrincipleCounts | undefined): string {
+  if (p.state !== 'agreed') return '';
+  if ((p.applies_to?.types ?? []).length === 0) return t('register-principle-guidance');
+  if (c === undefined) return '';
+  return [t('register-principle-count-departs', { count: departuresOf(c) }), t('register-principle-count-accepted', { count: c.accepted }), t('register-principle-count-not-assessed', { count: c.not_assessed })].join(' · ');
+}
+const STATES: readonly PrincipleState[] = ['agreed', 'draft', 'retired'];
+/** Principles under their states; within one the strength that comes first, then the order of the areas, then
+ * the name. A state without one is left out. */
+// spec: ordin-desktop/components/ScreensModule#SM-RG-60
+export function byState<T>(items: readonly T[], of: (item: T) => Principle, first: Strength = 'must'): { state: PrincipleState; items: T[] }[] {
+  const names = new Intl.Collator();
+  const order = (a: Principle, b: Principle): number =>
+    Number((a.strength ?? 'must') !== first) - Number((b.strength ?? 'must') !== first) || AREAS.indexOf(a.area ?? 'general') - AREAS.indexOf(b.area ?? 'general') || names.compare(a.name, b.name);
+  return STATES.map((state) => ({ state, items: items.filter((x) => (of(x).state ?? 'draft') === state).sort((a, b) => order(of(a), of(b))) })).filter((s) => s.items.length > 0);
+}
+/** What a principle applies to: "Application, Interface · Only with these tags: core". */
+export function appliesWords(to: AppliesTo | undefined): string {
+  if ((to?.types ?? []).length === 0) return t('register-principle-guidance');
+  const types = (to?.types ?? []).map((c) => t(`register-type-${kebab(c)}`)).join(', ');
+  return (to?.tags ?? []).length === 0 ? types : `${types} · ${t('register-principle-tags')}: ${(to?.tags ?? []).join(', ')}`;
 }
 
 /** What a target line's form starts from: a line to change, or the fields of a new one. */

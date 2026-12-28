@@ -42,6 +42,10 @@ error-rgs-register-name = Sie haben bereits ein Register mit diesem Namen. Wähl
 error-rgs-register-limit = Das sind mehr Register, als ordin behalten kann. Löschen Sie zuerst eines.
 error-rgs-other-register = Das kann nur in einem Arbeitsbereich geändert werden, der dieses Register verwendet.
 error-rgs-team-taken = Ein anderes Ihrer Register ist bereits mit diesem Team verbunden. Ein Team hat auf jedem Computer ein Register.
+error-rgs-principle-incomplete = Bevor Sie diesen Grundsatz vereinbaren, geben Sie an, warum es ihn gibt und wie er geprüft wird.
+error-rgs-principle-agreed = Dieser Grundsatz ist vereinbart. Setzen Sie ihn auf Entwurf zurück, um seinen Wortlaut zu bearbeiten.
+error-rgs-assessment-note = Fügen Sie eine Notiz hinzu, die den Grund nennt.
+error-rgs-principle-exception = Nur ein Grundsatz mit der Angabe „Muss“ kann bis zu einem Datum ausgesetzt werden. Hier genügt eine Notiz zur Bewertung.
 # ordin-register-runtime, Register Runtime: the shared register on the team server
 error-rrt-invalid = Einige dieser Änderungen verletzen die Regeln des Registers, deshalb wurde keine geteilt. Korrigieren Sie sie und veröffentlichen Sie erneut.
 error-rrt-not-found = Dieser Eintrag ist nicht im gemeinsamen Register.

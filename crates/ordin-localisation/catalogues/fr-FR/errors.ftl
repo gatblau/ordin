@@ -71,5 +71,6 @@ error-ws-source-access-denied = Vous n'avez pas accès à cela. Demandez l'accè
 error-ws-source-not-found = Cela est introuvable. Cela a peut-être été déplacé ou supprimé.
 error-ws-source-unavailable = Cela est inaccessible pour le moment. Réessayez dans un instant.
 error-ws-link-not-found = Ce lien ne fait plus partie de cet espace de travail.
+error-ws-function-in-use = Cette fonction est encore utilisée dans cet espace de travail. Terminez-la ou déconnectez-la d'abord.
 error-ws-not-active = Cet espace de travail est dans la Corbeille. Restaurez-le d'abord.
 error-ws-confluence-unavailable = Confluence n'a pas pu être ajouté à cet espace de travail. Réessayez dans un instant.

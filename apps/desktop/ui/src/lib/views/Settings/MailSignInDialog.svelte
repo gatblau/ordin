@@ -11,6 +11,7 @@
   import type { BackendHandle } from '../../backend/backend';
   import { focusableIn, trapIndex } from '../../shell/focus';
   import ErrorLine from '../ErrorLine.svelte';
+  import SaveButtons from '../SaveButtons.svelte';
   import { MAIL_PASSWORD_KINDS, type SignInsModel } from './signins-model.svelte';
 
   interface Props {
@@ -96,8 +97,7 @@
         {/if}
         <ErrorLine error={model.error} />
         <div class="dialog-buttons">
-          <button type="submit" data-default="true">{t('signin-sign-in')}</button>
-          <button type="button" onclick={close}>{t('confirm-cancel')}</button>
+          <SaveButtons verb={t('signin-sign-in')} oncancel={close} />
         </div>
       </form>
     </div>

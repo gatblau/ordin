@@ -1,4 +1,4 @@
-//! The sixteen reports (RegisterService.md *Public Interface* report table and *Internal Logic* 15).
+//! The seventeen reports (RegisterService.md *Public Interface* report table and *Internal Logic* 15).
 //!
 //! Each report is a fixed function over one tier's items: the live elements (not deleted, not
 //! archived) and live relations, either as they are now or as of the end of a date. A tier loads its
@@ -9,7 +9,10 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use chrono::{DateTime, Months, NaiveDate, Utc};
 use serde_json::{json, Map, Value};
 
-use super::planning::{link_name, own_name, PlanningKind, PlanningRecord};
+use super::planning::{
+    link_name, own_name, principle_title, PlanningKind, PlanningRecord, PrincipleArea,
+};
+use super::planning_reports::{Standing, Within};
 use super::wire::{end_of, Figure, Filter, FilterOp, ReportKey, ReportRequest, SearchRequest};
 use super::{
     is_dependency_kind, relation_allowed, rules, CoreType, Criticality, Element, ElementStatus,
@@ -116,6 +119,19 @@ fn id_param(
     }
 }
 
+/// A parameter of a fixed set of words, or a list of them.
+fn word_param<T: serde::de::DeserializeOwned>(
+    params: &Map<String, Value>,
+    name: &str,
+) -> Result<Option<T>, RegisterRefusal> {
+    match params.get(name) {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => serde_json::from_value(v.clone())
+            .map(Some)
+            .map_err(|_| RegisterRefusal::param(name)),
+    }
+}
+
 fn int_param(
     params: &Map<String, Value>,
     name: &str,
@@ -184,8 +200,22 @@ pub struct ReportInputs {
     pub relation_versions: Vec<RecordedRelation>,
     /// The items of [`ReportPlan::changes_between`].
     pub differences: Vec<ItemDifference>,
-    /// Every live planning record, when [`ReportPlan::reads_planning`] says so.
+    /// Every live planning record, when [`ReportPlan::reads_planning`] says so; of the assessments and
+    /// exceptions of principles, those of [`ReportPlan::assessments`].
     pub planning: Vec<PlanningRecord>,
+    /// The planning records of this tier that were never published; none on the shared tier.
+    pub unpublished: HashSet<RegisterItemId>,
+    /// When each element's newest version was written, when [`ReportPlan::reads_changed_at`] says so.
+    pub changed_at: HashMap<RegisterItemId, DateTime<Utc>>,
+}
+
+/// The assessments and exceptions of principles a report reads. They may be thousands, so a tier loads
+/// no others.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Assessments {
+    None,
+    Of(RegisterItemId),
+    All,
 }
 
 /// A report whose parameters have been checked.
@@ -247,6 +277,12 @@ enum Plan {
         target: RegisterItemId,
         /// With what the target's items are linked to.
         context: bool,
+    },
+    PrincipleCheck {
+        principle: Option<RegisterItemId>,
+        area: Option<PrincipleArea>,
+        within: Within,
+        results: Option<Vec<Standing>>,
     },
 }
 
@@ -422,6 +458,40 @@ impl ReportPlan {
                     },
                 }
             }
+            // spec: ordin-desktop/components/RegisterService#RGS-AP-8
+            ReportKey::PrincipleCheck => {
+                only(
+                    p,
+                    &[
+                        "principle",
+                        "area",
+                        "element",
+                        "target",
+                        "initiative",
+                        "results",
+                    ],
+                )?;
+                let mut within = Within::Everything;
+                for (name, of) in [
+                    ("element", Within::Element as fn(RegisterItemId) -> Within),
+                    ("target", Within::Target),
+                    ("initiative", Within::Initiative),
+                ] {
+                    let Some(id) = id_param(p, name)? else {
+                        continue;
+                    };
+                    if !matches!(within, Within::Everything) {
+                        return Err(RegisterRefusal::param(name));
+                    }
+                    within = of(id);
+                }
+                Plan::PrincipleCheck {
+                    principle: id_param(p, "principle")?,
+                    area: word_param(p, "area")?,
+                    within,
+                    results: word_param(p, "results")?,
+                }
+            }
         }))
     }
 
@@ -451,12 +521,30 @@ impl ReportPlan {
             Plan::TargetGap { .. }
                 | Plan::TargetView { .. }
                 | Plan::PatternCheck { .. }
+                | Plan::PrincipleCheck { .. }
                 | Plan::Changes { .. }
                 | Plan::Roadmap {
                     target: Some(_),
                     ..
                 }
         )
+    }
+
+    /// The assessments and exceptions of principles the report reads.
+    pub fn assessments(&self) -> Assessments {
+        match self.0 {
+            Plan::PrincipleCheck {
+                within: Within::Element(id),
+                ..
+            } => Assessments::Of(id),
+            Plan::PrincipleCheck { .. } | Plan::Changes { .. } => Assessments::All,
+            _ => Assessments::None,
+        }
+    }
+
+    /// True when the report says when each element last changed.
+    pub fn reads_changed_at(&self) -> bool {
+        matches!(self.0, Plan::PrincipleCheck { .. })
     }
 
     /// The two revisions the `changes` report compares.
@@ -510,6 +598,12 @@ impl ReportPlan {
                 application,
             } => inputs.pattern_check(*pattern, *application),
             Plan::TargetView { target, context } => inputs.target_view(*target, *context),
+            Plan::PrincipleCheck {
+                principle,
+                area,
+                within,
+                results,
+            } => inputs.principle_check(*principle, *area, *within, results.as_deref()),
         }
     }
 }
@@ -642,11 +736,26 @@ impl ReportInputs {
         (figures, truncated)
     }
 
+    /// The name of a principle, one deleted between the two revisions included.
+    fn principle_name(&self, id: RegisterItemId) -> Option<String> {
+        let live = self.planning.iter().find(|r| r.id() == id);
+        let live = live.and_then(own_name).map(str::to_owned);
+        live.or_else(|| {
+            let gone = self.differences.iter().find(|d| d.id == id)?;
+            let name = gone.before.as_ref()?.get("name")?;
+            name.as_str().map(str::to_owned)
+        })
+    }
+
     /// A planning record's name: its own, or the name of what it is about.
     fn planning_name(&self, record: &PlanningRecord) -> String {
         if let PlanningRecord::PatternLink(link) = record {
             let named = |id| self.planning.iter().find(|r| r.id() == id);
             return link_name(link, |id| named(id).and_then(own_name).map(str::to_owned));
+        }
+        // spec: ordin-desktop/components/RegisterService#RGS-AP-11
+        if let Some(name) = principle_title(record, |id| self.principle_name(id)) {
+            return name;
         }
         if let Some(name) = own_name(record) {
             return name.to_owned();

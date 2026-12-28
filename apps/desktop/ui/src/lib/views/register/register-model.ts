@@ -41,6 +41,8 @@ export const REGISTER_VIEWS = [
   { view: 'maturity', label: 'register-maturity' },
   { view: 'targets', label: 'register-targets' },
   { view: 'patterns', label: 'register-patterns' },
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-38
+  { view: 'principles', label: 'register-principles' },
 ] as const;
 export type RegisterView = (typeof REGISTER_VIEWS)[number]['view'];
 
@@ -48,11 +50,6 @@ export const CORE_TYPES: readonly CoreType[] = [
   'application', 'it_component', 'business_capability', 'process', 'organisation', 'data_object',
   'interface', 'provider', 'technical_stack', 'initiative', 'objective', 'platform',
 ];
-
-/** The type **Add an element…** starts from on each view; anything else starts from an application. */
-export const FIRST_TYPE: Partial<Record<RegisterView, CoreType>> = {
-  landscape: 'business_capability', maturity: 'business_capability', radar: 'it_component', roadmap: 'initiative', overlap: 'technical_stack',
-};
 
 /** The inventory's three groups, in the order they are drawn. */
 export const TYPE_GROUPS: readonly { id: 'business' | 'applications' | 'technology'; types: readonly CoreType[] }[] = [
@@ -337,4 +334,5 @@ export function valueWords(value: unknown): string {
 /** The person closed the file chooser: nothing went wrong, so nothing is drawn. */
 export const cancelled = (error: ServiceError | null): boolean => error?.code === 'DSK_DIALOG_CANCELLED';
 /** A name a file can have, within the limit of the commands that write one. */
-export const fileNameOf = (name: string): string => stripIsolates(name).replaceAll(/[/\\]/g, '-').trim().slice(0, 200);
+// eslint-disable-next-line no-control-regex
+export const fileNameOf = (name: string): string => stripIsolates(name).replaceAll(/[/\\<>:"|?*\u0000-\u001f]/g, '-').trim().slice(0, 200);

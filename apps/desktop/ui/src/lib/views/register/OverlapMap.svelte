@@ -1,9 +1,11 @@
 <script lang="ts">
   // Overlap heat map (SM-RG-14): where the landscape does the same thing more than once. **Technologies**
   // sets the capabilities against the technology families; a cell counts the different components of that
-  // family used by the applications supporting the capability. **Applications** ranks the capabilities by
-  // the applications supporting them. Two or more is an overlap, and says so in words.
+  // family used by the applications supporting the capability. **Applications**
+  // counts the applications supporting each capability and names them. Both are drawn alike: the same field,
+  // words, colours and order, and every capability with something behind it. Two or more is an overlap.
   //
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-62
   // spec: ordin-desktop/components/ScreensModule#SM-RG-14
   import { t } from '../../i18n/fluent';
   import type { ReportAnswer, Tier } from '../../service-api/register.gen';
@@ -13,7 +15,7 @@
   import ModelSelect from './ModelSelect.svelte';
   import { overlapSections } from './register-document';
   import { models, outcome, treeOrder, within, type RegisterHandle } from './register-model';
-  import { type Named, overlapCapabilities, overlapCells, overlapColumns } from './view-layouts';
+  import { landscapeBoxes, overlapCapabilities, overlapCells, overlapColumns } from './view-layouts';
   import WidgetHeader from './WidgetHeader.svelte';
 
   let { handle, tier, onopen }: { handle: RegisterHandle; tier: Tier; onopen?: (id: string) => void } = $props();
@@ -25,10 +27,9 @@
 
   $effect(() => {
     let current = true;
-    const key = shows === 'technology' ? 'technology_overlap' : 'duplication';
     answer = null;
     chosen = null;
-    void handle.call('register.report', { tier, key, params: {} }).then((out) => {
+    void handle.call('register.report', shows === 'technology' ? { tier, key: 'technology_overlap', params: {} } : { tier, key: 'landscape', params: { colour_by: 'application_count' } }).then((out) => {
       if (!current) return;
       const got = outcome(out);
       answer = got.value;
@@ -39,7 +40,8 @@
     };
   });
 
-  const every = $derived(shows === 'technology' ? overlapCapabilities(answer) : []);
+  const boxes = $derived(shows === 'application' ? landscapeBoxes(answer) : []);
+  const every = $derived(shows === 'technology' ? overlapCapabilities(answer) : boxes);
   const cells = $derived(overlapCells(answer));
   const at = $derived(new Map(cells.map((c) => [`${c.row}|${c.column ?? ''}`, c])));
   /** Only the capabilities with a component behind them; an empty row says nothing about overlap. */
@@ -48,31 +50,33 @@
   /** 1 is one technology; 2, 3 and 4 or more are drawn hotter. */
   const heat = (count: number): number => Math.min(count, 4);
   const open = $derived(chosen === null ? null : (at.get(`${chosen.row}|${chosen.column ?? ''}`) ?? null));
-  const ranked = $derived(shows === 'application' ? (answer?.figures ?? []).map((f) => ({ id: f.key, name: f.label, ...(f.value as { count: number; applications: Named[] }) })) : []);
-  const most = $derived(Math.max(1, ...ranked.map((r) => r.count)));
+  const supported = $derived(treeOrder(within(boxes, model)).map((r) => r.item).filter((b) => b.applications.length > 0));
 
   /** What **Save as PDF…** writes of this view. */
   // spec: ordin-desktop/components/ScreensModule#SM-RG-29
-  export const sections = () => overlapSections(shows === 'technology' ? { rows, columns, count: (row, column) => at.get(`${row}|${column ?? ''}`)?.count ?? 0 } : { ranked });
+  export const sections = () => overlapSections(shows === 'technology' ? { rows, columns, count: (row, column) => at.get(`${row}|${column ?? ''}`)?.count ?? 0 } : { supported });
 </script>
 
 <section class="overlap" aria-labelledby="register-overlap-heading" data-widget="overlap-map">
   <WidgetHeader id="register-overlap-heading" title={t('register-overlap')} {tier} revision={answer?.revision ?? null}>
     {#snippet controls()}
-      {#if shows === 'technology'}<ModelSelect options={models(every)} bind:value={model} />{/if}
+      <ModelSelect options={models(every)} bind:value={model} />
       <label class="field">{t('register-overlap-of')} <select name="shows" value={shows} onchange={(e) => (shows = e.currentTarget.value as typeof shows)}><option value="technology">{t('register-overlap-technologies')}</option><option value="application">{t('register-overlap-applications')}</option></select></label>
       {#if answer?.truncated}<span class="truncated">{t('register-overlap-truncated')}</span>{/if}
     {/snippet}
   </WidgetHeader>
   <ErrorLine {error} />
+  {#snippet reading(words: string)}
+    <p class="hint">{t(words)}</p>
+    <ul class="keys" aria-label={t('register-overlap-of')}>
+      {#each [1, 2, 3, 4] as n (n)}<li><span class="swatch heat-{n}"></span>{t('register-overlap-key', { count: n })}</li>{/each}
+    </ul>
+  {/snippet}
   {#if answer !== null && shows === 'technology'}
     {#if rows.length === 0}
       <EmptyView message="register-overlap-empty" how="register-overlap-how" />
     {:else}
-      <p class="hint">{t('register-overlap-read')}</p>
-      <ul class="keys" aria-label={t('register-overlap-of')}>
-        {#each [1, 2, 3, 4] as n (n)}<li><span class="swatch heat-{n}"></span>{t('register-overlap-key', { count: n })}</li>{/each}
-      </ul>
+      {@render reading('register-overlap-read')}
       <div class="scroll">
         <table>
           <thead><tr><td class="corner"></td>{#each columns as c (c.id ?? '')}<th scope="col">{c.name}</th>{/each}</tr></thead>
@@ -99,18 +103,24 @@
       </div>
     {/if}
   {:else if answer !== null}
-    {#if ranked.length === 0}
-      <EmptyView message="register-overlap-applications-empty" how={null} />
+    {#if supported.length === 0}
+      <EmptyView message="register-overlap-applications-empty" how="register-overlap-how" />
     {:else}
-      <ol class="ranked">
-        {#each ranked as r (r.id)}
-          <li data-id={r.id}>
-            <button type="button" class="link name" onclick={() => onopen?.(r.id)}>{r.name}</button>
-            <span class="track"><span class="bar heat-{heat(r.count)}" style:inline-size="{(r.count / most) * 100}%">{r.count}</span></span>
-            <ul class="chips">{#each r.applications as a (a.id)}<li><button type="button" class="chip" data-id={a.id} onclick={() => onopen?.(a.id)}>{a.name}</button></li>{/each}</ul>
-          </li>
-        {/each}
-      </ol>
+      {@render reading('register-overlap-read-applications')}
+      <div class="scroll">
+        <table>
+          <thead><tr><td class="corner"></td><th scope="col">{t('register-doc-number')}</th><th scope="col" class="names">{t('register-overlap-applications')}</th></tr></thead>
+          <tbody>
+            {#each supported as r (r.id)}
+              <tr data-id={r.id}>
+                <th scope="row"><button type="button" class="link" onclick={() => onopen?.(r.id)}>{r.name}</button></th>
+                <td><span class="cell heat-{heat(r.applications.length)}">{r.applications.length}</span></td>
+                <td class="names"><ul class="chips">{#each r.applications as a (a.id)}<li><button type="button" class="chip" data-id={a.id} onclick={() => onopen?.(a.id)}>{a.name}</button></li>{/each}</ul></td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
     {/if}
   {/if}
 </section>
@@ -217,32 +227,19 @@
     background: var(--color-chip);
     border-color: var(--color-line-strong);
   }
-  .ranked {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  .ranked > li {
-    display: grid;
-    grid-template-columns: minmax(8rem, 14rem) minmax(8rem, 1fr) minmax(12rem, 2fr);
-    gap: var(--space-md);
+  span.cell {
+    display: flex;
     align-items: center;
-    padding-block: var(--space-sm);
-    border-block-start: 1px solid var(--color-line);
+    justify-content: center;
   }
-  .name {
+  span.cell:hover {
+    outline: none;
+  }
+  .names {
+    inline-size: 60%;
     text-align: start;
   }
-  .track {
-    background: var(--color-chip);
-    border-radius: 4px;
-  }
-  .bar {
-    display: block;
-    box-sizing: border-box;
-    padding: 2px var(--space-sm);
-    border-radius: 4px;
-    font-weight: 700;
-    text-align: end;
+  td.names {
+    padding: var(--space-04) var(--space-sm);
   }
 </style>

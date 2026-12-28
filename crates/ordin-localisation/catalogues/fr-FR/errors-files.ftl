@@ -24,6 +24,7 @@ error-file-move-place-refused = Des fichiers ne peuvent pas être déplacés ver
 error-file-move-target-exists = Un autre fichier se trouve déjà à cet endroit. Choisissez un autre emplacement.
 error-file-limit-invalid = La limite doit être comprise entre 1 et 200.
 error-file-name-invalid = Ce nom ne peut pas être utilisé. Choisissez un nom sans / \ : * ? " < > | et qui ne commence pas par un point.
+error-file-new-kind-unsupported = Ordin peut créer des documents texte, comme notes.md ou prix.csv. Créez celui-ci dans sa propre application, puis utilisez Ajouter des fichiers…
 error-file-not-found = Ce fichier est introuvable.
 error-file-not-granted = Cet agent n'a pas reçu l'accès à cet emplacement.
 error-file-not-kept-before-run = Ordin n'a pas conservé de copie de ce fichier avant la modification de l'agent.

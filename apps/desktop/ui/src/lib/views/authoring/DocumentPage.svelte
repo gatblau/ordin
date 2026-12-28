@@ -14,7 +14,8 @@
   // spec: ordin-desktop/components/ScreensModule#SM-CG-5
   // spec: ordin-desktop/components/ScreensModule#SM-TB-1
   // spec: ordin-desktop/components/ScreensModule#SM-TB-2
-  import { onMount } from 'svelte';
+  // spec: ordin-desktop/components/ScreensModule#SM-ND-3
+  import { onMount, tick } from 'svelte';
 
   import { answers } from '../../backend/groups';
   import ConfluenceEditor from '../../editor/ConfluenceEditor.svelte';
@@ -35,6 +36,7 @@
   import { closeScreen, splitDocumentInstance } from './support';
   import { appOrNull } from '../fixed/util';
   import { ENGINEERING_SCREENS } from '../engineering/register';
+  import { openToEdit } from '../../shell/folders.svelte';
   import { openScreen } from '../../shell/open-item';
   import { revealInCode } from '../../shell/code-tree.svelte';
 
@@ -72,14 +74,25 @@
     if (app !== null && projectId !== null) openScreen(app, backend.id, workspaceId, makeKey(ENGINEERING_SCREENS.codeEditor, `${projectId}:${path}`));
   }
 
+  let page = $state<HTMLElement | null>(null);
+  /** Reads the document; one that was just made opens in its editor, with the focus there (SM-ND-3). */
+  async function openReady(): Promise<void> {
+    const made = openToEdit.delete(instance ?? '');
+    await c.load();
+    if (!made || !c.canEdit) return;
+    c.startEdit();
+    await tick();
+    page?.querySelector<HTMLElement>('.editing [contenteditable="true"], .editing textarea')?.focus();
+  }
+
   onMount(() => {
-    void c.load();
+    void openReady();
     if (answers(backend, 'workspaces.links')) void c.loadPlaceName();
   });
 
 </script>
 
-<section class="document" aria-labelledby="document-heading">
+<section class="document" aria-labelledby="document-heading" bind:this={page}>
   <!-- Amended 2026-12-07 (UX-A103): the body starts with the document's icon and name; the location, "Also in
        Code" and the last change are no longer drawn here. The last change is the name's tooltip; the location
        is the ⋯ menu's first line. -->
@@ -117,6 +130,9 @@
       {#if c.editsStorage}
         <!-- SM-CE-4: a linked Confluence page in its own format; locked parts are drawn as their words. -->
         <ConfluenceEditor bind:value={c.draft} label={c.name} minHeight="60vh" actions={editActions} pagePath={path} readFile={c.readFile} />
+      {:else if c.isPlainText}
+        <div class="plain-tools" role="toolbar" aria-label={c.name}>{@render editActions()}</div>
+        <textarea class="plain" aria-label={c.name} spellcheck="false" bind:value={c.draft}></textarea>
       {:else}
         <MarkdownEditor bind:value={c.draft} label={c.name} minHeight="60vh" actions={editActions} />
       {/if}
@@ -234,6 +250,20 @@
 </section>
 
 <style>
+  .plain-tools {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-06);
+  }
+  .plain {
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-block-size: 60vh;
+    font-family: var(--font-mono);
+    white-space: pre;
+    overflow: auto;
+    resize: vertical;
+  }
   .secondary {
     color: var(--color-text-muted);
   }

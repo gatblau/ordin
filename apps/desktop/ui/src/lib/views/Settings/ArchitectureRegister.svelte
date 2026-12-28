@@ -2,11 +2,11 @@
   // Settings › Architecture registers (SM-RG-37): all of the person's registers, with who uses each and its
   // team; making, renaming and deleting one; and, for the one that is chosen, its team and extra fields.
   //
-  // First comes the switch of the whole register, and while it is off nothing else (SM-RG-45).
+  // Each workspace chooses whether it shows Architecture, so the table is always here (SM-FN-4).
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-37
-  // spec: ordin-desktop/components/ScreensModule#SM-RG-45
-  import { onMount, tick, untrack } from 'svelte';
+  // spec: ordin-desktop/components/ScreensModule#SM-FN-4
+  import { onMount, tick } from 'svelte';
 
   import { answers } from '../../backend/groups';
   import { t } from '../../i18n/fluent';
@@ -21,15 +21,12 @@
   import PlanningMenu from '../register/PlanningMenu.svelte';
   import { outcome } from '../register/register-model';
   import RegisterNameForm from '../register/RegisterNameForm.svelte';
-  import { registerSwitchOf } from '../register/register-switch.svelte';
   import { registersChanged, workspaceWords } from '../register/registers.svelte';
   import type { OfferedTeam } from './register-teams';
   import RegisterSetUp from './RegisterSetUp.svelte';
-  import RegisterSwitchRow from './RegisterSwitchRow.svelte';
 
   let { backend, onservers }: { backend: BackendState; onservers: () => void } = $props();
   const app = getApp();
-  const used = $derived(registerSwitchOf(backend.handle));
   let registers = $state.raw<RegisterSummary[] | null>(null);
   let teams = $state.raw<OfferedTeam[] | null>(null);
   let servers = $state(0);
@@ -54,19 +51,9 @@
       (got.value ?? []).filter((one) => one.functions.includes('register')).map((one) => ({ backend: server.id, server: server.displayName, team_id: one.team_id, name: one.name })));
   }
   onMount(() => {
-    void used.load();
     void load();
+    void loadTeams();
   });
-  // Switched on, the section draws the registers as they are now, with none of them open.
-  $effect(() => {
-    if (used.enabled !== true) return;
-    untrack(() => {
-      chosen = null;
-      if (registers !== null) void load();
-      void loadTeams();
-    });
-  });
-
   function teamWords(r: RegisterSummary): string {
     if (r.team == null) return '–';
     const [server, id] = r.team;
@@ -100,10 +87,8 @@
   {:else}
     <div class="tree-line heading">
       <h3 id="settings-register-heading">{t('settings-section-architecture-register')}</h3>
-      {#if used.enabled === true}<button type="button" class="icon-button" data-default="true" bind:this={plus} aria-label={t('register-new')} title={t('register-new')} onclick={() => (page = { kind: 'name', was: null })}><Icon name="plus" /></button>{/if}
+      <button type="button" class="icon-button" data-default="true" bind:this={plus} aria-label={t('register-new')} title={t('register-new')} onclick={() => (page = { kind: 'name', was: null })}><Icon name="plus" /></button>
     </div>
-    <RegisterSwitchRow {used} registers={registers?.length ?? null} />
-    {#if used.enabled === true}
     <p class="hint">{t('register-registers-hint')}</p>
     <ErrorLine {error} onretry={() => void load()} />
     <ErrorLine error={teamsError} onretry={() => void loadTeams()} />
@@ -131,7 +116,6 @@
       {#if open !== null && teams !== null}
         {#key open.id}<RegisterSetUp backend={backend.handle} register={open} {registers} {teams} {servers} {onservers} onchanged={() => void load()} />{/key}
       {/if}
-    {/if}
     {/if}
   {/if}
 </section>

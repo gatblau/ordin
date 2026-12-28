@@ -307,6 +307,95 @@ async fn several_items_are_copied_together_and_answered_in_order() {
     assert_eq!(rows_of(&rig.store, FIRST).await, before);
 }
 
+// Scenario: File and copy
+// spec: ordin-desktop/components/RegisterService#RGS-AP-12
+#[tokio::test]
+async fn a_principle_is_copied_as_a_draft_and_joined_to_nothing() {
+    let two = Beside::new().await;
+    let rig = &two.rig;
+    let billing = rig.el("application", "Billing").await;
+    let gone = rig.el("application", "Gone").await;
+    let objective = rig.el("objective", "Lower cost").await;
+    let initiative = rig.el("initiative", "Replace Billing").await;
+    let pattern = json!({ "kind": "pattern", "name": "Standard web application" });
+    let pattern = rig.planned(pattern).await;
+    let other = json!({ "kind": "principle", "name": "Build what sets us apart", "statement": "We build." });
+    let other = rig.planned(other).await;
+    let text = json!({ "kind": "principle", "name": "Buy before build", "statement": "We buy.", "area": "security",
+        "strength": "should", "code": "P-04", "rationale": "Cheaper.", "implications": ["Look first."], "test": "Was one looked for?",
+        "applies_to": { "types": ["application"], "tags": ["core"] }, "sources": ["Board"], "owner_note": "Ana",
+        "review_on": "2028-01-01" });
+    let mut full = text.clone();
+    full["state"] = json!("agreed");
+    full["objectives"] = json!([objective]);
+    full["patterns"] = json!([pattern]);
+    full["initiatives"] = json!([initiative]);
+    full["clashes"] = json!([{ "principle": other, "note": "Buying wins." }]);
+    let principle = rig.planned(full).await;
+    let mut under = Vec::new();
+    for element in [billing, gone, initiative] {
+        let assessment = json!({ "kind": "principle_assessment", "principle": principle, "element": element, "result": "follows" });
+        under.push(rig.planned(assessment).await);
+    }
+    // One that was deleted is not counted.
+    rig.service.delete(under[1]).await.unwrap();
+    let before = rows_of(&rig.store, FIRST).await;
+
+    let what = vec![
+        CopyWhat::Principle(principle),
+        CopyWhat::Pattern(pattern),
+        CopyWhat::Element(objective),
+        CopyWhat::Principle(other),
+    ];
+    let copied = rig.registers.copy(two.workspace, first(), what).await;
+    let copied = copied.unwrap();
+    assert_eq!((copied.ids.len(), copied.items), (4, 4));
+    let named = |name: &str| name.to_owned();
+    let expected = [
+        LeftOutWhat::Objective {
+            name: named("Lower cost"),
+        },
+        LeftOutWhat::Pattern {
+            name: named("Standard web application"),
+        },
+        LeftOutWhat::Initiative {
+            name: named("Replace Billing"),
+        },
+        LeftOutWhat::Clash {
+            name: named("Build what sets us apart"),
+        },
+        LeftOutWhat::Assessments { count: 2 },
+    ];
+    let expected = expected.map(|what| left("Buy before build", what));
+    assert_eq!(copied.left_out, expected);
+
+    // The text as it was, and nothing it was joined to, though three of the four were copied beside it.
+    let ours = file_of(&two.main).await;
+    let records = ours["planning"].as_array().unwrap();
+    assert_eq!(records.len(), 3);
+    let copy = records.iter().find(|r| r["id"] == json!(copied.ids[0]));
+    let mut wanted = text;
+    wanted["id"] = json!(copied.ids[0]);
+    wanted["state"] = json!("draft");
+    for list in ["objectives", "patterns", "initiatives", "clashes"] {
+        wanted[list] = json!([]);
+    }
+    assert_eq!(copy, Some(&wanted));
+    assert_ne!(copied.ids[0], principle);
+    assert_eq!(rows_of(&rig.store, FIRST).await, before);
+
+    // An exception is counted beside the assessments, and a principle with nothing leaves nothing out.
+    let must = json!({ "kind": "principle", "name": "One sign-in", "statement": "One." });
+    let must = rig.planned(must).await;
+    let exception = json!({ "kind": "principle_exception", "principle": must, "element": billing, "reason": "r", "ends_on": "2028-12-31" });
+    rig.planned(exception).await;
+    let again = two.copy(CopyWhat::Principle(must)).await;
+    let one = LeftOutWhat::Exceptions { count: 1 };
+    assert_eq!(again.left_out, [left("One sign-in", one)]);
+    let plain = two.copy(CopyWhat::Principle(other)).await;
+    assert_eq!((plain.items, plain.left_out.len()), (1, 0));
+}
+
 // spec: ordin-desktop/components/RegisterService#RGS-OR-4
 #[tokio::test]
 async fn a_copy_that_may_not_be_made_writes_nothing() {
@@ -330,6 +419,8 @@ async fn a_copy_that_may_not_be_made_writes_nothing() {
         (first(), element(target), "RGS_NOT_FOUND"),
         (first(), CopyWhat::Pattern(target), "RGS_NOT_FOUND"),
         (first(), CopyWhat::Pattern(app), "RGS_NOT_FOUND"),
+        (first(), CopyWhat::Principle(target), "RGS_NOT_FOUND"),
+        (first(), CopyWhat::Principle(app), "RGS_NOT_FOUND"),
     ] {
         let refused = rig.registers.copy(two.workspace, from, vec![what]).await;
         assert_eq!(refused.unwrap_err().code(), code, "{what:?}");

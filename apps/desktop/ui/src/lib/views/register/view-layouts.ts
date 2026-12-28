@@ -6,7 +6,7 @@ import { t } from '../../i18n/fluent';
 import type { CoreType, Criticality, Figure, FitLevel, MaturityLevel, ReportAnswer } from '../../service-api/register.gen';
 import { curve, type Point } from './picture';
 import { dateWords } from './planning-model';
-import { kebab, kindWords, PORTFOLIO, QUADRANTS, RING_EDGES, RINGS, radarPoint, score, treeOrder, TYPE_GROUPS } from './register-model';
+import { cellPoint, FITS, kebab, kindWords, PORTFOLIO, QUADRANTS, RING_EDGES, RINGS, radarPoint, score, treeOrder, TYPE_GROUPS } from './register-model';
 
 const valueOf = <T,>(answer: ReportAnswer | null, key: string): T | undefined => answer?.figures.find((f) => f.key === key)?.value as T | undefined;
 export interface Named { id: string; name: string }
@@ -53,6 +53,40 @@ export const colourWords = (by: string): string => t(`register-colour-${kebab(by
 
 export interface FitRow { id: string; name: string; business_fit: FitLevel | null; technical_fit: FitLevel | null; criticality: Criticality }
 export const portfolioRows = (answer: ReportAnswer | null, key: (typeof PORTFOLIO)[number] | 'not_assessed'): FitRow[] => valueOf<{ rows: FitRow[] }>(answer, key)?.rows ?? [];
+
+/** The chart: a grid of the four fits both ways, with room at the left and strips above and below for words. */
+const CELL = 100;
+export const PORTFOLIO_CHART = { left: 100, head: 20, foot: 60, cell: CELL, size: CELL * FITS.length } as const;
+export type PortfolioQuadrant = (typeof PORTFOLIO)[number];
+/** Where each quadrant is: columns to the right, rows downwards. */
+export const QUADRANT_AT: Readonly<Record<PortfolioQuadrant, readonly [number, number]>> = { invest: [1, 0], migrate: [0, 0], tolerate: [1, 1], eliminate: [0, 1] };
+export interface PortfolioMark { n: number; row: FitRow; quadrant: PortfolioQuadrant; x: number; y: number; r: number }
+/** The assessed applications, numbered in the order of the quadrants, each at its place in the chart. */
+export function portfolioMarks(answer: ReportAnswer | null): PortfolioMark[] {
+  const all = PORTFOLIO.flatMap((quadrant) => portfolioRows(answer, quadrant).map((row) => ({ quadrant, row })));
+  const cellOf = (row: FitRow): string => `${row.business_fit}.${row.technical_fit}`;
+  const total = new Map<string, number>();
+  for (const { row } of all) total.set(cellOf(row), (total.get(cellOf(row)) ?? 0) + 1);
+  const placed = new Map<string, number>();
+  return all.map(({ quadrant, row }, i) => {
+    const cell = cellOf(row);
+    const n = placed.get(cell) ?? 0;
+    placed.set(cell, n + 1);
+    const p = cellPoint(n, total.get(cell) ?? 1, CELL);
+    const column = FITS.indexOf(row.technical_fit as FitLevel);
+    const up = FITS.indexOf(row.business_fit as FitLevel);
+    return { n: i + 1, row, quadrant, x: PORTFOLIO_CHART.left + column * CELL + p.x, y: PORTFOLIO_CHART.head + (FITS.length - 1 - up) * CELL + p.y, r: p.r };
+  });
+}
+/** The corners of each criticality's shape on a circle of radius 1; none is the circle itself. */
+const SHAPES: Readonly<Record<Criticality, readonly (readonly [number, number])[]>> = {
+  none: [],
+  low: [[-0.8, -0.8], [0.8, -0.8], [0.8, 0.8], [-0.8, 0.8]],
+  medium: [[0, -1], [0.95, 0.75], [-0.95, 0.75]],
+  high: [[0, -1], [1, 0], [0, 1], [-1, 0]],
+  mission_critical: [[-0.5, -0.87], [0.5, -0.87], [1, 0], [0.5, 0.87], [-0.5, 0.87], [-1, 0]],
+};
+export const criticalityCorners = (c: Criticality, x: number, y: number, r: number): [number, number][] => SHAPES[c].map(([dx, dy]) => [x + dx * r, y + dy * r]);
 
 // ---- technology radar ----
 

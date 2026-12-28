@@ -9,11 +9,14 @@ register-tier-local = Votre brouillon
 register-tier-shared = Partagé, révision { $revision }
 register-tier-switch = Afficher
 register-publish = Publier
+register-publish-open = Publier…
 register-publish-count = { $count ->
     [one] Publier 1 modification
    *[other] Publier { $count } modifications
 }
 register-menu = Autres actions
+register-choose-one = Choisir un registre…
+register-finish-first = Enregistrez ou annulez d'abord ce qui est ouvert ici.
 register-pull = Récupérer depuis le serveur de l'équipe
 
 ## Element list and card
@@ -309,7 +312,7 @@ register-delete-links = { $count ->
 register-delete-confirm = Supprimer
 
 ## Views with nothing to draw yet (SM-RG-12)
-register-empty-how = Pour en ajouter un, choisissez le plus en haut de cet écran, ou demandez à Ordin de le faire.
+register-empty-how = Pour en ajouter un, choisissez Ajouter un élément… dans le menu ⋯ d'Architecture, ou demandez à Ordin de le faire.
 register-inventory-empty = Rien dans le registre pour l'instant. Chaque type d'élément apparaît ici avec son nombre.
 register-landscape-empty = Aucune capacité métier pour l'instant. Chacune apparaît ici sous forme de case, avec les applications qui la soutiennent.
 register-portfolio-empty = Aucune application n'a encore à la fois une adéquation métier et une adéquation technique. Chacune qui en a une apparaît ici dans son quadrant.
@@ -323,7 +326,7 @@ register-dependencies-none = Rien ne dépend de cet élément, et il ne dépend 
 register-dependencies-how = Pour ajouter une dépendance, ouvrez l'élément et choisissez Ajouter une relation… dans son menu ⋯.
 register-overlap-empty = Rien à comparer pour l'instant. Cette carte a besoin de capacités, des applications qui les soutiennent et de la technologie utilisée par ces applications.
 register-overlap-how = Pour ajouter ces liens, ouvrez l'élément et choisissez Ajouter une relation… dans son menu ⋯.
-register-overlap-applications-empty = Aucune capacité n'est soutenue par plus d'une application.
+register-overlap-applications-empty = Rien à comparer pour l'instant. Cette carte a besoin de capacités et des applications qui les soutiennent.
 
 ## Inventory, landscape map and matrix
 register-group-business = Métier
@@ -375,6 +378,7 @@ register-overlap-of = Afficher
 register-overlap-technologies = Technologies
 register-overlap-applications = Applications
 register-overlap-read = Chaque nombre indique combien de technologies différentes d'une famille utilisent les applications derrière une capacité. Deux ou plus, c'est un chevauchement.
+register-overlap-read-applications = Chaque nombre indique combien d'applications soutiennent une capacité. Deux ou plus, c'est un chevauchement.
 register-overlap-key = { $count ->
     [1] 1, pas de chevauchement
     [4] 4 ou plus : chevauchement
@@ -579,6 +583,8 @@ register-picture-legend = Signification des formes et des lignes
 register-zoom-in = Zoom avant
 register-zoom-out = Zoom arrière
 register-zoom-fit = Ajuster
+register-enlarge = Agrandir
+register-enlarge-close = Fermer
 
 ## A target as a picture (SM-RG-23)
 register-target-picture = Image de { $name }
@@ -738,8 +744,12 @@ register-publish-part = Publie { $part } modifications sur { $total }. Publiez �
 
 ## The register as a PDF (SM-RG-29)
 register-save-pdf = Enregistrer en PDF…
+register-save-report = Enregistrer le rapport du registre en PDF…
 register-pdf-saving = Enregistrement du PDF…
 register-pdf-saved = Enregistré dans { $file }.
+register-save-png = Enregistrer en PNG…
+register-save-drawio = Enregistrer pour draw.io…
+register-picture-too-large = Cette image est trop grande pour être enregistrée en PNG. Enregistrez-la pour draw.io ou en PDF.
 register-pdf-nothing = Il n’y a encore rien à enregistrer ici.
 register-doc-applications = Applications
 register-doc-technology = Technologie
@@ -748,6 +758,8 @@ register-doc-number = Nombre
 register-doc-place = Direction et distance
 register-doc-landscape-says = Chaque boîte est une capacité, avec les applications qui la soutiennent. Une boîte dans une autre en fait partie.
 register-doc-radar-says = Chaque numéro est un composant technologique, nommé dans le tableau ci-dessous. Les anneaux vont d’adopter, au centre, à suspendre, au bord.
+register-doc-portfolio-says = Chaque repère est une application, avec son numéro dans le tableau ci-dessous. Sa forme indique sa criticité.
+register-doc-overlap-says = Chaque case contient son nombre. Sa couleur indique si c'est 1, 2 à 3, ou 4 et plus. Le tableau ci-dessous contient les mêmes nombres.
 register-doc-roadmap-says = Chaque cadre est une initiative avec ce qu’elle change. Une flèche va d’une initiative à une autre qui l’attend.
 register-doc-maturity-says = La barre est le score actuel, la marque double est la cible et la marque creuse est un score antérieur.
 register-doc-picture-says = Les blocs et les liaisons de l’image sont énumérés en mots en dessous.
@@ -760,6 +772,9 @@ register-change-pattern-role = Rôle de modèle : { $name }
 register-change-pattern-following = Suit un modèle : { $application } suit { $pattern }
 register-change-pattern-exception = Exception de modèle : { $role } pour { $application }
 register-change-pattern-link = Liaison : { $from } vers { $to }
+register-change-principle = Principe : { $name }
+register-change-principle-assessment = Évaluation de principe : { $element }, { $principle }
+register-change-principle-exception = Exception de principe : { $element }, { $principle }
 
 ## The register file and the PDF (DSK-RG-4, DSK-RG-5)
 register-import-pick = Choisissez un fichier de registre
@@ -805,12 +820,6 @@ register-delete-register-unpublished = { $count ->
 }
 register-delete-register-team = Le registre de votre équipe reste tel quel.
 register-delete-register-type = Pour le supprimer, saisissez { $name }
-settings-register-switch = Utiliser les registres d'architecture
-settings-register-on = Architecture est affichée dans tous les espaces de travail. Si vous désactivez cette option, elle est masquée et les agents ne l'utilisent plus. Les demandes de publication en attente sont retirées. Vos registres sont conservés.
-settings-register-off = Architecture est masquée et les agents ne peuvent pas l'utiliser. Vos registres sont conservés et seront de nouveau ici lorsque vous activerez cette option.
-settings-register-off-none = Activez cette option pour tenir un registre de vos systèmes et de leurs liens. Elle ajoute Architecture à tous les espaces de travail.
-register-off = Le registre d'architecture est désactivé.
-register-off-settings = Ouvrir Paramètres
 
 ## Copying from another register, and which register a page is for (SM-RG-50 to SM-RG-53)
 register-copy = Copier depuis un autre registre…
@@ -825,6 +834,7 @@ register-copy-chosen = { $count ->
 }
 register-copy-most = 100 au maximum à la fois
 register-copy-no-patterns = Ce registre n’a pas de modèles de référence.
+register-copy-no-principles = Ce registre n'a pas de principes d'architecture.
 register-copy-no-elements = Ce registre n’a pas d’éléments.
 register-copied = { $count ->
     [one] 1 élément copié dans { $register }.
@@ -835,7 +845,158 @@ register-left-field = { $on } : le champ supplémentaire { $name }
 register-left-approved = { $on } : l’élément approuvé { $name }
 register-left-family = { $on } : la famille { $name }
 register-left-parent = { $on } : l’élément parent { $name }
+register-left-objective = { $on } : l’objectif { $name }
+register-left-pattern = { $on } : le modèle de référence { $name }
+register-left-initiative = { $on } : l’initiative { $name }
+register-left-clash = { $on } : le conflit avec { $name }
+register-left-assessments = { $count ->
+    [one] { $on } : 1 évaluation
+   *[other] { $on } : { $count } évaluations
+}
+register-left-exceptions = { $count ->
+    [one] { $on } : 1 exception
+   *[other] { $on } : { $count } exceptions
+}
 register-import-from = Du registre { $register }
 register-import-into = Dans { $register }
 register-pdf-title = { $view } · { $register }
 register-access-for = Pour le registre de cet espace de travail, { $register }.
+
+## Architecture principles (SM-RG-38 to SM-RG-41)
+register-principles = Principes d'architecture
+register-principles-about = Des règles sur la façon dont votre architecture est construite et modifiée. Ce qu'Ordin décide pour vous dans cet espace de travail se règle dans Principes…, dans le menu de l'espace de travail.
+register-principles-all = Tous les principes
+register-principles-empty = Un principe d'architecture est une règle que vos systèmes doivent suivre.
+register-principles-how = Ajoutez-en un pour voir lesquels la suivent.
+register-principles-many = Vous avez { $count } principes validés. Un ensemble de 10 à 20 est plus facile à appliquer.
+register-principles-show-retired = Afficher les retirés
+register-principles-in-agreed = Validés ({ $count })
+register-principles-in-draft = Brouillons ({ $count })
+register-principles-in-retired = Retirés ({ $count })
+register-principles-order = Ordre
+register-principles-must-first = Obligatoires d'abord
+register-principles-should-first = Recommandés d'abord
+register-principle-add = Ajouter un principe à { $register }…
+register-principle-add-title = Ajouter un principe à { $register }
+register-principle-one = Principe
+register-principle-area = Domaine
+register-principle-area-general = Général
+register-principle-area-business = Métier
+register-principle-area-product = Produit
+register-principle-area-application = Application
+register-principle-area-data = Données
+register-principle-area-technology = Technologie
+register-principle-area-security = Sécurité
+register-principle-area-governance = Gouvernance
+register-principle-strength = Force
+register-principle-strength-must = Obligatoire
+register-principle-strength-should = Recommandé
+register-principle-strength-must-says = Obligatoire : un écart demande une exception
+register-principle-strength-should-says = Recommandé : un écart demande un motif
+register-principle-state = État du principe
+register-principle-state-draft = Brouillon
+register-principle-state-agreed = Validé
+register-principle-state-retired = Retiré
+register-principle-agreed-on = Validé le { $date }
+register-principle-statement = Énoncé
+register-principle-why = Pourquoi
+register-principle-practice = Ce que cela signifie en pratique
+register-principle-lines = Un par ligne
+register-principle-test = Comment le vérifier
+register-principle-applies = S'applique à
+register-principle-tags = Seulement avec ces étiquettes
+register-principle-tags-hint = Séparées par des virgules
+register-principle-more = Plus
+register-principle-code = Code
+register-principle-sources = Sources
+register-principle-objectives = Objectifs qu'il sert
+register-principle-objectives-none = Il n'y a pas encore d'objectifs dans ce registre.
+register-principle-objectives-how = Les objectifs sont des éléments de votre registre. Pour en créer un, choisissez Ajouter un élément… dans le menu ⋯ d'Architecture, avec le type Objectif.
+register-principle-patterns = Modèles qui le mettent en pratique
+register-principle-initiatives = Initiatives qui font le travail
+register-principle-clashes = En conflit avec
+register-principle-clash-note = Comment le régler
+register-principle-clash-add = Ajouter un conflit
+register-principle-clash-remove = Supprimer ce conflit
+register-principle-guidance = Simple orientation
+register-principle-guidance-says = Simple orientation. Vos systèmes ne seront pas vérifiés par rapport à lui.
+register-principle-fixed = Ce principe est validé. Repassez-le en brouillon pour modifier sa formulation.
+register-principle-same-code = Même code que { $names }
+register-principle-count-departs = { $count ->
+    [one] 1 s'écarte
+   *[other] { $count } s'écartent
+}
+register-principle-count-departs-explained = { $count ->
+    [one] 1 s'écarte avec un motif
+   *[other] { $count } s'écartent avec un motif
+}
+register-principle-count-accepted = { $count ->
+    [one] { $count } accepté
+   *[other] { $count } acceptés
+}
+register-principle-count-not-assessed = { $count ->
+    [one] { $count } non évalué
+   *[other] { $count } non évalués
+}
+register-principle-count-not-relevant = { $count ->
+    [one] { $count } non concerné
+   *[other] { $count } non concernés
+}
+register-principle-count-follows = { $count ->
+    [one] 1 le suit
+   *[other] { $count } le suivent
+}
+register-principle-by-agent = { $count ->
+    [one] 1 d'entre eux a été évalué par un agent
+   *[other] { $count } d'entre eux ont été évalués par un agent
+}
+register-principle-stand = Où en sont vos systèmes
+register-principle-show = Afficher
+register-principle-show-departures = Écarts
+register-principle-show-not-assessed = Non évalués
+register-principle-show-all = Tous
+register-principle-none-fit = Rien dans le registre n'est d'un type auquel ce principe s'applique.
+register-principle-none-shown = Rien à afficher ici.
+register-principle-first = Affichage des 2 000 premiers.
+register-principle-not-yet = La vérification commence quand le principe est validé.
+register-principle-col-item = Élément
+register-principle-col-result = Résultat
+register-principle-col-note = Note ou motif
+register-principle-col-date = Date
+register-principle-result-follows = Le suit
+register-principle-result-not-relevant = Non concerné
+register-principle-result-accepted = Accepté jusqu'au { $date }
+register-principle-result-departs = S'écarte
+register-principle-result-departs-explained = S'écarte, avec un motif
+register-principle-result-not-assessed = Non évalué
+register-principle-exception-ended = L'exception a pris fin le { $date }
+register-principle-agent = Par un agent
+register-principle-earlier = Faite pour une formulation antérieure
+register-principle-suggested = Suggestion : le suit, car il respecte { $pattern }
+register-principle-twice = Évalué deux fois
+register-principle-assessed-on = Évalué le { $date }
+register-principle-changed-on = Dernière modification de l'élément le { $date }
+register-principle-agree = Marquer comme validé
+register-principle-to-draft = Repasser en brouillon
+register-principle-retire = Marquer comme retiré
+register-count-assessments = { $count ->
+    [one] 1 évaluation
+   *[other] { $count } évaluations
+}
+register-assess = Évaluer…
+register-assess-title = Évaluer { $element } : { $principle }
+register-assess-follows = Confirmer qu'il le suit
+register-assess-confirm = Confirmer
+register-assess-remove = Supprimer l'évaluation
+register-assess-remove-second = Supprimer la seconde
+register-exception-edit = Modifier l'exception…
+register-principle-exception-title = Exception pour { $element } : { $principle }
+register-principle-exception-ends = Dernier jour
+register-principle-exception-initiative = Initiative qui y met fin
+register-principle-departs-from = S'écarte de { $principle }
+
+## Architecture principles elsewhere (SM-RG-42)
+register-card-principles = Principes
+register-card-serving = Principes qui le servent
+register-departures = Écarts par rapport aux principes
+register-departure = { $element } s'écarte de { $principle }.

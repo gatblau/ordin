@@ -696,6 +696,8 @@ pub struct FakeWorkspaces {
     pub own_folder: Mutex<Option<PlaceId>>,
     /// OH-AU-2: what `principles` answers; None reads as no principle and the switch off.
     pub principles: Mutex<Option<ordin_workspaces::WorkspacePrinciples>>,
+    /// Whether the person has hidden Minutes in the workspace.
+    pub minutes_hidden: std::sync::atomic::AtomicBool,
     /// OH-AF-1: every file saved from an agent's own folder: (name, bytes, run).
     pub agent_files_saved: Mutex<Vec<(String, Vec<u8>, RunId)>>,
     /// OH-AF-1: the place the files are saved in; None, a new id each time.
@@ -768,6 +770,11 @@ impl WorkspacesPort for FakeWorkspaces {
             }
         }
         Ok(())
+    }
+    async fn minutes_shown(&self, _id: WorkspaceId) -> bool {
+        !self
+            .minutes_hidden
+            .load(std::sync::atomic::Ordering::SeqCst)
     }
     async fn results_folder(&self, _id: WorkspaceId) -> Result<Option<PlaceId>, DepError> {
         self.f.check("workspaces.results_folder")?;
@@ -1854,6 +1861,7 @@ impl Fakes {
             grants: Mutex::new(vec![]),
             own_folder: Mutex::new(None),
             principles: Mutex::new(None),
+            minutes_hidden: std::sync::atomic::AtomicBool::new(false),
             agent_files_saved: Mutex::new(vec![]),
             agent_files_place: Mutex::new(None),
         });

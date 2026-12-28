@@ -42,6 +42,10 @@ error-rgs-register-name = Vous avez déjà un registre portant ce nom. Choisisse
 error-rgs-register-limit = C'est plus de registres qu'ordin ne peut en conserver. Supprimez-en un d'abord.
 error-rgs-other-register = Cela ne peut être modifié que dans un espace de travail qui utilise son registre.
 error-rgs-team-taken = Un autre de vos registres est déjà connecté à cette équipe. Une équipe a un registre sur chaque ordinateur.
+error-rgs-principle-incomplete = Avant de valider ce principe, indiquez pourquoi il existe et comment le vérifier.
+error-rgs-principle-agreed = Ce principe est validé. Repassez-le en brouillon pour modifier sa formulation.
+error-rgs-assessment-note = Ajoutez une note qui explique pourquoi.
+error-rgs-principle-exception = Seul un principe marqué Obligatoire peut être mis de côté jusqu'à une date. Pour celui-ci, une note sur l'évaluation suffit.
 # ordin-register-runtime, Register Runtime: the shared register on the team server
 error-rrt-invalid = Certaines de ces modifications enfreignent les règles du registre, aucune n'a donc été partagée. Corrigez-les et publiez à nouveau.
 error-rrt-not-found = Cet élément n'est pas dans le registre partagé.

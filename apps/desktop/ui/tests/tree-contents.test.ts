@@ -148,7 +148,7 @@ describe('A document in the tree can be moved to the Bin (SM-RL-4)', () => {
     (target.querySelector('button[aria-label*="Contracts"][aria-haspopup="menu"]') as HTMLButtonElement).click();
     await flush();
     const folderItems = [...document.querySelectorAll('[role=menuitem]')].map((b) => text(b));
-    expect(folderItems).not.toContain('Add to knowledge');
+    expect(folderItems).not.toContain('Add to the wiki');
     expect(folderItems).toContain('Show in folder');
     menuOf(target, 'Summary.md').click();
     await flush();

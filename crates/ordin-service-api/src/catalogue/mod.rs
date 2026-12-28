@@ -263,6 +263,8 @@ pub const PERSON_ONLY_COMMANDS: &[&str] = &[
     // spec: ordin-desktop/components/ServiceApi#SVC-AU-PO-1
     "workspaces.set_principles",
     "workspaces.set_autonomy",
+    // spec: ordin-desktop/components/ServiceApi#SVC-FN-2
+    "workspaces.set_function",
     // spec: ordin-desktop/components/ServiceApi#SVC-LOG-1
     "diagnostics.clear_logs",
     // spec: ordin-desktop/components/ServiceApi#SVC-WEB-1

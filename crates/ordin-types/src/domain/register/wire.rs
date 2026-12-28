@@ -202,6 +202,8 @@ pub enum ReportKey {
     PatternCheck,
     // spec: ordin-desktop/components/SharedTypes#ST-TP-3
     TargetView,
+    // spec: ordin-desktop/components/SharedTypes#ST-AP-2
+    PrincipleCheck,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -326,8 +328,13 @@ pub struct PlanningDetail {
     pub record: PlanningOut,
     /// A target's lines, or a pattern's roles, connections, followings and their exceptions.
     pub children: Vec<PlanningOut>,
-    /// One entry for each element or relation the record and its children name.
+    /// One entry for each element or relation the record and its children name, and for each other
+    /// planning record a principle, an assessment or an exception names.
     pub names: Vec<PlanningName>,
+    /// The principles that name this one in their clashes, by name; empty for every other record.
+    // spec: ordin-desktop/components/RegisterService#RGS-AP-1
+    #[serde(default)]
+    pub clashed_by: Vec<ClashedBy>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub conflict: Option<ConflictOut>,
 }
@@ -339,7 +346,19 @@ pub struct PlanningName {
     pub name: String,
     /// None = a relation, or an element that is gone without a trace.
     pub core_type: Option<CoreType>,
+    /// Set when the item is a planning record.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub planning_kind: Option<PlanningKind>,
     pub gone: bool,
+}
+
+/// Another principle that clashes with the one that was read, with its note.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct ClashedBy {
+    pub id: RegisterItemId,
+    pub name: String,
+    pub note: String,
 }
 
 /// One pulled item. A deleted item is a `Delete` change at the revision that deleted it.

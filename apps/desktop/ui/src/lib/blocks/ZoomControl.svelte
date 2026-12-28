@@ -37,6 +37,7 @@
     justify-content: center;
     inline-size: 1.75rem;
     block-size: 1.75rem;
+    min-height: 0;
     padding: 0;
     font-size: 1.125rem;
     line-height: 1;

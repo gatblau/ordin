@@ -51,7 +51,8 @@ describe('source scan', () => {
   // (a PDF row in Documents, test.1). The app context is read once, at the top level of a component's
   // script (two-space indent), and passed on from there.
   it('the app context is read only while a component is set up, never in a handler or a helper', () => {
-    const lookup = /\b(?:appOrNull|getApp|getContext)\(/;
+    // Not `canvas.getContext(`: a drawing surface's own method (register/picture-files.ts).
+    const lookup = /(?<!\bcanvas\.)\b(?:appOrNull|getApp|getContext)\(/;
     const found: string[] = [];
     for (const { path, content } of sources) {
       if (path === 'src/lib/views/fixed/util.ts' || path === 'src/lib/shell/context.ts') continue;
@@ -145,6 +146,22 @@ describe('icons — the whole window', () => {
     expect(pair.indexOf('name="remove"')).toBeGreaterThan(pair.indexOf('name="check"'));
   });
 
+  // spec: ordin-desktop/components/ScreensModule#SM-IB-2
+  it('a Cancel in words is found only where the button beside it deletes, sends, shares, starts a task or leads on', () => {
+    const inWords = new Set([
+      'views/ConfirmDialog', 'views/ContinueDialog', 'views/principles/PrinciplesScreen', 'views/fixed/ForgetEverythingDialog', 'views/Settings/KnowledgeSourcesDialog',
+      'views/register/ArchitecturePrinciples', 'views/register/DeletePage', 'views/register/DeleteRegisterPage', 'views/register/ElementCard', 'views/register/ReferencePatterns', 'views/register/TargetArchitectures',
+      'views/authoring/DocumentPage', 'views/authoring/WorkflowScreen', 'views/fixed/MoveTeamWorkspaceDialog', 'views/fixed/TeamWorkspaceShareDialog',
+      'views/tasks/TaskFormView', 'views/tasks/DocumentBrowser', 'views/fixed/OpenTeamWorkspaceDialog', 'views/Settings/MakeLanguageDialog',
+    ].map((f) => `src/lib/${f}.svelte`));
+    const catalogue = Object.values(import.meta.glob('../../../../crates/ordin-localisation/catalogues/en-GB/*.ftl', { query: '?raw', import: 'default', eager: true }) as Record<string, string>).join('\n');
+    const cancels = new Set(Array.from(catalogue.matchAll(/^([a-z0-9-]+) = Cancel$/gm)).map((m) => m[1]));
+    expect(cancels.size).toBeGreaterThan(3);
+    const found = svelte.filter((f) => Array.from(markup(f.content).matchAll(/<button\b[\s\S]*?<\/button>/g)).some((m) =>
+      !/<Icon\b|role="menuitem"/.test(m[0]) && Array.from(m[0].matchAll(/'([a-z0-9-]+)'/g)).some((k) => cancels.has(k[1])))).map((f) => f.path);
+    expect(found.filter((p) => !inWords.has(p))).toEqual([]);
+  });
+
   it('every icon-only button is one of the six allowed kinds, with a non-empty aria-label and title', () => {
     // V8 *Accessibility*: a tree row's action and More actions, a document screen's More actions, a screen
     // tab's or conversation tab's Close, Hide the conversation and Dictate. Each lives in one of these files.
@@ -155,6 +172,8 @@ describe('icons — the whole window', () => {
       // Save or Done, and Cancel, at the end of every form (SM-IB-1, UX-A116; Approved 2026-12-26).
       // spec: ordin-desktop/components/ScreensModule#SM-IB-1
       'src/lib/views/SaveButtons.svelte',
+      // spec: ordin-desktop/components/ScreensModule#SM-IB-2
+      'src/lib/views/IconButton.svelte',
       'src/lib/shell/DocumentsTreeGroup.svelte',
       'src/lib/shell/TreeFolder.svelte',
       'src/lib/shell/AgentsTreeGroup.svelte',
@@ -185,6 +204,9 @@ describe('icons — the whole window', () => {
       // 2026-02-12); a tree node's arrow, as the workspace row draws it (UX-A14).
       // spec: ordin-desktop/components/ScreensModule#SM-KT-1
       'src/lib/shell/KnowledgeTreeGroup.svelte',
+      // The arrow of the Knowledge row that holds Wiki and Memory (SM-KG-1; Approved by the user 2026-12-28).
+      // spec: ordin-desktop/components/ScreensModule#SM-KG-1
+      'src/lib/shell/KnowledgeGroup.svelte',
       // The ⋯ of the Code row, each repository and each file in the side tree (SM-CG-1 to SM-CG-3).
       // spec: ordin-desktop/components/ScreensModule#SM-CG-1
       // And a repository row's Open terminal beside its ⋯ (SM-TM-1, UX-A107; Approved 2026-12-07).
@@ -277,9 +299,15 @@ describe('icons — the whole window', () => {
       // spec: ordin-desktop/components/ScreensModule#SM-RG-17
       // spec: ordin-desktop/components/ScreensModule#SM-RG-18
       'src/lib/views/register/PlanningMenu.svelte',
+      // The same ⋯ on a row of a principle's table, whose menu is drawn when it is opened (SM-RG-41; Approved by the user 2026-12-27).
+      // spec: ordin-desktop/components/ScreensModule#SM-RG-41
+      'src/lib/views/register/ArchitecturePrinciples.svelte',
       // Zoom in, Zoom out and Fit at the corner of a picture (SM-RG-30; Approved by the user 2026-12-26).
       // spec: ordin-desktop/components/ScreensModule#SM-RG-30
       'src/lib/views/register/PictureView.svelte',
+      // The Documents screen's ⋯, with New document… (SM-ND-1; Approved by the user 2026-12-27).
+      // spec: ordin-desktop/components/ScreensModule#SM-ND-1
+      'src/lib/views/fixed/Documents.svelte',
       // The pluses that add an extra field (SM-RG-27) and a register (SM-RG-37); Approved by the user 2026-12-26.
       // spec: ordin-desktop/components/ScreensModule#SM-RG-27
       // spec: ordin-desktop/components/ScreensModule#SM-RG-37

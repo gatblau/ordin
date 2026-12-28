@@ -42,6 +42,10 @@ error-rgs-register-name = You already have a register with that name. Choose ano
 error-rgs-register-limit = That is more registers than ordin can keep. Delete one first.
 error-rgs-other-register = That can only be changed in a workspace that uses its register.
 error-rgs-team-taken = Another of your registers is already connected to this team. A team has one register on each computer.
+error-rgs-principle-incomplete = Before you agree this principle, say why it exists and how to test it.
+error-rgs-principle-agreed = This principle is agreed. Change it back to draft to edit its wording.
+error-rgs-assessment-note = Add a note that says why.
+error-rgs-principle-exception = Only a principle marked Must can be set aside until a date. For this one, a note on the assessment is enough.
 # ordin-register-runtime, Register Runtime: the shared register on the team server
 error-rrt-invalid = Some of these changes break the register's rules, so none was shared. Correct them and publish again.
 error-rrt-not-found = That item isn't in the shared register.

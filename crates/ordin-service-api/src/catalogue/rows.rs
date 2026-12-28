@@ -20,6 +20,7 @@ service_catalogue! {
     files save_copy files_save_copy => ::ordin_service_api::commands::SaveCopy => ::ordin_service_api::commands::SavedCopy, Local, Change, WaitsForPerson;
     files save_export files_save_export => ::ordin_service_api::commands::FilesSaveExportInput => ::ordin_service_api::commands::SavedCopy, Local, Change, WaitsForPerson;
     files save_exports files_save_exports => ::ordin_service_api::commands::FilesSaveExportsInput => ::ordin_service_api::commands::SavedExports, Local, Change, WaitsForPerson;
+    files save_picture files_save_picture => ::ordin_service_api::commands::FilesSavePictureInput => ::ordin_service_api::commands::SavedCopy, Local, Change, WaitsForPerson;
     app open_slack_link app_open_slack_link => ::ordin_service_api::commands::AppOpenSlackLinkInput => ::ordin_service_api::Done, Local, Read, Interactive;
     app open_web_page app_open_web_page => ::ordin_service_api::commands::OpenWebPage => ::ordin_service_api::Done, Local, Change, Interactive;
     app open_link app_open_link => ::ordin_service_api::commands::AppOpenLinkInput => ::ordin_service_api::Done, Local, Change, Interactive;
@@ -74,6 +75,10 @@ service_catalogue! {
     workspaces set_principles workspaces_set_principles => ::ordin_service_api::commands::workspaces::WorkspacesSetPrinciplesInput => ::ordin_service_api::commands::workspaces::WorkspacePrinciplesView, Local, Change, Interactive;
     // spec: ordin-desktop/components/ServiceApi#SVC-AU-1
     workspaces set_autonomy workspaces_set_autonomy => ::ordin_service_api::commands::workspaces::WorkspacesSetAutonomyInput => ::ordin_service_api::commands::workspaces::WorkspacePrinciplesView, Local, Change, Interactive;
+    // spec: ordin-desktop/components/ServiceApi#SVC-FN-1
+    workspaces functions workspaces_functions => ::ordin_service_api::commands::workspaces::WorkspacesFunctionsInput => Vec<::ordin_service_api::commands::workspaces::FunctionView>, Local, Read, Interactive;
+    // spec: ordin-desktop/components/ServiceApi#SVC-FN-2
+    workspaces set_function workspaces_set_function => ::ordin_service_api::commands::workspaces::WorkspacesSetFunctionInput => ::ordin_service_api::commands::workspaces::FunctionView, Local, Change, Interactive;
     workspaces link_progress workspaces_link_progress => ::ordin_service_api::commands::workspaces::WorkspacesLinkProgressInput => ::ordin_service_api::commands::workspaces::LinkProgress, Any, Read, Interactive;
     workspaces set_grant workspaces_set_grant => ::ordin_service_api::commands::workspaces::WorkspacesSetGrantInput => Option<::ordin_service_api::commands::workspaces::FolderGrant>, Any, Change, Interactive;
     workspaces grants workspaces_grants => ::ordin_service_api::commands::workspaces::WorkspacesGrantsInput => Vec<::ordin_service_api::commands::workspaces::FolderGrant>, Any, Read, Interactive;
@@ -111,6 +116,7 @@ service_catalogue! {
     files download files_download => ::ordin_service_api::commands::files::FilesDownloadInput => ::ordin_service_api::commands::files::FilesDownloadResult, Any, Read, Transfer;
     files move files_move => ::ordin_service_api::commands::files::FilesMoveInput => ::ordin_service_api::commands::files::Moved, Local, Change, Interactive;
     files create_folder files_create_folder => ::ordin_service_api::commands::files::FilesCreateFolderInput => ::ordin_service_api::commands::files::FileEntry, Local, Change, Interactive;
+    files create_document files_create_document => ::ordin_service_api::commands::files::FilesCreateDocumentInput => ::ordin_service_api::commands::files::FileEntry, Local, Change, Interactive;
     files rename files_rename => ::ordin_service_api::commands::files::FilesRenameInput => ::ordin_service_api::commands::files::Moved, Local, Change, Interactive;
     files move_folder_to_bin files_move_folder_to_bin => ::ordin_service_api::commands::files::FilesMoveFolderToBinInput => ::ordin_service_api::commands::files::FolderBinTicket, Local, Change, Interactive;
     files restore_folder_from_bin files_restore_folder_from_bin => ::ordin_service_api::commands::files::FilesRestoreFolderFromBinInput => ::ordin_service_api::commands::files::FileEntry, Local, Change, Interactive;

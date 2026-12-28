@@ -290,6 +290,14 @@ macro_rules! delegate {
             .map_err(|e| $api.module_error(e))?;
         $api.restate(out)
     }};
+    ($api:expr, $ctx:expr, $input:expr, workspaces_functions) => {{
+        let _ = $ctx;
+        $api.workspace_functions($input.workspace_id).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, workspaces_set_function) => {{
+        let _ = $ctx;
+        $api.set_workspace_function($input).await
+    }};
     ($api:expr, $ctx:expr, $input:expr, workspaces_rename_group) => {{
         // workspaces.rename_group: ordin-workspaces `rename_group` (SVC-GR-3)
         let _ = $ctx;

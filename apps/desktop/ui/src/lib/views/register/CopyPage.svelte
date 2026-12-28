@@ -1,16 +1,18 @@
 <script lang="ts">
-  // **Copy from another register…** (SM-RG-52): elements and reference patterns of one of the person's other
+  // **Copy from another register…** (SM-RG-52): elements, reference patterns and principles of one of the person's other
   // registers are ticked and copied together into the register of this workspace, all of them or none.
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-52
-  import { onMount } from 'svelte';
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-43
+  import { onMount, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
 
   import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
-  import type { Copied, Pattern, PlanningOut, RegisterName, RegisterSummary } from '../../service-api/register.gen';
+  import type { Copied, Pattern, PlanningOut, Principle, RegisterName, RegisterSummary } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
+  import SaveButtons from '../SaveButtons.svelte';
   import ElementList from './ElementList.svelte';
   import EmptyView from './EmptyView.svelte';
   import { planningOf } from './planning-model';
@@ -23,30 +25,29 @@
     into: RegisterName;
     /** The person's other registers. */
     others: RegisterSummary[];
-    /** Whether the patterns stand before the elements. */
-    patternsFirst: boolean;
     onclose: () => void;
     /** The register copied from is gone: the registers are to be read again. */
     ongone: () => void;
     oncopied: (copied: Copied, from: string) => void;
   }
-  let { handle, workspaceId, into, others, patternsFirst, onclose, ongone, oncopied }: Props = $props();
+  let { handle, workspaceId, into, others, onclose, ongone, oncopied }: Props = $props();
   /** The most items copied at once. */
   const MOST = 100;
   // svelte-ignore state_referenced_locally
   let from = $state(others.length === 1 ? (others[0]?.id ?? '') : '');
   const elements = new SvelteSet<string>();
   const patterns = new SvelteSet<string>();
+  const principles = new SvelteSet<string>();
   let error = $state<ServiceError | null>(null);
   let busy = $state(false);
   let heading = $state<HTMLElement | null>(null);
   /** Counts the times the lists are to be read again. */
   let stamp = $state(0);
-  let found = $state.raw<PlanningOut[] | null>(null);
-  let unread = $state<ServiceError | null>(null);
+  let found = $state.raw<Record<'pattern' | 'principle', PlanningOut[] | null>>({ pattern: null, principle: null });
+  let unread = $state.raw<Record<'pattern' | 'principle', ServiceError | null>>({ pattern: null, principle: null });
 
   const theirs = $derived(from === '' ? null : registerAt(handle, { in: 'named', register: from }));
-  const count = $derived(elements.size + patterns.size);
+  const count = $derived(elements.size + patterns.size + principles.size);
   const room = $derived(MOST - count);
 
   onMount(() => heading?.focus());
@@ -54,28 +55,42 @@
     from = id;
     elements.clear();
     patterns.clear();
+    principles.clear();
     error = null;
   }
   function tick(set: SvelteSet<string>, id: string, on: boolean): void {
     if (!on) set.delete(id);
     else if (count < MOST) set.add(id);
   }
-  async function readPatterns(): Promise<void> {
+  type Kind = 'pattern' | 'principle';
+  const LISTS: Record<Kind, { title: string; empty: string; chosen: SvelteSet<string> }> = {
+    pattern: { title: 'register-patterns', empty: 'register-copy-no-patterns', chosen: patterns },
+    principle: { title: 'register-principles', empty: 'register-copy-no-principles', chosen: principles },
+  };
+  async function read(kind: Kind): Promise<void> {
     const asked = theirs;
     if (asked === null) return;
-    const got = await planningOf(asked, 'local', 'pattern');
+    const got = await planningOf(asked, 'local', kind);
     if (asked !== theirs) return;
-    unread = got.error;
-    found = got.error === null ? got.items.sort((a, b) => nameOf(a).localeCompare(nameOf(b))) : null;
+    unread = { ...unread, [kind]: got.error };
+    found = { ...found, [kind]: got.error === null ? got.items.sort((a, b) => nameOf(a).localeCompare(nameOf(b))) : null };
   }
   $effect(() => {
     void theirs;
     void stamp;
-    found = null;
-    unread = null;
-    void readPatterns();
+    untrack(() => {
+      found = { pattern: null, principle: null };
+      unread = { pattern: null, principle: null };
+      void read('pattern');
+      void read('principle');
+    });
   });
-  const nameOf = (p: PlanningOut): string => (p.record as Pattern).name;
+  const nameOf = (p: PlanningOut): string => (p.record as Pattern | Principle).name;
+  /** What else a row says: that a pattern is archived, or a principle's area and state. */
+  function alsoOf({ record }: PlanningOut): string {
+    if (record.kind === 'principle') return [t(`register-principle-area-${record.area ?? 'general'}`), t(`register-principle-state-${record.state ?? 'draft'}`)].join(' · ');
+    return record.kind === 'pattern' && record.status === 'archived' ? t('register-status-archived') : '';
+  }
 
   /** Unticks what the other register no longer holds. */
   async function keepWhatExists(): Promise<void> {
@@ -86,13 +101,13 @@
         if (outcome(await register.call(name, { tier: 'local', id })).error?.code === 'RGS_NOT_FOUND') set.delete(id);
       }));
     };
-    await Promise.all([gone(elements, 'register.get'), gone(patterns, 'register.get_planning')]);
+    await Promise.all([gone(elements, 'register.get'), gone(patterns, 'register.get_planning'), gone(principles, 'register.get_planning')]);
     stamp += 1;
   }
   async function copy(): Promise<void> {
     if (busy || count === 0) return;
     busy = true;
-    const what = [...[...elements].map((element) => ({ element })), ...[...patterns].map((pattern) => ({ pattern }))];
+    const what = [...[...elements].map((element) => ({ element })), ...[...patterns].map((pattern) => ({ pattern })), ...[...principles].map((principle) => ({ principle }))];
     const got = outcome(await handle.call('register.copy', { workspace_id: workspaceId, from, what }));
     if (got.value !== null) return oncopied(got.value, others.find((r) => r.id === from)?.name ?? '');
     if (got.error?.code === 'RGS_NOT_FOUND') await keepWhatExists();
@@ -110,23 +125,22 @@
 {#snippet elementRows()}
   {#if theirs !== null}{#key stamp}<ElementList handle={theirs} tier="local" ticked={elements} ontick={(id, on) => tick(elements, id, on)} {room} empty="register-copy-no-elements" />{/key}{/if}
 {/snippet}
-{#snippet patternRows()}
-  <section class="patterns" aria-labelledby="register-copy-patterns">
-    <h3 id="register-copy-patterns">{t('register-patterns')}</h3>
-    <ErrorLine error={unread} onretry={() => void readPatterns()} />
-    {#if found !== null}
-      {#each found as p (p.record.id)}
-        <label data-id={p.record.id}><input type="checkbox" name="pattern" aria-label={nameOf(p)} checked={patterns.has(p.record.id)} disabled={room <= 0 && !patterns.has(p.record.id)} onchange={(e) => tick(patterns, p.record.id, e.currentTarget.checked)} />
-          <span>{nameOf(p)}{#if (p.record as Pattern).status === 'archived'}{' '}<small>{t('register-status-archived')}</small>{/if}</span></label>
-      {:else}<EmptyView message="register-copy-no-patterns" how={null} />{/each}
-    {/if}
+{#snippet recordRows(kind: Kind)}
+  {@const { title, empty, chosen } = LISTS[kind]}
+  <section class="records" data-kind={kind} aria-labelledby="register-copy-{kind}">
+    <h3 id="register-copy-{kind}">{t(title)}</h3>
+    <ErrorLine error={unread[kind]} onretry={() => void read(kind)} />
+    {#each found[kind] ?? [] as p (p.record.id)}
+      {@const also = alsoOf(p)}
+      <label data-id={p.record.id}><input type="checkbox" name={kind} aria-label={nameOf(p)} aria-describedby={also === '' ? undefined : `register-copy-also-${p.record.id}`} checked={chosen.has(p.record.id)} disabled={room <= 0 && !chosen.has(p.record.id)} onchange={(e) => tick(chosen, p.record.id, e.currentTarget.checked)} />
+        <span>{nameOf(p)}{#if also !== ''}{' '}<small id="register-copy-also-{p.record.id}">{also}</small>{/if}</span></label>
+    {:else}{#if found[kind] !== null}<EmptyView message={empty} how={null} />{/if}{/each}
   </section>
 {/snippet}
 
 <section class="copy-page" aria-labelledby="register-copy-heading" data-testid="copy-page">
   <div class="bar">
-    <button type="button" data-default="true" disabled={count === 0 || busy} onclick={() => void copy()}>{t('register-copy-verb')}</button>
-    <button type="button" onclick={onclose}>{t('register-form-cancel')}</button>
+    <SaveButtons verb={t('register-copy-verb')} doing="" blocked={count === 0 || busy} onsave={copy} oncancel={onclose} />
     <h3 id="register-copy-heading" bind:this={heading} tabindex="-1">{t('register-copy-title', { register: into.name })}</h3>
   </div>
   <ErrorLine {error} />
@@ -138,22 +152,23 @@
   </label>
   <p role="status">{t('register-copy-chosen', { count, register: into.name })}{#if room <= 0}{' '}{t('register-copy-most')}{/if}</p>
   {#if theirs !== null}
-    {#if patternsFirst}{@render patternRows()}{@render elementRows()}{:else}{@render elementRows()}{@render patternRows()}{/if}
+    {@render elementRows()}
+    {#each ['pattern', 'principle'] as const as kind (kind)}{@render recordRows(kind)}{/each}
   {/if}
 </section>
 
 <style>
   .copy-page,
-  .patterns {
+  .records {
     display: flex;
     flex-direction: column;
     gap: var(--space-md);
   }
-  .patterns {
+  .records {
     gap: var(--space-06);
   }
   .copy-page p,
-  .patterns h3 {
+  .records h3 {
     margin: 0;
   }
   .bar {
@@ -173,7 +188,7 @@
     gap: var(--space-sm);
     align-items: center;
   }
-  .patterns label {
+  .records label {
     display: flex;
     gap: var(--space-sm);
     align-items: baseline;

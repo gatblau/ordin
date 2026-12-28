@@ -68,7 +68,7 @@ async fn edge_case_an_upgraded_workspace() {
     .await
     .unwrap();
     let steps = ordin_workspaces::migrations();
-    assert_eq!(steps.sqlite.len(), 9);
+    assert_eq!(steps.sqlite.len(), 11);
     assert_eq!(steps.sqlite[8].0, 9);
     let mut registry = MigrationRegistry::new();
     registry.register(MIGRATIONS).unwrap();

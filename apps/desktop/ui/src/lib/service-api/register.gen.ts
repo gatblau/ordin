@@ -21,12 +21,23 @@ export interface AgentAccess {
   level?: (AccessLevel | null);
 }
 
+/** The elements a principle is about: those of its types that carry one of its tags, when it has any. */
+export interface AppliesTo2 {
+  /** At most 30 of 1–40 characters, none twice; empty unless `types` is set. */
+  tags?: string[];
+  /** At most 12, none twice; empty = guidance only. */
+  types?: CoreType[];
+}
+
 /** `register.apply_import`; without `update`, only what is not here is imported. */
 export interface ApplyImportInput {
   at: RegisterAt;
   import_id: string;
   update: boolean;
 }
+
+/** How one element stands against one principle. */
+export type Assessed = "follows" | "departs" | "not_relevant";
 
 /** What a role's block stands for, which gives the block its shape in the pattern's picture. */
 export type Block2 = "service" | "screen" | "data_store" | "queue" | "gateway" | "sign_in" | "outside";
@@ -41,6 +52,20 @@ export type Choice = ({
   choice: "edit";
   value: unknown;
 });
+
+/** Another principle this one pulls against, and how to choose between them. */
+export interface Clash {
+  /** 1–2,000 characters. */
+  note: string;
+  principle: string;
+}
+
+/** Another principle that clashes with the one that was read, with its note. */
+export interface ClashedBy {
+  id: string;
+  name: string;
+  note: string;
+}
 
 /** `register.confirm_deletion`. */
 export interface ConfirmDeletionInput {
@@ -86,6 +111,8 @@ export type CopyWhat = ({
   element: string;
 } | {
   pattern: string;
+} | {
+  principle: string;
 });
 
 /** The twelve core types of a register element. */
@@ -130,6 +157,7 @@ export type DeleteWhat = ({
   scope: "items";
 } | {
   patterns: boolean;
+  principles: boolean;
   scope: "kinds";
   targets: boolean;
   types: CoreType[];
@@ -400,6 +428,30 @@ export type LeftOutWhat = ({
   parent: {
     name: string;
   };
+} | {
+  objective: {
+    name: string;
+  };
+} | {
+  pattern: {
+    name: string;
+  };
+} | {
+  initiative: {
+    name: string;
+  };
+} | {
+  clash: {
+    name: string;
+  };
+} | {
+  assessments: {
+    count: number;
+  };
+} | {
+  exceptions: {
+    count: number;
+  };
 });
 
 export interface LifecyclePhase {
@@ -433,6 +485,8 @@ export interface ListPlanningInput {
   status?: (ElementStatus | null);
   tier: Tier;
 }
+
+export type MadeBy = "person" | "agent";
 
 /** L0 Absent, L1 Initial, L2 Repeatable, L3 Defined, L4 Managed, L5 Optimising; wire `"L0"`..`"L5"`. */
 export type MaturityLevel = "L0" | "L1" | "L2" | "L3" | "L4" | "L5";
@@ -531,24 +585,28 @@ export interface Place2 {
 }
 
 export interface PlanningDetail {
-  /** A target's lines, or a pattern's roles, followings and their exceptions. */
+  /** A target's lines, a pattern's roles, followings and their exceptions, or a principle's exceptions. */
   children: PlanningOut[];
+  /** The principles that name this one in their clashes, by name; empty for every other record. */
+  clashed_by: ClashedBy[];
   /** The other side, on a record in conflict. */
   conflict?: (ConflictOut | null);
   names: PlanningName[];
   record: PlanningOut;
 }
 
-export type PlanningKind = "target" | "target_line" | "pattern" | "pattern_role" | "pattern_following" | "pattern_exception" | "pattern_link";
+export type PlanningKind = "target" | "target_line" | "pattern" | "pattern_role" | "pattern_following" | "pattern_exception" | "pattern_link" | "principle" | "principle_assessment" | "principle_exception";
 
-/** What an element or relation that a planning record names is called. */
+/** What an item that a planning record names is called. */
 export interface PlanningName {
-  /** Null for a relation. */
+  /** Null for a relation and for a planning record. */
   core_type?: (CoreType | null);
   /** True when the item is deleted. */
   gone: boolean;
   id: string;
   name: string;
+  /** Set when the item is a planning record. */
+  planning_kind?: (PlanningKind | null);
 }
 
 export interface PlanningOut {
@@ -578,7 +636,85 @@ export type PlanningRecord = ((Target & {
   kind: "pattern_exception";
 }) | (PatternLink & {
   kind: "pattern_link";
+}) | (Principle & {
+  kind: "principle";
+}) | (PrincipleAssessment & {
+  kind: "principle_assessment";
+}) | (PrincipleException & {
+  kind: "principle_exception";
 }));
+
+/** A rule for how the architecture is built and changed. */
+export interface Principle {
+  /** Written by the service; set whenever the state is agreed. */
+  agreed_at?: (Timestamp | null);
+  applies_to?: AppliesTo2;
+  area?: PrincipleArea;
+  /** At most 20, one for each principle. */
+  clashes?: Clash[];
+  /** 1–20 characters. */
+  code?: string | null;
+  id: string;
+  /** At most 20 of 1–500 characters. */
+  implications?: string[];
+  /** At most 20, each confirmed by a person. */
+  initiatives?: string[];
+  /** 1–200 characters. */
+  name: string;
+  /** At most 20. */
+  objectives?: string[];
+  owner_note?: string | null;
+  /** At most 20. */
+  patterns?: string[];
+  provenance?: Provenance;
+  /** 1–5,000 characters. */
+  rationale?: string | null;
+  review_on?: string | null;
+  /** At most 20 of 1–500 characters. */
+  sources?: string[];
+  state?: PrincipleState;
+  /** 1–500 characters. */
+  statement: string;
+  strength?: Strength;
+  /** 1–2,000 characters. */
+  test?: string | null;
+}
+
+/** The part of the architecture a principle is about. */
+export type PrincipleArea = "general" | "business" | "product" | "application" | "data" | "technology" | "security" | "governance";
+
+/** How one element stands against one principle, and who said so. */
+export interface PrincipleAssessment {
+  element: string;
+  /** The element's name when the record was last written, kept for when the element is gone. */
+  element_name?: string;
+  id: string;
+  /** Written by the service, as `made_by` is. */
+  made_at: Timestamp;
+  made_by: MadeBy;
+  /** 1–2,000 characters. */
+  note?: string | null;
+  principle: string;
+  provenance?: Provenance;
+  result: Assessed;
+}
+
+/** Why one element may depart from one principle, and until when. */
+export interface PrincipleException {
+  element: string;
+  /** The element's name when the record was last written, kept for when the element is gone. */
+  element_name?: string;
+  /** The last day the exception applies. */
+  ends_on: string;
+  id: string;
+  initiative?: string | null;
+  principle: string;
+  provenance?: Provenance;
+  /** 1–2,000 characters. */
+  reason: string;
+}
+
+export type PrincipleState = "draft" | "agreed" | "retired";
 
 /** An element that is not in the register yet, by type and name. */
 export interface ProposedElement {
@@ -764,7 +900,7 @@ export interface ReportAnswer {
   truncated: boolean;
 }
 
-export type ReportKey = "inventory" | "completeness" | "landscape" | "changes" | "lifecycle_horizon" | "radar" | "roadmap" | "maturity_gap" | "dependency_impact" | "duplication" | "technology_overlap" | "portfolio" | "matrix" | "target_gap" | "pattern_check" | "target_view";
+export type ReportKey = "inventory" | "completeness" | "landscape" | "changes" | "lifecycle_horizon" | "radar" | "roadmap" | "maturity_gap" | "dependency_impact" | "duplication" | "technology_overlap" | "portfolio" | "matrix" | "target_gap" | "pattern_check" | "target_view" | "principle_check";
 
 /** `register.report`. */
 export interface ReportRequest {
@@ -834,6 +970,8 @@ export interface SetWorkspaceRegistersInput {
 
 /** A shared register revision: at least 1; 0 is never issued. */
 export type SharedRevision = number;
+
+export type Strength = "must" | "should";
 
 /** What a named part of the landscape should look like by a date. */
 export interface Target {
@@ -994,3 +1132,14 @@ export const REGISTER_IPC_NAMES: Record<keyof RegisterCommands, string> = {
   "register.workspace": "register_workspace",
 };
 
+
+export const PRINCIPLE_DEFAULT_TYPES: Readonly<Record<PrincipleArea, readonly CoreType[]>> = {
+  "general": ["application", "platform"],
+  "business": ["business_capability", "process"],
+  "product": ["application", "platform"],
+  "application": ["application", "interface"],
+  "data": ["data_object", "interface"],
+  "technology": ["it_component", "technical_stack"],
+  "security": ["application", "interface", "data_object", "it_component"],
+  "governance": ["initiative"],
+};

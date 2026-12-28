@@ -3,7 +3,7 @@
   // (UX-A59), the title, a refusal in its own words with the typed text kept, then the fields.
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-16
-  import { onMount, type Snippet } from 'svelte';
+  import { onMount, type Snippet, tick } from 'svelte';
 
   import { t } from '../../i18n/fluent';
   import type { ServiceError } from '../../service-api/types.gen';
@@ -15,15 +15,17 @@
     title: string;
     /** Whether what is typed can be saved. */
     ready: boolean;
-    /** The button's words when it does something else than save. */
+    /** The first button's verb when it does something else than save. */
     verb?: string;
     /** Saves; the refusal, `null` when it was saved, or `stay` when the person closed the file chooser. */
     save: () => Promise<ServiceError | null | 'stay'>;
+    /** The form shows the refusal itself, at the field it is about. */
+    shown?: boolean;
     onclose: () => void;
     onsaved: () => void;
     children: Snippet;
   }
-  let { title, ready, verb, save, onclose, onsaved, children }: Props = $props();
+  let { title, ready, verb, save, shown = false, onclose, onsaved, children }: Props = $props();
   let error = $state<ServiceError | null>(null);
   let saving = $state(false);
   let form = $state<HTMLFormElement | null>(null);
@@ -36,21 +38,21 @@
     const got = await save();
     saving = false;
     error = got === 'stay' ? null : got;
-    if (got === null) onsaved();
+    if (got === null) return onsaved();
+    // The field a refusal marks may be in a part that is folded away.
+    await tick();
+    const marked = form?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    marked?.closest('details')?.setAttribute('open', '');
+    marked?.focus();
   }
 </script>
 
-<form class="planning-form" data-testid="planning-form" aria-labelledby={id} bind:this={form} onsubmit={(e) => { e.preventDefault(); if (verb !== undefined) void submit(); }}>
+<form class="planning-form" data-testid="planning-form" aria-labelledby={id} bind:this={form}>
   <div class="bar">
-    {#if verb === undefined}
-      <SaveButtons verb={t('register-form-save')} blocked={!ready} {saving} onsave={submit} oncancel={onclose} />
-    {:else}
-      <button type="submit" data-default="true" disabled={!ready || saving}>{verb}</button>
-      <button type="button" onclick={onclose}>{t('register-form-cancel')}</button>
-    {/if}
+    <SaveButtons verb={verb ?? t('register-form-save')} doing={verb === undefined ? undefined : ''} blocked={!ready} {saving} onsave={submit} oncancel={onclose} />
     <h3 {id}>{title}</h3>
   </div>
-  <ErrorLine {error} />
+  {#if !shown}<ErrorLine {error} />{/if}
   <div class="fields">{@render children()}</div>
 </form>
 

@@ -19,6 +19,8 @@
   import { answers } from '../backend/groups';
   import { t } from '../i18n/fluent';
   import Icon from '../icons/Icon.svelte';
+  import IconButton from '../views/IconButton.svelte';
+  import SaveButtons from '../views/SaveButtons.svelte';
   import type { ServiceError } from '../service-api/types.gen';
   import type { BackendState } from '../store/backend-state.svelte';
   import ErrorLine from '../views/ErrorLine.svelte';
@@ -193,9 +195,8 @@
     </ul>
     <ErrorLine {error} />
     <div class="dialog-buttons">
-      <button type="button" class="go" data-default="true" disabled={chosen === null || sending} onclick={() => void choose()}>{verb}</button>
-      {#if canNameHere}<button type="button" onclick={() => (naming = true)}>{t('folder-new')}</button>{/if}
-      <button type="button" onclick={oncancel}>{t('confirm-cancel')}</button>
+      <SaveButtons {verb} doing="" blocked={chosen === null || sending} onsave={choose} {oncancel} />
+      {#if canNameHere}<IconButton icon="plus" label={t('folder-new')} onclick={() => (naming = true)} />{/if}
     </div>
   </div>
 </div>

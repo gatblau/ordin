@@ -8,14 +8,17 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RG-17
   // spec: ordin-desktop/components/ScreensModule#SM-RG-20
   // spec: ordin-desktop/components/ScreensModule#SM-RG-23
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-42
   import { t } from '../../i18n/fluent';
   import type { PlanningDetail, PlanningOut, ReportAnswer, SharedRevision, Target, TargetLine, TargetState, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
   import ChooseInitiatives from './ChooseInitiatives.svelte';
+  import DepartureList from './DepartureList.svelte';
   import ElementForm from './ElementForm.svelte';
   import EmptyView from './EmptyView.svelte';
-  import { agreed, conflicting, type Counts, dateWords, type Entry, type LineRow, namesOf, planningOf, reviewWords, savePlanning, type StageRow, type TimingRow, todayHere } from './planning-model';
+  import { agreed, conflicting, type Counts, dateWords, type Entry, type LineRow, namesOf, planningOf, type PrincipleCheck, principleCheckFor, reviewWords, savePlanning, SHOWS, type StageRow, type TimingRow, todayHere } from './planning-model';
+  import type { FileKind, SavedWords } from './picture-files';
   import PlanningForm from './PlanningForm.svelte';
   import PlanningMenu from './PlanningMenu.svelte';
   import { listSections, targetSections } from './register-document';
@@ -41,8 +44,10 @@
     adding?: boolean;
     onopen?: (id: string) => void;
     onchanged?: () => void;
+    /** Saves the picture as a file. */
+    onsave?: (kind: FileKind) => Promise<SavedWords>;
   }
-  let { handle, register, tier, chosen = $bindable(null), adding = $bindable(false), onopen, onchanged }: Props = $props();
+  let { handle, register, tier, chosen = $bindable(null), adding = $bindable(false), onopen, onsave, onchanged }: Props = $props();
 
   let targets = $state.raw<PlanningOut[]>([]);
   let counts = $state.raw<ReadonlyMap<string, Counts>>(new Map());
@@ -50,6 +55,8 @@
   let archived = $state(false);
   let detail = $state.raw<PlanningDetail | null>(null);
   let gap = $state.raw<ReportAnswer | null>(null);
+  /** The items of the target's lines that depart from a principle. */
+  let against = $state.raw<PrincipleCheck | null>(null);
   let error = $state<ServiceError | null>(null);
   let form = $state.raw<Form | null>(null);
   let confirming = $state(false);
@@ -77,12 +84,13 @@
     }));
   }
   async function loadOne(id: string): Promise<void> {
-    const [one, read] = await Promise.all([handle.call('register.get_planning', { tier, id }), report(id)]);
+    const [one, read, stands] = await Promise.all([handle.call('register.get_planning', { tier, id }), report(id), principleCheckFor(handle, tier, { target: id, results: [...SHOWS.departures] })]);
     if (chosen !== id) return;
     const [got, figures] = [outcome(one), outcome(read)];
     detail = got.value;
     gap = figures.value;
-    error = got.error ?? figures.error;
+    against = stands;
+    error = got.error ?? figures.error ?? stands.error;
     // A draft target is not in the shared register, and one that was deleted is nowhere: back to the list.
     if (got.error?.code === 'RGS_NOT_FOUND') chosen = null;
   }
@@ -182,11 +190,14 @@
   /** What **Save as PDF…** writes: the target that is open, or the list. */
   // spec: ordin-desktop/components/ScreensModule#SM-RG-29
   export const sections = () => (target !== null
-    ? targetSections({ target, gap, names, lineOf: (line) => lineOf.get(line)?.record as TargetLine | undefined, picture: drawing?.asShown() ?? null })
+    ? targetSections({ target, gap, names, lineOf: (line) => lineOf.get(line)?.record as TargetLine | undefined, departures: against?.rows ?? [], picture: drawing?.asShown() ?? null })
     : listSections(t('register-targets'), [t('register-target-one'), t('register-target-date'), t('register-target-state'), t('register-field-status')], shown.map((x) => {
       const one = x.record as Target;
       return [one.name, dateWords(one.date), stateWords(one), doneWords(counts.get(one.id))];
     })));
+  /** The picture of the target that is open, for a file. */
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-55
+  export const shot = () => (target === null ? null : (drawing?.shot() ?? null));
 </script>
 
 {#if form !== null}
@@ -252,7 +263,7 @@
       </div>
     {/if}
     {#if summary !== null}<p class="counts" data-testid="target-counts">{t('register-target-counts', { done: summary.met, planned: summary.planned, open: summary.not_planned })}</p>{/if}
-    {#if lines.length > 0}<TargetDrawing {handle} {tier} target={target.id} name={target.name} rows={lines} {lineEntries} {onopen} bind:this={drawing} />{/if}
+    {#if lines.length > 0}<TargetDrawing {handle} {tier} target={target.id} name={target.name} rows={lines} {lineEntries} {onopen} {onsave} attention={error !== null} bind:this={drawing} />{/if}
     {#if target.scope}<p class="text">{target.scope}</p>{/if}
     {#if target.description}<p class="text">{target.description}</p>{/if}
     {#if (target.objectives ?? []).length > 0}
@@ -270,6 +281,7 @@
       <h4>{t('register-target-timing')}</h4>
       <ul class="timing">{#each timing as r, n (n)}<li>{problemWords(r)}</li>{/each}</ul>
     {/if}
+    <DepartureList rows={against?.rows ?? []} truncated={against?.truncated} />
     {#if gap?.truncated}<p class="note">{t('register-planning-truncated')}</p>{/if}
     {#if gap !== null && lines.length === 0}
       <EmptyView message="register-lines-empty" how={editable && !agreed(target) ? 'register-lines-how' : null} />

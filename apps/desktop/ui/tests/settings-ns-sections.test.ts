@@ -60,7 +60,8 @@ describe('Settings › Agent repositories (SM-NS-1.1)', () => {
     const t = await loaded(GROUPS, (tr) => tr.on('catalogue.list_repositories', ok([repo(uid('r1'), 'Team agents'), repo(uid('r2'), 'Company agents', { set_by_company: true, agent_count: 1 })])));
     const model = new ReposModel(t.handle);
     await model.load();
-    const out = text(clean(html(AgentRepositories, { backend: t.state, model })));
+    const markup = clean(html(AgentRepositories, { backend: t.state, model }));
+    const out = text(markup);
     expect(out.indexOf('Team agents')).toBeLessThan(out.indexOf('Company agents'));
     // The format is shown only in a workspace that links code (11 §5.27; amended January 2026 (user decision)).
     expect(out).not.toContain('ordin format');
@@ -70,8 +71,8 @@ describe('Settings › Agent repositories (SM-NS-1.1)', () => {
     expect(out).not.toContain('Set in your shared settings');
     expect(out).toContain('Add an agent repository…');
     // Rename… and Remove… only on the row that is not set by the company.
-    expect(out.match(/Rename…/g)).toHaveLength(1);
-    expect(out.match(/Remove…/g)).toHaveLength(1);
+    expect(markup.match(/aria-label="Rename…"/g)).toHaveLength(1);
+    expect(markup.match(/aria-label="Remove…"/g)).toHaveLength(1);
   });
 
   it('Rename sends the new name (1–80 characters) and reads the list again; an empty name is not sent', async () => {

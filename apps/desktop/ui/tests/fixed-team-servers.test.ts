@@ -33,7 +33,7 @@ async function flush(): Promise<void> {
     flushSync();
   }
 }
-const named = (label: string): HTMLButtonElement | undefined => [...document.querySelectorAll('button')].filter((b) => clean(b.textContent) === label).pop();
+const named = (label: string): HTMLButtonElement | undefined => [...document.querySelectorAll('button')].filter((b) => (clean(b.textContent) || clean(b.getAttribute('aria-label'))) === label).pop();
 async function press(label: string): Promise<void> {
   expect(named(label), `a button named ${label}`).toBeDefined();
   named(label)?.click();
@@ -271,7 +271,7 @@ describe('Where team servers are listed (SM-TSV-3)', () => {
 
     it('Remove… asks first', async () => {
       const { transport } = await openSources('Payments', (t) => t.on('team_knowledge.remove_source', ok({})));
-      await press('Remove…');
+      await press('Remove git.example.org/platform-docs.git…');
       expect(page()).toContain('Remove git.example.org/platform-docs.git?');
       expect(transport.sentOf('team_knowledge.remove_source')).toHaveLength(0);
       await press('Remove');
@@ -282,7 +282,7 @@ describe('Where team servers are listed (SM-TSV-3)', () => {
       await openSources('Platform');
       expect(page()).toContain('git.example.org/platform-docs.git');
       expect(named('Add a source…')).toBeUndefined();
-      expect(named('Remove…')).toBeUndefined();
+      expect(named('Remove git.example.org/platform-docs.git…')).toBeUndefined();
     });
   });
 

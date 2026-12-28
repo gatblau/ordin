@@ -39,7 +39,8 @@ pub use catalogue::{
 };
 pub use envelope::{
     accept, check_request, handle, Accepted, HandledReply, Incoming, Refusal, MAX_BODY_BYTES,
-    MAX_EVENT_DATA_BYTES, MAX_TEAM_FILE_BODY_BYTES, MAX_TEAM_FILE_BYTES, MAX_TEXT_SAVE_BODY_BYTES,
+    MAX_EVENT_DATA_BYTES, MAX_PICTURE_BODY_BYTES, MAX_TEAM_FILE_BODY_BYTES, MAX_TEAM_FILE_BYTES,
+    MAX_TEXT_SAVE_BODY_BYTES,
 };
 pub use error::ALL_CODES;
 pub use events::{

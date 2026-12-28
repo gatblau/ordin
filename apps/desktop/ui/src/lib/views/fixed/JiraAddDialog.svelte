@@ -4,6 +4,7 @@
   // spec: ordin-desktop/components/ScreensModule#ADR-106
   import { t } from '../../i18n/fluent';
   import Icon from '../../icons/Icon.svelte';
+  import SaveButtons from '../SaveButtons.svelte';
   import type { SourceLink } from '../../service-api/types.gen';
   import type { BackendState } from '../../store/backend-state.svelte';
   import ErrorLine from '../ErrorLine.svelte';
@@ -56,7 +57,6 @@
       <button type="button" onclick={() => onopensettings?.()}>{t('jira-open-settings')}</button>
     {/if}
     <ErrorLine error={c.error} />
-    <button type="submit">{t('jira-add')}</button>
-    <button type="button" onclick={onclose}>{t('confirm-cancel')}</button>
+    <SaveButtons verb={t('jira-add')} oncancel={onclose} />
   </form>
 {/if}

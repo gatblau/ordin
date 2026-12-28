@@ -5,16 +5,19 @@
 //! The SQL is assembled from fixed fragments joined with `AND`; every value from a request is bound as
 //! a parameter, never written into the statement.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use chrono::{DateTime, NaiveDate, Utc};
 use ordin_service_api::CallOrigin;
-use ordin_types::domain::register::planning::{named_items, names, ItemType};
+use ordin_types::domain::register::planning::{
+    clashed_by, named_items, names, record_names, ItemType, PlanningKind,
+};
 use ordin_types::domain::register::query::{
     check_filters, page_size, FieldKind, FieldRef, Resolved, NEIGHBOUR_DEPTH_MAX, NEIGHBOUR_ROW_CAP,
 };
 use ordin_types::domain::register::reports::{
-    ItemDifference, RecordedRelation, RecordedVersion, ReportInputs, ReportPlan, REPORT_ROWS,
+    Assessments, ItemDifference, RecordedRelation, RecordedVersion, ReportInputs, ReportPlan,
+    REPORT_ROWS,
 };
 use ordin_types::domain::register::wire::{
     end_of, Direction, ElementDetail, ElementOut, Filter, FilterOp, HistoryAnswer, HistoryVersion,
@@ -550,7 +553,9 @@ impl Reader<'_> {
     }
 
     /// `get_planning`: one record with what is under it and the names of what they name.
+    /// A principle's assessments may be thousands: they are listed, not given here.
     // spec: ordin-desktop/components/RegisterRuntime#RRT-TP-6
+    // spec: ordin-desktop/components/RegisterRuntime#RRT-AP-1
     async fn get_planning(&mut self, id: RegisterItemId) -> Outcome<PlanningDetail> {
         type Named = (
             Uuid,
@@ -563,7 +568,8 @@ impl Reader<'_> {
         );
         let rows: Vec<PlanningRow> = sqlx::query_as(
             "SELECT body, revision FROM register_runtime.planning \
-             WHERE team_id = $1 AND NOT deleted AND (id = $2 OR parent_id = $2 OR (record_kind = 'pattern_exception' \
+             WHERE team_id = $1 AND NOT deleted AND (id = $2 \
+             OR (parent_id = $2 AND record_kind <> 'principle_assessment') OR (record_kind = 'pattern_exception' \
              AND (subject_id = $2 OR parent_id IN (SELECT id FROM register_runtime.planning WHERE team_id = $1 AND parent_id = $2)))) \
              ORDER BY id",
         )
@@ -609,11 +615,41 @@ impl Reader<'_> {
                 Ok((RegisterItemId(id), (name, item, !deleted)))
             })
             .collect::<Outcome<_>>()?;
-        let names = names(ids, records(), found);
+        let mut names = names(ids, records(), found);
+        let named: Vec<Uuid> = record.record.records().iter().map(|(_, id)| id.0).collect();
+        let named: Vec<(Uuid, Option<String>, bool)> = sqlx::query_as(
+            "SELECT id, body->>'name', NOT deleted FROM register_runtime.planning WHERE team_id = $1 AND id = ANY($2)",
+        )
+        .bind(self.team.0)
+        .bind(named)
+        .fetch_all(&mut *self.conn)
+        .await?;
+        let named = named
+            .into_iter()
+            .map(|(id, name, live)| (RegisterItemId(id), (name.unwrap_or_default(), live)));
+        names.extend(record_names(&record.record, named.collect()));
+        let clashing: Vec<Value> = match record.record.kind() {
+            PlanningKind::Principle => {
+                sqlx::query_scalar(
+                    "SELECT body FROM register_runtime.planning WHERE team_id = $1 AND record_kind = 'principle' AND NOT deleted \
+                     AND body->'clashes' @> jsonb_build_array(jsonb_build_object('principle', $2::text))",
+                )
+                .bind(self.team.0)
+                .bind(id.to_string())
+                .fetch_all(&mut *self.conn)
+                .await?
+            }
+            _ => Vec::new(),
+        };
+        let clashing = clashing
+            .into_iter()
+            .map(serde_json::from_value)
+            .collect::<Result<Vec<_>, _>>()?;
         Ok(PlanningDetail {
             record,
             children,
             names,
+            clashed_by: clashed_by(id, clashing),
             conflict: None,
         })
     }
@@ -636,6 +672,8 @@ impl Reader<'_> {
             relation_versions: Vec::new(),
             differences: Vec::new(),
             planning: Vec::new(),
+            unpublished: HashSet::new(),
+            changed_at: HashMap::new(),
         };
         let rows: Vec<(String, Value)> = sqlx::query_as(
             "SELECT item_kind, body FROM register_runtime.items \
@@ -662,16 +700,36 @@ impl Reader<'_> {
             inputs.differences = self.differences(from, to).await?;
         }
         if plan.reads_planning() {
+            let (all, of) = match plan.assessments() {
+                Assessments::All => (true, None),
+                Assessments::Of(id) => (false, Some(id.0)),
+                Assessments::None => (false, None),
+            };
             let bodies: Vec<Value> = sqlx::query_scalar(
-                "SELECT body FROM register_runtime.planning WHERE team_id = $1 AND NOT deleted ORDER BY id",
+                "SELECT body FROM register_runtime.planning WHERE team_id = $1 AND NOT deleted \
+                 AND ($2 OR record_kind NOT IN ('principle_assessment','principle_exception') OR subject_id = $3) ORDER BY id",
             )
             .bind(self.team.0)
+            .bind(all)
+            .bind(of)
             .fetch_all(&mut *self.conn)
             .await?;
             inputs.planning = bodies
                 .into_iter()
                 .map(serde_json::from_value)
                 .collect::<Result<_, _>>()?;
+        }
+        if plan.reads_changed_at() {
+            let rows: Vec<(Uuid, DateTime<Utc>)> = sqlx::query_as(
+                "SELECT id, at FROM register_runtime.items WHERE team_id = $1 AND item_kind = 'element' AND NOT deleted",
+            )
+            .bind(self.team.0)
+            .fetch_all(&mut *self.conn)
+            .await?;
+            inputs.changed_at = rows
+                .into_iter()
+                .map(|(id, at)| (RegisterItemId(id), at))
+                .collect();
         }
         let (figures, truncated) = plan.run(&inputs)?;
         Ok(ReportAnswer {

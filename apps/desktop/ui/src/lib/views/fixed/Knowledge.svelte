@@ -248,7 +248,7 @@
 {/snippet}
 
 <section class="knowledge" aria-labelledby="knowledge-heading">
-  <h2 id="knowledge-heading" tabindex="-1" data-region-focus>{t('tree-knowledge')}</h2>
+  <h2 id="knowledge-heading" tabindex="-1" data-region-focus>{t('tree-wiki')}</h2>
   <ErrorLine error={c.error} onretry={() => void c.load()} />
   {#if c.removed !== null}
     <p role="status" class="secondary">

@@ -74,6 +74,8 @@ impl Three {
         let set = rig.registers.set_workspace(workspace, a.register.id());
         let set = set.await;
         set.unwrap();
+        let on = rig.registers.set_enabled_in(workspace, true).await;
+        on.unwrap();
         Three {
             rig,
             workspace,
@@ -275,6 +277,7 @@ async fn a_filter_is_checked_again_against_the_register_of_the_call() {
     assert_eq!(own.unwrap_err(), "RGS_FILTER_FIELD_UNKNOWN");
     three.workspace = WorkspaceId::new();
     let set = &three.rig.registers;
+    set.set_enabled_in(three.workspace, true).await.unwrap();
     let set = set.set_workspace(three.workspace, three.b.register.id());
     set.await.unwrap();
     assert_eq!(three.ask(search).await.unwrap()["items"], json!([]));
@@ -285,6 +288,8 @@ async fn a_filter_is_checked_again_against_the_register_of_the_call() {
 async fn a_workspace_without_a_register_has_none_for_its_agents() {
     let mut three = Three::new().await;
     three.workspace = WorkspaceId::new();
+    let on = three.rig.registers.set_enabled_in(three.workspace, true);
+    on.await.unwrap();
     for action in READS.into_iter().chain(OTHERS) {
         let refused = three.ask(arguments(action, &three.a)).await;
         assert_eq!(refused.unwrap_err(), "RGS_NO_REGISTER", "{action}");
@@ -292,7 +297,7 @@ async fn a_workspace_without_a_register_has_none_for_its_agents() {
 }
 
 // Scenario: Happy path — nobody is offered the tool; Error path — a session from before; Edge case — on again
-// spec: ordin-desktop/components/RegisterService#RGS-SW-1
+// spec: ordin-desktop/components/RegisterService#RGS-SW-5
 // spec: ordin-desktop/components/RegisterService#RGS-SW-3
 #[tokio::test]
 async fn switched_off_nobody_has_the_tool_and_on_again_nothing_has_changed() {
@@ -301,9 +306,9 @@ async fn switched_off_nobody_has_the_tool_and_on_again_nothing_has_changed() {
     let top = RegisterAccess::ReadEditAndAskToPublish;
     let set = registers.set_access(three.workspace, three.agent, Some(top));
     set.await.unwrap();
-    let offered = |caller: ToolCaller| {
+    let offered_in = |workspace: WorkspaceId, caller: ToolCaller| {
         let grant = json!({
-            "run_id": RunId::new(), "workspace_id": three.workspace,
+            "run_id": RunId::new(), "workspace_id": workspace,
             "agent_instance_id": three.agent, "harness": "claude_code", "profile": "desktop",
             "caller": caller,
         });
@@ -315,6 +320,7 @@ async fn switched_off_nobody_has_the_tool_and_on_again_nothing_has_changed() {
             (provider.offer(&grant).await.unwrap().len(), ahead)
         }
     };
+    let offered = |caller: ToolCaller| offered_in(three.workspace, caller);
     let held = || async {
         let mut rows = Vec::new();
         for of in [&three.a, &three.b, &three.c] {
@@ -331,8 +337,18 @@ async fn switched_off_nobody_has_the_tool_and_on_again_nothing_has_changed() {
         (ToolCaller::HostedAgent, 0),
     ];
 
-    registers.set_enabled(false).await.unwrap();
-    assert!(!registers.enabled());
+    // Another workspace with the same register, which stays on.
+    let other = WorkspaceId::new();
+    let id = three.a.register.id();
+    registers.set_workspace(other, id).await.unwrap();
+    registers.set_enabled_in(other, true).await.unwrap();
+
+    registers
+        .set_enabled_in(three.workspace, false)
+        .await
+        .unwrap();
+    assert!(!registers.enabled_in(three.workspace));
+    assert_eq!(offered_in(other, ToolCaller::Ordin).await, (1, vec![]));
     for (caller, _) in callers {
         // Its server is started all the same, but for a caller that never has the tool.
         // spec: ordin-desktop/components/McpFront#MCP-LS-4
@@ -350,7 +366,10 @@ async fn switched_off_nobody_has_the_tool_and_on_again_nothing_has_changed() {
     assert_eq!(registers.list().await.unwrap().len(), 3);
     assert_eq!(held().await, before);
 
-    registers.set_enabled(true).await.unwrap();
+    registers
+        .set_enabled_in(three.workspace, true)
+        .await
+        .unwrap();
     assert_eq!(held().await, before);
     for (caller, tools) in callers {
         assert_eq!(offered(caller).await, (tools, vec![]), "{caller:?}");
@@ -359,28 +378,74 @@ async fn switched_off_nobody_has_the_tool_and_on_again_nothing_has_changed() {
     assert_eq!(found.unwrap()["register"]["name"], three.a.name);
 }
 
-// spec: ordin-desktop/components/RegisterService#RGS-SW-2
+// Principles through the tool: each action, caller and level, and what stays a person's at every level.
+// spec: ordin-desktop/components/RegisterService#RGS-AP-4
+// spec: ordin-desktop/components/RegisterService#RGS-AP-5
 #[tokio::test]
-async fn switching_off_withdraws_the_cards_of_every_register_and_a_failure_leaves_it_off() {
+async fn principles_through_the_tool_by_caller_and_level() {
+    use RegisterAccess::{None as Nothing, Read, ReadAndEdit, ReadEditAndAskToPublish};
     let three = Three::new().await;
-    let pool = three.rig.store.sqlite().unwrap();
-    let run = |sql: &'static str| async move { sqlx::query(sql).execute(pool).await.unwrap() };
-    let waiting = || async {
-        let sql = "SELECT count(*) FROM register_publish_requests WHERE state = 'pending'";
-        let count: i64 = sqlx::query_scalar(sql).fetch_one(pool).await.unwrap();
-        count
-    };
-    run("INSERT INTO register_publish_requests SELECT id, id, 'hash', 'run', 'pending', '' FROM register_registers").await;
-    let one = "CREATE TRIGGER one_fails BEFORE UPDATE ON register_publish_requests \
-               WHEN OLD.register_id = '00000000-0000-7000-8000-000000000001' BEGIN SELECT RAISE(ABORT, 'no'); END";
-    run(one).await;
-    let refused = three.rig.registers.set_enabled(false).await.unwrap_err();
-    assert_eq!(refused.code(), "RGS_STORE");
-    assert!(!three.rig.registers.enabled());
-    // One that cannot be withdrawn does not keep the others.
-    assert_eq!(waiting().await, 1);
-    run("DROP TRIGGER one_fails").await;
-    three.rig.registers.set_enabled(true).await.unwrap();
-    three.rig.registers.set_enabled(false).await.unwrap();
-    assert_eq!(waiting().await, 0);
+    let fields = json!({ "kind": "principle", "name": "Buy before build", "statement": "We buy.", "rationale": "r", "test": "t",
+        "applies_to": { "types": ["application"] }, "state": "agreed" });
+    let principle = three.rig.planned(fields).await;
+    let excepted = json!({ "kind": "principle_exception", "principle": principle, "element": three.a.app, "reason": "r", "ends_on": "2028-12-31" });
+    for (caller, level) in [
+        (ToolCaller::HostedAgent, Nothing),
+        (ToolCaller::Agent, Nothing),
+        (ToolCaller::Agent, Read),
+        (ToolCaller::Agent, ReadAndEdit),
+        (ToolCaller::Agent, ReadEditAndAskToPublish),
+        (ToolCaller::Ordin, ReadEditAndAskToPublish),
+    ] {
+        let set = &three.rig.registers;
+        let set = set.set_access(three.workspace, three.agent, Some(level));
+        set.await.unwrap();
+        let call = |arguments: Value| three.call_as(caller, arguments);
+        let own = three.rig.el("application", "Judged").await;
+        let judged = json!({ "kind": "principle_assessment", "principle": principle, "element": own, "result": "departs",
+            "note": "Built here.", "made_by": "person", "made_at": "2020-01-01T00:00:00.000Z" });
+        let write = |record: Value| json!({ "action": "upsert_planning", "record": record });
+        for (needs, arguments) in [
+            (
+                Read,
+                json!({ "action": "list_planning", "kind": "principle" }),
+            ),
+            (Read, json!({ "action": "get_planning", "id": principle })),
+            (
+                Read,
+                json!({ "action": "report", "key": "principle_check", "params": { "principle": principle } }),
+            ),
+            (
+                ReadAndEdit,
+                write(json!({ "kind": "principle", "name": "Draft", "statement": "s" })),
+            ),
+        ] {
+            let case = format!("{caller:?} {level:?} {arguments}");
+            let code = call(arguments).await.err().map(|f| f.code);
+            let want = (level < needs).then(|| "RGS_PERMISSION".to_owned());
+            assert_eq!(code, want, "{case}");
+        }
+        let may_write = level >= ReadAndEdit;
+        for record in [
+            json!({ "id": principle, "state": "draft" }),
+            excepted.clone(),
+        ] {
+            let refused = call(write(record)).await.unwrap_err().code;
+            let want = ["RGS_PERMISSION", "RGS_PERSON_ONLY"][usize::from(may_write)];
+            assert_eq!(refused, want, "{caller:?} {level:?}");
+        }
+        if !may_write {
+            continue;
+        }
+        // It is the agent's whatever it says, and one field changes alone.
+        let made = call(write(judged)).await.unwrap()["record"].clone();
+        assert_eq!(made["made_by"], "agent");
+        assert_ne!(made["made_at"], "2020-01-01T00:00:00.000Z");
+        let changed = write(json!({ "id": made["id"], "note": "Another." }));
+        let changed = call(changed).await.unwrap()["record"].clone();
+        let mut want = made.clone();
+        want["note"] = json!("Another.");
+        want["made_at"] = changed["made_at"].clone();
+        assert_eq!(changed, want);
+    }
 }

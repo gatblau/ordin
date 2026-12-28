@@ -742,3 +742,127 @@ async fn a_persons_ordin_folder_elsewhere_is_not_hidden() {
     );
     assert_eq!(top_level(&fx, &persons, "").await, vec![".ordin/"]);
 }
+
+// spec: ordin-desktop/components/FileService#FS-ND-1
+#[tokio::test]
+async fn a_new_document_without_an_ending_is_markdown_and_the_persons() {
+    let fx = fixture().await;
+    let p = fx.place("P", PlaceKind::WorkspaceFolder).await;
+    std::fs::create_dir_all(fx.root(&p).join("meetings")).unwrap();
+    let entry = fx
+        .service
+        .create_document(p.id, "meetings/", "monday")
+        .await
+        .unwrap();
+    assert_eq!(entry.path, "meetings/monday.md");
+    assert_eq!((entry.kind.as_str(), entry.size_bytes), ("md", 0));
+    assert!(entry.has_versions);
+    assert_eq!(
+        std::fs::read(fx.root(&p).join("meetings/monday.md")).unwrap(),
+        b""
+    );
+    let versions: Vec<String> =
+        sqlx::query_scalar("SELECT origin FROM file_versions WHERE path = 'meetings/monday.md'")
+            .fetch_all(fx.pool())
+            .await
+            .unwrap();
+    assert_eq!(versions.len(), 1);
+    assert!(versions[0].contains("person"), "{versions:?}");
+    // An ending has a letter, so the number of a plan is none.
+    let plan = fx
+        .service
+        .create_document(p.id, "", "Plan 1.2")
+        .await
+        .unwrap();
+    assert_eq!(plan.path, "Plan 1.2.md");
+    let prices = fx
+        .service
+        .create_document(p.id, "", "prices.CSV")
+        .await
+        .unwrap();
+    assert_eq!(prices.kind, "csv");
+}
+
+// spec: ordin-desktop/components/FileService#FS-ND-3
+#[tokio::test]
+async fn a_new_document_never_overwrites() {
+    let fx = fixture().await;
+    let p = fx.place("P", PlaceKind::PersonsFolder).await;
+    let (a, b) = tokio::join!(
+        fx.service.create_document(p.id, "", "monday"),
+        fx.service.create_document(p.id, "", "monday")
+    );
+    let refused = match (a, b) {
+        (Ok(_), Err(e)) | (Err(e), Ok(_)) => e,
+        other => panic!("one document and one refusal, not {other:?}"),
+    };
+    assert_eq!(refused.code(), "FILE_MOVE_NAME_TAKEN");
+    fx.put(&p, "tuesday.md", b"what was said");
+    let error = fx
+        .service
+        .create_document(p.id, "", "Tuesday.md")
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), "FILE_MOVE_NAME_TAKEN");
+    assert_eq!(
+        std::fs::read(fx.root(&p).join("tuesday.md")).unwrap(),
+        b"what was said"
+    );
+    // A document that was moved to the Bin leaves its name free.
+    fx.service.move_to_bin(p.id, "monday.md").await.unwrap();
+    fx.service
+        .create_document(p.id, "", "monday")
+        .await
+        .unwrap();
+}
+
+// spec: ordin-desktop/components/FileService#FS-ND-2
+#[tokio::test]
+async fn a_new_document_that_cannot_be_made_leaves_nothing() {
+    let fx = fixture().await;
+    let own = fx.place("P", PlaceKind::WorkspaceFolder).await;
+    let copy = fx.place("C", PlaceKind::WorkingCopy).await;
+    std::fs::create_dir_all(fx.root(&own).join("knowledge")).unwrap();
+    for (place, folder, name, code) in [
+        (&own, "", "offer.docx", "FILE_NEW_KIND_UNSUPPORTED"),
+        (&own, "", "page.html", "FILE_NEW_KIND_UNSUPPORTED"),
+        (&own, "", "a/b", "FILE_NAME_INVALID"),
+        (&own, "", "notes.", "FILE_NAME_INVALID"),
+        (&own, "", "CON", "FILE_NAME_INVALID"),
+        (&own, "knowledge/", "page", "FILE_FOLDER_KEPT"),
+        (&own, "gone/", "monday", "FILE_WRITE_FAILED"),
+        (&own, "../up", "monday", "FILE_PATH_ESCAPES_PLACE"),
+        (&copy, "", "monday", "FILE_FOLDER_PLACE_REFUSED"),
+    ] {
+        let error = fx
+            .service
+            .create_document(place.id, folder, name)
+            .await
+            .unwrap_err();
+        assert_eq!(error.code(), code, "{folder}{name}");
+    }
+    let left: Vec<_> = std::fs::read_dir(fx.root(&own)).unwrap().collect();
+    assert_eq!(left.len(), 1, "only the knowledge folder: {left:?}");
+}
+
+// Scenario: Edge case - a file with the line ends of Windows
+// spec: ordin-desktop/components/FileService#FS-ND-4
+#[tokio::test]
+async fn a_saved_text_document_keeps_its_line_ends() {
+    let fx = fixture().await;
+    let p = fx.place("P", PlaceKind::PersonsFolder).await;
+    for (name, before, after) in [
+        ("prices.csv", "a,1\r\nb,2\r\n", "a,1\r\nb,3\r\n"),
+        ("plain.csv", "a,1\nb,2\n", "a,1\nb,3\n"),
+        ("mixed.csv", "a,1\r\nb,2\n", "a,1\nb,3\n"),
+        ("empty.csv", "", "a,1\nb,3\n"),
+    ] {
+        fx.put(&p, name, before.as_bytes());
+        fx.service
+            .save_person_edit(p.id, name, b"a,1\nb,3\n".to_vec())
+            .await
+            .unwrap();
+        let saved = std::fs::read_to_string(fx.root(&p).join(name)).unwrap();
+        assert_eq!(saved, after, "{name}");
+    }
+}

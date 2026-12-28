@@ -9,11 +9,14 @@ register-tier-local = Your draft
 register-tier-shared = Shared, revision { $revision }
 register-tier-switch = Show
 register-publish = Publish
+register-publish-open = Publish…
 register-publish-count = { $count ->
     [one] Publish 1 change
    *[other] Publish { $count } changes
 }
 register-menu = More actions
+register-choose-one = Choose a register…
+register-finish-first = Save or cancel what is open here first.
 register-pull = Pull from the team server
 
 ## Element list and card
@@ -309,7 +312,7 @@ register-delete-links = { $count ->
 register-delete-confirm = Delete
 
 ## Views with nothing to draw yet (SM-RG-12)
-register-empty-how = To add one, choose the plus at the top of this screen, or ask Ordin to do it.
+register-empty-how = To add one, choose Add an element… in the ⋯ menu of Architecture, or ask Ordin to do it.
 register-inventory-empty = Nothing in the register yet. Each kind of element appears here with its count.
 register-landscape-empty = No business capabilities yet. Each one appears here as a box, holding the applications that support it.
 register-portfolio-empty = No application has both a business fit and a technical fit yet. Each one that has appears here in its quadrant.
@@ -323,7 +326,7 @@ register-dependencies-none = Nothing depends on this, and it depends on nothing.
 register-dependencies-how = To add a dependency, open an element's card and choose Add a relation… in its ⋯ menu.
 register-overlap-empty = Nothing to compare yet. This map needs capabilities, the applications that support them, and the technology those applications use.
 register-overlap-how = To add these links, open an element's card and choose Add a relation… in its ⋯ menu.
-register-overlap-applications-empty = No capability is supported by more than one application.
+register-overlap-applications-empty = Nothing to compare yet. This map needs capabilities and the applications that support them.
 
 ## Inventory, landscape map and matrix
 register-group-business = Business
@@ -375,6 +378,7 @@ register-overlap-of = Show
 register-overlap-technologies = Technologies
 register-overlap-applications = Applications
 register-overlap-read = Each number is how many different technologies of a family the applications behind a capability use. Two or more is an overlap.
+register-overlap-read-applications = Each number is how many applications support a capability. Two or more is an overlap.
 register-overlap-key = { $count ->
     [1] 1, no overlap
     [4] 4 or more overlap
@@ -579,6 +583,8 @@ register-picture-legend = What the shapes and lines mean
 register-zoom-in = Zoom in
 register-zoom-out = Zoom out
 register-zoom-fit = Fit
+register-enlarge = Enlarge
+register-enlarge-close = Close
 
 ## A target as a picture (SM-RG-23)
 register-target-picture = Picture of { $name }
@@ -738,8 +744,12 @@ register-publish-part = Publishes { $part } of { $total } changes. Publish again
 
 ## The register as a PDF (SM-RG-29)
 register-save-pdf = Save as PDF…
+register-save-report = Save the register report as PDF…
 register-pdf-saving = Saving the PDF…
 register-pdf-saved = Saved to { $file }.
+register-save-png = Save as PNG…
+register-save-drawio = Save for draw.io…
+register-picture-too-large = This picture is too large to save as PNG. Save it for draw.io or as a PDF.
 register-pdf-nothing = There is nothing here to save yet.
 register-doc-applications = Applications
 register-doc-technology = Technology
@@ -748,6 +758,8 @@ register-doc-number = Number
 register-doc-place = Direction and distance
 register-doc-landscape-says = Each box is a capability, with the applications that support it. A box inside another is part of it.
 register-doc-radar-says = Each number is a technology component, named in the table below. The rings go from adopt in the centre to hold at the edge.
+register-doc-portfolio-says = Each mark is an application, with its number from the table below. Its shape shows its criticality.
+register-doc-overlap-says = Each box holds its number. Its colour shows whether that is 1, 2 to 3, or 4 or more. The table below has the same numbers.
 register-doc-roadmap-says = Each frame is an initiative with what it changes. An arrow goes from an initiative to one that waits for it.
 register-doc-maturity-says = The bar is the score now, the double mark is the target, and the hollow mark is an earlier score.
 register-doc-picture-says = The blocks and connections of the picture are listed in words below it.
@@ -760,6 +772,9 @@ register-change-pattern-role = Pattern role: { $name }
 register-change-pattern-following = Pattern following: { $application } follows { $pattern }
 register-change-pattern-exception = Pattern exception: { $role } for { $application }
 register-change-pattern-link = Connection: { $from } to { $to }
+register-change-principle = Principle: { $name }
+register-change-principle-assessment = Principle assessment: { $element }, { $principle }
+register-change-principle-exception = Principle exception: { $element }, { $principle }
 
 ## The register file and the PDF (DSK-RG-4, DSK-RG-5)
 register-import-pick = Choose a register file
@@ -805,12 +820,6 @@ register-delete-register-unpublished = { $count ->
 }
 register-delete-register-team = Your team’s register stays as it is.
 register-delete-register-type = To delete it, type { $name }
-settings-register-switch = Use architecture registers
-settings-register-on = Architecture is shown in every workspace. Turning this off hides it and stops agents from using it. Requests to publish that are waiting are withdrawn. Your registers are kept.
-settings-register-off = Architecture is hidden and agents can't use it. Your registers are kept, and are here again when you turn this on.
-settings-register-off-none = Turn this on to keep a register of your systems and how they connect. It adds Architecture to every workspace.
-register-off = The architecture register is off.
-register-off-settings = Open Settings
 
 ## Copying from another register, and which register a page is for (SM-RG-50 to SM-RG-53)
 register-copy = Copy from another register…
@@ -825,6 +834,7 @@ register-copy-chosen = { $count ->
 }
 register-copy-most = At most 100 at a time
 register-copy-no-patterns = This register has no reference patterns.
+register-copy-no-principles = This register has no architecture principles.
 register-copy-no-elements = This register has no elements.
 register-copied = { $count ->
     [one] Copied 1 item to { $register }.
@@ -835,7 +845,149 @@ register-left-field = { $on }: the extra field { $name }
 register-left-approved = { $on }: the approved item { $name }
 register-left-family = { $on }: the family { $name }
 register-left-parent = { $on }: the parent { $name }
+register-left-objective = { $on }: the objective { $name }
+register-left-pattern = { $on }: the reference pattern { $name }
+register-left-initiative = { $on }: the initiative { $name }
+register-left-clash = { $on }: the clash with { $name }
+register-left-assessments = { $count ->
+    [one] { $on }: 1 assessment
+   *[other] { $on }: { $count } assessments
+}
+register-left-exceptions = { $count ->
+    [one] { $on }: 1 exception
+   *[other] { $on }: { $count } exceptions
+}
 register-import-from = From the register { $register }
 register-import-into = Into { $register }
 register-pdf-title = { $view } · { $register }
 register-access-for = For this workspace’s register, { $register }.
+
+## Architecture principles (SM-RG-38 to SM-RG-41)
+register-principles = Architecture principles
+register-principles-about = Rules for how your architecture is built and changed. What Ordin decides for you in this workspace is set in Principles…, in the workspace's menu.
+register-principles-all = All principles
+register-principles-empty = An architecture principle is a rule your systems should follow.
+register-principles-how = Add one to see which of them do.
+register-principles-many = You have { $count } agreed principles. A set of 10 to 20 is easier to apply.
+register-principles-show-retired = Show retired
+register-principles-in-agreed = Agreed ({ $count })
+register-principles-in-draft = Drafts ({ $count })
+register-principles-in-retired = Retired ({ $count })
+register-principles-order = Order
+register-principles-must-first = Must first
+register-principles-should-first = Should first
+register-principle-add = Add a principle to { $register }…
+register-principle-add-title = Add a principle to { $register }
+register-principle-one = Principle
+register-principle-area = Area
+register-principle-area-general = General
+register-principle-area-business = Business
+register-principle-area-product = Product
+register-principle-area-application = Application
+register-principle-area-data = Data
+register-principle-area-technology = Technology
+register-principle-area-security = Security
+register-principle-area-governance = Governance
+register-principle-strength = Strength
+register-principle-strength-must = Must
+register-principle-strength-should = Should
+register-principle-strength-must-says = Must: a departure needs an exception
+register-principle-strength-should-says = Should: a departure needs a reason
+register-principle-state = State of the principle
+register-principle-state-draft = Draft
+register-principle-state-agreed = Agreed
+register-principle-state-retired = Retired
+register-principle-agreed-on = Agreed on { $date }
+register-principle-statement = Statement
+register-principle-why = Why
+register-principle-practice = What it means in practice
+register-principle-lines = One on each line
+register-principle-test = How to test it
+register-principle-applies = Applies to
+register-principle-tags = Only with these tags
+register-principle-tags-hint = Separated by commas
+register-principle-more = More
+register-principle-code = Code
+register-principle-sources = Sources
+register-principle-objectives = Objectives it serves
+register-principle-objectives-none = There are no objectives in this register yet.
+register-principle-objectives-how = Objectives are items in your register. To make a new one, choose Add an element… in the ⋯ menu of Architecture, with the type Objective.
+register-principle-patterns = Patterns that put it into practice
+register-principle-initiatives = Initiatives that do the work
+register-principle-clashes = Clashes with
+register-principle-clash-note = How to settle it
+register-principle-clash-add = Add a clash
+register-principle-clash-remove = Remove this clash
+register-principle-guidance = Guidance only
+register-principle-guidance-says = Guidance only. It will not be checked against your systems.
+register-principle-fixed = This principle is agreed. Change it back to draft to edit its wording.
+register-principle-same-code = Same code as { $names }
+register-principle-count-departs = { $count ->
+    [one] 1 departs
+   *[other] { $count } depart
+}
+register-principle-count-departs-explained = { $count ->
+    [one] 1 departs, explained
+   *[other] { $count } depart, explained
+}
+register-principle-count-accepted = { $count } accepted
+register-principle-count-not-assessed = { $count } not assessed
+register-principle-count-not-relevant = { $count } not relevant
+register-principle-count-follows = { $count ->
+    [one] 1 follows
+   *[other] { $count } follow
+}
+register-principle-by-agent = { $count ->
+    [one] 1 of these was assessed by an agent
+   *[other] { $count } of these were assessed by an agent
+}
+register-principle-stand = How your systems stand
+register-principle-show = Show
+register-principle-show-departures = Departures
+register-principle-show-not-assessed = Not assessed
+register-principle-show-all = All
+register-principle-none-fit = Nothing in the register is of a kind this principle applies to.
+register-principle-none-shown = Nothing to show here.
+register-principle-first = Showing the first 2,000.
+register-principle-not-yet = The check starts when the principle is agreed.
+register-principle-col-item = Item
+register-principle-col-result = Result
+register-principle-col-note = Note or reason
+register-principle-col-date = Date
+register-principle-result-follows = Follows
+register-principle-result-not-relevant = Not relevant
+register-principle-result-accepted = Accepted until { $date }
+register-principle-result-departs = Departs
+register-principle-result-departs-explained = Departs, explained
+register-principle-result-not-assessed = Not assessed
+register-principle-exception-ended = Exception ended on { $date }
+register-principle-agent = By an agent
+register-principle-earlier = Made for an earlier wording
+register-principle-suggested = Suggested: follows, because it meets { $pattern }
+register-principle-twice = Assessed twice
+register-principle-assessed-on = Assessed on { $date }
+register-principle-changed-on = Item last changed on { $date }
+register-principle-agree = Mark as agreed
+register-principle-to-draft = Change back to draft
+register-principle-retire = Mark as retired
+register-count-assessments = { $count ->
+    [one] 1 assessment
+   *[other] { $count } assessments
+}
+register-assess = Assess…
+register-assess-title = Assess { $element }: { $principle }
+register-assess-follows = Confirm as follows
+register-assess-confirm = Confirm
+register-assess-remove = Remove the assessment
+register-assess-remove-second = Remove the second one
+register-exception-edit = Edit the exception…
+register-principle-exception-title = Exception for { $element }: { $principle }
+register-principle-exception-ends = Last day
+register-principle-exception-initiative = Initiative that ends it
+register-principle-departs-from = Departs from { $principle }
+
+## Architecture principles elsewhere (SM-RG-42)
+register-card-principles = Principles
+register-card-serving = Principles that serve it
+register-departures = Departures from principles
+register-departure = { $element } departs from { $principle }.

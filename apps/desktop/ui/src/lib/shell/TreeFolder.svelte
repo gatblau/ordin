@@ -74,7 +74,8 @@
   import { FolderActions } from './folder-actions.svelte';
   import FolderDialogs from './FolderDialogs.svelte';
   import FolderLine from './FolderLine.svelte';
-  import { bare, changedHere, focusKey, focusNext, isUnfolded, openFolder, setUnfolded, type FolderTarget } from './folders.svelte';
+  import NewDocumentRow from './NewDocumentRow.svelte';
+  import { bare, changedHere, focusKey, focusNext, isUnfolded, newDocumentIn, newDocumentScope, openFolder, setUnfolded, type FolderTarget } from './folders.svelte';
   import { dragOver, endDrag, dragging, MoveAttempt, showInFolderText, startDrag, type MoveSource } from './move.svelte';
   import { openScreen } from './open-item';
   import { itemOfTab, ScreenAreaState } from './screen-area.svelte';
@@ -233,7 +234,12 @@
   const canOpen = $derived(answers(backend, 'craft.open'));
   const canShow = $derived(answers(backend, 'files.show_in_folder'));
   const canMove = $derived(movable && answers(backend, 'files.move'));
-  const hasMenu = $derived(canBin || canAsk || canOpen || canShow || canMove);
+  // svelte-ignore state_referenced_locally
+  const folders = new FolderActions(backend, app, workspaceId);
+  // SM-ND-1: on a folder row, and on a file row for the folder the file is in.
+  // spec: ordin-desktop/components/ScreensModule#SM-ND-1
+  const canNewBeside = $derived(movable && folders.canCreateDocumentIn(placeId, folder));
+  const hasMenu = $derived(canBin || canAsk || canOpen || canShow || canMove || canNewBeside);
   /** A document whose Open in its app answered `no_editor`: the question is asked under its row. */
   let noEditor = $state<string | null>(null);
   let actionError = $state<ServiceError | null>(null);
@@ -275,8 +281,6 @@
   // offers no second link.
   const ownPlace = $derived((backend.trees.get(workspaceId)?.places ?? []).some((p) => p.id === placeId && (p.kind === 'persons_folder' || p.kind === 'workspace_folder')));
   const canPublishFolder = $derived(ownPlace && answersAll(backend, ['confluence.find', 'workspaces.propose_confluence_link']));
-  // svelte-ignore state_referenced_locally
-  const folders = new FolderActions(backend, app, workspaceId);
   const targetOfFolder = (entry: FileEntry): FolderTarget => ({ placeId, folder: bare(entry.path), name: entry.name });
   /** SM-FO-1: the new items are drawn on folder rows of a place that may be moved into and out of. */
   const canNewFolder = (entry: FileEntry): boolean => movable && folders.canCreateIn(placeId, entry.path);
@@ -284,6 +288,13 @@
   const canRename = (entry: FileEntry): boolean => movable && folders.canRenameIn(placeId, entry.path);
   const canBinFolder = (entry: FileEntry): boolean => movable && folders.canBinIn(placeId, entry.path);
   const folderMenu = $derived(movable || canAsk || canPublishFolder || canShow || canMove);
+  const thisFolder = (): FolderTarget => ({
+    placeId,
+    folder: bare(folder),
+    name: bare(folder).split('/').pop() || (isOwnFolder(backend, placeId) ? t('tree-documents-root') : ((backend.trees.get(workspaceId)?.places ?? []).find((p) => p.id === placeId)?.friendly_name ?? t('tree-documents'))),
+  });
+  const drafting = $derived(newDocumentIn('tree', newDocumentScope(backend.id, workspaceId), placeId, folder));
+  const focusRow = (key: string): void => queueMicrotask(() => document.querySelector<HTMLElement>(`[data-row-key="${CSS.escape(key)}"]`)?.focus());
   function openHere(entry: FileEntry): void {
     menuFor = null;
     if (app !== null) openFolder(app, backend.id, workspaceId, targetOfFolder(entry), entry.name);
@@ -463,10 +474,11 @@
     {@render row(entry)}
   {/each}
   {#if links !== undefined}{@render links(bare(folder), depth)}{/if}
+  {#if drafting !== null}<NewDocumentRow {backend} {workspaceId} at={drafting} style={indent} onescape={() => focusRow(focusKey(placeId, folder))} />{/if}
   {#each entries.filter((e) => !e.is_folder) as entry (entry.path)}
     {@render row(entry)}
   {/each}
-  {#if loaded && error === null && entries.length === 0 && groups.length === 0 && (linkCount?.(bare(folder)) ?? 0) === 0}
+  {#if drafting === null && loaded && error === null && entries.length === 0 && groups.length === 0 && (linkCount?.(bare(folder)) ?? 0) === 0}
     <p class="tree-empty" style={indent}>{t('tree-folder-empty')}</p>
   {/if}
   {#if next !== null}
@@ -489,6 +501,7 @@
             {#if menuFor === entry.path}
               <div role="menu" tabindex="-1" class="tree-menu-list" aria-label={t('tree-node-menu', { name: entry.name })} onkeydown={menuKey} use:focusFirst>
                 {#if movable}<button type="button" role="menuitem" onclick={() => openHere(entry)}><Icon name="open" />{t('folder-open')}</button>{/if}
+                {#if movable}{#if folders.canCreateDocumentIn(placeId, entry.path)}<button type="button" role="menuitem" onclick={() => { menuFor = null; folders.startDocument(targetOfFolder(entry)); }}><Icon name="page" />{t('doc-new')}</button>{/if}{/if}
                 {#if canNewFolder(entry)}<button type="button" role="menuitem" onclick={() => { menuFor = null; folders.startNew(targetOfFolder(entry)); }}><Icon name="folder" />{t('folder-new')}</button>{/if}
                 {#if canAddFiles}<button type="button" role="menuitem" onclick={() => { menuFor = null; void folders.startAdd(targetOfFolder(entry)); }}><Icon name="plus" />{t('files-add')}</button>{/if}
                 {#if onaddlink !== undefined}<button type="button" role="menuitem" onclick={() => { menuFor = null; onaddlink(bare(entry.path)); }}><Icon name="plus" />{t('folder-add-link')}</button>{/if}
@@ -522,6 +535,7 @@
                 {#if canAsk}<button type="button" role="menuitem" disabled={isWaitingForServer(backend)} onclick={() => void ask(entry, 'tree-ask-text-knowledge')}><Icon name="know" />{t('tree-add-to-knowledge')}</button>{/if}
                 {#if canAsk}<button type="button" role="menuitem" disabled={isWaitingForServer(backend)} onclick={() => void ask(entry, 'tree-ask-text-memory')}><Icon name="memory" />{t('tree-add-to-memory')}</button>{/if}
                 {#if canOpen}<button type="button" role="menuitem" onclick={() => void openInApp(entry)}><Icon name="open" />{t('doc-open-in-app')}</button>{/if}
+                {#if canNewBeside}<button type="button" role="menuitem" onclick={() => { menuFor = null; folders.startDocument(thisFolder()); }}><Icon name="page" />{t('doc-new')}</button>{/if}
                 {#if canShow}<button type="button" role="menuitem" onclick={() => void showInFolder(entry)}><Icon name="folder" />{showInFolderText()}</button>{/if}
                 {#if canMove}<button type="button" role="menuitem" onclick={() => askMove(entry)}><Icon name="send" />{t('move-to')}</button>{/if}
                 <PublishToItems {destinations} onchoose={(system) => { menuFor = null; publishing = { entry, system }; }} />

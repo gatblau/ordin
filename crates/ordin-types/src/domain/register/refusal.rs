@@ -29,6 +29,10 @@ pub enum RegisterRefusal {
     StageDate,
     StageLoop,
     TargetAgreed,
+    // spec: ordin-desktop/cross-cutting/ErrorHandling#EH-RG-5
+    PrincipleIncomplete { at: String },
+    PrincipleAgreed { at: String },
+    AssessmentNote,
     WaitsLoop,
 }
 
@@ -57,6 +61,9 @@ impl RegisterRefusal {
             RegisterRefusal::StageDate => "RGS_STAGE_DATE",
             RegisterRefusal::StageLoop => "RGS_STAGE_LOOP",
             RegisterRefusal::TargetAgreed => "RGS_TARGET_AGREED",
+            RegisterRefusal::PrincipleIncomplete { .. } => "RGS_PRINCIPLE_INCOMPLETE",
+            RegisterRefusal::PrincipleAgreed { .. } => "RGS_PRINCIPLE_AGREED",
+            RegisterRefusal::AssessmentNote => "RGS_ASSESSMENT_NOTE",
             RegisterRefusal::WaitsLoop => "RGS_WAITS_LOOP",
         }
     }

@@ -266,6 +266,8 @@ pub enum PlanningActor {
 pub enum CopyWhat {
     Element(RegisterItemId),
     Pattern(RegisterItemId),
+    // spec: ordin-desktop/components/RegisterService#RGS-AP-12
+    Principle(RegisterItemId),
 }
 
 /// The copies, in the order they were asked for, how many items were written, the extra fields they needed
@@ -290,10 +292,38 @@ pub struct LeftOut {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LeftOutWhat {
-    Field { label: String },
-    Approved { name: String },
-    Family { name: String },
-    Parent { name: String },
+    Field {
+        label: String,
+    },
+    Approved {
+        name: String,
+    },
+    Family {
+        name: String,
+    },
+    Parent {
+        name: String,
+    },
+    /// What a principle was joined to, by name, and what was recorded under it, by number.
+    // spec: ordin-desktop/components/RegisterService#RGS-AP-12
+    Objective {
+        name: String,
+    },
+    Pattern {
+        name: String,
+    },
+    Initiative {
+        name: String,
+    },
+    Clash {
+        name: String,
+    },
+    Assessments {
+        count: u32,
+    },
+    Exceptions {
+        count: u32,
+    },
 }
 
 // ---- the register file, deleting many and extra fields ----
@@ -375,6 +405,8 @@ pub enum DeleteWhat {
         types: Vec<ordin_types::domain::register::CoreType>,
         targets: bool,
         patterns: bool,
+        // spec: ordin-desktop/components/RegisterService#RGS-AP-12
+        principles: bool,
     },
     Everything,
 }

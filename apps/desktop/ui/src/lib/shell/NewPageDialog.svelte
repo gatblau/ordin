@@ -11,6 +11,7 @@
   import type { ServiceError } from '../service-api/types.gen';
   import type { BackendState } from '../store/backend-state.svelte';
   import ErrorLine from '../views/ErrorLine.svelte';
+  import SaveButtons from '../views/SaveButtons.svelte';
   import { appOrNull } from '../views/fixed/util';
   import FolderPicker from './FolderPicker.svelte';
   import { bare, joined, type FolderTarget } from './folders.svelte';
@@ -50,7 +51,7 @@
     };
   });
 
-  const knowledgeRoot = (): FolderTarget => ({ placeId: ownPlaceId, folder: KNOWLEDGE_FOLDER, name: t('tree-knowledge') });
+  const knowledgeRoot = (): FolderTarget => ({ placeId: ownPlaceId, folder: KNOWLEDGE_FOLDER, name: t('tree-wiki') });
 
   async function chosen(target: FolderTarget): Promise<ServiceError | null> {
     const path = bare(target.folder);
@@ -113,8 +114,7 @@
       </p>
       <ErrorLine {error} />
       <div class="dialog-buttons">
-        <button type="submit" class="go" data-default="true" disabled={title.trim() === '' || sending}>{t('knowledge-create')}</button>
-        <button type="button" onclick={onclose}>{t('confirm-cancel')}</button>
+        <SaveButtons verb={t('knowledge-create')} blocked={title.trim() === '' || sending} oncancel={onclose} />
       </div>
     </form>
   </div>

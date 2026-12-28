@@ -40,15 +40,15 @@ pub struct DesktopPreferences {
     // spec: ordin-desktop/components/OrdinDesktop#DSK-AU-1
     #[serde(default)]
     pub autonomy: AutonomyPreferences,
-    /// Settings › Architecture registers' switch. Absent in a file written before → not decided yet.
-    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-9
+    /// The register's switch of before, for the whole computer: read for the first value of each workspace
+    /// and never changed.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-FN-1
     #[serde(default)]
     pub register: RegisterPreferences,
 }
 
-/// Whether the architecture register is used on this computer; `None` until the first start decides
-/// (DSK-RG-10).
-// spec: ordin-desktop/components/OrdinDesktop#DSK-RG-9
+/// Whether the architecture register was used on this computer; `None` when nothing was said.
+// spec: ordin-desktop/components/OrdinDesktop#DSK-FN-1
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct RegisterPreferences {
@@ -178,9 +178,7 @@ pub const APPEARANCE_KEY: &str = "display.appearance";
 /// Settings › Autonomous decisions' one key (DSK-AU-2).
 // spec: ordin-desktop/components/OrdinDesktop#DSK-AU-2
 pub const AUTONOMY_KEY: &str = "autonomy.enabled";
-/// Settings › Architecture registers' one key.
-// spec: ordin-desktop/components/OrdinDesktop#DSK-RG-9
-pub const REGISTER_KEY: &str = "register.enabled";
+
 /// The Settings › Memory keys, in the order `settings.get` lists them (DSK-MEM-1).
 pub const MEMORY_KEYS: [&str; 6] = [
     "memory.keep_mode",
@@ -221,8 +219,6 @@ pub struct Changed {
     pub memory: Option<MemoryPreferences>,
     /// `Some` when `autonomy.enabled` changed: the value to give Ordin Host (DSK-AU-2).
     pub autonomy: Option<bool>,
-    /// `Some` when `register.enabled` changed: the value to give the Register Service.
-    pub register: Option<bool>,
 }
 
 /// `preferences.json`: read on each `settings.get`, replaced atomically on each change.
@@ -266,20 +262,6 @@ impl Preferences {
         serde_json::from_slice::<DesktopPreferences>(&bytes)
             .ok()
             .filter(|prefs| prefs.format == FORMAT)
-    }
-
-    /// Stores the value the first start decided for `register.enabled`. A file that cannot be read is
-    /// left as it is, so the next start decides again.
-    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-10
-    #[cfg(feature = "register")]
-    pub fn store_first_register(&self, on: bool) -> Result<(), PreferenceError> {
-        let _guard = self.write.lock().unwrap_or_else(|p| p.into_inner());
-        let Some(mut prefs) = self.stored() else {
-            return Ok(());
-        };
-        prefs.register.enabled = Some(on);
-        self.write_atomically(&prefs)
-            .map_err(|_| PreferenceError::WriteFailed)
     }
 
     fn unreadable(&self) -> DesktopPreferences {
@@ -357,7 +339,6 @@ impl Preferences {
     pub fn owns(key: &str) -> bool {
         key == APPEARANCE_KEY
             || key == AUTONOMY_KEY
-            || (key == REGISTER_KEY && cfg!(feature = "register"))
             || NOTIFICATION_KEYS.contains(&key)
             || MEMORY_KEYS.contains(&key)
     }
@@ -370,13 +351,7 @@ impl Preferences {
         let mut appearance = None;
         let mut memory = None;
         let mut autonomy = None;
-        let mut register = None;
-        if key == REGISTER_KEY {
-            // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-9
-            let on = value.as_bool().ok_or(PreferenceError::ValueInvalid)?;
-            prefs.register.enabled = Some(on);
-            register = Some(on);
-        } else if key == AUTONOMY_KEY {
+        if key == AUTONOMY_KEY {
             // spec: ordin-desktop/components/OrdinDesktop#DSK-AU-2
             let on = value.as_bool().ok_or(PreferenceError::ValueInvalid)?;
             prefs.autonomy.enabled = on;
@@ -409,7 +384,6 @@ impl Preferences {
             appearance,
             memory,
             autonomy,
-            register,
         })
     }
 
@@ -532,31 +506,6 @@ mod tests {
         assert_eq!(display.settings[0].key, "display.appearance");
         assert_eq!(display.settings[0].value, json!("system"));
         assert!(!p.path().exists(), "nothing is written by a read");
-    }
-
-    // Scenario: Edge case — the preferences file cannot be read
-    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-10
-    #[cfg(feature = "register")]
-    #[test]
-    fn the_first_value_of_the_register_is_stored_only_in_a_file_that_can_be_read() {
-        let dir = TempDir::new("prefs-register");
-        let p = prefs(&dir);
-        assert_eq!(p.read().register.enabled, None);
-        p.store_first_register(false).expect("stored");
-        assert_eq!(p.read().register.enabled, Some(false));
-        std::fs::write(p.path(), "{ not json").expect("file");
-        p.store_first_register(true).expect("left as it is");
-        assert_eq!(std::fs::read(p.path()).expect("file"), b"{ not json");
-    }
-
-    // Scenario: Error path — a build without the switch
-    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-9
-    #[test]
-    fn the_registers_key_belongs_to_a_build_that_has_the_register() {
-        assert_eq!(Preferences::owns(REGISTER_KEY), cfg!(feature = "register"));
-        let dir = TempDir::new("prefs-register-section");
-        let section = prefs(&dir).section(SettingsSection::ArchitectureRegister);
-        assert!(section.expect("answered").settings.is_empty());
     }
 
     // Gherkin (ADR-114): Happy path — Settings › About has no setting of its own.

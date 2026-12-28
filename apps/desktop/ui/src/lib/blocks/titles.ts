@@ -69,7 +69,7 @@ export function blockTitle(block: Block): string {
     case 'memory':
       return t('tree-memory');
     case 'knowledge':
-      return t('tree-knowledge');
+      return t('tree-wiki');
     case 'access':
       return firstLine(block.text);
     // spec: ordin-desktop/components/ServiceApi#SVC-AU-3

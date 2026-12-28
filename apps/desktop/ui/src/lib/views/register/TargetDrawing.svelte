@@ -11,6 +11,7 @@
   import PictureView from './PictureView.svelte';
   import type { Entry, LineRow, ViewLink, ViewNode } from './planning-model';
   import PlanningMenu from './PlanningMenu.svelte';
+  import type { FileKind, SavedWords, Shot } from './picture-files';
   import { outcome, type RegisterHandle } from './register-model';
   import { type Shown, SHOWN, targetPicture } from './target-picture';
 
@@ -23,9 +24,13 @@
     /** The ⋯ menu of a line, empty where nothing can be changed. */
     lineEntries: (row: LineRow) => Entry[];
     onopen?: (id: string) => void;
+    onsave?: (kind: FileKind) => Promise<SavedWords>;
+    /** Something on the target's page has to be read. */
+    attention?: boolean;
   }
-  let { handle, tier, target, name, rows, lineEntries, onopen }: Props = $props();
+  let { handle, tier, target, name, rows, lineEntries, onopen, onsave, attention = false }: Props = $props();
 
+  let view = $state<ReturnType<typeof PictureView> | null>(null);
   let shown = $state<Shown>('target');
   let context = $state(true);
   let answer = $state.raw<ReportAnswer | null>(null);
@@ -60,7 +65,10 @@
   }
   function choose(key: string): void {
     const id = nodeOf.get(key)?.id;
-    if (id) onopen?.(id);
+    if (id) {
+      view?.shrink();
+      onopen?.(id);
+    }
     else void menus[key]?.openMenu();
   }
   const shapes = $derived(shown === 'both' ? [
@@ -72,12 +80,14 @@
   /** The picture as it is shown, for **Save as PDF…**. */
   // spec: ordin-desktop/components/ScreensModule#SM-RG-29
   export const asShown = () => ({ picture, shown });
+  /** The picture with the explanation of its shapes, for a file; `null` while there is nothing to save. */
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-55
+  export const shot = (): Shot | null => (picture.blocks.length === 0 ? null : { name, picture, keys: { shapes, lines: styles } });
 </script>
 
 {#snippet blockMenu(b: { key: string; title: string })}<PlanningMenu bind:this={menus[b.key]} name={b.title} entries={entriesOf(b.key)} />{/snippet}
 
-<ErrorLine {error} />
-{#if nodes.length > 0}
+{#snippet choices()}
   <div class="fields">
     <fieldset class="switch">
       <legend>{t('register-target-show')}</legend>
@@ -86,7 +96,11 @@
     <label class="tick"><input type="checkbox" name="context" bind:checked={context} /> {t('register-target-show-context')}</label>
     {#if answer?.truncated}<span class="note">{t('register-target-first')}</span>{/if}
   </div>
-  <PictureView label={t('register-target-picture', { name })} {picture} worded={false} {onkey} onblock={choose} blockMenu={tier === 'local' ? blockMenu : undefined}>
+{/snippet}
+
+<ErrorLine {error} />
+{#if nodes.length > 0}
+  <PictureView bind:this={view} {name} {choices} {onsave} attention={attention || error !== null} label={t('register-target-picture', { name })} {picture} worded={false} {onkey} onblock={choose} blockMenu={tier === 'local' ? blockMenu : undefined}>
     {#if shapes.length + styles.length > 0}<PictureLegend {shapes} lines={styles} />{/if}
     {#if picture.lines.length > 0}
       <details>

@@ -597,6 +597,11 @@ pub trait WorkspacesPort: Send + Sync {
         &self,
         id: WorkspaceId,
     ) -> Result<ordin_workspaces::WorkspacePrinciples, DepError>;
+    /// Whether the person has Minutes shown in the workspace; a workspace whose choice cannot be read has.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-FN-2
+    async fn minutes_shown(&self, _id: WorkspaceId) -> bool {
+        true
+    }
     /// OH-AF-1 (WorkspaceService.md WS-AF-1): saves a file a handed task left in its agent's own
     /// folder with the workspace's results, as written by `run_id`; answers (place, path).
     // spec: ordin-desktop/components/OrdinHost#OH-AF-1
@@ -799,6 +804,13 @@ impl WorkspacesPort for RealWorkspaces {
         id: WorkspaceId,
     ) -> Result<ordin_workspaces::WorkspacePrinciples, DepError> {
         self.0.principles(id).await.map_err(|e| DepError::of(&e))
+    }
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-FN-2
+    async fn minutes_shown(&self, id: WorkspaceId) -> bool {
+        let shown = self.0.functions(id).await;
+        shown.map_or(true, |f| {
+            f.contains(&ordin_workspaces::WorkspaceFunction::Minutes)
+        })
     }
 }
 

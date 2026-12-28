@@ -2,12 +2,14 @@
 //
 // spec: ordin-desktop/components/ScreensModule#SM-RG-21
 // spec: ordin-desktop/components/ScreensModule#SM-RG-23
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import type { PatternLink, PatternRole } from '../src/lib/service-api/register.gen';
 import { APPLICATION, GRID, nextFree, patternPicture, places } from '../src/lib/views/register/pattern-picture';
 import type { LineRow, ViewLink, ViewNode } from '../src/lib/views/register/planning-model';
 import type { Picture, PictureLine } from '../src/lib/views/register/picture';
+import { drawioOf, drawPicture, pngOf, type Shot } from '../src/lib/views/register/picture-files';
+import { fileNameOf } from '../src/lib/views/register/register-model';
 import { arrange, outcomeWords, replacedBy, targetPicture } from '../src/lib/views/register/target-picture';
 
 const pattern = { id: 'p', name: 'Web app', status: 'active' as const };
@@ -114,5 +116,74 @@ describe('the layout of a target', () => {
     const p = targetPicture(nodes, links, [], 'both');
     expect(performance.now() - start).toBeLessThan(200);
     expect(p.blocks).toHaveLength(150);
+  });
+});
+
+describe('a picture as a file', () => {
+  const shotOf = (name: string, picture: Picture): Shot => ({ name, picture, keys: { shapes: [{ form: 'square', word: 'Service' }], lines: [{ style: 'dashed', word: 'calls' }] } });
+  const parts = (xml: string, name: string): Record<string, string>[] => [...xml.matchAll(new RegExp(`<${name} ([^>]*?)/?>`, 'g'))].map((m) => Object.fromEntries([...(m[1] as string).matchAll(/([A-Za-z]+)="([^"]*)"/g)].map((a) => [a[1] as string, a[2] as string])));
+  const small = (): Picture => patternPicture({ pattern, roles: [role('a', { name: 'Orders & <b>stock</b>' }), role('b')], links: [link(null, 'a', { label: 'asks "now"' }), link('a', 'b')] });
+
+  // Scenario: Happy path — a draw.io file that can be worked on
+  // Scenario: Edge case — a name with characters of XML and of paths
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-55
+  it('is a draw.io page with a shape for each block and a line joined to its two shapes', () => {
+    const picture = small();
+    const xml = drawioOf(shotOf('R&D <core> / phase 1', picture));
+    const cells = parts(xml, 'mxCell');
+    const shapes = cells.filter((c) => c.vertex === '1' && c.id?.startsWith('shape-'));
+    const lines = cells.filter((c) => c.edge === '1');
+    expect([shapes.length, lines.length]).toEqual([picture.blocks.length, picture.lines.length]);
+    const ids = new Set(shapes.map((c) => c.id));
+    expect(lines.every((l) => ids.has(l.source) && ids.has(l.target) && l.source !== l.target)).toBe(true);
+    expect(new Set(cells.map((c) => c.id)).size).toBe(cells.length);
+    expect(parts(xml, 'diagram')[0]?.name).toBe('R&amp;D &lt;core&gt; / phase 1');
+    // A label is HTML in an attribute, so its own words are escaped twice and cannot become markup.
+    expect(xml).toContain('Orders &amp;amp; &amp;lt;b&amp;gt;stock');
+    expect(xml).not.toMatch(/&(?!amp;|lt;|gt;|quot;)/);
+    expect(xml).not.toMatch(/[\u2066-\u2069]/);
+    const pipe = { ...picture, blocks: picture.blocks.map((b) => ({ ...b, form: 'pipe' as const })) };
+    for (const c of parts(drawioOf(shotOf('Pipes', pipe)), 'mxCell').filter((x) => x.vertex === '1' && x.id?.startsWith('shape-'))) expect(c.style).toContain('direction=south;anchorPointDirection=0;');
+    for (const b of picture.blocks) expect(xml).not.toContain(`"${b.key}"`);
+    expect(xml).not.toMatch(/<script|https?:|image=/);
+    expect(fileNameOf('R&D <core> / phase 1 · Main: a|b')).toBe('R&D -core- - phase 1 · Main- a-b');
+  });
+
+  // Scenario: Edge case — a dark theme and a small zoom
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-55
+  it('is a PNG on white at 2 pixels a unit, and smaller where a side would pass 8,000', () => {
+    vi.stubGlobal('Path2D', class {});
+    onTestFinished(() => { vi.unstubAllGlobals(); });
+    const canvas = (answer = 'data:image/png;base64,AAAA') => {
+      const calls: [string, unknown[]][] = [];
+      const ctx = new Proxy({ fillStyle: '' } as Record<string, unknown>, {
+        get: (o, k: string) => (k in o ? o[k] : (...a: unknown[]) => { calls.push([k, k === 'fillRect' ? [o.fillStyle, ...a] : a]); return k === 'measureText' ? { width: String(a[0]).length * 6 } : undefined; }),
+        set: (o, k: string, v) => { o[k] = v; return true; },
+      });
+      return { calls, el: { width: 0, height: 0, getContext: () => ctx, toDataURL: () => answer } as unknown as HTMLCanvasElement };
+    };
+    const picture = small();
+    const one = canvas();
+    expect(pngOf(shotOf('Web app', picture), one.el)).toBe('AAAA');
+    expect(one.el.width).toBe((picture.width + 32) * 2);
+    expect(one.calls.find(([k]) => k === 'fillRect')?.[1].slice(0, 3)).toEqual(['#ffffff', 0, 0]);
+    const said = one.calls.filter(([k]) => k === 'fillText').map(([, a]) => String(a[0])).join('|');
+    for (const word of ['b', 'Service', 'calls']) expect(said).toContain(word);
+    const wide = canvas();
+    drawPicture(wide.el, shotOf('Wide', { ...picture, width: 20_000 }));
+    expect(wide.el.width).toBe(8000);
+    expect(pngOf(shotOf('Web app', picture), canvas('data:,').el)).toBeNull();
+    expect(pngOf(shotOf('Web app', picture), { getContext: () => null } as unknown as HTMLCanvasElement)).toBeNull();
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-55
+  it('is written within 2 seconds with 150 blocks and 400 connections', () => {
+    const roles = Array.from({ length: 149 }, (_, n) => role(`r${n}`));
+    const links = Array.from({ length: 400 }, (_, n) => link(`r${(n * 13) % 149}`, `r${(n * 29 + 7) % 149}`, { id: `l${n}` })).filter((l) => l.from !== l.to);
+    const picture = patternPicture({ pattern, roles, links });
+    const start = performance.now();
+    const xml = drawioOf(shotOf('Large', picture));
+    expect(performance.now() - start).toBeLessThan(2000);
+    expect(parts(xml, 'mxCell').filter((c) => c.edge === '1')).toHaveLength(picture.lines.length);
   });
 });

@@ -1418,6 +1418,8 @@ team-ws-change-principles-changed = hat die Grundsätze und Grenzen geändert
 # SM-AU-2, SM-AU-3, SM-AU-4, SM-AU-12, SM-AU-14 (amendments 2026-02-26 and 2026-12-13; Approved by the user).
 tree-principles = Grundsätze…
 principles-title = Grundsätze — { $workspace }
+principles-about = Was Ordin bevorzugen soll, wenn es in diesem Arbeitsbereich für Sie entscheidet.
+principles-about-register = Regeln für Ihre Systeme stehen unter „Architekturgrundsätze“.
 principles-switch = Ordin anhand dieser Grundsätze entscheiden lassen
 principles-switch-guidelines = Ohne Grundsätze nutzt Ordin seine eingebauten Richtlinien.
 principles-team-shared = Ihr Team teilt diese Grundsätze und Grenzen. Ob Ordin für Sie entscheidet, bleibt Ihre eigene Wahl.

@@ -10,6 +10,7 @@
   import { formatDate } from '../format/intl';
   import { t } from '../i18n/fluent';
   import Icon from '../icons/Icon.svelte';
+  import SaveButtons from './SaveButtons.svelte';
   import { getApp } from '../shell/context';
   import { openScreen } from '../shell/open-item';
   import { makeKey } from '../shell/screens';
@@ -152,8 +153,7 @@
             }}
           >
             <label>{t('conv-ask-about')} <input type="text" bind:value={ask.question} autocomplete="off" /></label>
-            <button type="submit" data-default="true">{t('conv-send')}</button>
-            <button type="button" onclick={() => (asking = null)}>{t('edit-cancel')}</button>
+            <SaveButtons small verb={t('conv-send')} oncancel={() => (asking = null)} />
             <ErrorLine error={ask.error} />
           </form>
         {/if}

@@ -1,12 +1,15 @@
 //! The reports on the register's items (RegisterService.md *Internal Logic* 15). The figures are
 //! computed by `ordin_types::domain::register::reports`, which the shared tier uses too.
 
+use std::collections::{HashMap, HashSet};
+
 use chrono::{DateTime, Utc};
 use ordin_types::domain::register::reports::{
-    RecordedRelation, RecordedVersion, ReportInputs, ReportPlan,
+    Assessments, RecordedRelation, RecordedVersion, ReportInputs, ReportPlan,
 };
 use ordin_types::domain::register::{CoreType, Tier};
 use ordin_types::time::Timestamp;
+use ordin_types::RegisterItemId;
 
 use crate::error::RegisterError;
 use crate::model::{RegisterRead, RegisterReadOf, ReportAnswer, ReportRequest};
@@ -34,6 +37,8 @@ impl Register {
             relation_versions: Vec::new(),
             differences: Vec::new(),
             planning: Vec::new(),
+            unpublished: HashSet::new(),
+            changed_at: HashMap::new(),
         };
         let rows = store::load_many(
             &self.inner.pool,
@@ -58,8 +63,23 @@ impl Register {
         }
         if plan.reads_planning() {
             let mut conn = self.inner.pool.acquire().await?;
-            let records = planning::load_many(&mut conn, self.id, planning::LIVE, &[]).await?;
+            let others = "record_kind NOT IN ('principle_assessment','principle_exception')";
+            let (which, binds) = match plan.assessments() {
+                Assessments::All => (planning::LIVE.to_owned(), Vec::new()),
+                Assessments::None => (format!("{} AND {others}", planning::LIVE), Vec::new()),
+                Assessments::Of(id) => (
+                    format!("{} AND ({others} OR subject_id = ?)", planning::LIVE),
+                    vec![id.to_string()],
+                ),
+            };
+            let records = planning::load_many(&mut conn, self.id, &which, &binds).await?;
+            // The mark in the record does not say so: an edit here makes a published record local again.
+            let unpublished = records.iter().filter(|row| row.base_revision.is_none());
+            inputs.unpublished = unpublished.map(|row| row.record.id()).collect();
             inputs.planning = records.into_iter().map(|row| row.record).collect();
+        }
+        if plan.reads_changed_at() {
+            inputs.changed_at = self.changed_at().await?;
         }
         let (figures, truncated) = plan.run(&inputs)?;
         tracing::info!(
@@ -73,6 +93,25 @@ impl Register {
             figures,
             truncated,
         })
+    }
+
+    /// When the newest version of each element was written.
+    async fn changed_at(&self) -> Result<HashMap<RegisterItemId, DateTime<Utc>>, RegisterError> {
+        let rows: Vec<(String, String)> = sqlx::query_as(
+            "SELECT v.item_id, v.recorded_at FROM register_versions v JOIN register_items i ON i.register_id = v.register_id AND i.id = v.item_id \
+             WHERE i.register_id = ? AND i.item_kind = 'element' AND v.recorded_to IS NULL",
+        )
+        .bind(self.id.to_string())
+        .fetch_all(&self.inner.pool)
+        .await?;
+        rows.into_iter()
+            .map(|(id, at)| {
+                Ok((
+                    serde_json::from_value(serde_json::Value::String(id))?,
+                    time(at)?,
+                ))
+            })
+            .collect()
     }
 
     /// Every version of the live elements of `core_type`, oldest first.

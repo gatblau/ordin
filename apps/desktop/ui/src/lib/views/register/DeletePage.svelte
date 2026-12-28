@@ -34,11 +34,14 @@
   const IDS_MAX = 2_000;
   type Scope = DeleteWhat['scope'];
   const SCOPES: readonly Scope[] = ['items', 'kinds', 'everything'];
+  /** The planning records that are deleted as whole kinds, beside the types of element. */
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-43
+  const PLANS = ['targets', 'patterns', 'principles'] as const;
   let scope = $state<Scope>('items');
   const ids = new SvelteSet<string>();
   const kinds = new SvelteSet<string>();
   let inventory = $state.raw<ReportAnswer | null>(null);
-  let plans = $state({ targets: 0, patterns: 0 });
+  let plans = $state({ targets: 0, patterns: 0, principles: 0 });
   let count = $state.raw<DeleteCount | null>(null);
   let error = $state<ServiceError | null>(null);
   let stale = $state(false);
@@ -53,13 +56,13 @@
   const groups = $derived(inventoryOf(inventory).groups);
   const rows = $derived([
     ...groups.flatMap((g) => g.cards.map((c) => ({ key: c.type as string, words: t(`register-type-${kebab(c.type)}`), count: c.active + c.archived }))),
-    ...(['targets', 'patterns'] as const).filter((k) => plans[k] > 0).map((k) => ({ key: k as string, words: t(`register-${k}`), count: plans[k] })),
+    ...PLANS.filter((k) => plans[k] > 0).map((k) => ({ key: k as string, words: t(`register-${k}`), count: plans[k] })),
   ]);
   const what = $derived.by((): DeleteWhat | null => {
     if (scope === 'everything') return { scope };
     if (scope === 'items') return ids.size === 0 || ids.size > IDS_MAX ? null : { scope, ids: [...ids] };
     if (kinds.size === 0) return null;
-    return { scope, types: [...kinds].filter((k) => k !== 'targets' && k !== 'patterns') as CoreType[], targets: kinds.has('targets'), patterns: kinds.has('patterns') };
+    return { scope, types: [...kinds].filter((k) => !(PLANS as readonly string[]).includes(k)) as CoreType[], targets: kinds.has('targets'), patterns: kinds.has('patterns'), principles: kinds.has('principles') };
   });
   const total = $derived(count === null ? 0 : count.elements + count.relations + count.planning + count.fields);
 
@@ -68,11 +71,11 @@
     void readKinds();
   });
   async function readKinds(): Promise<void> {
-    const [report, targets, patterns] = await Promise.all([handle.call('register.report', { tier: 'local', key: 'inventory', params: {} }), planningOf(handle, 'local', 'target'), planningOf(handle, 'local', 'pattern')]);
+    const [report, targets, patterns, principles] = await Promise.all([handle.call('register.report', { tier: 'local', key: 'inventory', params: {} }), planningOf(handle, 'local', 'target'), planningOf(handle, 'local', 'pattern'), planningOf(handle, 'local', 'principle')]);
     const got = outcome(report);
     inventory = got.value;
-    plans = { targets: targets.items.length, patterns: patterns.items.length };
-    error = got.error ?? targets.error ?? patterns.error;
+    plans = { targets: targets.items.length, patterns: patterns.items.length, principles: principles.items.length };
+    error = got.error ?? targets.error ?? patterns.error ?? principles.error;
   }
 
   let asked = 0;

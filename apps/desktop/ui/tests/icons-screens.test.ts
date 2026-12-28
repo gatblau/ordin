@@ -332,7 +332,7 @@ describe('Block actions V8 names', () => {
   });
 
   it('memory: Open Knowledge draws i-know; Ask for more changes (not Ask Ordin about …) draws none', () => {
-    expect(draw({ kind: 'memory', workspace_id: WS2, facts: [] })).toMatch(iconButton('know', 'Open Knowledge'));
+    expect(draw({ kind: 'memory', workspace_id: WS2, facts: [] })).toMatch(iconButton('know', 'Open Wiki'));
     const ref = (p: string) => ({ kind: 'place_file', place_id: 'p', relative_path: p });
     expect(draw({ kind: 'changes', before: ref('a.md'), after: ref('b.md'), view: 'text_differences' })).toMatch(/<button[^>]*>\s*Ask for more changes\s*<\/button>/);
   });

@@ -3,7 +3,6 @@
 //! Every call to the team server goes through the Server Connector.
 
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::sync::atomic::Ordering;
 use std::sync::Weak;
 use std::time::Duration;
 
@@ -11,7 +10,9 @@ use async_trait::async_trait;
 use ordin_approval::ApprovalRequest;
 use ordin_journal::{EventSink, JournalEvent, NewJournalEntry};
 use ordin_server_connector::{TeamMembershipView, TeamServerView};
-use ordin_types::domain::register::planning::{link_name, own_name, Outcome, PlanningRecord};
+use ordin_types::domain::register::planning::{
+    link_name, own_name, principle_title, Outcome, PlanningRecord,
+};
 use ordin_types::domain::register::rules::declaration_id;
 use ordin_types::domain::register::{
     CoreType, DraftState, ExtraFieldDecl, FieldKey, Provenance, RegisterChange, RegisterChangeSet,
@@ -963,6 +964,17 @@ impl Register {
                     name.unwrap_or_default()
                 )
             }
+            // spec: ordin-desktop/components/RegisterService#RGS-AP-11
+            PlanningRecord::Principle(_)
+            | PlanningRecord::PrincipleAssessment(_)
+            | PlanningRecord::PrincipleException(_) => {
+                let of = match record.parent() {
+                    Some(id) => planning::load(&mut conn, self.id, id).await?,
+                    None => None,
+                };
+                let name = of.as_ref().and_then(|p| own_name(&p.record));
+                principle_title(record, |_| name.map(str::to_owned)).unwrap_or_default()
+            }
         })
     }
 
@@ -1057,10 +1069,11 @@ impl Register {
             return Ok(());
         }
         let _team = self.inner.team.lock().await;
-        // Approved while the register is switched off: a card whose withdrawal failed, or one made by a
-        // call that was already running.
-        // spec: ordin-desktop/components/RegisterService#RGS-SW-2
-        if !self.inner.enabled.load(Ordering::SeqCst) {
+        // Approved while the register is off in its workspace: a card whose withdrawal failed, or one made by
+        // a call that was already running.
+        // spec: ordin-desktop/components/RegisterService#RGS-SW-6
+        let off = |w: &Waiting| !lock(&self.inner.enabled).contains(&w.workspace_id);
+        if waiting.as_ref().is_some_and(off) {
             self.settle_request(id, "withdrawn").await?;
             return Ok(());
         }
@@ -1267,14 +1280,24 @@ impl Register {
             };
         };
         if let Some(row) = live {
-            let theirs = planning::body(record)?;
-            if differing_fields(&planning::body(&row.record)?, &theirs).is_empty()
+            let (mine, theirs) = (planning::body(&row.record)?, planning::body(record)?);
+            if differing_fields(&mine, &theirs).is_empty()
                 && row.state != Stored::Draft(DraftState::Deleted)
             {
-                if row.base_revision == Some(revision) && row.state == clean {
+                // Only what the service wrote may differ: a newer one is taken, and one that is not
+                // newer leaves what was written here since.
+                // spec: ordin-desktop/components/RegisterService#RGS-AP-11
+                let written = |key: &&str| mine.get(*key) != theirs.get(*key);
+                let differs = planning::WRITTEN.iter().any(written);
+                if row.base_revision == Some(revision) && (row.state == clean || differs) {
                     return Ok(Applied::Same);
                 }
                 planning::clear_conflict(tx, self.id, id).await?;
+                if differs {
+                    return self
+                        .take_theirs(tx, Some(row), record, clean, revision)
+                        .await;
+                }
                 planning::settle(tx, self.id, id, clean, Some(revision), self.now()).await?;
                 return Ok(Applied::Updated);
             }
@@ -1290,18 +1313,23 @@ impl Register {
             Some(row) => store::transition(Some(row.state), Event::PullNewer)?,
             None => clean,
         };
+        self.take_theirs(tx, row.as_ref(), record, state, revision)
+            .await
+    }
+
+    /// Writes the pulled record in place of the one here.
+    async fn take_theirs(
+        &self,
+        tx: &mut Transaction<'_, Sqlite>,
+        row: Option<&PlanningRow>,
+        record: &PlanningRecord,
+        state: Stored,
+        revision: i64,
+    ) -> Result<Applied, RegisterError> {
         let mut record = record.clone();
         record.set_provenance(Provenance::Shared);
-        planning::write(
-            tx,
-            self.id,
-            row.as_ref(),
-            &record,
-            state,
-            Some(revision),
-            self.now(),
-        )
-        .await?;
+        let (base, now) = (Some(revision), self.now());
+        planning::write(tx, self.id, row, &record, state, base, now).await?;
         Ok(Applied::Updated)
     }
 
@@ -1630,37 +1658,24 @@ impl RegisterService {
         }
     }
 
-    /// Withdraws the publish cards that wait and were asked for from one workspace.
+    /// Withdraws the publish cards that wait and were asked for from one workspace. A failure does not keep
+    /// the others, and the first is returned.
     // spec: ordin-desktop/components/RegisterService#RGS-OR-2
+    // spec: ordin-desktop/components/RegisterService#RGS-SW-6
     pub(crate) async fn withdraw_cards_of(
         &self,
         workspace_id: WorkspaceId,
     ) -> Result<(), RegisterError> {
+        let mut outcome = Ok(());
         for (register, id) in pending_cards(&self.inner).await? {
             let from = lock(&self.inner.waiting).get(&id).map(|w| w.workspace_id);
             if from == Some(workspace_id) {
-                self.one(register).withdraw_card(id).await?;
+                if let Err(error) = self.one(register).withdraw_card(id).await {
+                    outcome = outcome.and(Err(error));
+                }
             }
         }
-        Ok(())
-    }
-
-    /// Withdraws every publish card that waits. Answers how many were, and the first failure; a failure
-    /// does not keep the others.
-    // spec: ordin-desktop/components/RegisterService#RGS-SW-2
-    pub(crate) async fn withdraw_every_card(&self) -> (usize, Result<(), RegisterError>) {
-        let cards = match pending_cards(&self.inner).await {
-            Ok(cards) => cards,
-            Err(error) => return (0, Err(error)),
-        };
-        let (mut withdrawn, mut outcome) = (0, Ok(()));
-        for (register, id) in cards {
-            match self.one(register).withdraw_card(id).await {
-                Ok(waited) => withdrawn += usize::from(waited),
-                Err(error) => outcome = outcome.and(Err(error)),
-            }
-        }
-        (withdrawn, outcome)
+        outcome
     }
 
     /// The person decided on a card (`approval_decided`): it is carried out on the register it was asked

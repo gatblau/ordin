@@ -468,163 +468,45 @@ async fn the_register_of_before_is_every_workspace_s_main_one() {
     let _ = core.quit(QuitReason::PersonQuit).await;
 }
 
-/// Starts the program over `dir`, and gives it with its answer to `register.enabled`.
-async fn started(dir: &TempDir) -> (Arc<crate::core::Core>, Value) {
-    let core = crate::core::Core::from_runner(wire_all(dir).await)
-        .await
-        .expect("a start");
-    let api = core.modules.service_api.clone().unwrap();
-    let section = json!({ "section": "architecture_register" });
-    let answer = call(&api, "settings.get", section).await.unwrap();
-    assert_eq!(answer["settings"].as_array().unwrap().len(), 1);
-    assert_eq!(answer["settings"][0]["key"], "register.enabled");
-    let value = answer["settings"][0]["value"].clone();
-    let service = core.modules.register.clone().unwrap();
-    assert_eq!(value, json!(service.enabled()));
-    (core, value)
-}
-
-/// What `preferences.json` holds for the switch.
-fn stored(core: &crate::core::Core) -> Value {
-    let file = std::fs::read(&core.paths.preferences).unwrap_or_else(|_| b"{}".to_vec());
-    serde_json::from_slice::<Value>(&file).unwrap()["register"]["enabled"].clone()
-}
-
-async fn stop(core: Arc<crate::core::Core>) {
-    let _ = core.quit(crate::core::QuitReason::PersonQuit).await;
-}
-
-// Scenario: Happy path — the value at first; Edge case — the last register is deleted
-// spec: ordin-desktop/components/OrdinDesktop#DSK-RG-10
+// Scenario: Happy path — an assessment by the person
+// spec: ordin-desktop/components/ServiceApi#SVC-RG-9
 #[tokio::test]
-async fn the_switch_is_decided_once_by_whether_there_is_a_register() {
-    let dir = TempDir::new("register-first-off");
-    let (core, value) = started(&dir).await;
-    assert_eq!((&value, stored(&core)), (&json!(false), json!(false)));
-    // A register made later does not turn it on.
-    let registers = core.modules.register.clone().unwrap();
-    registers.create("Mine".into(), None).await.unwrap();
-    stop(core).await;
-    drop(registers);
-    let (core, value) = started(&dir).await;
-    assert_eq!(value, json!(false));
-
-    // A computer from before the switch, with a register.
-    let preferences = core.paths.preferences.clone();
-    stop(core).await;
-    std::fs::remove_file(&preferences).unwrap();
-    let (core, value) = started(&dir).await;
-    assert_eq!((&value, stored(&core)), (&json!(true), json!(true)));
-    let pool = core.modules.journal.clone().unwrap();
-    let pool = pool.datastore().sqlite().unwrap().clone();
-    sqlx::query("DELETE FROM register_registers")
-        .execute(&pool)
-        .await
-        .unwrap();
-    stop(core).await;
-    let (core, value) = started(&dir).await;
-    assert_eq!(value, json!(true));
-
-    // The registers cannot be read: on for this run, and the next start decides.
-    stop(core).await;
-    std::fs::remove_file(&preferences).unwrap();
+async fn a_person_assesses_an_element_against_a_principle() {
+    let dir = TempDir::new("register-principles");
     let runner = wire_all(&dir).await;
-    let register = runner.modules.register.clone().unwrap();
-    let pool = runner.modules.journal.clone().unwrap();
-    let pool = pool.datastore().sqlite().unwrap().clone();
-    sqlx::query("ALTER TABLE register_registers RENAME TO away")
-        .execute(&pool)
-        .await
-        .unwrap();
-    let file = crate::prefs::Preferences::new(preferences.clone());
-    assert!(crate::core::register_at_first(&register, &file).await);
-    assert!(!preferences.exists());
-}
-
-// Scenario: Happy path — no restart; Error path — a value that is not a boolean; Edge case — the commands
-// while it is off
-// spec: ordin-desktop/components/OrdinDesktop#DSK-RG-9
-// spec: ordin-desktop/components/ServiceApi#SVC-RG-10
-#[tokio::test]
-async fn an_open_session_loses_the_tool_and_has_it_again() {
-    use ordin_mcp_front::{ProgramProfile, SessionGrant, ToolCaller};
-    let dir = TempDir::new("register-switch");
-    let runner = wire_all(&dir).await;
-    let registers = runner.modules.register.clone().unwrap();
-    registers.create("Mine".into(), None).await.unwrap();
-    let core = crate::core::Core::from_runner(runner).await.unwrap();
-    let api = core.modules.service_api.clone().unwrap();
-    let front = core.modules.mcp_front.clone().unwrap();
-    let (workspace, agent) = (
-        ordin_types::WorkspaceId::new(),
-        ordin_types::AgentInstanceId::new(),
+    let api = api(&runner, Arc::new(OnePath::default()));
+    let (at, _) = main_of(&api, &runner, "Payments").await;
+    let send = |name: &'static str, input: Value| call(&api, name, on(&at, input));
+    let element = json!({ "element": { "core_type": "application", "name": "Billing" } });
+    let made = send("register.upsert_element", element).await.unwrap();
+    let billing = made["element"]["id"].clone();
+    let save = |record: Value| send("register.upsert_planning", json!({ "record": record }));
+    let mut principle = json!({ "kind": "principle", "name": "Buy before build", "statement": "We buy.", "rationale": "r",
+        "test": "t", "applies_to": { "types": ["application"] }, "state": "agreed", "agreed_at": "2020-01-01T00:00:00.000Z" });
+    let agreed = save(principle.clone()).await.unwrap()["record"].clone();
+    assert_ne!(agreed["agreed_at"], principle["agreed_at"]);
+    principle["area"] = json!("kitchen");
+    let refused = save(principle).await;
+    assert_eq!(refused, Err("RGS_CORE_FIELD_VALUE".to_owned()));
+    let assessment = json!({ "kind": "principle_assessment", "principle": agreed["id"], "element": billing, "result": "follows",
+        "made_by": "agent", "element_name": "Other" });
+    let kept = save(assessment).await.unwrap()["record"].clone();
+    assert_eq!(
+        (&kept["made_by"], &kept["element_name"]),
+        (&json!("person"), &json!("Billing"))
     );
-    let read = Some(ordin_register::RegisterAccess::Read);
-    registers.set_access(workspace, agent, read).await.unwrap();
-    let run = ordin_types::RunId::new();
-    let grant = SessionGrant {
-        run_id: run,
-        workspace_id: workspace,
-        agent_instance_id: agent,
-        harness: ordin_types::domain::HarnessKind::ClaudeCode,
-        profile: ProgramProfile::Desktop,
-        caller: ToolCaller::Agent,
-        scope_id: None,
-        coding_task_id: None,
-        only_servers: None,
-    };
-    front.open_session(grant.clone()).await.unwrap();
-    let has_tool = |run| {
-        let tools = front.offered_tools(run).unwrap();
-        tools.iter().any(|t| t.server.as_str() == "register")
-    };
-    let offered = || has_tool(run);
-    assert!(offered());
-    let change = |value: Value| {
-        let input = json!({ "key": "register.enabled", "value": value });
-        call(&api, "settings.change", input)
-    };
-    let refused = change(json!("yes")).await.unwrap_err();
-    assert_eq!(refused, "DSK_PREFERENCE_VALUE_INVALID");
-    assert_eq!((stored(&core), registers.enabled()), (json!(true), true));
-    for on in [false, true] {
-        assert_eq!(change(json!(on)).await.unwrap()["value"], json!(on));
-        assert_eq!((stored(&core), registers.enabled()), (json!(on), on));
-        let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        while offered() != on {
-            assert!(
-                std::time::Instant::now() < until,
-                "the session follows {on}"
-            );
-            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-        }
-        let list = call(&api, "register.list", json!({})).await.unwrap();
-        assert_eq!(list[0]["name"], "Mine");
-    }
+    assert!(kept["made_at"].is_string());
 
-    // A session opened while it is off has the tool once it is on.
-    // spec: ordin-desktop/components/McpFront#MCP-LS-4
-    change(json!(false)).await.unwrap();
-    let later = ordin_types::RunId::new();
-    let grant = SessionGrant {
-        run_id: later,
-        ..grant
-    };
-    let opened = front.open_session(grant).await.unwrap();
-    assert!(opened.servers.iter().any(|s| s.name.as_str() == "register"));
-    assert!(!has_tool(later));
-    change(json!(true)).await.unwrap();
-    let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
-    while !has_tool(later) {
-        assert!(std::time::Instant::now() < until, "the later session");
-        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-    }
+    let read = json!({ "tier": "local", "id": kept["id"] });
+    let detail = send("register.get_planning", read).await.unwrap();
+    assert_eq!(detail["clashed_by"], json!([]));
+    let named = detail["names"].as_array().unwrap();
+    assert!(named.iter().any(|n| n["planning_kind"] == "principle"));
+    let check = json!({ "tier": "local", "key": "principle_check", "params": {} });
+    let check = send("register.report", check).await.unwrap();
+    assert_eq!(check["figures"][0]["value"][0]["follows"], 1);
 
-    // A file that cannot be written changes nothing.
-    std::fs::remove_file(&core.paths.preferences).unwrap();
-    std::fs::create_dir_all(core.paths.preferences.join("in-the-way")).unwrap();
-    let refused = change(json!(false)).await.unwrap_err();
-    assert_eq!(refused, "DSK_PREFERENCES_WRITE_FAILED");
-    assert!(registers.enabled());
-    stop(core).await;
+    let what = json!({ "scope": "kinds", "types": [], "targets": false, "patterns": false, "principles": true });
+    let count = send("register.count_deletion", json!({ "what": what })).await;
+    assert_eq!(count.unwrap()["planning"], 2);
 }

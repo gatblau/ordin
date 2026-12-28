@@ -10,6 +10,7 @@
 
   import { formatDate } from '../format/intl';
   import ActivityDot from '../blocks/ActivityDot.svelte';
+  import SaveButtons from './SaveButtons.svelte';
   import { t } from '../i18n/fluent';
   import { getApp } from '../shell/context';
   import { openScreen, openTarget } from '../shell/open-item';
@@ -195,8 +196,7 @@
         </label>
         <ErrorLine error={model.linkError} />
         <div class="dialog-buttons">
-          <button type="button" onclick={() => model.closeLink()}>{t('confirm-cancel')}</button>
-          <button type="submit" data-default="true" disabled={model.linkBusy}>{t('card-open')}</button>
+          <SaveButtons verb={t('card-open')} blocked={model.linkBusy} oncancel={() => model.closeLink()} />
         </div>
       </form>
     </div>

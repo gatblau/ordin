@@ -7,13 +7,13 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RG-8
   // spec: ordin-desktop/components/ScreensModule#SM-RG-10
   import { t } from '../../i18n/fluent';
-  import type { Criticality, FitLevel, ReportAnswer, Tier } from '../../service-api/register.gen';
+  import type { Criticality, ReportAnswer, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
   import EmptyView from './EmptyView.svelte';
   import { portfolioSections } from './register-document';
-  import { CRITICALITIES, FITS, PORTFOLIO, cellPoint, fieldWords, kebab, outcome, type RegisterHandle } from './register-model';
-  import { type FitRow, portfolioRows } from './view-layouts';
+  import { CRITICALITIES, FITS, PORTFOLIO, fieldWords, kebab, outcome, type RegisterHandle } from './register-model';
+  import { criticalityCorners, type FitRow, PORTFOLIO_CHART, type PortfolioMark, portfolioMarks, portfolioRows, QUADRANT_AT } from './view-layouts';
   import WidgetHeader from './WidgetHeader.svelte';
 
   interface Props {
@@ -42,49 +42,16 @@
     };
   });
 
-  type Row = FitRow;
-  interface Mark { n: number; row: Row; quadrant: (typeof PORTFOLIO)[number]; x: number; y: number; r: number }
-  const rowsOf = (key: (typeof PORTFOLIO)[number] | 'not_assessed'): Row[] => portfolioRows(answer, key);
+  const { left: LEFT, head: HEAD, foot: FOOT, cell: CELL, size: SIZE } = PORTFOLIO_CHART;
+  const marks = $derived(portfolioMarks(answer));
+  const unassessed = $derived(portfolioRows(answer, 'not_assessed'));
 
-  const LEFT = 100;
-  /** The strips above and below the grid that hold the quadrants' names, clear of every mark. */
-  const HEAD = 20;
-  const FOOT = 60;
-  const CELL = 100;
-  const SIZE = CELL * FITS.length;
-  const marks = $derived.by<Mark[]>(() => {
-    const all = PORTFOLIO.flatMap((quadrant) => rowsOf(quadrant).map((row) => ({ quadrant, row })));
-    const cellOf = (row: Row): string => `${row.business_fit}.${row.technical_fit}`;
-    const total = new Map<string, number>();
-    for (const { row } of all) total.set(cellOf(row), (total.get(cellOf(row)) ?? 0) + 1);
-    const placed = new Map<string, number>();
-    return all.map(({ quadrant, row }, i) => {
-      const cell = cellOf(row);
-      const n = placed.get(cell) ?? 0;
-      placed.set(cell, n + 1);
-      const p = cellPoint(n, total.get(cell) ?? 1, CELL);
-      const column = FITS.indexOf(row.technical_fit as FitLevel);
-      const up = FITS.indexOf(row.business_fit as FitLevel);
-      return { n: i + 1, row, quadrant, x: LEFT + column * CELL + p.x, y: HEAD + (FITS.length - 1 - up) * CELL + p.y, r: p.r };
-    });
-  });
-  const unassessed = $derived(rowsOf('not_assessed'));
-
-  /** The corners of each criticality's shape on a circle of radius 1; none is the circle itself. */
-  const SHAPES: Record<Criticality, [number, number][]> = {
-    none: [],
-    low: [[-0.8, -0.8], [0.8, -0.8], [0.8, 0.8], [-0.8, 0.8]],
-    medium: [[0, -1], [0.95, 0.75], [-0.95, 0.75]],
-    high: [[0, -1], [1, 0], [0, 1], [-1, 0]],
-    mission_critical: [[-0.5, -0.87], [0.5, -0.87], [1, 0], [0.5, 0.87], [-0.5, 0.87], [-1, 0]],
-  };
-  const corners = (c: Criticality, x: number, y: number, r: number): string => SHAPES[c].map(([dx, dy]) => `${x + dx * r},${y + dy * r}`).join(' ');
-  const QUADRANT_AT: Record<(typeof PORTFOLIO)[number], [number, number]> = { invest: [1, 0], migrate: [0, 0], tolerate: [1, 1], eliminate: [0, 1] };
+  const corners = (c: Criticality, x: number, y: number, r: number): string => criticalityCorners(c, x, y, r).map((p) => p.join(',')).join(' ');
 
   const criticalityWords = (c: Criticality): string => t(`register-criticality-${kebab(c)}`);
   const quadrantWords = (q: string): string => t(`register-portfolio-${q}`);
-  const markWords = (m: Mark): string => `${m.n}. ${m.row.name} · ${quadrantWords(m.quadrant)} · ${criticalityWords(m.row.criticality)}`;
-  const fitsOf = (row: Row): string =>
+  const markWords = (m: PortfolioMark): string => `${m.n}. ${m.row.name} · ${quadrantWords(m.quadrant)} · ${criticalityWords(m.row.criticality)}`;
+  const fitsOf = (row: FitRow): string =>
     (['business_fit', 'technical_fit'] as const)
       .filter((f) => row[f] !== null && row[f] !== undefined)
       .map((f) => ` · ${t('register-portfolio-fit', { fit: t(`register-field-${kebab(f)}`), level: fieldWords(f, row[f]) ?? '' })}`)

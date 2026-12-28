@@ -13,6 +13,8 @@
   import { formatTime } from '../../format/intl';
   import { t } from '../../i18n/fluent';
   import Icon from '../../icons/Icon.svelte';
+  import IconButton from '../IconButton.svelte';
+  import SaveButtons from '../SaveButtons.svelte';
   import { getApp } from '../../shell/context';
   import { makeKey } from '../../shell/screens';
   import { openScreen } from '../../shell/open-item';
@@ -148,7 +150,7 @@
               <button type="button" class="small" onclick={() => openLanguages(server)}>{t('server-languages')}</button>
             {/if}
             <button type="button" class="small" onclick={() => (model.confirmDisconnect = server.server_connection_id)}>{t('server-disconnect')}</button>
-            <button type="button" class="small" onclick={() => (model.confirmRemove = server.server_connection_id)}>{t('server-remove')}</button>
+            <IconButton icon="bin" label={t('server-remove')} onclick={() => (model.confirmRemove = server.server_connection_id)} />
           </span>
           {#if rowError !== undefined}
             <div class="row-error">
@@ -187,7 +189,7 @@
     <aside class="side-panel" aria-label={t('server-update-notes')}>
       <h4>{t('server-update-notes')}</h4>
       <Notes notes={notes.notes} />
-      <button type="button" onclick={() => (notes = null)}>{t('card-close')}</button>
+      <IconButton icon="remove" label={t('card-close')} onclick={() => (notes = null)} />
     </aside>
   {/if}
 </section>
@@ -210,8 +212,7 @@
     <p id="server-address-hint" class="hint">{t('server-address-hint')} {t('server-paste-line-hint')}</p>
     <label>{t('server-code')} <input type="password" bind:value={model.code} autocomplete="off" /></label>
     <div class="row-actions">
-      <button type="submit" data-default="true" disabled={model.busy}>{t('server-connect-verb')}</button>
-      <button type="button" onclick={() => model.cancelConnect()}>{t('confirm-cancel')}</button>
+      <SaveButtons verb={t('server-connect-verb')} blocked={model.busy} oncancel={() => model.cancelConnect()} />
     </div>
     <ErrorLine error={model.connectError} />
   </form>

@@ -9,6 +9,7 @@
   import { registerActionHandler } from '../search/actions';
   import { i18n, t } from '../i18n/fluent';
   import Icon from '../icons/Icon.svelte';
+  import SaveButtons from '../views/SaveButtons.svelte';
   import ErrorLine from '../views/ErrorLine.svelte';
   import type { ServiceError } from '../service-api/types.gen';
   import { getApp } from './context';
@@ -182,8 +183,7 @@
           <input bind:this={nameField} bind:value={newName} />
         </label>
         <div class="new-workspace-buttons">
-          <button type="submit" class="small" data-default="true" disabled={newName.trim() === ''}>{t('rail-new-workspace-create')}</button>
-          <button type="button" class="small" onclick={() => (naming = false)}>{t('confirm-cancel')}</button>
+          <SaveButtons small verb={t('rail-new-workspace-create')} blocked={newName.trim() === ''} oncancel={() => (naming = false)} />
         </div>
         <ErrorLine error={createError} onretry={() => void createWorkspace()} />
       </form>

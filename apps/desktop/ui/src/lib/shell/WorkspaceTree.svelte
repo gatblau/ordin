@@ -19,7 +19,6 @@
   import { autonomySwitchOf } from '../views/principles/autonomy-switch.svelte';
   import RenameWorkspace from '../views/workspaces/RenameWorkspace.svelte';
   import { REGISTER_READS } from '../views/register/register-model';
-  import { registerSwitchOf } from '../views/register/register-switch.svelte';
   import { getApp } from './context';
   import AgentsTreeGroup from './AgentsTreeGroup.svelte';
   import ArchitectureTreeGroup from './ArchitectureTreeGroup.svelte';
@@ -27,8 +26,7 @@
   import { workspacesWithCode } from './code-tree.svelte';
   import DashboardsTreeGroup from './DashboardsTreeGroup.svelte';
   import DocumentsTreeGroup from './DocumentsTreeGroup.svelte';
-  import KnowledgeTreeGroup from './KnowledgeTreeGroup.svelte';
-  import MemoryTreeRow from './MemoryTreeRow.svelte';
+  import KnowledgeGroup from './KnowledgeGroup.svelte';
   import MinutesTreeGroup from './MinutesTreeGroup.svelte';
   import { openScreen } from './open-item';
   import { SCREEN_IDS } from './screens';
@@ -36,7 +34,9 @@
   import WorkflowsTreeGroup from './WorkflowsTreeGroup.svelte';
   import { importWorkflowFile, pickWorkflowFile } from './workflow-import';
   import ErrorLine from '../views/ErrorLine.svelte';
-  import type { ServiceError } from '../service-api/types.gen';
+  import type { ServiceError, WorkspaceFunction } from '../service-api/types.gen';
+  import WorkspaceFunctionsMenu from './WorkspaceFunctionsMenu.svelte';
+  import { functionsOf, showsFunction } from './workspace-functions.svelte';
   import WorkspaceShareMark from './WorkspaceShareMark.svelte';
   import { sharingOffered, WorkspaceShare } from './workspace-share.svelte';
 
@@ -51,20 +51,17 @@
   // The groups under a workspace, the commands each one needs (the rail never invents an entry) and the
   // icon each draws (cross-cutting/VisualDesign.md V8; Knowledge and What Ordin remembers in the memory tint).
   // Documents is drawn by DocumentsTreeGroup, before these (SM-RL-1).
-  const GROUPS: ReadonlyArray<{ screen: string; label: string; commands: readonly string[]; icon: IconName; tint?: string }> = [
+  const GROUPS: ReadonlyArray<{ screen: string; label: string; commands: readonly string[]; icon: IconName; function?: WorkspaceFunction }> = [
     { screen: SCREEN_IDS.workflows, label: 'tree-workflows', commands: ['workflows.list'], icon: 'crew' },
     { screen: SCREEN_IDS.dashboards, label: 'tree-dashboards', commands: ['dashboards.list'], icon: 'chart' },
-    { screen: SCREEN_IDS.email, label: 'tree-email', commands: ['mail.list_messages'], icon: 'mail' },
-    { screen: SCREEN_IDS.telegram, label: 'tree-telegram', commands: ['telegram.links'], icon: 'chat' },
-    { screen: SCREEN_IDS.slack, label: 'tree-slack', commands: ['slack.links'], icon: 'chat' },
+    { screen: SCREEN_IDS.email, label: 'tree-email', commands: ['mail.list_messages'], icon: 'mail', function: 'email' },
+    { screen: SCREEN_IDS.telegram, label: 'tree-telegram', commands: ['telegram.links'], icon: 'chat', function: 'telegram' },
+    { screen: SCREEN_IDS.slack, label: 'tree-slack', commands: ['slack.links'], icon: 'chat', function: 'slack' },
     { screen: SCREEN_IDS.running, label: 'tree-running', commands: ['workspaces.tree'], icon: 'run' },
-    { screen: SCREEN_IDS.knowledge, label: 'tree-knowledge', commands: ['knowledge.list'], icon: 'know', tint: 'memory' },
-    { screen: SCREEN_IDS.memory, label: 'tree-memory', commands: ['memory.get'], icon: 'memory', tint: 'memory' },
   ];
 
-  // SM-TW-7: Team activity sits after Running now and before Knowledge.
-  // spec: ordin-desktop/components/ScreensModule#SM-TW-7
-  const TEAM_AT = GROUPS.findIndex((g) => g.screen === SCREEN_IDS.knowledge);
+  const offeredIn = (backend: BackendState, workspaceId: string, g: (typeof GROUPS)[number]): boolean =>
+    answersAll(backend, g.commands) && (g.function === undefined || showsFunction(backend, workspaceId, g.function));
 
   // The workspace row's ⋯ menu (`tree-add`): the workspace whose menu is open.
   let menuFor = $state<string | null>(null);
@@ -116,7 +113,7 @@
   const lifecycle = (backend: BackendState) => lifecycleOf(backend, app.shell);
   const hasMenu = (backend: BackendState): boolean => {
     const offered = lifecycle(backend).offered;
-    return answers(backend, 'workspaces.add_link') || answers(backend, 'workflows.import') || offered.rename || offered.archive || offered.remove || sharingOffered(backend) || principlesOffered(backend);
+    return answers(backend, 'workspaces.add_link') || answers(backend, 'workflows.import') || offered.rename || offered.archive || offered.remove || sharingOffered(backend) || principlesOffered(backend) || backend.kind === 'local';
   };
 
   // SM-AU-2: **Principles…** after **Rename…**, in the ⋯ and right-click menus of a local backend's workspace,
@@ -130,12 +127,10 @@
     for (const backend of backends) if (backend.kind === 'local' && answersAll(backend, PRINCIPLES_COMMANDS)) void autonomySwitchOf(backend.handle).load();
   });
 
-  // SM-RG-46: **Architecture** is drawn only while the register is switched on, once that is known.
-  // spec: ordin-desktop/components/ScreensModule#SM-RG-46
-  const REGISTER_COMMANDS = ['settings.get', ...REGISTER_READS] as const;
-  const registerUsed = (backend: BackendState): boolean => answersAll(backend, REGISTER_COMMANDS) && registerSwitchOf(backend.handle).enabled === true;
+  // SM-FN-1, SM-FN-3: what each workspace shows, read when it is drawn and on each of its changes.
+  // spec: ordin-desktop/components/ScreensModule#SM-FN-3
   $effect(() => {
-    for (const backend of backends) if (answersAll(backend, REGISTER_COMMANDS)) void registerSwitchOf(backend.handle).load();
+    for (const backend of backends) for (const w of backend.workspaces) functionsOf(backend, w.id)?.follow(backend.workspaceRevision(w.id));
   });
 
   function openPrinciples(backend: BackendState, workspaceId: string, name: string): void {
@@ -178,6 +173,15 @@
       if (workspaceId !== null) openScreen(app, app.shell.openBackend, workspaceId, ADD_TO_WORKSPACE_SCREEN);
     });
   });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-FN-1
+  function moveInMenu(event: KeyboardEvent & { currentTarget: HTMLElement }): void {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    event.preventDefault();
+    const entries = [...event.currentTarget.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)')];
+    const at = entries.indexOf(document.activeElement as HTMLElement);
+    entries[(at + (event.key === 'ArrowDown' ? 1 : entries.length - 1)) % entries.length]?.focus();
+  }
 
   function focusFirst(node: HTMLElement): void {
     node.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
@@ -228,18 +232,12 @@
     <WorkflowsTreeGroup {backend} {workspaceId} />
   {:else if group.screen === SCREEN_IDS.dashboards}
     <!-- SM-DB-3: the Dashboards row lists the kept dashboards under it. -->
-    <DashboardsTreeGroup {backend} {workspaceId} />
+    {#if showsFunction(backend, workspaceId, 'dashboards')}<DashboardsTreeGroup {backend} {workspaceId} />{/if}
     <!-- SM-MIN-1: Minutes, after Dashboards, only when the backend answers the minutes group. -->
-    {#if answers(backend, 'minutes.list')}<MinutesTreeGroup {backend} {workspaceId} />{/if}
-  {:else if group.screen === SCREEN_IDS.knowledge}
-    <!-- SM-KT-1: the Knowledge row opens the screen and unfolds to its pages. -->
-    <KnowledgeTreeGroup {backend} {workspaceId} />
-  {:else if group.screen === SCREEN_IDS.memory}
-    <!-- SM-MRC-1: the Memory row's menu holds Clear memory…. -->
-    <MemoryTreeRow {backend} {workspaceId} />
+    {#if answers(backend, 'minutes.list') && showsFunction(backend, workspaceId, 'minutes')}<MinutesTreeGroup {backend} {workspaceId} />{/if}
   {:else}
   <div role="treeitem" aria-selected="false" tabindex="-1" class="tree-leaf">
-    <button type="button" class="tree-row" class:leaf={group.screen === SCREEN_IDS.knowledge || group.screen === SCREEN_IDS.memory} onclick={() => openScreen(app, backend.id, workspaceId, group.screen)}><span class="icon-tile" data-tint={group.tint}><Icon name={group.icon} /></span>{t(group.label)}</button>
+    <button type="button" class="tree-row" onclick={() => openScreen(app, backend.id, workspaceId, group.screen)}><span class="icon-tile"><Icon name={group.icon} /></span>{t(group.label)}</button>
   </div>
   {/if}
 {/snippet}
@@ -283,7 +281,7 @@
             <button type="button" class="tree-action" tabindex="-1" aria-haspopup="menu" aria-expanded={menuFor === key} aria-label={t('more-actions-for', { name: workspace.name })} title={t('more-actions-tip')} onclick={(e) => { e.stopPropagation(); openMenu(backend, workspace.id); }}><Icon name="more" /></button>
           </span>
           {#if menuFor === key}
-            <div role="menu" tabindex="-1" class="tree-menu-list" aria-label={t('tree-node-menu', { name: workspace.name })} use:focusFirst onclick={(e) => e.stopPropagation()} onkeydown={(e) => { e.stopPropagation(); if (e.key === 'Escape') menuFor = null; }}>
+            <div role="menu" tabindex="-1" class="tree-menu-list" aria-label={t('tree-node-menu', { name: workspace.name })} use:focusFirst onclick={(e) => e.stopPropagation()} onkeydown={(e) => { e.stopPropagation(); if (e.key === 'Escape') menuFor = null; else moveInMenu(e); }}>
               {#if answers(backend, 'workspaces.add_link')}<button type="button" role="menuitem" onclick={() => addTo(backend, workspace.id)}><Icon name="plus" />{t('tree-add')}</button>{/if}
               {#if answers(backend, 'workflows.import')}<button type="button" role="menuitem" onclick={() => importInto(backend, workspace.id)}><Icon name="plus" />{t('workflow-import')}</button>{/if}
               {#if sharingOffered(backend) && share.known}
@@ -322,6 +320,7 @@
               {#if workspacesWithCode.has(workspace.id) && answersAll(backend, ['workspaces.code_settings', 'workspaces.set_workflow_commit'])}<button type="button" role="menuitem" onclick={() => { menuFor = null; openCodeSettings(backend, workspace.id); }}><Icon name="info" />{t('code-settings')}</button>{/if}
               {#if offered.rename}<button type="button" role="menuitem" onclick={() => { menuFor = null; lifecycle(backend).startRename(workspace.id); }}><Icon name="edit" />{t('ws-rename')}</button>{/if}
               {#if principlesOffered(backend)}<button type="button" role="menuitem" onclick={() => openPrinciples(backend, workspace.id, workspace.name)}><Icon name="info" />{t('tree-principles')}</button>{/if}
+              {#if functionsOf(backend, workspace.id) !== null}<WorkspaceFunctionsMenu functions={functionsOf(backend, workspace.id)!} team={share.shared} />{/if}
               {#if offered.archive}<button type="button" role="menuitem" onclick={() => { menuFor = null; void lifecycle(backend).archive(workspace); }}><Icon name="fold" />{t('ws-archive')}</button>{/if}
               {#if offered.remove}<button type="button" role="menuitem" onclick={() => { menuFor = null; void lifecycle(backend).askBin(workspace, 'rail'); }}><Icon name="bin" />{t('ws-remove')}</button>{/if}
             </div>
@@ -340,16 +339,16 @@
           {#if answers(backend, 'files.list_folder')}<DocumentsTreeGroup {backend} workspaceId={workspace.id} />{/if}
           <!-- SM-CG-1: Code, after Documents, while the workspace links a code repository and Code is shown. -->
           {#if answersAll(backend, ['workspaces.links', 'projects.for_place', 'files.list_folder'])}<CodeTreeGroup {backend} workspaceId={workspace.id} />{/if}
-          {#if answers(backend, 'agents.list')}<AgentsTreeGroup {backend} workspaceId={workspace.id} />{/if}
-          <!-- SM-RG-11: Architecture, after Agents, when the build has the register and it is switched on (SM-RG-46). -->
-          {#if registerUsed(backend)}<ArchitectureTreeGroup {backend} workspaceId={workspace.id} />{/if}
-          {#each GROUPS.slice(0, TEAM_AT).filter((g) => answersAll(backend, g.commands)) as group (group.screen)}
+          {#if answers(backend, 'agents.list') && showsFunction(backend, workspace.id, 'agents')}<AgentsTreeGroup {backend} workspaceId={workspace.id} />{/if}
+          <!-- SM-RG-11: Architecture, after Agents, when the build has the register and the workspace shows it (SM-FN-3). -->
+          {#if answersAll(backend, REGISTER_READS) && showsFunction(backend, workspace.id, 'architecture')}<ArchitectureTreeGroup {backend} workspaceId={workspace.id} />{/if}
+          {#each GROUPS.filter((g) => offeredIn(backend, workspace.id, g)) as group (group.screen)}
             {@render groupRow(backend, workspace.id, group)}
           {/each}
+          <!-- SM-TW-7: Team activity sits after Running now and before Knowledge. -->
           <TeamActivityTreeRow {backend} workspaceId={workspace.id} />
-          {#each GROUPS.slice(TEAM_AT).filter((g) => answersAll(backend, g.commands)) as group (group.screen)}
-            {@render groupRow(backend, workspace.id, group)}
-          {/each}
+          <!-- SM-KG-1: Knowledge, last, with the wiki and the memory in it. -->
+          {#if showsFunction(backend, workspace.id, 'knowledge')}<KnowledgeGroup {backend} workspaceId={workspace.id} />{/if}
         </div>
       {/if}
     {/each}

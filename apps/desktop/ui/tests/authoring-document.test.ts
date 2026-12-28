@@ -148,3 +148,33 @@ describe('SM-NS-4 — the document page', () => {
   });
 });
 
+
+describe('SM-ND-3 — other text documents are edited as plain text', () => {
+  const at = async (path: string, text: string, over: Record<string, unknown> = {}) => {
+    const made = await backendWith({ setup: (tr) => {
+      tr.on('files.preview', ok({ kind: 'text', markdown: false, text, truncated: false, ...over })).on('files.versions', ok([])).on('home.document_opened', ok({})).on('files.save_edit', ok(version(1)));
+    } });
+    const c = new DocumentController(made.handle, PLACE, path, WS, () => undefined);
+    await c.load();
+    return { ...made, c };
+  };
+
+  // spec: ordin-desktop/components/ScreensModule#SM-ND-3
+  it('saves what was typed, with the line ends a text field has', async () => {
+    const { c, transport } = await at('prices.csv', 'a,1\r\nb,2\r\n');
+    expect(c.canEdit).toBe(true);
+    c.startEdit();
+    expect([c.draft, c.dirty]).toEqual(['a,1\nb,2\n', false]);
+    c.draft += 'c,3\n';
+    await c.save();
+    expect(transport.sentOf('files.save_edit')[0]?.input).toEqual({ place_id: PLACE, path: 'prices.csv', text: 'a,1\nb,2\nc,3\n' });
+  });
+
+  // The preview of a Word file can be its words: saving them would destroy the file.
+  // spec: ordin-desktop/components/ScreensModule#SM-ND-3
+  it('is not offered for a Word file, a file cut short or one whose characters could not be read', async () => {
+    expect((await at('offer.docx', 'Dear reader')).c.canEdit).toBe(false);
+    expect((await at('big.csv', 'a', { truncated: true })).c.canEdit).toBe(false);
+    expect((await at('old.txt', 'caf\ufffd')).c.canEdit).toBe(false);
+  });
+});

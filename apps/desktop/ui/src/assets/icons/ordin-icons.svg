@@ -80,4 +80,5 @@
   <symbol id="i-sync" viewBox="0 0 16 16"><path d="M2.83 6.12A5.5 5.5 0 0 1 13.42 7.04"/><path d="M11.73 5.63L13.42 7.04L14.52 5.13"/><path d="M13.17 9.88A5.5 5.5 0 0 1 2.58 8.96"/><path d="M4.27 10.37L2.58 8.96L1.48 10.87"/></symbol>
   <symbol id="i-zoom-in" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.7"/><path d="M10.5 10.5l3.7 3.7M7 5v4M5 7h4"/></symbol>
   <symbol id="i-zoom-out" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.7"/><path d="M10.5 10.5l3.7 3.7M5 7h4"/></symbol>
+  <symbol id="i-enlarge" viewBox="0 0 16 16"><path d="M9.3 6.7l4.2-4.2M10 2.5h3.5V6M6.7 9.3l-4.2 4.2M2.5 10v3.5H6"/></symbol>
 </svg>

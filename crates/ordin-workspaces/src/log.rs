@@ -262,6 +262,18 @@ pub(crate) fn autonomy_set(workspace_id: WorkspaceId, on: bool) {
     );
 }
 
+/// `workspace.function_set` (WS-FN-2).
+// spec: ordin-desktop/components/WorkspaceService#WS-FN-2
+pub(crate) fn function_set(workspace_id: WorkspaceId, function: &'static str, on: bool) {
+    tracing::info!(
+        component = COMPONENT,
+        workspace_id = workspace_id.to_string().as_str(),
+        function,
+        on,
+        "workspace.function_set"
+    );
+}
+
 #[cfg(test)]
 mod discard_log_tests {
     use super::*;

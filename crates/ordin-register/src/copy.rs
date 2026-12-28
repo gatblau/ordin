@@ -1,9 +1,11 @@
-//! Copying elements and patterns from another register into the one a workspace uses (RegisterService.md
-//! RGS-NR-5 and RGS-OR-4). A copy has ids of its own and no tie to what it was copied from.
+//! Copying elements, patterns and principles from another register into the one a workspace uses (RegisterService.md
+//! RGS-NR-5, RGS-OR-4 and RGS-AP-12). A copy has ids of its own and no tie to what it was copied from.
 
 use std::collections::HashMap;
 
-use ordin_types::domain::register::planning::{PlanningKind, PlanningRecord};
+use ordin_types::domain::register::planning::{
+    own_name, PlanningKind, PlanningRecord, PrincipleState,
+};
 use ordin_types::domain::register::rules::{self, declaration_id};
 use ordin_types::domain::register::{
     Element, ElementStatus, ExtraFieldDecl, FieldKey, Provenance, RegisterAt,
@@ -72,6 +74,9 @@ impl RegisterService {
                                 .await?
                         }
                         CopyWhat::Pattern(id) => main.copy_pattern(&mut tx, &source, id).await?,
+                        CopyWhat::Principle(id) => {
+                            main.copy_principle(&mut tx, &source, id).await?
+                        }
                     };
                     copied.items += one.items;
                     copied.left_out.extend(one.left_out);
@@ -264,6 +269,92 @@ impl Register {
             id: copy,
             items,
             left_out,
+        })
+    }
+
+    /// The copy is a draft of its own: what a principle is joined to and what was recorded under it belong
+    /// to the other register, also when a pattern or another principle is copied beside it.
+    // spec: ordin-desktop/components/RegisterService#RGS-AP-12
+    async fn copy_principle(
+        &self,
+        tx: &mut Transaction<'_, Sqlite>,
+        source: &Register,
+        id: RegisterItemId,
+    ) -> Result<One, RegisterError> {
+        let row = planning::load(tx, source.id, id)
+            .await?
+            .filter(|row| row.state.live());
+        let Some(PlanningRecord::Principle(mut principle)) = row.map(|row| row.record) else {
+            return Err(RegisterError::NotFound);
+        };
+        let objectives = std::mem::take(&mut principle.objectives);
+        let patterns = std::mem::take(&mut principle.patterns);
+        let initiatives = std::mem::take(&mut principle.initiatives);
+        let clashes = std::mem::take(&mut principle.clashes);
+        let elements = [&objectives[..], &initiatives[..]].concat();
+        let elements = planning::names_of(tx, source.id, &elements).await?;
+        let element = |id: &RegisterItemId| {
+            let found = elements.get(id).map(|(name, ..)| name.clone());
+            found.unwrap_or_default()
+        };
+        let clashing: Vec<RegisterItemId> = clashes.iter().map(|c| c.principle).collect();
+        let wanted = serde_json::to_string(&[&patterns[..], &clashing[..]].concat())?;
+        let part = "id IN (SELECT value FROM json_each(?))";
+        let records = planning::load_many(tx, source.id, part, &[wanted]).await?;
+        let record = |id: &RegisterItemId| {
+            let found = records.iter().find(|row| row.record.id() == *id);
+            let name = found.and_then(|row| own_name(&row.record));
+            name.unwrap_or_default().to_owned()
+        };
+        let mut left: Vec<LeftOutWhat> = Vec::new();
+        left.extend(
+            objectives
+                .iter()
+                .map(|id| LeftOutWhat::Objective { name: element(id) }),
+        );
+        left.extend(
+            patterns
+                .iter()
+                .map(|id| LeftOutWhat::Pattern { name: record(id) }),
+        );
+        left.extend(
+            initiatives
+                .iter()
+                .map(|id| LeftOutWhat::Initiative { name: element(id) }),
+        );
+        left.extend(
+            clashing
+                .iter()
+                .map(|id| LeftOutWhat::Clash { name: record(id) }),
+        );
+        let part = format!("{} AND parent_id = ?", planning::LIVE);
+        let under = planning::load_many(tx, source.id, &part, &[id.to_string()]).await?;
+        let count = |kind| {
+            let of = under.iter().filter(|row| row.record.kind() == kind);
+            u32::try_from(of.count()).unwrap_or(u32::MAX)
+        };
+        let assessments = count(PlanningKind::PrincipleAssessment);
+        let exceptions = count(PlanningKind::PrincipleException);
+        if assessments > 0 {
+            left.push(LeftOutWhat::Assessments { count: assessments });
+        }
+        if exceptions > 0 {
+            left.push(LeftOutWhat::Exceptions { count: exceptions });
+        }
+        principle.id = RegisterItemId::new();
+        principle.state = PrincipleState::Draft;
+        principle.agreed_at = None;
+        let (copy, on) = (principle.id, principle.name.clone());
+        self.add_planning(tx, PlanningRecord::Principle(principle))
+            .await?;
+        let left_out = left.into_iter().map(|what| LeftOut {
+            on: on.clone(),
+            what,
+        });
+        Ok(One {
+            id: copy,
+            items: 1,
+            left_out: left_out.collect(),
         })
     }
 }

@@ -116,7 +116,7 @@ pub fn generate() -> Vec<(&'static str, String)> {
                 &base,
                 "// The rows and types of a build with the `register` switch only (SVC-RG-1).\n",
                 ("RegisterCommands", "REGISTER_IPC_NAMES"),
-            ),
+            ) + &default_types(),
         ));
     }
     if cfg!(feature = "team-workspace") {
@@ -132,6 +132,33 @@ pub fn generate() -> Vec<(&'static str, String)> {
         ));
     }
     files
+}
+
+/// The types offered for a new principle of each area, so the screens hold no copy of their own.
+// spec: ordin-desktop/components/ServiceApi#SVC-RG-9
+#[cfg(feature = "register")]
+fn default_types() -> String {
+    use ordin_types::domain::register::planning::PrincipleArea;
+    let json = |value: Value| value.to_string();
+    let mut out = String::from(
+        "\nexport const PRINCIPLE_DEFAULT_TYPES: Readonly<Record<PrincipleArea, readonly CoreType[]>> = {\n",
+    );
+    for area in PrincipleArea::ALL {
+        let types: Vec<String> = area
+            .default_types()
+            .iter()
+            .map(|t| json(serde_json::json!(t)))
+            .collect();
+        let area = json(serde_json::json!(area));
+        out.push_str(&format!("  {area}: [{}],\n", types.join(", ")));
+    }
+    out.push_str("};\n");
+    out
+}
+
+#[cfg(not(feature = "register"))]
+fn default_types() -> String {
+    String::new()
 }
 
 fn pretty(schema: &Value) -> String {

@@ -8,6 +8,7 @@
   import { t } from '../../i18n/fluent';
   import type { Workspace } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
+  import SaveButtons from '../SaveButtons.svelte';
   import { WORKSPACE_NAME_MAX, WorkspaceLifecycle } from './lifecycle.svelte';
 
   interface Props {
@@ -46,8 +47,7 @@
       <input bind:this={field} bind:value={name} maxlength={WORKSPACE_NAME_MAX} {onkeydown} />
     </label>
     <div class="buttons">
-      <button type="submit" class="small" data-default="true" disabled={!can}>{t('ws-rename-verb')}</button>
-      <button type="button" class="small" onclick={() => model.cancelRename()}>{t('confirm-cancel')}</button>
+      <SaveButtons small verb={t('ws-rename-verb')} blocked={!can} oncancel={() => model.cancelRename()} />
     </div>
     <ErrorLine error={model.renameError} onretry={() => void model.rename(workspace.id, name)} />
   </form>

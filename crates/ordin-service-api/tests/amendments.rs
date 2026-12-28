@@ -33,7 +33,8 @@ use support::*;
 // +1 after app.open_link (OrdinDesktop.md DSK-OL-1).
 // +8 with the LeanIX group (SVC-LX-1, SVC-LX-2).
 // +2 with knowledge.link_targets and knowledge.page_headings (SVC-KOB-1).
-const ROWS: usize = (if cfg!(feature = "minutes") { 542 } else { 522 })
+// +2 with workspaces.functions and workspaces.set_function (SVC-FN-1, SVC-FN-2).
+const ROWS: usize = (if cfg!(feature = "minutes") { 546 } else { 526 })
     + if cfg!(feature = "authoring") { 11 } else { 0 }
     // The register rows (SVC-RG-1) and the remote team modules' rows (SVC-TS-1).
     + if cfg!(feature = "register") { 38 } else { 0 }
@@ -2674,4 +2675,48 @@ fn edge_embeds_are_additive_fields_of_the_page_view() {
     let required = schema["required"].as_array().cloned().unwrap_or_default();
     assert!(!required.contains(&json!("embeds")), "embeds is optional");
     assert!(schema["properties"]["embeds"].is_object());
+}
+
+// ---- Architecture principles ----
+
+// Scenario: Edge case — a build without the switch
+// spec: ordin-desktop/components/ServiceApi#SVC-RG-9
+#[tokio::test]
+async fn edge_case_a_principle_check_in_a_build_without_the_register() {
+    let api = no_switch_desktop(json!({}));
+    let input = json!({ "at": { "in": "main", "workspace_id": WS }, "tier": "local", "key": "principle_check" });
+    let (_, json) = handle_local(&api, "register.report", input).await;
+    assert_eq!(json["error"]["code"], "SVC_NOT_IN_THIS_VERSION");
+    assert!(api.calls().is_empty());
+}
+
+// Scenario: Error path — an incomplete deletion
+// spec: ordin-desktop/components/ServiceApi#SVC-RG-9
+#[cfg(feature = "register")]
+#[test]
+fn error_path_an_incomplete_deletion() {
+    let input = |what: Value| json!({ "at": { "in": "main", "workspace_id": WS }, "what": what });
+    let mut what = json!({ "scope": "kinds", "types": [], "targets": false, "patterns": false });
+    let incomplete = refused("register.count_deletion", input(what.clone()));
+    assert_eq!(incomplete.code, "SVC_INPUT_INVALID");
+    what["principles"] = json!(true);
+    assert!(accept_local("register.count_deletion", input(what)).is_ok());
+}
+
+// The screens take the types offered for each area from here.
+// spec: ordin-desktop/components/ServiceApi#SVC-RG-9
+#[cfg(feature = "register")]
+#[test]
+fn the_types_of_each_area_are_generated() {
+    let files = ordin_service_api::typescript::generate();
+    let (_, text) = files.iter().find(|(n, _)| *n == "register.gen.ts").unwrap();
+    for line in [
+        "  \"general\": [\"application\", \"platform\"],\n",
+        "  \"governance\": [\"initiative\"],\n",
+        "export interface PrincipleAssessment ",
+        "export interface ClashedBy ",
+        "\"principle_check\"",
+    ] {
+        assert!(text.contains(line), "{line}");
+    }
 }

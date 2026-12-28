@@ -43,6 +43,8 @@ describe('SM-IC-3 — the rail and the tree', () => {
   it('Happy path — the tree draws its icons', async () => {
     const app = await treeApp();
     app.prefs.setExpanded([`${LOCAL}:${WS}`]);
+    // Memory stands in the Knowledge row (SM-KG-1).
+    app.prefs.setKnowledgeUnfolded([`${LOCAL}:${WS}!`]);
     const out = plain(html(SideRail, {}, app));
     const drawn = icons(out);
     for (const name of ['home', 'search', 'plus', 'chev', 'ws', 'docs', 'agent', 'know', 'memory']) expect(drawn, name).toContain(name);

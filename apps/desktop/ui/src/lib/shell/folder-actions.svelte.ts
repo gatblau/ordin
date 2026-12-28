@@ -18,12 +18,12 @@ import { t } from '../i18n/fluent';
 import type { FolderBinTicket, GroupBinTicket, ServiceError } from '../service-api/types.gen';
 import type { BackendState } from '../store/backend-state.svelte';
 import type { AppContext } from './context';
-import { asFolder, bare, focusKey, focusNext, parentOf, renameUnfolded, setUnfolded, type FolderTarget } from './folders.svelte';
+import { asFolder, bare, focusKey, focusNext, newDocument, newDocumentScope, parentOf, renameUnfolded, setUnfolded, type FolderTarget } from './folders.svelte';
 import { linksUnder } from './filing.svelte';
 import { linkMovable } from './move.svelte';
 import { itemOfTab, ScreenAreaState } from './screen-area.svelte';
 import { makeKey, SCREEN_IDS } from './screens';
-import { isGroupFolder } from './own-folder';
+import { isGroupFolder, isKnowledgePath, isOwnFolder } from './own-folder';
 
 /**
  * A name already there: the backend's sentence names no one (its `{ $name }` is never filled), so the
@@ -116,6 +116,11 @@ export class FolderActions {
   canCreateIn(placeId: string, folder: string): boolean {
     return this.#group(placeId, folder) ? answers(this.backend, 'workspaces.create_group') : this.canCreate;
   }
+  /** SM-ND-1: New document… in a folder of a place; the knowledge folder has New page… instead. */
+  // spec: ordin-desktop/components/ScreensModule#SM-ND-1
+  canCreateDocumentIn(placeId: string, folder: string): boolean {
+    return answers(this.backend, 'files.create_document') && !(isOwnFolder(this.backend, placeId) && isKnowledgePath(folder));
+  }
   /** SM-GR-3: Rename… of a folder row. */
   canRenameIn(placeId: string, folder: string): boolean {
     return this.#group(placeId, folder) ? answers(this.backend, 'workspaces.rename_group') : this.canRename;
@@ -165,6 +170,14 @@ export class FolderActions {
   startNew(target: FolderTarget): void {
     this.#nextAction();
     this.naming = { mode: 'new', target };
+  }
+
+  /** SM-ND-2: unfolds the folder and draws the row the new document's name is typed in. */
+  // spec: ordin-desktop/components/ScreensModule#SM-ND-2
+  startDocument(target: FolderTarget): void {
+    this.#nextAction();
+    this.onunfold(target.placeId, target.folder);
+    newDocument.at = { where: 'tree', scope: newDocumentScope(this.backend.id, this.workspaceId), target };
   }
 
   startRename(target: FolderTarget): void {

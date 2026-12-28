@@ -1,6 +1,7 @@
 //! The architecture register as a PDF (OrdinDesktop.md DSK-RG-5): texts, tables and drawings made of
-//! boxes, lines and words. Portrait A4 pages; a drawing wider than it is tall has a landscape page of its
-//! own, one too large to be read on A4 has a larger page, and only one too large for A0 is cut over several.
+//! boxes, lines and words. A drawing stays with the title and texts before it, and what follows goes on under
+//! it: on portrait A4 when it can be read there, else on landscape A4. One too large to be read on A4 has a
+//! larger page, and only one too large for A0 is cut over several.
 
 use ordin_service_api::commands::register::{
     BoxForm, DocPart, DocShape, LineStyle, RegisterDocument, Tone,
@@ -13,6 +14,8 @@ use super::{
 
 /// The smallest text a page shows, in points.
 const TEXT_MIN: f32 = 6.0;
+/// The smallest text at which a drawing is read with ease: it keeps its place on the page down to this size.
+const TEXT_EASY: f32 = 7.5;
 /// The size of a box's lines and of a line's label, in the drawing's own units.
 const BOX_TEXT: f32 = 12.0;
 const LABEL_TEXT: f32 = 10.0;
@@ -138,6 +141,11 @@ impl Book {
             self.done.push(page);
         }
         self.y = self.page.height - MARGIN;
+    }
+
+    /// Whether the page is larger than A4.
+    fn large(&self) -> bool {
+        self.page.width.max(self.page.height) > PAGE_H + 1.0
     }
 
     fn landscape(&self) -> bool {
@@ -547,50 +555,105 @@ struct Drawing<'a> {
     says: &'a str,
 }
 
-impl Book {
-    /// A drawing, scaled to its page and never enlarged. It takes the smallest sheet on which its text can
-    /// be read, and is cut over several when A0 is not enough; `heading` is the section's, when the drawing
-    /// is the first thing in it.
+/// A text that stands before a drawing on the same page: its size, whether it is bold and the room after it.
+struct Lead<'a>(&'a str, f32, bool, f32);
+
+/// The page a drawing asks for: its form, how many sheets above A4, the scale there, and whether even the
+/// largest leaves its text too small.
+#[derive(Clone, Copy)]
+struct Place {
+    landscape: bool,
+    larger: i32,
+    scale: f32,
+    cut: bool,
+}
+
+/// The height of `text` with `more` room after it, on lines of `width` points.
+fn tall(text: &str, size: f32, bold: bool, more: f32, width: f32) -> f32 {
+    wrapped(text, size, bold, width).len() as f32 * size * 1.4 + more
+}
+
+impl Drawing<'_> {
+    fn text(&self) -> f32 {
+        smallest(self.shapes).unwrap_or(TEXT_MIN)
+    }
+
+    /// The room its words take under it; none when they are so long that they go on to the next page.
+    fn under(&self, width: f32) -> f32 {
+        Some(tall(self.says, BODY_SIZE, false, 8.0, width))
+            .filter(|h| *h <= SAYS_MAX_H)
+            .unwrap_or(0.0)
+    }
+
+    /// The scale at which it fits `width` by `height` points with its words under it; never enlarged.
+    fn fit(&self, width: f32, height: f32) -> f32 {
+        ((width / self.width).min((height - self.under(width)) / self.height)).min(1.0)
+    }
+
+    /// The smallest page on which it can be read under what stands before it. Portrait, unless its text
+    /// would be small there and landscape shows it larger.
     // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-11
-    fn drawing(
-        &mut self,
-        of: &Drawing,
-        heading: Option<&str>,
-        part_of: &dyn Fn(usize, usize) -> String,
-    ) {
-        let landscape = of.width > of.height;
-        let text = smallest(of.shapes).unwrap_or(TEXT_MIN);
-        // On a sheet: the heights of the heading, of the words under the drawing and of the room between
-        // them, and the scale at which the drawing fits.
-        let on = |larger: i32| {
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-13
+    fn place(&self, lead: &[Lead]) -> Place {
+        let text = self.text();
+        let on = |landscape: bool, larger: i32| {
             let sheet = blank(landscape, larger);
             let inner = sheet.width - 2.0 * MARGIN;
-            let tall = |text: &str, size: f32, bold: bool, more: f32| {
-                wrapped(text, size, bold, inner).len() as f32 * size * 1.4 + more
-            };
-            let head = heading.map_or(0.0, |text| tall(text, HEADING_SIZE, true, 6.0));
-            let under = Some(tall(of.says, BODY_SIZE, false, 8.0))
-                .filter(|h| *h <= SAYS_MAX_H)
-                .unwrap_or(0.0);
-            let whole = sheet.height - 2.0 * MARGIN - under - head;
-            let fit = (inner / of.width).min(whole / of.height).min(1.0);
-            (head, under, whole, fit)
+            let before: f32 = lead.iter().map(|l| tall(l.0, l.1, l.2, l.3, inner)).sum();
+            self.fit(inner, sheet.height - 2.0 * MARGIN - before)
         };
-        let readable = (0..SHEETS).find(|larger| text * on(*larger).3 >= TEXT_MIN);
-        let cut = readable.is_none();
+        let best = |larger: i32| {
+            let (portrait, landscape) = (on(false, larger), on(true, larger));
+            if text * portrait >= TEXT_EASY || portrait >= landscape {
+                (false, portrait)
+            } else {
+                (true, landscape)
+            }
+        };
+        let readable = (0..SHEETS).find(|larger| text * best(*larger).1 >= TEXT_MIN);
         let larger = readable.unwrap_or(SHEETS - 1);
-        let (head, under, whole, fit) = on(larger);
-        let scale = if cut { TEXT_MIN / text } else { fit };
-        if landscape || larger > 0 {
-            self.fresh_sheet(landscape, larger);
+        let (landscape, scale) = best(larger);
+        Place {
+            landscape,
+            larger,
+            scale,
+            cut: readable.is_none(),
+        }
+    }
+}
+
+impl Book {
+    /// A drawing, scaled to its page and never enlarged. It stays on the page in hand when it can be read
+    /// there, else it takes the page of its `place` and is cut over several when A0 is not enough.
+    /// `expected` says that the page in hand was opened for it.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-11
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-13
+    fn drawing(&mut self, of: &Drawing, expected: bool, part_of: &dyn Fn(usize, usize) -> String) {
+        let text = of.text();
+        let here = of.fit(self.inner_width(), self.room());
+        let least = if expected { TEXT_MIN - 0.01 } else { TEXT_EASY };
+        let stays = text * here >= least || here >= 0.95;
+        let Place {
+            landscape,
+            larger,
+            scale,
+            cut,
+        } = if stays {
+            Place {
+                landscape: self.landscape(),
+                larger: 0,
+                scale: here,
+                cut: false,
+            }
         } else {
-            // On this page when it still fits here, else on the next.
-            self.need(head + of.height * scale + under);
+            of.place(&[])
+        };
+        if !stays {
+            self.fresh_sheet(landscape, larger);
         }
-        if let Some(text) = heading {
-            self.write(text, HEADING_SIZE, true);
-            self.y -= 6.0;
-        }
+        let scale = if cut { TEXT_MIN / text } else { scale };
+        let under = of.under(self.inner_width());
+        let whole = self.room() - under;
 
         let part_w = self.inner_width() / scale;
         let part_h = if cut {
@@ -653,12 +716,14 @@ impl Book {
             self.y -= shown.1 * scale;
         }
         self.y -= 8.0;
+        let large = self.large();
         if under == 0.0 {
-            self.fresh(false);
+            self.fresh(!large && self.landscape());
         }
         self.write(of.says, BODY_SIZE, false);
         self.y -= BODY_SIZE;
-        if landscape || larger > 0 {
+        // What follows a drawing on a larger sheet goes on to A4.
+        if self.large() {
             self.fresh(false);
         }
     }
@@ -691,6 +756,23 @@ impl Book {
     }
 }
 
+fn drawing_of(part: &DocPart) -> Option<Drawing<'_>> {
+    match part {
+        DocPart::Drawing {
+            width,
+            height,
+            shapes,
+            says,
+        } => Some(Drawing {
+            width: *width,
+            height: *height,
+            shapes,
+            says,
+        }),
+        _ => None,
+    }
+}
+
 pub(in crate::dashboard_export) fn write(
     document: &RegisterDocument,
     part_of: &dyn Fn(usize, usize) -> String,
@@ -700,36 +782,58 @@ pub(in crate::dashboard_export) fn write(
         page: blank(false, 0),
         y: PAGE_H - MARGIN,
     };
-    book.write(&document.title, TITLE_SIZE, true);
-    book.write(&document.as_of, SUBTITLE_SIZE, false);
-    for section in &document.sections {
-        book.y -= HEADING_SIZE;
-        let mut heading = Some(section.heading.as_str());
-        for part in &section.parts {
-            if !matches!(part, DocPart::Drawing { .. }) {
-                if let Some(text) = heading.take() {
-                    book.heading(text);
-                }
+    for (n, section) in document.sections.iter().enumerate() {
+        // The title, the heading and the texts before the section's first drawing stay with it.
+        let first = section
+            .parts
+            .iter()
+            .position(|part| !matches!(part, DocPart::Text { .. }));
+        let drawn = first.and_then(|at| Some((at, drawing_of(section.parts.get(at)?)?)));
+        let mut lead = Vec::new();
+        if n == 0 {
+            lead.push(Lead(&document.title, TITLE_SIZE, true, 0.0));
+            lead.push(Lead(&document.as_of, SUBTITLE_SIZE, false, 0.0));
+        }
+        lead.push(Lead(
+            &section.heading,
+            HEADING_SIZE,
+            true,
+            HEADING_SIZE + 6.0,
+        ));
+        for part in &section.parts[..first.unwrap_or(0)] {
+            if let DocPart::Text { text } = part {
+                lead.push(Lead(text, BODY_SIZE, false, BODY_SIZE * 0.6));
             }
+        }
+        let place = drawn.as_ref().map(|(_, of)| of.place(&lead));
+        // A drawing that must be cut has its pages to itself.
+        let place = place.filter(|place| !place.cut);
+        let (landscape, larger) = place.map_or((false, 0), |p| (p.landscape, p.larger));
+        if larger > 0 || book.large() || landscape != book.landscape() {
+            book.fresh_sheet(landscape, larger);
+        } else if let (Some(place), Some((_, of))) = (place, &drawn) {
+            let inner = book.inner_width();
+            let before: f32 = lead.iter().map(|l| tall(l.0, l.1, l.2, l.3, inner)).sum();
+            book.need(before + of.height * place.scale + of.under(inner));
+        }
+        if n == 0 {
+            book.write(&document.title, TITLE_SIZE, true);
+            book.write(&document.as_of, SUBTITLE_SIZE, false);
+        }
+        book.y -= HEADING_SIZE;
+        book.heading(&section.heading);
+        for (at, part) in section.parts.iter().enumerate() {
             match part {
                 DocPart::Text { text } => {
                     book.write(text, BODY_SIZE, false);
                     book.y -= BODY_SIZE * 0.6;
                 }
                 DocPart::Table { columns, rows } => book.table(columns, rows),
-                DocPart::Drawing {
-                    width,
-                    height,
-                    shapes,
-                    says,
-                } => {
-                    let of = Drawing {
-                        width: *width,
-                        height: *height,
-                        shapes,
-                        says,
-                    };
-                    book.drawing(&of, heading.take(), part_of);
+                DocPart::Drawing { .. } => {
+                    if let Some(of) = drawing_of(part) {
+                        let expected = place.is_some() && first == Some(at);
+                        book.drawing(&of, expected, part_of);
+                    }
                 }
             }
         }
@@ -869,6 +973,30 @@ mod tests {
         assert!(pages[0].1.contains(" Payments programme) Tj"));
     }
 
+    // spec: ordin-desktop/components/ScreensModule#SM-RG-43
+    #[test]
+    fn the_principles_of_the_report_read_back_by_area() {
+        let columns = json!(["Name", "Statement", "Strength", "State of the principle"]);
+        let pages = render(json!([{ "heading": "Architecture principles", "parts": [
+            { "part": "text", "text": "Application" },
+            { "part": "table", "columns": columns, "rows": [["APP-1 Buy", "We buy.", "Must", "Draft"]] },
+            { "part": "text", "text": "Security" },
+            { "part": "table", "columns": columns, "rows": [["Keep safe", "Data is safe.", "Should", "Draft"]] }] }]));
+        let at = |text: &str| {
+            let found = pages[0].1.find(&format!("({text}) Tj"));
+            found.unwrap_or_else(|| panic!("{text} is not in the PDF"))
+        };
+        let order = [
+            "Architecture principles",
+            "Application",
+            "APP-1 Buy",
+            "Security",
+            "Keep safe",
+        ];
+        assert!(order.map(at).is_sorted());
+        assert!(at("Must") < at("Should"));
+    }
+
     // Scenario: Edge case — a very wide drawing
     // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-5
     #[test]
@@ -926,13 +1054,59 @@ mod tests {
                 (side(2), side(3))
             })
             .collect();
-        // The picture is on an A3 page of its own; what is before and after it stays on A4.
-        assert_eq!(sides, [(595, 842), (841, 1191), (595, 842)]);
+        // The picture is on an A3 page with the title; what is after it stays on A4.
+        assert_eq!(sides, [(841, 1191), (595, 842)]);
         for n in 0..33 {
-            assert!(pages[1].1.contains(&format!("(Item {n}.) Tj")));
+            assert!(pages[0].1.contains(&format!("(Item {n}.) Tj")));
         }
-        assert!(sizes(&pages[1].1).iter().all(|size| *size >= 6.0));
-        assert!(pages[2].1.contains("(After it.) Tj"));
+        assert!(pages[0].1.contains("(Target) Tj") && pages[0].1.contains("(Draft) Tj"));
+        assert!(sizes(&pages[0].1).iter().all(|size| *size >= 6.0));
+        assert!(pages[1].1.contains("(After it.) Tj"));
+    }
+
+    // The application portfolio and the overlap heat map are a little wider than tall, a roadmap is much wider.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-11
+    #[test]
+    fn a_drawing_shares_its_page_with_the_title_and_the_table() {
+        let view = |width: f32, height: f32| {
+            let shapes = json!([
+                square(0.0, 0.0, "First", "square"),
+                square(width - 120.0, height - 60.0, "Last", "square")
+            ]);
+            json!([{ "heading": "View", "parts": [{ "part": "text", "text": "As of today" }, drawing(width, height, shapes),
+                { "part": "table", "columns": ["Name"], "rows": [["Row"]] }] }])
+        };
+        for (width, height, landscape) in [
+            (510.0, 480.0, false),
+            (700.0, 300.0, false),
+            (1_050.0, 200.0, true),
+        ] {
+            let pages = render(view(width, height));
+            assert_eq!(pages.len(), 1, "{width} by {height}");
+            assert_eq!(pages[0].0, landscape, "{width} by {height}");
+            for text in [
+                "Architecture register",
+                "View",
+                "As of today",
+                "First",
+                "Last",
+                "Row",
+            ] {
+                assert!(pages[0].1.contains(&format!("({text}) Tj")), "{text}");
+            }
+        }
+    }
+
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-11
+    #[test]
+    fn a_section_does_not_leave_its_heading_behind() {
+        let tall = |name: &str| drawing(120.0, 420.0, json!([square(0.0, 0.0, name, "square")]));
+        let pages = render(json!([
+            { "heading": "One", "parts": [tall("A")] }, { "heading": "Two", "parts": [tall("B")] }
+        ]));
+        assert_eq!(pages.len(), 2);
+        assert!(!pages[0].1.contains("(Two) Tj"));
+        assert!(pages[1].1.contains("(Two) Tj") && pages[1].1.contains("(B) Tj"));
     }
 
     // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-5

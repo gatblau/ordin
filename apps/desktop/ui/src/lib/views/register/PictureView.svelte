@@ -8,10 +8,18 @@
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-22
   // spec: ordin-desktop/components/ScreensModule#SM-RG-30
-  import { onMount, type Snippet } from 'svelte';
+  // **Enlarge** shows the same picture over the whole window: the `dialog` it stands in is opened again as a
+  // modal one, so nothing in it is drawn afresh.
+  //
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-54
+  import { onMount, tick, type Snippet, untrack } from 'svelte';
 
   import { t } from '../../i18n/fluent';
   import Icon from '../../icons/Icon.svelte';
+  import IconButton from '../IconButton.svelte';
+  import ErrorLine from '../ErrorLine.svelte';
+  import type { FileKind, SavedWords } from './picture-files';
+  import PlanningMenu from './PlanningMenu.svelte';
   import { outline, pathOf, type Picture, type PictureBlock, type PictureLine, type Point } from './picture';
 
   interface Drag {
@@ -22,7 +30,15 @@
   }
   interface Props {
     label: string;
+    /** What the picture is of: the title of the enlarged view. */
+    name: string;
     picture: Picture;
+    /** The switch and choices of the picture, above it. */
+    choices?: Snippet;
+    /** Saves the picture as a file, from the enlarged view's ⋯ menu. */
+    onsave?: (kind: FileKind) => Promise<SavedWords>;
+    /** Something outside the picture has to be read, so the enlarged view gives way to it. */
+    attention?: boolean;
     /** The block or connection that is chosen. */
     chosen?: string | null;
     drag?: Drag | null;
@@ -35,9 +51,9 @@
     lineMenu?: Snippet<[PictureLine]>;
     children?: Snippet;
   }
-  let { label, picture, chosen = $bindable(null), drag = null, worded = true, onblock = null, onkey, blockMenu, lineMenu, children }: Props = $props();
+  let { label, name, picture, choices, onsave, attention = false, chosen = $bindable(null), drag = null, worded = true, onblock = null, onkey, blockMenu, lineMenu, children }: Props = $props();
 
-  const [SMALLEST, LARGEST, STEP] = [0.3, 2, 1.25];
+  const [LARGEST, STEP] = [2, 1.25];
   /** Below this the words cannot be read, so a large picture starts here and scrolls. */
   const READABLE = 0.7;
   const EDGE = 12;
@@ -45,6 +61,46 @@
   let box = $state<HTMLElement | null>(null);
   let scale = $state(1);
   let lit = $state<string | null>(null);
+
+  // ---- enlarged ----
+  let host = $state<HTMLDialogElement | null>(null);
+  let big = $state(false);
+  let saved = $state.raw<SavedWords | null>(null);
+  /** The scale the picture had on its screen. */
+  let before = 1;
+  const SMALLEST = $derived(big ? 0.1 : 0.3);
+  async function enlarge(): Promise<void> {
+    if (host === null) return;
+    before = scale;
+    saved = null;
+    big = true;
+    host.close();
+    host.showModal();
+    await tick();
+    scale = bounded(fitting());
+    host.querySelector<HTMLElement>('[data-close]')?.focus();
+  }
+  export function shrink(): void {
+    if (!big || host === null) return;
+    big = false;
+    host.close();
+    host.setAttribute('open', '');
+    scale = before;
+    void tick().then(() => host?.querySelector<HTMLElement>('[data-enlarge]')?.focus());
+  }
+  $effect(() => {
+    if (attention) untrack(shrink);
+  });
+  function onescape(e: KeyboardEvent): void {
+    if (!big || e.key !== 'Escape' || e.defaultPrevented) return;
+    e.preventDefault();
+    e.stopPropagation();
+    shrink();
+  }
+  const save = (kind: FileKind) => async (): Promise<void> => {
+    saved = null;
+    saved = (await onsave?.(kind)) ?? null;
+  };
 
   const bounded = (n: number): number => Math.min(LARGEST, Math.max(SMALLEST, n));
   const fitting = (): number => (box === null || box.clientWidth === 0 ? 1 : Math.min(1, (box.clientWidth - 2) / picture.width, (box.clientHeight - 2) / picture.height));
@@ -123,12 +179,29 @@
   }
 </script>
 
-<div class="picture">
-  <div class="tools">
+{#snippet zoom()}
     <button type="button" class="icon-button" aria-label={t('register-zoom-in')} title={t('register-zoom-in')} disabled={scale >= LARGEST} onclick={() => (scale = bounded(scale * STEP))}><Icon name="zoom-in" /></button>
     <button type="button" class="icon-button" aria-label={t('register-zoom-out')} title={t('register-zoom-out')} disabled={scale <= SMALLEST} onclick={() => (scale = bounded(scale / STEP))}><Icon name="zoom-out" /></button>
     <button type="button" class="icon-button" aria-label={t('register-zoom-fit')} title={t('register-zoom-fit')} onclick={() => (scale = bounded(fitting()))}><Icon name="expand" /></button>
-  </div>
+{/snippet}
+
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions (Escape closes the enlarged view, as it does every dialog) -->
+<dialog open class="picture" class:big role={big ? 'dialog' : 'group'} aria-label={big ? label : undefined} bind:this={host} onkeydown={onescape} oncancel={(e) => { e.preventDefault(); shrink(); }}>
+  {#if big}
+    <div class="bar">
+      <h3>{name}</h3>
+      {@render choices?.()}
+      <span class="acts">
+        {@render zoom()}
+        {#if onsave}<PlanningMenu {name} entries={[{ label: 'register-save-pdf', run: () => void save('pdf')() }, { label: 'register-save-png', run: () => void save('png')() }, { label: 'register-save-drawio', run: () => void save('drawio')() }]} />{/if}
+        <IconButton icon="remove" close label={t('register-enlarge-close')} onclick={shrink} />
+      </span>
+    </div>
+    {#if saved !== null}<ErrorLine error={saved.error} />{/if}
+    <p class="saved" role="status">{saved?.said ?? ''}</p>
+  {:else}{@render choices?.()}{/if}
+  <div class="frame">
+  {#if !big}<div class="tools">{@render zoom()}{#if picture.blocks.length > 0}<button type="button" class="icon-button" data-enlarge aria-label={t('register-enlarge')} title={t('register-enlarge')} onclick={() => void enlarge()}><Icon name="enlarge" /></button>{/if}</div>{/if}
   <div class="scroll" class:open={drag !== null} role="region" aria-label={label} bind:this={box}>
     <div class="drawing" class:joining={pull?.joining} style:width="{picture.width * scale}px" style:height="{picture.height * scale}px" style:--scale={scale}>
       <svg width={picture.width * scale} height={picture.height * scale} viewBox="0 0 {picture.width} {picture.height}" aria-hidden="true">
@@ -181,15 +254,69 @@
       </ul>
     </div>
   </div>
-  {@render children?.()}
-</div>
+  </div>
+  <div class="under">{@render children?.()}</div>
+</dialog>
 
 <style>
   .picture {
-    position: relative;
+    position: static;
     display: flex;
     flex-direction: column;
     gap: var(--space-sm);
+    inline-size: auto;
+    max-inline-size: none;
+    max-block-size: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+  }
+  .picture.big {
+    position: fixed;
+    inset: 0;
+    box-sizing: border-box;
+    inline-size: 100vw;
+    block-size: 100dvh;
+    padding: var(--space-md);
+    background: var(--color-surface);
+  }
+  .frame {
+    position: relative;
+    min-block-size: 0;
+  }
+  .big .frame {
+    flex: 1;
+    display: flex;
+  }
+  .bar,
+  .acts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-sm) var(--space-md);
+  }
+  .acts {
+    gap: var(--space-06);
+    margin-inline-start: auto;
+  }
+  .bar h3,
+  .saved {
+    margin: 0;
+  }
+  .saved:empty {
+    display: none;
+  }
+  .under {
+    display: contents;
+  }
+  .big .under {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    max-block-size: 25dvh;
+    overflow: auto;
   }
   .tools {
     position: absolute;
@@ -207,6 +334,13 @@
     border: 1px solid var(--color-line);
     border-radius: var(--radius-md);
     background: var(--color-background);
+  }
+  .big .scroll {
+    flex: 1;
+    max-block-size: none;
+  }
+  .big .drawing {
+    margin-inline: auto;
   }
   /* Room to drag a block past the last one. */
   .scroll.open {

@@ -36,6 +36,7 @@ pub const ALL_CODES: &[&str] = &[
     "FILE_MOVE_PLACE_REFUSED",
     "FILE_MOVE_TARGET_EXISTS",
     "FILE_NAME_INVALID",
+    "FILE_NEW_KIND_UNSUPPORTED",
     "FILE_NOT_FOUND",
     "FILE_NOT_GRANTED",
     "FILE_NOT_KEPT_BEFORE_RUN",
@@ -138,6 +139,9 @@ pub enum FileError {
     /// FS-FO-2, FS-FO-3: a folder or file name that can't be used.
     #[error("FILE_NAME_INVALID")]
     NameInvalid,
+    /// FS-ND-2: a new document whose ending is of no text document.
+    #[error("FILE_NEW_KIND_UNSUPPORTED")]
+    NewKindUnsupported,
     /// FS-FO-1.
     #[error("FILE_FOLDER_PLACE_REFUSED")]
     FolderPlaceRefused,
@@ -200,6 +204,7 @@ impl FileError {
             FileError::MoveIntoItself => "FILE_MOVE_INTO_ITSELF",
             FileError::MovePlaceRefused => "FILE_MOVE_PLACE_REFUSED",
             FileError::NameInvalid => "FILE_NAME_INVALID",
+            FileError::NewKindUnsupported => "FILE_NEW_KIND_UNSUPPORTED",
             FileError::FolderPlaceRefused => "FILE_FOLDER_PLACE_REFUSED",
             FileError::FolderTooDeep => "FILE_FOLDER_TOO_DEEP",
             FileError::FolderKept => "FILE_FOLDER_KEPT",

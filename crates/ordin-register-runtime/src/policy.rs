@@ -6,7 +6,8 @@ use std::collections::{HashMap, HashSet};
 use chrono::{DateTime, Utc};
 use ordin_team_server::{ConflictPolicy, PolicyRefusal};
 use ordin_types::domain::register::planning::{
-    self, ItemType, PlanningContext, PlanningKind, PlanningRecord, TargetLine, TargetState,
+    self, ItemType, PlanningContext, PlanningKind, PlanningRecord, PrincipleState, TargetLine,
+    TargetState,
 };
 use ordin_types::domain::register::{
     check_relation, rules, CoreType, Element, ExtraFieldDecl, LiveRelation, Provenance,
@@ -546,6 +547,18 @@ async fn validate_planning(
                 PlanningRecord::TargetLine(line) if agreed(line) => {
                     context.line_of_agreed(line_of(&line.id), Some(line))
                 }
+                // A later time says that it was drafted, changed and agreed again before this publish.
+                // spec: ordin-desktop/components/RegisterRuntime#RRT-AP-2
+                PlanningRecord::Principle(next) => match previous {
+                    Some(PlanningRecord::Principle(before))
+                        if before.state == PrincipleState::Agreed
+                            && next.state == PrincipleState::Agreed
+                            && before.agreed_at == next.agreed_at =>
+                    {
+                        planning::principle_fixed(before, next)
+                    }
+                    _ => Ok(()),
+                },
                 _ => Ok(()),
             });
         if let Err(refusal) = checked {

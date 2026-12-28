@@ -349,6 +349,26 @@ impl MinutesService {
             .collect())
     }
 
+    /// Whether a recording is being made in the workspace.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-FN-2
+    pub fn records_in(&self, workspace_id: WorkspaceId) -> bool {
+        let state = self.lock();
+        state
+            .recording
+            .as_ref()
+            .is_some_and(|r| r.view().workspace_id == workspace_id)
+    }
+
+    /// Whether a recording of the workspace is on disk; its job is made only once `run` has started.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-FN-1
+    pub fn has_recordings(&self, workspace_id: WorkspaceId) -> bool {
+        self.workspace_folders().into_iter().any(|(id, root)| {
+            id == workspace_id
+                && std::fs::read_dir(WorkspaceFolders { root }.recordings())
+                    .is_ok_and(|mut entries| entries.next().is_some())
+        })
+    }
+
     /// B2, B6: a job not finished is cancelled; one waiting for the notice loses its transcript
     /// file.
     pub async fn cancel_job(&self, job_id: MinutesJobId) -> Result<MinutesJob, MinutesError> {

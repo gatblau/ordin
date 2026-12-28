@@ -152,6 +152,22 @@ describe('The principles screen (SM-AU-3, SM-AU-4, SM-AU-12, SM-AU-13)', () => {
     expect(rows(target, 1)).toEqual(['Never pay above list price']);
   });
 
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-44
+  it('says what these principles are for, and names the register\'s only where the workspace shows Architecture', async () => {
+    const about = async (groups: string[], on: boolean): Promise<string> => {
+      const { target } = await screen(['Cost first'], [], (t) => t.on('service.hello', ok(hello(LOCAL, groups))).on('workspaces.functions', ok([{ function: 'architecture', shown: on, in_use: false }])));
+      const said = clean(target.querySelector('.about')?.textContent);
+      if (drawn !== null) void unmount(drawn);
+      drawn = null;
+      document.body.innerHTML = '';
+      return said;
+    };
+    const first = 'What Ordin should favour when it decides for you in this workspace.';
+    expect(await about([...R1_GROUPS, 'register'], true)).toBe(`${first} Rules for your systems are under Architecture principles.`);
+    expect(await about([...R1_GROUPS, 'register'], false)).toBe(first);
+    expect(await about([...R1_GROUPS], true)).toBe(first);
+  });
+
   it('Happy path — with no principles the switch is enabled with the guidelines hint, and turning it on is sent', async () => {
     const { target, transport } = await screen([], [], (t) => t.on('workspaces.set_autonomy', view([], [], true)));
     const sw = target.querySelector('input[role=switch]') as HTMLInputElement;

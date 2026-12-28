@@ -9662,6 +9662,33 @@
       ],
       "type": "object"
     },
+    "FilesCreateDocumentInput": {
+      "additionalProperties": false,
+      "description": "`files.create_document` (ServiceApi.md SVC-ND-1): one empty text document in `folder`, which is \"\"\nfor the place's root.",
+      "properties": {
+        "folder": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "place_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "place_id",
+        "folder",
+        "name"
+      ],
+      "type": "object"
+    },
     "FilesCreateFolderInput": {
       "additionalProperties": false,
       "description": "`files.create_folder` (ServiceApi.md SVC-FO-1): `parent` \"\" is the place's root.",
@@ -10091,6 +10118,24 @@
       },
       "required": [
         "files"
+      ],
+      "type": "object"
+    },
+    "FilesSavePictureInput": {
+      "additionalProperties": false,
+      "description": "`files.save_picture` (OrdinDesktop.md DSK-RG-12): the save dialog, then a local write of a PNG.",
+      "properties": {
+        "file_name": {
+          "type": "string"
+        },
+        "png_b64": {
+          "description": "The PNG's bytes in base64, at most 20 MiB of them.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file_name",
+        "png_b64"
       ],
       "type": "object"
     },
@@ -10861,6 +10906,26 @@
         "label",
         "workspace_id",
         "opens"
+      ],
+      "type": "object"
+    },
+    "FunctionView": {
+      "description": "One function of a workspace. While `in_use` it cannot be hidden.",
+      "properties": {
+        "function": {
+          "$ref": "#/$defs/WorkspaceFunction"
+        },
+        "in_use": {
+          "type": "boolean"
+        },
+        "shown": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "function",
+        "shown",
+        "in_use"
       ],
       "type": "object"
     },
@@ -28117,11 +28182,6 @@
           "type": "string"
         },
         {
-          "const": "architecture_register",
-          "description": "Settings › Architecture registers' switch, one key `register.enabled`.",
-          "type": "string"
-        },
-        {
           "const": "about",
           "description": "The version running, **Check for updates** and **What's new** (amended January 2026, ADR-114).",
           "type": "string"
@@ -37292,6 +37352,20 @@
       ],
       "type": "object"
     },
+    "WorkspaceFunction": {
+      "description": "A function the person shows or hides for each workspace.",
+      "enum": [
+        "agents",
+        "architecture",
+        "dashboards",
+        "minutes",
+        "email",
+        "telegram",
+        "slack",
+        "knowledge"
+      ],
+      "type": "string"
+    },
     "WorkspaceListFilter": {
       "enum": [
         "active",
@@ -37740,6 +37814,20 @@
       ],
       "type": "object"
     },
+    "WorkspacesFunctionsInput": {
+      "additionalProperties": false,
+      "description": "`workspaces.functions`.",
+      "properties": {
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id"
+      ],
+      "type": "object"
+    },
     "WorkspacesGrantsInput": {
       "additionalProperties": false,
       "description": "`workspaces.grants`.",
@@ -38098,6 +38186,28 @@
       ],
       "type": "object"
     },
+    "WorkspacesSetFunctionInput": {
+      "additionalProperties": false,
+      "description": "`workspaces.set_function`.",
+      "properties": {
+        "function": {
+          "$ref": "#/$defs/WorkspaceFunction"
+        },
+        "on": {
+          "type": "boolean"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "function",
+        "on"
+      ],
+      "type": "object"
+    },
     "WorkspacesSetGrantInput": {
       "additionalProperties": false,
       "description": "`workspaces.set_grant`; `access` absent is \"can't use\": the grant is removed.",
@@ -38421,6 +38531,19 @@
       "rest_path": "/v1/files/save_exports",
       "result": {
         "$ref": "#/$defs/SavedExports"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/FilesSavePictureInput"
+      },
+      "ipc_name": "files_save_picture",
+      "name": "files.save_picture",
+      "rest_path": "/v1/files/save_picture",
+      "result": {
+        "$ref": "#/$defs/SavedCopy"
       },
       "scope": "local"
     },
@@ -39111,6 +39234,35 @@
     {
       "effect": "read",
       "input": {
+        "$ref": "#/$defs/WorkspacesFunctionsInput"
+      },
+      "ipc_name": "workspaces_functions",
+      "name": "workspaces.functions",
+      "rest_path": "/v1/workspaces/functions",
+      "result": {
+        "items": {
+          "$ref": "#/$defs/FunctionView"
+        },
+        "type": "array"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/WorkspacesSetFunctionInput"
+      },
+      "ipc_name": "workspaces_set_function",
+      "name": "workspaces.set_function",
+      "rest_path": "/v1/workspaces/set_function",
+      "result": {
+        "$ref": "#/$defs/FunctionView"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
         "$ref": "#/$defs/WorkspacesLinkProgressInput"
       },
       "ipc_name": "workspaces_link_progress",
@@ -39646,6 +39798,19 @@
       "ipc_name": "files_create_folder",
       "name": "files.create_folder",
       "rest_path": "/v1/files/create_folder",
+      "result": {
+        "$ref": "#/$defs/FileEntry"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/FilesCreateDocumentInput"
+      },
+      "ipc_name": "files_create_document",
+      "name": "files.create_document",
+      "rest_path": "/v1/files/create_document",
       "result": {
         "$ref": "#/$defs/FileEntry"
       },

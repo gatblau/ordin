@@ -6,7 +6,13 @@
   import { t } from '../../i18n/fluent';
 
   interface Option { id: string; name: string; hint?: string }
-  let { label, options, value = $bindable([]), max, disabled = false, field }: { label: string; options: Option[]; value: string[]; max: number; disabled?: boolean; field: string } = $props();
+  let { label, options, value = $bindable([]), max, disabled = false, field, none = t('register-pick-none'), note = null }: {
+    label: string; options: Option[]; value: string[]; max: number; disabled?: boolean; field: string;
+    /** What an empty list says. */
+    none?: string;
+    /** A line under the list. */
+    note?: string | null;
+  } = $props();
   let filter = $state('');
   const FILTER_FROM = 10;
   const shown = $derived(options.filter((o) => value.includes(o.id) || o.name.toLowerCase().includes(filter.trim().toLowerCase())));
@@ -15,13 +21,14 @@
 <fieldset class="pick wide" data-field={field} {disabled}>
   <legend>{label}</legend>
   {#if options.length > FILTER_FROM}<input type="text" aria-label={t('register-filter')} placeholder={t('register-filter')} bind:value={filter} />{/if}
-  {#if options.length === 0}<p class="hint">{t('register-pick-none')}</p>{/if}
+  {#if options.length === 0}<p class="hint">{none}</p>{/if}
   <div class="options">
     {#each shown as o (o.id)}
       <label><input type="checkbox" value={o.id} checked={value.includes(o.id)} disabled={!value.includes(o.id) && value.length >= max} onchange={(e) => (value = e.currentTarget.checked ? [...value, o.id] : value.filter((v) => v !== o.id))} />
         <span>{o.name}{#if o.hint}<span class="note"> · {o.hint}</span>{/if}</span></label>
     {/each}
   </div>
+  {#if note !== null}<p class="hint">{note}</p>{/if}
 </fieldset>
 
 <style>

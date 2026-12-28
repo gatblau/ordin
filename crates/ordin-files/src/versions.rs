@@ -16,7 +16,7 @@ use crate::error::FileError;
 use crate::index::IndexWrite;
 use crate::log;
 use crate::paths::{self, kind_of, name_of, normalise_file};
-use crate::service::{lock, ts, FileService};
+use crate::service::{ts, FileService};
 use crate::types::{BinTicket, FileBytes, PlaceChange, PlaceChangeKind, PruneReport, WriteVersion};
 use crate::READ_LIMIT_BYTES;
 
@@ -68,7 +68,7 @@ pub(crate) fn origin_kind(origin: &FileVersionOrigin) -> &'static str {
 }
 
 /// The "changed by" word recorded in the index for a write with this origin.
-fn author_of(origin: &FileVersionOrigin) -> &'static str {
+pub(crate) fn author_of(origin: &FileVersionOrigin) -> &'static str {
     match origin {
         FileVersionOrigin::Person => "you",
         _ => "Ordin",
@@ -342,10 +342,23 @@ impl FileService {
             blocking(move || atomic_write(&abs, &bytes)).await?
         };
         if write.is_err() {
-            lock(&self.recent).remove(&(a.place_id, path.clone()));
+            self.forget_recent(a.place_id, &path);
             return Err(FileError::WriteFailed);
         }
-        let stat = stat_of(&abs).await?;
+        let version = self.record_write(a, path, &abs, &hash, existed).await?;
+        Ok((version, existed))
+    }
+
+    /// 6.7 and 6.8: the version row, the index and the `PlaceChange` of bytes that are on disk.
+    pub(crate) async fn record_write(
+        &self,
+        a: WriteArgs,
+        path: String,
+        abs: &Path,
+        hash: &str,
+        existed: bool,
+    ) -> Result<FileVersion, FileError> {
+        let stat = stat_of(abs).await?;
         let name = name_of(&path).to_owned();
         let kind = kind_of(&name);
         let (text, text_state) = self.extract_indexed(a.place_id, &kind, a.bytes).await;
@@ -358,7 +371,7 @@ impl FileService {
                 .insert_version_and_index(
                     &a.place_id,
                     &path,
-                    &hash,
+                    hash,
                     &a.origin,
                     now,
                     &stat,
@@ -407,7 +420,7 @@ impl FileService {
             version: Some(version.version),
             origin: Some(a.origin),
         });
-        Ok((version, existed))
+        Ok(version)
     }
 
     #[allow(clippy::too_many_arguments)]

@@ -2055,8 +2055,7 @@ impl ModuleRunner {
                 minutes: self.modules.minutes.clone(),
                 #[cfg(feature = "register")]
                 register: self.modules.register.clone(),
-                #[cfg(feature = "register")]
-                register_tools: self
+                tools: self
                     .modules
                     .mcp_front
                     .clone()

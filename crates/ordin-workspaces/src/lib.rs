@@ -18,6 +18,7 @@ mod confluence;
 mod documents;
 mod error;
 mod filing;
+mod functions;
 mod grants;
 mod groups;
 mod items;
@@ -56,6 +57,7 @@ pub use groups::{GroupBinTicket, GroupEntry};
 /// The folder under `<documents>/ordin` that holds every remote link's working copy (WS-WC-1);
 /// a workspace's own folder never takes this name.
 pub const LINKED_COPIES_DIR: &str = "Linked copies";
+pub use functions::WorkspaceFunction;
 pub use mail::check_imap_state;
 pub use ordin_confluence::{AutomaticPublishing, ConfluenceLocation};
 pub use ordin_files::{FileService, Place, PlaceKind};
@@ -138,9 +140,17 @@ const SQLITE_MIGRATIONS: &[ordin_journal::MigrationStep] = &[
     // Amended 2026-12-12 (was step 5), ADR-128: a workspace's principles and autonomy switch.
     // spec: ordin-desktop/components/WorkspaceService#WS-PR-2
     (9, "principles", include_str!("sql/sqlite_v9.sql")),
+    // Which optional functions each workspace shows.
+    // spec: ordin-desktop/cross-cutting/DatabaseMigrations#DM-WS-1
+    (10, "functions shown", include_str!("sql/sqlite_v10.sql")),
+    (
+        11,
+        "more functions hidden",
+        include_str!("sql/sqlite_v11.sql"),
+    ),
 ];
 
-/// Registered by the program with the Journal's `MigrationRegistry` (R3): module `workspaces`, nine
+/// Registered by the program with the Journal's `MigrationRegistry` (R3): module `workspaces`, ten
 /// SQLite steps, no PostgreSQL step (this module does not run in the agent profile).
 // spec: ordin-desktop/components/WorkspaceService#SA-RECON-03
 pub fn migrations() -> ModuleMigrations {

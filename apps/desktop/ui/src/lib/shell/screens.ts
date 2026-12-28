@@ -8,6 +8,7 @@
 // open per workspace (Data Model, `ordin.view.tabs`).
 import type { Component } from 'svelte';
 
+import type { WorkspaceFunction } from '../service-api/types.gen';
 import type { BackendState } from '../store/backend-state.svelte';
 
 export interface ScreenProps {
@@ -26,6 +27,9 @@ export interface ScreenDef {
   // spec: ordin-desktop/components/ScreensModule#SM-RG-11
   instanceTitles?: Readonly<Record<string, string>>;
   component: Component<ScreenProps>;
+  /** The function the screen belongs to; it is drawn only in a workspace that shows it. */
+  // spec: ordin-desktop/components/ScreensModule#SM-FN-3
+  function?: WorkspaceFunction;
   /** Commands the screen sends; the screen is offered only when the backend answers every one (SM-UP-1). */
   commands?: readonly string[];
 }
@@ -72,7 +76,7 @@ export const FIXED_TITLES: Readonly<Record<string, string>> = {
   [SCREEN_IDS.telegram]: 'tree-telegram',
   [SCREEN_IDS.slack]: 'tree-slack',
   [SCREEN_IDS.running]: 'tree-running',
-  [SCREEN_IDS.knowledge]: 'tree-knowledge',
+  [SCREEN_IDS.knowledge]: 'tree-wiki',
   [SCREEN_IDS.memory]: 'tree-memory',
   [SCREEN_IDS.approval]: 'screen-approval',
   [SCREEN_IDS.document]: 'screen-document',

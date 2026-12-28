@@ -531,6 +531,19 @@ async fn everything(rig: &Rig) -> RegisterItemId {
     }
     let agreed = json!({ "kind": "target", "id": target, "name": "Stage", "date": "2028-12-31", "leads_to": late, "state": "agreed" });
     rig.planned(agreed).await;
+    let [principle, ..] = rig.principle(app).await;
+    // Agreed and with every link, so that a file is seen to hold them.
+    // spec: ordin-desktop/components/RegisterService#RGS-AP-12
+    let objective = rig.el("objective", "Lower cost").await;
+    let other = json!({ "kind": "principle", "name": "Build what sets us apart", "statement": "We build." });
+    let other = rig.planned(other).await;
+    let mut written = json!({ "kind": "principle", "id": principle, "name": "Buy before build", "statement": "We buy.",
+        "rationale": "Cheaper.", "test": "Was one looked for?", "applies_to": { "types": ["application"] },
+        "objectives": [objective], "patterns": [p.id], "initiatives": [a], "clashes": [{ "principle": other, "note": "n" }] });
+    // The words first, then the agreement: one write may not do both.
+    rig.planned(written.clone()).await;
+    written["state"] = json!("agreed");
+    rig.planned(written).await;
     app
 }
 
@@ -935,6 +948,7 @@ async fn deleting_many() {
         types,
         targets,
         patterns,
+        principles: false,
     };
     let of = |elements, relations, planning, fields| DeleteCount {
         elements,
@@ -960,6 +974,22 @@ async fn deleting_many() {
         count(kinds(vec![], false, false)).await.unwrap(),
         DeleteCount::default()
     );
+    // A principle goes with what is under it.
+    // spec: ordin-desktop/components/RegisterService#RGS-AP-12
+    let principles = DeleteWhat::Kinds {
+        types: vec![],
+        targets: false,
+        patterns: false,
+        principles: true,
+    };
+    assert_eq!(count(principles.clone()).await.unwrap(), of(0, 0, 4, 0));
+    let gone = Rig::new().await;
+    everything(&gone).await;
+    let expect = of(0, 0, 4, 0);
+    let deleted = gone.service.delete_many(principles, expect).await;
+    assert_eq!(deleted.unwrap(), expect);
+    let left = export(&gone).await["planning"].to_string();
+    assert!(!left.contains("principle"), "{left}");
     let ids = |ids| DeleteWhat::Items { ids };
     assert_eq!(count(ids(vec![app])).await.unwrap(), of(1, 1, 0, 0));
     assert_eq!(code(count(ids(vec![])).await), "RGS_CORE_FIELD_VALUE");

@@ -28,7 +28,7 @@ use ordin_types::error_registry::{lookup, owns_prefix};
 // +1 after app.open_link (OrdinDesktop.md DSK-OL-1).
 // +8 with the LeanIX group (SVC-LX-1, SVC-LX-2).
 // +2 with knowledge.link_targets and knowledge.page_headings (SVC-KOB-1).
-const ROWS: usize = (if cfg!(feature = "minutes") { 542 } else { 522 })
+const ROWS: usize = (if cfg!(feature = "minutes") { 546 } else { 526 })
     + if cfg!(feature = "authoring") { 11 } else { 0 }
     // The register rows (SVC-RG-1) and the remote team modules' rows (SVC-TS-1).
     + if cfg!(feature = "register") { 38 } else { 0 }
@@ -89,6 +89,8 @@ fn budgets_follow_the_notes() {
         "app.pick_folder",
         "files.save_export",
         "files.save_exports",
+        // spec: ordin-desktop/components/ServiceApi#SVC-RG-12
+        "files.save_picture",
         "identity.import_client_certificate",
         // SVC-R1-10: the two other commands that open the save dialog.
         "files.save_copy",
@@ -159,10 +161,12 @@ fn budgets_follow_the_notes() {
     // authoring.add_to_my_agents (SVC-AB-8); ten with authoring.show_run_folder (SVC-AB-10).
     // One more with app.open_link (OrdinDesktop.md DSK-OL-1).
     // Six more with the LeanIX rows that do not wait for the person (SVC-LX-1).
+    // One more with files.create_document (SVC-ND-1).
     // Two more with knowledge.link_targets and knowledge.page_headings (SVC-KOB-1).
+    // Two more with workspaces.functions and workspaces.set_function (SVC-FN-1, SVC-FN-2).
     assert_eq!(
         others,
-        (if cfg!(feature = "minutes") { 520 } else { 502 })
+        (if cfg!(feature = "minutes") { 523 } else { 505 })
             + if cfg!(feature = "authoring") { 10 } else { 0 }
             // Every register row (SVC-RG-1); every team row but the eight `Transfer` ones (SVC-TS-1).
             + if cfg!(feature = "register") { 32 } else { 0 }
@@ -221,7 +225,8 @@ fn person_only_commands_are_catalogue_commands() {
         // (SVC-AB-2, AB-18, AB-20); four with authoring.add_to_my_agents (SVC-AB-8).
         // One more with app.open_link (OrdinDesktop.md DSK-OL-1).
         // Five more with the LeanIX commands only the person sends (SVC-LX-3).
-        (if cfg!(feature = "minutes") { 68 } else { 61 })
+        // One more with workspaces.set_function (SVC-FN-2).
+        (if cfg!(feature = "minutes") { 69 } else { 62 })
             + if cfg!(feature = "authoring") { 4 } else { 0 }
             // team.move and team.open_from_server (ScreensModule.md SM-TSV-2, SM-TSV-3).
             + if cfg!(feature = "team-workspace") { 2 } else { 0 }
@@ -291,6 +296,8 @@ fn the_window_never_times_out_exactly_the_commands_that_wait_for_the_person() {
 fn folder_commands_are_local_changes_and_pick_files_reads() {
     for name in [
         "files.create_folder",
+        // spec: ordin-desktop/components/ServiceApi#SVC-ND-1
+        "files.create_document",
         "files.rename",
         "files.move_folder_to_bin",
         "files.restore_folder_from_bin",

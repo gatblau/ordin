@@ -171,9 +171,8 @@ pub struct ApiModules {
     /// Behind `register` (DSK-RG-1).
     #[cfg(feature = "register")]
     pub register: Option<ordin_register::RegisterService>,
-    /// The MCP Front, told when the register's tool comes or goes (DSK-RG-9).
-    #[cfg(feature = "register")]
-    pub register_tools: Option<Arc<dyn ordin_mcp_front::ToolRegistry>>,
+    /// The MCP Front, told when a workspace's tools come or go (DSK-FN-2).
+    pub tools: Option<Arc<dyn ordin_mcp_front::ToolRegistry>>,
     /// Row 3.44, behind `authoring` (plan 44 FU-007).
     #[cfg(feature = "authoring")]
     pub authoring: Option<crate::hosts_authoring::AuthoringModules>,
@@ -376,25 +375,9 @@ impl DesktopServiceApi {
         input: ordin_service_api::commands::SettingsSectionRef,
     ) -> Result<ordin_service_api::commands::SettingsView, ServiceError> {
         let preferences = self.handle(&self.modules.preferences)?;
-        #[cfg_attr(not(feature = "register"), allow(unused_mut))]
-        let mut answer = preferences
+        preferences
             .section(input.section)
-            .ok_or_else(|| self.not_answered())?;
-        // The value in force, which differs from the file while a first start could not decide or store it.
-        // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-9
-        // spec: ordin-desktop/components/ServiceApi#SVC-RG-10
-        #[cfg(feature = "register")]
-        if let (
-            ordin_service_api::commands::SettingsSection::ArchitectureRegister,
-            Some(register),
-        ) = (input.section, &self.modules.register)
-        {
-            answer.settings = vec![crate::prefs::view(
-                crate::prefs::REGISTER_KEY,
-                register.enabled().into(),
-            )];
-        }
-        Ok(answer)
+            .ok_or_else(|| self.not_answered())
     }
 
     /// `settings.change` of a `notifications.*` key or `display.appearance`; a changed appearance
@@ -423,12 +406,6 @@ impl DesktopServiceApi {
         if let (Some(on), Some(host)) = (changed.autonomy, &self.modules.ordin_host) {
             host.set_autonomy_enabled(on);
         }
-        // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-9
-        #[cfg(feature = "register")]
-        if let (Some(on), Some(register)) = (changed.register, &self.modules.register) {
-            crate::core::switch_register(register, self.modules.register_tools.as_deref(), on)
-                .await;
-        }
         if let (Some(m), Some(memory)) = (changed.memory, &self.modules.memory) {
             if let Err(e) = memory.set_settings(m.settings()) {
                 tracing::warn!(
@@ -439,6 +416,73 @@ impl DesktopServiceApi {
             }
         }
         Ok(changed.view)
+    }
+
+    fn functions(&self) -> Result<crate::functions::Functions, ServiceError> {
+        Ok(crate::functions::Functions {
+            workspaces: self.handle(&self.modules.workspaces)?,
+            tools: self.modules.tools.clone(),
+            #[cfg(feature = "register")]
+            register: self.modules.register.clone(),
+            #[cfg(feature = "minutes")]
+            minutes: self.modules.minutes.clone(),
+            #[cfg(feature = "minutes")]
+            journal: self.modules.journal.clone(),
+        })
+    }
+
+    /// `workspaces.functions`: one for each function this build answers. A mailbox or a chat linked while
+    /// its function was hidden is shown: what is in use is never out of sight.
+    // spec: ordin-desktop/components/ServiceApi#SVC-FN-1
+    async fn workspace_functions(
+        &self,
+        workspace_id: ordin_types::WorkspaceId,
+    ) -> Result<Vec<ordin_service_api::commands::workspaces::FunctionView>, ServiceError> {
+        let functions = self.functions()?;
+        let shown = functions.workspaces.functions(workspace_id).await;
+        let shown = shown.map_err(|e| self.module_error(e))?;
+        let mut views = Vec::new();
+        for function in crate::functions::answered() {
+            let in_use = functions.in_use(workspace_id, function).await;
+            let in_use = in_use.map_err(|code| self.refuse(code, None))?;
+            views.push(ordin_service_api::commands::workspaces::FunctionView {
+                function: self.restate(function)?,
+                shown: in_use || shown.contains(&function),
+                in_use,
+            });
+        }
+        Ok(views)
+    }
+
+    /// `workspaces.set_function`.
+    // spec: ordin-desktop/components/ServiceApi#SVC-FN-2
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-FN-2
+    async fn set_workspace_function(
+        &self,
+        input: ordin_service_api::commands::workspaces::WorkspacesSetFunctionInput,
+    ) -> Result<ordin_service_api::commands::workspaces::FunctionView, ServiceError> {
+        let functions = self.functions()?;
+        let (workspace, on) = (input.workspace_id, input.on);
+        let function: ordin_workspaces::WorkspaceFunction = self.restate(input.function)?;
+        if !crate::functions::answered().any(|f| f == function) {
+            return Err(self.refuse(INPUT_INVALID, None));
+        }
+        let in_use = functions.in_use(workspace, function).await;
+        let in_use = in_use.map_err(|code| self.refuse(code, None))?;
+        if in_use && !on {
+            return Err(self.module_error(ordin_workspaces::WorkspaceError::FunctionInUse));
+        }
+        functions
+            .workspaces
+            .set_function(workspace, function, on)
+            .await
+            .map_err(|e| self.module_error(e))?;
+        functions.follow(workspace, function, on).await;
+        Ok(ordin_service_api::commands::workspaces::FunctionView {
+            function: input.function,
+            shown: on,
+            in_use,
+        })
     }
 
     /// `app.agent_settings` (DSK-AGM-1): the person's own choices, each level's default and whether
@@ -534,6 +578,32 @@ impl DesktopServiceApi {
             .await
             .ok_or_else(|| self.own_refusal(DIALOG_CANCELLED, false))?;
         crate::shell::write_atomically(&path, input.text.as_bytes())
+            .map_err(|_| self.own_refusal(SAVE_COPY_FAILED, true))?;
+        Ok(ordin_service_api::commands::SavedCopy {
+            saved_path: path.to_string_lossy().into_owned(),
+        })
+    }
+
+    /// `files.save_picture`: the name and the PNG checked, the save dialog, then an atomic write. The
+    /// name, the path and the picture are never logged.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-12
+    async fn files_save_picture(
+        &self,
+        input: ordin_service_api::commands::FilesSavePictureInput,
+    ) -> Result<ordin_service_api::commands::SavedCopy, ServiceError> {
+        use base64::Engine as _;
+        let png = base64::engine::general_purpose::STANDARD
+            .decode(&input.png_b64)
+            .ok()
+            .filter(|bytes| bytes.starts_with(b"\x89PNG\r\n\x1a\n"))
+            .filter(|_| crate::shell::export_name_valid(&input.file_name))
+            .ok_or_else(|| self.refuse(INPUT_INVALID, None))?;
+        let shell = self.handle(&self.modules.shell)?;
+        let path = shell
+            .save_path(&input.file_name)
+            .await
+            .ok_or_else(|| self.own_refusal(DIALOG_CANCELLED, false))?;
+        crate::shell::write_atomically(&path, &png)
             .map_err(|_| self.own_refusal(SAVE_COPY_FAILED, true))?;
         Ok(ordin_service_api::commands::SavedCopy {
             saved_path: path.to_string_lossy().into_owned(),
@@ -825,6 +895,32 @@ impl DesktopServiceApi {
         let files = self.handle(&self.modules.files)?;
         let entry = files
             .create_folder(input.place_id, &input.parent, &input.name)
+            .await
+            .map_err(|e| self.module_error(e))?;
+        self.restate(entry)
+    }
+
+    /// `files.create_document` (SVC-ND-1): in a workspace's own folder a group gets its folder first.
+    // spec: ordin-desktop/components/ServiceApi#SVC-ND-1
+    pub(crate) async fn files_create_document(
+        &self,
+        input: ordin_service_api::commands::files::FilesCreateDocumentInput,
+    ) -> Result<ordin_service_api::commands::files::FileEntry, ServiceError> {
+        self.folder_place_check(input.workspace_id, input.place_id)
+            .await?;
+        let own = self
+            .handle(&self.modules.workspaces)?
+            .get(input.workspace_id)
+            .await
+            .map_err(|e| self.module_error(e))?
+            .own_folder_place_id;
+        if own == input.place_id {
+            self.ensure_group_folder(input.workspace_id, &input.folder)
+                .await?;
+        }
+        let files = self.handle(&self.modules.files)?;
+        let entry = files
+            .create_document(input.place_id, &input.folder, &input.name)
             .await
             .map_err(|e| self.module_error(e))?;
         self.restate(entry)
@@ -1228,6 +1324,10 @@ mod leanix_tests;
 
 #[path = "service_api/builder.rs"]
 mod builder;
+
+#[cfg(all(test, feature = "register", feature = "minutes"))]
+#[path = "service_api/functions_tests.rs"]
+mod functions_tests;
 
 #[cfg(all(test, feature = "register"))]
 #[path = "service_api/register_tests.rs"]
@@ -1744,6 +1844,10 @@ macro_rules! answer {
         let _ = $ctx;
         $api.files_save_exports($input).await
     }};
+    ($api:expr, $ctx:expr, $input:expr, files_save_picture) => {{
+        let _ = $ctx;
+        $api.files_save_picture($input).await
+    }};
     // spec: ordin-desktop/components/OrdinDesktop#DSK-DBX-1
     ($api:expr, $ctx:expr, $input:expr, dashboards_export) => {{
         let _ = $ctx;
@@ -1842,6 +1946,10 @@ macro_rules! answer {
     ($api:expr, $ctx:expr, $input:expr, files_create_folder) => {{
         let _ = $ctx;
         $api.files_create_folder($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, files_create_document) => {{
+        let _ = $ctx;
+        $api.files_create_document($input).await
     }};
     ($api:expr, $ctx:expr, $input:expr, files_rename) => {{
         let _ = $ctx;

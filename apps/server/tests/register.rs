@@ -144,11 +144,11 @@ impl Desk {
         let registers =
             RegisterService::new(journal, approvals.clone(), connector.clone()).unwrap();
         registers.start(stop.clone()).await.unwrap();
-        registers.set_enabled(true).await.unwrap();
         let register = registers.adopted().await.unwrap();
         let workspace = WorkspaceId::new();
         let main = register.id();
         registers.set_workspace(workspace, main).await.unwrap();
+        registers.set_enabled_in(workspace, true).await.unwrap();
         let desk = Desk {
             registers,
             register,
@@ -512,7 +512,11 @@ async fn two_registers_are_shared_with_two_teams() {
 
     // An agent's card names the register of its workspace, and is carried out on that one alone.
     ana.app("Cards").await;
-    ana.workspace = workspace_id;
+    let before = std::mem::replace(&mut ana.workspace, workspace_id);
+    ana.registers
+        .set_enabled_in(workspace_id, true)
+        .await
+        .unwrap();
     let top = RegisterAccess::ReadEditAndAskToPublish;
     ana.level(top).await;
     let card = ana.agent_publish().await;
@@ -526,21 +530,30 @@ async fn two_registers_are_shared_with_two_teams() {
     assert_eq!(held_for(&site, north).await, ["Billing"]);
     assert_eq!(held_for(&site, south).await, ["Cards", "Payments"]);
 
-    // Switched off, a waiting card is withdrawn. One whose withdrawal failed sends nothing when it is approved.
-    // spec: ordin-desktop/components/RegisterService#RGS-SW-2
+    // Switched off in its workspace, a waiting card is withdrawn, and the card of another workspace waits. One
+    // whose withdrawal failed sends nothing when it is approved.
+    // spec: ordin-desktop/components/RegisterService#RGS-SW-6
     ana.app("Loans").await;
     let withdrawn = ana.agent_publish().await;
-    ana.registers.set_enabled(false).await.unwrap();
+    let id = second.id();
+    ana.registers.set_workspace(before, id).await.unwrap();
+    ana.workspace = before;
+    ana.level(top).await;
+    let others = ana.agent_publish().await;
+    ana.workspace = workspace_id;
+    let switch = |on| ana.registers.set_enabled_in(workspace_id, on);
+    switch(false).await.unwrap();
     ana.settled(withdrawn, "withdrawn").await;
+    ana.settled(others, "pending").await;
     assert!(ana.press(withdrawn, PressDecision::Approve).await.is_err());
-    ana.registers.set_enabled(true).await.unwrap();
+    switch(true).await.unwrap();
     let kept = ana.agent_publish().await;
     let pool = ana.store.sqlite().unwrap();
     sqlx::query("CREATE TRIGGER fails BEFORE UPDATE ON register_publish_requests BEGIN SELECT RAISE(ABORT, 'no'); END")
         .execute(pool)
         .await
         .unwrap();
-    let refused = ana.registers.set_enabled(false).await.unwrap_err();
+    let refused = switch(false).await.unwrap_err();
     assert_eq!(refused.code(), "RGS_STORE");
     sqlx::query("DROP TRIGGER fails")
         .execute(pool)
@@ -549,7 +562,7 @@ async fn two_registers_are_shared_with_two_teams() {
     ana.press(kept, PressDecision::Approve).await.unwrap();
     ana.settled(kept, "withdrawn").await;
     assert_eq!(held_for(&site, south).await, ["Cards", "Payments"]);
-    ana.registers.set_enabled(true).await.unwrap();
+    switch(true).await.unwrap();
 
     // A newer revision, a pull and a read of the shared tier are for the one register of the team.
     ben.app("Invoices").await;
@@ -1503,6 +1516,243 @@ async fn an_agents_card_lists_a_target_and_its_lines() {
         assert!(Instant::now() < deadline, "not published");
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
+}
+
+/// The names in the `changes` report between two revisions.
+async fn changed_names(desk: &Desk, from: i64, to: i64) -> Vec<String> {
+    let params = json!({ "from": from, "to": to });
+    let request = ReportRequest {
+        tier: Tier::Shared,
+        key: ReportKey::Changes,
+        params: params.as_object().unwrap().clone(),
+    };
+    let answer = desk.register.report(request).await.unwrap();
+    let rows = answer
+        .figures
+        .iter()
+        .filter_map(|f| f.value["rows"].as_array());
+    let names = rows.flatten().filter_map(|r| r["name"].as_str());
+    names.map(str::to_owned).collect()
+}
+
+/// A field the service writes, and the record's draft state.
+async fn time(desk: &Desk, id: RegisterItemId, key: &str) -> (String, DraftState) {
+    let out = desk.planning(Tier::Local, id).await.record;
+    let state = out.meta.unwrap().state;
+    let body = serde_json::to_value(out.record).unwrap();
+    (body[key].as_str().unwrap().to_owned(), state)
+}
+
+/// A principle, its assessment and its exception between two desktops: what a publish takes along, what
+/// the records are called, and that the times the service writes are no conflict.
+// Scenario: Edge case — two versions with one wording
+// spec: ordin-desktop/components/RegisterService#RGS-AP-11
+#[tokio::test(flavor = "multi_thread")]
+async fn principles_and_their_times_between_two_desktops() {
+    let site = Site::started(&["Platform"]).await;
+    let ana = Desk::new(&site, "ANA-MBP", "member").await;
+    let ben = Desk::new(&site, "BEN-PC", "member").await;
+    let app = ana.app("Billing").await;
+    let pattern = json!({ "kind": "pattern", "name": "Web application" });
+    let pattern = ana.plan(None, pattern).await;
+    let reuse = json!({ "kind": "principle", "name": "Reuse first", "statement": "We reuse." });
+    let reuse = ana.plan(None, reuse).await;
+    let buy = |more: Value| {
+        let mut buy = json!({ "kind": "principle", "name": "Buy before build", "statement": "We buy.", "rationale": "r", "test": "t",
+            "applies_to": { "types": ["application"] }, "patterns": [pattern], "clashes": [{ "principle": reuse, "note": "n" }] });
+        buy.as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        buy
+    };
+    let principle = ana.plan(None, buy(json!({}))).await;
+    // The principle brings the pattern and the principle it names.
+    assert_eq!(ana.publish(Some(vec![principle])).await, published(1, 3));
+    let judged = |more: Value| {
+        let mut judged = json!({ "kind": "principle_assessment", "principle": principle, "element": app, "result": "departs", "note": "Built here." });
+        judged
+            .as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        judged
+    };
+    let assessment = ana.plan(None, judged(json!({}))).await;
+    let exception = json!({ "kind": "principle_exception", "principle": principle, "element": app, "reason": "r", "ends_on": "2028-12-31" });
+    ana.plan(None, exception).await;
+
+    ana.level(RegisterAccess::ReadEditAndAskToPublish).await;
+    let card = ana.agent_publish().await;
+    let shown = ana.approvals.get(card).await.unwrap().card;
+    let affects = serde_json::to_string(&shown.affects).unwrap();
+    let named = [
+        "Principle assessment: Billing, Buy before build",
+        "Principle exception: Billing, Buy before build",
+    ];
+    for name in named {
+        assert!(affects.contains(name), "{name} in {affects}");
+    }
+    ana.press(card, PressDecision::Reject).await.unwrap();
+    assert_eq!(ana.publish(None).await, published(2, 3));
+    let names = changed_names(&ana, 0, 2).await;
+    for name in named
+        .into_iter()
+        .chain(["Principle: Buy before build", "Principle: Reuse first"])
+    {
+        assert!(names.iter().any(|n| n == name), "{name} in {names:?}");
+    }
+    assert_eq!(ben.pull().await.updated, 6);
+
+    // Both agree the same words, and both confirm the assessment, at different times.
+    let agreed = json!({ "state": "agreed" });
+    for desk in [&ana, &ben] {
+        desk.plan(Some(principle), buy(agreed.clone())).await;
+        desk.plan(Some(assessment), judged(json!({}))).await;
+    }
+    let (ana_agreed, _) = time(&ana, principle, "agreed_at").await;
+    let (ana_made, _) = time(&ana, assessment, "made_at").await;
+    assert_ne!(time(&ben, principle, "agreed_at").await.0, ana_agreed);
+    assert_eq!(ana.publish(None).await, published(3, 2));
+    let pulled = ben.pull().await;
+    assert_eq!((pulled.updated, pulled.new_conflicts), (2, 0));
+    let clean = DraftState::Clean;
+    assert_eq!(
+        time(&ben, principle, "agreed_at").await,
+        (ana_agreed, clean)
+    );
+    assert_eq!(time(&ben, assessment, "made_at").await, (ana_made, clean));
+
+    // A confirmation alone reaches a desktop that changed nothing, and stays where it was made.
+    ana.plan(Some(assessment), judged(json!({}))).await;
+    let (made, _) = time(&ana, assessment, "made_at").await;
+    ana.pull().await;
+    assert_eq!(
+        time(&ana, assessment, "made_at").await,
+        (made.clone(), DraftState::Edited)
+    );
+    assert_eq!(ana.publish(None).await, published(4, 1));
+    assert_eq!(ben.pull().await.updated, 1);
+    assert_eq!(time(&ben, assessment, "made_at").await, (made, clean));
+    assert_eq!(
+        export(&ben).await["planning"],
+        export(&ana).await["planning"]
+    );
+
+    // Two results are a conflict, about the result and the note alone.
+    ana.plan(Some(assessment), judged(json!({ "note": "Ana" })))
+        .await;
+    ben.plan(Some(assessment), judged(json!({ "note": "Ben" })))
+        .await;
+    assert_eq!(ana.publish(None).await, published(5, 1));
+    assert_eq!(ben.pull().await.new_conflicts, 1);
+    let conflict = ben.planning(Tier::Local, assessment).await.conflict;
+    assert_eq!(conflict.unwrap().fields, ["note"]);
+    ben.register
+        .resolve_planning(assessment, vec![choose("note", Choice::TakeTheirs)])
+        .await
+        .unwrap();
+    assert_eq!(
+        time(&ben, assessment, "made_at").await.0,
+        time(&ana, assessment, "made_at").await.0
+    );
+}
+
+/// The figures of the check, without what is a tier's own: the time it wrote an element, and the search
+/// a figure opens.
+async fn principle_check(desk: &Desk, tier: Tier, params: Value) -> Value {
+    let request = ReportRequest {
+        tier,
+        key: ReportKey::PrincipleCheck,
+        params: params.as_object().unwrap().clone(),
+    };
+    let answer = desk.register.report(request).await.unwrap();
+    let mut figures = serde_json::to_value(answer.figures).unwrap();
+    for figure in figures.as_array_mut().unwrap() {
+        figure.as_object_mut().unwrap().remove("drill_down");
+        for row in figure["value"].as_array_mut().unwrap() {
+            if let Some(row) = row.as_object_mut() {
+                row.remove("element_changed_at");
+            }
+        }
+    }
+    figures
+}
+
+// Scenario: Happy path — two desktops, one check
+// spec: ordin-desktop/components/RegisterRuntime#RRT-AP-4
+// spec: ordin-desktop/components/RegisterService#RGS-AP-7
+#[tokio::test(flavor = "multi_thread")]
+async fn two_desktops_and_the_server_give_one_principle_check() {
+    let site = Site::started(&["Platform"]).await;
+    let ana = Desk::new(&site, "ANA-MBP", "member").await;
+    let ben = Desk::new(&site, "BEN-PC", "member").await;
+    let apps = [
+        ana.app("Billing").await,
+        ana.app("Classic").await,
+        ana.app("Ledger").await,
+    ];
+    let work = ana
+        .element(None, json!({ "core_type": "initiative", "name": "Move" }))
+        .await;
+    ana.relate("changes", work, apps[1]).await;
+    let target = ana.plan(None, target_of("2028-12-31", json!({}))).await;
+    ana.plan(None, retire(target, apps[0], json!({}))).await;
+    let principle = json!({ "kind": "principle", "name": "Buy before build", "statement": "We buy.", "rationale": "r", "test": "t",
+        "applies_to": { "types": ["application"] }, "state": "agreed" });
+    let principle = ana.plan(None, principle).await;
+    let judged = |element: RegisterItemId, result: &str| json!({ "kind": "principle_assessment", "principle": principle, "element": element, "result": result, "note": "n" });
+    ana.plan(None, judged(apps[0], "follows")).await;
+    ana.plan(None, judged(apps[1], "departs")).await;
+    let exception = json!({ "kind": "principle_exception", "principle": principle, "element": apps[1], "reason": "r", "ends_on": "2028-12-31" });
+    ana.plan(None, exception).await;
+    publish_all(&ana).await;
+    ben.pull().await;
+    for params in [
+        json!({}),
+        json!({ "element": apps[1] }),
+        json!({ "target": target }),
+        json!({ "initiative": work }),
+        json!({ "results": ["accepted"] }),
+    ] {
+        let shared = principle_check(&ana, Tier::Shared, params.clone()).await;
+        assert!(
+            !shared[0]["value"].as_array().unwrap().is_empty(),
+            "{params}"
+        );
+        for desk in [&ana, &ben] {
+            assert_eq!(
+                principle_check(desk, Tier::Local, params.clone()).await,
+                shared,
+                "{params}"
+            );
+        }
+    }
+
+    // Both assess the third one before they hear of each other: both are kept, the published one is
+    // read, and the second cannot be published until one of the two is gone.
+    let theirs = ana.plan(None, judged(apps[2], "departs")).await;
+    let mine = ben.plan(None, judged(apps[2], "follows")).await;
+    publish_all(&ana).await;
+    let pulled = ben.pull().await;
+    assert_eq!((pulled.updated, pulled.new_conflicts), (1, 0));
+    let check = principle_check(&ben, Tier::Local, json!({ "element": apps[2] })).await;
+    let rows = check
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["key"] == "rows");
+    let row = &rows.unwrap()["value"][0];
+    assert_eq!(
+        (&row["result"], &row["assessment"]["id"], &row["second"]),
+        (&json!("departs"), &json!(theirs), &json!(mine))
+    );
+    let refused = ben.try_publish(None).await.unwrap_err();
+    assert_eq!(refused.code(), "RRT_INVALID");
+    ben.register.delete(mine).await.unwrap();
+    let everywhere = principle_check(&ana, Tier::Shared, json!({})).await;
+    assert_eq!(
+        principle_check(&ben, Tier::Local, json!({})).await,
+        everywhere
+    );
 }
 
 // Scenario: Edge case — an older team server. The server is the real Remote API over a stub that answers

@@ -51,6 +51,7 @@ const MIGRATIONS: &[MigrationStep] = &[
         "add targets and patterns",
         include_str!("sql/postgres_v2.sql"),
     ),
+    (3, "add principles", include_str!("sql/postgres_v3.sql")),
 ];
 
 /// The shared tier of the register.

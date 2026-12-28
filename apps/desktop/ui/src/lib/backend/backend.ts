@@ -130,6 +130,8 @@ export const WAITS_FOR_PERSON: ReadonlySet<string> = new Set([
   'files.save_export',
   // spec: ordin-desktop/components/OrdinDesktop#DSK-EXA-1
   'files.save_exports',
+  // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-12
+  'files.save_picture',
   'identity.import_client_certificate',
   // spec: ordin-desktop/components/ServiceApi#SVC-R1-10
   'files.save_copy',

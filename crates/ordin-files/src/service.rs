@@ -290,6 +290,11 @@ impl FileService {
         );
     }
 
+    /// A write that was noted but did not happen.
+    pub(crate) fn forget_recent(&self, place_id: PlaceId, path: &str) {
+        lock(&self.recent).remove(&(place_id, path.to_owned()));
+    }
+
     pub(crate) fn recent_matches(&self, place_id: PlaceId, path: &str, hash: &str) -> bool {
         lock(&self.recent)
             .get(&(place_id, path.to_owned()))

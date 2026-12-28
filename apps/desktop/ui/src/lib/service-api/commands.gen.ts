@@ -139,6 +139,7 @@ import type {
   FileEntry,
   FileVersion,
   FilesAddPlaceInput,
+  FilesCreateDocumentInput,
   FilesCreateFolderInput,
   FilesDownloadInput,
   FilesDownloadResult,
@@ -160,6 +161,7 @@ import type {
   FilesSaveEditInput,
   FilesSaveExportInput,
   FilesSaveExportsInput,
+  FilesSavePictureInput,
   FilesSearchInput,
   FilesShowInFolderInput,
   FilesVersionsInput,
@@ -169,6 +171,7 @@ import type {
   FollowStageInput,
   ForgetCount,
   ForgetReceipt,
+  FunctionView,
   GithubOperationSetting,
   GrantEmail,
   GroupBinTicket,
@@ -759,6 +762,7 @@ import type {
   WorkspacesEmptyBinInput,
   WorkspacesEmptyBinResult,
   WorkspacesFileLinkInput,
+  WorkspacesFunctionsInput,
   WorkspacesGrantsInput,
   WorkspacesGroupsInput,
   WorkspacesLinkProgressInput,
@@ -781,6 +785,7 @@ import type {
   WorkspacesResumeConfluenceLinkInput,
   WorkspacesSetAutonomyInput,
   WorkspacesSetEmailGrantInput,
+  WorkspacesSetFunctionInput,
   WorkspacesSetGrantInput,
   WorkspacesSetPrinciplesInput,
   WorkspacesSetSlackGrantInput,
@@ -910,6 +915,7 @@ export type Commands = {
   "dictation.start": { input: DictationStartInput; result: DictationStartResult; scope: "local"; effect: "change" };
   "dictation.stop": { input: DictationStopInput; result: Done; scope: "local"; effect: "change" };
   "files.add_place": { input: FilesAddPlaceInput; result: Place; scope: "local"; effect: "change" };
+  "files.create_document": { input: FilesCreateDocumentInput; result: FileEntry; scope: "local"; effect: "change" };
   "files.create_folder": { input: FilesCreateFolderInput; result: FileEntry; scope: "local"; effect: "change" };
   "files.download": { input: FilesDownloadInput; result: FilesDownloadResult; scope: "any"; effect: "read" };
   "files.import": { input: FilesImportInput; result: FileEntry[]; scope: "local"; effect: "change" };
@@ -930,6 +936,7 @@ export type Commands = {
   "files.save_edit": { input: FilesSaveEditInput; result: FileVersion; scope: "any"; effect: "change" };
   "files.save_export": { input: FilesSaveExportInput; result: SavedCopy; scope: "local"; effect: "change" };
   "files.save_exports": { input: FilesSaveExportsInput; result: SavedExports; scope: "local"; effect: "change" };
+  "files.save_picture": { input: FilesSavePictureInput; result: SavedCopy; scope: "local"; effect: "change" };
   "files.search": { input: FilesSearchInput; result: SearchResults; scope: "any"; effect: "read" };
   "files.show_in_folder": { input: FilesShowInFolderInput; result: Done; scope: "local"; effect: "change" };
   "files.versions": { input: FilesVersionsInput; result: FileVersion[]; scope: "any"; effect: "read" };
@@ -1285,6 +1292,7 @@ export type Commands = {
   "workspaces.email_links": { input: WorkspacesEmailLinksInput; result: EmailLink[]; scope: "any"; effect: "read" };
   "workspaces.empty_bin": { input: WorkspacesEmptyBinInput; result: WorkspacesEmptyBinResult; scope: "any"; effect: "change" };
   "workspaces.file_link": { input: WorkspacesFileLinkInput; result: SourceLink; scope: "local"; effect: "change" };
+  "workspaces.functions": { input: WorkspacesFunctionsInput; result: FunctionView[]; scope: "local"; effect: "read" };
   "workspaces.grants": { input: WorkspacesGrantsInput; result: FolderGrant[]; scope: "any"; effect: "read" };
   "workspaces.groups": { input: WorkspacesGroupsInput; result: GroupEntry[]; scope: "local"; effect: "read" };
   "workspaces.link_progress": { input: WorkspacesLinkProgressInput; result: LinkProgress; scope: "any"; effect: "read" };
@@ -1307,6 +1315,7 @@ export type Commands = {
   "workspaces.resume_confluence_link": { input: WorkspacesResumeConfluenceLinkInput; result: ConfluenceLink; scope: "any"; effect: "change" };
   "workspaces.set_autonomy": { input: WorkspacesSetAutonomyInput; result: WorkspacePrinciplesView; scope: "local"; effect: "change" };
   "workspaces.set_email_grant": { input: WorkspacesSetEmailGrantInput; result: (EmailGrant | null); scope: "any"; effect: "change" };
+  "workspaces.set_function": { input: WorkspacesSetFunctionInput; result: FunctionView; scope: "local"; effect: "change" };
   "workspaces.set_grant": { input: WorkspacesSetGrantInput; result: (FolderGrant | null); scope: "any"; effect: "change" };
   "workspaces.set_principles": { input: WorkspacesSetPrinciplesInput; result: WorkspacePrinciplesView; scope: "local"; effect: "change" };
   "workspaces.set_slack_grant": { input: WorkspacesSetSlackGrantInput; result: (SlackGrant | null); scope: "any"; effect: "change" };
@@ -1435,6 +1444,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "dictation.start": "dictation_start",
   "dictation.stop": "dictation_stop",
   "files.add_place": "files_add_place",
+  "files.create_document": "files_create_document",
   "files.create_folder": "files_create_folder",
   "files.download": "files_download",
   "files.import": "files_import",
@@ -1455,6 +1465,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "files.save_edit": "files_save_edit",
   "files.save_export": "files_save_export",
   "files.save_exports": "files_save_exports",
+  "files.save_picture": "files_save_picture",
   "files.search": "files_search",
   "files.show_in_folder": "files_show_in_folder",
   "files.versions": "files_versions",
@@ -1810,6 +1821,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "workspaces.email_links": "workspaces_email_links",
   "workspaces.empty_bin": "workspaces_empty_bin",
   "workspaces.file_link": "workspaces_file_link",
+  "workspaces.functions": "workspaces_functions",
   "workspaces.grants": "workspaces_grants",
   "workspaces.groups": "workspaces_groups",
   "workspaces.link_progress": "workspaces_link_progress",
@@ -1832,6 +1844,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "workspaces.resume_confluence_link": "workspaces_resume_confluence_link",
   "workspaces.set_autonomy": "workspaces_set_autonomy",
   "workspaces.set_email_grant": "workspaces_set_email_grant",
+  "workspaces.set_function": "workspaces_set_function",
   "workspaces.set_grant": "workspaces_set_grant",
   "workspaces.set_principles": "workspaces_set_principles",
   "workspaces.set_slack_grant": "workspaces_set_slack_grant",

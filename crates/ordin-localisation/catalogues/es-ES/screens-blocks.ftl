@@ -176,7 +176,7 @@ block-crew-approval-points = Te pregunta primero: { $points }
 block-crew-start = Iniciar
 block-crew-started = Iniciado
 block-crew-not-startable = Este plan no se puede iniciar.
-block-open-knowledge = Abrir Conocimiento
+block-open-knowledge = Abrir la wiki
 
 # ---- Progress in three layers (11 §5.4): the same words everywhere progress is shown --------------------
 progress-now = Ahora: { $sentence }, paso { $n } de { $total }

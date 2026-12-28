@@ -509,6 +509,19 @@ fn is_minutes_tool(name: &str) -> bool {
     }
 }
 
+/// One of the minutes tools for the workspace's kept minutes; always false without the feature.
+fn is_kept_minutes_tool(name: &str) -> bool {
+    #[cfg(feature = "minutes")]
+    {
+        crate::minutes_tools::KEPT_MINUTES_TOOLS.contains(&name)
+    }
+    #[cfg(not(feature = "minutes"))]
+    {
+        let _ = name;
+        false
+    }
+}
+
 /// The `ToolProvider` of server `ordin` (`provider_id = "ordin-host"`).
 pub(crate) struct OrdinTools(pub Weak<OrdinHost>);
 
@@ -579,12 +592,20 @@ impl ToolProvider for OrdinTools {
         let minutes_offered = host.minutes_port().is_some();
         #[cfg(not(feature = "minutes"))]
         let minutes_offered = false;
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-FN-2
+        let kept_offered = minutes_offered
+            && host
+                .ports
+                .workspaces
+                .minutes_shown(grant.workspace_id)
+                .await;
         Ok(specs(desk)
             .into_iter()
             .filter(|s| s.name != "keep_minutes")
             // spec: ordin-desktop/components/OrdinHost#OH-SA-6
             .filter(|s| s.name != "wait_for_sub_agents")
             .filter(|s| minutes_offered || !is_minutes_tool(&s.name))
+            .filter(|s| kept_offered || !is_kept_minutes_tool(&s.name))
             .map(|s| ToolKey {
                 server: server.clone(),
                 tool: s.name,

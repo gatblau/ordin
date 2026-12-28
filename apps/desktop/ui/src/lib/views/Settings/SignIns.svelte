@@ -24,6 +24,7 @@
   import { t } from '../../i18n/fluent';
   import type { BackendState } from '../../store/backend-state.svelte';
   import Icon from '../../icons/Icon.svelte';
+  import IconButton from '../IconButton.svelte';
   import ErrorLine from '../ErrorLine.svelte';
   // spec: ordin-desktop/components/ScreensModule#SM-IB-1
   import SaveButtons from '../SaveButtons.svelte';
@@ -142,7 +143,7 @@
                 <p class="device-code">
                   {t('signin-device-code', { address: challenge.verification_uri })}
                   <code class="user-code">{challenge.user_code}</code>
-                  <button type="button" class="small" onclick={() => void copy(challenge.user_code)}>{t('signin-copy-code')}</button>
+                  <IconButton icon="copy" label={t('signin-copy-code')} onclick={() => copy(challenge.user_code)} />
                 </p>
               {:else}
                 <p>{t('signin-browser-opened')}</p>
@@ -151,7 +152,7 @@
               {#if model.challengeKind === 'microsoft' && model.microsoftBuiltIn && model.document?.microsoft == null}
                 <p>{t('signin-microsoft-work-account')}</p>
               {/if}
-              <button type="button" class="small" onclick={() => void model.cancelSignIn()}>{t('confirm-cancel')}</button>
+              <IconButton icon="remove" label={t('confirm-cancel')} onclick={() => model.cancelSignIn()} />
             </div>
           {/if}
           {#if open}

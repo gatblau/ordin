@@ -8,7 +8,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { APP_KEY } from '../src/lib/shell/context';
 import DocumentsTreeGroup from '../src/lib/shell/DocumentsTreeGroup.svelte';
-import { documentsFolder, unfolded } from '../src/lib/shell/folders.svelte';
+import { documentsFolder, newDocument, openToEdit, unfolded } from '../src/lib/shell/folders.svelte';
 import { endDrag } from '../src/lib/shell/move.svelte';
 import { ScreenAreaState } from '../src/lib/shell/screen-area.svelte';
 import TreeFolder from '../src/lib/shell/TreeFolder.svelte';
@@ -24,6 +24,8 @@ afterEach(() => {
   drawn = null;
   endDrag();
   unfolded.clear();
+  newDocument.at = null;
+  openToEdit.clear();
   documentsFolder.clear();
   document.body.innerHTML = '';
 });
@@ -82,6 +84,13 @@ async function draw(options: { replies?: Record<string, Reply>; movable?: boolea
       .on('files.move_folder_to_bin', ok({ place_id: OWN, path: 'designs/', files: [{ place_id: OWN, path: 'designs/a.md', file_version_id: uid('v') }, { place_id: OWN, path: 'designs/b.md', file_version_id: uid('v') }, { place_id: OWN, path: 'designs/c.md', file_version_id: uid('v') }], folders: ['designs/'] }))
       .on('files.restore_folder_from_bin', ok(entry('designs', 'designs/', true)))
       .on('app.pick_files', ok({ files: ['/Users/me/x.pdf', '/Users/me/y.pdf'] }))
+      .on('files.create_document', (input) => {
+        const i = input as { folder: string; name: string };
+        const name = /\.[a-z]+$/i.test(i.name) ? i.name : `${i.name}.md`;
+        const made = entry(name, `${i.folder}${name}`, false);
+        disk[i.folder] = [...(disk[i.folder] ?? []), made];
+        return ok(made);
+      })
       .on('files.import', ok([]))
       .on('files.show_in_folder', ok({}));
     for (const [command, reply] of Object.entries(options.replies ?? {})) t.on(command as never, reply);
@@ -103,7 +112,7 @@ const rowOf = (target: HTMLElement, name: string): HTMLElement =>
 const names = (target: HTMLElement): string[] => [...target.querySelectorAll('.tree-row')].map((b) => clean(b.textContent));
 const items = (): string[] => [...document.querySelectorAll('[role=menuitem]')].map((b) => clean(b.textContent));
 const inDialog = (label: string): HTMLButtonElement =>
-  [...document.querySelectorAll<HTMLButtonElement>('[role=dialog] button')].find((b) => clean(b.textContent) === label) as HTMLButtonElement;
+  [...document.querySelectorAll<HTMLButtonElement>('[role=dialog] button')].find((b) => (clean(b.textContent) || clean(b.getAttribute('aria-label'))) === label) as HTMLButtonElement;
 async function openMenu(target: HTMLElement, name: string): Promise<void> {
   const row = rowOf(target, name);
   ((row.querySelector('.tree-action[aria-haspopup]') ?? row.querySelector('.tree-action')) as HTMLButtonElement).click();
@@ -129,14 +138,14 @@ describe('The menus (SM-FO-1)', () => {
   it('a folder row of the own folder holds Open, New folder…, Add files…, the existing items, Rename… and Move to Bin…, in that order', async () => {
     const { target } = await draw();
     await openMenu(target, 'designs');
-    expect(items()).toEqual(['Open', 'New folder…', 'Add files…', 'Add to knowledge', 'Show in folder', 'Move to…', 'Rename…', 'Move to Bin…']);
+    expect(items()).toEqual(['Open', 'New document…', 'New folder…', 'Add files…', 'Add to the wiki', 'Show in folder', 'Move to…', 'Rename…', 'Move to Bin…']);
     expect([...document.querySelectorAll('[role=menuitem]')].at(-1)?.classList.contains('danger')).toBe(true);
   });
 
   it('Edge — not offered on a place that may not be changed', async () => {
     const { target } = await draw({ movable: false });
     await openMenu(target, 'designs');
-    for (const item of ['Open', 'New folder…', 'Add files…', 'Rename…', 'Move to Bin…']) expect(items()).not.toContain(item);
+    for (const item of ['Open', 'New document…', 'New folder…', 'Add files…', 'Rename…', 'Move to Bin…']) expect(items()).not.toContain(item);
   });
 
   // SM-LF-1: the own folder's root items are on the Documents row.
@@ -144,7 +153,7 @@ describe('The menus (SM-FO-1)', () => {
   it('the Documents row has a ⋯ menu with Open, New folder…, Add files… and Show in folder', async () => {
     const { target } = await draw({ group: true });
     await openMenu(target, 'Documents');
-    expect(items()).toEqual(['Open', 'New folder…', 'Add files…', 'Show in folder']);
+    expect(items()).toEqual(['Open', 'New document…', 'New folder…', 'Add files…', 'Show in folder']);
   });
 });
 
@@ -316,5 +325,97 @@ describe('Knowledge stays out of Documents (SM-FO-12)', () => {
     const { target } = await draw();
     expect(names(target)).toContain('notes.md');
     expect(names(target)).not.toContain('knowledge');
+  });
+});
+
+describe('New document… (SM-ND-1 to SM-ND-3)', () => {
+  const field = (): HTMLInputElement | null => document.querySelector<HTMLInputElement>('.new-document input');
+  const typeIn = async (text: string): Promise<void> => {
+    const f = field() as HTMLInputElement;
+    f.value = text;
+    f.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
+  };
+  const key = async (k: string): Promise<void> => {
+    field()?.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+    await flush();
+  };
+  const begin = async (row: string, options: Parameters<typeof draw>[0] = {}) => {
+    const made = await draw(options);
+    await openMenu(made.target, row);
+    await pick('New document…');
+    return made;
+  };
+
+  // Scenario: Happy path — a note
+  // spec: ordin-desktop/components/ScreensModule#SM-ND-2
+  // spec: ordin-desktop/components/ScreensModule#SM-ND-3
+  it('types the name in the folder, makes the document, and opens it ready to edit', async () => {
+    const { app, transport, target } = await begin('designs');
+    expect(document.activeElement).toBe(field());
+    expect(clean(field()?.getAttribute('aria-label'))).toBe('Name of the new document in designs');
+    // At the top of the folder's files.
+    expect(field()?.closest('.tree-group')?.querySelector('.new-document ~ .tree-leaf')?.textContent).toContain('a.md');
+    await typeIn(' monday ');
+    expect(clean(document.querySelector('.creates')?.textContent)).toBe('Creates monday.md');
+    await key('Enter');
+    expect(transport.sentOf('files.create_document').map((e) => e.input)).toEqual([{ workspace_id: WS, place_id: OWN, folder: 'designs/', name: 'monday' }]);
+    expect(field()).toBeNull();
+    expect(names(target)).toContain('monday.md');
+    expect(app.screens.front(SCOPE)).toBe(`document:${OWN}:designs/monday.md`);
+    expect(openToEdit.has(`${OWN}:designs/monday.md`)).toBe(true);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-ND-1
+  it('is on a file’s row for its folder, and on the Documents row for the top', async () => {
+    await begin('notes.md');
+    await typeIn('prices.csv');
+    expect(document.querySelector('.creates')).toBeNull();
+    expect(clean(field()?.getAttribute('aria-label'))).toBe('Name of the new document in Documents');
+    void unmount(drawn as never);
+    drawn = null;
+    expect(newDocument.at).toBeNull();
+    const { transport } = await begin('Documents', { group: true });
+    await typeIn('Plan 1.2');
+    expect(clean(document.querySelector('.creates')?.textContent)).toBe('Creates Plan 1.2.md');
+    await key('Enter');
+    expect(transport.sentOf('files.create_document')[0]?.input).toMatchObject({ folder: '', name: 'Plan 1.2' });
+  });
+
+  // Scenario: Edge case — Escape
+  // spec: ordin-desktop/components/ScreensModule#SM-ND-2
+  it('Escape and an empty field make nothing, and Escape gives the focus back to the folder', async () => {
+    const { transport, target } = await begin('designs');
+    await typeIn('mon');
+    await key('Escape');
+    expect([field(), transport.sentOf('files.create_document').length]).toEqual([null, 0]);
+    expect(document.activeElement).toBe(rowOf(target, 'designs').querySelector('.tree-row'));
+    await openMenu(target, 'designs');
+    await pick('New document…');
+    field()?.blur();
+    await flush();
+    expect([field(), transport.sentOf('files.create_document').length]).toEqual([null, 0]);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-ND-2
+  it('leaving the field with a name in it makes the document once', async () => {
+    const { transport } = await begin('designs');
+    await typeIn('monday');
+    field()?.blur();
+    await flush();
+    expect([field(), transport.sentOf('files.create_document').length]).toEqual([null, 1]);
+  });
+
+  // Scenario: Error path — the name is taken
+  // spec: ordin-desktop/components/ScreensModule#SM-ND-2
+  it('a refusal keeps the field with its name, and leaving it does not send the name again', async () => {
+    const { app, transport } = await begin('designs', { replies: { 'files.create_document': err('FILE_MOVE_NAME_TAKEN', 'taken') } });
+    await typeIn('A.md');
+    await key('Enter');
+    expect(clean(document.querySelector('.new-document .error-line')?.textContent)).toContain("There's already something called A.md there.");
+    expect([field()?.value, document.activeElement === field()]).toEqual(['A.md', true]);
+    field()?.blur();
+    await flush();
+    expect([field(), transport.sentOf('files.create_document').length, app.screens.front(SCOPE)]).toEqual([null, 1, null]);
   });
 });

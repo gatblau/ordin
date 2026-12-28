@@ -123,6 +123,30 @@ describe('Documents screen', () => {
     expect(app.screens.front(ScreenAreaState.scope(LOCAL, WS))).toBe(makeKey(SCREEN_IDS.document, `${P1}:Q3/Quarterly plan.pdf`));
   });
 
+  // spec: ordin-desktop/components/ScreensModule#SM-ND-1
+  it('the ⋯ menu makes a new document in the folder shown, and it opens in the plain text field', async () => {
+    const transport = new FakeTransport();
+    transport.on('workspaces.links', ok([link('l1', 'local_folder', 'Quotes', P1)]));
+    transport.on('files.list_folder', ok({ items: [entry('a.md', false)], next_cursor: null }));
+    transport.on('files.create_document', ok(entry('prices.csv', false)));
+    transport.on('files.preview', ok({ kind: 'text', markdown: false, text: '', truncated: false }));
+    transport.on('files.versions', ok([]));
+    transport.on('home.document_opened', ok({}));
+    const { app, target } = await open(transport, makeKey(SCREEN_IDS.documents, P1));
+    panel(target).querySelector<HTMLButtonElement>('.heading [aria-haspopup="menu"]')?.click();
+    await settle(5);
+    button(target, 'New document…')?.click();
+    await settle(5);
+    const field = panel(target).querySelector<HTMLInputElement>('ul .new-document input') as HTMLInputElement;
+    expect(field.getAttribute('aria-label')?.replace(/[⁨⁩]/g, '')).toBe('Name of the new document in Quotes');
+    field.value = 'prices.csv';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await settle(30);
+    expect(app.screens.front(ScreenAreaState.scope(LOCAL, WS))).toBe(makeKey(SCREEN_IDS.document, `${P1}:prices.csv`));
+    expect(document.activeElement).toBe(panel(target).querySelector('textarea.plain'));
+  });
+
   // spec: ordin-desktop/components/ScreensModule#SM-FO-2
   it('Open at a folder: the screen shows that folder, and switches when Open is asked for another', async () => {
     const transport = new FakeTransport();

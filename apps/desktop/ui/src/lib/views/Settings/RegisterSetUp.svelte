@@ -8,6 +8,7 @@
   import type { BackendHandle } from '../../backend/backend';
   import { i18n, t } from '../../i18n/fluent';
   import Icon from '../../icons/Icon.svelte';
+  import SaveButtons from '../SaveButtons.svelte';
   import type { FieldUse, RegisterStatus, RegisterSummary } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import ConfirmDialog from '../ConfirmDialog.svelte';
@@ -115,8 +116,7 @@
   </fieldset>
   {#if current !== '' && chosen !== current}<p class="hint">{t('register-connect-other')}</p>{/if}
   <div class="row-actions">
-    <button type="button" data-default="true" disabled={busy || pick === undefined || chosen === current} onclick={() => void connect()}>{t('register-connect-save')}</button>
-    {#if current !== ''}<button type="button" onclick={() => { choosing = false; chosen = current; }}>{t('register-form-cancel')}</button>{/if}
+    <SaveButtons verb={t('register-connect-save')} doing="" blocked={busy || pick === undefined || chosen === current} onsave={connect} oncancel={current === '' ? undefined : () => { choosing = false; chosen = current; }} />
   </div>
 {/snippet}
 

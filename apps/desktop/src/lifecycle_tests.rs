@@ -171,6 +171,29 @@ async fn the_shell_rows_answer_through_the_window_shell() {
     .expect_err("refused");
     assert_eq!(bad.code, "SVC_INPUT_INVALID");
 
+    // files.save_picture: exactly the bytes sent; what is no PNG is refused before any dialog.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-12
+    use base64::Engine as _;
+    let png = b"\x89PNG\r\n\x1a\nthe rest of a picture".to_vec();
+    let b64 = |bytes: &[u8]| base64::engine::general_purpose::STANDARD.encode(bytes);
+    call(
+        "files.save_picture",
+        json!({ "file_name": "Payments.png", "png_b64": b64(&png) }),
+    )
+    .await
+    .expect("saved");
+    assert_eq!(std::fs::read(&export).expect("picture"), png);
+    for bad in [b64(b"#!/bin/sh\necho no\n"), "not base64!".to_owned()] {
+        let refused = call(
+            "files.save_picture",
+            json!({ "file_name": "Payments.png", "png_b64": bad }),
+        )
+        .await
+        .expect_err("refused");
+        assert_eq!(refused.code, "SVC_INPUT_INVALID");
+    }
+    assert_eq!(std::fs::read(&export).expect("unchanged"), png);
+
     // files.save_exports (DSK-EXA-1): every file into the folder picked once; a name already there gains
     // " (2)", so nothing is overwritten.
     // spec: ordin-desktop/components/OrdinDesktop#DSK-EXA-1
@@ -1148,6 +1171,45 @@ async fn folder_commands_check_the_workspace_and_its_places() {
     assert_eq!(bad.code, "FILE_NAME_INVALID");
     std::fs::write(std::path::Path::new(&own.path).join("designs/a.md"), "a").unwrap();
 
+    // spec: ordin-desktop/components/ServiceApi#SVC-ND-1
+    let document = call(
+        "files.create_document",
+        json!({ "workspace_id": w, "place_id": own.id, "folder": "designs/", "name": "monday" }),
+    )
+    .await
+    .expect("made");
+    assert_eq!(document["path"], json!("designs/monday.md"));
+    let taken = call(
+        "files.create_document",
+        json!({ "workspace_id": w, "place_id": own.id, "folder": "designs/", "name": "Monday.md" }),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(taken.code, "FILE_MOVE_NAME_TAKEN");
+    let nameless = call(
+        "files.create_document",
+        json!({ "workspace_id": w, "place_id": own.id, "folder": "designs/" }),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(nameless.code, "SVC_INPUT_INVALID");
+    // A group with no folder on disk gets it with its first document.
+    call(
+        "workspaces.create_group",
+        json!({ "workspace_id": w, "parent": "", "name": "meetings" }),
+    )
+    .await
+    .expect("a group");
+    call(
+        "files.create_document",
+        json!({ "workspace_id": w, "place_id": own.id, "folder": "meetings/", "name": "monday" }),
+    )
+    .await
+    .expect("made in the group");
+    assert!(std::path::Path::new(&own.path)
+        .join("meetings/monday.md")
+        .is_file());
+
     // SVC-FO-2
     let renamed = call(
         "files.rename",
@@ -1165,7 +1227,8 @@ async fn folder_commands_check_the_workspace_and_its_places() {
     .await
     .expect("binned");
     assert_eq!(ticket["path"], json!("plans/"));
-    assert_eq!(ticket["files"].as_array().unwrap().len(), 1);
+    // `a.md`, and the document made above.
+    assert_eq!(ticket["files"].as_array().unwrap().len(), 2);
     assert!(!std::path::Path::new(&own.path).join("plans").exists());
     let back = call("files.restore_folder_from_bin", json!({ "ticket": ticket }))
         .await

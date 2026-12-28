@@ -2398,6 +2398,14 @@ export interface FilesAddPlaceInput {
   path: string;
 }
 
+/** `files.create_document` (ServiceApi.md SVC-ND-1): one empty text document in `folder`, which is "" for the place's root. */
+export interface FilesCreateDocumentInput {
+  folder: string;
+  name: string;
+  place_id: string;
+  workspace_id: string;
+}
+
 /** `files.create_folder` (ServiceApi.md SVC-FO-1): `parent` "" is the place's root. */
 export interface FilesCreateFolderInput {
   name: string;
@@ -2536,6 +2544,13 @@ export interface FilesSaveExportInput {
 export interface FilesSaveExportsInput {
   /** 1–200 files, each as `files.save_export` takes it. */
   files: FilesSaveExportInput[];
+}
+
+/** `files.save_picture` (OrdinDesktop.md DSK-RG-12): the save dialog, then a local write of a PNG. */
+export interface FilesSavePictureInput {
+  file_name: string;
+  /** The PNG's bytes in base64, at most 20 MiB of them. */
+  png_b64: string;
 }
 
 /** `files.search`. */
@@ -2720,6 +2735,13 @@ export interface FoundResult {
   opens: OpenTarget;
   snippet?: string | null;
   workspace_id: string;
+}
+
+/** One function of a workspace. While `in_use` it cannot be hidden. */
+export interface FunctionView {
+  function: WorkspaceFunction;
+  in_use: boolean;
+  shown: boolean;
 }
 
 export interface GetReport {
@@ -7248,7 +7270,7 @@ export interface Setting_VoiceTone {
   value: VoiceTone;
 }
 
-export type SettingsSection = (("sign_ins" | "agent_repositories" | "email" | "telegram" | "servers" | "dictation" | "how_ordin_talks" | "using_your_plan" | "notifications" | "history" | "display" | "code" | "what_ordin_remembers" | "diagnostics") | "autonomous_decisions" | "architecture_register" | "about");
+export type SettingsSection = (("sign_ins" | "agent_repositories" | "email" | "telegram" | "servers" | "dictation" | "how_ordin_talks" | "using_your_plan" | "notifications" | "history" | "display" | "code" | "what_ordin_remembers" | "diagnostics") | "autonomous_decisions" | "about");
 
 export interface SettingsSectionRef {
   section: SettingsSection;
@@ -9628,6 +9650,9 @@ export interface Workspace {
   state: WorkspaceState;
 }
 
+/** A function the person shows or hides for each workspace. */
+export type WorkspaceFunction = "agents" | "architecture" | "dashboards" | "minutes" | "email" | "telegram" | "slack" | "knowledge";
+
 export type WorkspaceListFilter = "active" | "archived" | "in_bin" | "not_in_bin";
 
 /** A workspace's principles, boundaries and autonomy switch (W-AU-4, SVC-AU-1). */
@@ -9762,6 +9787,11 @@ export interface WorkspacesFileLinkInput {
   source_link_id: string;
 }
 
+/** `workspaces.functions`. */
+export interface WorkspacesFunctionsInput {
+  workspace_id: string;
+}
+
 /** `workspaces.grants`. */
 export interface WorkspacesGrantsInput {
   workspace_id: string;
@@ -9880,6 +9910,13 @@ export interface WorkspacesSetAutonomyInput {
 export interface WorkspacesSetEmailGrantInput {
   access?: (EmailAccess | null);
   agent_instance_id: string;
+  workspace_id: string;
+}
+
+/** `workspaces.set_function`. */
+export interface WorkspacesSetFunctionInput {
+  function: WorkspaceFunction;
+  on: boolean;
   workspace_id: string;
 }
 

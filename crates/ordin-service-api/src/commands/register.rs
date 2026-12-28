@@ -212,6 +212,8 @@ pub enum ReportKey {
     TargetGap,
     PatternCheck,
     TargetView,
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-9
+    PrincipleCheck,
 }
 
 impl CommandInput for ReportRequest {
@@ -385,22 +387,37 @@ pub struct PlanningPage {
 #[serde(rename_all = "snake_case")]
 pub struct PlanningDetail {
     pub record: PlanningOut,
-    /// A target's lines, or a pattern's roles, followings and their exceptions.
+    /// A target's lines, a pattern's roles, followings and their exceptions, or a principle's exceptions.
     pub children: Vec<PlanningOut>,
     pub names: Vec<PlanningName>,
+    /// The principles that name this one in their clashes, by name; empty for every other record.
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-9
+    pub clashed_by: Vec<ClashedBy>,
     /// The other side, on a record in conflict.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub conflict: Option<ConflictOut>,
 }
 
-/// What an element or relation that a planning record names is called.
+/// Another principle that clashes with the one that was read, with its note.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct ClashedBy {
+    pub id: RegisterItemId,
+    pub name: String,
+    pub note: String,
+}
+
+/// What an item that a planning record names is called.
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub struct PlanningName {
     pub id: RegisterItemId,
     pub name: String,
-    /// Null for a relation.
+    /// Null for a relation and for a planning record.
     pub core_type: Option<CoreType>,
+    /// Set when the item is a planning record.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub planning_kind: Option<PlanningKind>,
     /// True when the item is deleted.
     pub gone: bool,
 }
@@ -604,6 +621,8 @@ impl CommandInput for CopyInput {
 pub enum CopyWhat {
     Element(RegisterItemId),
     Pattern(RegisterItemId),
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-9
+    Principle(RegisterItemId),
 }
 
 /// One of the person's registers.
@@ -669,6 +688,12 @@ pub enum LeftOutWhat {
     Approved { name: String },
     Family { name: String },
     Parent { name: String },
+    Objective { name: String },
+    Pattern { name: String },
+    Initiative { name: String },
+    Clash { name: String },
+    Assessments { count: u32 },
+    Exceptions { count: u32 },
 }
 
 // ---- results ----
@@ -903,6 +928,8 @@ pub enum DeleteWhat {
         types: Vec<CoreType>,
         targets: bool,
         patterns: bool,
+        // spec: ordin-desktop/components/ServiceApi#SVC-RG-9
+        principles: bool,
     },
     Everything,
 }

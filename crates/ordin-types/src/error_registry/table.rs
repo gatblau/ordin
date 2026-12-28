@@ -5,7 +5,7 @@
 use super::RegistryEntry;
 
 #[rustfmt::skip]
-pub(super) static REGISTRY: [RegistryEntry; 2359] = [
+pub(super) static REGISTRY: [RegistryEntry; 2365] = [
     RegistryEntry { code: "ADRAFT_BRANCH_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-branch-invalid" },
     RegistryEntry { code: "ADRAFT_LIST_TOO_LONG", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-list-too-long" },
     RegistryEntry { code: "ADRAFT_NAME_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-name-invalid" },
@@ -648,6 +648,7 @@ pub(super) static REGISTRY: [RegistryEntry; 2359] = [
     RegistryEntry { code: "FILE_MOVE_PLACE_REFUSED", owner_crate: "ordin-files", http_status: Some(200), retryable: false, sentence_id: "file-move-place-refused" },
     RegistryEntry { code: "FILE_MOVE_TARGET_EXISTS", owner_crate: "ordin-files", http_status: None, retryable: false, sentence_id: "file-move-target-exists" },
     RegistryEntry { code: "FILE_NAME_INVALID", owner_crate: "ordin-files", http_status: Some(200), retryable: false, sentence_id: "file-name-invalid" },
+    RegistryEntry { code: "FILE_NEW_KIND_UNSUPPORTED", owner_crate: "ordin-files", http_status: Some(200), retryable: false, sentence_id: "file-new-kind-unsupported" },
     RegistryEntry { code: "FILE_NOT_FOUND", owner_crate: "ordin-files", http_status: Some(200), retryable: false, sentence_id: "file-not-found" },
     RegistryEntry { code: "FILE_NOT_GRANTED", owner_crate: "ordin-files", http_status: Some(200), retryable: false, sentence_id: "file-not-granted" },
     RegistryEntry { code: "FILE_NOT_KEPT_BEFORE_RUN", owner_crate: "ordin-files", http_status: Some(200), retryable: false, sentence_id: "file-not-kept-before-run" },
@@ -1600,6 +1601,7 @@ pub(super) static REGISTRY: [RegistryEntry; 2359] = [
     RegistryEntry { code: "REUSE_EXPIRY_INVALID", owner_crate: "ordin-usage-planner", http_status: Some(200), retryable: false, sentence_id: "reuse-expiry-invalid" },
     RegistryEntry { code: "REUSE_INPUT_NEWER", owner_crate: "ordin-usage-planner", http_status: Some(200), retryable: false, sentence_id: "reuse-input-newer" },
     RegistryEntry { code: "REUSE_REQUEST_INVALID", owner_crate: "ordin-usage-planner", http_status: Some(200), retryable: false, sentence_id: "reuse-request-invalid" },
+    RegistryEntry { code: "RGS_ASSESSMENT_NOTE", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-assessment-note" },
     RegistryEntry { code: "RGS_CONFLICTS_UNRESOLVED", owner_crate: "ordin-register", http_status: Some(409), retryable: false, sentence_id: "rgs-conflicts-unresolved" },
     RegistryEntry { code: "RGS_CORE_FIELD_NOT_FOR_TYPE", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-core-field-not-for-type" },
     RegistryEntry { code: "RGS_CORE_FIELD_VALUE", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-core-field-value" },
@@ -1623,6 +1625,9 @@ pub(super) static REGISTRY: [RegistryEntry; 2359] = [
     RegistryEntry { code: "RGS_PLANNING_LIMIT", owner_crate: "ordin-register", http_status: Some(409), retryable: false, sentence_id: "rgs-planning-limit" },
     RegistryEntry { code: "RGS_PLANNING_OUTCOME", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-planning-outcome" },
     RegistryEntry { code: "RGS_PLANNING_REFERENCE", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-planning-reference" },
+    RegistryEntry { code: "RGS_PRINCIPLE_AGREED", owner_crate: "ordin-register", http_status: Some(409), retryable: false, sentence_id: "rgs-principle-agreed" },
+    RegistryEntry { code: "RGS_PRINCIPLE_EXCEPTION", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-principle-exception" },
+    RegistryEntry { code: "RGS_PRINCIPLE_INCOMPLETE", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-principle-incomplete" },
     RegistryEntry { code: "RGS_REGISTER_LIMIT", owner_crate: "ordin-register", http_status: Some(409), retryable: false, sentence_id: "rgs-register-limit" },
     RegistryEntry { code: "RGS_REGISTER_NAME", owner_crate: "ordin-register", http_status: Some(409), retryable: false, sentence_id: "rgs-register-name" },
     RegistryEntry { code: "RGS_REGISTER_UNKNOWN", owner_crate: "ordin-register", http_status: Some(404), retryable: false, sentence_id: "rgs-register-unknown" },
@@ -2327,6 +2332,7 @@ pub(super) static REGISTRY: [RegistryEntry; 2359] = [
     RegistryEntry { code: "WS_FILE_NAME_INVALID", owner_crate: "ordin-workspaces", http_status: Some(200), retryable: false, sentence_id: "ws-file-name-invalid" },
     RegistryEntry { code: "WS_FILE_TOO_LARGE", owner_crate: "ordin-workspaces", http_status: Some(200), retryable: false, sentence_id: "ws-file-too-large" },
     RegistryEntry { code: "WS_FOLDER_TOO_LARGE", owner_crate: "ordin-workspaces", http_status: None, retryable: false, sentence_id: "ws-folder-too-large" },
+    RegistryEntry { code: "WS_FUNCTION_IN_USE", owner_crate: "ordin-workspaces", http_status: Some(200), retryable: false, sentence_id: "ws-function-in-use" },
     RegistryEntry { code: "WS_GIT_REMOTE_INVALID", owner_crate: "ordin-workspaces", http_status: Some(200), retryable: false, sentence_id: "ws-git-remote-invalid" },
     RegistryEntry { code: "WS_GRANT_NOT_FOUND", owner_crate: "ordin-workspaces", http_status: Some(200), retryable: false, sentence_id: "ws-grant-not-found" },
     RegistryEntry { code: "WS_GRANT_PUBLISH_FAILED", owner_crate: "ordin-workspaces", http_status: Some(200), retryable: true, sentence_id: "ws-grant-publish-failed" },

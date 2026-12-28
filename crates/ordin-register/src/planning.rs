@@ -8,8 +8,9 @@
 use std::collections::HashMap;
 
 use ordin_types::domain::register::planning::{
-    named_items, names, own_name, record as read_record, target_fixed, ItemType, PlanningContext,
-    PlanningKind, PlanningRecord, TargetLine, TargetState,
+    clashed_by, named_items, names, own_name, principle_fixed, record as read_record, record_names,
+    target_fixed, wording_changed, ItemType, MadeBy, PlanningContext, PlanningKind, PlanningRecord,
+    PrincipleState, Strength, TargetLine, TargetState,
 };
 use ordin_types::domain::register::query::page_size;
 use ordin_types::domain::register::{
@@ -23,8 +24,8 @@ use sqlx::{AssertSqlSafe, Sqlite, SqliteConnection, Transaction};
 
 use crate::error::RegisterError;
 use crate::model::{
-    ConflictOut, FieldChoice, ListPlanning, PlanningActor, PlanningDetail, PlanningInput,
-    PlanningOut, RegisterRead, RegisterReadOf,
+    ClashedBy, ConflictOut, FieldChoice, ListPlanning, PlanningActor, PlanningDetail,
+    PlanningInput, PlanningName, PlanningOut, RegisterRead, RegisterReadOf,
 };
 use crate::registers::Register;
 use crate::service::{conflict_fields, merge, overlay};
@@ -33,6 +34,19 @@ use crate::store::{self, Event, Stored};
 
 /// The most characters of the name a line keeps for its item.
 pub(crate) const ITEM_NAME_MAX: usize = 500;
+/// The most characters of the name an assessment or an exception keeps for its element.
+pub(crate) const ELEMENT_NAME_MAX: usize = 200;
+
+/// The fields the service writes: a caller that sends one has it dropped, and in a conflict they are
+/// not for the person to choose.
+// spec: ordin-desktop/components/RegisterService#RGS-AP-11
+pub(crate) const WRITTEN: [&str; 5] = [
+    "item_name",
+    "agreed_at",
+    "made_at",
+    "made_by",
+    "element_name",
+];
 
 /// One row of `register_planning`.
 #[derive(Debug, Clone)]
@@ -311,12 +325,14 @@ async fn context(
     }
     let around = match record.parent() {
         None => {
+            // Those of its kind, and the patterns a principle names.
             let kind = record.kind().as_str().to_owned();
+            let wanted: Vec<_> = record.records().into_iter().map(|(_, id)| id).collect();
             load_many(
                 conn,
                 register,
-                &format!("{LIVE} AND record_kind = ?"),
-                &[kind],
+                &format!("{LIVE} AND (record_kind = ? OR id IN (SELECT value FROM json_each(?)))"),
+                &[kind, serde_json::to_string(&wanted)?],
             )
             .await?
         }
@@ -341,9 +357,10 @@ async fn context(
     ))
 }
 
-/// What an agent may not write: a target's state, a line's confirmed initiatives and its done, and an
-/// exception.
+/// What an agent may not write: a target's or a principle's state, confirmed initiatives, a line's done,
+/// an exception, and what a person assessed.
 // spec: ordin-desktop/components/RegisterService#RGS-TP-6
+// spec: ordin-desktop/components/RegisterService#RGS-AP-4
 fn person_only(previous: Option<&PlanningRecord>, next: &PlanningRecord) -> bool {
     match (previous, next) {
         (Some(PlanningRecord::Target(before)), PlanningRecord::Target(after)) => {
@@ -356,8 +373,89 @@ fn person_only(previous: Option<&PlanningRecord>, next: &PlanningRecord) -> bool
         (_, PlanningRecord::TargetLine(after)) => {
             after.done.is_some() || !after.initiatives.is_empty()
         }
-        (_, PlanningRecord::PatternException(_)) => true,
+        (Some(PlanningRecord::Principle(before)), PlanningRecord::Principle(after)) => {
+            before.state != after.state || before.initiatives != after.initiatives
+        }
+        (_, PlanningRecord::Principle(after)) => {
+            after.state != PrincipleState::Draft || !after.initiatives.is_empty()
+        }
+        (Some(before), PlanningRecord::PrincipleAssessment(_)) => persons(before),
+        (_, PlanningRecord::PatternException(_) | PlanningRecord::PrincipleException(_)) => true,
         _ => false,
+    }
+}
+
+/// True for a record that says what a person decided: an exception, or a person's assessment.
+// spec: ordin-desktop/components/RegisterService#RGS-AP-4
+fn persons(record: &PlanningRecord) -> bool {
+    match record {
+        PlanningRecord::PatternException(_) | PlanningRecord::PrincipleException(_) => true,
+        PlanningRecord::PrincipleAssessment(a) => a.made_by == MadeBy::Person,
+        _ => false,
+    }
+}
+
+/// Puts what the service writes in place of what the caller sent.
+// spec: ordin-desktop/components/RegisterService#RGS-AP-2
+// spec: ordin-desktop/components/RegisterService#RGS-AP-5
+fn service_fields(
+    fields: &mut Map<String, Value>,
+    previous: Option<&PlanningRecord>,
+    by: PlanningActor,
+    now: Timestamp,
+) -> Result<(), RegisterError> {
+    for key in WRITTEN {
+        fields.remove(key);
+    }
+    let text = |key: &str| fields.get(key).and_then(Value::as_str);
+    let kind = text("kind").and_then(PlanningKind::parse);
+    if kind == Some(PlanningKind::Principle) {
+        let (agreed, at) = match previous {
+            Some(PlanningRecord::Principle(p)) => (p.state == PrincipleState::Agreed, p.agreed_at),
+            _ => (false, None),
+        };
+        let agrees = text("state") == Some("agreed") && !agreed;
+        let at = if agrees { Some(now) } else { at };
+        fields.insert("agreed_at".into(), serde_json::to_value(at)?);
+    } else if kind == Some(PlanningKind::PrincipleAssessment) {
+        let made_by = match by {
+            PlanningActor::Person => MadeBy::Person,
+            PlanningActor::Agent => MadeBy::Agent,
+        };
+        fields.insert("made_at".into(), serde_json::to_value(now)?);
+        fields.insert("made_by".into(), serde_json::to_value(made_by)?);
+    }
+    Ok(())
+}
+
+/// After a person chose between two versions, the times and the maker of the version whose content the
+/// record has, theirs before mine; with the content of neither, those of the choice.
+// spec: ordin-desktop/components/RegisterService#RGS-AP-11
+fn settle_written(record: &mut PlanningRecord, sides: &[&PlanningRecord], now: Timestamp) {
+    match record {
+        PlanningRecord::Principle(next) if next.state == PrincipleState::Agreed => {
+            let same = sides.iter().find_map(|side| match side {
+                PlanningRecord::Principle(p)
+                    if p.state == PrincipleState::Agreed && wording_changed(p, next).is_none() =>
+                {
+                    p.agreed_at
+                }
+                _ => None,
+            });
+            next.agreed_at = Some(same.unwrap_or(now));
+        }
+        PlanningRecord::PrincipleAssessment(next) => {
+            let same = sides.iter().find_map(|side| match side {
+                PlanningRecord::PrincipleAssessment(a)
+                    if (a.result, &a.note) == (next.result, &next.note) =>
+                {
+                    Some((a.made_at, a.made_by))
+                }
+                _ => None,
+            });
+            (next.made_at, next.made_by) = same.unwrap_or((now, MadeBy::Person));
+        }
+        _ => {}
     }
 }
 
@@ -488,12 +586,20 @@ impl Register {
             .await?
             .ok_or(RegisterError::NotFound)?;
         let mut conn = self.inner.pool.acquire().await?;
-        let children = below(&mut conn, self.id, id).await?;
+        // A principle's assessments may be thousands: they are listed, not given here.
+        let children = if row.record.kind() == PlanningKind::Principle {
+            let of = format!("{LIVE} AND parent_id = ? AND record_kind = 'principle_exception'");
+            load_many(&mut conn, self.id, &of, &[id.to_string()]).await?
+        } else {
+            below(&mut conn, self.id, id).await?
+        };
         let records =
             || std::iter::once(&row.record).chain(children.iter().map(|child| &child.record));
         let ids = named_items(records());
         let found = names_of(&mut conn, self.id, &ids).await?;
-        let names = names(ids, records(), found);
+        let mut names = names(ids, records(), found);
+        names.extend(self.record_names(&mut conn, &row.record).await?);
+        let clashed_by = self.clashed_by(&mut conn, &row.record).await?;
         let theirs: Option<(String, Option<i64>)> = sqlx::query_as(
             "SELECT theirs, theirs_revision FROM register_planning_conflicts WHERE register_id = ? AND record_id = ?",
         )
@@ -515,8 +621,42 @@ impl Register {
             record: row.out(),
             children: children.iter().map(PlanningRow::out).collect(),
             names,
+            clashed_by,
             conflict,
         })
+    }
+
+    /// What the other planning records are called that a principle, an assessment or an exception names.
+    async fn record_names(
+        &self,
+        conn: &mut SqliteConnection,
+        record: &PlanningRecord,
+    ) -> Result<Vec<PlanningName>, RegisterError> {
+        let mut found = HashMap::new();
+        for (_, id) in record.records() {
+            if let Some(row) = load(conn, self.id, id).await? {
+                let name = own_name(&row.record).unwrap_or_default().to_owned();
+                found.insert(id, (name, row.state.live()));
+            }
+        }
+        Ok(record_names(record, found))
+    }
+
+    /// The live principles that name this one in their clashes, by name.
+    async fn clashed_by(
+        &self,
+        conn: &mut SqliteConnection,
+        record: &PlanningRecord,
+    ) -> Result<Vec<ClashedBy>, RegisterError> {
+        if record.kind() != PlanningKind::Principle {
+            return Ok(Vec::new());
+        }
+        let naming = format!(
+            "{LIVE} AND record_kind = 'principle' AND EXISTS \
+             (SELECT 1 FROM json_each(body, '$.clashes') c WHERE json_extract(c.value, '$.principle') = ?)"
+        );
+        let rows = load_many(conn, self.id, &naming, &[record.id().to_string()]).await?;
+        Ok(clashed_by(record.id(), rows.into_iter().map(|r| r.record)))
     }
 
     /// Creates or changes one planning record; the first broken rule refuses the write.
@@ -549,7 +689,8 @@ impl Register {
             }
             fields = overlay(stored, fields);
         }
-        fields.remove("item_name");
+        let now = self.now();
+        service_fields(&mut fields, previous.map(|r| &r.record), by, now)?;
         let mut record = read_record(id, &fields, Provenance::Local)?;
         if store::load(&mut tx, self.id, id).await?.is_some() {
             return Err(RegisterError::NotFound);
@@ -567,6 +708,19 @@ impl Register {
             return Err(RegisterError::PersonOnly);
         }
         check_agreed(&context, before, &record)?;
+        // spec: ordin-desktop/components/RegisterService#RGS-AP-3
+        if let (Some(PlanningRecord::Principle(before)), PlanningRecord::Principle(after)) =
+            (before, &record)
+        {
+            principle_fixed(before, after)?;
+        }
+        // spec: ordin-desktop/components/RegisterService#RGS-AP-6
+        if let (None, PlanningRecord::PrincipleException(exception)) = (before, &record) {
+            let of = context.get(exception.principle);
+            if matches!(of, Some(PlanningRecord::Principle(p)) if p.strength == Strength::Should) {
+                return Err(RegisterError::PrincipleException);
+            }
+        }
         if let (Some(base), Some(row)) = (base, previous) {
             if i64::from(base) != row.version {
                 return Err(RegisterError::VersionStale);
@@ -588,7 +742,7 @@ impl Register {
             &record,
             state,
             previous.and_then(|r| r.base_revision),
-            self.now(),
+            now,
         )
         .await?;
         tx.commit().await?;
@@ -621,9 +775,10 @@ impl Register {
         let (theirs, theirs_revision) = conflict.ok_or(RegisterError::Store)?;
         let theirs: Value = serde_json::from_str(&theirs)?;
         let base = theirs_revision.or(row.base_revision);
+        let now = self.now();
         let written = match merge(&body(&row.record)?, &theirs, &choices)? {
             None => {
-                settle(&mut tx, self.id, id, Stored::Removed, base, self.now()).await?;
+                settle(&mut tx, self.id, id, Stored::Removed, base, now).await?;
                 PlanningRow {
                     state: Stored::Removed,
                     ..row
@@ -633,21 +788,12 @@ impl Register {
                 let mut record = read_record(id, &merged, Provenance::Local)?;
                 let theirs: Option<PlanningRecord> = serde_json::from_value(theirs)?;
                 let (context, names) = context(&mut tx, self.id, &record).await?;
-                let mut sides = vec![&row.record];
-                sides.extend(&theirs);
+                let sides: Vec<_> = theirs.iter().chain([&row.record]).collect();
+                settle_written(&mut record, &sides, now);
                 context.check(&record, &sides)?;
                 check_agreed(&context, theirs.as_ref(), &record)?;
                 name_item(&mut record, Some(&row.record), &names);
-                write(
-                    &mut tx,
-                    self.id,
-                    Some(&row),
-                    &record,
-                    state,
-                    base,
-                    self.now(),
-                )
-                .await?
+                write(&mut tx, self.id, Some(&row), &record, state, base, now).await?
             }
         };
         clear_conflict(&mut tx, self.id, id).await?;
@@ -672,9 +818,11 @@ impl Register {
             return Err(RegisterError::NotFound);
         }
         let under = below(tx, self.id, id).await?;
-        let exception = |r: &PlanningRow| r.record.kind() == PlanningKind::PatternException;
+        let agreed = is_agreed(&row.record)
+            || matches!(&row.record, PlanningRecord::Principle(p) if p.state == PrincipleState::Agreed);
+        // spec: ordin-desktop/components/RegisterService#RGS-AP-4
         if by == PlanningActor::Agent
-            && (is_agreed(&row.record) || exception(&row) || under.iter().any(exception))
+            && (agreed || persons(&row.record) || under.iter().any(|r| persons(&r.record)))
         {
             return Err(RegisterError::PersonOnly);
         }
@@ -768,9 +916,24 @@ fn name_item(
     previous: Option<&PlanningRecord>,
     names: &HashMap<RegisterItemId, String>,
 ) {
-    let PlanningRecord::TargetLine(line) = record else {
-        return;
+    let (element, element_name) = match record {
+        PlanningRecord::PrincipleAssessment(a) => (a.element, &mut a.element_name),
+        PlanningRecord::PrincipleException(e) => (e.element, &mut e.element_name),
+        PlanningRecord::TargetLine(line) => return name_line(line, previous, names),
+        _ => return,
     };
+    // spec: ordin-desktop/components/RegisterService#RGS-AP-7
+    let kept = || previous.and_then(own_name).map(str::to_owned);
+    let name = names.get(&element).cloned().or_else(kept);
+    let name = name.unwrap_or_default();
+    *element_name = name.chars().take(ELEMENT_NAME_MAX).collect();
+}
+
+fn name_line(
+    line: &mut TargetLine,
+    previous: Option<&PlanningRecord>,
+    names: &HashMap<RegisterItemId, String>,
+) {
     let name = match (&line.item, &line.proposed) {
         (Some(item), _) => names.get(item).cloned().or_else(|| {
             previous

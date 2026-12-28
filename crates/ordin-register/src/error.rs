@@ -49,6 +49,10 @@ pub const ALL_CODES: &[&str] = &[
     "RGS_REGISTER_LIMIT",
     "RGS_OTHER_REGISTER",
     "RGS_TEAM_TAKEN",
+    "RGS_PRINCIPLE_INCOMPLETE",
+    "RGS_PRINCIPLE_AGREED",
+    "RGS_ASSESSMENT_NOTE",
+    "RGS_PRINCIPLE_EXCEPTION",
 ];
 
 /// One refusal or failure. `at` names the field or parameter where the error table asks for it.
@@ -138,6 +142,15 @@ pub enum RegisterError {
     OtherRegister,
     #[error("the team has another register here")]
     TeamTaken,
+    // spec: ordin-desktop/cross-cutting/ErrorHandling#EH-RG-5
+    #[error("the principle cannot be agreed without {at}")]
+    PrincipleIncomplete { at: String },
+    #[error("the principle is agreed: {at}")]
+    PrincipleAgreed { at: String },
+    #[error("the assessment needs a note")]
+    AssessmentNote,
+    #[error("the principle takes no exception")]
+    PrincipleException,
     #[error("register store failed")]
     Store,
     /// The connector's, the team server's or the Approval Service's own code.
@@ -190,6 +203,10 @@ impl RegisterError {
             RegisterError::RegisterLimit => "RGS_REGISTER_LIMIT",
             RegisterError::OtherRegister => "RGS_OTHER_REGISTER",
             RegisterError::TeamTaken => "RGS_TEAM_TAKEN",
+            RegisterError::PrincipleIncomplete { .. } => "RGS_PRINCIPLE_INCOMPLETE",
+            RegisterError::PrincipleAgreed { .. } => "RGS_PRINCIPLE_AGREED",
+            RegisterError::AssessmentNote => "RGS_ASSESSMENT_NOTE",
+            RegisterError::PrincipleException => "RGS_PRINCIPLE_EXCEPTION",
             RegisterError::Store => "RGS_STORE",
             RegisterError::Server(refused) => refused.code,
         }
@@ -213,6 +230,7 @@ impl RegisterError {
             | RegisterError::RegisterLimit
             | RegisterError::OtherRegister
             | RegisterError::TeamTaken
+            | RegisterError::PrincipleAgreed { .. }
             | RegisterError::ServerTooOld => 409,
             RegisterError::RoleRefused | RegisterError::Permission | RegisterError::PersonOnly => {
                 403
@@ -244,7 +262,11 @@ impl RegisterError {
             | RegisterError::CoreFieldNotForType { at }
             | RegisterError::ReportParam { at }
             | RegisterError::PlanningReference { at }
-            | RegisterError::PlanningOutcome { at } => Some(at),
+            | RegisterError::PlanningOutcome { at }
+            | RegisterError::PrincipleIncomplete { at }
+            | RegisterError::PrincipleAgreed { at } => Some(at),
+            RegisterError::AssessmentNote => Some("note"),
+            RegisterError::PrincipleException => Some("principle"),
             _ => None,
         }
     }
@@ -321,6 +343,11 @@ impl From<RegisterRefusal> for RegisterError {
             RegisterRefusal::StageDate => RegisterError::StageDate,
             RegisterRefusal::StageLoop => RegisterError::StageLoop,
             RegisterRefusal::TargetAgreed => RegisterError::TargetAgreed,
+            RegisterRefusal::PrincipleIncomplete { at } => {
+                RegisterError::PrincipleIncomplete { at }
+            }
+            RegisterRefusal::PrincipleAgreed { at } => RegisterError::PrincipleAgreed { at },
+            RegisterRefusal::AssessmentNote => RegisterError::AssessmentNote,
             RegisterRefusal::WaitsLoop => RegisterError::WaitsLoop,
         }
     }

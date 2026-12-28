@@ -480,8 +480,7 @@
         {#if addressInvalid}<p id="team-address-invalid">{t('team-share-dialog-address-invalid')}</p>{/if}
         <p>{t('team-read-dialog-intro', { folder: status.header_line ?? '' })}</p>
         <ErrorLine error={c.error} onretry={() => void c.retry?.()} />
-        <button type="submit">{t('team-read-verb')}</button>
-        <button type="button" onclick={() => (dialog = null)}>{t('confirm-cancel')}</button>
+        <SaveButtons verb={t('team-read-verb')} oncancel={() => (dialog = null)} />
       </form>
     {/if}
     {#if describing}

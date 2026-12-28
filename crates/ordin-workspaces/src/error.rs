@@ -36,6 +36,7 @@ pub const ALL_CODES: &[&str] = &[
     "WS_FILE_NAME_INVALID",
     "WS_FILE_TOO_LARGE",
     "WS_FOLDER_TOO_LARGE",
+    "WS_FUNCTION_IN_USE",
     "WS_GIT_REMOTE_INVALID",
     "WS_GRANT_NOT_FOUND",
     "WS_GRANT_PUBLISH_FAILED",
@@ -108,6 +109,10 @@ pub enum WorkspaceError {
     // spec: ordin-desktop/components/WorkspaceService#WS-PR-7
     #[error("WS_PRINCIPLES_INVALID")]
     PrinciplesInvalid,
+    /// A function that works or is connected in the workspace cannot be hidden; the program says so.
+    // spec: ordin-desktop/cross-cutting/ErrorHandling#EH-FN-1
+    #[error("WS_FUNCTION_IN_USE")]
+    FunctionInUse,
     #[error("WS_PLACE_REFUSED")]
     PlaceRefused { cause: &'static str },
     #[error("WS_SOURCE_SIGN_IN_NEEDED")]
@@ -204,6 +209,7 @@ impl WorkspaceError {
             WorkspaceError::FolderTooLarge => "WS_FOLDER_TOO_LARGE",
             WorkspaceError::DocumentsFolderNotFound => "WS_DOCUMENTS_FOLDER_NOT_FOUND",
             WorkspaceError::PrinciplesInvalid => "WS_PRINCIPLES_INVALID",
+            WorkspaceError::FunctionInUse => "WS_FUNCTION_IN_USE",
             WorkspaceError::PlaceRefused { .. } => "WS_PLACE_REFUSED",
             WorkspaceError::SourceSignInNeeded => "WS_SOURCE_SIGN_IN_NEEDED",
             WorkspaceError::SourceNotConfigured => "WS_SOURCE_NOT_CONFIGURED",

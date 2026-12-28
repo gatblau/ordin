@@ -108,9 +108,9 @@
       }
     };
     for (const { record: r } of all) if ('name' in r) names.set(r.id, r.name);
-    // A following, an exception and a connection are called by what they join.
+    // A following, an exception, a connection and an assessment are called by what they join.
     for (const { record: r } of all) {
-      for (const id of r.kind === 'pattern_following' ? [r.id, r.pattern] : r.kind === 'pattern_exception' ? [r.following, r.role] : r.kind === 'pattern_link' ? [r.from, r.to].filter((x) => x !== null && x !== undefined) : []) {
+      for (const id of r.kind === 'pattern_following' ? [r.id, r.pattern] : r.kind === 'pattern_exception' ? [r.following, r.role] : r.kind === 'pattern_link' ? [r.from, r.to].filter((x) => x !== null && x !== undefined) : r.kind === 'principle_assessment' || r.kind === 'principle_exception' ? [r.principle] : []) {
         if (!names.has(id)) await learn(id);
       }
     }
@@ -122,6 +122,8 @@
         const end = (role: string | null | undefined): string => (role ? (names.get(role) ?? '') : t('register-block-application-inside'));
         return t('register-change-pattern-link', { from: end(r.from), to: end(r.to) });
       }
+      // spec: ordin-desktop/components/RegisterService#RGS-AP-11
+      if (r.kind === 'principle_assessment' || r.kind === 'principle_exception') return t(`register-change-${kebab(r.kind)}`, { element: r.element_name ?? '', principle: names.get(r.principle) ?? '' });
       return t(`register-change-${kebab(r.kind)}`, { name: r.name });
     };
     const found: Waiting[] = [];
@@ -238,7 +240,7 @@
   const stateWords = (c: Listed): string => (c.state === 'clean' ? t('register-state-links') : t(`register-state-${kebab(c.state)}`));
   const shown = (item: Waiting, value: unknown): string => (item.planning ? valueWords(value).replace(ID, (id) => known.get(id) ?? t('register-reason-gone')) : valueWords(value));
   // What a person types here is one plain text; an id, a date or a fixed choice is changed on the record itself.
-  const TYPED = ['name', 'description', 'scope', 'owner_note', 'note', 'reason'];
+  const TYPED = ['name', 'description', 'scope', 'owner_note', 'note', 'reason', 'statement', 'rationale', 'test', 'code'];
   const FIELD: Record<string, string> = {
     name: 'register-col-name', description: 'register-field-description', scope: 'register-target-scope', date: 'register-target-date', state: 'register-target-state', status: 'register-field-status',
     objectives: 'register-target-objectives', leads_to: 'register-target-leads-to', owner_note: 'register-field-owner-note', review_on: 'register-planning-review-on',
@@ -246,8 +248,14 @@
     wanted_maturity: 'register-line-wanted', done: 'register-line-met', initiatives: 'register-line-initiatives', note: 'register-line-note',
     required: 'register-role-required', expects: 'register-role-expects', approved: 'register-role-approved', family: 'register-family', application: 'register-type-application',
     reason: 'register-exception-reason', ends_on: 'register-exception-ends',
+    // spec: ordin-desktop/components/ScreensModule#SM-RG-43
+    statement: 'register-principle-statement', area: 'register-principle-area', strength: 'register-principle-strength', code: 'register-principle-code', rationale: 'register-principle-why', implications: 'register-principle-practice',
+    test: 'register-principle-test', applies_to: 'register-principle-applies', sources: 'register-principle-sources', patterns: 'register-principle-patterns', clashes: 'register-principle-clashes',
+    principle: 'register-principle-one', element: 'register-principle-col-item', result: 'register-principle-col-result', initiative: 'register-principle-exception-initiative',
   };
-  const fieldLabel = (item: Waiting, field: string): string => (item.planning && FIELD[field] !== undefined ? t(FIELD[field]) : field);
+  /** What a principle calls the fields it shares with a target. */
+  const PRINCIPLE: Record<string, string> = { state: 'register-principle-state', objectives: 'register-principle-objectives', initiatives: 'register-principle-initiatives' };
+  const fieldLabel = (item: Waiting, field: string): string => (!item.planning || FIELD[field] === undefined ? field : t(PRINCIPLE[field] !== undefined && 'statement' in item.mine ? PRINCIPLE[field] : FIELD[field]));
 </script>
 
 <section class="change-set" aria-labelledby="register-review-heading" data-widget="change-set-review">

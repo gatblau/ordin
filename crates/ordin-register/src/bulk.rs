@@ -72,6 +72,7 @@ async fn doomed(
             types,
             targets,
             patterns,
+            principles,
         } => {
             let named = |t: &str| types.iter().any(|wanted| wanted.as_str() == t);
             let elements = items.iter().filter(|r| r.item_kind == "element");
@@ -84,6 +85,8 @@ async fn doomed(
                 let wanted = match r.kind() {
                     PlanningKind::Target => *targets,
                     PlanningKind::Pattern => *patterns,
+                    // spec: ordin-desktop/components/RegisterService#RGS-AP-12
+                    PlanningKind::Principle => *principles,
                     _ => false,
                 };
                 wanted.then(|| r.id())

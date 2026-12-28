@@ -55,7 +55,7 @@
   import { FolderActions } from './folder-actions.svelte';
   import FolderDialogs from './FolderDialogs.svelte';
   import FolderLine from './FolderLine.svelte';
-  import { openFolder, setUnfolded, type FolderTarget } from './folders.svelte';
+  import { focusKey, openFolder, setUnfolded, type FolderTarget } from './folders.svelte';
   import { SvelteMap } from 'svelte/reactivity';
   import { endLinkDrag, fileLink, filedLinks, linkDrag, linkDragOver, linksIn, startLinkDrag } from './filing.svelte';
   import FolderPicker from './FolderPicker.svelte';
@@ -139,6 +139,8 @@
     if (placeId === ownFolder?.id) open = true;
     const link = model.links.find((l) => l.place_id === placeId);
     if (link !== undefined && !itemsOpen.includes(link.id)) itemsOpen = [...itemsOpen, link.id];
+    const team = teamDocs?.folders.find((f) => f.place_id === placeId);
+    if (team !== undefined && !teamOpen.includes(team.key)) teamOpen = [...teamOpen, team.key];
   });
   const canShow = $derived(answers(backend, 'files.show_in_folder'));
   /** A root row that may be moved into: the own folder, or a This computer folder that is not a code repository. */
@@ -345,7 +347,7 @@
 
 <div role="treeitem" aria-selected="false" aria-expanded={listsLinks ? open : undefined} tabindex="-1" class="tree-leaf">
   <div class="tree-line">
-    <button type="button" class="tree-row" class:drop-target={dropOn === 'documents'} ondragover={documentsDragOver} ondragleave={() => (dropOn = null)} ondrop={(e) => void documentsDrop(e)} onclick={openDocuments} oncontextmenu={(e) => { if (ownFolder === null) return; e.preventDefault(); menuFor = 'own'; }}><span class="icon-tile"><Icon name="docs" /></span>{t('tree-documents')}</button>
+    <button type="button" class="tree-row" data-row-key={ownFolder === null ? undefined : focusKey(ownFolder.id, '')} class:drop-target={dropOn === 'documents'} ondragover={documentsDragOver} ondragleave={() => (dropOn = null)} ondrop={(e) => void documentsDrop(e)} onclick={openDocuments} oncontextmenu={(e) => { if (ownFolder === null) return; e.preventDefault(); menuFor = 'own'; }}><span class="icon-tile"><Icon name="docs" /></span>{t('tree-documents')}</button>
     {#if canAdd || ownFolder !== null}
       <span class="tree-actions" class:shown={menuFor === 'own'}>
         {#if canAdd}<button type="button" class="tree-action" aria-label={t('tree-add-documents')} title={t('tree-add-documents')} onclick={addDocuments}><Icon name="plus" /></button>{/if}
@@ -402,7 +404,7 @@
   {@const menuKeyOf = `team:${folder.key}`}
   <div role="treeitem" aria-selected="false" tabindex="-1" class="tree-leaf" aria-expanded={teamOpen.includes(folder.key)}>
     <div class="tree-line">
-      <button type="button" class="tree-row leaf tree-link" class:drop-target={dropOn === folder.place_id} ondragover={(e) => rowDragOver(e, target)} ondragleave={() => (dropOn = null)} ondrop={(e) => void rowDrop(e, target)} onclick={() => openTeamFolder(folder)} oncontextmenu={(e) => { e.preventDefault(); e.stopPropagation(); menuFor = menuKeyOf; }}><span class="icon-tile"><Icon name="folder" /></span><span class="tree-link-name">{folder.name}</span></button>
+      <button type="button" class="tree-row leaf tree-link" data-row-key={focusKey(folder.place_id, '')} class:drop-target={dropOn === folder.place_id} ondragover={(e) => rowDragOver(e, target)} ondragleave={() => (dropOn = null)} ondrop={(e) => void rowDrop(e, target)} onclick={() => openTeamFolder(folder)} oncontextmenu={(e) => { e.preventDefault(); e.stopPropagation(); menuFor = menuKeyOf; }}><span class="icon-tile"><Icon name="folder" /></span><span class="tree-link-name">{folder.name}</span></button>
       <span class="tree-actions" class:shown={menuFor === menuKeyOf}>
         <button type="button" class="tree-action" aria-haspopup="menu" aria-expanded={menuFor === menuKeyOf} aria-label={t('more-actions-for', { name: folder.name })} title={t('more-actions-tip')} onclick={() => (menuFor = menuFor === menuKeyOf ? null : menuKeyOf)}><Icon name="more" /></button>
       </span>
@@ -431,7 +433,7 @@
   -->
   <div role="treeitem" aria-selected="false" tabindex="-1" class="tree-leaf" aria-expanded={pages[link.id] != null && !pages[link.id]?.hasChildren ? undefined : itemsOpen.includes(link.id)} draggable={canFile && link.state === 'active'} ondragstart={(e) => { e.stopPropagation(); if (canFile && link.state === 'active') startLinkDrag(e, link); }} ondragend={(e) => { e.stopPropagation(); endLinkDrag(); }}>
     <div class="tree-line">
-      <button type="button" class="tree-row leaf tree-link" style={indent} class:drop-target={dropOn === link.place_id && hasPlace(link)} ondragover={(e) => { if (linkMovable(link.kind) && hasPlace(link)) rowDragOver(e, linkTarget); }} ondragleave={() => (dropOn = null)} ondrop={(e) => { if (linkMovable(link.kind) && hasPlace(link)) void rowDrop(e, linkTarget); }} onclick={() => openLink(link)} oncontextmenu={(e) => { if (!hasMenu(link)) return; e.preventDefault(); e.stopPropagation(); menuFor = link.id; }}><span class="icon-tile" data-tint={LINK_KIND_ICON[link.kind]?.tint}><Icon name={LINK_KIND_ICON[link.kind]?.icon ?? 'docs'} /></span><span class="tree-link-name">{link.display_name}</span></button>
+      <button type="button" class="tree-row leaf tree-link" data-row-key={hasPlace(link) ? focusKey(link.place_id ?? '', '') : undefined} style={indent} class:drop-target={dropOn === link.place_id && hasPlace(link)} ondragover={(e) => { if (linkMovable(link.kind) && hasPlace(link)) rowDragOver(e, linkTarget); }} ondragleave={() => (dropOn = null)} ondrop={(e) => { if (linkMovable(link.kind) && hasPlace(link)) void rowDrop(e, linkTarget); }} onclick={() => openLink(link)} oncontextmenu={(e) => { if (!hasMenu(link)) return; e.preventDefault(); e.stopPropagation(); menuFor = link.id; }}><span class="icon-tile" data-tint={LINK_KIND_ICON[link.kind]?.tint}><Icon name={LINK_KIND_ICON[link.kind]?.icon ?? 'docs'} /></span><span class="tree-link-name">{link.display_name}</span></button>
       {#if hasMenu(link)}
         <span class="tree-actions" class:shown={menuFor === link.id}>
           <button type="button" class="tree-action" aria-haspopup="menu" aria-expanded={menuFor === link.id} aria-label={t('more-actions-for', { name: link.display_name })} title={t('more-actions-tip')} onclick={() => (menuFor = menuFor === link.id ? null : link.id)}><Icon name="more" /></button>
@@ -480,6 +482,7 @@
 
 {#snippet rootItems(target: FolderTarget)}
   <button type="button" role="menuitem" onclick={() => openRoot(target)}><Icon name="open" />{t('folder-open')}</button>
+  {#if folders.canCreateDocumentIn(target.placeId, target.folder)}<button type="button" role="menuitem" onclick={() => { menuFor = null; folders.startDocument(target); }}><Icon name="page" />{t('doc-new')}</button>{/if}
   {#if folders.canCreateIn(target.placeId, target.folder)}<button type="button" role="menuitem" onclick={() => { menuFor = null; folders.startNew(target); }}><Icon name="folder" />{t('folder-new')}</button>{/if}
   {#if folders.canAdd}<button type="button" role="menuitem" onclick={() => { menuFor = null; void folders.startAdd(target); }}><Icon name="plus" />{t('files-add')}</button>{/if}
   {#if canShow}<button type="button" role="menuitem" onclick={() => void showRoot(target.placeId)}><Icon name="folder" />{showInFolderText()}</button>{/if}

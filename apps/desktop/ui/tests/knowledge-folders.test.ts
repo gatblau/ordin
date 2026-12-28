@@ -81,7 +81,7 @@ async function pick(label: string): Promise<void> {
   await flush();
 }
 const inDialog = (label: string): HTMLButtonElement =>
-  [...document.querySelectorAll<HTMLButtonElement>('[role=dialog] button')].find((b) => clean(b.textContent) === label) as HTMLButtonElement;
+  [...document.querySelectorAll<HTMLButtonElement>('[role=dialog] button')].find((b) => (clean(b.textContent) || clean(b.getAttribute('aria-label'))) === label) as HTMLButtonElement;
 async function typeInto(selector: string, value: string): Promise<void> {
   const field = document.querySelector<HTMLInputElement>(selector) as HTMLInputElement;
   field.value = value;
@@ -93,13 +93,13 @@ describe('Knowledge folders in the tree (SM-FO-8)', () => {
   // spec: ordin-desktop/components/ScreensModule#SM-FO-8
   it('Happy path — nested knowledge pages: "suppliers" holds "rates" and their pages', async () => {
     const { target } = await draw([page('Glossary'), page('Terms', 'suppliers'), page('Rates', 'suppliers/rates')]);
-    expect(rows(target)).toEqual(['Knowledge', 'suppliers', 'Glossary']);
+    expect(rows(target)).toEqual(['Wiki', 'suppliers', 'Glossary']);
     rowButton(target, 'suppliers').click();
     await flush();
-    expect(rows(target)).toEqual(['Knowledge', 'suppliers', 'rates', 'Terms', 'Glossary']);
+    expect(rows(target)).toEqual(['Wiki', 'suppliers', 'rates', 'Terms', 'Glossary']);
     rowButton(target, 'rates').click();
     await flush();
-    expect(rows(target)).toEqual(['Knowledge', 'suppliers', 'rates', 'Rates', 'Terms', 'Glossary']);
+    expect(rows(target)).toEqual(['Wiki', 'suppliers', 'rates', 'Rates', 'Terms', 'Glossary']);
   });
 
   it('an empty folder under knowledge/ is drawn too', async () => {
@@ -132,7 +132,7 @@ describe('New page… (SM-FO-9)', () => {
     const { app, target, transport } = await draw([page('Terms', 'suppliers')]);
     await openMenu(target, 'suppliers');
     await pick('New page…');
-    expect(clean(document.querySelector('[role=dialog] h2')?.textContent)).toBe('New knowledge page');
+    expect(clean(document.querySelector('[role=dialog] h2')?.textContent)).toBe('New wiki page');
     expect(clean(document.querySelector('[data-testid="new-page-folder"]')?.textContent)).toBe('suppliers');
     await typeInto('[role=dialog] input', 'Rates');
     inDialog('Create page').click();
@@ -146,7 +146,7 @@ describe('New page… (SM-FO-9)', () => {
 
   it('from the Knowledge row the page goes at the top, with no folder sent', async () => {
     const { target, transport } = await draw([]);
-    await openMenu(target, 'Knowledge');
+    await openMenu(target, 'Wiki');
     expect(items()).toEqual(['New page…', 'New folder…']);
     await pick('New page…');
     expect(clean(document.querySelector('[data-testid="new-page-folder"]')?.textContent)).toBe('Top level');
@@ -170,7 +170,7 @@ describe('New page… (SM-FO-9)', () => {
 
   it('Change… chooses another folder below knowledge/', async () => {
     const { target, transport } = await draw([page('Terms', 'suppliers')], { disk: { 'knowledge/': ['knowledge/suppliers/', 'knowledge/vendors/'] } });
-    await openMenu(target, 'Knowledge');
+    await openMenu(target, 'Wiki');
     await pick('New page…');
     inDialog('Change…').click();
     await flush();

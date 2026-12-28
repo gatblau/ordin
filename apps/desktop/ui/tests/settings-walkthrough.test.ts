@@ -361,11 +361,12 @@ describe('Settings › Slack (finding 27, 28, 29)', () => {
     const model = new SlackModel(t.handle);
     await model.load();
     model.ownAppOpen = true;
-    const out = text(clean(html(Slack, { backend: t.state, model })));
+    const markup = clean(html(Slack, { backend: t.state, model }));
+    const out = text(markup);
     expect(out).toContain("Client ID (on your app's Basic Information page)");
     expect(out).toContain('App description to copy');
-    expect(out).toContain('Copy');
-    expect(out).toMatch(/Connect Cancel/);
+    expect(markup).toContain('aria-label="Copy"');
+    expect(markup).toMatch(/aria-label="Connect"[\s\S]*aria-label="Cancel"/);
   });
 });
 

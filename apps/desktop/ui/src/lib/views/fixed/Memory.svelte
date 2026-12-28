@@ -21,6 +21,7 @@
   import { formatDate, formatList, formatPercent } from '../../format/intl';
   import { t } from '../../i18n/fluent';
   import Icon from '../../icons/Icon.svelte';
+  import IconButton from '../IconButton.svelte';
   import type { ScreenProps } from '../../shell/screens';
   import type { FactView, ServiceError, TermView } from '../../service-api/types.gen';
   import ConfirmDialog from '../ConfirmDialog.svelte';
@@ -395,7 +396,7 @@
               <section class="diagram-panel" aria-labelledby="memory-diagram-fact-heading">
                 <div class="panel-head">
                   <h4 id="memory-diagram-fact-heading" tabindex="-1" use:focusTitle>{t('memory-diagram-fact-title')}</h4>
-                  <button type="button" class="small" onclick={() => (c.diagramFact = null)}>{t('memory-diagram-fact-close')}</button>
+                  <IconButton icon="remove" label={t('memory-diagram-fact-close')} onclick={() => (c.diagramFact = null)} />
                 </div>
                 <ul class="fact-list">
                   <FactLine

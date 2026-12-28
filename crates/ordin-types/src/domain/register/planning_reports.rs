@@ -1,15 +1,17 @@
-//! The three reports on targets and patterns, and the roadmap of one target (RegisterService.md
-//! RGS-TP-9 to RGS-TP-12 and RGS-TP-17). A line's status and a role's result are computed when the report is asked
-//! for and stored nowhere.
+//! The four reports on targets, patterns and principles, and the roadmap of one target (RegisterService.md
+//! RGS-TP-9 to RGS-TP-12, RGS-TP-17 and RGS-AP-8 to RGS-AP-10). A line's status, a role's result and how an
+//! element stands against a principle are computed when the report is asked for and stored nowhere.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use chrono::NaiveDate;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use super::planning::{
-    Outcome, Pattern, PatternException, PatternFollowing, PatternRole, PlanningRecord,
-    ProposedElement, Target, TargetLine, TargetState,
+    Assessed, MadeBy, Outcome, Pattern, PatternException, PatternFollowing, PatternRole,
+    PlanningRecord, Principle, PrincipleArea, PrincipleAssessment, PrincipleException,
+    PrincipleState, ProposedElement, Strength, Target, TargetLine, TargetState,
 };
 use super::reports::{element_ref, figure, in_force, ReportInputs, REPORT_ROWS};
 use super::wire::Figure;
@@ -17,6 +19,7 @@ use super::{
     is_dependency_kind, CoreType, Element, ElementStatus, LifecyclePhaseName, RegisterRefusal,
     Relation,
 };
+use crate::time::Timestamp;
 use crate::RegisterItemId;
 
 /// The most items, and the most links, of a target's picture.
@@ -370,6 +373,240 @@ fn ids_in(rows: &[Value], at: &str) -> BTreeSet<RegisterItemId> {
     rows.iter()
         .filter_map(|row| serde_json::from_value(row.pointer(at)?.clone()).ok())
         .collect()
+}
+
+/// The patterns, their roles and who follows them, indexed once for each report.
+struct Patterns<'i> {
+    today: NaiveDate,
+    live: HashMap<RegisterItemId, &'i Element>,
+    patterns: HashMap<RegisterItemId, &'i Pattern>,
+    /// The roles of each pattern: the required ones first, then by name.
+    roles: HashMap<RegisterItemId, Vec<&'i PatternRole>>,
+    /// By pattern and application.
+    followings: BTreeMap<(RegisterItemId, RegisterItemId), &'i PatternFollowing>,
+    /// By following and role.
+    exceptions: HashMap<(RegisterItemId, RegisterItemId), &'i PatternException>,
+    /// The live elements each application is linked to, by the kind of relation.
+    linked: HashMap<(RegisterItemId, &'i str), Vec<&'i Element>>,
+    /// A family and a live element it groups.
+    grouped: HashSet<(RegisterItemId, RegisterItemId)>,
+}
+
+impl<'i> Patterns<'i> {
+    fn new(inputs: &'i ReportInputs) -> Patterns<'i> {
+        let mut read = Patterns {
+            today: inputs.today,
+            live: inputs
+                .elements
+                .iter()
+                .filter(|e| e.status != ElementStatus::Archived)
+                .map(|e| (e.id, e))
+                .collect(),
+            patterns: HashMap::new(),
+            roles: HashMap::new(),
+            followings: BTreeMap::new(),
+            exceptions: HashMap::new(),
+            linked: HashMap::new(),
+            grouped: HashSet::new(),
+        };
+        // Of two that a pull brought side by side, the one with the lower id is read (RGS-TP-13).
+        for record in &inputs.planning {
+            match record {
+                PlanningRecord::Pattern(p) => {
+                    read.patterns.insert(p.id, p);
+                }
+                PlanningRecord::PatternRole(r) => read.roles.entry(r.pattern).or_default().push(r),
+                PlanningRecord::PatternFollowing(f) => {
+                    let key = (f.pattern, f.application);
+                    let held = read.followings.entry(key).or_insert(f);
+                    if f.id < held.id {
+                        *held = f;
+                    }
+                }
+                PlanningRecord::PatternException(e) => {
+                    let held = read.exceptions.entry((e.following, e.role)).or_insert(e);
+                    if e.id < held.id {
+                        *held = e;
+                    }
+                }
+                _ => {}
+            }
+        }
+        for of_pattern in read.roles.values_mut() {
+            of_pattern
+                .sort_by(|a, b| (!a.required, &a.name, a.id).cmp(&(!b.required, &b.name, b.id)));
+        }
+        for r in inputs.relations.iter().filter(|r| in_force(r, read.today)) {
+            match (r.kind.0.as_str(), read.live.get(&r.to)) {
+                (kind @ ("uses" | "depends_on"), Some(to)) => {
+                    read.linked.entry((r.from, kind)).or_default().push(to);
+                }
+                ("groups", Some(_)) => {
+                    read.grouped.insert((r.from, r.to));
+                }
+                _ => {}
+            }
+        }
+        read
+    }
+
+    fn roles_of(&self, pattern: RegisterItemId) -> &[&'i PatternRole] {
+        self.roles.get(&pattern).map_or(&[], Vec::as_slice)
+    }
+
+    /// The live applications that follow a pattern.
+    fn followed(&self, pattern: RegisterItemId) -> Vec<(&'i Element, &'i PatternFollowing)> {
+        self.followings
+            .range((pattern, RegisterItemId(uuid::Uuid::nil()))..)
+            .take_while(|((of, _), _)| *of == pattern)
+            .filter_map(|((_, app), f)| Some((*self.live.get(app)?, *f)))
+            .collect()
+    }
+
+    /// How an application fills a role, the elements that say so, and the exception that counts.
+    // spec: ordin-desktop/components/RegisterService#RGS-TP-12
+    fn result(
+        &self,
+        app: &Element,
+        following: &PatternFollowing,
+        role: &PatternRole,
+    ) -> (&'static str, Vec<&'i Element>, Option<&'i PatternException>) {
+        let mut to: Vec<&Element> = self
+            .linked
+            .get(&(app.id, role.expects.relation()))
+            .into_iter()
+            .flatten()
+            .copied()
+            .filter(|e| e.core_type == role.expects.core_type())
+            .collect();
+        by_name(&mut to);
+        to.dedup_by_key(|e| e.id);
+        let (approved, others): (Vec<&Element>, Vec<&Element>) =
+            to.into_iter().partition(|e| role.approved.contains(&e.id));
+        if !approved.is_empty() {
+            return ("met", approved, None);
+        }
+        let family: Vec<&Element> = others
+            .into_iter()
+            .filter(|e| {
+                role.family
+                    .is_some_and(|f| self.grouped.contains(&(f, e.id)))
+            })
+            .collect();
+        let exception = self
+            .exceptions
+            .get(&(following.id, role.id))
+            .copied()
+            .filter(|e| e.ends_on >= self.today);
+        if exception.is_some() {
+            ("exception", family, exception)
+        } else if !family.is_empty() {
+            ("not_approved", family, None)
+        } else if role.required {
+            ("missing", Vec::new(), None)
+        } else {
+            ("not_used", Vec::new(), None)
+        }
+    }
+
+    /// The live applications that have met for every required role of an active pattern that has one.
+    fn fully_met(&self, pattern: &Pattern) -> HashSet<RegisterItemId> {
+        let mut required = self.roles_of(pattern.id).iter().filter(|r| r.required);
+        if pattern.status != ElementStatus::Active || required.next().is_none() {
+            return HashSet::new();
+        }
+        self.followed(pattern.id)
+            .into_iter()
+            .filter(|(app, following)| {
+                let mut required = self.roles_of(pattern.id).iter().filter(|r| r.required);
+                required.all(|role| self.result(app, following, role).0 == "met")
+            })
+            .map(|(app, _)| app.id)
+            .collect()
+    }
+}
+
+/// The elements a principle check keeps.
+// spec: ordin-desktop/components/RegisterService#RGS-AP-10
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Within {
+    Everything,
+    Element(RegisterItemId),
+    Target(RegisterItemId),
+    Initiative(RegisterItemId),
+}
+
+/// How an element stands against a principle, in the order the rows are listed in.
+// spec: ordin-desktop/components/RegisterService#RGS-AP-9
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum Standing {
+    Departs,
+    DepartsExplained,
+    Accepted,
+    NotAssessed,
+    NotRelevant,
+    Follows,
+}
+
+impl Standing {
+    // spec: ordin-desktop/components/RegisterService#RGS-AP-8
+    fn of(
+        strength: Strength,
+        assessed: Option<Assessed>,
+        exception: Option<&PrincipleException>,
+        today: NaiveDate,
+    ) -> Standing {
+        let departs = assessed == Some(Assessed::Departs);
+        match (assessed, strength) {
+            (Some(Assessed::Follows), _) => Standing::Follows,
+            (Some(Assessed::NotRelevant), _) => Standing::NotRelevant,
+            (_, Strength::Must) => match exception {
+                Some(e) if e.ends_on >= today => Standing::Accepted,
+                Some(_) => Standing::Departs,
+                None if departs => Standing::Departs,
+                None => Standing::NotAssessed,
+            },
+            (_, Strength::Should) if departs => Standing::DepartsExplained,
+            (_, Strength::Should) => Standing::NotAssessed,
+        }
+    }
+}
+
+/// One principle and one element it applies to.
+struct Pair<'i> {
+    element: &'i Element,
+    standing: Standing,
+    assessment: Option<&'i PrincipleAssessment>,
+    second: Option<RegisterItemId>,
+    exception: Option<&'i PrincipleException>,
+    suggestion: Option<&'i Pattern>,
+}
+
+impl Pair<'_> {
+    fn earlier_wording(&self, principle: &Principle) -> bool {
+        let made = self.assessment.map(|a| a.made_at.0);
+        made.zip(principle.agreed_at)
+            .is_some_and(|(made, agreed)| made < agreed.0)
+    }
+}
+
+/// The records of one kind by principle and element. Of two, the published one comes first, and
+/// between two alike the one with the lower id.
+// spec: ordin-desktop/components/RegisterService#RGS-AP-7
+fn by_pair<'i, T>(
+    records: impl Iterator<Item = &'i T>,
+    key: impl Fn(&T) -> (RegisterItemId, RegisterItemId),
+    rank: impl Fn(&T) -> (bool, RegisterItemId),
+) -> HashMap<(RegisterItemId, RegisterItemId), Vec<&'i T>> {
+    let mut found: HashMap<_, Vec<&T>> = HashMap::new();
+    for record in records {
+        found.entry(key(record)).or_default().push(record);
+    }
+    for of_pair in found.values_mut().filter(|v| v.len() > 1) {
+        of_pair.sort_by_key(|record| rank(record));
+    }
+    found
 }
 
 impl ReportInputs {
@@ -730,68 +967,21 @@ impl ReportInputs {
         pattern: Option<RegisterItemId>,
         application: Option<RegisterItemId>,
     ) -> Result<(Vec<Figure>, bool), RegisterRefusal> {
-        let live: HashMap<RegisterItemId, &Element> = self
-            .elements
-            .iter()
-            .filter(|e| e.status != ElementStatus::Archived)
-            .map(|e| (e.id, e))
-            .collect();
-        let mut patterns: Vec<&Pattern> = Vec::new();
-        let mut roles: HashMap<RegisterItemId, Vec<&PatternRole>> = HashMap::new();
-        // Of two that a pull brought side by side, the one with the lower id is read (RGS-TP-13).
-        let mut followings: BTreeMap<(RegisterItemId, RegisterItemId), &PatternFollowing> =
-            BTreeMap::new();
-        let mut exceptions: HashMap<(RegisterItemId, RegisterItemId), &PatternException> =
-            HashMap::new();
-        for record in &self.planning {
-            match record {
-                PlanningRecord::Pattern(p) => patterns.push(p),
-                PlanningRecord::PatternRole(r) => roles.entry(r.pattern).or_default().push(r),
-                PlanningRecord::PatternFollowing(f) => {
-                    let held = followings.entry((f.pattern, f.application)).or_insert(f);
-                    if f.id < held.id {
-                        *held = f;
-                    }
-                }
-                PlanningRecord::PatternException(e) => {
-                    let held = exceptions.entry((e.following, e.role)).or_insert(e);
-                    if e.id < held.id {
-                        *held = e;
-                    }
-                }
-                _ => {}
-            }
-        }
-        if pattern.is_some_and(|id| !patterns.iter().any(|p| p.id == id))
+        let read = Patterns::new(self);
+        if pattern.is_some_and(|id| !read.patterns.contains_key(&id))
             || application.is_some_and(|id| {
-                live.get(&id)
+                read.live
+                    .get(&id)
                     .is_none_or(|e| e.core_type != CoreType::Application)
             })
         {
             return Err(RegisterRefusal::NotFound);
         }
+        let mut patterns: Vec<&Pattern> = read.patterns.values().copied().collect();
         patterns.retain(|p| {
             p.status == ElementStatus::Active && pattern.is_none_or(|wanted| p.id == wanted)
         });
         patterns.sort_by(|a, b| (&a.name, a.id).cmp(&(&b.name, b.id)));
-        for of_pattern in roles.values_mut() {
-            of_pattern
-                .sort_by(|a, b| (!a.required, &a.name, a.id).cmp(&(!b.required, &b.name, b.id)));
-        }
-        // The live elements each application is linked to, and those each family groups.
-        let mut linked: HashMap<(RegisterItemId, &str), Vec<&Element>> = HashMap::new();
-        let mut grouped: HashSet<(RegisterItemId, RegisterItemId)> = HashSet::new();
-        for r in self.relations.iter().filter(|r| in_force(r, self.today)) {
-            match (r.kind.0.as_str(), live.get(&r.to)) {
-                (kind @ ("uses" | "depends_on"), Some(to)) => {
-                    linked.entry((r.from, kind)).or_default().push(to);
-                }
-                ("groups", Some(_)) => {
-                    grouped.insert((r.from, r.to));
-                }
-                _ => {}
-            }
-        }
 
         let mut truncated = false;
         let mut counts: BTreeMap<&str, usize> =
@@ -801,48 +991,12 @@ impl ReportInputs {
         let mut rows = Vec::new();
         let mut applications = BTreeSet::new();
         for p in patterns {
-            let mut followed: Vec<(&Element, &PatternFollowing)> = followings
-                .range((p.id, RegisterItemId(uuid::Uuid::nil()))..)
-                .take_while(|((of, _), _)| *of == p.id)
-                .filter(|((_, app), _)| application.is_none_or(|wanted| *app == wanted))
-                .filter_map(|((_, app), f)| Some((*live.get(app)?, *f)))
-                .collect();
+            let mut followed = read.followed(p.id);
+            followed.retain(|(app, _)| application.is_none_or(|wanted| app.id == wanted));
             followed.sort_by(|a, b| (&a.0.name, a.0.id).cmp(&(&b.0.name, b.0.id)));
             for (app, following) in followed {
-                for role in roles.get(&p.id).into_iter().flatten() {
-                    let mut to: Vec<&Element> = linked
-                        .get(&(app.id, role.expects.relation()))
-                        .into_iter()
-                        .flatten()
-                        .copied()
-                        .filter(|e| e.core_type == role.expects.core_type())
-                        .collect();
-                    by_name(&mut to);
-                    to.dedup_by_key(|e| e.id);
-                    let approved: Vec<&Element> = to
-                        .iter()
-                        .copied()
-                        .filter(|e| role.approved.contains(&e.id))
-                        .collect();
-                    let family: Vec<&Element> = to
-                        .iter()
-                        .copied()
-                        .filter(|e| role.family.is_some_and(|f| grouped.contains(&(f, e.id))))
-                        .collect();
-                    let exception = exceptions
-                        .get(&(following.id, role.id))
-                        .filter(|e| e.ends_on >= self.today);
-                    let (result, named) = if !approved.is_empty() {
-                        ("met", approved)
-                    } else if exception.is_some() {
-                        ("exception", family)
-                    } else if !family.is_empty() {
-                        ("not_approved", family)
-                    } else if role.required {
-                        ("missing", Vec::new())
-                    } else {
-                        ("not_used", Vec::new())
-                    };
+                for role in read.roles_of(p.id) {
+                    let (result, named, exception) = read.result(app, following, role);
                     *counts.entry(result).or_default() += 1;
                     applications.insert(app.id);
                     rows.push(json!({
@@ -853,7 +1007,7 @@ impl ReportInputs {
                             "expects": role.expects },
                         "result": result,
                         "elements": named.into_iter().map(element_ref).collect::<Vec<_>>(),
-                        "exception": exception.filter(|_| result == "exception")
+                        "exception": exception
                             .map(|e| json!({ "id": e.id, "reason": e.reason, "ends_on": e.ends_on })),
                     }));
                 }
@@ -869,6 +1023,197 @@ impl ReportInputs {
                     drill.clone(),
                 ),
                 figure("summary", "Results", json!(counts), drill),
+            ],
+            truncated,
+        ))
+    }
+    /// The ids of the elements a check keeps; None keeps every one.
+    // spec: ordin-desktop/components/RegisterService#RGS-AP-10
+    fn kept_by(&self, within: Within) -> Result<Option<HashSet<RegisterItemId>>, RegisterRefusal> {
+        let live = |id: RegisterItemId| {
+            let mut live = self
+                .elements
+                .iter()
+                .filter(|e| e.status != ElementStatus::Archived);
+            live.find(|e| e.id == id).ok_or(RegisterRefusal::NotFound)
+        };
+        Ok(Some(match within {
+            Within::Everything => return Ok(None),
+            Within::Element(id) => HashSet::from([live(id)?.id]),
+            Within::Target(id) => {
+                let target = self.target(id)?.id;
+                self.planning
+                    .iter()
+                    .filter_map(|r| match r {
+                        PlanningRecord::TargetLine(l) if l.target == target => Some(l),
+                        _ => None,
+                    })
+                    .flat_map(|l| l.item.into_iter().chain(l.replacement))
+                    .collect()
+            }
+            Within::Initiative(id) => {
+                if live(id)?.core_type != CoreType::Initiative {
+                    return Err(RegisterRefusal::NotFound);
+                }
+                let over = |r: &Relation| r.valid_to.is_some_and(|to| to < self.today);
+                self.relations
+                    .iter()
+                    .filter(|r| r.kind.0 == "changes" && r.from == id && !over(r))
+                    .map(|r| r.to)
+                    .collect()
+            }
+        }))
+    }
+
+    /// The `principle_check` report.
+    // spec: ordin-desktop/components/RegisterService#RGS-AP-8
+    // spec: ordin-desktop/components/RegisterService#RGS-AP-9
+    pub(super) fn principle_check(
+        &self,
+        principle: Option<RegisterItemId>,
+        area: Option<PrincipleArea>,
+        within: Within,
+        results: Option<&[Standing]>,
+    ) -> Result<(Vec<Figure>, bool), RegisterRefusal> {
+        let kept = self.kept_by(within)?;
+        let mut principles: Vec<&Principle> = Vec::new();
+        let mut known = false;
+        for record in &self.planning {
+            let PlanningRecord::Principle(p) = record else {
+                continue;
+            };
+            known |= principle == Some(p.id);
+            if p.state == PrincipleState::Agreed
+                && !p.applies_to.types.is_empty()
+                && principle.is_none_or(|wanted| p.id == wanted)
+                && area.is_none_or(|wanted| p.area == wanted)
+            {
+                principles.push(p);
+            }
+        }
+        if principle.is_some() && !known {
+            return Err(RegisterRefusal::NotFound);
+        }
+        // The areas are declared in the order they are listed in.
+        principles
+            .sort_by(|a, b| (a.area as u8, &a.name, a.id).cmp(&(b.area as u8, &b.name, b.id)));
+        let rank = |id: RegisterItemId| (self.unpublished.contains(&id), id);
+        let assessments = by_pair(
+            self.planning.iter().filter_map(|r| match r {
+                PlanningRecord::PrincipleAssessment(a) => Some(a),
+                _ => None,
+            }),
+            |a| (a.principle, a.element),
+            |a| rank(a.id),
+        );
+        let exceptions = by_pair(
+            self.planning.iter().filter_map(|r| match r {
+                PlanningRecord::PrincipleException(e) => Some(e),
+                _ => None,
+            }),
+            |e| (e.principle, e.element),
+            |e| rank(e.id),
+        );
+        let elements: Vec<&Element> = self
+            .elements
+            .iter()
+            .filter(|e| e.status != ElementStatus::Archived)
+            .filter(|e| kept.as_ref().is_none_or(|kept| kept.contains(&e.id)))
+            .collect();
+        let patterns = Patterns::new(self);
+        let mut met: HashMap<RegisterItemId, HashSet<RegisterItemId>> = HashMap::new();
+
+        let mut truncated = false;
+        let mut summary = Vec::with_capacity(principles.len());
+        let mut rows = Vec::new();
+        let (mut counted, mut shown) = (BTreeSet::new(), BTreeSet::new());
+        for p in principles {
+            let mut named: Vec<&Pattern> = p
+                .patterns
+                .iter()
+                .filter_map(|id| patterns.patterns.get(id).copied())
+                .collect();
+            named.sort_by(|a, b| (&a.name, a.id).cmp(&(&b.name, b.id)));
+            for pattern in &named {
+                met.entry(pattern.id)
+                    .or_insert_with(|| patterns.fully_met(pattern));
+            }
+            let mut pairs: Vec<Pair<'_>> = Vec::new();
+            for element in elements.iter().copied().filter(|e| {
+                p.applies_to.types.contains(&e.core_type)
+                    && (p.applies_to.tags.is_empty()
+                        || e.tags.iter().any(|tag| p.applies_to.tags.contains(tag)))
+            }) {
+                let key = (p.id, element.id);
+                let mut made = assessments.get(&key).into_iter().flatten().copied();
+                let (assessment, second) = (made.next(), made.next().map(|a| a.id));
+                let exception = exceptions.get(&key).and_then(|e| e.first()).copied();
+                let assessed = assessment.map(|a| a.result);
+                let standing = Standing::of(p.strength, assessed, exception, self.today);
+                let suggestion = (standing == Standing::NotAssessed)
+                    .then(|| named.iter().find(|n| met[&n.id].contains(&element.id)))
+                    .flatten()
+                    .copied();
+                pairs.push(Pair {
+                    element,
+                    standing,
+                    assessment,
+                    second,
+                    exception,
+                    suggestion,
+                });
+            }
+            let count = |keep: &dyn Fn(&Pair<'_>) -> bool| pairs.iter().filter(|x| keep(x)).count();
+            let of = |standing: Standing| count(&|x| x.standing == standing);
+            summary.push(json!({
+                "principle": { "id": p.id, "name": p.name, "code": p.code, "area": p.area, "strength": p.strength },
+                "follows": of(Standing::Follows),
+                "not_relevant": of(Standing::NotRelevant),
+                "accepted": of(Standing::Accepted),
+                "departs": of(Standing::Departs),
+                "departs_explained": of(Standing::DepartsExplained),
+                "not_assessed": of(Standing::NotAssessed),
+                "total": pairs.len(),
+                "by_agent": count(&|x| x.assessment.is_some_and(|a| a.made_by == MadeBy::Agent)),
+                "earlier_wording": count(&|x| x.earlier_wording(p)),
+                "suggested": count(&|x| x.suggestion.is_some()),
+            }));
+            counted.extend(pairs.iter().map(|x| x.element.id));
+            pairs.retain(|x| results.is_none_or(|wanted| wanted.contains(&x.standing)));
+            pairs.sort_by(|a, b| {
+                (a.standing, &a.element.name, a.element.id).cmp(&(
+                    b.standing,
+                    &b.element.name,
+                    b.element.id,
+                ))
+            });
+            let room = REPORT_ROWS - rows.len();
+            truncated |= pairs.len() > room;
+            for x in pairs.iter().take(room) {
+                shown.insert(x.element.id);
+                rows.push(json!({
+                    "principle": { "id": p.id, "name": p.name },
+                    "element": element_ref(x.element),
+                    "result": x.standing,
+                    "assessment": x.assessment.map(|a| json!({ "id": a.id, "result": a.result, "note": a.note,
+                        "made_at": a.made_at, "made_by": a.made_by, "earlier_wording": x.earlier_wording(p) })),
+                    "exception": x.exception.map(|e| json!({ "id": e.id, "reason": e.reason, "ends_on": e.ends_on,
+                        "ended": e.ends_on < self.today, "initiative": e.initiative })),
+                    "element_changed_at": self.changed_at.get(&x.element.id).map(|at| Timestamp(*at)),
+                    "suggestion": x.suggestion.map(|s| json!({ "pattern": { "id": s.id, "name": s.name } })),
+                    "second": x.second,
+                }));
+            }
+        }
+        Ok((
+            vec![
+                figure(
+                    "summary",
+                    "Principles",
+                    json!(summary),
+                    self.drill_ids(&counted),
+                ),
+                figure("rows", "Each element", json!(rows), self.drill_ids(&shown)),
             ],
             truncated,
         ))

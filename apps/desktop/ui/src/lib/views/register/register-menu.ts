@@ -1,0 +1,49 @@
+// The one menu of the register (SM-RG-57): on **Architecture** in the tree and in the header of the element
+// list. An entry chosen in the tree opens the element list, which finds here what it was asked to do; a new
+// principle is asked of the screen of the principles.
+//
+// spec: ordin-desktop/components/ScreensModule#SM-RG-57
+// spec: ordin-desktop/components/ScreensModule#SM-RG-69
+import { SvelteMap } from 'svelte/reactivity';
+
+import { stripIsolates, t } from '../../i18n/fluent';
+import type { Tier } from '../../service-api/register.gen';
+import type { RegisterView } from './register-model';
+
+export type RegisterAct = 'add' | 'principle' | 'publish' | 'pull' | 'import' | 'export' | 'copy' | 'pdf' | 'registers' | 'delete';
+export interface RegisterEntry {
+  act: RegisterAct;
+  words: string;
+  danger?: boolean;
+  /** The entry starts a group, with a line before it. */
+  starts?: boolean;
+}
+
+/** What is offered now: only "Your draft" is changed, and only a register with a team is published. */
+export function registerEntries({ register, tier, connected, changes, others }: { register: string; tier: Tier; connected: boolean; changes: number; others: number }): RegisterEntry[] {
+  const draft = tier === 'local';
+  const groups: RegisterEntry[][] = [
+    draft ? [{ act: 'add', words: stripIsolates(t('register-add-element', { register })) }, { act: 'principle', words: stripIsolates(t('register-principle-add', { register })) }] : [],
+    [
+      ...(connected && changes > 0 ? [{ act: 'publish' as const, words: t('register-publish-open') }] : []),
+      ...(connected ? [{ act: 'pull' as const, words: t('register-pull') }] : []),
+    ],
+    [
+      ...(draft ? [{ act: 'import' as const, words: t('register-import') }] : []),
+      { act: 'export', words: t('register-export') },
+      ...(draft && others > 0 ? [{ act: 'copy' as const, words: t('register-copy') }] : []),
+    ],
+    [{ act: 'pdf', words: t('register-save-report') }, { act: 'registers', words: t('register-registers') }],
+    draft ? [{ act: 'delete', words: t('register-delete-many'), danger: true }] : [],
+  ];
+  return groups.filter((g) => g.length > 0).flatMap((g, n) => g.map((e, at) => (n > 0 && at === 0 ? { ...e, starts: true } : e)));
+}
+
+/** The view that does an act; `null` is the element list. */
+export const viewOf = (act: RegisterAct): RegisterView | null => (act === 'principle' ? 'principles' : null);
+
+const asked = new SvelteMap<string, RegisterAct>();
+const keyOf = (backend: string, workspaceId: string): string => `${backend}:${workspaceId}`;
+export const askRegister = (backend: string, workspaceId: string, act: RegisterAct): void => void asked.set(keyOf(backend, workspaceId), act);
+export const askedOf = (backend: string, workspaceId: string): RegisterAct | null => asked.get(keyOf(backend, workspaceId)) ?? null;
+export const answered = (backend: string, workspaceId: string): void => void asked.delete(keyOf(backend, workspaceId));

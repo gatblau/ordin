@@ -176,7 +176,7 @@ block-crew-approval-points = Vous demande d'abord son accord : { $points }
 block-crew-start = Démarrer
 block-crew-started = Démarrée
 block-crew-not-startable = Ce plan ne peut pas être démarré.
-block-open-knowledge = Ouvrir Connaissances
+block-open-knowledge = Ouvrir le wiki
 
 # ---- Progression en trois niveaux (11 §5.4) : mêmes mots partout où la progression est affichée --------------------
 progress-now = Maintenant : { $sentence } — étape { $n } sur { $total }

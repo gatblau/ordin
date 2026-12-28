@@ -16,6 +16,7 @@
   import type { ListSource, SourceLink, StepUse2, WorkflowFileStep } from '../../service-api/types.gen';
   import type { ScreenProps } from '../../shell/screens';
   import ConfirmDialog from '../ConfirmDialog.svelte';
+  import IconButton from '../IconButton.svelte';
   import ErrorLine from '../ErrorLine.svelte';
   // spec: ordin-desktop/components/ScreensModule#SM-IB-1
   import SaveButtons from '../SaveButtons.svelte';
@@ -312,7 +313,7 @@
             {@render problemLines(step.position)}
             <span class="step-buttons">
               {@render moves(at, steps.length, label)}
-              <button type="button" class="small danger" onclick={() => c.removeStep(at)}>{t('workflow-remove-step')}</button>
+              <IconButton icon="bin" danger label={t('workflow-remove-step')} onclick={() => c.removeStep(at)} />
             </span>
           </span>
         </li>
@@ -468,8 +469,7 @@
         </label>
         {#if c.renameEmpty}<p class="problem" role="alert">{t('workflow-rename-empty')}</p>{/if}
         <ErrorLine error={c.panelError} />
-        <button type="button" data-default="true" onclick={() => void c.rename()}>{t('workflow-rename-verb')}</button>
-        <button type="button" onclick={() => c.closePanel()}>{t('confirm-cancel')}</button>
+        <SaveButtons verb={t('workflow-rename-verb')} doing="" onsave={() => c.rename()} oncancel={() => c.closePanel()} />
       </div>
     {:else if c.panel === 'duplicate'}
       <div class="panel" role="group" aria-label={t('workflow-duplicate')}>
@@ -484,15 +484,13 @@
           </select>
         </label>
         <ErrorLine error={c.panelError} />
-        <button type="button" data-default="true" disabled={c.duplicateName.trim() === ''} onclick={() => void c.duplicate()}>{t('workflow-duplicate-verb')}</button>
-        <button type="button" onclick={() => c.closePanel()}>{t('confirm-cancel')}</button>
+        <SaveButtons verb={t('workflow-duplicate-verb')} doing="" blocked={c.duplicateName.trim() === ''} onsave={() => c.duplicate()} oncancel={() => c.closePanel()} />
       </div>
     {:else if c.panel === 'export'}
       <div class="panel" role="group" aria-label={t('workflow-export')}>
         <p>{t('workflow-export-note')}</p>
         <ErrorLine error={c.panelError} />
-        <button type="button" data-default="true" onclick={() => void c.export()}>{t('workflow-export')}</button>
-        <button type="button" onclick={() => c.closePanel()}>{t('confirm-cancel')}</button>
+        <SaveButtons verb={t('workflow-export')} doing="" onsave={() => c.export()} oncancel={() => c.closePanel()} />
       </div>
     {:else if c.panel === 'share'}
       <div class="panel" role="group" aria-label={t('workflow-share')}>
