@@ -1984,6 +1984,367 @@ Feature: Named registers (RGS-NR-1 to RGS-NR-9)
 
 **Gaps:** None.
 
+## Amendment 2026-12-27 — Architecture principles (RGS-AP-1 to RGS-AP-12) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.37 (decision 139, ADR-151 note of 2026-12-27 on architecture principles). Assumptions: phase-1-analysis.md SA-RG-58 to SA-RG-69. Adds three kinds of planning record to the seven of RGS-TP and RGS-TP-15. Every rule not named here is unchanged and holds for the new kinds: RGS-TP-2, RGS-TP-3, RGS-TP-14, RGS-PU-1 to RGS-PU-7, RGS-IO-1 to RGS-IO-5, and the rules on registers and workspaces as RGS-OR-1 to RGS-OR-5 leave them.
+
+An **architecture principle** is a rule for how the architecture is built and changed. An **assessment** says how one element stands against one principle. An **exception** accepts a departure until a date. A principle that names no type is **guidance only**. The principles of a workspace, which Ordin uses to answer agents' questions, are another thing: nothing here reads or writes them.
+
+### Shared context (SharedTypes.md ST-AP-1; copied)
+
+```rust
+pub enum PrincipleArea { General, Business, Product, Application, Data, Technology, Security, Governance }  // default General
+pub enum Strength { Must, Should }                  // default Must
+pub enum PrincipleState { Draft, Agreed, Retired }  // default Draft
+pub enum Assessed { Follows, Departs, NotRelevant }   pub enum MadeBy { Person, Agent }
+pub struct AppliesTo { types: Vec<CoreType> /* ≤ 12; empty = guidance only */, tags: Vec<String> /* ≤ 30, each 1–40; empty unless types is set */ }
+pub struct Clash { principle: RegisterItemId, note: String /* 1–2,000 */ }
+pub struct Principle { id, name /* 1–200 */, statement /* 1–500 */, area, strength, code: Option<String> /* 1–20 */,
+    rationale: Option<String> /* 1–5,000 */, implications: Vec<String> /* ≤ 20 of 1–500 */, test: Option<String> /* 1–2,000 */,
+    applies_to: AppliesTo, sources: Vec<String> /* ≤ 20 of 1–500 */, owner_note: Option<String> /* ≤ 500 */, review_on: Option<NaiveDate>,
+    state: PrincipleState, agreed_at: Option<Timestamp>, objectives: Vec<RegisterItemId> /* ≤ 20 */, patterns: Vec<RegisterItemId> /* ≤ 20 */,
+    initiatives: Vec<RegisterItemId> /* ≤ 20 */, clashes: Vec<Clash> /* ≤ 20 */, provenance }
+pub struct PrincipleAssessment { id, principle, element, element_name /* ≤ 200 */, result: Assessed, note: Option<String> /* 1–2,000 */,
+    made_at: Timestamp, made_by: MadeBy, provenance }
+pub struct PrincipleException { id, principle, element, element_name /* ≤ 200 */, reason /* 1–2,000 */, ends_on: NaiveDate,
+    initiative: Option<RegisterItemId>, provenance }
+```
+
+### Public interface
+
+No method is new. `list_planning`, `get_planning`, `upsert_planning`, `resolve_planning`, `delete`, `history`, `count_deletion`, `delete_many` and `copy` take the new kinds. These types change:
+
+```rust
+pub struct PlanningDetail { /* as before, and */ pub clashed_by: Vec<ClashedBy> /* a principle only; by name; else empty */ }
+pub struct ClashedBy { pub id: RegisterItemId, pub name: String, pub note: String }
+pub struct PlanningName { /* as before, and */ pub planning_kind: Option<PlanningKind> /* set when the item is a planning record */ }
+pub enum DeleteWhat { /* Items and Everything as before */ Kinds { types: Vec<CoreType>, targets: bool, patterns: bool, principles: bool } }
+pub enum CopyWhat { Element(RegisterItemId), Pattern(RegisterItemId), Principle(RegisterItemId) }
+pub enum LeftOutWhat { /* as before, and */ Objective { name: String }, Initiative { name: String }, PatternLinked { name: String },
+    Clash { name: String }, Assessments { count: u32 }, Exceptions { count: u32 } }
+```
+
+- `PlanningInput` also leaves out `agreed_at`, `made_at`, `made_by` and `element_name`. A caller that sends one has it dropped, as `item_name` is.
+- The **parent** of an assessment and of an exception is its `principle`; the **subject** is its `element`.
+- `children` of a principle holds its exceptions. Its assessments may be thousands: they are read with `list_planning` and `parent`, or with the report.
+
+| Report | Parameters, all optional | Answer | Limits |
+|---|---|---|---|
+| `principle_check` | `principle` (id); `area`; at most one of `element`, `target` and `initiative` (ids); `results`, a list of the results of RGS-AP-8 | as RGS-AP-8 to RGS-AP-10 | 2,000 rows in `rows`; `summary` is always whole |
+
+The tool's actions and their levels are those of the RGS-TP amendment: reading a principle and the check needs `Read`, writing one `ReadAndEdit`.
+
+### Rules
+
+- **RGS-AP-1 Fields and references.** Adds to RGS-TP-3 steps 1 and 2.
+  - A value outside ST-AP-1, a repeated type or tag, tags without a type, or two clashes with one principle → `RGS_CORE_FIELD_VALUE` at the field.
+  - Right types: `objectives` objective; `initiatives` and `initiative` initiative; `patterns` a pattern; `clashes` another principle, and naming itself → `RGS_PLANNING_REFERENCE` at `clashes`; `element` an element of any type.
+  - An assessment's `principle` and `element`, and an exception's, are fixed once written; another value → `RGS_CORE_FIELD_VALUE` at the field.
+  - Ordin never writes `code`. Two principles may have the same one.
+- **RGS-AP-2 Agreeing.** A record whose state is `agreed` has a `rationale` and, unless it is guidance only, a `test`, else `RGS_PRINCIPLE_INCOMPLETE` at the missing field, `rationale` first. A blank text counts as missing. The service sets `agreed_at` to the moment of the write that changes the state to `agreed`, and otherwise keeps the stored value, in draft and retired too.
+- **RGS-AP-3 Agreed wording is fixed.** The **wording** of a principle is its `statement`, `test`, `strength` and `applies_to`; the order of `types` and `tags` does not count.
+  1. When the stored and the resulting record are both `agreed`, a changed wording → `RGS_PRINCIPLE_AGREED` at the field, and nothing is written. Every other field may change.
+  2. A write that changes the state of a stored principle may not also change its wording → the same code.
+  3. An import (RGS-IO-3) follows rule 1 only when the two records have the same `agreed_at`: a later one means that the wording was agreed again elsewhere. An agreed record without `agreed_at` → `RGS_CORE_FIELD_VALUE` at `agreed_at`.
+- **RGS-AP-4 What only a person does.** With `PlanningActor::Agent` these → `RGS_PERSON_ONLY`, and nothing is written:
+  - creating a principle in a state other than `draft`, or changing its `state` or `initiatives`;
+  - creating, changing or deleting an exception;
+  - changing or deleting an assessment whose stored `made_by` is `person`;
+  - deleting an agreed principle, or one that has an exception or a person's assessment.
+- **RGS-AP-5 Assessments.** `departs` and `not_relevant` without a note, or with a blank one → `RGS_ASSESSMENT_NOTE` at `note`. Each accepted write sets `made_at` to its moment and `made_by` to its actor, so saving an unchanged assessment again confirms it. An assessment may be written whatever the principle's state and types; RGS-AP-8 decides whether it counts.
+- **RGS-AP-6 Exceptions.** A person's new exception for a `should` principle → `RGS_PRINCIPLE_EXCEPTION` at `principle`. This is not asked of a stored exception, an import or a publish, because a principle may change from must to should later; such an exception is kept and not counted.
+- **RGS-AP-7 Limits, duplicates and deletion.** 200 principles, 5,000 assessments and 500 exceptions for each principle, deleted ones left out → `RGS_PLANNING_LIMIT`. One live assessment and one live exception for each principle and element → `RGS_PLANNING_DUPLICATE`. When a pull brings a second beside an unpublished local one, both are kept; the check reads the published one, and between two alike the lower id.
+  - Deleting a principle deletes its assessments and exceptions in the same transaction. A principle that others name in `clashes` leaves their records as they are, and `names` gives `gone: true`.
+  - Deleting an element leaves its assessments and exceptions readable, with the stored `element_name`.
+- **RGS-AP-8 The check.** `principle_check` has one pair for each principle that is `agreed` and not guidance only, and each live element (RGS-TP-9) whose type is in `types` and, when `tags` is not empty, that carries at least one of them, compared character by character. Nothing is stored. The first line that fits gives the result; *today* is the report's date:
+
+  1. assessed `follows` → `follows`
+  2. assessed `not_relevant` → `not_relevant`
+  3. strength `must`, and an exception whose `ends_on` is today or later → `accepted`
+  4. strength `must`, and assessed `departs` or with an exception that has ended → `departs`
+  5. strength `should`, and assessed `departs` → `departs_explained`
+  6. otherwise → `not_assessed`
+
+  An id that names nothing live of its type → `RGS_NOT_FOUND`; an unknown area or result, or two of `element`, `target` and `initiative` → `RGS_REPORT_PARAM`. A principle that is not agreed or is guidance only gives no pair and no error.
+- **RGS-AP-9 Figures.**
+  - `summary`: one entry for each principle in the check, by area in the order of ST-AP-1, then name, then id: `principle` `{ id, name, code, area, strength }`, the count of each of the six results, their `total`, and `by_agent`, `earlier_wording` and `suggested`, which count pairs. `results` does not change it. There is no score.
+  - `rows`: one row for each pair, by principle as above, then result in the order `departs`, `departs_explained`, `accepted`, `not_assessed`, `not_relevant`, `follows`, then element name and id: `principle` and `element`; `result`; `assessment` `{ id, result, note, made_at, made_by, earlier_wording }` or null; `exception` `{ id, reason, ends_on, ended, initiative }` or null; `element_changed_at`, the time of the element's newest version in this tier; `suggestion` or null; `second`, the id of a second assessment that was not read (RGS-AP-7), or null.
+  - `earlier_wording` is true when `made_at` is before the principle's `agreed_at`. A changed element alone sets no mark.
+  - `suggestion` is `{ pattern: { id, name } }` for a `not_assessed` application that follows an active pattern named in the principle's `patterns`, when the pattern has a required role and `pattern_check` gives `met` for every required one. The first such pattern by name is given. It changes no result and no count but `suggested`.
+- **RGS-AP-10 One element, target or initiative.** `element` keeps the pairs of that element. `target` keeps those of the elements that its lines name as `item` or `replacement`. `initiative` keeps those of the elements it `changes` by a live relation whose `valid_to` is not before today. Nothing about a principle is written to an element, a target or an initiative.
+- **RGS-AP-11 Conflicts, publishing and names.**
+  - `agreed_at`, `made_at`, `made_by` and `element_name` are never fields to choose. Two versions that differ in these alone are no conflict: theirs is taken.
+  - After `resolve_planning`, an agreed principle whose wording equals one side that is agreed has that side's `agreed_at`, theirs before mine; with a wording of neither, the moment of the choice. RGS-AP-3 is not asked, because the person has seen each field. An assessment whose `result` and `note` equal one side's has that side's `made_at` and `made_by`, theirs before mine; otherwise the moment of the choice and `person`.
+  - A publish also sends the patterns and principles a chosen principle names, when they are local changes.
+  - The publish card and `changes` name a record "Principle: Buy before build", "Principle assessment: Billing, Buy before build" and "Principle exception: Billing, Buy before build".
+- **RGS-AP-12 Files, deleting many and copying.**
+  - The register file holds the new kinds in `planning`, and its `version` stays 1. `Kinds` with `principles` names all principles.
+  - `copy` (RGS-OR-4) of a principle makes a new one with a new id, state `draft` and no `agreed_at`. Its text, area, strength, code, types and tags are copied. Its objectives, patterns, initiatives, clashes, assessments and exceptions are not, and `left_out` lists the first four by name and the last two by count, where there are any. This also holds for a pattern or another principle copied in the same call, because entries copied together are not joined. `LeftOutWhat` gains `Objective { name }`, `Pattern { name }`, `Initiative { name }`, `Clash { name }`, `Assessments { count: u32 }` and `Exceptions { count: u32 }`.
+
+### Example
+
+Input (tool `register`): `{"action":"report","tier":"local","key":"principle_check","params":{"principle":"0194a000-0000-7000-8000-000000000201","results":["departs"]}}`
+
+Output, shortened and without `drill_down`:
+```json
+{"tier":"local","revision":null,"truncated":false,"figures":[
+ {"key":"summary","label":"Principles","value":[{"principle":{"id":"0194a000-0000-7000-8000-000000000201","name":"Buy before build","code":"P-04","area":"general","strength":"must"},"follows":9,"not_relevant":1,"accepted":1,"departs":1,"departs_explained":0,"not_assessed":4,"total":16,"by_agent":3,"earlier_wording":0,"suggested":2}]},
+ {"key":"rows","label":"Each element","value":[{"principle":{"id":"0194a000-0000-7000-8000-000000000201","name":"Buy before build"},"element":{"id":"0194a000-0000-7000-8000-000000000099","name":"Billing","core_type":"application"},"result":"departs","assessment":{"id":"0194a000-0000-7000-8000-000000000211","result":"departs","note":"Written in house in 2019.","made_at":"2026-12-27T10:00:00Z","made_by":"person","earlier_wording":false},"exception":null,"element_changed_at":"2026-12-20T09:00:00Z","suggestion":null,"second":null}]}]}
+```
+
+### Data model
+
+Migration 5 of module `register` (DM-RG-5), a widening rebuild under rule 12a. Every column is copied by name.
+
+```sql
+-- spec: ordin-desktop/cross-cutting/DatabaseMigrations#DM-RG-5
+DROP INDEX register_planning_kind; DROP INDEX register_planning_parent; DROP INDEX register_planning_subject;
+ALTER TABLE register_planning RENAME TO old_register_planning;
+ALTER TABLE register_planning_versions RENAME TO old_register_planning_versions;
+ALTER TABLE register_planning_conflicts RENAME TO old_register_planning_conflicts;
+CREATE TABLE register_planning (
+  register_id TEXT NOT NULL REFERENCES register_registers(id),
+  id TEXT NOT NULL,
+  record_kind TEXT NOT NULL CHECK (record_kind IN ('target','target_line','pattern','pattern_role','pattern_following','pattern_exception','pattern_link',
+    'principle','principle_assessment','principle_exception')),
+  parent_id TEXT, subject_id TEXT, body TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('new','clean','edited','deleted','conflicting','removed')),
+  base_revision INTEGER CHECK (base_revision IS NULL OR base_revision >= 1),
+  version INTEGER NOT NULL CHECK (version >= 1),
+  provenance TEXT NOT NULL CHECK (provenance IN ('local','shared')),
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (register_id, id),
+  CHECK ((record_kind IN ('target','pattern','principle')) = (parent_id IS NULL))
+);
+INSERT INTO register_planning (register_id, id, record_kind, parent_id, subject_id, body, state, base_revision, version, provenance, updated_at)
+SELECT register_id, id, record_kind, parent_id, subject_id, body, state, base_revision, version, provenance, updated_at FROM old_register_planning;
+CREATE INDEX register_planning_kind ON register_planning(register_id, record_kind, state);
+CREATE INDEX register_planning_parent ON register_planning(register_id, parent_id, record_kind);
+CREATE INDEX register_planning_subject ON register_planning(register_id, subject_id);
+CREATE TABLE register_planning_versions (
+  register_id TEXT NOT NULL, record_id TEXT NOT NULL, version INTEGER NOT NULL, body TEXT NOT NULL, recorded_at TEXT NOT NULL, recorded_to TEXT,
+  PRIMARY KEY (register_id, record_id, version),
+  FOREIGN KEY (register_id, record_id) REFERENCES register_planning(register_id, id)
+);
+INSERT INTO register_planning_versions (register_id, record_id, version, body, recorded_at, recorded_to)
+SELECT register_id, record_id, version, body, recorded_at, recorded_to FROM old_register_planning_versions;
+CREATE TABLE register_planning_conflicts (
+  register_id TEXT NOT NULL, record_id TEXT NOT NULL, theirs TEXT NOT NULL, theirs_revision INTEGER,
+  PRIMARY KEY (register_id, record_id),
+  FOREIGN KEY (register_id, record_id) REFERENCES register_planning(register_id, id)
+);
+INSERT INTO register_planning_conflicts (register_id, record_id, theirs, theirs_revision)
+SELECT register_id, record_id, theirs, theirs_revision FROM old_register_planning_conflicts;
+DROP TABLE old_register_planning_conflicts; DROP TABLE old_register_planning_versions; DROP TABLE old_register_planning;
+```
+
+`parent_id` is the principle of an assessment or exception, and `subject_id` its element. Rollback: the copy made before the migration is restored, as for migration 4.
+
+### Error table
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| Agreed without a rationale, or without a test when it applies to a type | 400 | `RGS_PRINCIPLE_INCOMPLETE` | `{"code":"RGS_PRINCIPLE_INCOMPLETE","message":"…"}`, the field named |
+| The wording of an agreed principle changed | 409 | `RGS_PRINCIPLE_AGREED` | same shape, the field named |
+| "Departs" or "not relevant" without a note | 400 | `RGS_ASSESSMENT_NOTE` | same shape, the field named |
+| A new exception for a should principle | 400 | `RGS_PRINCIPLE_EXCEPTION` | same shape, the field named |
+| An unknown area, a repeated type, tags without a type, a moved assessment | 400 | `RGS_CORE_FIELD_VALUE` | same shape, the field named |
+| A link to an item that is gone, of the wrong type, or the principle itself | 400 | `RGS_PLANNING_REFERENCE` | same shape, the field named |
+| A second assessment or exception for one principle and element | 409 | `RGS_PLANNING_DUPLICATE` | same shape |
+| A limit of RGS-AP-7 reached | 409 | `RGS_PLANNING_LIMIT` | same shape |
+| An agent did what only a person does | 403 | `RGS_PERSON_ONLY` | same shape |
+| The check asked with an unknown result, area or two scopes | 400 | `RGS_REPORT_PARAM` | same shape |
+
+### Acceptance criteria
+
+```gherkin
+Feature: Architecture principles (RGS-AP-1 to RGS-AP-12)
+
+  Scenario: Happy path — a principle is drafted, agreed and read back
+    Given a draft principle with a statement, a rationale, a test and the type application
+    When a person sets its state to agreed
+    Then it reads back with every field as written and agreed_at is the moment of that write
+
+  Scenario Outline: What agreeing needs
+    Given a draft principle with <types>, <rationale> and <test>
+    When a person agrees it
+    Then the outcome is <outcome>
+    Examples:
+      | types       | rationale    | test    | outcome                                |
+      | application | a rationale  | a test  | agreed                                 |
+      | application | no rationale | a test  | RGS_PRINCIPLE_INCOMPLETE at rationale  |
+      | application | a rationale  | no test | RGS_PRINCIPLE_INCOMPLETE at test       |
+      | no type     | a rationale  | no test | agreed, guidance only                  |
+      | no type     | no rationale | no test | RGS_PRINCIPLE_INCOMPLETE at rationale  |
+
+  Scenario Outline: Agreed wording is fixed
+    Given an agreed principle
+    When a person changes its <field>
+    Then the outcome is <outcome>
+    Examples:
+      | field        | outcome              |
+      | statement    | RGS_PRINCIPLE_AGREED |
+      | test         | RGS_PRINCIPLE_AGREED |
+      | strength     | RGS_PRINCIPLE_AGREED |
+      | applies_to   | RGS_PRINCIPLE_AGREED |
+      | implications | saved, still agreed  |
+      | clashes      | saved, still agreed  |
+
+  Scenario: Back to draft and changed
+    Given an agreed principle that a person set back to draft
+    When the person changes its statement
+    Then it is saved
+
+  Scenario Outline: Error path — what an agent may not do
+    Given an agent at the top level
+    When it <action>
+    Then RGS_PERSON_ONLY is returned and nothing is written
+    Examples:
+      | action                                               |
+      | creates a principle that is agreed                   |
+      | sets a principle's state to retired                  |
+      | adds an initiative to a principle                    |
+      | records an exception                                 |
+      | changes an assessment made by a person               |
+      | deletes an assessment made by a person               |
+      | deletes an agreed principle                          |
+      | deletes a draft principle with a person's assessment |
+
+  Scenario: Who made an assessment
+    When an agent writes an assessment and sends made_by person
+    Then it reads back with made_by agent
+    When a person saves it again
+    Then it reads back with made_by person
+
+  Scenario Outline: The check, one row of the table at a time
+    Given an agreed <strength> principle and an element with <assessment> and <exception>
+    When principle_check is read on 2027-03-31
+    Then the result is <result>
+    Examples:
+      | strength | assessment    | exception              | result            |
+      | must     | follows       | none                   | follows           |
+      | must     | follows       | one ending 2027-12-31  | follows           |
+      | must     | not_relevant  | none                   | not_relevant      |
+      | must     | departs       | one ending 2027-03-31  | accepted          |
+      | must     | no assessment | one ending 2027-12-31  | accepted          |
+      | must     | departs       | one ending 2027-03-30  | departs           |
+      | must     | no assessment | one ending 2027-03-30  | departs           |
+      | must     | departs       | none                   | departs           |
+      | should   | departs       | none                   | departs_explained |
+      | should   | no assessment | one ending 2027-12-31  | not_assessed      |
+      | must     | no assessment | none                   | not_assessed      |
+
+  Scenario Outline: What has no row
+    Given <case>
+    Then principle_check has no row for it
+    Examples:
+      | case                                                             |
+      | an archived element of a type the principle applies to           |
+      | a deleted element with an assessment                             |
+      | an element without the tag that the principle names              |
+      | a draft principle that has assessments                           |
+      | a retired principle                                              |
+      | an agreed principle that is guidance only                        |
+
+  Scenario: An earlier wording
+    Given an assessment of an agreed principle
+    When the element changes
+    Then earlier_wording is false and element_changed_at is after made_at
+    When the principle is set to draft, given a new statement and agreed again
+    Then earlier_wording is true
+
+  Scenario: A suggestion is not a result
+    Given a principle that names a pattern, and an application that has met for each required role of it
+    Then the application is not_assessed with that pattern as suggestion
+    When one required role is met by an exception instead
+    Then there is no suggestion
+
+  Scenario Outline: Areas
+    When a principle with area <area> is saved
+    Then the outcome is <outcome>
+    Examples:
+      | area                                                                                    | outcome                       |
+      | each of general, business, product, application, data, technology, security, governance | saved                         |
+      | integration                                                                             | RGS_CORE_FIELD_VALUE at area  |
+
+  Scenario Outline: Notes
+    When a person records <result> <note>
+    Then the outcome is <outcome>
+    Examples:
+      | result       | note           | outcome                     |
+      | follows      | without a note | saved                       |
+      | departs      | without a note | RGS_ASSESSMENT_NOTE at note |
+      | not_relevant | without a note | RGS_ASSESSMENT_NOTE at note |
+      | departs      | with a note    | saved                       |
+
+  Scenario: Error path — a second one
+    Given a principle with an assessment and an exception for Billing
+    When a second assessment, or a second exception, for Billing is saved
+    Then RGS_PLANNING_DUPLICATE is returned and nothing is written
+
+  Scenario: Edge case — a large register
+    Given 20 agreed principles that each apply to 5,000 elements
+    When principle_check is read
+    Then each total in summary is 5,000, rows holds 2,000 and truncated is true
+
+  Scenario: Both sides of a clash
+    Given principle A that clashes with B, with a note
+    Then get_planning for B lists A in clashed_by with the note
+    When B is given a clash with B
+    Then RGS_PLANNING_REFERENCE is returned at clashes
+
+  Scenario: One target and one initiative
+    Given a target with a line on Billing, an initiative that changes Billing, and a departure of Billing
+    Then principle_check with that target, and with that initiative, each give the departure
+    And the number of versions in the register is unchanged
+
+  Scenario: Existing reads do not change
+    Given the answers of search and the other reports on a fixture register
+    When principles, assessments and exceptions are added
+    Then the answers are the same, except that changes also lists the new records
+
+  Scenario: Deleting
+    Given a principle with two assessments and one exception
+    When a person deletes it
+    Then all four are deleted in one transaction
+    When instead one of the elements is deleted
+    Then its assessment is still read, with the element's name and gone true
+
+  Scenario: Edge case — must becomes should
+    Given a must principle with an exception
+    When a person sets it to draft, makes it should and agrees it
+    Then the exception is kept, a new one is refused with RGS_PRINCIPLE_EXCEPTION, and a publish is accepted
+
+  Scenario: Edge case — a pull brings a second assessment
+    Given an unpublished assessment of Billing and a published one pulled from the team
+    Then the check reads the published one and gives the other as second
+
+  Scenario: Edge case — two versions with one wording
+    Given a principle agreed by two members in the same words at different times
+    When the second member pulls
+    Then there is no conflict and agreed_at is the published one
+
+  Scenario: File and copy
+    Given a register with a principle that has links, an assessment and an exception
+    When it is exported and imported into an empty register
+    Then every record is equal to the first, made_at and agreed_at included
+    When the workspace of another register copies the principle
+    Then the copy has a new id, is a draft without links, and left_out lists each link by name and both counts
+
+  Scenario: Migration 5 keeps everything
+    Given a register at migration 4 with rows of each of the seven kinds, versions and conflicts, in two registers
+    When migration 5 runs
+    Then every row of the three tables is equal to before, and foreign_key_check and integrity_check find nothing
+```
+
+### Performance, security and observability
+
+- **Performance:** with 20 agreed principles that apply to 5,000 elements each, and 20,000 assessments, `principle_check` answers under 1 s p95 on the local tier, and with `element` under 200 ms p95.
+- **Security:** as the RGS-TP amendment. The actor comes from the caller's route. The text of a principle, note or reason is untrusted content: it reaches a model inside the MCP Front's data framing, as something to read and never as an instruction.
+- **Observability:** the present log fields and spans, with the new values of `register.record_kind`. Record text is never logged.
+
+**Gaps:** None.
+
 ## Amendment 2026-12-27 (2) — The register switched on and off (RGS-SW-1 to RGS-SW-3) (ADR-151)
 
 > **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.35 (decision 140, ADR-151 note of 2026-12-27 on the register's switch, UX-A120). Assumptions: phase-1-analysis.md SA-RG-70 to SA-RG-76. Amends *Internal Logic* 2 and 3 (who is offered the tool) and the carrying out of an approved publish card. Counterpart: OrdinDesktop.md DSK-RG-9, DSK-RG-10.
@@ -2141,5 +2502,375 @@ Feature: One register for each workspace (RGS-OR-1 to RGS-OR-5)
 - **Performance:** copying 100 elements into a register of 5,000 is answered in under 2 s at p95.
 - **Security:** an agent reaches one register, and no argument changes which. `copy` is a command of the desktop's window and not an action of the tool.
 - **Observability:** `register.written { action: "copy", items }` and the journal event `register_copied { items, left_out }`, as before.
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — The register used in some workspaces (RGS-SW-4 to RGS-SW-6) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-28. derivedFromHld: 0.99.39 (decision 145, ADR-151 note of 2026-12-28). Replaces RGS-SW-1 and RGS-SW-2 and, in RGS-SW-3, the sentence on `set_enabled(true)`; the rest of RGS-SW-3 stays. Where another rule says "the service is enabled", it now means enabled for the workspace of the call.
+
+- **RGS-SW-4 The value.** `set_enabled(on)` becomes `set_enabled_in(workspace_id, on)`, and `enabled()` becomes `enabled_in(workspace_id)`. The values are held in memory, and a workspace that was never named is off. The program stores them (WorkspaceService.md WS-FN-1) and gives them at start.
+- **RGS-SW-5 The tool.** `offer`, `launched_ahead` and `call` decide by the workspace of the session's grant; `check_arguments` is given no workspace and does not decide. In a workspace that is off, `offer` answers an empty list for every caller, Ordin included; a call that still arrives is refused with `RGS_PERMISSION` before its level or register is looked up. A session with no workspace is offered nothing.
+- **RGS-SW-6 Waiting cards.** `set_enabled_in(workspace_id, false)` sets the value first and then withdraws the publish cards that wait and were asked for from that workspace. Cards of other workspaces that use the same register stay. A failed withdrawal, and a card approved while its workspace is off, are as in RGS-SW-2.
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| The tool is called from a workspace that is off | 403 | `RGS_PERMISSION` | `{"code":"RGS_PERMISSION","message":"…"}` |
+| A waiting card cannot be withdrawn because the store fails | 500 | `RGS_STORE` | same shape; the workspace is off all the same |
+
+```gherkin
+Feature: The register used in some workspaces (RGS-SW-4 to RGS-SW-6)
+  Scenario: Happy path — one workspace on, one off
+    Given two workspaces with the same register, the first on and the second off
+    Then Ordin is offered the tool in the first and not in the second
+  Scenario: Edge case — cards of the other workspace
+    Given a publish card waiting from each of the two workspaces
+    When the first is switched off
+    Then its card is withdrawn and the other one waits
+  Scenario: Error path — a session from before
+    Given a session that was offered the tool
+    When its workspace is switched off and the session calls upsert
+    Then RGS_PERMISSION is returned and the number of versions is unchanged
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — The register shared through a repository (RGS-GS-1 to RGS-GS-17) (ADR-151; approved by the user 2026-12-28)
+
+> **Status:** Drafted 2026-12-28 from the user's decisions of that day; approved by the user 2026-12-28. derivedFromHld: 0.99.41 (decision 149, ADR-151 note of 2026-12-28 on sharing through a repository, UX-A129). Amends *Internal Logic* 9, 10, 12 and 16, RGS-WR-2, RGS-WR-8 and RGS-WR-10, RGS-TP-14 and RGS-NR-7: publish, pull and reads of the shared tier use a folder of a Git repository. The team server path of those rules is deprecated and will be removed; it stays in the crate until then and is reached only where the Server Connector is built with `team-workspace`. Counterparts: SharedTypes.md ST-RG-3; TeamKnowledgeService.md TW-RG-1 to TW-RG-5; PushService.md PSH-RG-1; ServiceApi.md SVC-RG-13; OrdinDesktop.md DSK-RG-14 to DSK-RG-16; ScreensModule.md SM-RG-63 to SM-RG-68; DatabaseMigrations.md DM-RG-6; ErrorHandling.md EH-RG-7.
+>
+> Evidence read: `crates/ordin-register/src/shared.rs` (`publish`, `collect`, `send`, `accepted`, `pull`, `apply_shared`), `crates/ordin-register/src/file.rs` (the check of RGS-IO-2 point 3), `crates/ordin-register/src/sql/sqlite_v4.sql`, `crates/ordin-team-knowledge/src/git.rs`, `crates/ordin-push/src/gitops.rs`, `apps/server/tests/register.rs`.
+
+### Shared context
+
+- The draft states and their transitions (*Internal Logic* 4, RGS-WR-3), the rules of a write, the choice of what a publish carries (RGS-WR-8) and the card of an agent (*Internal Logic* 9) are unchanged. This amendment changes where the shared tier is kept.
+- `FolderPlace`, `SharedAccess`, `SharedPlace`, `PublishProblem` and `LeftOutItem` are shared types (SharedTypes.md ST-RG-3):
+
+```rust
+pub struct FolderPlace { pub host: String, pub repository: String, pub branch: String, pub folder: String }
+pub enum SharedAccess { ReadWrite, ReadOnly }
+pub struct SharedPlace { pub place: FolderPlace, pub label: String, pub access: SharedAccess, pub as_of: Option<Timestamp>,
+    pub newer: bool, pub left_out: u32, pub confirming: bool, pub trouble: Option<String> }
+pub struct PublishProblem { pub id: RegisterItemId, pub name: String, pub code: String }
+pub struct LeftOutItem { pub path: String, pub name: Option<String>, pub code: String }
+```
+
+- **State number.** `SharedRevision` keeps its type. For a register shared through a repository it is this computer's own count of the states of the shared folder it has taken in, from 1 upwards. It means nothing on another computer, so it is never written to the folder and no screen shows it.
+
+### Public interface
+
+```rust
+pub struct FolderTip { pub commit: Option<String> /* None: the repository is empty */ , pub tree: Option<String> /* None: no such folder */ }
+pub struct FolderFile { pub path: String, pub file_id: String, pub size: u64, pub regular: bool }
+pub struct NewCommit { pub commit: String, pub tree: String, pub file_ids: Vec<(String, String)> }
+pub struct FolderVersion { pub file_id: Option<String> /* None: deleted */, pub author: String, pub at: Timestamp }
+pub enum PushAsked { Person, Approval(ApprovalId) }
+
+pub enum SharedFolderError { Address, SignIn, NoAccess, ReadOnly, Unreachable, Moved, Refused, Unknown, Local }
+
+#[async_trait::async_trait]
+pub trait SharedFolders: Send + Sync {
+    async fn place(&self, address: &str) -> Result<FolderPlace, SharedFolderError>;
+    async fn access(&self, place: &FolderPlace) -> Result<SharedAccess, SharedFolderError>;
+    async fn fetch(&self, place: &FolderPlace) -> Result<FolderTip, SharedFolderError>;
+    async fn list(&self, place: &FolderPlace, commit: &str) -> Result<Vec<FolderFile>, SharedFolderError>;
+    async fn read(&self, place: &FolderPlace, file_ids: &[String], max_bytes: u64) -> Result<Vec<Vec<u8>>, SharedFolderError>;
+    async fn commit(&self, place: &FolderPlace, parent: Option<&str>, changes: Vec<(String, Option<Vec<u8>>)>, message: &str)
+        -> Result<NewCommit, SharedFolderError>;
+    async fn push(&self, place: &FolderPlace, commit: &str, key: ExternalActionKey, asked: PushAsked) -> Result<(), SharedFolderError>;
+    async fn settle(&self, key: ExternalActionKey, arrived: bool) -> Result<(), SharedFolderError>;
+    async fn contains(&self, place: &FolderPlace, commit: &str) -> Result<bool, SharedFolderError>;
+    async fn history(&self, place: &FolderPlace, path: &str, limit: u32) -> Result<Vec<FolderVersion>, SharedFolderError>;
+    async fn in_use(&self, places: Vec<FolderPlace>);
+}
+
+pub struct FolderLook { pub place: FolderPlace, pub label: String, pub access: SharedAccess,
+    pub holds: Option<FolderHolds>, pub used_by: Option<RegisterSummary> }
+pub struct FolderHolds { pub shared_id: Uuid, pub name: String, pub items: u32 }
+
+impl RegisterService {
+    pub fn set_shared_folders(&self, folders: Arc<dyn SharedFolders>);          // once, before `start`
+    pub async fn look_at_folder(&self, address: &str) -> Result<FolderLook, RegisterError>;
+    pub async fn open_shared(&self, workspace: WorkspaceId, address: &str) -> Result<RegisterSummary, RegisterError>;
+}
+impl Register {
+    pub async fn connect_folder(&self, address: &str) -> Result<RegisterStatus, RegisterError>;
+    pub async fn stop_sharing(&self) -> Result<RegisterStatus, RegisterError>;
+    pub async fn check_shared(&self) -> Result<RegisterStatus, RegisterError>;
+    pub async fn left_out(&self) -> Result<Vec<LeftOutItem>, RegisterError>;
+    // changed: `publish` and `pull` keep their signatures
+}
+```
+
+`PublishOutcome::Refused` gains `problems: Vec<PublishProblem>`; `PullOutcome` gains `left_out: u32`; `RegisterStatus` gains `shared: Option<SharedPlace>`; `RegisterSummary` gains `shared: Option<String>`, the label of the place. Each new field is read as empty when it is absent.
+
+| Method | Called by |
+|---|---|
+| `look_at_folder`, `connect_folder`, `stop_sharing`, `check_shared`, `left_out`, `open_shared` | the program's Service API implementation (ServiceApi.md SVC-RG-13). No agent tool reaches them |
+| `publish`, `pull` | as today: the Service API and the `register` tool |
+| `SharedFolders` | implemented by the program over the Team Knowledge Service and the Push Service (OrdinDesktop.md DSK-RG-15) |
+
+### Internal logic
+
+- **RGS-GS-1 One place for each register.** A register is shared through at most one place, a `FolderPlace`, and one computer has at most one register for a place. Hosts and repositories are compared without regard to upper and lower case. The place belongs to the register, not to a workspace: every workspace that uses the register reads the one shared copy of RGS-GS-3.
+
+- **RGS-GS-2 What the folder holds.** One file for each item, and one that says what the folder is. `<xx>` is the last two characters of the id.
+
+| Path | Holds |
+|---|---|
+| `ordin-register.json` | `{"format":"ordin-register-folder","name":"<name>","shared_id":"<uuid>","version":1}` |
+| `fields/<xx>/<id>.json` | an extra-field declaration; the id is the one derived from type and key (RGS-WR-4) |
+| `elements/<xx>/<id>.json` | an element |
+| `relations/<xx>/<id>.json` | a relation |
+| `planning/<kind>/<xx>/<id>.json` | a planning record; `<kind>` is its `record_kind` |
+
+  1. An item's file is `{"item":{…},"kind":"<kind>"}`, where `<kind>` is `field_decl`, `element`, `relation` or the `record_kind`, and `item` is the item as `RegisterChange` carries it, with no state, number, or time of publishing.
+  2. The bytes are fixed: UTF-8, object members sorted by code point at every level, two spaces of indent, arrays in the item's own order, the members the type writes and no others, one newline at the end. So two computers write the same bytes for the same item.
+  3. `ordin-register.json` is written by the first publish, with a new UUIDv7 as `shared_id` and the register's name, and is not written again while its `version` stays. Renaming a register on one computer does not change it.
+  4. Any change to what a file may hold raises `version`. A build reads every version up to its own and writes none higher than its own.
+  5. Other files in the folder are neither read nor changed.
+
+- **RGS-GS-3 The shared copy.** `register_shared` holds, for each item, the last good content read from the folder or published to it, its path, its file id (Git's own hash of the file) and the state number at which it last changed. The base of a local item is its row there. `base_revision` keeps holding the state number.
+
+- **RGS-GS-4 Looking at an address** (`look_at_folder`). It writes nothing to the register's tables.
+  1. `place(address)`. The register is kept in the folder of the address when that folder holds `ordin-register.json`, and otherwise in its sub-folder `architecture-register`. The `FolderPlace` in the answer is that folder.
+  2. `access`, then `fetch`. A folder with `ordin-register.json` answers `holds`, with the number of item files; one without answers `None`.
+  3. `ordin-register.json` that is not of the form of RGS-GS-2 → `RGS_SHARED_UNREADABLE`. A higher `version` → `RGS_SHARED_TOO_NEW`.
+  4. `used_by` names the register of this computer that has the place.
+
+- **RGS-GS-5 Connecting** (`connect_folder`).
+  1. RGS-GS-4. `used_by` another register → `RGS_FOLDER_TAKEN` with its name. The register has this place already → its status. It has another place, or a team → RGS-GS-6 first, in the same transaction as point 3.
+  2. Nothing there and `ReadOnly` → `RGS_SHARED_READ_ONLY`.
+  3. The row of `register_folders` is written, with the `shared_id` found, or none. Nothing is sent: a place without a register gets one with the first publish.
+  4. A register that is there is taken in as RGS-GS-9 and RGS-GS-10 say. An item that is in both is found by its id. Equal content becomes *clean*; different content becomes *conflicting*. A local item that is not there stays *new*, and nothing is matched by name (R-149).
+  5. A failure of point 4 leaves the register as it was before the call, not connected.
+
+- **RGS-GS-6 Stopping** (`stop_sharing`; also a change of place, and the update of DM-RG-6). In one transaction: *clean*, *edited* and *conflicting* items keep the local content and become *new* with no base; *deleted* ones are removed; the conflicts, the shared copy, the states, the left-out list and the place go. Waiting publish cards are withdrawn. The folder is not touched. A send that is not settled (RGS-GS-12) is settled first; when that cannot be done the call returns `RGS_SHARED_UNREACHABLE`. At `start`, cards whose request DM-RG-6 marked `withdrawn` are withdrawn in the Approval Service.
+
+- **RGS-GS-7 What changed in the folder.** `fetch`, then:
+  1. The register has a `shared_id` and the folder has no `ordin-register.json`, or one with another `shared_id`, → `RGS_SHARED_GONE`. Nothing is taken in, so an emptied or replaced folder never reads as the deletion of everything. A register that has no `shared_id` yet takes the one it finds, also when a colleague published first after both had connected to an empty place.
+  2. The version is checked as in RGS-GS-4 point 3.
+  3. The tree of the folder is the one last taken in → nothing changed.
+  4. Otherwise `list`, and each file id is compared with the row of the shared copy or of the left-out list for its path. New and different files are read; an item whose file is absent was deleted. More than 50,000 item files → `RGS_SHARED_TOO_LARGE`, and nothing is taken in.
+
+  States are compared, never commits, so a history that was rewritten needs no rule of its own.
+
+- **RGS-GS-8 Reading one file.** A file is left out, with the code given, when: it is not a regular file, is not valid JSON, has a member the item's type does not have, or lacks one it needs (`RGS_FILE_UNREADABLE`); it is larger than 1 MiB, which is decided from the listing without reading it (`RGS_FILE_TOO_LARGE`); its path is not the one RGS-GS-2 gives for its kind and id (`RGS_FILE_NAME`). Content that differs from the shared copy only in its form is the same content: the file id is recorded and nothing else happens.
+
+- **RGS-GS-9 Checking the register as it would be.** The shared copy with the changes read is checked by the rules of RGS-IO-2 point 3: types, fields, relations and their ends, parents, loops, limits and planning references. The rules that compare a record with its earlier version (an agreed target or principle is fixed) are not asked, because they were asked where the change was made.
+  1. An item that breaks a rule falls back to its row in the shared copy; when that breaks a rule too, it is taken out. The file is left out with the code of the rule.
+  2. The check is repeated until nothing breaks a rule. Each item changes at most twice, so this ends.
+  3. The left-out list is replaced whole: a file that was put right leaves it.
+
+- **RGS-GS-10 Taking changes in** (`pull`). RGS-GS-12 for a send that is not settled, then RGS-GS-7 to RGS-GS-9, and then one transaction:
+  1. The state number goes up by one when an item changed. The shared copy, the left-out list, the tree, the commit and `last_pull_at` are written.
+  2. Each changed item is applied to the draft with the transitions of RGS-WR-3 and RGS-TP-14, in the order declarations, elements, relations, planning records by depth, and deletions in the reverse order. An *edited* item becomes *conflicting*, for a deletion too, and keeps its local content.
+  3. A waiting card that lists an item which became *conflicting* or changed is withdrawn.
+  4. The answer has the number of items updated, of new conflicts and of files left out. Nothing changed → only `last_pull_at` is written.
+
+- **RGS-GS-11 Publishing** (`publish`). At most 5 attempts; before each attempt after the first a wait of 0.2, 0.4, 0.8 and 1.6 s, each varied by up to half. No attempt begins later than 3 minutes after the first; `RGS_SHARED_BUSY` is returned instead.
+  1. `access`; `ReadOnly` → `RGS_SHARED_READ_ONLY`. Nothing is written.
+  2. RGS-GS-10. What others changed is now in the draft.
+  3. The items are collected as RGS-WR-8 says. A chosen item that is *conflicting* → `Refused { conflicts }`. This is the only answer to a base that is no longer the newest: no attempt puts a local item over a newer shared one.
+  4. An item whose own file is on the left-out list: when this attempt's step 2 put that file id on the list → `Refused` with the problem `RGS_SHARED_LEFT_OUT`. When it was on the list before the publish began, the item replaces the file, and the earlier file stays in the history of the repository.
+  5. The shared copy with the chosen changes is checked as in RGS-GS-9. Each breach is a `PublishProblem` with the code of the rule: for the chosen item that breaks it, or, when the item that breaks it is not chosen, for the chosen item it refers to. Any problem → `Refused { problems }`.
+  6. The files are written as RGS-GS-2 says into one commit on the tip of step 2, with `ordin-register.json` when there is none. A tree equal to the parent's → no commit; the items become *clean*.
+  7. The message is the person's text, or "Architecture register: N new, N changed, N deleted" when there is none; for an agent a last line "Prepared by <agent name> and approved" (RGS-WR-9).
+  8. The row of `register_sends` is written with the action key, the commit, the ids with the version sent, and the approval. Then `push`, which never forces.
+  9. `Ok` → RGS-GS-12 point 1. `Moved` → the row is deleted and the next attempt begins at step 2. After the fifth → `RGS_SHARED_BUSY`. `Unknown` → RGS-GS-12 point 2. Any other failure → the row is deleted and its code returned; the draft is as after step 2.
+
+- **RGS-GS-12 Settling a send.**
+  1. It arrived: in one transaction the state number goes up, the shared copy gets the new content and file ids, each item sent becomes *clean* or *removed*, and one edited since it was sent stays *edited* on the new base; the row of `register_sends` goes. Answer `Published`.
+  2. It is not known: `fetch` once. The commit is in the branch → point 1. It is not → the row goes and `RGS_SHARED_UNREACHABLE` is returned. The fetch fails → the row stays, `SharedPlace.confirming` is true, and `RGS_SHARED_UNKNOWN` is returned.
+  3. A row that is there when the program starts, or before any publish, pull or stop, is settled in this way first. `settle(key, arrived)` closes the external action either way.
+
+- **RGS-GS-13 Agents.** *Internal Logic* 9 stays: an agent's `publish` raises a card with the exact change set and sends nothing; editing one of its items withdraws the card. Before the card is raised, RGS-GS-10 runs, so conflicts are met before the person is asked; when it fails, its code is returned and no card is raised. After the approval RGS-GS-11 runs with `PushAsked::Approval`; a refusal is written to the request as `refused`. The tool's `pull` stays; no action connects, stops, looks at an address or opens a shared register.
+
+- **RGS-GS-14 Reading the shared tier.** Every read of tier `shared` is answered from the shared copy on this computer, with the functions that answer the local tier, and so works without a network. A register that is not shared → `RGS_NOT_CONNECTED`, as today.
+  1. `history` reads the versions of the item's file from the copy of the repository on this computer, newest first, at most 50, numbered from the oldest of them.
+  2. The report `changes` takes two state numbers and compares the two commits recorded for them in `register_shared_states`. A number that is not recorded, or a commit that is no longer in the copy → `RGS_REPORT_PARAM` at `from` or `to`.
+
+- **RGS-GS-15 Looking for changes** (`check_shared`). `fetch`, and the tree is compared with the one last taken in. It takes nothing in: it sets `newer`, the time and `trouble`, and returns the status. A call within 60 s of the last look returns the status alone. A failure is not returned as an error: `trouble` holds its code until a look or a pull succeeds. `register.status` reads these from the table and never from the network.
+
+- **RGS-GS-16 Opening a shared register in a workspace** (`open_shared`).
+  1. RGS-GS-4. `holds` is `None` → `RGS_SHARED_GONE`.
+  2. A register of this computer has the place → that one becomes the workspace's register (RGS-OR-1).
+  3. Otherwise a register is made with the name in the folder, followed by " (2)" and upwards when the name is in use here; it is connected (RGS-GS-5) and becomes the workspace's. A failure deletes the register that was made.
+  4. A workspace that had another register: that one stays, with its items, in Settings.
+
+- **RGS-GS-17 One at a time, limits and log.** Connecting, stopping, pulling, publishing and opening are done one after another for each register; reads and edits of the draft go on meanwhile. The limits of time are those of the Team Knowledge Service for a fetch and of the Push Service for a push. `in_use` is called at `start` and after every change of a place, so the copy of the repository is kept. Logged, with the register's id and counts and never with a name, address or content: `register.shared_connected`, `register.shared_stopped`, `register.shared_pulled`, `register.shared_published` (with `attempts`), `register.shared_refused` (with `conflicts` and `problems`), `register.shared_left_out` (with the code) and `register.shared_failed` (with the code).
+
+### Example
+
+`elements/21/0194a000-0000-7000-8000-000000000021.json`:
+
+```json
+{
+  "item": {
+    "core_type": "application",
+    "criticality": "high",
+    "description": "",
+    "external_links": [],
+    "extra": {},
+    "id": "0194a000-0000-7000-8000-000000000021",
+    "lifecycle": [],
+    "name": "Billing",
+    "provenance": {
+      "source": "shared"
+    },
+    "status": "active",
+    "tags": []
+  },
+  "kind": "element"
+}
+```
+
+A publish that meets a deletion made by a colleague:
+
+```json
+{"refused":{"conflicts":[],"problems":[{"id":"0194a000-0000-7000-8000-000000000044","name":"Billing uses Ledger","code":"RGS_NOT_FOUND"}]}}
+```
+
+### Data model
+
+DatabaseMigrations.md DM-RG-6: `register_folders`, `register_shared`, `register_shared_states`, `register_left_out` and `register_sends`. Deleting a register (RGS-NR) deletes its rows in all five first. The shared folder is not touched.
+
+### Error table
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| The address is not a repository on a host Ordin can sign in to, or a folder in one | `Err(permanent)` | `RGS_SHARED_ADDRESS` | sentence |
+| The host asks for a sign-in, or the sign-in ended | `Err(permanent)` | `RGS_SHARED_SIGN_IN` | sentence |
+| The person cannot open the repository | `Err(permanent)` | `RGS_SHARED_NO_ACCESS` | sentence |
+| Publishing, or starting a register, with read access; the host refuses the push for permission | `Err(permanent)` | `RGS_SHARED_READ_ONLY` | sentence |
+| No network, no answer in time, or the push did not arrive | `Err(retryable)` | `RGS_SHARED_UNREACHABLE` | sentence |
+| The branch moved in each of 5 attempts, or 3 minutes passed | `Err(retryable)` | `RGS_SHARED_BUSY` | sentence |
+| The host refuses changes made directly to the branch | `Err(permanent)` | `RGS_SHARED_REFUSED` | sentence |
+| It is not known whether the push arrived | `Err(retryable)` | `RGS_SHARED_UNKNOWN` | sentence |
+| The folder has a higher version | `Err(permanent)` | `RGS_SHARED_TOO_NEW` | sentence |
+| `ordin-register.json` cannot be read | `Err(permanent)` | `RGS_SHARED_UNREADABLE` | sentence |
+| The folder holds no register where one was, or another one | `Err(permanent)` | `RGS_SHARED_GONE` | sentence |
+| More than 50,000 item files | `Err(permanent)` | `RGS_SHARED_TOO_LARGE` | sentence |
+| Another register on this computer has the place | `Err(permanent)` | `RGS_FOLDER_TAKEN` | sentence with the register's name |
+| The shared file of a chosen item became unreadable | `Ok(Refused)` | `RGS_SHARED_LEFT_OUT` in `problems` | the item's name and the sentence |
+| A chosen item breaks a rule against the newest shared register | `Ok(Refused)` | the code of the rule in `problems` | the item's name and the sentence |
+| A file cannot be read, is too large, or has the wrong name | left out; the rest is applied | `RGS_FILE_UNREADABLE`, `RGS_FILE_TOO_LARGE`, `RGS_FILE_NAME` | `left_out` |
+| The copy of the repository cannot be written on this computer | `Err(retryable)` | `RGS_STORE` (existing) | as today |
+| `publish`, `pull` or a shared read of a register that is not shared | `Err(permanent)` | `RGS_NOT_CONNECTED` (existing) | as today |
+
+`RGS_ROLE_REFUSED`, `RGS_TEAM_TAKEN` and `RGS_SERVER_TOO_OLD` are returned by the team server path only and go with it.
+
+### Acceptance criteria
+
+Each scenario uses two registers on two computers, A and B, and a repository in a local folder, unless it says otherwise.
+
+```gherkin
+Feature: The register shared through a repository (RGS-GS-1 to RGS-GS-17)
+  Scenario: Happy path — a round trip
+    Given A publishes an element of each of the 12 types, a relation, an extra field and a planning record of each kind
+    When B connects to the same place
+    Then B holds equal content and every item is clean on both
+  Scenario: Happy path — one file for one item
+    When A changes one element and publishes
+    Then the commit changes one file
+  Scenario: Happy path — the same bytes
+    Given A and B hold equal items
+    Then the files each would write are equal byte for byte
+    And a publish with no changes adds no commit
+  Scenario: Happy path — different elements
+    Given A and B change different elements from the same state
+    When both publish
+    Then both are published without a question and the folder holds both changes
+  Scenario: Error path — the same element
+    Given A and B change the same element and A has published
+    When B publishes
+    Then it is refused naming that element, no commit is added and B's edit is kept as conflicting
+  Scenario: Edge case — the branch moves between the fetch and the push
+    Given a colleague's commit arrives before each of B's pushes
+    When B publishes a different element
+    Then after the fifth attempt RGS_SHARED_BUSY is returned, every commit of the colleague is in the branch and B's change is still to be published
+  Scenario: Edge case — the branch moves once, with the same element
+    Then B's second attempt is refused naming the element
+  Scenario: Error path — a relation to a deleted element
+    Given A deletes an element and publishes while B adds a relation to it
+    When B publishes
+    Then it is refused naming the relation
+  Scenario: Error path — deleting an element a colleague related to
+    Given B publishes a relation to an element while A deletes that element
+    When A publishes
+    Then it is refused naming the element
+  Scenario Outline: Edge case — the program stops during a publish
+    When it is stopped <moment> and started again
+    Then the branch has <branch> and the items are <state>
+    Examples:
+      | moment                                   | branch           | state                |
+      | before the push                          | no new commit    | still to be published |
+      | after the push arrived, before the answer | the whole commit | clean                |
+  Scenario: Edge case — edited while the outcome was not known
+    Given a push whose outcome is not known, and one of its items edited since
+    When the next publish finds the commit in the branch
+    Then that item is edited on the new base and not in conflict
+  Scenario: Edge case — a colleague deletes what was edited here
+    When B pulls
+    Then the item is conflicting and its content is kept
+  Scenario Outline: Error path — a file that was changed by hand
+    Given a file that <fault> and one good change in the same state
+    When B pulls
+    Then the good change is applied, the file is listed with <code> and the last good version is kept
+    Examples:
+      | fault                                   | code                     |
+      | is not valid JSON                       | RGS_FILE_UNREADABLE      |
+      | is larger than 1 MiB                    | RGS_FILE_TOO_LARGE       |
+      | has a name that is not its id           | RGS_FILE_NAME            |
+      | is a relation its two types do not allow | RGS_RELATION_NOT_ALLOWED |
+  Scenario: Error path — a file broken since the last pull
+    Given B has edited an item and a colleague has made its file unreadable
+    When B publishes
+    Then it is refused with RGS_SHARED_LEFT_OUT, and a second publish replaces the file
+  Scenario: Error path — a newer version
+    Given ordin-register.json has version 2
+    When B pulls or publishes
+    Then RGS_SHARED_TOO_NEW is returned and nothing is read or written
+  Scenario: Edge case — the history was rewritten
+    Given the branch was replaced by one new commit with one element changed
+    When B pulls
+    Then that element is updated and B's unpublished edits are kept
+  Scenario: Edge case — two people start in the same empty place
+    Given A and B connected to it, and A has published
+    When B publishes
+    Then the folder has one ordin-register.json, A's, and the items of both
+  Scenario: Error path — the folder was emptied
+    When B pulls
+    Then RGS_SHARED_GONE is returned and no item is removed
+  Scenario: Error path — read access
+    Then pull works, publish returns RGS_SHARED_READ_ONLY and the draft is unchanged
+  Scenario: Error path — a protected branch
+    When the host refuses the push
+    Then RGS_SHARED_REFUSED is returned, the repository has no new branch or review request and the draft is unchanged
+  Scenario: Edge case — no network
+    Then a read of the shared tier answers as at the last pull and publish returns RGS_SHARED_UNREACHABLE
+  Scenario: Error path — a second register for the place
+    When another register of the same computer is connected to it
+    Then RGS_FOLDER_TAKEN names the first
+  Scenario: Happy path — two workspaces, one register
+    Then both show the same shared content and one copy of the repository is on the computer
+  Scenario: Happy path — opening a shared register in a workspace
+    Given a place that holds "Payments" and a computer that has another register of that name
+    When open_shared is called for a workspace
+    Then the workspace's register is "Payments (2)" with every shared item clean
+  Scenario: Error path — an agent's publish
+    When an agent publishes
+    Then nothing is sent before the card is approved, and editing one of its items withdraws the card
+  Scenario: Happy path — sharing is stopped
+    Given a register with clean, edited and conflicting items
+    When stop_sharing is called
+    Then each is kept with its local content as new and the folder is unchanged
+```
+
+### Non-functional requirements
+
+- **Performance.** Measured on the test server with 5,000 elements and 10,000 relations, the network left out: publishing 100 changes ≤ 2 s and a pull of 100 changes ≤ 2 s, both p95. A read of the shared tier keeps the 500 ms p95 of A-77.
+- **Security.** What the folder holds is data: it is parsed, checked and stored, and never run or used as a path on this computer. No sign-in, name of an account or path of this computer is written to the folder. Sign-ins stay in the keychain, asked for through the Team Knowledge Service. Agents see shared text as the results of a tool, as today. The commands that choose a place are the person's only.
+- **Observability.** The log names of RGS-GS-17; each publish and pull logs its duration.
 
 **Gaps:** None.

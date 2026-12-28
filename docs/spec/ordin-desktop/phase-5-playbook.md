@@ -1804,6 +1804,18 @@ None. G-SY-1 is closed (CatalogueService.md CAT-TA-1 to CAT-TA-5).
 2. **Planning records.** The same rules for `upsert_planning`. Gate: `cargo test -p ordin-register`, with the present test of what an agent may not do unchanged.
 3. **Acceptance.** An agent's change to one field of a pulled element is published and pulled by a second desktop, against the real team server on `postgres:18.6`. Gate: `cargo test -p ordin-server --features team-profile --test register`, then the full gates.
 
+## 7.29 Architecture principles (*added 2026-12-27, ADR-151; Approved by the user 2026-12-27*)
+
+> derivedFromHld: 0.99.37. Specs: SharedTypes.md ST-AP-1, ST-AP-2; RegisterService.md RGS-AP-1 to RGS-AP-12; RegisterRuntime.md RRT-AP-1 to RRT-AP-4; ServiceApi.md SVC-RG-9; ScreensModule.md SM-RG-38 to SM-RG-44; ErrorHandling.md EH-RG-5; DatabaseMigrations.md DM-RG-5; phase-1-analysis.md SA-RG-58 to SA-RG-69. Depends on §7.28, §7.30 and §7.31, and on §7.27 as §7.31 leaves it. Built after them. No new crate and no new dependency between crates.
+
+1. **Types, tables and codes.** ST-AP-1, ST-AP-2, DM-RG-5 on both engines, and EH-RG-5 with its sentences. Gate: `cargo test -p ordin-types -p ordin-register -p ordin-register-runtime`, with both migrations run on filled databases.
+2. **Rules of the local tier.** RGS-AP-1 to RGS-AP-7 and RGS-AP-11. Gate: `cargo test -p ordin-types -p ordin-register`, one test for each scenario row.
+3. **The check.** RGS-AP-8 to RGS-AP-10, in the code both tiers share. Gate: the same, with the answers of the other reports compared before and after, and the 1 s figure run alone.
+4. **Tool and Service API.** SVC-RG-9, the tool's schema, and the generated TypeScript. Gate: `cargo test -p ordin-register -p ordin-service-api`.
+5. **Shared tier.** RRT-AP-1 to RRT-AP-4. Gate: `cargo test -p ordin-register-runtime -p ordin-register` against `postgres:18.6`, with two desktops.
+6. **Files and copying.** RGS-AP-12. Gate: `cargo test -p ordin-register`.
+7. **Screens.** SM-RG-38 to SM-RG-44 in four languages. Gate: the register tests of `apps/desktop/ui`, the catalogue check, and a smoke test by the user before the full gate.
+
 ## 7.30 The register's switch (*added 2026-12-27, ADR-151*)
 
 > derivedFromHld: 0.99.35. Specs: RegisterService.md RGS-SW-1 to RGS-SW-3; OrdinDesktop.md DSK-RG-9, DSK-RG-10; ServiceApi.md SVC-RG-10; ScreensModule.md SM-RG-45 to SM-RG-48; phase-1-analysis.md SA-RG-70 to SA-RG-76. Depends on SM-RG-37 and RGS-NR-6 of §7.27, and not on §7.29. No new crate, table or dependency between crates.
@@ -1818,3 +1830,54 @@ None. G-SY-1 is closed (CatalogueService.md CAT-TA-1 to CAT-TA-5).
 
 1. **Service and commands.** ST-RG-2, RGS-OR-1 to RGS-OR-5, SVC-RG-11, EH-RG-6 and the generated TypeScript. Gate: `cargo test -p ordin-register -p ordin-service-api`; `cargo test -p ordin-desktop` with the default switches and with `--no-default-features`; a start with a stored row of the role `shown`; the table of each tool action and caller; 100 elements copied within the limit, run alone.
 2. **Screens.** SM-RG-49 to SM-RG-53 in four languages. Gate: the register, settings and agents tests of `apps/desktop/ui`, the catalogue check, the check of recorded requests, and a PDF read back; then a smoke test by the user on a build with two registers and two workspaces.
+
+## 7.32 Enlarging and saving pictures of the register (*added 2026-12-27, ADR-151; Approved by the user 2026-12-27*)
+
+> derivedFromHld: 0.99.38. Specs: OrdinDesktop.md DSK-RG-12; ServiceApi.md SVC-RG-12; ScreensModule.md SM-RG-54 to SM-RG-56; phase-1-analysis.md SA-RG-83, SA-RG-84. DSK-RG-11 is built with §7.31. Depends on §7.31 and not on §7.29. No new crate and no table.
+
+1. **Command.** DSK-RG-12, SVC-RG-12 and the generated TypeScript. Gate: `cargo test -p ordin-service-api -p ordin-desktop`, one test for each scenario row.
+2. **Screens.** SM-RG-54 to SM-RG-56 in four languages. Gate: the register tests of `apps/desktop/ui`, with a draw.io file parsed and every line's two ends found; the catalogue check and the check of recorded requests; one saved file of each kind opened in its app.
+
+## 7.33 New documents (*added 2026-12-27; Approved by the user 2026-12-27*)
+
+> derivedFromHld: 0.99.38. Specs: FileService.md FS-ND-1 to FS-ND-3; ServiceApi.md SVC-ND-1; ErrorHandling.md EH-ND-1; ScreensModule.md SM-ND-1 to SM-ND-4; phase-1-analysis.md SA-ND-1, SA-ND-2. Depends on nothing of the register. No new crate and no table.
+
+1. **Service and command.** FS-ND-1 to FS-ND-3, SVC-ND-1, EH-ND-1 and the generated TypeScript. Gate: `cargo test -p ordin-files -p ordin-service-api -p ordin-localisation -p ordin-desktop`, one test for each scenario row.
+2. **Screens.** SM-ND-1 to SM-ND-4 in four languages. Gate: the tree and document tests of `apps/desktop/ui`, the catalogue check, the check of recorded requests, and the keyboard alone.
+
+## 7.34 Functions shown in a workspace (*added 2026-12-28, decision 145; Approved by the user 2026-12-28*)
+
+> derivedFromHld: 0.99.39. Specs: WorkspaceService.md WS-FN-1 to WS-FN-4; DatabaseMigrations.md DM-WS-1; RegisterService.md RGS-SW-4 to RGS-SW-6; OrdinDesktop.md DSK-FN-1, DSK-FN-2; ServiceApi.md SVC-FN-1, SVC-FN-2; ErrorHandling.md EH-FN-1; ScreensModule.md SM-FN-1 to SM-FN-4. Replaces §7.30. One table and one that empties itself; no new crate.
+
+1. **Services and commands.** Everything but the screens, and the generated TypeScript. Gate: `cargo test -p ordin-workspaces -p ordin-register -p ordin-service-api -p ordin-localisation -p ordin-desktop`, one test for each scenario row, and an update from a copy of a data folder of plan 52.
+2. **Screens.** SM-FN-1 to SM-FN-4 in four languages. Gate: the tree, settings and register tests of `apps/desktop/ui`, the catalogue check, the check of recorded requests, and the keyboard alone.
+
+## 7.35 The architecture screens after the smoke test (*added 2026-12-28, decision 144; Approved by the user 2026-12-28*)
+
+> derivedFromHld: 0.99.39. Specs: ScreensModule.md SM-RG-57 to SM-RG-61. After §7.34 step 2, which changes the same tree. No command and no table.
+
+1. **Screens.** SM-RG-57 to SM-RG-61 in four languages. Gate: the register tests of `apps/desktop/ui`, one test for each scenario row; the catalogue check and the check of recorded requests; a PDF of two patterns read back.
+
+## 7.36 Icon buttons throughout, saved views on one page, Knowledge as one row, functions that start shown (*added 2026-12-28, decisions 146 to 148*)
+
+> derivedFromHld: 0.99.40. Specs: WorkspaceService.md WS-FN-5; DatabaseMigrations.md DM-WS-2; ServiceApi.md SVC-FN-3; OrdinDesktop.md DSK-RG-13, DSK-FN-3; ScreensModule.md SM-IB-2, SM-FN-5, SM-KG-1 to SM-KG-3, SM-RG-62. After §7.35. One table is made again; no new crate.
+
+1. **Everything.** Gate: `cargo test -p ordin-workspaces -p ordin-service-api -p ordin-desktop`, the whole suite of `apps/desktop/ui`, the check of recorded requests, and a PDF of every architecture view read back.
+
+## 7.37 The register shared through a repository (*added 2026-12-28, decision 149; approved by the user 2026-12-28*)
+
+> derivedFromHld: 0.99.41. Specs: SharedTypes.md ST-RG-3; ErrorHandling.md EH-RG-7; DatabaseMigrations.md DM-RG-6; TeamKnowledgeService.md TW-RG-1 to TW-RG-5 and TW-TD-1 to TW-TD-3; PushService.md PSH-RG-1; RegisterService.md RGS-GS-1 to RGS-GS-17; ServiceApi.md SVC-RG-13; OrdinDesktop.md DSK-RG-14 to DSK-RG-16; ScreensModule.md SM-RG-63 to SM-RG-68. After the architecture principles (RegisterService.md RGS-AP) are merged, whose database step is 5. No new crate and no new dependency between crates: the program joins the services.
+
+1. **Types, codes and tables.** ST-RG-3, EH-RG-7, DM-RG-6. Gate: `cargo test -p ordin-types -p ordin-localisation -p ordin-register`, with the step run on a copy of a database that has items in every state and a connected team.
+2. **The folder of a repository and the direct push.** TW-RG-1, TW-RG-2, TW-RG-4, PSH-RG-1, and TW-TD-1 to TW-TD-3 for these copies and those of team workspaces. Gate: `cargo test -p ordin-team-knowledge -p ordin-push`, against a bare repository in a local folder, one that refuses pushes by a hook, and an empty one; the existing tests of both crates unchanged.
+3. **Publishing and getting.** RGS-GS-1 to RGS-GS-17, first against a `SharedFolders` in memory that can move the branch, fail and stop at each step, then against step 2's. Gate: `cargo test -p ordin-register`, one test for each scenario row, and the program stopped at each point of RGS-GS-11.
+4. **Commands and the program.** SVC-RG-13, DSK-RG-14 to DSK-RG-16. Gate: `cargo test -p ordin-service-api -p ordin-desktop` with the default switches, with none, and with `team-memory`; two programs on one repository; the server's team profile run as today.
+5. **The offer in a team workspace.** TW-RG-3, TW-RG-5. After step 4. Gate: the team workspace tests, and a team folder with a register opened, got and shared by the build before this section.
+6. **Screens.** SM-RG-63 to SM-RG-68 in four languages. After steps 4 and 5. Gate: the register, team and settings tests of `apps/desktop/ui`, the catalogue check, the check for the words of SM-RG, the check of recorded requests, and the keyboard alone.
+7. **Size and the whole gate.** 5,000 elements and 10,000 relations on the test server: 100 changes published and got, each ≤ 2 s p95, the network left out. Then one full gate, with `make doc-ref-check`.
+
+## 7.38 Principles easier to find (*added 2026-12-28, decisions 139 and 144*)
+
+> derivedFromHld: 0.99.40. Specs: ScreensModule.md SM-RG-69, SM-RG-70. After §7.36 and before the architecture principles are merged. No command and no table.
+
+1. **Screens.** SM-RG-69 and SM-RG-70 in four languages. Gate: the whole suite of `apps/desktop/ui`, one test for each scenario row, the type check, the catalogue check and the check of recorded requests.

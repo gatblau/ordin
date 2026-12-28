@@ -2522,6 +2522,40 @@ sequenceDiagram
     end
 ```
 
+### Sequence: Publish the register to a repository (*added in revision 0.99.41, ADR-151, decision 149; approved by the user 2026-12-28; replaces the one above, which holds for the deprecated team server*)
+
+**Trigger:** the person presses **Publish**, or an agent's publish card is approved. **Result:** the chosen changes are one commit on the team's branch and the items turn *clean*, or nothing is published. **Error posture:** an item that others changed is refused and becomes *conflicting*; a branch that moved is tried again from the start, at most 5 times; a push whose outcome is not known is looked up before anything else is sent; nothing is ever forced.
+
+```mermaid
+sequenceDiagram
+    actor P as Person
+    participant RS as Register Service
+    participant TKS as Team Knowledge Service
+    participant PS as Push Service
+    participant G as Repository
+    P->>RS: Publish (items, message)
+    loop at most 5 attempts
+        RS->>TKS: fetch the place
+        TKS->>G: fetch
+        RS->>RS: check what is new, take it into the draft
+        alt a chosen item is in conflict or breaks a rule
+            RS-->>P: refused, items named, nothing sent
+        else
+            RS->>TKS: one commit, one file for each item
+            RS->>PS: send the commit
+            PS->>G: push, never forced
+            alt arrived
+                PS-->>RS: ok
+                RS-->>P: published, items clean
+            else the branch moved
+                PS-->>RS: moved, begin again
+            else outcome not known
+                RS->>TKS: fetch, is the commit in the branch?
+            end
+        end
+    end
+```
+
 ### Sequence: Share through a team server and receive by the feed (*added in revision 0.99.22, ADR-151*)
 
 **Trigger:** a member's desktop shares a workspace item, a memory fact or a knowledge page of a server-carried team workspace. **Result:** every connected member's desktop holds the shared item within 5 seconds on a local network. **Error posture:** later share wins; the replaced version is kept as an earlier version and listed in Team activity; a desktop that was away catches up from its last team revision.

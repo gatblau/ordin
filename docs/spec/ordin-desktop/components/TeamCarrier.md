@@ -5,6 +5,8 @@
 > **derivedFromHld:** 0.99.22
 > **Crate:** `ordin-team-knowledge` (module `carrier`) · **Build phase:** 8 · **Programs:** D P · **Build switches:** `team-knowledge` (interface and Git carrier), `team-workspace` (team server carrier)
 > **Dependencies:** Server Connector (team server carrier only), plus the existing dependencies of the Team Knowledge Service
+>
+> **Deprecated 2026-12-28, to be removed** (decision 149, ADR-151 note of 2026-12-28 on sharing through a repository; approved by the user 2026-12-28). This holds for the team server carrier and for moves between carriers. The Git carrier stays, as the Team Knowledge Service uses it.
 
 ## Table of contents
 

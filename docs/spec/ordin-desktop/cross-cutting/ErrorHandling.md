@@ -3021,3 +3021,91 @@ Feature: Sentences for one register in each workspace (EH-RG-6)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-27 — Codes for architecture principles (EH-RG-5) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.37 (decision 139). Owner of the conditions: RegisterService.md RGS-AP-2, RGS-AP-3, RGS-AP-5 and RGS-AP-6. The registry rises by 4.
+
+| Code | Status | Retryable | Owner | Person-facing sentence |
+|---|---|---|---|---|
+| `RGS_PRINCIPLE_INCOMPLETE` | 400 | no | Register Service | "Before you agree this principle, say why it exists and how to test it." |
+| `RGS_PRINCIPLE_AGREED` | 409 | no | Register Service | "This principle is agreed. Change it back to draft to edit its wording." |
+| `RGS_ASSESSMENT_NOTE` | 400 | no | Register Service | "Add a note that says why." |
+| `RGS_PRINCIPLE_EXCEPTION` | 400 | no | Register Service | "Only a principle marked Must can be set aside until a date. For this one, a note on the assessment is enough." |
+
+`RRT_INVALID` carries the first three as reasons (RegisterRuntime.md RRT-AP-2).
+
+```gherkin
+Feature: Codes for architecture principles (EH-RG-5)
+  Scenario: Happy path — every code has a sentence in every language
+    Then each of the four codes has a registry row and a sentence in en-GB, de-DE, es-ES and fr-FR
+  Scenario: Edge case — a reason from the team server
+    When RRT_INVALID arrives with reason RGS_PRINCIPLE_AGREED
+    Then the sentence of RGS_PRINCIPLE_AGREED is shown for that principle
+  Scenario: Error path — not retried
+    When RGS_PRINCIPLE_INCOMPLETE is returned
+    Then no retry is made
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-27 — One code for new documents (EH-ND-1) (Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.38 (decision 143, UX-A123). Counterpart: FileService.md FS-ND-2.
+
+- **EH-ND-1** One row is added to the prefix `FILE_`; its sentence is in the four catalogues and keeps EH-SEN-2.
+
+| Code | HTTP | Retryable | Owner | Sentence (en-GB) |
+|---|---|---|---|---|
+| `FILE_NEW_KIND_UNSUPPORTED` | 200 | no | File Service | "Ordin can create text documents, such as notes.md or prices.csv. Make this one in its own app, then use Add files…" |
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — One code for the functions of a workspace (EH-FN-1) (decision 145; Approved)
+
+> **Status:** Approved by the user 2026-12-28. derivedFromHld: 0.99.39.
+
+- **EH-FN-1** One row is added to the prefix `WS_`: `WS_FUNCTION_IN_USE`, not retryable: "This is still being used in this workspace. End it or disconnect it first." The sentence is in the four catalogues and keeps EH-SEN-2.
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — Codes for a register shared through a repository (EH-RG-7) (ADR-151; approved by the user 2026-12-28)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. derivedFromHld: 0.99.41 (decision 149). Counterpart: RegisterService.md RGS-GS-1 to RGS-GS-17.
+
+- **EH-RG-7** 17 rows are added to the prefix `RGS_`, owner Register Service. Each sentence is in the four catalogues and keeps EH-SEN-2.
+
+| Code | HTTP | Retryable | Sentence (en-GB) |
+|---|---|---|---|
+| `RGS_SHARED_ADDRESS` | 400 | no | "Ordin cannot use this address. Give the address of a repository on GitHub or GitLab, or of a folder in it." |
+| `RGS_SHARED_SIGN_IN` | 401 | no | "Sign in again to reach the place where your team keeps its register." |
+| `RGS_SHARED_NO_ACCESS` | 403 | no | "You cannot open this repository. Ask the person who looks after it to let you in." |
+| `RGS_SHARED_READ_ONLY` | 403 | no | "You can read your team's register and not change it. Ask the person who looks after the repository to let you change it." |
+| `RGS_SHARED_UNREACHABLE` | 503 | yes | "Your team's register can't be reached just now. Nothing was published. Try again in a moment." |
+| `RGS_SHARED_BUSY` | 409 | yes | "Others are publishing at the same moment, so nothing of yours was published. Try again in a moment." |
+| `RGS_SHARED_REFUSED` | 403 | no | "This repository does not take changes directly, so nothing was published. Your draft is kept. Ask the person who looks after it to allow them, or share the register in another repository." |
+| `RGS_SHARED_UNKNOWN` | 503 | yes | "Ordin could not find out whether your changes arrived. It looks again before the next publish." |
+| `RGS_SHARED_TOO_NEW` | 409 | no | "Your team's register was written by a newer Ordin. Update Ordin to use it." |
+| `RGS_SHARED_UNREADABLE` | 422 | no | "The register in this place cannot be read. Ask your team who changed it last." |
+| `RGS_SHARED_GONE` | 404 | no | "Your team's register is no longer in this place. Yours is as it was." |
+| `RGS_SHARED_TOO_LARGE` | 413 | no | "The register in this place has more than 50,000 items, which is more than Ordin can read." |
+| `RGS_SHARED_LEFT_OUT` | 409 | no | "The shared copy of this item can no longer be read. Look at it, and publish again to put yours in its place." |
+| `RGS_FOLDER_TAKEN` | 409 | no | "Your register “{name}” already uses this place." |
+| `RGS_FILE_UNREADABLE` | 422 | no | "Its file cannot be read." |
+| `RGS_FILE_TOO_LARGE` | 413 | no | "Its file is larger than Ordin reads." |
+| `RGS_FILE_NAME` | 422 | no | "Its file has a name that does not belong to it." |
+
+The last three are reasons in the list of what was left out and are never returned as an error. `RGS_ROLE_REFUSED`, `RGS_TEAM_TAKEN` and `RGS_SERVER_TOO_OLD` keep their rows until the team server is removed.
+
+```gherkin
+Feature: Codes for a shared register (EH-RG-7)
+  Scenario: Happy path — every code has its sentence
+    Then each of the 17 codes has a registry row and a sentence in en-GB, de-DE, es-ES and fr-FR
+  Scenario: Edge case — the retryable ones
+    Then RGS_SHARED_UNREACHABLE, RGS_SHARED_BUSY and RGS_SHARED_UNKNOWN are retryable and no other of the 17 is
+  Scenario: Error path — a code without a row
+    Given a code in the list of ordin-register that the registry does not have
+    Then the registry test fails
+```
+
+**Gaps:** None.

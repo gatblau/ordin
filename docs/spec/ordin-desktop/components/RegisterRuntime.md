@@ -5,6 +5,8 @@
 > **derivedFromHld:** 0.99.23; the amendment of 2026-12-23: 0.99.25 (decision 129)
 > **Crate:** `ordin-register-runtime` · **Build phase:** 7 · **Programs:** T · **Build switch:** `register-runtime`
 > **Dependencies:** Team Server, Remote API
+>
+> **Deprecated 2026-12-28, to be removed** (decision 149, ADR-151 note of 2026-12-28 on sharing through a repository; approved by the user 2026-12-28). The shared register is a folder of a repository (RegisterService.md RGS-GS-1 to RGS-GS-17). Its code is built and tested until it is removed; nothing new is added.
 
 ## Table of contents
 
@@ -392,5 +394,58 @@ Feature: Connections and order on the shared tier (RRT-TP-7, RRT-TP-8)
     When Ben, who last pulled before that, publishes "B waits for A"
     Then the answer is RRT_INVALID with RGS_WAITS_LOOP and nothing of his set is written
 ```
+
+**Gaps:** None.
+
+## Amendment 2026-12-27 — Architecture principles on the shared tier (RRT-AP-1 to RRT-AP-4) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.37 (decision 139, ADR-151 note of 2026-12-27 on architecture principles). Types: SharedTypes.md ST-AP-1. Counterpart: RegisterService.md RGS-AP-1 to RGS-AP-12.
+
+- **RRT-AP-1 Three more kinds.** `principle`, `principle_assessment` and `principle_exception` are planning records under RRT-TP-1 to RRT-TP-6. The parent of the last two is their principle and the subject their element.
+- **RRT-AP-2 Checks.** RRT-TP-2 also runs RGS-AP-1, RGS-AP-2, RGS-AP-7 and the note rule of RGS-AP-5, by the same code. An agreed principle without `agreed_at` → `RRT_INVALID` with `RGS_CORE_FIELD_VALUE`. When the stored and the received principle are both agreed with the same `agreed_at` and the wording differs → `RRT_INVALID` with `RGS_PRINCIPLE_AGREED`. A later `agreed_at` is accepted: the member changed the wording in draft and agreed it again before publishing.
+- **RRT-AP-3 What the server does not check.** It cannot tell a person from an agent, so RGS-AP-4 is the desktop's rule and the publish card is the person's check. It stores `made_at`, `made_by` and `agreed_at` as received, and does not ask RGS-AP-6.
+- **RRT-AP-4 Report.** `report` takes `principle_check`, with the local tier's results and counts for the same date. `element_changed_at` is this tier's own time and may differ from a desktop's.
+
+```sql
+-- module register_runtime, migration 3 (PostgreSQL). The table is not rebuilt.
+-- spec: ordin-desktop/cross-cutting/DatabaseMigrations#DM-RG-5
+ALTER TABLE register_runtime.planning DROP CONSTRAINT planning_record_kind_check;
+ALTER TABLE register_runtime.planning DROP CONSTRAINT planning_check;
+ALTER TABLE register_runtime.planning ADD CONSTRAINT planning_record_kind_check CHECK (record_kind IN ('target','target_line','pattern',
+  'pattern_role','pattern_following','pattern_exception','pattern_link','principle','principle_assessment','principle_exception'));
+ALTER TABLE register_runtime.planning ADD CONSTRAINT planning_check CHECK ((record_kind IN ('target','pattern','principle')) = (parent_id IS NULL));
+```
+
+Adding a check reads every row once under a lock on the table. Rollback: the operator's database backup.
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| The wording of an agreed principle differs with the same `agreed_at` | 400 | `RRT_INVALID` | `{"code":"RRT_INVALID","items":[{"id":…,"reason":"RGS_PRINCIPLE_AGREED"}]}` |
+| A second assessment for one principle and element | 400 | `RRT_INVALID` | same shape, reason `RGS_PLANNING_DUPLICATE` |
+| Two members change one principle | 409 | `RRT_STALE_BASE` | `{"code":"RRT_STALE_BASE","conflicts":[…]}` |
+
+```gherkin
+Feature: Architecture principles on the shared tier (RRT-AP-1 to RRT-AP-4)
+  Scenario: Happy path — two desktops, one check
+    Given a principle with assessments and an exception published by one desktop
+    When another desktop pulls
+    Then principle_check gives the same results and counts on both desktops and the server for the same date
+  Scenario: Edge case — agreed again before publishing
+    Given a published agreed principle
+    When a member sets it to draft, changes its statement, agrees it and publishes once
+    Then the change is accepted
+  Scenario: Error path — two assessments of one element
+    Given Ana published an assessment of Billing
+    When Ben publishes another for the same principle and element
+    Then the answer is RRT_INVALID with RGS_PLANNING_DUPLICATE and nothing of his set is written
+  Scenario: Migration 3 keeps everything
+    Given a planning table with rows of each of the seven kinds
+    When migration 3 runs
+    Then every row is equal to before, a principle without a parent is accepted and an assessment without one is refused
+```
+
+- **Performance:** `principle_check` with 20 principles over 5,000 elements and 20,000 assessments under 2 s p95 on a local network.
+- **Security:** as RRT-TP: membership and role first, every query by `team_id`, values bound as parameters.
+- **Observability:** the present log fields, with `planning_items`; no record text.
 
 **Gaps:** None.

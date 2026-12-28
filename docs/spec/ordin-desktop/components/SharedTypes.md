@@ -1126,3 +1126,122 @@ Feature: A workspace reaches one register (ST-RG-2)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-27 — Architecture principles (ST-AP-1, ST-AP-2) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.37 (decision 139, ADR-151 note of 2026-12-27 on architecture principles). Owner of the rules: RegisterService.md RGS-AP-1 to RGS-AP-12.
+
+- **ST-AP-1 Three more kinds of planning record.** `PlanningKind` gains `Principle`, `PrincipleAssessment` and `PrincipleException`, and `PlanningRecord` a variant for each, wire `kind` = `principle`, `principle_assessment` and `principle_exception`. Text limits are in characters. `provenance` is `local` or `shared`.
+
+```rust
+#[serde(rename_all = "snake_case")]
+pub enum PrincipleArea { General, Business, Product, Application, Data, Technology, Security, Governance }  // default General
+#[serde(rename_all = "snake_case")] pub enum Strength { Must, Should }                                     // default Must
+#[serde(rename_all = "snake_case")] pub enum PrincipleState { Draft, Agreed, Retired }                     // default Draft
+#[serde(rename_all = "snake_case")] pub enum Assessed { Follows, Departs, NotRelevant }
+#[serde(rename_all = "snake_case")] pub enum MadeBy { Person, Agent }
+
+pub struct AppliesTo { pub types: Vec<CoreType> /* ≤ 12, no repeat; empty = guidance only */,
+    pub tags: Vec<String> /* ≤ 30, each 1–40, no repeat; empty unless types is set */ }
+pub struct Clash { pub principle: RegisterItemId, pub note: String /* 1–2,000 */ }
+pub struct Principle { pub id: RegisterItemId, pub name: String /* 1–200 */, pub statement: String /* 1–500 */,
+    pub area: PrincipleArea, pub strength: Strength, pub code: Option<String> /* 1–20 */,
+    pub rationale: Option<String> /* 1–5,000 */, pub implications: Vec<String> /* ≤ 20, each 1–500 */,
+    pub test: Option<String> /* 1–2,000 */, pub applies_to: AppliesTo,
+    pub sources: Vec<String> /* ≤ 20, each 1–500 */, pub owner_note: Option<String> /* ≤ 500 */,
+    pub review_on: Option<chrono::NaiveDate>, pub state: PrincipleState,
+    pub agreed_at: Option<Timestamp> /* written by the service; set whenever state is agreed */,
+    pub objectives: Vec<RegisterItemId> /* ≤ 20 */, pub patterns: Vec<RegisterItemId> /* ≤ 20 */,
+    pub initiatives: Vec<RegisterItemId> /* ≤ 20, confirmed by a person */, pub clashes: Vec<Clash> /* ≤ 20, one for each principle */,
+    pub provenance: Provenance }
+pub struct PrincipleAssessment { pub id: RegisterItemId, pub principle: RegisterItemId, pub element: RegisterItemId,
+    pub element_name: String /* ≤ 200; written by the service */, pub result: Assessed,
+    pub note: Option<String> /* 1–2,000; needed unless result is follows */,
+    pub made_at: Timestamp, pub made_by: MadeBy /* both written by the service */, pub provenance: Provenance }
+pub struct PrincipleException { pub id: RegisterItemId, pub principle: RegisterItemId, pub element: RegisterItemId,
+    pub element_name: String /* ≤ 200; written by the service */, pub reason: String /* 1–2,000 */,
+    pub ends_on: chrono::NaiveDate /* the last day it applies */, pub initiative: Option<RegisterItemId>, pub provenance: Provenance }
+```
+
+  `PrincipleArea` has a function `default_types`, the one place that holds the types offered for an area:
+
+| Area | Types |
+|---|---|
+| `general` | `application`, `platform` |
+| `business` | `business_capability`, `process` |
+| `product` | `application`, `platform` |
+| `application` | `application`, `interface` |
+| `data` | `data_object`, `interface` |
+| `technology` | `it_component`, `technical_stack` |
+| `security` | `application`, `interface`, `data_object`, `it_component` |
+| `governance` | `initiative` |
+
+- **ST-AP-2 Report and relations.** `ReportKey` gains `PrincipleCheck`, wire `principle_check`. `RELATION_CATALOGUE` and `DEPENDENCY_KINDS` are unchanged: a principle is joined to an element by an assessment or an exception only.
+
+```gherkin
+Feature: Architecture principles (ST-AP-1, ST-AP-2)
+  Scenario: Happy path — each new kind round-trips
+    Given one principle, one assessment and one exception with every field set
+    When each is written as JSON and read back
+    Then it equals the original and its "kind" is the snake_case name
+  Scenario: Edge case — defaults
+    Given the JSON of a principle with only id, name, statement and provenance
+    Then it reads with area general, strength must, state draft, no types and empty lists
+  Scenario: Error path — an unknown area
+    Then "integration" fails to deserialise as PrincipleArea
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — A register shared through a repository (ST-RG-3) (ADR-151; approved by the user 2026-12-28)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. derivedFromHld: 0.99.41 (decision 149, ADR-151 note of 2026-12-28 on sharing through a repository). Counterparts: RegisterService.md RGS-GS-1 to RGS-GS-17; ServiceApi.md SVC-RG-13; TeamKnowledgeService.md TW-RG-3. Used by: Register Service, Team Knowledge Service, Service API, the desktop program, Screens.
+
+- **ST-RG-3 Places and what came of a publish.** In `ordin-types`, beside `RegisterChange`:
+
+```rust
+#[serde(rename_all = "snake_case")]
+pub struct FolderPlace {
+    pub host: String,        // 1–255 bytes, lower case
+    pub repository: String,  // 1–255 bytes, "owner/name"; compared without regard to case
+    pub branch: String,      // 1–255 bytes
+    pub folder: String,      // 1–1,024 bytes, "/" between parts; no empty part, ".", ".." or control character
+}
+#[serde(rename_all = "snake_case")] pub enum SharedAccess { ReadWrite, ReadOnly }
+#[serde(rename_all = "snake_case")]
+pub struct SharedPlace {
+    pub place: FolderPlace,
+    pub label: String,               // "acme/architecture › architecture-register"
+    pub access: SharedAccess,        // as last asked
+    pub as_of: Option<Timestamp>,    // the last pull or publish that succeeded
+    pub newer: bool,                 // others published after as_of
+    pub left_out: u32,
+    pub confirming: bool,            // it is not yet known whether the last publish arrived
+    pub trouble: Option<String>,     // the code of the last look or pull that failed
+}
+#[serde(rename_all = "snake_case")]
+pub struct PublishProblem { pub id: RegisterItemId, pub name: String /* ≤ 200 */, pub code: String }
+#[serde(rename_all = "snake_case")]
+pub struct LeftOutItem { pub path: String /* ≤ 200, cut in the middle */, pub name: Option<String> /* from the last good version */, pub code: String }
+```
+
+  `SharedRevision` is unchanged. For a register shared through a repository it is one computer's own count (RegisterService.md, *State number*).
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| A `folder` with an empty part, `.`, `..` or a control character | fails to deserialise | `SVC_INPUT_INVALID` where it came from a command | as the Service API |
+| An unknown `access` | fails to deserialise | as above | as above |
+
+```gherkin
+Feature: Places of a shared register (ST-RG-3)
+  Scenario: Happy path — a status round-trips
+    Given a SharedPlace with every field set
+    Then it is written as JSON and read back equal
+  Scenario: Edge case — a status from before
+    Given the JSON of a RegisterStatus without "shared"
+    Then it reads with shared none
+  Scenario: Error path — a folder that leaves the repository
+    Then "a/../b" fails to deserialise as the folder of a FolderPlace
+```
+
+**Gaps:** None.

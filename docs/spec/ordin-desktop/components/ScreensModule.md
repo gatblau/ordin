@@ -11206,7 +11206,7 @@ Feature: Target architectures and reference patterns on screen (SM-RG-16 to SM-R
   - **Delete…** opens a page with three choices: **Chosen items** (the list with tick boxes and its filters), **Whole kinds** (each kind in use with its count, targets and patterns), and **Everything**. It shows the counts of `register.count_deletion` in words, "Deletes 12 applications and 40 relations", and offers **Export first…**. The verb is **Delete 52 items**. It then asks in a confirmation (UX-A57) with the same numbers; for **Everything** the person also types the number of items. With a team connected it adds "Your team's register does not change until you publish." When the count has changed, the page shows the new numbers and says so.
   - When more than 2,000 changes wait, the change set review says "Publishes 2,000 of 5,312 changes. Publish again for the rest." and its button reads **Publish 2,000 changes**.
 - **SM-RG-29 Save as PDF…** is in the ⋯ menu of every architecture screen, on both tiers, and saves the view with the fields as they are chosen. On the element list it saves the **register report**. The title is the view's name, or "Architecture register"; `as_of` names the tier, the revision and the date.
-  - Drawn as drawings: landscape map, dependency map, radar, roadmap, maturity assessment, a pattern's picture and a target's. Drawn as tables: inventory, portfolio, matrix, overlap heat map and element list. A target is its facts, the picture as shown, and its lines; a pattern its picture, roles, connections and table of applications. A matrix or overlap map with more than 11 columns is cut into tables of 11 with the row names repeated.
+  - Drawn as drawings: landscape map, dependency map, radar, roadmap, maturity assessment, a pattern's picture and a target's; and, each with its table below, the portfolio's quadrants and the overlap heat map (*amended 2026-12-28 at the user's request*). Drawn as tables: inventory, matrix and element list. A target is its facts, the picture as shown, and its lines; a pattern its picture, roles, connections and table of applications. A matrix or overlap map with more than 11 columns is cut into tables of 11 with the row names repeated.
   - The register report has these sections, each left out when it has nothing: Inventory, Landscape map, Applications, Technology, Roadmap, Target architectures (one section each, not archived), Reference patterns (one section each, not archived), Maturity assessment, Extra fields.
   - The shapes come from the same layout functions the screen draws with. While it is written the screen says "Saving the PDF…"; afterwards "Saved to [file]."
 - **SM-RG-30 Rules.** SM-RG-20 holds for all of the above: no act on the shared tier except **Export…**, which exports the draft and says so, and **Save as PDF…**; words beside every shape, line and tone; every act by keyboard. A picture is a named region whose blocks and connections are reached with Tab and the arrow keys and read in the order of the words below it. It scrolls inside its own box, with **Zoom in**, **Zoom out** and **Fit** as icon buttons at its corner. A picture of 150 items and 400 links is drawn within 200 ms on the reference machine. Every text is in the four catalogues, and none names a company.
@@ -11343,6 +11343,73 @@ Feature: Named registers on the architecture screens (SM-RG-31 to SM-RG-37)
 
 **Gaps:** None.
 
+## Amendment 2026-12-27 — Architecture principles on the architecture screens (SM-RG-38 to SM-RG-44) (ADR-151; UX-A119; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.37 (decision 139, UX-A119). Amends SM-RG-11 and SM-RG-16 (one more row), SM-RG-17 (a target's page), SM-RG-28 (deleting whole kinds), SM-RG-29 (PDF), SM-RG-50 (where an addition goes), SM-RG-52 (copying) and SM-AU-3 (one line on the workspace's principles). Data: ServiceApi.md SVC-RG-9; report `principle_check` of RegisterService.md RGS-AP-8 to RGS-AP-10. SM-RG-20 and SM-RG-30 hold for all of it.
+
+- **SM-RG-38 The row and the list.** After **Reference patterns**, the tree's **Architecture** holds **Architecture principles** (`register:principles`), with the header, tier switch, register name and layout of the other views, and **Publish** as its one main action on SM-RG-1's conditions.
+  - Under the heading: "Rules for how your architecture is built and changed. What Ordin decides for you in this workspace is set in Principles…, in the workspace's menu."
+  - The list is grouped by area in the order General, Business, Product, Application, Data, Technology, Security, Governance; an area without a principle is not drawn. A row has the code when there is one, name, statement, "Must" or "Should", state in words ("Draft", "Agreed", "Retired") and, when agreed, "3 depart · 1 accepted · 12 not assessed" or "Guidance only". Retired ones are behind **Show retired**.
+  - Two principles with the same code each read "Same code as [name]". A review date in the past reads as on a pattern.
+  - With more than 20 agreed: "You have 24 agreed principles. A set of 10 to 20 is easier to apply."
+  - With none: "An architecture principle is a rule your systems should follow. Add one to see which of them do." On "Your draft", "Add a principle to Payments programme…", with the name of the workspace's register (SM-RG-50), is a plus in the header and an entry of the ⋯ menu.
+- **SM-RG-39 The form.** Its title names the register as SM-RG-50 says. In this order: **Name**, **Statement**, **Area**, **Strength** ("Must: a departure needs an exception", "Should: a departure needs a reason"), **Why**, **What it means in practice** (a list), **How to test it**, **Applies to** (types as tick boxes, then **Only with these tags**), and under **More**: **Code**, **Sources**, **Objectives it serves**, **Patterns that put it into practice**, **Initiatives that do the work**, **Clashes with** (a principle and how to settle it), **Owner note**, **Review on**.
+  - In a new principle, choosing an area ticks that area's types until the person changes a tick; later changes of area leave the ticks. With no type ticked: "Guidance only. It will not be checked against your systems."
+  - On an agreed principle the statement, test, strength and types are shown as text with "This principle is agreed. Change it back to draft to edit its wording." **Save** and **Cancel** follow SM-IB-1; a refusal keeps what was typed and marks the field.
+- **SM-RG-40 One principle.** Choosing a principle opens it on the same screen, with **All principles** to go back. From the top: name, code, area, strength, state and "Agreed on 27 December 2026"; statement; why; what it means in practice; how to test it; its links by name; **Clashes with**, from both sides, each with its note; then **How your systems stand**.
+  - That part starts with the counts in words, then "3 of these were assessed by an agent" when there are any. It has a field **Show**: "Departures" (first when there is one), "Not assessed" or "All". Then a table: item, result, note or reason, date. When rows are cut off: "Showing the first 2,000."
+  - The words of a result: "Follows", "Not relevant", "Accepted until 31 March 2027", "Departs", "Departs, explained", "Not assessed". An ended exception adds "Exception ended on 31 March 2027". An agent's assessment adds "By an agent"; an older one "Made for an earlier wording"; a suggestion "Suggested: follows, because it meets [pattern]"; a second one "Assessed twice". Choosing a row shows both dates, "Assessed on" and "Item last changed on", and opens the element's card.
+  - A guidance-only principle has "Guidance only" in place of this part, and a draft one "The check starts when the principle is agreed."
+- **SM-RG-41 The menus,** on "Your draft".
+  - A principle: **Edit…**, **Mark as agreed**, **Change back to draft**, **Mark as retired**, **Delete…**; only those its state allows. The confirmation of **Delete…** names how many assessments and exceptions go with it.
+  - A row of the table: **Assess…** (result and note), **Confirm as follows** on a suggestion, **Confirm** on an agent's or earlier assessment, **Remove the assessment**, **Remove the second one** when assessed twice; on a must principle **Record an exception…** (reason, last day, initiative that ends it), **Edit the exception…** and **Remove the exception**; on a departure **Add to a target…**, which works as on a pattern's cell, with the note "Departs from [principle]".
+- **SM-RG-42 Where departures are also shown.** An element's card gains **Principles**: each agreed principle that applies to it with its result, departures first, and the row's menu. A target's page gains **Departures from principles**, after **Timing problems**: "Billing departs from Buy before build." The card of an initiative gains the same for the elements it changes. A part with nothing to show is not drawn. None of these writes anything.
+- **SM-RG-43 Change review, PDF, deleting and copying.** The change set review names the new records as the publish card does. **Save as PDF…** on the list gives the principles by area, and on one principle its fields and table; the register report gains the section **Architecture principles**, without retired ones, after Reference patterns. **Whole kinds** in **Delete…** offers principles with their count. The page of **Copy from another register…** (SM-RG-52) has a third list, **Architecture principles**, after **Reference patterns**, each row with its area and state; opened from the screen Architecture principles, that list is first. What was left out is listed by name, and assessments and exceptions as "12 assessments" and "1 exception".
+- **SM-RG-44 The workspace's principles.** Under its title the screen of SM-AU-3 says: "What Ordin should favour when it decides for you in this workspace. Rules for your systems are under Architecture principles." The second sentence is shown only when the backend answers the register's commands and the switch of SM-RG-45 is on.
+
+Every text is in the four catalogues. No result, state or strength is told by colour alone.
+
+```gherkin
+Feature: Architecture principles on screen (SM-RG-38 to SM-RG-44)
+  Scenario: Happy path — from a draft to a check
+    Given a draft principle that applies to applications, with a reason and a test
+    When the person chooses Mark as agreed
+    Then the page shows each application as "Not assessed"
+  Scenario: Happy path — a departure becomes work
+    Given an application that departs from a must principle, and a draft target
+    When the person chooses Add to a target… and Save
+    Then the target has a line to change that application with the note "Departs from Buy before build"
+  Scenario: Edge case — the types of an area
+    Given a new principle
+    When the person chooses Security
+    Then application, interface, data object and IT component are ticked
+    When the person unticks one and then chooses Data
+    Then the ticks stay as they are
+  Scenario: Edge case — a suggestion is not a result
+    Given a suggested application
+    Then it counts as "Not assessed" until the person chooses Confirm as follows
+  Scenario: Edge case — keyboard only
+    When a person uses the keyboard alone
+    Then they can add, agree and assess a principle and record an exception
+  Scenario: Edge case — the shared tier
+    Given the tier "Shared"
+    Then no entry that adds, changes or deletes is shown
+  Scenario: Edge case — copying from another register
+    Given a workspace that uses "Payments programme", and "Group standards" with an agreed principle that has two assessments
+    When the person opens Copy from another register… on Architecture principles, ticks it and presses Copy
+    Then "Payments programme" has it as a draft and the screen says that 2 assessments were left out
+  Scenario: Error path — agreeing without a test
+    When the person agrees a principle that applies to a type and has no test
+    Then the sentence of RGS_PRINCIPLE_INCOMPLETE is shown and the principle is still a draft
+  Scenario: Error path — departs without a note
+    When the person saves "Departs" without a note
+    Then the sentence of RGS_ASSESSMENT_NOTE is shown at the note and what was chosen is kept
+```
+
+- **Performance:** a table of 2,000 rows is drawn within 200 ms on the reference machine.
+
+**Gaps:** None.
+
 ## Amendment 2026-12-27 (2) — Switching the register on and off (SM-RG-45 to SM-RG-48) (ADR-151; UX-A120)
 
 > **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.35 (decision 140, ADR-151 note of 2026-12-27 on the register's switch, UX-A120). Amends SM-RG-4 and SM-RG-11 (when they are drawn) and SM-RG-37 (the section). Data: ServiceApi.md SVC-RG-10.
@@ -11449,5 +11516,375 @@ Feature: One register on the architecture screens (SM-RG-49 to SM-RG-53)
 
 - **Accessibility:** each tick box has the item's name as its name; the number chosen is announced when it changes; after **Copy** the focus is on the words that say what was copied.
 - **Performance:** the element list of the page has the limit of the element list screen.
+
+**Gaps:** None.
+
+## Amendment 2026-12-27 — Enlarging and saving a picture of the register (SM-RG-54 to SM-RG-56) (ADR-151; UX-A122; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.38 (decision 142, UX-A122). Source: the user's request of 2026-12-27 ("the target architecture diagram pane could allow enlargement to be able to see the full diagram and also allow to export as png or similar format (draw.io?)"). Amends SM-RG-21, SM-RG-23 and SM-RG-30. Commands: OrdinDesktop.md DSK-RG-12 and `files.save_export`. Evidence read: `PictureView.svelte`, `picture.ts`, `TargetDrawing.svelte`, `register-document.ts`.
+
+- **SM-RG-54 Enlarge.** The picture of a target and of a pattern has a fourth icon button beside **Zoom in**, **Zoom out** and **Fit**: **Enlarge**.
+  1. It shows the picture over the whole ordin window, under one row with the picture's name, the switch and choices the picture has on its screen, the three zoom buttons, the ⋯ menu of SM-RG-55 and **Close**. It opens as **Fit** draws it.
+  2. **Fit** there may go down to a scale of 0.1, so that the whole picture is seen. On its screen the smallest scale stays 0.3.
+  3. What can be done with the picture on its screen can be done here: choosing a block, its ⋯ menu, and drawing a pattern on "Your draft". An act that opens a form or an element's card closes the enlarged view first.
+  4. **Close** and Escape go back to the screen, with the same block chosen and the focus on **Enlarge**. Escape first closes an open menu.
+- **SM-RG-55 Saving a picture.** The ⋯ menu of the open target or pattern, and of its enlarged view, has **Save as PNG…** and **Save for draw.io…**, after **Save as PDF…**. Both save the whole picture as it is chosen (**Today**, **Target** or **Both**, and with or without what is around it), whatever the zoom, and change nothing in the register.
+  1. The proposed name is "[name] · [register]", with `.png` or `.drawio`. A character that a file name cannot hold becomes `-`.
+  2. **PNG:** the blocks, lines, words, headings and the explanation of the shapes, on white, in the light colours of the PDF (DSK-RG-5) whichever theme is on. It has 2 pixels for each unit of the picture; where a side would be over 8,000 pixels the scale is lowered until it is not. It is saved with `files.save_picture`.
+  3. **draw.io:** one page of uncompressed draw.io XML, saved with `files.save_export`. Each block is one shape with its title and lines as text, its form, its colour and its outline. Each connection is a line that is joined to its two shapes, with its label, its style and its arrow, so it follows a shape that is moved. Headings are text. Every word is escaped; the file holds no link, script or picture, and no id of the register.
+  4. Afterwards the words "Saved." with the file's name stand under the header, as after **Save as PDF…**. A cancelled dialog says nothing.
+- **SM-RG-56 Rules.** SM-RG-30 holds. Both are on both tiers, because they are reads. A picture with no blocks has none of the three. Every text is in the four catalogues, and none names a company.
+
+| Failure | What the person sees |
+|---|---|
+| The file cannot be written (`DSK_SAVE_COPY_FAILED`) | Its sentence under the header; the picture stays as it was |
+| The dialog cannot open (`DSK_PICKER_UNAVAILABLE`) | Its sentence, in the same place |
+| The PNG cannot be drawn, or is over the limit of DSK-RG-12 | "This picture is too large to save as PNG. Save it for draw.io or as a PDF." |
+
+```gherkin
+Feature: Enlarging and saving a picture of the register (SM-RG-54 to SM-RG-56)
+  Scenario: Happy path — the whole picture at once
+    Given a target whose picture has three columns of eleven items
+    When the person presses Enlarge
+    Then the picture fills the window and every item is in view
+    When they press Escape
+    Then the target's page is back and the focus is on Enlarge
+  Scenario: Happy path — a draw.io file that can be worked on
+    When the person chooses Save for draw.io… and a place
+    Then the file holds one shape for each item and one line for each connection
+    And each line names the two shapes it joins
+  Scenario: Edge case — a dark theme and a small zoom
+    Given the dark theme and a zoom of 30 percent
+    When the picture is saved as PNG
+    Then it is on white, at 2 pixels for each unit, and holds what is scrolled out of view
+  Scenario: Edge case — a name with characters of XML and of paths
+    Given a target "R&D <core> / phase 1"
+    Then the draw.io file is well formed and shows that name, and the proposed file name holds no "/"
+  Scenario: Error path — the disk refuses
+    When the save answers DSK_SAVE_COPY_FAILED
+    Then its sentence is shown and the picture stays
+```
+
+- **Accessibility:** the enlarged view is a dialog named after the picture; it keeps the focus inside; the blocks and lines are reached as in SM-RG-30.
+- **Performance:** 150 items and 400 connections are enlarged within 200 ms, and drawn as PNG or draw.io within 2 s.
+
+**Gaps:** None.
+
+## Amendment 2026-12-27 — New documents in the tree (SM-ND-1 to SM-ND-4) (UX-A123; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.38 (decision 143, UX-A123). Source: the user's request of 2026-12-27 ("the ability to create documents in the document item in the workspace in a similar way visual studio code can"). Amends SM-FO-1, SM-LF-1 and step 6 of SM-NS-4. Commands: ServiceApi.md SVC-ND-1; data: FileService.md FS-ND-1 to FS-ND-3. Evidence read: `TreeFolder.svelte`, `DocumentsTreeGroup.svelte`, `crates/ordin-files/src/paths.rs`.
+
+- **SM-ND-1 Where.** **New document…** stands before **New folder…** in the ⋯ and right-click menus of the Documents row, of each folder of the workspace's own folder, and of each folder and root row of an allowed place (SM-FO-1). It is also in the menu of a file there, and makes the document beside that file, and in the ⋯ menu of the Documents screen, for the folder it shows. It is drawn only when the backend answers `files.create_document`. The knowledge folder keeps **New page…** (SM-FO-9) and does not have it.
+- **SM-ND-2 The name is typed in the tree.** Choosing it unfolds the folder and draws a row at the top of its files, with a file icon and an empty text field that has the focus. On the Documents screen the row is in its list.
+  1. Enter creates the document. Leaving the field does too when a name is in it. Escape, and leaving it empty, take the row away and create nothing.
+  2. A name without an ending gets `.md`, and the row shows "Creates meeting notes.md" under the field while that is so.
+  3. While the name is sent the field cannot be changed. A refusal is drawn under the field, which keeps the name and the focus; leaving it then does not send the name again.
+- **SM-ND-3 Then it is written.** The document opens in its tab, ready to edit, and its row takes its place by name in the tree. A Markdown document opens in the editor of SM-NS-4. Every other text document opens in a plain text field on the full pane, with the same **Save**, **Cancel** and save status. **Edit** is offered for those from now on too, when the preview is `text` and not cut short; a page that Confluence or HTML rules draw keeps what it has today. A text document here is one with an ending that FS-ND-2 accepts: a Word file whose words are shown as text has no **Edit**, and neither has a file with characters that could not be read, because saving would destroy them. The line ends of the file are kept as FS-ND-4 says. A new document is empty: nothing is written into it for the person.
+- **SM-ND-4 Undoing it.** A document made by mistake is taken away with **Move to Bin…**, as any other. No question is asked before creating.
+
+| Failure | What the person sees |
+|---|---|
+| The name is taken (`FILE_MOVE_NAME_TAKEN`) | Its sentence under the field; nothing is overwritten |
+| The name cannot be used (`FILE_NAME_INVALID`) | Its sentence under the field |
+| The ending is of no text document (`FILE_NEW_KIND_UNSUPPORTED`) | Its sentence under the field |
+| The folder was deleted meanwhile, or cannot be written | The sentence under the field, and the folder is read again when the field is left |
+
+```gherkin
+Feature: New documents in the tree (SM-ND-1 to SM-ND-4)
+  Scenario: Happy path — a note
+    Given the folder "meetings" in a workspace's Documents
+    When the person chooses New document… on it, types "monday" and presses Enter
+    Then "monday.md" is in "meetings" and is open, ready to edit
+  Scenario: Happy path — another text document
+    When the person types "prices.csv"
+    Then "prices.csv" opens in the plain text field
+  Scenario: Edge case — Escape
+    Given a name is half typed
+    When the person presses Escape
+    Then no document is made and the focus is on the folder's row
+  Scenario: Error path — the name is taken
+    Given "monday.md" is there already
+    When the person types "Monday.md" and presses Enter
+    Then the field stays with its sentence, and the document that was there is unchanged
+  Scenario: Error path — a Word document
+    When the person types "offer.docx" and presses Enter
+    Then nothing is made and the sentence says where such a document is made
+```
+
+- **Accessibility:** the field's name is "Name of the new document in [folder]"; a refusal is announced; after creating, the focus is in the editor.
+- **Performance:** the field is drawn within 100 ms of the choice.
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — Show in this workspace (SM-FN-1 to SM-FN-4) (decision 145; UX-A125; Approved)
+
+> **Status:** Approved by the user 2026-12-28. derivedFromHld: 0.99.39. Replaces SM-RG-45 to SM-RG-48 and amends SM-RG-4, SM-RG-11, SM-RG-37, SM-RG-44, SM-MIN-1 and the rows Email, Telegram and Slack of the tree (when they are drawn). Data: ServiceApi.md SVC-FN-1, SVC-FN-2.
+
+- **SM-FN-1 The section.** The ⋯ menu of a workspace, which a right click opens too, ends in a section with the heading **Show in this workspace** and one tick entry (`menuitemcheckbox`) for each function the backend answers: **Architecture**, **Minutes**, **Email**, **Telegram**, **Slack**. It stands after **Principles…** and before **Archive**. Choosing an entry changes it at once and the menu stays open, so several can be changed. It is there for a team workspace too, with the line "Only on this computer".
+- **SM-FN-2 What cannot be hidden.** An entry that is on and in use is drawn ticked and cannot be changed. Its line says why: Minutes "A recording or a file is being worked on"; Email, Telegram and Slack "Connected. Disconnect it first."
+- **SM-FN-3 What a tick does.** The row of the function appears in the tree or goes, without a restart. Nothing that is stored is deleted. For Architecture, an agent's page offers the choice of SM-RG-4, and the second sentence of SM-RG-44 is shown, only in a workspace that shows it. A tab of a function that was switched off draws, in place of its content, "Architecture is not shown in this workspace." (with the function's name) and one action, **Show it**. A form that was open there is closed and what was typed is not kept.
+- **SM-FN-4 Elsewhere.** **Settings › Architecture registers** has no switch and always shows its table (SM-RG-37). A new workspace shows none of the five; its tree is Documents, Agents and the other rows it has today.
+
+| Failure | What the person sees |
+|---|---|
+| `workspaces.functions` fails | The section holds the error with **Try again**; the five rows are not drawn |
+| `workspaces.set_function` is refused | The tick at its stored value, with the refusal's sentence under it |
+
+```gherkin
+Feature: Show in this workspace (SM-FN-1 to SM-FN-4)
+  Scenario: Happy path — minutes in one workspace
+    Given two workspaces that show none of the five
+    When the person ticks Minutes in the menu of the first
+    Then Minutes is in the tree of the first only, and the menu is still open
+  Scenario: Edge case — an open architecture screen
+    Given an architecture screen is open
+    When Architecture is unticked in its workspace
+    Then the screen says that it is not shown, and Show it brings the view back
+  Scenario: Error path — a mailbox is connected
+    Given Email is on and a mailbox is linked
+    Then its entry is ticked, cannot be changed, and says to disconnect it first
+```
+
+- **Accessibility:** the heading names the group of ticks; arrow keys move, Space and Enter change, Escape closes; a reason is part of the entry's description.
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — The architecture screens after the smoke test (SM-RG-57 to SM-RG-61) (decision 144; UX-A124; Approved)
+
+> **Status:** Approved by the user 2026-12-28. derivedFromHld: 0.99.39. Amends SM-RG-1, SM-RG-11 ("no actions menu"), SM-RG-13, SM-RG-16, SM-RG-28, SM-RG-29, SM-RG-38, SM-RG-39, SM-RG-50 to SM-RG-52 and SM-RG-55. SM-RG-20 and SM-RG-30 hold for all of it.
+
+- **SM-RG-57 One menu for the register.** **Architecture** in the tree has a ⋯ menu, which a right click opens too. The element list, which its row opens, has the same menu in its header. In this order, each only where it is offered today: **Add an element to [register]…**; **Publish…**, **Pull from the team server**; **Import…**, **Export…**, **Copy from another register…**; **Save the register report as PDF…**; **Change register…**; **Delete…**. An entry chosen in the tree opens the element list and does it there. In a workspace with no register the menu has one entry, **Choose a register…**, which opens the page of SM-RG-32. The menu works on "Your draft". While a form or a page is open on the element list, an entry chosen in the tree does nothing there but say "Save or cancel what is open here first.", so nothing half typed is lost.
+- **SM-RG-58 What a view keeps.** The header of a view has its heading, the register's name, the tier switch and a ⋯ menu with what is about this view: **Add a target…**, **Add a pattern…** or **Add a principle…** on those three, also as the plus; **Save as PDF…**; and **Save as PNG…** and **Save for draw.io…** where a picture is open. The other views have no plus. **Publish** is the main action of the element list only. The notices of a newer revision and of conflicts stay on every view, with their buttons.
+- **SM-RG-59 Patterns as PDF.** On the list of patterns, **Save as PDF…** writes the list and then each pattern that is shown in full, as SM-RG-29 describes an open one: picture, roles, connections and table of applications. The ⋯ of the picture and the enlarged view have **Save as PDF…** before **Save as PNG…**, for a pattern and for a target.
+- **SM-RG-60 The list of principles** stands under up to three headings with their number: **Agreed**, **Drafts** and, behind **Show retired**, **Retired**. A heading with none is not drawn. This replaces the grouping by area.
+  - A field **Order** in the header has "Must first" (at first) and "Should first". Within one strength the order is by area as SM-RG-38 names them, then by name.
+  - A row has the code, the name, the strength as a filled label, the area as a plain label, the statement, and for an agreed one how the items stand. **Must** has the tone of danger and **Should** the tone of waiting, each with its word. Drafts have a dashed edge at the left and the word "Draft".
+  - The PDF of the list has the same headings and order, with the area as a column. The register report follows it, without retired ones.
+- **SM-RG-61 Objectives of a principle.** **Objectives it serves** stands in the form after **Applies to**, no longer under **More**. It offers the objectives of the register and ticks any number up to 20. Under it: "Objectives are items in your register. To make a new one, choose Add an element… in the ⋯ menu of Architecture, with the type Objective." With none in the register the field reads "There are no objectives in this register yet." with the same line. The form does not make objectives. The field can be changed on an agreed principle, as today.
+
+| Failure | What the person sees |
+|---|---|
+| An entry of the tree's menu fails | The sentence on the element list that the entry opened |
+| A pattern cannot be read while the PDF of the list is made | The refusal's sentence; no file is written |
+| The objectives cannot be read | The error with **Try again** in place of the list; the form can still be saved, and keeps the objectives it had |
+
+```gherkin
+Feature: The architecture screens after the smoke test (SM-RG-57 to SM-RG-61)
+  Scenario: Happy path — adding from the tree
+    When the person chooses Add an element… in the menu of Architecture
+    Then the element list opens with the form, and its title names the register
+  Scenario: Happy path — every pattern in one file
+    Given two patterns with a picture each
+    When the person chooses Save as PDF… on the list of patterns
+    Then the file has the list, both patterns and both pictures
+  Scenario: Edge case — the order
+    Given two agreed principles, one Must and one Should, and a draft
+    When the person chooses Should first
+    Then the Should principle is first under Agreed and the draft stands under Drafts
+  Scenario: Edge case — no objective
+    Given a register without an objective
+    When the form of a principle opens
+    Then it says that there are none yet and how one is made
+  Scenario: Error path — a view on the shared revision
+    Given the radar shows the shared revision
+    Then its menu has Save as PDF… and no entry that changes the register
+```
+
+- **Accessibility:** strength and state are never told by colour alone; each heading is reached as a heading.
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — Icon buttons throughout; Agents and Dashboards hidden (SM-IB-2, SM-FN-5) (decisions 146, 147; UX-A126, UX-A127)
+
+> **Status:** Built at the user's request of 2026-12-28; for the user's approval with the test app. derivedFromHld: 0.99.40. SM-IB-2 amends the "Unchanged" point of SM-IB-1. SM-FN-5 amends SM-FN-1, SM-FN-3 and SM-FN-4.
+
+- **SM-IB-2 Icon buttons throughout.** Every form and small dialog that ends in keeping what was typed closes with the tick and the cross of SM-IB-1, whatever its verb: Add, Create, Rename, Move, Copy. The verb is the accessible name and the tooltip.
+  - **Close**, **Copy**, **Remove**, **Rename** and a **Cancel** that stands alone are icon buttons too, each with its verb, and on a row with the row's name, as accessible name and tooltip.
+  - In words stay a button, with the **Cancel** beside it, that deletes or confirms, that sends, shares or moves work to others, that starts a task, or that leads to a next step; and the one main action of a screen.
+  - A test reads every screen's source and fails when a **Cancel** in words stands in a file that is not on the list of these exceptions.
+- **SM-FN-5 Agents and Dashboards.** The section **Show in this workspace** lists **Agents**, **Architecture**, **Dashboards**, **Minutes**, **Email**, **Telegram**, **Slack** and **Knowledge**. Agents, Dashboards and Knowledge are ticked in a new workspace, and are drawn while the answer is awaited or cannot be read. Unticking takes the row away; its open screens draw the words and **Show it** of SM-FN-3. Nothing is deleted and no agent is stopped. Under an unticked **Knowledge** stands "Ordin still remembers, and still uses what is in it."
+
+| Failure | What the person sees |
+|---|---|
+| `workspaces.functions` fails | Agents, Dashboards and Knowledge are drawn; the section holds the error with **Try again** |
+
+```gherkin
+Feature: Icon buttons throughout (SM-IB-2), Agents and Dashboards hidden (SM-FN-5)
+  Scenario: Happy path — agents hidden in one workspace
+    When the person unticks Agents in the menu of Payments
+    Then Payments has no Agents row and Loans still has one
+  Scenario: Edge case — a dialog that deletes
+    When the person removes a page
+    Then Remove and Cancel are drawn in words
+  Scenario: Error path — the functions cannot be read
+    Given workspaces.functions fails
+    Then the Agents, Dashboards and Knowledge rows are drawn
+```
+
+- **Accessibility:** every icon button has its verb as accessible name and tooltip.
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — Knowledge holds the wiki and the memory (SM-KG-1, SM-KG-2) (decision 148; UX-A128; Approved)
+
+> **Status:** Approved by the user 2026-12-28. derivedFromHld: 0.99.40 (decision 148). Amends SM-KT-1 (the row and its label), SM-MRC-1 (where the Memory row stands) and SM-TW-7 (Knowledge, one row, is last). Every other rule of the pages' tree, of dragging and of both screens stays.
+
+- **SM-KG-1 One row, two inside.** A workspace has the row **Knowledge** (`tree-knowledge`), last in its tree, drawn when the backend answers `knowledge.list` or `memory.get`. It unfolds to **Wiki** (`tree-wiki`), the row of SM-KT-1 with its pages, folders and ⋯ menu, and **Memory** (`tree-memory`), the row of SM-MRC-1; each only when the backend answers it. Knowledge has no screen: choosing it, its arrow, and Right/Left on it fold and unfold it. A key that a row inside has answered does not fold it. It starts folded, and how it was left is kept between starts.
+- **SM-KG-2 A page may be out of date.** While a page of this workspace has the state `may_be_out_of_date`, the Knowledge row has a mark with the accessible name and tooltip "A page may be out of date", folded or not. It is read with `knowledge.list`, filter `state:out-of-date`, when the row is drawn and on each change of the workspace. A failed read leaves the mark as it was.
+- **SM-KG-3 Names.** The screen of the pages is titled **Wiki**. **Add to knowledge** reads **Add to the wiki**, **Open Knowledge** reads **Open Wiki**, and the dialog of a new page **New wiki page**. The words "knowledge page" in other sentences stay. The names of commands, tools and folders do not change.
+
+| Failure | What the person sees |
+|---|---|
+| `knowledge.list` fails for the mark | No mark; the Wiki row says why when it is unfolded |
+
+```gherkin
+Feature: Knowledge holds the wiki and the memory (SM-KG-1 to SM-KG-3)
+  Scenario: Happy path — one row, two inside
+    When the person chooses Knowledge
+    Then Wiki and Memory stand under it, and still do after a restart
+  Scenario: Happy path — a page grew old
+    Given a page that may be out of date
+    Then the folded Knowledge row says so
+  Scenario: Edge case — the arrow keys inside
+    When Left folds the Wiki row
+    Then Knowledge stays unfolded
+  Scenario: Error path — the pages cannot be read
+    Given knowledge.list fails
+    Then the Knowledge row is drawn without a mark
+```
+
+- **Accessibility:** the mark has words; the arrow has "Show Wiki and Memory" or "Hide Wiki and Memory".
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — The two overlap maps are drawn alike (SM-RG-62) (ADR-151)
+
+> **Status:** Built at the user's request of 2026-12-28; for the user's approval with the test app. derivedFromHld: 0.99.40. Amends SM-RG-14: **Applications** reads `landscape` with `colour_by = application_count` in place of `duplication`, which stays for agents.
+
+- **SM-RG-62 Technologies and Applications alike.** Both have the **Capability model** field, a sentence that says what a number is, the key of the four colours, and the capabilities in the order of the hierarchy, each with at least one item behind it, also when that is only one. **Applications** has the columns **Number**, a cell coloured as in **Technologies**, and **Applications**, which names them. The PDF has the same rows, sentence and colours, with the table below.
+
+| Failure | What the person sees |
+|---|---|
+| `register.report` fails | The refusal's sentence, as today |
+| No capability has an application | "Nothing to compare yet. This map needs capabilities and the applications that support them." and how to add the links |
+
+```gherkin
+Feature: The two overlap maps are drawn alike (SM-RG-62)
+  Scenario: Happy path — the two maps
+    When the person changes Show from Technologies to Applications
+    Then the field, the sentence and the key stay in their places
+  Scenario: Edge case — a capability with one application
+    Given Procurement is supported by one application
+    Then it is listed with 1, in the colour of no overlap
+  Scenario: Error path — nothing to compare
+    Given no capability has an application
+    Then the map says what it needs
+```
+
+- **Accessibility:** the count is written in its cell; colour is never alone.
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — The register shared with a team, without a server (SM-RG-63 to SM-RG-68) (ADR-151; UX-A129; approved by the user 2026-12-28)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. derivedFromHld: 0.99.41 (decision 149, UX-A129). Replaces **Your team** of SM-RG-27 and SM-RG-37, the words "the team server" of SM-RG-1, SM-RG-3 and SM-RG-57, and "revision N" of SM-RG-1. SM-TSV-1 to SM-TSV-6 are deprecated and drawn only in a build that lists the group `team`. Follows 11 §4 and UX-A14: one main action, acts in the ⋯ menu. Data: ServiceApi.md SVC-RG-13.
+
+### Screens
+
+- **SM-RG-63 Sharing in Settings › Architecture registers.** A register's page has **Sharing with your team** in place of **Your team**.
+  1. *Not shared:* "This register is on this computer only." and **Share with your team…**.
+  2. That opens a form in the place of the section, with the field **Where your team keeps it**, and under it "The address of a repository on GitHub or GitLab, or of a folder in it. Everyone who can open it can read the register." The repositories of the team workspaces that use this register are offered under the field; choosing one fills it.
+  3. **Look** reads the place. The form then says one of:
+     - "acme/architecture holds no register yet. Yours will be there when you publish."
+     - "This place holds the register Payments programme, with 214 items. You will get them. Your own 12 items stay, for you to publish."
+     - "This place holds the register Payments programme, with 214 items. You can read it and not change it."
+     - "Your register Group standards already uses this place." and no way to go on.
+  4. **Offer it to people who open [workspace]** is a tick for each team workspace that uses this register and that the person can change. It is set at first.
+  5. The one main action is **Connect**, disabled until the place was looked at and again when the field changes; **Cancel** leaves everything as it was. While Ordin works, the form says "Getting the register. The first time can take a few minutes."
+  6. *Shared:* "Shared in acme/architecture › architecture-register." and "As of 28 December, 14:05." or "Not published yet." With read access: "You can read it and not change it." A ⋯ menu has **Change the place…** and **Stop sharing…**.
+  7. **Stop sharing…** asks "Stop sharing Payments programme? It stays on this computer with all its items. Your team's register stays as it is.", with the verb **Stop sharing**.
+  8. The table of registers has the label of the place in its column **Team**.
+- **SM-RG-64 The words for getting and publishing.** The ⋯ menu entry is **Get your team's changes**; **Publish…** stays. Both are there only when the register is shared, and **Publish…** and the button **Publish** only with write access. The tier switch reads "Your draft" and "Shared, as of 28 December, 14:05", and so do the headers of the widgets and the PDF. No screen shows a state number.
+- **SM-RG-65 News from the team.** An architecture screen calls `register.check_shared` when it is opened and every 5 minutes while it is the front tab and the window is not hidden. With `newer`: "Your team has published changes." and **Get them**. Nothing is taken in unasked. With `trouble` a line gives its sentence and **Try again**; the draft can be used meanwhile. With `confirming`: "Ordin is finding out whether your last changes arrived."
+- **SM-RG-66 A publish that is refused.** The review stays open and has the newest shared content.
+  1. Items in conflict: "2 items were changed by your team since you last got them. Nothing was published." with their names, each opening its card with **Keep mine**, **Take theirs** and **Edit**. For a deletion **Take theirs** reads "Remove it here too".
+  2. Problems: "Nothing was published, because of these items:" with each name and its sentence. Choosing one opens it.
+  3. **Publish** is there again when the conflicts are settled.
+  4. An item that replaces a file Ordin could not read has a line "The shared copy cannot be read. Yours takes its place."
+- **SM-RG-67 Shared items that could not be read.** With `left_out` above 0 a line under the header says "3 shared items could not be read." and opens a list with the name, or the path when no name is known, and the sentence of its code. Below: "Their last good version is kept where there is one. To replace one, change the item here and publish it, or ask the person who changed the file."
+- **SM-RG-68 The offer in a team workspace.**
+  1. The preview of **Open a team workspace…** has, among what the workspace holds, "Architecture register: Payments programme". It asks nothing there.
+  2. While `register_offered` is true, the team panel has a line, where it also offers folders (SM-TW-SY-5): "Your team shares an architecture register here: Payments programme." with **Use it** and **Not now**. **Use it** calls `team_knowledge.accept_register`; **Architecture** is then in the tree and its element list opens. **Not now** calls `team_knowledge.decline_register`. The register can be chosen later in **Change register…**, where it stands under "Shared in this workspace".
+  3. When the workspace has another register: "This workspace uses My architecture. It will use Payments programme instead. My architecture stays, in Settings."
+  4. The workspace can be used whether or not the line is answered.
+- **Rules.** A build without the group `team` has no word about a team server in the register's settings, in Settings › Servers, or in the dialogs for sharing, opening and moving a workspace. The register's texts use none of "branch", "commit", "push", "pull", "merge", "rebase", "clone", "fetch" or "revision" in English, nor their usual translations in the other three catalogues, and none names a company. Every text is in the four catalogues; texts that only the replaced rules used are removed when the team server is.
+
+| Failure | What the person sees |
+|---|---|
+| **Look** fails | The sentence under the field; what was typed stays. For `RGS_SHARED_SIGN_IN` also **Sign in**, which opens the sign-in of that host |
+| **Connect** or **Use it** fails | The sentence; the register or the workspace is as it was, and the act can be tried again |
+| **Get your team's changes** fails | The sentence on the line of SM-RG-65 |
+| **Publish** fails with `RGS_SHARED_BUSY`, `RGS_SHARED_UNREACHABLE` or `RGS_SHARED_UNKNOWN` | The sentence in the review, with **Publish** to try again; what was chosen stays chosen |
+| **Publish** fails with `RGS_SHARED_REFUSED` or `RGS_SHARED_READ_ONLY` | The sentence in the review; the draft is kept |
+
+```gherkin
+Feature: The register shared with a team, without a server (SM-RG-63 to SM-RG-68)
+  Scenario: Happy path — connecting to an empty place
+    When the person gives the address and presses Look and Connect
+    Then the page says where the register is shared and that it is not published yet
+  Scenario: Happy path — using the team's register
+    Given a team workspace that names the register Payments programme
+    When the person opens it and chooses Use it
+    Then Architecture is in the tree and its list has the shared elements
+  Scenario: Edge case — not now
+    When the person chooses Not now
+    Then the line is gone, the workspace works and Change register… lists the register
+  Scenario: Edge case — news while a screen is open
+    Given a colleague publishes
+    Then within 5 minutes the open screen says so, and nothing in the draft has changed
+  Scenario: Edge case — the words
+    Then no text of the register in the four catalogues has a word of the list above
+  Scenario: Edge case — a default build
+    Then the settings, Settings › Servers and the dialogs for sharing, opening and moving offer no team server
+  Scenario: Error path — a conflict
+    Given the same element was changed by a colleague
+    When the person publishes
+    Then the review names it and nothing was published
+  Scenario: Error path — no access
+    When Look answers RGS_SHARED_NO_ACCESS
+    Then its sentence stands under the field and Connect is disabled
+```
+
+- **Accessibility:** news, refusals and results are announced as status messages; the list of left-out items is a table with headers; no state is told by colour alone; after **Connect** the focus is on the section's heading.
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — Principles easier to find (SM-RG-69, SM-RG-70) (ADR-151)
+
+> **Status:** Both changes decided by the user 2026-12-28 ("yes, keep principles separate and make both changes") after the smoke test; their wording and look are for the user's approval with the test app. derivedFromHld: 0.99.40 (decisions 139 and 144). A principle stays a record of its own and does not become a type of element: it applies to whole types, is agreed, and elements are assessed against it. SM-RG-69 amends SM-RG-57, and SM-RG-70 adds to SM-RG-42.
+
+- **SM-RG-69 Add a principle in the register's menu.** After **Add an element to [register]…**, in the same group and also only on "Your draft", the menu of SM-RG-57 has **Add a principle to [register]…**. In the tree and in the header of the element list it opens **Architecture principles** with the form of SM-RG-39 for a new principle. While a form is open there it only says "Save or cancel what is open here first."
+- **SM-RG-70 What serves an objective.** The card of an objective has the part **Principles that serve it**: each principle, agreed or draft, that names the objective under **Objectives it serves**, with its strength and its state. The agreed ones come first, in the order of SM-RG-60. Retired ones are left out. With none, the part is not drawn. It has no menu and writes nothing. On the shared tier the part is left out when principles cannot be read, as in SM-RG-42; on the draft the failure is said with **Try again**.
+
+```gherkin
+Feature: Principles easier to find (SM-RG-69, SM-RG-70)
+  Scenario: Happy path — adding from the tree
+    When the person chooses Add a principle to Mine… in the menu of Architecture
+    Then Architecture principles opens with an empty form
+  Scenario: Happy path — an objective's card
+    Given one agreed, one draft and one retired principle that serve Spend less
+    When the card of Spend less is opened
+    Then it lists the agreed one and then the draft one, each with its strength and state
+  Scenario: Edge case — a form is open
+    Given a principle is half written
+    When the entry is chosen in the tree
+    Then the form stays as it is and the screen says to save or cancel first
+  Scenario: Edge case — the shared register
+    Then the menu does not have the entry
+  Scenario: Edge case — another type
+    Then the card of an application has no such part
+  Scenario: Error path — principles cannot be read
+    Then the card of an objective says so on the draft and can try again
+```
 
 **Gaps:** None.

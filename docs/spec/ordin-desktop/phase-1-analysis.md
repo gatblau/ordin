@@ -1117,6 +1117,33 @@ None blocking.
 
 **Gaps:** None.
 
+## Amendment 2026-12-27 — Architecture principles (SA-RG-58 to SA-RG-69) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.37 (decision 139, UX-A119). Each may be overruled by the user.
+
+### Assumptions
+
+| ID | Area | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|---|
+| SA-RG-58 | Two things called principles | The register's principles never steer how Ordin decides, and a workspace's are never checked against elements. | Agreed with the user 2026-12-27. A pull from a team must not change what Ordin decides. | Joining them needs a rule for whose principle wins. |
+| SA-RG-59 | Areas | Eight fixed areas; an area is a label and its types only a first offer. | Agreed with the user 2026-12-27. | Another area is an enum value and four translations. |
+| SA-RG-60 | Versions | The three kinds are in the first released version that holds planning records. | Agreed with the user 2026-12-27; no released version knows one and not the other. | If that changes, a pull and a file with an unknown kind need a rule before building. |
+| SA-RG-61 | Agreeing again | Agreeing always sets a new time, also when the wording did not change. | Ordin does not judge whether a change of words matters. | Assessments are marked as earlier without need; **Confirm** clears one. |
+| SA-RG-62 | Clocks | Times come from the computer that wrote them. | The team server stores what desktops publish. | Two clocks that differ can set or miss the mark for an earlier wording by that difference. |
+| SA-RG-63 | Results outside the check | An assessment is kept when the principle is in draft, no longer applies to the element, or becomes guidance only. | The person's work is not lost by a change that may be undone. | None; the check leaves them out. |
+| SA-RG-64 | Codes | Ordin never fills in a code. An agent may send one in a draft, and equal codes are marked and not refused. | Two desktops could give the same number, and a refusal would block a publish. | A strict numbering needs the team server to give it. |
+| SA-RG-65 | Suggestions | "Follows" is suggested only through a pattern whose required roles are all met, without an exception. | It is the one case the register holds facts for. | More cases need facts that elements do not hold. |
+| SA-RG-66 | Agents and deletion | An agent may not delete a principle that has a person's assessment or an exception under it. | The deletion would take with it what the agent may not delete. | None; the person deletes it. |
+| SA-RG-67 | Limits | 200 principles; 5,000 assessments and 500 exceptions for each; 20 entries in each list. | They follow the present limits and the 5,000 elements the register is measured with. | A constant changes. |
+| SA-RG-68 | Date of an element's last change | It is the time of the newest version in the tier that is read. | A pulled element's version is written when it is pulled. | Two desktops can show different dates; the results are equal. |
+| SA-RG-69 | Two assessments of one element | The published one counts until the person removes theirs. | The team sees that one. | The other rule, the lower id, could hide the team's result. |
+
+### Open Questions
+
+None blocking.
+
+**Gaps:** None.
+
 ## Amendment 2026-12-27 (2) — The register's switch (SA-RG-70 to SA-RG-76) (ADR-151)
 
 > **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.35 (decision 140, ADR-151 note of 2026-12-27 on the register's switch, UX-A120). Each may be overruled by the user.
@@ -1160,11 +1187,59 @@ None blocking.
 
 **Gaps:** None.
 
-## Amendment 2026-12-27 — Large pictures of the register in a PDF (SA-RG-85) (Approved by the user 2026-12-27)
+## Amendment 2026-12-27 — Pictures of the register and new documents (Approved by the user 2026-12-27)
 
 | ID | Area | Assumption | Rationale | Impact if wrong |
 |---|---|---|---|---|
+| SA-RG-83 | Which pictures | Those of targets and patterns. The maps, the radar and the roadmap keep **Save as PDF…** only. | The user named the target's diagram; the pattern's is drawn by the same part. | The other views need a drawing of their own for each format. |
+| SA-RG-84 | draw.io | The file is for working on outside ordin and is not read back. | A drawing holds no ids and cannot say which record a shape was. | Reading it back needs a rule for shapes that were added or renamed. |
 | SA-RG-85 | Paper | A PDF page larger than A4 is right for a large diagram. | It is read whole on a screen, and a printer can fit it to its paper. | On A4 paper its text is small; cutting would have to be offered as a choice. |
+| SA-ND-1 | Kinds | Text documents only. Word, Excel, PowerPoint and draw.io files are made in their own apps. | An empty file of those kinds cannot be opened. | Each kind needs a starting file that ordin ships and keeps up to date. |
+| SA-ND-2 | Folders in a name | A name with `/` is refused, although Visual Studio Code makes the folders. | **New folder…** is in the same menu, and in the own folder a folder is a group with its own rules. | The person makes the folder first. |
+
+### Open Questions
+
+None blocking.
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — Functions shown in a workspace (Approved by the user 2026-12-28)
+
+| ID | Area | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|---|
+| SA-FN-1 | Which functions | Architecture, Minutes, Email, Telegram and Slack. | The user named the register and "other functions such as minutes". These five are optional; the others hold what the person or an agent made, and would hide it. | Another is one more value of WS-FN-1 and a rule for when it is in use. |
+| SA-FN-2 | "Off by default" | It holds for every one of the five, in new workspaces. In workspaces that exist, what is in use starts on. | An update must not hide a person's work. | All five would have to start off, with a message that says where they are. |
+| SA-FN-3 | Something in use | A linked channel or a running recording has to be ended before its row can be hidden. | Hiding it would leave messages being read out of sight. | The tick would only hide, and the menu would have to say that work goes on. |
+| SA-FN-4 | Team workspaces | The choice is not shared with the team. | It says what one person wants to see. | It would be one more thing to sync, and one person's choice would change another's screen. |
+
+### Open Questions
+
+None blocking.
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — The register shared through a repository (SA-RG-86 to SA-RG-97) (ADR-151; approved by the user 2026-12-28)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. derivedFromHld: 0.99.41 (decision 149). SA-RG-86 and SA-RG-87 are the two assumptions the user has seen; the others are chosen here. Each may be overruled by the user.
+
+### Assumptions
+
+| ID | Area | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|---|
+| SA-RG-86 | Which repository | Any repository, or a folder in it. The team workspace's own is suggested. The register has a folder of its own. | A register often serves several workspaces and teams. | One place only: the form loses its field. |
+| SA-RG-87 | When Ordin looks | On opening Architecture, before a publish, on **Get your team's changes**, and every 5 minutes while an architecture screen is in front. | It is soon enough for work of this kind and asks the host little. | Another time is one number; taking changes in unasked needs a new rule for the draft. |
+| SA-RG-88 | Attempts | 5, with waits of 0.2 to 1.6 s, and none begun after 3 minutes. | A team publishes a few times a day; five collisions in a row are not chance. | More attempts, or a longer wait. |
+| SA-RG-89 | A publish takes in others' changes first | What others published comes into the draft with a publish, also when it is then refused. | The conflicts are in front of the person at once, and what is checked is what will be there. | A publish that leaves the draft alone needs a second copy to check against. |
+| SA-RG-90 | Limits | A file up to 1 MiB, a register up to 50,000 items. | The largest item the rules allow is below 1 MiB; A-77 speaks of 25,000 items. | Higher limits have to be measured first. |
+| SA-RG-91 | State numbers | Each computer counts the states it has taken in. The screens show a date and never a number. | Git has no number that is the same for all, and the date is what a person can use. | A number in the folder would be one more thing two people can write at once. |
+| SA-RG-92 | Files changed by hand | They are allowed, and checked like everything else. | The folder is the team's own, and people will edit it. | A mark of who wrote a file would be needed, and could be forged. |
+| SA-RG-93 | A file that cannot be read | A publish of the same item replaces it, once the person has seen that it was left out. | A person who does not know Git must have a way out. | The item could not be published until someone repairs the file. |
+| SA-RG-94 | An emptied folder | It is reported and never read as a deletion of all items. | A wrong move in the repository must not empty every colleague's register. | A team that means it stops sharing and deletes the register in Ordin. |
+| SA-RG-95 | Who publishes | Whoever can write to the repository. The roles of the team server have no counterpart. | The host's own access rules decide, and there is one list of people to look after. | A list of roles in the folder could not be enforced. |
+| SA-RG-96 | The offer | It is one address for each team workspace, set by whoever connects or changes it. | A workspace has one register (SA-RG-77). | Several need a list and a choice when opening. |
+| SA-RG-97 | The code of the team server | It stays, built and tested, and is not in the default desktop until it is removed. | Its removal is a change of its own. | Removing it at once joins two large changes. |
+| SA-RG-98 | Copies of one repository (*added 2026-12-28, for the user's approval*) | The registers of a repository share one copy; a team workspace in it keeps its own. | The single copy of TeamKnowledgeService.md §J was never built. Changing where team workspaces keep theirs is a change of its own. | Some disk space is used twice, and the repository is fetched twice. |
+| SA-RG-99 | When a copy is tidied (*added 2026-12-28, for the user's approval*) | Above 100 packs or 5,000 loose objects, at most once in 24 hours. | 100 packs cost a few milliseconds, as measured; the limit for loose objects is not measured. | A constant changes. |
 
 ### Open Questions
 

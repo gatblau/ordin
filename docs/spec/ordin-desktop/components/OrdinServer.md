@@ -5,6 +5,8 @@
 > **derivedFromHld:** 0.92.0
 > **Crate:** `apps/server` (package `ordin-server`, binary `ordin-server`) · **Build phase:** 12 · **Programs:** P A
 > **Dependencies:** every module listed for P or A
+>
+> **Deprecated 2026-12-28, to be removed** (decision 149, ADR-151 note of 2026-12-28 on sharing through a repository; approved by the user 2026-12-28). This holds for the team profile only (SRV-TS-1 to SRV-TS-3, SRV-PG-1, SRV-WR-1 to SRV-WR-8). The personal and agent profiles stay.
 
 ## Table of contents
 

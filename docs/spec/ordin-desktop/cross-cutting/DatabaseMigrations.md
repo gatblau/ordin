@@ -440,3 +440,163 @@ Feature: The key of the register tables (DM-RG-4)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-27 — Three more kinds of planning record (DM-RG-5) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.37 (decision 139).
+
+- **DM-RG-5** Both steps add `principle`, `principle_assessment` and `principle_exception` to the values of `record_kind`, and let a `principle` stand without a parent. No earlier step's text changes.
+  - `register` migration 5 (SQLite; text in RegisterService.md, *Architecture principles*, Data model) is a widening rebuild under rule 12a of `register_planning`, with its children `register_planning_versions` and `register_planning_conflicts`, which are copied and dropped before it. Every column is copied, no value is narrowed, and the three indexes are made again.
+  - `register_runtime` migration 3 (PostgreSQL; text in RegisterRuntime.md, *Architecture principles on the shared tier*) replaces two checks of `register_runtime.planning` in place.
+- Rollback restores the copy of step 7 on SQLite and the operator's database backup on PostgreSQL.
+
+```gherkin
+Feature: Three more kinds in the planning tables (DM-RG-5)
+  Scenario: Happy path — every row is kept
+    Given a database at the step before, with rows of each of the seven kinds, versions and conflicts
+    When the step runs
+    Then each table has the rows it had, and on SQLite foreign_key_check and integrity_check find nothing
+  Scenario: Edge case — an empty register
+    When every step runs on a new database
+    Then the register is at version 5 on SQLite and 3 on PostgreSQL
+  Scenario: Error path — the step fails at its last statement
+    When the desktop starts
+    Then JRNL_MIGRATION_FAILED is reported and the file is as it was
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — The functions of a workspace (DM-WS-1) (decision 145; Approved)
+
+> **Status:** Approved by the user 2026-12-28. derivedFromHld: 0.99.39. Owner: `ordin-workspaces`, module `workspaces`, step 10 (SQLite). Additive; no row of another table changes.
+
+- **DM-WS-1**
+
+```sql
+CREATE TABLE workspace_functions (
+    workspace_id  TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    function      TEXT NOT NULL CHECK (function IN ('architecture','minutes','email','telegram','slack')),
+    shown         INTEGER NOT NULL CHECK (shown IN (0, 1)),
+    changed_at    TEXT NOT NULL,
+    PRIMARY KEY (workspace_id, function)
+);
+CREATE TABLE workspace_functions_undecided (
+    workspace_id  TEXT PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE
+);
+INSERT INTO workspace_functions_undecided (workspace_id) SELECT id FROM workspaces;
+```
+
+The second table names the workspaces of WS-FN-4; `decide_functions` deletes the workspace's row in the same transaction. Going back: both tables can be dropped, and every function is then drawn as before step 10.
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — Three more functions of a workspace (DM-WS-2) (decisions 146, 148)
+
+> **Status:** Built at the user's request of 2026-12-28; for the user's approval with the test app. derivedFromHld: 0.99.40. Owner: `ordin-workspaces`, module `workspaces`, step 11 (SQLite). The table is made again because its rule on the names cannot be changed in place; every row is kept.
+
+- **DM-WS-2**
+
+```sql
+CREATE TABLE workspace_functions_new (
+    workspace_id  TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    function      TEXT NOT NULL CHECK (function IN ('agents','architecture','dashboards','minutes','email','telegram','slack','knowledge')),
+    shown         INTEGER NOT NULL CHECK (shown IN (0, 1)),
+    changed_at    TEXT NOT NULL,
+    PRIMARY KEY (workspace_id, function)
+);
+INSERT INTO workspace_functions_new (workspace_id, function, shown, changed_at)
+    SELECT workspace_id, function, shown, changed_at FROM workspace_functions;
+DROP TABLE workspace_functions;
+ALTER TABLE workspace_functions_new RENAME TO workspace_functions;
+```
+
+Going back: delete the rows of `agents`, `dashboards` and `knowledge` and make the table of DM-WS-1 again; the three functions are then always shown. Nothing refers to this table.
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — The register shared through a repository (DM-RG-6) (ADR-151; approved by the user 2026-12-28)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. derivedFromHld: 0.99.41 (decision 149). Owner: `ordin-register`, module `register`, step 6 (SQLite), after the principles of DM-RG-5. No table is dropped or made again. Counterpart: RegisterService.md RGS-GS-3 and RGS-GS-6.
+
+- **DM-RG-6**
+
+```sql
+CREATE TABLE register_folders (
+  register_id TEXT PRIMARY KEY REFERENCES register_registers(id),
+  host TEXT NOT NULL COLLATE NOCASE, repository TEXT NOT NULL COLLATE NOCASE, branch TEXT NOT NULL, folder TEXT NOT NULL,
+  shared_id TEXT,                      -- from ordin-register.json; NULL until there is one
+  commit_id TEXT, tree_id TEXT,        -- the state last taken in
+  access TEXT NOT NULL CHECK (access IN ('read_write','read_only')),
+  newer INTEGER NOT NULL DEFAULT 0 CHECK (newer IN (0,1)),
+  checked_at TEXT, trouble TEXT,
+  connected_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX register_folders_place ON register_folders(host, repository, branch, folder);
+CREATE TABLE register_shared (
+  register_id TEXT NOT NULL REFERENCES register_registers(id),
+  id TEXT NOT NULL,                    -- RegisterItemId
+  item_kind TEXT NOT NULL,             -- element, relation, field_decl or a record_kind
+  path TEXT NOT NULL, file_id TEXT NOT NULL,
+  body TEXT NOT NULL,                  -- the item as RGS-GS-2 writes it
+  number INTEGER NOT NULL CHECK (number >= 1),
+  PRIMARY KEY (register_id, id),
+  UNIQUE (register_id, path)
+);
+CREATE TABLE register_shared_states (
+  register_id TEXT NOT NULL REFERENCES register_registers(id),
+  number INTEGER NOT NULL CHECK (number >= 1),
+  commit_id TEXT NOT NULL, taken_at TEXT NOT NULL,
+  PRIMARY KEY (register_id, number)
+);
+CREATE TABLE register_left_out (
+  register_id TEXT NOT NULL REFERENCES register_registers(id),
+  path TEXT NOT NULL, file_id TEXT NOT NULL,
+  item_id TEXT, code TEXT NOT NULL,
+  PRIMARY KEY (register_id, path)
+);
+CREATE TABLE register_sends (
+  register_id TEXT PRIMARY KEY REFERENCES register_registers(id),
+  action_key TEXT NOT NULL, commit_id TEXT NOT NULL, approval_id TEXT,
+  items TEXT NOT NULL,                 -- JSON: id and version of each item sent
+  started_at TEXT NOT NULL
+);
+
+-- A register that was connected to a team server keeps every item and edit and is no longer connected.
+DELETE FROM register_conflicts WHERE register_id IN (SELECT id FROM register_registers WHERE team_id IS NOT NULL);
+DELETE FROM register_planning_conflicts WHERE register_id IN (SELECT id FROM register_registers WHERE team_id IS NOT NULL);
+UPDATE register_items SET state = CASE state WHEN 'deleted' THEN 'removed' WHEN 'removed' THEN 'removed' ELSE 'new' END, base_revision = NULL
+  WHERE register_id IN (SELECT id FROM register_registers WHERE team_id IS NOT NULL);
+UPDATE register_planning SET state = CASE state WHEN 'deleted' THEN 'removed' WHEN 'removed' THEN 'removed' ELSE 'new' END, base_revision = NULL
+  WHERE register_id IN (SELECT id FROM register_registers WHERE team_id IS NOT NULL);
+UPDATE register_publish_requests SET state = 'withdrawn'
+  WHERE state = 'pending' AND register_id IN (SELECT id FROM register_registers WHERE team_id IS NOT NULL);
+UPDATE register_registers SET backend_id = NULL, team_id = NULL, last_pull_revision = 0, last_pull_at = NULL, last_planning_pull_revision = 0
+  WHERE team_id IS NOT NULL;
+```
+
+`last_pull_revision` and `last_pull_at` hold the state number and the time of the last pull or publish of a register shared through a repository.
+
+**What is lost, and going back.** In a register that was connected to a team server the other side of an open conflict is deleted; the person's own side stays, and the other is on the server. An item deleted here and not published stays deleted here. No other content changes. The way back is the copy of the database made before the step, because the bases and the connection cannot be worked out again.
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| The step fails at any statement | the start stops; the file is as it was | `JRNL_MIGRATION_FAILED` (existing) | as today |
+| A build from before this step opens the database | the start stops | `JRNL_SCHEMA_NEWER` (existing) | as today |
+
+```gherkin
+Feature: The register shared through a repository, in the database (DM-RG-6)
+  Scenario: Happy path — a register that was never connected
+    When the step runs
+    Then every row of every table is as it was and the five tables are empty
+  Scenario: Edge case — a register that was connected to a team server
+    Given items in each of the six states, planning records in each, and conflicts
+    When the step runs
+    Then clean, edited and conflicting ones are new with their local content, deleted ones are removed, and the register is not connected
+  Scenario: Edge case — an empty database
+    When every step runs
+    Then the register is at step 6
+  Scenario: Error path — the step fails at its last statement
+    Then JRNL_MIGRATION_FAILED is reported and the file is as it was
+```
+
+**Gaps:** None.

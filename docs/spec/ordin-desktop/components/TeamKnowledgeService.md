@@ -3703,3 +3703,185 @@ Feature: Sync through a carrier (TW-TC-1)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-28 — A folder of a repository for the register, and its address in a team workspace (TW-RG-1 to TW-RG-5) (ADR-151; approved by the user 2026-12-28)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. derivedFromHld: 0.99.41 (decision 149, ADR-151 note of 2026-12-28 on sharing through a repository). Adds to TW-SY-1 and TW-SY-2; no rule about facts, pages or workspaces changes. Counterparts: RegisterService.md RGS-GS-1 to RGS-GS-17 (`SharedFolders`); PushService.md PSH-RG-1; OrdinDesktop.md DSK-RG-15; ServiceApi.md SVC-RG-13; ScreensModule.md SM-RG-68.
+>
+> Evidence read: `crates/ordin-team-knowledge/src/git.rs` (`open_or_init`, `fetch_once`, `folder_files`, `read_blob`, `write_blob`, `commit`, `contains`, `history`), `crates/ordin-team-knowledge/src/files.rs` (`classify` answers `None` for a name it does not know), `crates/ordin-team-knowledge/src/ports.rs` (`TeamRepos`).
+
+### Shared context
+
+`FolderPlace` and `SharedAccess` are SharedTypes.md ST-RG-3. This crate does not depend on `ordin-register`: the program joins the two (DSK-RG-15).
+
+### Public interface
+
+```rust
+pub struct RepoTip { pub commit: Option<String>, pub tree: Option<String> }
+pub struct RepoFile { pub path: String, pub file_id: String, pub size: u64, pub regular: bool }
+pub struct RepoCommit { pub commit: String, pub tree: String, pub file_ids: Vec<(String, String)> }
+pub struct RepoVersion { pub file_id: Option<String>, pub author: String, pub at: Timestamp }
+pub struct TeamRegister { pub place: FolderPlace, pub name: String /* 1–80 */, pub changed_by: String, pub changed_at: Timestamp }
+
+impl TeamKnowledgeService {
+    pub async fn repo_place(&self, address: &str) -> Result<FolderPlace, TeamError>;
+    pub async fn repo_access(&self, place: &FolderPlace) -> Result<SharedAccess, TeamError>;
+    pub async fn repo_fetch(&self, place: &FolderPlace) -> Result<RepoTip, TeamError>;
+    pub async fn repo_list(&self, place: &FolderPlace, commit: &str) -> Result<Vec<RepoFile>, TeamError>;
+    pub async fn repo_read(&self, place: &FolderPlace, file_ids: &[String], max_bytes: u64) -> Result<Vec<Vec<u8>>, TeamError>;
+    pub async fn repo_commit(&self, place: &FolderPlace, parent: Option<&str>, changes: Vec<(String, Option<Vec<u8>>)>, message: &str)
+        -> Result<(PathBuf, RepoCommit), TeamError>;
+    pub async fn repo_contains(&self, place: &FolderPlace, commit: &str) -> Result<bool, TeamError>;
+    pub async fn repo_history(&self, place: &FolderPlace, path: &str, limit: u32) -> Result<Vec<RepoVersion>, TeamError>;
+    pub async fn repos_in_use(&self, places: Vec<FolderPlace>);
+    pub async fn set_team_register(&self, ws: WorkspaceId, register: Option<(FolderPlace, String)>) -> Result<(), TeamError>;
+    pub async fn decline_register(&self, ws: WorkspaceId) -> Result<TeamKnowledgeStatus, TeamError>;
+}
+```
+
+`TeamWorkspaceStatus` gains `register: Option<TeamRegister>` and `register_offered: bool`; `TeamWorkspaceOpenPreview` gains `register: Option<String>`, the register's name. All callers are the program's.
+
+### Internal logic
+
+- **TW-RG-1 The copy on this computer** (*corrected 2026-12-28, for the user's approval: §J is not built, and every team workspace keeps a bare copy of its own under its own lock*). The `repo_*` calls use one bare copy for each repository, at the path of §J step 1, `<clones_dir>/repos/<repo key>.git`, with a lock of its own. Every register shared in that repository uses it. A team workspace in the same repository keeps its own copy beside it until §J is built. `repos_in_use` replaces the list of places used by registers; a copy under `repos/` that no place in it names is removed. Only the repository's lock is taken, never a workspace's.
+- **TW-RG-2 The calls.**
+  1. `repo_place` reads an address as TW-C step 1 and TW-RA-1 do, with the default branch when none is given.
+  2. `repo_access` answers from `TeamRepos::repository_permission` by the rule of §B step 3. None → `TEAM_NO_ACCESS`.
+  3. `repo_fetch` fetches the place's branch by the rules of §B step 4 (120 s, 3 attempts) and answers the commit at its end and the tree of the folder. An empty repository → both `None` (TW-ER-1). A folder that is not there → `tree: None`. A named branch that is not there → `TEAM_LINK_NOT_SUITABLE`.
+  4. `repo_list`, `repo_read`, `repo_contains` and `repo_history` read the copy and use no network. `repo_list` walks the place's folder alone; a link or a submodule has `regular: false` and is not followed. `repo_read` answers a file larger than `max_bytes` with `TEAM_FILE_UNREADABLE`. `repo_history` follows the first parents from the tip last fetched, at most 10,000 commits.
+  5. `repo_commit` writes the files and one commit on `parent`, or one without a parent when it is `None`. Paths are inside the place's folder. The author and the e-mail address are chosen as for a share (SA-TEAM-03). No branch is moved. The path in the answer is the copy, for the Push Service.
+- **TW-RG-3 The register's address in the team folder.** A team workspace may name one register, in a file of its own in the team folder, `ordin-team-register.json`:
+
+```json
+{"branch":"main","changed_at":"2026-12-28T14:05:00.000Z","changed_by":"asha","folder":"architecture-register","format":1,"host":"github.com","name":"Payments programme","repository":"acme/architecture"}
+```
+
+  1. It is at most 4 KiB. A file with a higher `format`, an unknown member or a value outside ST-RG-3 is ignored and logged `team.register_not_read`; the rest of the get goes on.
+  2. `ordin-team-workspace.json` does not change, and neither does its `format`. A build from before this amendment does not know the name and leaves the file as it is.
+  3. `set_team_register` stores the choice; `None` removes the file. It is sent with the next share (TW-SY-1) and taken in with a get (TW-SY-2). When both sides changed, the later share wins and the other is recorded in Team activity as `replaced`, as for a setting (TW-SY-30 step 2). Only the address is settled so; what the register holds never is. With access `ReadOnly` → `TEAM_READ_ONLY`; a workspace that is not a team workspace → `TEAM_WS_NOT_TEAM`.
+- **TW-RG-4 The register's files and the team folder.** `ordin-register.json` and the sub-folder `architecture-register` are neither read, counted nor listed as problems by a get or a share of the team folder.
+- **TW-RG-5 The offer.** `register_offered` is true when the workspace names a register and this computer has not declined that place. `decline_register` stores the place; another place is offered again. The program takes the offer away when the workspace uses a register that has the place (DSK-RG-15). A get, a share and the opening of the workspace never wait for an answer and never fail because of the register.
+
+### Data model
+
+Module `team_knowledge`, step 8 (SQLite), additive:
+
+```sql
+CREATE TABLE team_workspace_registers (
+    workspace_id    TEXT PRIMARY KEY REFERENCES team_workspaces(workspace_id) ON DELETE CASCADE,
+    register        TEXT,              -- JSON TeamRegister as chosen here or taken from the team; NULL: none
+    synced          TEXT,              -- the same as last sent or taken
+    declined_place  TEXT               -- JSON FolderPlace
+);
+```
+
+Going back: the table can be dropped; the file in the team folder stays and is ignored.
+
+### Error table
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| The address is not a repository on a known host, or a folder in one | `Err(permanent)` | `TEAM_LINK_NOT_SUITABLE` (existing) | as today |
+| Sign-in needed · no access · host not reached | `Err` | `TEAM_SIGN_IN_NEEDED` · `TEAM_NO_ACCESS` · `TEAM_REMOTE_UNREACHABLE` (existing) | as today |
+| The copy cannot be written | `Err(retryable)` | `TEAM_CLONE_FAILED` (existing) | as today |
+| `set_team_register` with read access, or outside a team workspace | `Err(permanent)` | `TEAM_READ_ONLY` · `TEAM_WS_NOT_TEAM` (existing) | as today |
+| The register's file in the team folder cannot be read | the get goes on; no offer | none (logged `team.register_not_read`) | — |
+
+### Acceptance criteria
+
+```gherkin
+Feature: A folder of a repository for the register (TW-RG-1 to TW-RG-5)
+  Scenario: Happy path — one copy for the registers
+    Given two registers in two folders of the same repository
+    Then one bare copy of it is under repos/, and a team workspace in that repository still has its own
+  Scenario: Happy path — the address travels
+    Given A names a register in a team workspace and shares
+    When B opens the workspace
+    Then B's status has the register's name and place, and register_offered is true
+  Scenario: Edge case — an older desktop
+    Given a team folder with ordin-team-register.json and architecture-register
+    When a build that does not know them gets and shares the workspace
+    Then neither fails, and both are still in the folder
+  Scenario: Edge case — declined
+    When decline_register is called
+    Then register_offered is false until the workspace names another place
+  Scenario: Edge case — an empty repository
+    Then repo_fetch answers no commit, and repo_commit without a parent makes the first one
+  Scenario: Error path — a file that cannot be read
+    Given ordin-team-register.json is not valid JSON
+    When the workspace is opened
+    Then it opens with no register named
+  Scenario: Error path — a link in the folder
+    Then repo_list has it with regular false and its target is not read
+```
+
+### Non-functional requirements
+
+- **Performance:** listing 15,000 files ≤ 300 ms p95 on the test server.
+- **Security:** nothing is checked out to disk; paths from the repository are never used as paths on this computer; the sign-in is used in the fetch only and never logged.
+- **Observability:** `team.repo_fetched` with the time taken; `team.register_named`, `team.register_declined`, `team.register_not_read` with the workspace's id.
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — Tidying the copies of repositories (TW-TD-1 to TW-TD-3) (ADR-151; requested by the user 2026-12-28; for the user's approval)
+
+> **Status:** Requested by the user 2026-12-28 ("yes, add the tidying rule, for team workspaces too"); the details are for the user's approval. derivedFromHld: 0.99.41 (decision 149). Adds to TW-RG-1 and to the copies of team workspaces (§B step 4); nothing that is sent, got or shown changes.
+>
+> Evidence: `git2` 0.21.0 never joins the packs of a copy, and each fetch that brings something adds one. Measured on the test server on 2026-12-28 with 15,000 files and 10,000 commits: listing the files took 25 ms p95 over the first 100 fetches and 178 ms over the 401st to 500th. Joining 200 packs with `PackBuilder` took 1.4 s and at most 167 MB of memory; joining the whole copy took 16 s. No object was lost, two threads read the copy all the while without a failure, and `git fsck` found nothing. On Windows the same held, and 120 files that were in use could not be deleted at once.
+
+### Internal logic
+
+- **TW-TD-1 When.** After a successful fetch the copy is looked at in the background. It is tidied when it has more than 100 packs or more than 5,000 loose objects, and was not tidied in the last 24 hours. The program tidies one copy at a time, on one thread. The rule holds for every copy that a team workspace or a register keeps, and not for the short-lived ones (`open-*.git`). No command, get, share or publish waits for it.
+- **TW-TD-2 How.** It is done with `git2`; no `git` program is needed.
+  1. The files of the packs and the loose objects that are there now are noted, all but the largest pack, which stays as it is.
+  2. Every object in the noted files is written into one new pack in a work folder inside the copy, `tidy`. That includes objects no branch names: a commit made here and not sent yet is one.
+  3. The new pack is opened by itself and must hold every object noted. If not, the work folder is removed and nothing else changes.
+  4. With the lock of the copy held, the new pack is moved into its place, the pack before its index. Then the noted files are deleted, and no others: what a fetch brought meanwhile stays.
+  5. A file that cannot be deleted, as on Windows while it is in use, stays. It does no harm, and the next tidying takes it.
+- **TW-TD-3 When it does not work.** Stopping at any point leaves a copy that can be read: until step 4 nothing of it has changed, and from then on objects are there twice at most. When the program ends, the work stops. A work folder that was left is removed before the next tidying. A failure, a full disk among them, is logged and tried again after 24 hours. It shows nowhere and stops nothing.
+
+### Data model
+
+None. The time of the last tidying is kept in memory, so a copy may be tidied once after each start.
+
+### Error table
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| The work folder or the new pack cannot be written | no command fails | none (logged `team.copy_not_tidied`, `reason: disk`) | — |
+| The new pack lacks an object | no command fails; the copy is as it was | none (logged `team.copy_not_tidied`, `reason: check`) | — |
+| Old files are in use | tidied; they stay | none (`kept` in `team.copy_tidied`) | — |
+
+### Acceptance criteria
+
+```gherkin
+Feature: Tidying the copies of repositories (TW-TD-1 to TW-TD-3)
+  Scenario: Happy path — many fetches
+    Given a copy with 101 packs
+    When the next fetch succeeds
+    Then the copy is tidied in the background, has at most 2 packs, and every object that was there can be read
+  Scenario: Happy path — a commit that was not sent yet
+    Given a commit made by repo_commit that no branch names
+    When the copy is tidied
+    Then the commit can be pushed
+  Scenario: Edge case — work goes on meanwhile
+    When the folder is listed and read and a fetch runs while the copy is tidied
+    Then none of them fails, and what the fetch brought is there
+  Scenario: Edge case — files in use
+    Given a file of the copy cannot be deleted
+    Then the tidying ends, the copy can be read, and the next tidying deletes the file
+  Scenario: Error path — stopped half-way
+    When the program is stopped at each step of TW-TD-2
+    Then the copy can be read after the next start and every object is there
+  Scenario: Error path — a full disk
+    When the new pack cannot be written
+    Then the copy is as it was, and the get that came before has succeeded
+```
+
+### Non-functional requirements
+
+- **Performance:** on the test server, 200 packs with 5,000 objects are joined in ≤ 5 s, and listing 15,000 files stays ≤ 100 ms p95 after 500 fetches.
+- **Security:** no network and no sign-in are used.
+- **Observability:** `team.copy_tidied` with the packs before and after, `kept` and the time taken; `team.copy_not_tidied` with the reason; never the repository.
+
+**Gaps:** None.

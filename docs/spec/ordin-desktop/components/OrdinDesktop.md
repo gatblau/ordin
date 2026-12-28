@@ -4420,17 +4420,24 @@ Feature: The register's switch on this computer (DSK-RG-9, DSK-RG-10)
 
 **Gaps:** None.
 
-## Amendment 2026-12-27 — Large drawings in a PDF (DSK-RG-11) (ADR-151; Approved)
+## Amendment 2026-12-27 — Large drawings in a PDF, and saving a picture (DSK-RG-11, DSK-RG-12) (ADR-151; Approved)
 
-> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.36. Source: the user's report of 2026-12-27 that a target's diagram is cut in the PDF. DSK-RG-11 replaces the third point of DSK-RG-5 on scaling; the rest of DSK-RG-5 stays.
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.38 (decision 142, UX-A122). Source: the user's report of 2026-12-27 that a target's diagram is cut in the PDF, and the request to save it as a picture. DSK-RG-11 replaces the third point of DSK-RG-5 on scaling; the rest of DSK-RG-5 stays. Counterpart: ScreensModule.md SM-RG-55.
 
 - **DSK-RG-11 A drawing takes the sheet it needs.**
   1. A drawing is scaled to fit its page and never enlarged. When its smallest text would come out under 6 points on A4, it has a page of its own on the smallest of A3, A2, A1 and A0 that keeps it at 6 points or more. What comes before and after it stays on A4.
   2. Only when A0 is not enough is it cut into as many A0 pages, left to right and then down, as keep its text at 6 points, each naming its part ("2 of 4").
   3. The name of a part holds no direction marks, so no `?` stands around its numbers.
+- **DSK-RG-12 `files.save_picture`** `{ file_name, png_b64 }` → `SavedCopy`, scope Local, budget `WaitsForPerson`. It checks `file_name` as `files.save_export` does, decodes the bytes, refuses what does not start with the PNG signature, opens the save dialog with the name proposed, and writes the bytes. The body may be 27 MiB, for a picture of at most 20 MiB.
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| The bytes are no PNG or not base64 | `Err(permanent)` | `SVC_INPUT_INVALID` | `field: png_b64` |
+| The body is over its limit | `Err(permanent)` | `SVC_BODY_TOO_LARGE` | as for `files.save_export` |
+| The dialog is cancelled, cannot open, or the file cannot be written | as for `files.save_export` | as for `files.save_export` | as for `files.save_export` |
 
 ```gherkin
-Feature: Large drawings in a PDF (DSK-RG-11)
+Feature: Large drawings in a PDF, and saving a picture (DSK-RG-11, DSK-RG-12)
   Scenario: Happy path — a target of eleven rows
     Given a drawing whose text would be 5 points high on A4
     When the document is saved as a PDF
@@ -4438,6 +4445,135 @@ Feature: Large drawings in a PDF (DSK-RG-11)
   Scenario: Edge case — too large for A0
     Given a drawing of 19,500 by 60 units
     Then it is cut into A0 pages that name their part, and no text is under 6 points
+  Scenario: Happy path — a picture is written
+    When files.save_picture is sent with a PNG and a place is chosen
+    Then the file holds exactly those bytes
+  Scenario: Error path — something else than a PNG
+    When png_b64 holds the bytes of a script
+    Then SVC_INPUT_INVALID is returned, and no dialog opens
+```
+
+- **Security:** no agent can call `files.save_picture`; the person chooses the place in the dialog; neither the name nor the path is logged.
+- **Performance:** a picture of 20 MiB is written within 1 s after the place is chosen.
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — The functions of a workspace in the program (DSK-FN-1, DSK-FN-2) (decision 145; Approved)
+
+> **Status:** Approved by the user 2026-12-28. derivedFromHld: 0.99.39. Replaces DSK-RG-9 and DSK-RG-10. Counterparts: WorkspaceService.md WS-FN-1 to WS-FN-4; RegisterService.md RGS-SW-4 to RGS-SW-6.
+
+- **DSK-FN-1 At start,** after the services have started and before the window can send a command:
+  1. For each workspace of `undecided_functions()` the program decides what is in use. Architecture: the workspace has a register, and the stored `register.enabled` is not false. Minutes: it has kept minutes or a recording on this computer; jobs are read later in the start. Email: it has a link. Telegram, Slack: an agent of the workspace has access to a linked chat or channel, because the links themselves are held on the server. It then calls `decide_functions`.
+  2. When one of these reads fails, that workspace is not decided in this run, shows all five, and is decided at the next start.
+  3. It gives the Register Service the value of each workspace, then calls `tools_changed("register")`.
+  4. The field `register.enabled` of `preferences.json` is still read, for item 1 only, and is no longer written. `settings.get` and `settings.change` no longer have the key.
+- **DSK-FN-2 On a change** (`workspaces.set_function`):
+  1. Switching off is refused with `WS_FUNCTION_IN_USE` while the function works in this workspace. Minutes: a recording or a job that is not finished. Email, Telegram, Slack: a link. Architecture is never refused.
+  2. The row is written. For Architecture the program then calls `set_enabled_in` and `tools_changed("register")`, so that open sessions gain or lose the tool without a restart.
+  3. While Minutes is off, Ordin is not offered `list_minutes`, `read_minutes`, `read_minutes_transcript`, `edit_minutes`, `import_minutes` and `export_minutes` in this workspace. `transcribe_recording` and the three tools for its jobs stay, because they are for a file given in the conversation.
+
+| Condition | Code | Retryable |
+|---|---|---|
+| The function works in this workspace | `WS_FUNCTION_IN_USE`; nothing changes | No |
+| The row cannot be written | `WS_DATASTORE_UNAVAILABLE`; the value in force does not change | Yes |
+| `set_enabled_in` fails after the row is written | Logged with its code; answered as done (RGS-SW-6) | — |
+
+```gherkin
+Feature: The functions of a workspace in the program (DSK-FN-1, DSK-FN-2)
+  Scenario: Happy path — the update hides nothing that is used
+    Given a workspace with a register and minutes and one with neither, and register.enabled is true
+    When the program starts for the first time after the update
+    Then the first shows Architecture and Minutes and the second shows none of the five
+  Scenario: Edge case — the register was switched off for the computer
+    Given register.enabled is false and a workspace has a register
+    When the program starts for the first time after the update
+    Then the workspace does not show Architecture and its register is kept
+  Scenario: Error path — a mailbox is linked
+    Given a workspace with an email link
+    When Email is switched off there
+    Then WS_FUNCTION_IN_USE is returned and Email is still shown
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — A drawing stays with its title and table; Agents and Dashboards hidden (DSK-RG-13, DSK-FN-3) (decisions 146, 147)
+
+> **Status:** Built at the user's request of 2026-12-28; for the user's approval with the test app. derivedFromHld: 0.99.40. DSK-RG-13 replaces the second point of DSK-RG-5 and point 1 of DSK-RG-11; the rest of both stays. DSK-FN-3 adds to DSK-FN-2.
+
+- **DSK-RG-13 Title, drawing and table together.**
+  1. A drawing stands under the title, the heading and the texts that come before it, on the same page. What follows it continues below it on that page.
+  2. A drawing is scaled to fit and never enlarged. The page is A4 portrait when the drawing's smallest text comes out at 7.5 points or more, or when landscape would not make it larger; else A4 landscape. When neither keeps 6 points, it is the smallest of A3, A2, A1 and A0 that does. Only when A0 is not enough is the drawing cut, as in point 2 of DSK-RG-11.
+  3. A later drawing stays on the page in hand when it can be read there at 7.5 points; else it begins a page, and its heading and texts go with it. No heading is the last thing on a page.
+- **DSK-FN-3 Agents, Dashboards and Knowledge.** Each can be hidden at any time, also while an agent runs. Hiding ends nothing: agents, their tasks and their access stay, Ordin can still use and make agents and dashboards, and **Running now** shows what runs. While Knowledge is hidden Ordin still remembers, reads and writes facts and pages, and agents keep their access to them.
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| As DSK-RG-5, DSK-RG-11 and DSK-FN-2 | as there | as there | as there |
+
+```gherkin
+Feature: A drawing with its title and table (DSK-RG-13), Agents and Dashboards hidden (DSK-FN-3)
+  Scenario: Happy path — the application portfolio
+    Given a title, a drawing of 510 by 480 units and a table of four rows
+    Then the PDF has one page, A4 portrait, with all three
+  Scenario: Edge case — a wide roadmap
+    Given a drawing of 1,050 by 200 units
+    Then its page is A4 landscape and holds the title and what follows
+  Scenario: Error path — the dialog is cancelled
+    When the person cancels the save dialog
+    Then DSK_DIALOG_CANCELLED is returned and no file is written
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — The register shared through a repository, and the team server left out (DSK-RG-14 to DSK-RG-16) (ADR-151; approved by the user 2026-12-28)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. derivedFromHld: 0.99.41 (decision 149, ADR-151 note of 2026-12-28 on sharing through a repository). DSK-RG-14 amends DSK-RG-6 and the list of DSK-LX-3; DSK-RG-15 replaces what DSK-RG-1 says about `team_revision` in a build without `team-workspace`. Counterparts: RegisterService.md RGS-GS-1 to RGS-GS-17; TeamKnowledgeService.md TW-RG-1 to TW-RG-5; PushService.md PSH-RG-1; ServiceApi.md SVC-RG-13. Evidence read: `apps/desktop/Cargo.toml` (default switches; `team-memory` turns on `team-workspace`), `Makefile` (`check` and `test`).
+
+- **DSK-RG-14 The default switches.** `apps/desktop/Cargo.toml` reads `default = ["team-knowledge", "minutes", "copilot", "sandbox", "register", "leanix"]`. `team-memory` and `team-workspace` stay as switches until the team server is removed, and are off. Sharing of memory and workspaces through a repository is in `team-knowledge` and does not change.
+  1. The greeting then has no group `team`, so no screen offers a team server (SM-RG-67), and `register.connect_team` and the `team` commands answer `SVC_NOT_IN_THIS_VERSION`.
+  2. A team workspace that was carried by a team server stays an ordinary workspace on this computer with what it holds. No team has installed one (user, 2026-12-28), so nothing is moved.
+- **DSK-RG-15 Joining the two services.** With `register` and `team-knowledge`, the program implements the Register Service's `SharedFolders` and hands it over with `set_shared_folders` after both services are made and before the Register Service starts (row 3.41b, after row 3.41a).
+  1. `place`, `access`, `fetch`, `list`, `read`, `contains`, `history` and `in_use` call `repo_place` to `repos_in_use`. `commit` calls `repo_commit` and keeps the path of the copy for `push`, which calls `PushService::push_commit`; `settle` calls `settle_commit`. No rule about the register is in the program.
+  2. Failures become:
+
+| From | `SharedFolderError` |
+|---|---|
+| `TEAM_LINK_NOT_SUITABLE` | `Address` |
+| `TEAM_SIGN_IN_NEEDED`, `PUSH_SIGN_IN_NEEDED` | `SignIn` |
+| `TEAM_NO_ACCESS` | `NoAccess` |
+| `PUSH_FORBIDDEN` | `ReadOnly` |
+| `TEAM_REMOTE_UNREACHABLE`, `PUSH_ORIGIN_UNREACHABLE` | `Unreachable` |
+| `PUSH_ORIGIN_CHANGED` | `Moved` |
+| `PUSH_REVIEW_REQUIRED` | `Refused` |
+| `PUSH_OUTCOME_UNKNOWN` | `Unknown` |
+| any other code | `Local`, logged with the code |
+
+  3. A build with `register` and without `team-knowledge` hands nothing over. The register is then the local one alone, and the commands of SVC-RG-13 answer `SVC_NOT_IN_THIS_VERSION`.
+  4. The program sets `register_offered` of a workspace's status to false when the workspace's register has the place that is named (TW-RG-5).
+  5. After a successful `register.publish` or `register.pull`, `workspace_changed` is sent for each workspace that uses the register, so open screens read again.
+  6. Sends that are not settled (RGS-GS-12) are settled in the background after the start. The start never waits for the network.
+- **DSK-RG-16 What the gate builds.** The team server's code is built and tested until it is removed: `make check` and `make test` name `ordin-desktop` with `team-memory` in runs of their own, beside the default and the one with no switches, and keep the run of the server's team profile.
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| `set_shared_folders` called twice, or after the start | the first stays; logged as an error | — | — |
+| A command of the register's sharing in a build without `team-knowledge` | `Err(permanent)` | `SVC_NOT_IN_THIS_VERSION` | as today |
+
+```gherkin
+Feature: The register shared through a repository, in the program (DSK-RG-14 to DSK-RG-16)
+  Scenario: Happy path — two programs
+    Given two programs with their own data folders and one repository in a local folder
+    When the first publishes and the second pulls
+    Then the second holds what the first published
+  Scenario: Happy path — a default build has no team server
+    Then the greeting has no group team, and Git team workspaces open, share and sync as before
+  Scenario: Edge case — no network at the start
+    Given a publish whose outcome is not known
+    When the program starts without a network
+    Then the window opens within its usual time and the register can be read and edited
+  Scenario: Error path — a build without team-knowledge
+    When register.connect_folder is called
+    Then SVC_NOT_IN_THIS_VERSION is returned
 ```
 
 **Gaps:** None.

@@ -2766,3 +2766,65 @@ Scenario: WS-TW-11 a folder made in the results folder is not a result
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-28 — Functions shown in a workspace (WS-FN-1 to WS-FN-4) (decision 145; UX-A125; Approved)
+
+> **Status:** Approved by the user 2026-12-28. derivedFromHld: 0.99.39 (decision 145). Additive. Counterparts: DatabaseMigrations.md DM-WS-1; ServiceApi.md SVC-FN-1, SVC-FN-2; OrdinDesktop.md DSK-FN-1, DSK-FN-2; ScreensModule.md SM-FN-1 to SM-FN-4.
+
+- **WS-FN-1 The functions.** `WorkspaceFunction` = `Architecture | Minutes | Email | Telegram | Slack` (snake_case on the wire). A workspace shows a function when its row in `workspace_functions` has `shown = 1`; no row is off. Documents, Code, Agents, Workflows, Dashboards, Running now, Team activity, Knowledge and Memory are always shown and are not functions of this list.
+- **WS-FN-2 Reading and writing.** `functions(workspace_id) -> Vec<WorkspaceFunction>` answers those that are shown, in the order of WS-FN-1. For a workspace that is still undecided (WS-FN-4) it answers every function but those the person has switched off. `set_function(workspace_id, function, on)` writes the row and sends `workspace_changed`. The value it already has changes nothing and sends nothing. Whether a function may be switched off is decided by the program (DSK-FN-2) before this call.
+- **WS-FN-3 New workspaces.** A workspace that is created, or joined from a team, has no row, so all five are off.
+- **WS-FN-4 The first value of workspaces that exist.** `undecided_functions()` answers the workspaces named in `workspace_functions_undecided` (DM-WS-1): those that existed when step 10 ran. `decide_functions(workspace_id, shown)` writes the rows that are not there yet, so a choice the person made first stays, and takes the workspace off that list, in one transaction, so it is decided once. The rows go with the workspace when it is deleted; a workspace in the Bin keeps them.
+
+| Condition | Code | Retryable |
+|---|---|---|
+| The workspace is unknown | `WS_NOT_FOUND` | No |
+| The workspace is archived or in the Bin, on `set_function` | `WS_NOT_ACTIVE` | No |
+| The database cannot be read or written | `WS_DATASTORE_UNAVAILABLE`; nothing is stored | Yes |
+
+```gherkin
+Feature: Functions shown in a workspace (WS-FN-1 to WS-FN-4)
+  Scenario: Happy path — one workspace only
+    Given two workspaces with no function shown
+    When Architecture is switched on in the first
+    Then functions answers Architecture for the first and nothing for the second
+  Scenario: Edge case — decided once
+    Given a workspace that was decided with Minutes shown and is then switched to show nothing
+    When the program starts again
+    Then undecided_functions does not name it and it shows nothing
+  Scenario: Error path — an archived workspace
+    When a function is switched on in an archived workspace
+    Then WS_NOT_ACTIVE is returned and no row is written
+```
+
+- **Security:** the list decides what is shown and which tools are offered; it gives no access. No agent tool changes it.
+- **Observability:** `workspace.function_set { workspace_id, function, on }` at info.
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — Agents, Dashboards and Knowledge can be hidden (WS-FN-5) (decision 146; UX-A126)
+
+> **Status:** Built at the user's request of 2026-12-28; for the user's approval with the test app. derivedFromHld: 0.99.40 (decisions 146, 148). Amends WS-FN-1 to WS-FN-4. Counterparts: DatabaseMigrations.md DM-WS-2; ServiceApi.md SVC-FN-3; OrdinDesktop.md DSK-FN-3; ScreensModule.md SM-FN-5.
+
+- **WS-FN-5 Functions that start shown.** `WorkspaceFunction` = `Agents | Architecture | Dashboards | Minutes | Email | Telegram | Slack | Knowledge`, in this order. `Agents`, `Dashboards` and `Knowledge` start shown: with no row they are shown, in a new workspace and in one that existed before, and only a row with `shown = 0` hides them. The other five are as in WS-FN-1 to WS-FN-4. `decide_functions` writes no row for the three. `Knowledge` is the row that holds the wiki and the memory (ScreensModule.md SM-KG-1). Documents, Code, Workflows, Running now and Team activity stay outside the list.
+
+| Condition | Code | Retryable |
+|---|---|---|
+| As WS-FN-1 to WS-FN-4 | as there | as there |
+
+```gherkin
+Feature: Functions that start shown (WS-FN-5)
+  Scenario: Happy path — agents hidden, and shown again
+    Given two new workspaces
+    When Agents is hidden in the first
+    Then the first shows Dashboards and Knowledge and the second shows all three
+  Scenario: Edge case — a computer that had made its choices
+    Given Minutes is shown and Architecture hidden
+    When step 11 runs
+    Then both choices are as they were, and Agents, Dashboards and Knowledge are shown
+  Scenario: Error path — an archived workspace
+    When Agents is hidden in an archived workspace
+    Then WS_NOT_ACTIVE is returned and nothing is stored
+```
+
+**Gaps:** None.

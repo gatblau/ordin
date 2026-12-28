@@ -941,6 +941,40 @@ None.
 
 **Passed.** Approved by the user 2026-12-26.
 
+## Audit 2026-12-27 — Architecture principles (ST-AP-1, ST-AP-2, RGS-AP-1 to RGS-AP-12, RRT-AP-1 to RRT-AP-4, SVC-RG-9, SM-RG-38 to SM-RG-44, EH-RG-5, DM-RG-5)
+
+| Item | Result |
+|---|---|
+| Every entity has a complete data model | Pass (`Principle`, `PrincipleAssessment`, `PrincipleException`, `AppliesTo`, `Clash`; both tables) |
+| Every action has inputs, outputs, steps and errors | Pass (create, change, agree, assess, accept, delete, copy, import, resolve, report) |
+| No banned phrase | Pass (searched) |
+| At least three scenarios per amendment: happy, edge, error | Pass (all seven amendments that carry scenarios) |
+| Error tables of two rows or more | Pass (RegisterService.md ten, RegisterRuntime.md three, ServiceApi.md two) |
+| Every code used has a registry row | Pass (four new in EH-RG-5; the others are present). No source exists yet to list codes from; repeated after the build |
+| Cross-component contracts stated on both sides | Pass (wording lock: RGS-AP-3, RRT-AP-2; report: RGS-AP-9, RRT-AP-4, SM-RG-40; `principles` and copying: RGS-AP-12, SVC-RG-9, SM-RG-43) |
+| Build order is a valid DAG | Pass (no new crate or dependency) |
+| Configuration values | Pass (none is new) |
+| Assumptions complete, open questions blocking only | Pass (SA-RG-58 to SA-RG-69; none open) |
+| Example input and output | Pass (the JSON parses) |
+| Shared types defined once and copied into the consuming spec | Pass (ST-AP-1, copied in RegisterService.md) |
+| Security for every entry point | Pass (the route sets the actor; record text is data for a model) |
+| Performance targets | Pass (RGS-AP, RRT-AP, SM-RG-38 to SM-RG-44) |
+| Destructive changes | Pass (rule 12a on SQLite, rollback stated; no value is lost on PostgreSQL) |
+| Table text | Pass. SQLite: run on 5,000 invented rows of all seven kinds in two registers, with versions and conflicts: rows equal, integrity and references without a finding; a failure at the end left the rows as they were. PostgreSQL 18.6: run on 500 invented rows of one kind; count equal, a principle without a parent accepted, an assessment without one refused. §7.29 step 1 repeats both with every kind through the program's own migration code |
+| UX guidelines | Pass (§4 one main action and menus; UX-A14, UX-A57, UX-A117; §10 no meaning by colour alone) |
+| Every acceptance criterion of the change is traced | Pass (checked one by one, 1 to 21) |
+| In line with decisions 140 and 141, approved after the draft | Pass after three changes: a principle is added and copied as SM-RG-50 and SM-RG-52 say, `copy` follows RGS-OR-4, and SM-RG-44 follows the switch of SM-RG-45. Migration step 5 is still free |
+| No decision hidden in a spec | Pass (in the ADR-151 note of 2026-12-27) |
+| `derivedFromHld` equal to the HLD revision; new terms in the glossary; changelog line | Pass (0.99.37; four terms; decision 139) |
+
+### Gaps
+
+None.
+
+### Verdict
+
+**Passed.** Approved by the user 2026-12-27.
+
 ## Audit 2026-12-27 (2) — The register's switch (RGS-SW-1 to RGS-SW-3, DSK-RG-9, DSK-RG-10, SVC-RG-10, SM-RG-45 to SM-RG-48)
 
 | Item | Result |
@@ -995,3 +1029,114 @@ None.
 ### Verdict
 
 **Passed.** Approved by the user 2026-12-27.
+
+## Audit 2026-12-27 — Pictures of the register and new documents (DSK-RG-11, DSK-RG-12, SVC-RG-12, SM-RG-54 to SM-RG-56; FS-ND-1 to FS-ND-3, SVC-ND-1, EH-ND-1, SM-ND-1 to SM-ND-4)
+
+| Check | Result |
+|---|---|
+| Every action has inputs, outputs, steps and errors | Pass (`files.save_picture`, `files.create_document`) |
+| At least three scenarios per amendment: happy, edge, error | Pass, but for DSK-RG-11 and DSK-RG-12, which share four |
+| Every code used has a registry row | Pass (one is new: EH-ND-1; the others are in `error_registry/table.rs`) |
+| Cross-component contracts stated on both sides | Pass (DSK-RG-12 with SVC-RG-12 and SM-RG-55; FS-ND-1 with SVC-ND-1 and SM-ND-1) |
+| Build order is a valid DAG | Pass (§7.32 after §7.31; §7.33 on its own) |
+| Assumptions complete, open questions blocking only | Pass (SA-RG-83 to SA-RG-85, SA-ND-1, SA-ND-2; none open) |
+| Security for every entry point | Pass (both commands are Local, and no agent reaches them) |
+| Destructive changes | Pass (none; nothing is overwritten) |
+| UX guidelines | Pass (§4 acts in the ⋯ menu; the enlarge button is a view control like zoom; UX-A14) |
+| `derivedFromHld` equal to the HLD revision; changelog line | Pass (0.99.38; decisions 142 and 143, UX-A122, UX-A123, the note under ADR-151 and the changelog line are in the design) |
+
+### Gaps
+
+None.
+
+### Verdict
+
+**Passed.** Approved by the user 2026-12-27. The sentence of `RGS_PRINCIPLE_EXCEPTION` (EH-RG-5) was reworded the same day, because EH-SEN-2 bans the word "exception".
+
+## Audit 2026-12-28 — Functions shown in a workspace, and the architecture screens after the smoke test (WS-FN-1 to WS-FN-4, DM-WS-1, RGS-SW-4 to RGS-SW-6, DSK-FN-1, DSK-FN-2, SVC-FN-1, SVC-FN-2, EH-FN-1, SM-FN-1 to SM-FN-4, SM-RG-57 to SM-RG-61)
+
+| Check | Result |
+|---|---|
+| Every action has inputs, outputs, steps and errors | Pass |
+| At least three scenarios per amendment: happy, edge, error | Pass, but for DM-WS-1 and EH-FN-1, which are covered by WS-FN and DSK-FN |
+| Every code used has a registry row | Pass (one is new: `WS_FUNCTION_IN_USE`, EH-FN-1) |
+| Cross-component contracts stated on both sides | Pass (WS-FN with SVC-FN and DSK-FN; RGS-SW-4 with DSK-FN-1 and DSK-FN-2) |
+| Every approved rule that names the register's switch is answered | Pass (RGS-SW-1 to RGS-SW-3, DSK-RG-9, DSK-RG-10, SVC-RG-10, SM-RG-45 to SM-RG-48, SM-RG-4, SM-RG-44) |
+| Build order is a valid DAG | Pass (§7.34, then §7.35) |
+| Security for every entry point | Pass (both commands are Local; no agent reaches them; the register tool is offered in fewer places, never more) |
+| Destructive changes | Pass (two tables are added; no row is deleted; waiting publish cards are withdrawn, as today) |
+| UX guidelines | Pass (§4 acts in the ⋯ menu; one main action; UX-A14) |
+| `derivedFromHld` equal to the HLD revision; changelog line | Pass (0.99.39) |
+
+### Gaps
+
+None.
+
+### Verdict
+
+**Passed.** Approved by the user 2026-12-28.
+
+## Audit 2026-12-28 — Icon buttons throughout, saved views on one page, Knowledge as one row, functions that start shown (WS-FN-5, DM-WS-2, SVC-FN-3, DSK-RG-13, DSK-FN-3, SM-IB-2, SM-FN-5, SM-KG-1 to SM-KG-3, SM-RG-62)
+
+| Check | Result |
+|---|---|
+| Every action has inputs, outputs, steps and errors | Pass |
+| At least three scenarios per amendment: happy, edge, error | Pass, but for DM-WS-2, which is covered by WS-FN-5 |
+| Every code used has a registry row | Pass (none is new) |
+| Cross-component contracts stated on both sides | Pass (WS-FN-5 with SVC-FN-3, DSK-FN-3 and SM-FN-5) |
+| Build order is a valid DAG | Pass (§7.36 after §7.35) |
+| Security for every entry point | Pass (no new command; hiding gives and takes no access) |
+| Destructive changes | Pass (one table is made again with every row kept; the way back is stated) |
+| UX guidelines | Pass (§3 as amended, UX-A126 to UX-A128) |
+| `derivedFromHld` equal to the HLD revision; changelog line | Pass (0.99.40) |
+
+### Gaps
+
+None.
+
+### Verdict
+
+**Passed.** For the user's approval with the test app.
+
+## Audit 2026-12-28 — The register shared through a repository (ST-RG-3, EH-RG-7, DM-RG-6, RGS-GS-1 to RGS-GS-17, TW-RG-1 to TW-RG-5, PSH-RG-1, SVC-RG-13, DSK-RG-14 to DSK-RG-16, SM-RG-63 to SM-RG-68)
+
+> Branch: update of existing specs, from the user's decisions of 2026-12-28. derivedFromHld: 0.99.41 (decision 149).
+
+| Check | Result |
+|---|---|
+| Every entity has a data model with types and limits | Pass (ST-RG-3; the folder in RGS-GS-2; five tables in DM-RG-6; one table in TW-RG) |
+| Every action has inputs, outputs, steps and errors | Pass |
+| No banned phrase in the added lines | Pass (searched) |
+| At least three scenarios per amendment: happy, edge, error | Pass |
+| Error tables with two rows or more | Pass |
+| Every code the source emits has a registry row, counted from the source | Pass (`ordin-register` 43, `ordin-push` 39, `ordin-team-knowledge` 70; none missing). The 17 new codes are in EH-RG-7, each with its retryability |
+| Cross-component contracts stated on both sides | Pass (RGS-GS with TW-RG-2, PSH-RG-1 and DSK-RG-15; TW-RG-5 with SM-RG-68; SVC-RG-13 with each owner) |
+| Build order is a valid DAG | Pass (§7.37 steps 1 to 7; no new dependency between crates) |
+| Configuration | Pass (no new value; three build switches change their default in DSK-RG-14: `team-memory` is off, and with it `team-workspace`) |
+| Security for every entry point | Pass (all eight commands are Local and the person's own; no agent reaches them; repository content is checked data; sign-ins stay in the keychain) |
+| Performance stated | Pass (RegisterService.md and TeamKnowledgeService.md, to be measured in §7.37 step 7) |
+| Destructive changes and the way back | Pass (DM-RG-6 drops nothing; what it deletes is named). Its SQL was run on SQLite after steps 1 to 5 with items in every state: a connected register became unconnected with its content kept, another was unchanged, and both database checks found nothing |
+| UX guidelines | Pass (§4 one main action and acts in the ⋯ menu; UX-A14; §10) |
+| No hidden decision in a spec; glossary; `derivedFromHld` equal to the HLD revision; changelog line | Pass (ADR-151 note; Shared copy and Left-out item; 0.99.41) |
+| References | Pass (`make doc-ref-check`, no dangling reference) |
+
+**What only the build can show.** The times of §7.37 step 7, and how each host words the refusal of a direct change; PSH-RG-1 does not read the words.
+
+### Gaps
+
+None.
+
+### Verdict
+
+**Passed.** Approved by the user 2026-12-28.
+
+### Addition of 2026-12-28 — tidying the copies, and a correction (TW-TD-1 to TW-TD-3, TW-RG-1)
+
+- **Defect found and put right:** TW-RG-1 relied on one copy and one lock for each repository (§J). The code keeps one for each team workspace, and §J is not built. TW-RG-1, its scenario and SA-RG-98 now say what is there.
+- **TW-TD-1 to TW-TD-3:** trigger, steps, failures, log and scenarios are stated; every step was run through `git2` 0.21.0 on Linux and Windows but for a fetch during the tidying, stopping half-way, a full disk and the lock, which are for the build to prove. No table, no code for the person and no design rule changes, so the design revision stays 0.99.41.
+- **Gaps:** none. **Verdict: passed,** for the user's approval.
+
+### Addition of 2026-12-28 — principles easier to find (SM-RG-69, SM-RG-70)
+
+- Trigger, place, order, what is left out, both tiers, the failure and the scenarios are stated. No table, command, code for the person or design rule changes, so the design revision stays the same.
+- **Gaps:** none. **Verdict: passed.** The wording and look are for the user's approval with the test app.

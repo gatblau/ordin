@@ -1212,3 +1212,60 @@ Feature: Push Service — any refusal of a direct team share (PSH-SY-7)
     When a team share is sent directly
     Then TeamShareFailed is reported with PUSH_REVIEW_REQUIRED and no needs_you_changed event is appended
 ```
+
+## Amendment 2026-12-28 — A commit sent directly for the register (PSH-RG-1) (ADR-151; approved by the user 2026-12-28)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. derivedFromHld: 0.99.41 (decision 149, ADR-151 note of 2026-12-28 on sharing through a repository). Additive: no share, copy or push of today changes. Counterparts: RegisterService.md RGS-GS-11 to RGS-GS-13; OrdinDesktop.md DSK-RG-15. Evidence read: `crates/ordin-push/src/gitops.rs` (`push_refspec`, `GitFailure`), `crates/ordin-push/src/documents.rs` (`recover_external_actions` leaves keys held by no row alone), `crates/ordin-push/src/pulls.rs` (the external action of a team share).
+
+### Public interface
+
+```rust
+pub enum CommitAsked { Person, Approval(ApprovalId) }
+pub struct CommitPush { pub clone_path: PathBuf, pub commit: String /* 40 lowercase hex */, pub host: String,
+    pub repository: String, pub branch: String, pub key: ExternalActionKey, pub asked: CommitAsked }
+impl PushService {
+    pub async fn push_commit(&self, p: CommitPush) -> Result<(), PushError>;
+    pub async fn settle_commit(&self, key: ExternalActionKey, arrived: bool) -> Result<(), PushError>;
+}
+```
+
+### Internal logic
+
+- **PSH-RG-1 One commit, one attempt, never forced.**
+  1. Each text is 1–255 bytes and the commit is in `clone_path`; otherwise `PUSH_REQUEST_INVALID` or `PUSH_TEAM_COMMIT_MISSING`.
+  2. `CommitAsked::Approval(id)`: the approval is read; not found, or not approved → `PUSH_APPROVAL_MISSING`. `Person` is the press of **Publish** on ordin's own screen, which is the approval (ADR-029, ADR-151); no card is raised.
+  3. The external action is begun with the caller's `key`, kind `OriginPush`, before anything leaves. Then `<commit>:refs/heads/<branch>` is pushed without force, within 60 s. A branch that is not there is made (PSH-ER-1).
+  4. It arrived → the action is confirmed, `Ok`. The branch moved → `PUSH_ORIGIN_CHANGED`. Refused for the sign-in → `PUSH_SIGN_IN_NEEDED`; for permission → `PUSH_FORBIDDEN`; not reached → `PUSH_ORIGIN_UNREACHABLE`; refused by the host for any other reason → `PUSH_REVIEW_REQUIRED`, whatever its words (PSH-SY-7). In each of these nothing was sent, and the action is marked refused as for a team share (§I4).
+  5. The time ran out → `PUSH_OUTCOME_UNKNOWN`, and the action stays open. The caller finds out and calls `settle_commit`. §G leaves the action alone, because no row of this service holds its key.
+  6. Nothing is tried again here, no other branch or review request is made, and nothing is written to *Needs you*.
+
+  Log: `push.commit { step }`, with `sent`, `moved`, `refused` or `unknown`, and the time taken; never the repository or the message.
+
+### Error table
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| The branch moved | `Err(permanent)` | `PUSH_ORIGIN_CHANGED` (existing) | internal: the Register Service begins again |
+| The host refuses a direct change | `Err(permanent)` | `PUSH_REVIEW_REQUIRED` (existing) | internal: shown as `RGS_SHARED_REFUSED` |
+| It is not known whether it arrived | `Err(retryable)` | `PUSH_OUTCOME_UNKNOWN` (existing) | internal: shown as `RGS_SHARED_UNKNOWN` when it cannot be found out |
+| The approval is missing | `Err(permanent)` | `PUSH_APPROVAL_MISSING` (existing) | as today |
+
+```gherkin
+Feature: A commit sent directly (PSH-RG-1)
+  Scenario: Happy path — the person published
+    When push_commit is called with asked Person
+    Then the branch is that commit, the external action is confirmed and no card was raised
+  Scenario: Edge case — the branch moved
+    Given a colleague pushed first
+    Then PUSH_ORIGIN_CHANGED is returned and the branch is the colleague's commit
+  Scenario: Error path — a protected branch
+    Given the remote answers "pre-receive hook declined"
+    Then PUSH_REVIEW_REQUIRED is returned and the remote has no new branch
+  Scenario: Error path — an approval that was rejected
+    When push_commit is called with its id
+    Then PUSH_APPROVAL_MISSING is returned and nothing is sent
+```
+
+- **Performance:** at most 60 s, the limit of every push. **Security:** the sign-in lives in the callback of the push only.
+
+**Gaps:** None.

@@ -5,6 +5,8 @@
 > **derivedFromHld:** 0.99.22
 > **Crate:** `ordin-team-server` · **Build phase:** 6 · **Programs:** T (ordin server, team profile) · **Build switches:** `team-profile` (core), `team-workspace`, `team-memory`
 > **Dependencies:** Remote API, Journal, Service API
+>
+> **Deprecated 2026-12-28, to be removed** (decision 149, ADR-151 note of 2026-12-28 on sharing through a repository; approved by the user 2026-12-28). A team shares its workspaces, memory and register through a repository. No team has installed a team server. Its code is built and tested until it is removed; nothing new is added.
 
 ## Table of contents
 

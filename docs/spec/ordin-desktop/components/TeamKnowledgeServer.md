@@ -5,6 +5,8 @@
 > **derivedFromHld:** 0.99.26
 > **Crate:** `ordin-team-knowledge-server` · **Build phase:** 8 · **Programs:** T · **Build switch:** `team-knowledge-server`
 > **Dependencies:** Team Server, Memory Service (knowledge scope), Knowledge Service, Source Access, Journal, Telemetry
+>
+> **Deprecated 2026-12-28, to be removed** (decision 149, ADR-151 note of 2026-12-28 on sharing through a repository; approved by the user 2026-12-28). It runs on the team server and goes with it. Its code is built and tested until it is removed; nothing new is added.
 
 ## Table of contents
 

@@ -4966,6 +4966,38 @@ Feature: Commands for named registers (SVC-RG-7, SVC-RG-8)
 
 **Gaps:** None.
 
+## Amendment 2026-12-27 — Architecture principles (SVC-RG-9) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.37 (decision 139). Amends SVC-RG-3, SVC-RG-5, SVC-RG-8 and SVC-RG-11 (`CopyWhat`). Counterparts: RegisterService.md RGS-AP-1 to RGS-AP-12; ScreensModule.md SM-RG-38 to SM-RG-44.
+
+- **SVC-RG-9** No command is new.
+  - `register.list_planning`, `register.get_planning`, `register.upsert_planning`, `register.resolve_planning`, `register.delete` and `register.history` take the kinds `principle`, `principle_assessment` and `principle_exception`.
+  - `register.upsert_planning` passes `PlanningActor::Person`. `agreed_at`, `made_at`, `made_by` and `element_name` in its input are dropped.
+  - `register.report` takes the key `principle_check`.
+  - `DeleteWhat::Kinds` has the required field `principles`, and `CopyWhat` the value `principle`. The desktop program and its screens ship together and the group is Local, so no older caller exists.
+  - `PrincipleArea::default_types` is written into the generated TypeScript as a constant, so the screens hold no copy of their own. All types of SharedTypes.md ST-AP-1 are generated.
+
+| Condition | Result | Retried |
+|---|---|---|
+| `register.count_deletion` with `Kinds` and no `principles` | `SVC_INPUT_INVALID` | No |
+| An unknown `area` or `strength` in a record | `RGS_CORE_FIELD_VALUE` | No |
+
+```gherkin
+Feature: Architecture principles in the Service API (SVC-RG-9)
+  Scenario: Happy path — an assessment by the person
+    When register.upsert_planning is called with an assessment
+    Then the answer has made_by person and made_at set
+  Scenario: Edge case — a build without the switch
+    Given a desktop built without register
+    When register.report is called with principle_check
+    Then the answer is SVC_NOT_IN_THIS_VERSION
+  Scenario: Error path — an incomplete deletion
+    When register.count_deletion is called with kinds and without principles
+    Then SVC_INPUT_INVALID is returned and the Register Service is not called
+```
+
+**Gaps:** None.
+
 ## Amendment 2026-12-27 (2) — The register's settings section (SVC-RG-10) (ADR-151)
 
 > **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.35 (decision 140, ADR-151 note of 2026-12-27 on the register's switch, UX-A120). Counterparts: OrdinDesktop.md DSK-RG-9; ScreensModule.md SM-RG-45.
@@ -5023,6 +5055,137 @@ Feature: Commands for one register in each workspace (SVC-RG-11)
   Scenario: Error path — a form of input that is gone
     When register.search is called with at {"in":"shown"}
     Then the answer is SVC_INPUT_INVALID
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-27 — Two commands for files (SVC-RG-12, SVC-ND-1) (UX-A122, UX-A123; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.38 (decisions 142 and 143, UX-A122 and UX-A123). Counterparts: OrdinDesktop.md DSK-RG-12; FileService.md FS-ND-1; ScreensModule.md SM-RG-55, SM-ND-1.
+
+- **SVC-RG-12** `files.save_picture` `{ file_name, png_b64 }` → `SavedCopy`; Local, Change, `WaitsForPerson`. Its body limit is 27 MiB; every other limit stays. No agent tool reaches it.
+- **SVC-ND-1** `files.create_document` `{ workspace_id, place_id, folder, name }` → `FileEntry`; Local, Change, Interactive. The workspace and the place are checked as in SVC-FO-4. `folder` is `""` for the place's root. For a workspace's own folder it first makes the folder of a group as SVC-GR-6 does for `files.import`. No agent tool reaches it: agents write files with the tools they have.
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| A required field is missing or too long | 422 / `Err(permanent)` | `SVC_INPUT_INVALID` | `field` names it |
+| A refusal of the File Service | as FS-ND-1 | as FS-ND-1 | passed on unchanged |
+
+```gherkin
+Feature: Two commands for files (SVC-RG-12, SVC-ND-1)
+  Scenario: Happy path — a document in a group without a folder
+    Given the group "meetings" of the own folder, with no folder on disk
+    When files.create_document is sent for "meetings/" with "monday"
+    Then the folder is made and holds "monday.md"
+  Scenario: Edge case — a paired desktop
+    When either command comes through the Remote API
+    Then it is refused as every Local command is
+  Scenario: Error path — no name
+    When files.create_document is sent without name
+    Then SVC_INPUT_INVALID names "name", and nothing is written
+```
+
+- **Security:** both are for the person's own screens only.
+- **Performance:** as in the two counterparts.
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — The functions of a workspace (SVC-FN-1, SVC-FN-2) (decision 145; Approved)
+
+> **Status:** Approved by the user 2026-12-28. derivedFromHld: 0.99.39. Withdraws SVC-RG-10: `SettingsSection` loses `architecture_register`. The TypeScript types are regenerated.
+
+- **SVC-FN-1** `workspaces.functions` `{ workspace_id }` → `Vec<FunctionView>`; Local, Read, Interactive. `FunctionView` = `{ function: WorkspaceFunction, shown: bool, in_use: bool }`, one for each function the build answers, in the order of WS-FN-1. A function that is in use is always `shown`, whatever its row says. `in_use` is true when DSK-FN-2 item 1 would refuse to switch it off.
+- **SVC-FN-2** `workspaces.set_function` `{ workspace_id, function, on }` → `FunctionView`; Local, Change, Interactive. No agent tool reaches it.
+
+| Condition | Code |
+|---|---|
+| Unknown workspace; archived or in the Bin | `WS_NOT_FOUND`; `WS_NOT_ACTIVE` |
+| Switched off while in use | `WS_FUNCTION_IN_USE` |
+| A function the build does not have | `SVC_INPUT_INVALID` |
+
+```gherkin
+Feature: The functions of a workspace (SVC-FN-1, SVC-FN-2)
+  Scenario: Happy path
+    When workspaces.set_function switches minutes on
+    Then the answer has shown true and workspaces.functions says the same
+  Scenario: Edge case — a build without the register
+    Then workspaces.functions has no entry for architecture
+  Scenario: Error path — in use
+    Given a Slack link in the workspace
+    When workspaces.set_function switches slack off
+    Then WS_FUNCTION_IN_USE is returned
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — Agents, Dashboards and Knowledge among the functions (SVC-FN-3) (decisions 146, 148)
+
+> **Status:** Built at the user's request of 2026-12-28; for the user's approval with the test app. derivedFromHld: 0.99.40. Amends SVC-FN-1 and SVC-FN-2.
+
+- **SVC-FN-3** `WorkspaceFunction` gains `agents`, `dashboards` and `knowledge`, in the order of WorkspaceService.md WS-FN-5. Every build answers the three. `in_use` is always false for them.
+
+| Condition | Code |
+|---|---|
+| As SVC-FN-1 and SVC-FN-2 | as there |
+
+```gherkin
+Feature: Agents, Dashboards and Knowledge among the functions (SVC-FN-3)
+  Scenario: Happy path — a new workspace
+    When workspaces.functions is called
+    Then agents, dashboards and knowledge are shown and not in use
+  Scenario: Edge case — an agent is running
+    When agents is switched off
+    Then it is hidden and the agent goes on
+  Scenario: Error path — an unknown function
+    When workspaces.set_function names no function of the list
+    Then SVC_INPUT_INVALID is returned
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — Commands for a register shared through a repository (SVC-RG-13) (ADR-151; approved by the user 2026-12-28)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. derivedFromHld: 0.99.41 (decision 149). Adds to SVC-RG-1 and SVC-RG-8. Counterparts: RegisterService.md RGS-GS-4 to RGS-GS-6, RGS-GS-15 and RGS-GS-16; TeamKnowledgeService.md TW-RG-3 and TW-RG-5; ScreensModule.md SM-RG-63 to SM-RG-68. The TypeScript types are regenerated.
+
+- **SVC-RG-13** Eight rows are added. All are Local, the person's own (`PERSON_ONLY_COMMANDS`), and reached by no agent tool, workflow step or Remote API route.
+
+| Command | Input | Result | Kind | Method |
+|---|---|---|---|---|
+| `register.look_at_folder` | `{ address }` | `FolderLook` | Read | `look_at_folder` |
+| `register.connect_folder` | `{ at, address, offer_in: WorkspaceId[] }` | `RegisterStatus` | Change | `connect_folder`, then `set_team_register` for each workspace of `offer_in` |
+| `register.stop_sharing` | `{ at }` | `RegisterStatus` | Change | `stop_sharing`; the register's place is taken from the team workspaces that this person can write to and that use the register |
+| `register.check_shared` | `{ at }` | `RegisterStatus` | Read | `check_shared` |
+| `register.left_out` | `{ at }` | `LeftOutItem[]` | Read | `left_out` |
+| `register.open_shared` | `{ workspace_id, address }` | `RegisterSummary` | Change | `open_shared`, then `set_function(workspace_id, architecture, true)` (WS-FN-2) |
+| `team_knowledge.accept_register` | `{ ws }` | `RegisterSummary` | Change | as `register.open_shared`, with the place the workspace names |
+| `team_knowledge.decline_register` | `{ ws }` | `TeamKnowledgeStatus` | Change | `decline_register` |
+
+  1. `address` is 1–2,048 bytes with no control character, and `offer_in` at most 50 ids, otherwise `SVC_INPUT_INVALID`.
+  2. The commands that reach the repository have the budget `WaitsForPerson`, for its limit of 11 minutes: a first copy of a large repository may take minutes. They are `register.look_at_folder`, `register.connect_folder`, `register.stop_sharing`, `register.check_shared`, `register.open_shared`, `team_knowledge.accept_register`, and from now on `register.publish` and `register.pull`. `register.left_out` and `team_knowledge.decline_register` keep `Interactive`.
+  3. A workspace of `offer_in` that refuses the address (`TEAM_READ_ONLY`, `TEAM_WS_NOT_TEAM`) does not undo the connection. Its code is logged, and the status is returned.
+  4. The rows `register.look_at_folder` to `register.open_shared` need the switches `register` and `team-knowledge`, the last two `team-knowledge` and `register`. Without them the answer is `SVC_NOT_IN_THIS_VERSION`.
+  5. `register.connect_team` and the group `team` are deprecated. They are answered in a build with `team-workspace` only, and otherwise with `SVC_NOT_IN_THIS_VERSION`.
+  6. `register.publish` may answer `Refused` with `problems`; `register.pull` answers `left_out`.
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| An address too long or with a control character | `Err(permanent)` | `SVC_INPUT_INVALID` | as today |
+| A build without the switches | `Err(permanent)` | `SVC_NOT_IN_THIS_VERSION` | as today |
+| `team_knowledge.accept_register` in a workspace that names none | `Err(permanent)` | `RGS_SHARED_GONE` | sentence |
+| Any refusal of the owner | as the owner's | the owner's `RGS_` or `TEAM_` code | sentence |
+
+```gherkin
+Feature: Commands for a shared register (SVC-RG-13)
+  Scenario: Happy path — connect and offer
+    When register.connect_folder is called with a workspace in offer_in
+    Then the status has shared set and the workspace names the register
+  Scenario: Edge case — one workspace is read only
+    Then the register is connected and only the other workspaces name it
+  Scenario: Edge case — an agent asks
+    Then no session is offered any of the eight commands
+  Scenario: Error path — a build without team-knowledge
+    When register.look_at_folder is called
+    Then SVC_NOT_IN_THIS_VERSION is returned
 ```
 
 **Gaps:** None.
