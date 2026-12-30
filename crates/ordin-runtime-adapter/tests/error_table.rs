@@ -372,7 +372,7 @@ fn arguments_text_attachment_count_reason_or_answer_too_long() {
     let person = PauseReason::Person {
         question: "Which quote?".into(),
     };
-    for text in [String::new(), "a".repeat(16_385)] {
+    for text in [String::new(), "a".repeat(32_769)] {
         let answer = ResumeDecision::Answer { text };
         assert_check(
             check_resume(&answer, &person).unwrap_err(),
@@ -381,8 +381,9 @@ fn arguments_text_attachment_count_reason_or_answer_too_long() {
         );
     }
     // RA-ANS-1: a person's whole message to Ordin, prefix lines included.
+    // RA-ANS-2: 32,768 characters.
     let answer = ResumeDecision::Answer {
-        text: "a".repeat(16_384),
+        text: "a".repeat(32_768),
     };
     assert_eq!(check_resume(&answer, &person), Ok(()));
 }

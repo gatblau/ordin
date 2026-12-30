@@ -12,8 +12,9 @@ use super::rules;
 use crate::api::{CommandInput, InputRejection};
 use crate::blocks::{Block, UsageEstimate};
 
-/// `ordin.send_message.text`: 1–8,000 characters.
-const MESSAGE_MAX_CHARS: usize = 8_000;
+/// `ordin.send_message.text`: 1–16,384 characters.
+// spec: ordin-desktop/components/ServiceApi#SVC-MSG-1
+const MESSAGE_MAX_CHARS: usize = 16_384;
 /// `ordin.send_message.attachments`: 0–20.
 const MAX_ATTACHMENTS: usize = 20;
 /// `kept_points`: 0–10, each 1–500 characters.
@@ -530,9 +531,10 @@ mod tests {
         assert_eq!(at(send("Hello", None)), None);
         assert_eq!(at(send("", None)).as_deref(), Some("/input/text"));
         assert_eq!(
-            at(send(&"x".repeat(8_001), None)).as_deref(),
+            at(send(&"x".repeat(16_385), None)).as_deref(),
             Some("/input/text")
         );
+        assert_eq!(at(send(&"x".repeat(16_384), None)), None);
         let item = |path: &str| ContentRef::PlaceFile {
             place_id: PlaceId::new(),
             relative_path: path.into(),

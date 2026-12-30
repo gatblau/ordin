@@ -409,7 +409,7 @@ The YAML step tags written are `agent`, `if`, `for_each`, `repeat_until`, `run_w
 pub enum Block { Message(MessageBlock), Question(QuestionBlock), Form(FormBlock), /* … */
                  Result(ResultBlock), AgentProposal(AgentProposalBlock), CrewPlan(CrewPlanBlock), /* … */ }
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
-pub struct MessageBlock { pub text: String, pub attachments: Vec<ContentRef> }   // text 1–8,000 chars; ≤ 20 attachments
+pub struct MessageBlock { pub text: String, pub attachments: Vec<ContentRef> }   // text 1–16,384 chars (OH-ANS-4); ≤ 20 attachments
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct QuestionBlock { pub question: String, pub choices: Vec<String>, pub allow_other: bool } // 2–4 choices
 #[serde(tag = "of", rename_all = "snake_case", deny_unknown_fields)]
@@ -707,7 +707,7 @@ Each command maps to one `OrdinHost` method of the same name (`ordin.send_messag
 
 | Command | Input | Result |
 |---|---|---|
-| `ordin.send_message` | `{workspace_id, text, attachments?: Vec<ContentRef>}` (text 1–8,000 characters; 0–20 attachments) | `{accepted: true, position_in_queue: u8}` |
+| `ordin.send_message` | `{workspace_id, text, attachments?: Vec<ContentRef>}` (text 1–16,384 characters, OH-ANS-4; 0–20 attachments) | `{accepted: true, position_in_queue: u8}` |
 | `ordin.answer_block` | `{workspace_id, block_id, answer: BlockAnswer}` | `{accepted: true}` |
 | `ordin.block` | `{workspace_id, block_id}` | `ConversationBlock` |
 | `ordin.bring_page_up_to_date` | `{workspace_id, page_id: KnowledgePageId}` | `{accepted: true}` |
@@ -1666,7 +1666,7 @@ Service API commands reply with `CommandOutcome::Error` (Remote API status 200 w
 | Condition | Status | Code | Response Body |
 |---|---|---|---|
 | Workspace unknown | Service reply `error`, `Err(permanent)` `OhError::WorkspaceUnknown` | `OH_WORKSPACE_UNKNOWN` | `{"code":"OH_WORKSPACE_UNKNOWN","message":"This workspace isn't here any more."}` |
-| Message empty or over 8,000 characters | Service reply `error`, `Err(permanent)` `InputInvalid` | `OH_MESSAGE_INVALID` | `{"code":"OH_MESSAGE_INVALID","message":"That message is too long; send it in parts."}` |
+| Message empty or over 16,384 characters | Service reply `error`, `Err(permanent)` `InputInvalid` | `OH_MESSAGE_INVALID` | `{"code":"OH_MESSAGE_INVALID","message":"That message is too long; send it in parts."}` |
 | More than 5 messages queued | Service reply `error`, `Err(retryable)` `TooManyWaiting` | `OH_TOO_MANY_WAITING` | `{"code":"OH_TOO_MANY_WAITING","message":"Ordin is still answering; try again in a moment.","action":"try_again"}` |
 | Ordin's session cannot start | Service reply `error`, `Err(retryable or permanent as the Supervisor says)` `SessionStartFailed` | `OH_SESSION_START_FAILED` | `{"code":"OH_SESSION_START_FAILED","message":"Ordin couldn't start.","action":"try_again"}` |
 | Start fresh while a crew Ordin coordinates runs | Service reply `error`, `Err(permanent)` `CrewRunning` | `OH_CREW_RUNNING` | `{"code":"OH_CREW_RUNNING","message":"Wait for the crew to finish before starting fresh."}` |
@@ -6836,6 +6836,40 @@ Feature: The whole list, causes and the chosen skill (OH-DIR-3, OH-GR)
     Then both run at once and the workspace lists one agent
   Scenario: Edge case — Ordin's tools
     Then no tool of Ordin's session writes a file, runs a command or opens a network address
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-30 — A longer message reaches Ordin whole (OH-ANS-4, OH-ANS-5) (Approved 2026-12-30)
+
+> **Status:** Approved by the user 2026-12-30 ("raise the message limit and fix clear too"). Source: decision 156. **Mode:** greenfield. **derivedFromHld:** 0.99.48. Amends steps 4 and 5, OH-ANS-2 and OH-ANS-3. Counterparts: phase-2c-shared-types-wire.md WIRE-MSG-1 and WIRE-ANS-2, ScreensModule.md SM-MB-2.
+
+*Found by reading the log:* a pasted text of more than 8,000 characters was refused with "Something in what was sent isn't valid", although the message box took 16,384.
+
+- **OH-ANS-4 A message is up to 16,384 characters.** Step 4 accepts a text of 1–16,384 characters; otherwise `OH_MESSAGE_INVALID`. Every message this crate shows or stores (Ordin's, an agent's, the application's) is cut at 16,384 characters where it was cut at 8,000. The briefs of `delegate`, `hand_to_agent` and a crew step stay at 8,000 characters (OH-DR-8).
+- **OH-ANS-5 The added lines give way.** A turn is up to 32,768 characters (WIRE-ANS-2). When the lines this crate puts before the turn's text do not fit beside it, those lines are cut at a whole line, last lines first, and the text is not cut. A person's longest message with twenty attachment lines is at most 25,424 characters, so it is always whole. A turn's text that is itself longer than 32,768 characters is cut at its end, as OH-ANS-3 says.
+
+### Data Model
+
+Step 6 of module `ordin_host` (`ordin_host/0006_longer_messages`) rebuilds `ordin_messages` with `CHECK (length(text) BETWEEN 1 AND 16384)`; every row, column and other check is kept. Rollback: none (forward-only); going back would cut or refuse messages over 8,000 characters.
+
+| Condition | Result |
+|---|---|
+| Message empty or over 16,384 characters | `OH_MESSAGE_INVALID` at `/text` |
+
+```gherkin
+Feature: A longer message (OH-ANS-4, OH-ANS-5)
+  Scenario: Edge — a person's longest message reaches Ordin whole
+    Given a message of 16,384 characters with 20 attachments
+    Then the turn holds the whole message and every attachment line
+  Scenario: Edge — the lines Ordin adds give way to the person's words
+    Given added lines that do not fit beside the text
+    Then the added lines are cut at a whole line and the text is whole
+  Scenario: Happy path — the step keeps what is stored
+    Given messages stored before step 6
+    Then every one is unchanged after it, and a message of 16,384 characters is stored
+  Scenario: Error path — a message of 16,385 characters
+    Then OH_MESSAGE_INVALID is answered
 ```
 
 **Gaps:** None.

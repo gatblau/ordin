@@ -864,3 +864,95 @@ async fn the_held_conversations_task_is_a_conversation() {
     assert!(task.conversation);
     assert!(tasks.iter().rev().skip(1).all(|(t, ..)| !t.conversation));
 }
+
+// 0006 keeps every row with its agent's name, and takes a message of 16,384 characters.
+// spec: ordin-desktop/components/OrdinHost#OH-ANS-4
+#[tokio::test]
+async fn migration_0006_keeps_every_row_and_takes_longer_messages() {
+    init_logging();
+    let dir = TempDir::new();
+    let store = ordin_journal::Datastore::open(DatastoreConfig::Sqlite {
+        path: dir.0.join("data").join("journal.db"),
+        backup_dir: dir.0.join("data").join("backups"),
+    })
+    .await
+    .unwrap();
+    let all = OrdinHost::migrations();
+    let mut first = MigrationRegistry::new();
+    first.register(MIGRATIONS).unwrap();
+    first
+        .register(ModuleMigrations {
+            module: all.module,
+            sqlite: &all.sqlite[..5],
+            postgres: &[],
+        })
+        .unwrap();
+    first
+        .apply(&store, ApplyMode::ApplyPending)
+        .await
+        .expect("0001 to 0005");
+    let pool = store.sqlite().cloned().unwrap();
+    let conv = crate::ids::ConversationId::new();
+    sqlx::query(
+        "INSERT INTO ordin_conversations (id, workspace_id, run_id, state, started_at) \
+         VALUES (?, ?, ?, 'current', '2026-12-30T10:00:00Z')",
+    )
+    .bind(conv.to_string())
+    .bind(WorkspaceId::new().to_string())
+    .bind(RunId::new().to_string())
+    .execute(&pool)
+    .await
+    .unwrap();
+    let insert = |seq: i64, author: &'static str, agent: Option<&'static str>, chars: usize| {
+        sqlx::query(
+            "INSERT INTO ordin_messages (conversation_id, seq, author, text, at, agent_name) \
+             VALUES (?, ?, ?, ?, '2026-12-30T10:30:00Z', ?)",
+        )
+        .bind(conv.to_string())
+        .bind(seq)
+        .bind(author)
+        .bind("é".repeat(chars))
+        .bind(agent)
+    };
+    insert(1, "person", None, 8_000)
+        .execute(&pool)
+        .await
+        .unwrap();
+    insert(2, "agent", Some("Agent builder"), 10)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(
+        insert(3, "person", None, 8_001)
+            .execute(&pool)
+            .await
+            .is_err(),
+        "0005 refuses it"
+    );
+    type Row = (i64, String, String, String, Option<String>);
+    let read = |pool: sqlx::SqlitePool| async move {
+        sqlx::query_as::<_, Row>(
+            "SELECT seq, author, text, at, agent_name FROM ordin_messages ORDER BY seq",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap()
+    };
+    let before = read(pool.clone()).await;
+    let mut second = MigrationRegistry::new();
+    second.register(MIGRATIONS).unwrap();
+    second.register(all).unwrap();
+    second
+        .apply(&store, ApplyMode::ApplyPending)
+        .await
+        .expect("0006_longer_messages");
+    assert_eq!(read(pool.clone()).await, before);
+    insert(3, "person", None, 16_384)
+        .execute(&pool)
+        .await
+        .expect("a longer message");
+    assert!(insert(4, "person", None, 16_385)
+        .execute(&pool)
+        .await
+        .is_err());
+}

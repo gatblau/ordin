@@ -530,9 +530,9 @@ Each prefix with the component specs that raise codes under it and the number of
 | `BLOCK_TABLE_INVALID` | Service API | Service API | 200 (`kind: error`) | no | `title` / `name`: 1–120 / 1–60 characters (assumed); column names unique | 2C |
 | `BLOCK_TABLE_TOO_LONG` | Service API | Service API | 200 (`kind: error`) | no | table: `columns` 1–30 / `rows` 0–10,000 | 2C |
 | `BLOCK_TABLE_TOO_WIDE` | Service API | Service API | 200 (`kind: error`) | no | table: `columns` 1–30 / `rows` 0–10,000 | 2C |
-| `BLOCK_TEXT_INVALID` | Service API | Service API | 200 (`kind: error`) | no | message: `text` 1–8,000; `attachments` ≤ 20 | 2C |
+| `BLOCK_TEXT_INVALID` | Service API | Service API | 200 (`kind: error`) | no | message: `text` 1–16,384; `attachments` ≤ 20 | 2C |
 | `BLOCK_TOO_LARGE` | Service API | MCP tool | — | no | Block over 2 MiB | ET |
-| `BLOCK_TOO_MANY_ITEMS` | Service API | Service API | 200 (`kind: error`) | no | message: `text` 1–8,000; `attachments` ≤ 20 | 2C |
+| `BLOCK_TOO_MANY_ITEMS` | Service API | Service API | 200 (`kind: error`) | no | message: `text` 1–16,384; `attachments` ≤ 20 | 2C |
 | `BRAND_ASSET_FETCH_FAILED` | Brand | Service API | 200 (`kind: error`) | yes | Asset download fails after 3 attempts (network, 5xx, 429) | ET |
 | `BRAND_ASSET_HASH_MISMATCH` | Brand | internal | — | no | Asset body's SHA-256 differs from the section | ET |
 | `BRAND_ASSET_INVALID` | Brand | internal | — | no | Asset too large, wrong media type, SVG with active content or external reference, HTTP 4xx | ET |
@@ -1584,7 +1584,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `OH_INPUT_INVALID` | Ordin Host | Service API, MCP tool | 200 (`kind: error`) | no | Import file name empty, over 255 characters or holding a path separator; answer kind not fitting the block; `delegate` with a command Ordin chose whose required input is missing or invalid (OrdinHost.md OH-CMD-1, ADR-137, which withdrew OH-TF-5's refusal of an unnamed task; amended 2026-12-07) | ET |
 | `OH_INPUT_MISSING` | Ordin Host | Service API | 200 (`kind: error`) | no | Immediate start without a required input | ET |
 | `OH_INPUT_UNREADABLE` | Ordin Host | Service API | 200 (`kind: error`) | no | Immediate start: a place-file input cannot be read | ET |
-| `OH_MESSAGE_INVALID` | Ordin Host | Service API | 200 (`kind: error`) | no | Message empty or over 8,000 characters | ET |
+| `OH_MESSAGE_INVALID` | Ordin Host | Service API | 200 (`kind: error`) | no | Message empty or over 16,384 characters | ET |
 | `OH_MINUTES_INPUT_INVALID` | Ordin Host | internal | — | no | Minutes transcript text empty or over 400,000 characters (OrdinHost.md OH-MIN-1) (amended January 2026; user decision; Approved by the user January 2026) | ET |
 | `OH_MINUTES_INVALID` | Ordin Host | MCP tool | — | no | `keep_minutes` arguments outside their rules, or a second call (OH-MIN-2) (amended January 2026; user decision; Approved by the user January 2026) | ET |
 | `OH_MINUTES_EXPORT_EXISTS` | Ordin Host | MCP tool | — | no | Export target and `(2)` to `(99)` all exist (OH-MIN-8) (Approved by the user, 2026-01-31 ("approve as written")) | ET |

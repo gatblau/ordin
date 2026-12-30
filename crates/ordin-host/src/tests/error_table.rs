@@ -110,20 +110,21 @@ async fn oh_workspace_unknown() {
     assert_eq!(e.message(), "This workspace isn't here any more.");
 }
 
-// Message empty or over 8,000 characters.
+// Message empty or over 16,384 characters.
+// spec: ordin-desktop/components/OrdinHost#OH-ANS-4
 #[tokio::test]
 async fn oh_message_invalid() {
     let f = fixture().await;
-    for text in [String::new(), "x".repeat(8_001)] {
+    for text in [String::new(), "x".repeat(16_385)] {
         let e = f.host.send_message(f.ws, text, vec![]).await.unwrap_err();
         assert_eq!(e.code(), "OH_MESSAGE_INVALID");
         assert!(!e.retryable());
         assert_eq!(e.message(), "That message is too long; send it in parts.");
     }
-    // 8,000 characters is accepted.
+    // 16,384 characters is accepted.
     f.open().await;
     f.host
-        .send_message(f.ws, "x".repeat(8_000), vec![])
+        .send_message(f.ws, "x".repeat(16_384), vec![])
         .await
         .unwrap();
 }

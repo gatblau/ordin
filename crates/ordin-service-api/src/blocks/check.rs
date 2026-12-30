@@ -730,7 +730,8 @@ fn check_report_envelope(found: &mut Found, r: &ReportBlock, rc: &RuleContext) {
 fn check_rules(found: &mut Found, refs: &mut Refs, block: &Block, rc: &RuleContext) {
     match block {
         Block::Message(m) => {
-            found.text(&m.text, 1, 8_000, "BLOCK_TEXT_INVALID", "/text");
+            // spec: ordin-desktop/components/ServiceApi#SVC-MSG-1
+            found.text(&m.text, 1, 16_384, "BLOCK_TEXT_INVALID", "/text");
             found.count(
                 m.attachments.len(),
                 0,

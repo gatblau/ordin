@@ -156,6 +156,7 @@ conv-turn-failed = Ordin couldn't get an answer this time. Try again; if it happ
 conv-header-conversation = Conversation
 conv-resize = Resize the conversation
 conv-send = Send
+conv-message-too-long = This message has { NUMBER($count) } characters. The most is { NUMBER($max) }. Shorten it, or send it in parts.
 # SM-AB-1: above an agent's message when its name is not known.
 conv-agent-speaker = Agent
 # SM-AB-2: the bar above the message box while an agent holds the conversation.
@@ -254,7 +255,9 @@ home-new = new
 
 confirm-cancel = Cancel
 confirm-clear-title = Clear this conversation?
-confirm-clear-body = Ordin forgets what was said here and starts a new conversation. This one stays readable in Earlier conversations. Summarise instead keeps this conversation going.
+confirm-clear-body = Ordin forgets what was said here and starts a new conversation. This one stays readable in Earlier conversations. Summarise instead keeps this conversation going. What you typed in the message box is removed.
+confirm-clear-box-title = Clear what you typed?
+confirm-clear-box-body = There are no messages here to clear. What you typed in the message box is removed.
 
 quit-title = Quit { $product }?
 quit-body = { $count } agents are still working. They stop now; what they have written so far is kept.

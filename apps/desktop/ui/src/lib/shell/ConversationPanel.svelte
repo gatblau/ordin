@@ -44,6 +44,7 @@
   let confirmClear = $state(false);
   let error = $state<ServiceError | null>(null);
   let box = $state<{ focus(): void } | null>(null);
+  let typed = $state('');
   const BlockView = $derived(getBlockView());
 
   // One picker per workspace tab (SM-CC-1); its list also tells the continued fold what the live conversation continues (SM-CC-6).
@@ -210,9 +211,16 @@
   async function clear(): Promise<void> {
     confirmClear = false;
     if (active === null || activeState === undefined) return;
+    if (!hasConversation) {
+      typed = '';
+      error = null;
+      box?.focus();
+      return;
+    }
     const out = await activeState.handle.call('ordin.start_fresh', { workspace_id: active.workspaceId, kept_points: [] });
     error = out.kind === 'error' ? out.error : null;
     if (out.kind !== 'ok') return;
+    typed = '';
     // SM-CF-1: the conversation just ended is not the live one any more; the panel reads the new one (empty),
     // the picker's list and the message box follow, as after Continue (SM-CC-4).
     await activeState.reloadConversation(active.workspaceId);
@@ -233,7 +241,7 @@
   // The Actions group of *Search or go to…* acts on this panel for the workspace in front (SM-SF-9).
   onMount(() => {
     registerActionHandler('summarise', () => void act('ordin.summarise'));
-    registerActionHandler('clear', () => (confirmClear = true));
+    registerActionHandler('clear', askClear);
   });
 
   const tabKeys = $derived([NEEDS_YOU_TAB, ...shell.conversationTabs.map((x) => ShellState.tabKey(x))]);
@@ -241,6 +249,22 @@
   // spec: ordin-desktop/components/ScreensModule#SM-WK-1
   // The working line: one line below the last item while Ordin works on a turn; never an item, never stored.
   const working = $derived(active === null || activeState === undefined ? undefined : activeState.ordinWorking.get(active.workspaceId));
+
+  // spec: ordin-desktop/components/ScreensModule#SM-CF-2
+  // Something in the conversation to clear: a message, a card, a turn, an agent holding it, or a
+  // conversation that could not be read yet. Without it Clear only empties the message box.
+  const hasConversation = $derived(
+    active !== null &&
+      activeState !== undefined &&
+      (!activeState.conversation.has(active.workspaceId) || hasMessages || cards.length > 0 || pendingTexts.length > 0 || working !== undefined || heldBy !== undefined),
+  );
+  const canClear = $derived(hasConversation || typed !== '');
+
+  function askClear(): void {
+    if (canClear) confirmClear = true;
+    else box?.focus();
+  }
+
   let now = $state(Date.now());
   $effect(() => {
     // SM-WK-4: the seconds stop while Ordin's run waits.
@@ -329,7 +353,7 @@
     {#if active !== null && activeState !== undefined}
       {@const earlierLabel = earlierCount > 0 ? t('conv-earlier-label', { count: earlierCount }) : t('conv-earlier-name')}
       {#if answers(activeState, 'ordin.summarise')}<button type="button" class="icon-btn" aria-label={t('conv-summarise')} title={t('conv-summarise')} onclick={() => void act('ordin.summarise')}><Icon name="bullets" size="small" /></button>{/if}
-      {#if answers(activeState, 'ordin.start_fresh')}<button type="button" class="icon-btn" aria-label={t('conv-clear')} title={t('conv-clear')} onclick={() => (confirmClear = true)}><Icon name="bin" size="small" /></button>{/if}
+      {#if answers(activeState, 'ordin.start_fresh')}<button type="button" class="icon-btn" aria-label={t('conv-clear')} title={t('conv-clear')} disabled={!canClear} onclick={askClear}><Icon name="bin" size="small" /></button>{/if}
       {#if answers(activeState, 'ordin.list_conversations')}
         <button type="button" class="icon-btn" aria-label={earlierLabel} title={earlierLabel} onclick={() => openScreen(app, activeState.id, active.workspaceId, SCREEN_IDS.earlierConversations)}><Icon name="history" size="small" /></button>
       {/if}
@@ -455,6 +479,7 @@
       {/if}
       <MessageBox
         bind:this={box}
+        bind:text={typed}
         onsend={send}
         {...heldBy !== undefined ? { placeholder: t('conv-answer-agent', { agent: heldBy }) } : {}}
         {...serverOff ? { disabledBecause: t('server-waiting-for', { server: activeState.displayName }) } : {}}
@@ -465,8 +490,8 @@
 
 {#if confirmClear}
   <ConfirmDialog
-    title={t('confirm-clear-title')}
-    body={t('confirm-clear-body')}
+    title={t(hasConversation ? 'confirm-clear-title' : 'confirm-clear-box-title')}
+    body={t(hasConversation ? 'confirm-clear-body' : 'confirm-clear-box-body')}
     verb={t('conv-clear')}
     onconfirm={() => void clear()}
     oncancel={() => (confirmClear = false)}

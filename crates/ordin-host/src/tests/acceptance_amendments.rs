@@ -3866,6 +3866,7 @@ async fn edge_case_a_form_ordin_shows_after_clear_is_an_ordinary_form() {
 // Scenario: Edge — a person's longest message reaches Ordin whole (OH-ANS-1, OH-ANS-2)
 // spec: ordin-desktop/components/OrdinHost#OH-ANS-1
 // spec: ordin-desktop/components/OrdinHost#OH-ANS-2
+// spec: ordin-desktop/components/OrdinHost#OH-ANS-4
 #[tokio::test]
 async fn edge_a_person_s_longest_message_reaches_ordin_whole() {
     let w = world().await;
@@ -3873,7 +3874,7 @@ async fn edge_a_person_s_longest_message_reaches_ordin_whole() {
     say(&w, "Hello").await;
     // A language line far over its 1,000 characters.
     set_active(&w, &"x".repeat(2_000));
-    let message = "m".repeat(8_000);
+    let message = "m".repeat(16_384);
     let attachments: Vec<ordin_types::wire::ContentRef> = (0..20)
         .map(|_| ordin_types::wire::ContentRef::PlaceFile {
             place_id: ordin_types::PlaceId::new(),
@@ -3902,6 +3903,23 @@ async fn edge_a_person_s_longest_message_reaches_ordin_whole() {
     let expected = format!("Attached: {}", "n".repeat(255));
     assert!(attached.iter().all(|l| **l == expected));
     assert!(turn.chars().count() <= ordin_runtime_adapter::MAX_ANSWER_CHARS);
+}
+
+// Scenario: Edge — the lines Ordin adds give way to the person's words (OH-ANS-5)
+// spec: ordin-desktop/components/OrdinHost#OH-ANS-5
+#[test]
+fn edge_added_lines_give_way_to_the_person_s_words() {
+    let max = ordin_runtime_adapter::MAX_ANSWER_CHARS;
+    let text = "m".repeat(max - 1_000);
+    let turn = crate::host::with_prefix_lines(&["a".repeat(600), "b".repeat(600)], &text);
+    assert_eq!(turn, format!("{}\n{text}", "a".repeat(600)));
+    // No room at all: the text alone, whole.
+    let full = "m".repeat(max);
+    assert_eq!(
+        crate::host::with_prefix_lines(&["a".to_owned()], &full),
+        full
+    );
+    assert_eq!(crate::host::with_prefix_lines(&[], "Hello"), "Hello");
 }
 
 // OH-DIR-1: the directory line is cut at a whole line (the turn itself is in tests/acceptance.rs).

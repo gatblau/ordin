@@ -25,11 +25,12 @@ const MAX_HANDLE: usize = 256;
 const MAX_MODEL_NAME: usize = 128;
 /// Longest `Reject.reason`, in scalar values.
 const MAX_REJECT_REASON: usize = 500;
-/// Longest `Answer.text`, in scalar values: a start's free text bound (LW-10), which holds the
-/// Ordin Host's longest person's turn (16,323 characters).
+/// Longest `Answer.text`, in scalar values: it holds a person's longest message to Ordin (16,384)
+/// with its twenty attachment lines, and leaves room for the lines the Ordin Host adds.
 // spec: ordin-desktop/components/RuntimeAdapterInterface#RA-ANS-1
-// spec: ordin-desktop/phase-2c-shared-types-wire#WIRE-ANS-1
-pub const MAX_ANSWER_CHARS: usize = 16_384;
+// spec: ordin-desktop/components/RuntimeAdapterInterface#RA-ANS-2
+// spec: ordin-desktop/phase-2c-shared-types-wire#WIRE-ANS-2
+pub const MAX_ANSWER_CHARS: usize = 32_768;
 
 /// The local adapters, which take `agent_instance` targets.
 pub(crate) fn is_local(kind: AdapterKind) -> bool {

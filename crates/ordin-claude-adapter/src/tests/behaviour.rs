@@ -1113,7 +1113,7 @@ async fn a_conversation_survives_a_completed_turn_and_takes_the_next_message() {
             &ctx(),
             &handle,
             ResumeDecision::Answer {
-                text: "x".repeat(16_385),
+                text: "x".repeat(32_769),
             },
         )
         .await

@@ -155,6 +155,7 @@ conv-turn-failed = Ordin konnte diesmal keine Antwort erhalten. Versuchen Sie es
 conv-header-conversation = Gespräch
 conv-resize = Gespräch in der Größe ändern
 conv-send = Senden
+conv-message-too-long = Diese Nachricht hat { NUMBER($count) } Zeichen. Höchstens { NUMBER($max) } sind möglich. Kürzen Sie sie oder senden Sie sie in Teilen.
 # SM-AB-1: über der Nachricht eines Agenten, dessen Name nicht bekannt ist.
 conv-agent-speaker = Agent
 # SM-AB-2: die Leiste über dem Nachrichtenfeld, solange ein Agent das Gespräch führt.
@@ -253,7 +254,9 @@ home-new = neu
 
 confirm-cancel = Abbrechen
 confirm-clear-title = Dieses Gespräch leeren?
-confirm-clear-body = Ordin vergisst, was hier gesagt wurde, und beginnt ein neues Gespräch. Dieses bleibt unter Frühere Gespräche lesbar. „Zusammenfassen“ führt dagegen dieses Gespräch weiter.
+confirm-clear-body = Ordin vergisst, was hier gesagt wurde, und beginnt ein neues Gespräch. Dieses bleibt unter Frühere Gespräche lesbar. „Zusammenfassen“ führt dagegen dieses Gespräch weiter. Was Sie in das Nachrichtenfeld eingegeben haben, wird entfernt.
+confirm-clear-box-title = Ihre Eingabe leeren?
+confirm-clear-box-body = Hier gibt es keine Nachrichten zu leeren. Was Sie in das Nachrichtenfeld eingegeben haben, wird entfernt.
 
 quit-title = { $product } beenden?
 quit-body = { $count } Agenten arbeiten noch. Sie werden jetzt beendet; was sie bisher geschrieben haben, bleibt erhalten.

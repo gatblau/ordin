@@ -450,7 +450,7 @@ The catalogue is the merged list of every module's commands (ruling R1, SA-RECON
 
 | Command | Input | Result | Scope | Effect | Note |
 |---|---|---|---|---|---|
-| `ordin.send_message` | `{ workspace_id, text, attachments?: Vec<ContentRef> }` (text 1–8,000 characters; 0–20 attachments) | `{ accepted: true, position_in_queue: u8 }` | Any | Change |  |
+| `ordin.send_message` | `{ workspace_id, text, attachments?: Vec<ContentRef> }` (text 1–16,384 characters, SVC-MSG-1; 0–20 attachments) | `{ accepted: true, position_in_queue: u8 }` | Any | Change |  |
 | `ordin.answer_block` | `{ workspace_id, block_id, answer: BlockAnswer }` | `{ accepted: true }` | Any | Change |  |
 | `ordin.summarise` | `{ workspace_id }` | `{ conversation_id }` | Any | Change |  |
 | `ordin.prepare_start_fresh` | `{ workspace_id }` | `{ accepted: true }` | Any | Change |  |
@@ -1347,7 +1347,7 @@ Block rules, copied from 2C wire §7 (LW-29 to LW-42):
 | any block | serialised size ≤ 2 MiB | `BLOCK_TOO_LARGE` |
 | any block | unknown `kind` / unknown field | `BLOCK_KIND_UNKNOWN` / `BLOCK_FIELD_UNKNOWN` |
 | links | only `ContentRef`, never a URL | `BLOCK_LINK_NOT_ALLOWED` |
-| message | `text` 1–8,000; `attachments` ≤ 20 | `BLOCK_TEXT_INVALID`, `BLOCK_TOO_MANY_ITEMS` |
+| message | `text` 1–16,384 (SVC-MSG-1); `attachments` ≤ 20 | `BLOCK_TEXT_INVALID`, `BLOCK_TOO_MANY_ITEMS` |
 | question | `question` 1–300; `choices` 2–4, each 1–60, unique | `BLOCK_CHOICES_INVALID` |
 | form | `fields` 1–20; `name` `^[a-z][a-z0-9_]{0,31}$` unique; `label` 1–80; `Text.value` 0–16,384; `Choice.options` 2–20; `verb` not an approval verb | `BLOCK_FORM_INVALID` |
 | documents | `items` 1–500 | `BLOCK_TOO_MANY_ITEMS` |
@@ -3757,7 +3757,7 @@ None.
 
 > **Status:** Approved by the user, 2026-02-12 ("approve phase 7 as written, build it"). Source: the user's decisions of 2026-02-11 ("if I repeated the add to memory of the same pdf document the output should be the same"; search should not list menu actions). OrdinHost.md OH-MENU-1 to OH-MENU-4 and OrdinDesktop.md DSK-REC-51 consume these fields; ScreensModule.md SM-RL-7 sends them.
 
-- **SVC-MENU-1 `from_menu` on `ordin.send_message`, `started_from_menu` on `ConversationSummary`.** `OrdinSendMessageInput` gains `from_menu?: MenuAction`, where `MenuAction` is one of `"ask_about"`, `"add_to_memory"`, `"add_to_knowledge"` (snake_case strings; any other value → `SVC_INPUT_INVALID`, as for any field of the row). It is absent for a message the person typed. `ConversationSummary` (`ordin.list_conversations`) gains `started_from_menu: bool`, true when the first `person` message of the chain's first conversation was sent with `from_menu` (the same message `first_request` is cut from); it is serialised only when true, so a reader built before this amendment reads it as false. The catalogue row becomes `| ordin.send_message | { workspace_id, text, attachments?: Vec<ContentRef>, from_menu?: MenuAction } (text 1–8,000 characters; 0–20 attachments) | { accepted: true, position_in_queue: u8 } | Any | Change |  |`. No row is added; the catalogue's count is unchanged.
+- **SVC-MENU-1 `from_menu` on `ordin.send_message`, `started_from_menu` on `ConversationSummary`.** `OrdinSendMessageInput` gains `from_menu?: MenuAction`, where `MenuAction` is one of `"ask_about"`, `"add_to_memory"`, `"add_to_knowledge"` (snake_case strings; any other value → `SVC_INPUT_INVALID`, as for any field of the row). It is absent for a message the person typed. `ConversationSummary` (`ordin.list_conversations`) gains `started_from_menu: bool`, true when the first `person` message of the chain's first conversation was sent with `from_menu` (the same message `first_request` is cut from); it is serialised only when true, so a reader built before this amendment reads it as false. The catalogue row becomes `| ordin.send_message | { workspace_id, text, attachments?: Vec<ContentRef>, from_menu?: MenuAction } (text 1–16,384 characters, SVC-MSG-1; 0–20 attachments) | { accepted: true, position_in_queue: u8 } | Any | Change |  |`. No row is added; the catalogue's count is unchanged.
 
 ```gherkin
 Feature: A message sent from a menu says which menu (SVC-MENU-1)
@@ -5263,6 +5263,27 @@ Feature: Commands for the import from LeanIX (SVC-CI-1)
   Scenario: Error path — a build without leanix
     When register.leanix_read is called
     Then SVC_NOT_IN_THIS_VERSION is returned
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-30 — A longer message (SVC-MSG-1) (Approved 2026-12-30)
+
+> **Status:** Approved by the user 2026-12-30 ("raise the message limit and fix clear too"). Source: decision 156. **Mode:** greenfield. **derivedFromHld:** 0.99.48. Counterparts: phase-2c-shared-types-wire.md WIRE-MSG-1, OrdinHost.md OH-ANS-4.
+
+- **SVC-MSG-1** The `text` of `ordin.send_message` and of a `message` block is 1–16,384 characters, counted as Unicode scalar values.
+
+| Condition | Error |
+|---|---|
+| `ordin.send_message` with no text, or over 16,384 characters | `SVC_INPUT_INVALID` at `/input/text` |
+| A `message` block with no text, or over 16,384 characters | `BLOCK_TEXT_INVALID` at `/text` |
+
+```gherkin
+Feature: A longer message (SVC-MSG-1)
+  Scenario: Happy path — a message of 16,384 characters
+    Then it is accepted
+  Scenario: Error path — a message of 16,385 characters
+    Then the answer is SVC_INPUT_INVALID at /input/text
 ```
 
 **Gaps:** None.

@@ -12114,3 +12114,47 @@ Feature: The library lists the agent builder (SM-AL-9)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-30 (2) — A message that is too long is said to be, and Clear empties the message box (SM-MB-2, SM-CF-2) (Approved 2026-12-30)
+
+> **Status:** Approved by the user 2026-12-30 ("raise the message limit and fix clear too"). Source: decision 156. **Mode:** greenfield. **derivedFromHld:** 0.99.48. Amends SM-MB-1 and SM-CF-1. Counterparts: ServiceApi.md SVC-MSG-1, OrdinHost.md OH-ANS-4.
+
+*Found by reading the log:* Clear worked six times, each on a conversation with no messages, and started an empty conversation each time. What stayed on the screen was the unsent text in the message box.
+
+- **SM-MB-2 A message that is too long.** The message box takes text of any length and cuts nothing. While the text, without the spaces at its ends, is over 16,384 characters (Unicode scalar values, as SVC-MSG-1 counts), `conv-message-too-long` is shown under the box with the count, and **Send** and its keys do nothing until it is shorter.
+- **SM-CF-2 Clear empties the message box too.** What **Clear** does depends on what there is to clear. The conversation counts as having something when it has an item or an approval card, a message is on its way, Ordin is working, an agent holds it, or it has not been read yet.
+
+| Conversation | Message box | Clear |
+|---|---|---|
+| has something | any | asks with `confirm-clear-title` and `confirm-clear-body`; on **Clear** sends `ordin.start_fresh` as SM-CF-1 says and, when that answers `ok`, empties the box |
+| has nothing | has text | asks with `confirm-clear-box-title` and `confirm-clear-box-body`; on **Clear** empties the box, removes the error line and sends nothing |
+| has nothing | empty | the button is off; the **Clear** action of *Search or go to…* only puts the focus in the box |
+
+When `ordin.start_fresh` answers an error, the typed text stays.
+
+| Message id | Text |
+|---|---|
+| `conv-message-too-long` | This message has { $count } characters. The most is { $max }. Shorten it, or send it in parts. |
+| `confirm-clear-body` | Ordin forgets what was said here and starts a new conversation. This one stays readable in Earlier conversations. Summarise instead keeps this conversation going. What you typed in the message box is removed. |
+| `confirm-clear-box-title` | Clear what you typed? |
+| `confirm-clear-box-body` | There are no messages here to clear. What you typed in the message box is removed. |
+
+```gherkin
+Feature: A message that is too long (SM-MB-2)
+  Scenario: Error path — the text is over 16,384 characters
+    Then nothing is cut, the count is shown and Send is off until it is shorter
+
+Feature: Clear empties the message box too (SM-CF-2)
+  Scenario: Happy path — messages and typed text
+    Then Clear starts a new conversation and the box is empty
+  Scenario: Edge case — typed text only
+    Then Clear empties the box and ordin.start_fresh is not sent
+  Scenario: Edge case — nothing to clear
+    Then Clear is off
+  Scenario: Error path — Clear is refused
+    Then the typed text stays
+  Scenario: Error path — the conversation could not be read
+    Then Clear still sends ordin.start_fresh
+```
+
+**Gaps:** None.

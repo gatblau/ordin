@@ -152,6 +152,7 @@ conv-turn-failed = Ordin n'a pas pu obtenir de réponse cette fois-ci. Réessaye
 conv-header-conversation = Conversation
 conv-resize = Redimensionner la conversation
 conv-send = Envoyer
+conv-message-too-long = Ce message compte { NUMBER($count) } caractères. Le maximum est de { NUMBER($max) }. Raccourcissez-le ou envoyez-le en plusieurs parties.
 # SM-AB-1 : au-dessus du message d'un agent dont le nom n'est pas connu.
 conv-agent-speaker = Agent
 # SM-AB-2 : la barre au-dessus de la zone de message quand un agent tient la conversation.
@@ -250,7 +251,9 @@ home-new = nouveau
 
 confirm-cancel = Annuler
 confirm-clear-title = Effacer cette conversation ?
-confirm-clear-body = Ordin oublie ce qui a été dit ici et démarre une nouvelle conversation. Celle-ci reste lisible dans Conversations précédentes. Résumer poursuit au contraire cette conversation.
+confirm-clear-body = Ordin oublie ce qui a été dit ici et démarre une nouvelle conversation. Celle-ci reste lisible dans Conversations précédentes. Résumer poursuit au contraire cette conversation. Ce que vous avez saisi dans la zone de message est supprimé.
+confirm-clear-box-title = Effacer votre saisie ?
+confirm-clear-box-body = Il n’y a aucun message à effacer ici. Ce que vous avez saisi dans la zone de message est supprimé.
 
 quit-title = Quitter { $product } ?
 quit-body = { $count } agents travaillent encore. Ils s'arrêtent maintenant ; ce qu'ils ont écrit jusqu'ici est conservé.

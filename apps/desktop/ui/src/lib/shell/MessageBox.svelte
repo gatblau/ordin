@@ -6,6 +6,9 @@
     offered = { text };
   }
 
+  // SM-MB-2: the longest message, in characters as the service counts them (SVC-MSG-1).
+  export const MESSAGE_MAX_CHARS = 16_384;
+
   // SM-MB-1: the tallest the box grows, in pixels.
   const MAX_LINES = 12;
   const PANE_SHARE = 0.4;
@@ -26,10 +29,11 @@
     disabledBecause?: string;
     /** SM-AB-3: "Answer <agent>…" while an agent holds the conversation; none otherwise. */
     placeholder?: string;
+    /** What is typed and not sent; the panel empties it on Clear (SM-CF-2). */
+    text?: string;
   }
-  let { onsend, disabledBecause, placeholder }: Props = $props();
+  let { onsend, disabledBecause, placeholder, text = $bindable('') }: Props = $props();
 
-  let text = $state('');
   let busy = $state(false);
   let box = $state<HTMLTextAreaElement | null>(null);
 
@@ -60,13 +64,21 @@
     fit();
   });
 
+  // spec: ordin-desktop/components/ScreensModule#SM-MB-2
+  // Nothing typed or pasted is cut: over the limit the count is shown and Send is off.
+  const length = $derived.by(() => {
+    const value = text.trim();
+    return value.length > MESSAGE_MAX_CHARS ? [...value].length : value.length;
+  });
+  const tooLong = $derived(length > MESSAGE_MAX_CHARS);
+
   export function focus(): void {
     box?.focus();
   }
 
   async function send(): Promise<void> {
     const value = text.trim();
-    if (value === '' || busy || disabledBecause !== undefined) return;
+    if (value === '' || tooLong || busy || disabledBecause !== undefined) return;
     busy = true;
     const accepted = await onsend(value);
     busy = false;
@@ -86,7 +98,8 @@
     id="conversation-message-box"
     bind:this={box}
     bind:value={text}
-    maxlength="16384"
+    aria-invalid={tooLong ? 'true' : undefined}
+    aria-describedby={tooLong ? 'conversation-message-too-long' : undefined}
     {placeholder}
     rows="1"
     onkeydown={(e) => {
@@ -96,8 +109,9 @@
       }
     }}
   ></textarea>
+  {#if tooLong}<p class="message-box-note" id="conversation-message-too-long" role="status">{t('conv-message-too-long', { count: length, max: MESSAGE_MAX_CHARS })}</p>{/if}
   {#if disabledBecause !== undefined}<p class="message-box-note">{disabledBecause}</p>{/if}
-  <button type="submit" data-default="true" disabled={busy || disabledBecause !== undefined || text.trim() === ''}>{t('conv-send')}</button>
+  <button type="submit" data-default="true" disabled={busy || disabledBecause !== undefined || tooLong || text.trim() === ''}>{t('conv-send')}</button>
 </form>
 
 <style>

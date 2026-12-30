@@ -713,7 +713,7 @@ pub enum ResumeDecision {
 }
 ```
 - **JSON example:** `{"kind":"reject","approval_id":"0192a1c3-9a8b-7c6d-8e5f-4a3b2c1d0e9f","reason":"The person chose Not now."}`
-- **Validation:** `reason` 0–500 characters (assumed) → `RA_INPUT_TOO_LARGE`; `approval_id` must be the one the run paused on → `RA_RESUME_MISMATCH`; `Answer.text` 1–16,384 characters (amended January 2026, WIRE-ANS-1; was 1–4,000, assumed).
+- **Validation:** `reason` 0–500 characters (assumed) → `RA_INPUT_TOO_LARGE`; `approval_id` must be the one the run paused on → `RA_RESUME_MISMATCH`; `Answer.text` 1–32,768 characters (amended 2026-12-30, WIRE-ANS-2; was 1–16,384).
 
 ### RunSnapshot
 - **Crosses:** adapter → Session Supervisor (`read`), used by *Recovery after restart*.
@@ -1371,7 +1371,7 @@ pub struct MessageBlock {
 }
 ```
 - **JSON example:** `{"kind":"message","text":"Supplier analyst will compare the three quotes.","attachments":[]}`
-- **Validation:** `text` 1–8,000 characters (assumed) → `BLOCK_TEXT_INVALID`; `attachments` at most 20 (assumed) → `BLOCK_TOO_MANY_ITEMS`; `memory_used` at most 20 distinct ids → `BLOCK_TOO_MANY_ITEMS` (*amended January 2026, ADR-111*).
+- **Validation:** `text` 1–16,384 characters (amended 2026-12-30, WIRE-MSG-1; was 1–8,000) → `BLOCK_TEXT_INVALID`; `attachments` at most 20 (assumed) → `BLOCK_TOO_MANY_ITEMS`; `memory_used` at most 20 distinct ids → `BLOCK_TOO_MANY_ITEMS` (*amended January 2026, ADR-111*).
 
 ### QuestionBlock
 - **HLD trace:** `11-ux-guidelines.md:568` ("One question, two to four choices, an 'other' answer in words"); `09-decisions.md:1420` (Ask me: path names are the choices).
@@ -2489,7 +2489,7 @@ Every value below is chosen here, not given by the HLD, and needs confirmation:
 | LW-11 | Attachments per task | 50 |
 | LW-12 | Single-run wall-clock ceiling | 8 hours (crew maximum applied to single runs) |
 | LW-13 | Idle timeout range | 30–3,600 s |
-| LW-14 | Person question / answer | 0–16,000 / 1–16,384 characters (question amended January 2026, WIRE-PQ-1; answer amended January 2026, WIRE-ANS-1) |
+| LW-14 | Person question / answer | 0–16,000 / 1–32,768 characters (question amended January 2026, WIRE-PQ-1; answer amended 2026-12-30, WIRE-ANS-2) |
 | LW-15 | Final message | 32,768 characters |
 | LW-16 | Deny / reject reason | 500 characters |
 | LW-17 | Tool name | 128 characters |
@@ -2505,7 +2505,7 @@ Every value below is chosen here, not given by the HLD, and needs confirmation:
 | LW-27 | Approval message / command / files | 100,000 characters / 8,000 characters / 100 files |
 | LW-28 | Start-up report items / plain sentence | 200 / 200 characters |
 | LW-29 | Any block | 2 MiB (A-34's report figure extended to every kind) |
-| LW-30 | Message text / attachments | 8,000 characters / 20 |
+| LW-30 | Message text / attachments | 16,384 characters (amended 2026-12-30, WIRE-MSG-1; was 8,000) / 20 |
 | LW-31 | Question text / choice | 300 / 60 characters |
 | LW-32 | Form fields / label / choice options | 20 / 80 characters / 2–20 |
 | LW-33 | Documents block items | 500 |
@@ -2808,5 +2808,14 @@ None.
 > **Status: Approved by the user 2026-12-25.** derivedFromHld: 0.99.26. These assertions state what was built where the text above was silent; none changes what it says.
 
 - **W-TS-4 Refusal details.** `ServiceError` gains two more optional fields, under W-TS-1's rule: `conflicts: RegisterItemId[]`, set only with `RRT_STALE_BASE`; and the refused items with the reason for each, set only with `RRT_INVALID` and `RRT_RELATION_END_MISSING`.
+
+**Gaps:** None.
+
+## Amendment 2026-12-30 — A longer message (WIRE-MSG-1, WIRE-ANS-2) (Approved 2026-12-30)
+
+> **Status:** Approved by the user 2026-12-30 ("raise the message limit and fix clear too"). Source: decision 156. **Mode:** greenfield. **derivedFromHld:** 0.99.48. Amends LW-14, LW-30 and WIRE-ANS-1. Counterparts: OrdinHost.md OH-ANS-4 and OH-ANS-5, ServiceApi.md SVC-MSG-1, RuntimeAdapterInterface.md RA-ANS-2.
+
+- **WIRE-MSG-1** A message's text (`ordin.send_message.text` and the `message` block's `text`) is 1–16,384 characters. Over it → the refusals of LW-30, as before.
+- **WIRE-ANS-2** `ResumeDecision::Answer.text` is 1–32,768 characters for every adapter. Over it → `RA_INPUT_TOO_LARGE`, as before. The bound of a start's free text (LW-10) stays 16,384 characters.
 
 **Gaps:** None.

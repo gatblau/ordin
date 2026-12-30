@@ -264,6 +264,81 @@ describe('Clear leaves the panel empty (SM-CF-1)', () => {
   });
 });
 
+describe('Clear also empties the message box (SM-CF-2)', () => {
+  const clearButton = (target: HTMLElement): HTMLButtonElement => target.querySelector('button[aria-label="Clear"]') as HTMLButtonElement;
+  const boxOf = (target: HTMLElement): HTMLTextAreaElement => target.querySelector('textarea') as HTMLTextAreaElement;
+  const dialog = (): Element | null => document.body.querySelector('[role=dialog], dialog');
+  const confirm = async (): Promise<void> => {
+    [...(dialog()?.querySelectorAll('button') ?? [])].find((b) => text(b) === 'Clear')?.click();
+    await flush();
+  };
+  const type = async (target: HTMLElement, value: string): Promise<void> => {
+    boxOf(target).value = value;
+    boxOf(target).dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
+  };
+
+  // spec: ordin-desktop/components/ScreensModule#SM-CF-2
+  it('Happy path — with messages, the conversation and the typed text both go', async () => {
+    const { target, transport, seq } = await draw();
+    transport.on('ordin.start_fresh', ok({ conversation_id: uid('fresh') }));
+    transport.emit(event(LOCAL, seq(), { kind: 'block_shown', workspace_id: WS, block_id: uid('old'), block: message('An old answer.'), author: 'ordin' } as never));
+    await type(target, 'Not sent yet');
+    clearButton(target).click();
+    await flush();
+    expect(text(dialog())).toContain('What you typed in the message box is removed.');
+    await confirm();
+    expect(transport.commandsSent()).toContain('ordin.start_fresh');
+    expect(boxOf(target).value).toBe('');
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-CF-2
+  it('Edge case — with no messages, only the box is emptied and no conversation starts', async () => {
+    const { target, transport } = await draw();
+    await flush();
+    await type(target, 'Not sent yet');
+    clearButton(target).click();
+    await flush();
+    expect(text(dialog())).toContain('Clear what you typed?');
+    await confirm();
+    expect(boxOf(target).value).toBe('');
+    expect(transport.commandsSent()).not.toContain('ordin.start_fresh');
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-CF-2
+  it('Edge case — with nothing to clear, Clear is off', async () => {
+    const { target } = await draw();
+    await flush();
+    expect(clearButton(target).disabled).toBe(true);
+    await type(target, 'x');
+    expect(clearButton(target).disabled).toBe(false);
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-CF-2
+  it('Error path — a refused Clear keeps the typed text', async () => {
+    const { target, transport, seq } = await draw();
+    transport.on('ordin.start_fresh', err('OH_CREW_RUNNING', 'A crew is running.'));
+    transport.emit(event(LOCAL, seq(), { kind: 'block_shown', workspace_id: WS, block_id: uid('keep'), block: message('Keep me.'), author: 'ordin' } as never));
+    await type(target, 'Not sent yet');
+    clearButton(target).click();
+    await flush();
+    await confirm();
+    expect(boxOf(target).value).toBe('Not sent yet');
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-CF-2
+  it('Error path — a conversation that could not be read can still be cleared', async () => {
+    const { target, app, transport } = await draw();
+    transport.on('ordin.start_fresh', ok({ conversation_id: uid('fresh') }));
+    app.local.conversation.delete(WS);
+    await flush();
+    clearButton(target).click();
+    await flush();
+    await confirm();
+    expect(transport.commandsSent()).toContain('ordin.start_fresh');
+  });
+});
+
 // Only a reported failure is a failed turn, with Try again in the conversation (ScreensModule.md, amendment
 // 2026-02-28, SM-RF-4, SM-RF-5; SM-RF-2 keeps the Diagnostics record).
 describe('A failed turn (SM-RF-4, SM-RF-5)', () => {

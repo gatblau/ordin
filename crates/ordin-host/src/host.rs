@@ -38,7 +38,8 @@ pub(crate) const SEED_MAX_CHARS: usize = 16_384;
 const ORDIN_WALL_CLOCK_SECS: u32 = 28_800;
 const ORDIN_IDLE_SECS: u32 = 3_600;
 /// A message block's text (2C wire §7).
-pub(crate) const MESSAGE_MAX_CHARS: usize = 8_000;
+// spec: ordin-desktop/components/OrdinHost#OH-ANS-4
+pub(crate) const MESSAGE_MAX_CHARS: usize = 16_384;
 /// `waiting_blocks()`: at most 500.
 const WAITING_MAX: i64 = 500;
 pub(crate) const COMPONENT: &str = "ordin_host";
@@ -373,8 +374,7 @@ pub(crate) const FINISHED_TASKS_MAX: usize = 2;
 // spec: ordin-desktop/components/OrdinHost#OH-ANS-2
 pub(crate) const ATTACHED_NAME_MAX_CHARS: usize = 255;
 /// OH-ATT-1: the longest part of an "Attached:" line after "Attached: ", in characters. Twenty such
-/// lines, an 8,000-character message and three 1,001-character prefix lines stay within the
-/// runtime's 16,384-character turn (OH-ANS-2's bound).
+/// lines and a 16,384-character message stay within the runtime's 32,768-character turn (OH-ANS-5).
 // spec: ordin-desktop/components/OrdinHost#OH-ATT-1
 pub(crate) const ATTACHED_LINE_MAX_CHARS: usize = 255;
 /// OH-KP-1: the longest path for which an "Attached:" line also gives the file as a page's source, in characters.
@@ -429,6 +429,12 @@ impl OrdinHost {
                     5,
                     "ordin_host_direct_conversation",
                     include_str!("sql/sqlite_v5.sql"),
+                ),
+                // spec: ordin-desktop/components/OrdinHost#OH-ANS-4
+                (
+                    6,
+                    "ordin_host_longer_messages",
+                    include_str!("sql/sqlite_v6.sql"),
                 ),
             ],
             postgres: &[],
@@ -1613,11 +1619,7 @@ impl OrdinHost {
                     .map(|line| cut_chars(line, PREFIX_LINE_MAX_CHARS)),
             )
             .collect();
-        let mut composed = if lines.is_empty() {
-            text.to_owned()
-        } else {
-            format!("{}\n{text}", lines.join("\n"))
-        };
+        let mut composed = with_prefix_lines(&lines, text);
         // OH-RST-2: the history first, in the room the turn leaves, so the person's text is kept.
         // spec: ordin-desktop/components/OrdinHost#OH-RST-2
         if let Some(history) = restart_history {
@@ -2443,6 +2445,19 @@ pub(crate) async fn within<T>(
     f: impl std::future::Future<Output = T>,
 ) -> Option<T> {
     tokio::time::timeout(within, f).await.ok()
+}
+
+/// OH-ANS-5: the lines the host adds, then the turn's text. Lines that do not fit beside the text are
+/// cut at a whole line; the text, which holds the person's words, is not.
+// spec: ordin-desktop/components/OrdinHost#OH-ANS-5
+pub(crate) fn with_prefix_lines(lines: &[String], text: &str) -> String {
+    let room = ordin_runtime_adapter::MAX_ANSWER_CHARS.saturating_sub(text.chars().count() + 1);
+    let prefix = cut_at_line(&lines.join("\n"), room);
+    if prefix.is_empty() {
+        text.to_owned()
+    } else {
+        format!("{prefix}\n{text}")
+    }
 }
 
 /// `text` cut to at most `max` characters at the end of a whole line (OH-DIR-1).
