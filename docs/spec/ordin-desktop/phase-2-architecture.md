@@ -847,3 +847,25 @@ None.
 *Programs:* **T** is new: the ordin server in the team profile (ADR-151; OrdinServer.md SRV-TS-1). Build switches: `register` (desktop), `team-profile`, `team-workspace`, `team-memory`, `register-runtime`, `team-knowledge-server`. Every new edge points to an earlier phase, so the build order stays a DAG; no existing component gains an edge to a new crate except the Team Knowledge Service to its own `carrier` module. The Knowledge Query Server and Knowledge Reader rows are superseded by the Team Knowledge Server and are no longer built. Configuration: CFG-TS-1 (Configuration.md).
 
 **Gaps:** None.
+
+## Amendment 2026-12-30 — LeanIX Import (ADR-154)
+
+> **Status:** Approved by the user 2026-12-30. **derivedFromHld:** 0.99.46 (ADR-154, decision 154).
+
+| Component | Crate | Type | Phase | Dependencies | Complexity | Programs |
+|---|---|---|---|---|---|---|
+| LeanIX Import | `ordin-leanix-import` | module | 6 | LeanIX Adapter, Register Service | M | D |
+
+Both edges point to earlier phases (2 and 5), so the build order stays a DAG, and no existing component gains an edge. It is built with the switches `leanix` and `register` together. No shared type, setting or environment variable is added: its types belong to `ordin-leanix-import`, `ordin-leanix` and `ordin-register` and reach the screens through the generated TypeScript types.
+
+```mermaid
+flowchart LR
+    UI["Screens"] -->|"register.leanix_* (command bridge, person only)"| SVC["Service API"]
+    SVC --> LXI["LeanIX Import"]
+    LXI -->|"reads only"| LA["LeanIX Adapter"]
+    LA -->|"HTTPS GraphQL, the person's sign-in"| LX["LeanIX"]
+    LXI -->|"rows, for a preview"| RS["Register Service"]
+    SVC -->|"import what was confirmed"| RS
+```
+
+**Gaps:** None.

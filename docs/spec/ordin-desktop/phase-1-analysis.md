@@ -1265,3 +1265,22 @@ None blocking.
 | SA-GR-10 | Backing up *My agents* | Not part of this. | A separate decision. | None here. |
 
 **Open questions:** none blocking.
+
+## Amendment 2026-12-30 — Assumptions for the import from LeanIX (ADR-154)
+
+> **Status:** Approved by the user 2026-12-30. **derivedFromHld:** 0.99.46 (ADR-154, decision 154).
+
+| ID | Area | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|---|
+| SA-CI-01 | Everything is read each time | Each import reads all Fact Sheets of the chosen types; there is no list of change marks. | Trial of 2026-12-30: 500 applications with eight relations in about 1 s. Marks save few requests and can miss a change. | A second way of reading for workspaces of many tens of thousands. |
+| SA-CI-02 | Page size | 500, halved when an answer is too large. | The trial returned pages of 100, 250 and 500 in full, all far below 8 MiB. A full page of 1,000 was not seen. | A constant changes. |
+| SA-CI-03 | Long relation lists | A list comes whole; `totalCount` in the page shows when it does not. | The longest list of the trial came whole. Longer ones were not seen, and `totalCount` was asked for on one Fact Sheet, not in a page. | The list is read apart (LXI-3 point 4); when LeanIX refuses `totalCount` in a page, the read ends with its message and nothing is written. |
+| SA-CI-04 | Dates of a relation | They are `activeFrom` and `activeUntil`. | LeanIX's usual names; not asked for in the trial. | LXI-3 point 3 reads without them, and relations come without dates. |
+| SA-CI-05 | Asking by id | `FilterInput.ids` returns the Fact Sheets with those ids. | The trial read that the field exists and its type; it was not used. | LXI-7 point 2: nothing is reported as gone, and the rest works. |
+| SA-CI-06 | Values of the two selections | `businessCriticality` and `technicalSuitability` have the four values of LXI-5. | LeanIX's usual values; three of each are in the recorded data model. | An unknown value is counted and the register's value stays. |
+| SA-CI-07 | After a conflict | Once the person has imported, the same difference is not asked about again; the item's card goes on naming it. | The user's decision of 2026-12-30: keep the person's value and show the difference. Asking at every import would bury new differences. | One more list in the preview. |
+| SA-CI-08 | Types ticked at first | Applications, business capabilities, IT components and interfaces; later, the types the register already has from LeanIX. | The kinds the planning views use most. | A constant changes. |
+| SA-CI-09 | Items that are archived in LeanIX | They are not in the answer and are therefore reported as gone. | LeanIX lists active Fact Sheets unless asked otherwise. | They are imported as active; the filter gains one entry. |
+| SA-CI-10 | Two registers, one LeanIX workspace | Allowed. Links belong to a register. | Nothing ties a workspace to one register. | None. |
+
+**Open questions:** none blocking.

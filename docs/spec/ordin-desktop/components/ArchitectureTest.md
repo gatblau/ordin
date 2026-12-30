@@ -875,3 +875,28 @@ Feature: Methods of another service with a guarded name (ARCH-RG-1)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-30 — LeanIX Import (ARCH-CI-1) (ADR-154)
+
+> **Status:** Approved by the user 2026-12-30. **derivedFromHld:** 0.99.46 (ADR-154, decision 154).
+
+- **ARCH-CI-1** One crate row is added. `ordin-register` and the two LeanIX crates keep their lists, so neither side depends on the other.
+
+| Crate | Phase | Programs | Direct dependencies |
+|---|---|---|---|
+| `ordin-leanix-import` | 6 | D | `ordin-leanix`, `ordin-register` |
+
+It is `not yet built` until Playbook §7.40 step 4.
+
+```gherkin
+Feature: LeanIX Import in the architecture test (ARCH-CI-1)
+  Scenario: Happy path — the two edges pass
+    Then the architecture test passes on the crates as specified
+  Scenario: Edge case — the server
+    Then apps/server has no path to ordin-leanix-import
+  Scenario: Error path — a shortcut
+    Given ordin-register made to depend on ordin-leanix
+    Then the architecture test fails naming that edge
+```
+
+**Gaps:** None.

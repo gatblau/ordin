@@ -292,6 +292,8 @@ pub enum WriteError {
 }
 ```
 
+The two reads of whole types, `bulk_page` and `bulk_relation`, are in *Internal Logic* §9 (LXA-BR, ADR-154).
+
 **Called by** (each interaction is listed on the caller's side too):
 
 | Public item | Called by |
@@ -303,6 +305,7 @@ pub enum WriteError {
 | `data_model`, `fact_sheet`, `fact_sheets`, `bookmarks`, `bookmark` | LeanIX Service, read tools and the approval text |
 | `check_create_fact_sheet`, `check_update_fact_sheet` | LeanIX Service, before an approval card is asked |
 | `create_fact_sheet`, `update_fact_sheet`, `create_bookmark` | LeanIX Service, after an approval |
+| `workspace`, `needs_sign_in`, `data_model`, `bulk_page`, `bulk_relation` | LeanIX Import (LeanixImport.md; *added 2026-12-30, ADR-154*) |
 | `Patch::*` | LeanIX Service, when it turns a tool's changes into patches |
 
 ### Example
@@ -407,6 +410,51 @@ and returns `FactSheet { id: "6a1f…-c3", name: "Customer Analytics", fs_type: 
 ### 8. `forget_session`
 
 Takes the cache lock, empties it (both passes) and clears `renewal_failed_for`. Then `window.clear_storage()`; a `WindowError` → `LEANIX_WINDOW_UNAVAILABLE` and log `leanix.window_clear_failed`, after the pass is already dropped.
+
+### 9. Reading whole types (LXA-BR-1 to LXA-BR-3) (*added 2026-12-30, ADR-154; Approved by the user 2026-12-30; derivedFromHld: 0.99.46*)
+
+Called by LeanIX Import only (LeanixImport.md LXI-3, LXI-7).
+
+```rust
+pub struct BulkRead { pub fs_type: GraphqlName, pub ids: Option<Vec<FactSheetId>> /* 1–500 */, pub fields: Vec<GraphqlName> /* 0–30 */,
+    pub relations: Vec<BulkRelation> /* 0–12 */, pub lifecycle: bool, pub relation_dates: bool,
+    pub first: u32 /* 1–500 */, pub after: Option<String> /* 1–1,024 */ }
+pub struct BulkRelation { pub name: GraphqlName, pub fields: Vec<GraphqlName> /* 0–5 */ }
+pub struct BulkPage { pub items: Vec<BulkFactSheet>, pub total: u64, pub next: Option<String> }
+pub struct BulkFactSheet { pub id: FactSheetId, pub name: String, pub fs_type: String,
+    pub fields: serde_json::Map<String, serde_json::Value>, pub lifecycle: Option<Vec<BulkPhase>>,
+    pub relations: std::collections::BTreeMap<String, BulkRelationList> }
+pub struct BulkPhase { pub phase: PhaseName, pub start_date: Option<chrono::NaiveDate> }
+pub struct BulkRelationList { pub total: u64, pub ends: Vec<BulkEnd> }
+pub struct BulkEnd { pub relation_id: String, pub target: FactSheetId, pub fields: serde_json::Map<String, serde_json::Value>,
+    pub active_from: Option<chrono::NaiveDate>, pub active_until: Option<chrono::NaiveDate> }
+impl LeanixAdapter {
+    pub async fn bulk_page(&self, req: &BulkRead) -> Result<BulkPage, LeanixError>;
+    pub async fn bulk_relation(&self, id: &FactSheetId, fs_type: &GraphqlName, relation: &BulkRelation, relation_dates: bool, first: u32 /* 1–10,000 */)
+        -> Result<BulkRelationList, LeanixError>;
+}
+```
+
+- **LXA-BR-1 A page.** `query BulkPage($first: Int!, $after: String, $filter: FilterInput!) { allFactSheets(first: $first, after: $after, filter: $filter) { totalCount pageInfo { hasNextPage endCursor } edges { node { id name type ... on <fs_type> { <fields> lifecycle { phases { phase startDate } } <relations> } } } } }`, with each relation as `<rel> { totalCount edges { node { id <relation fields> activeFrom activeUntil factSheet { id } } } }`. `activeFrom activeUntil` are there only with `relation_dates`, `lifecycle` only when asked for. The filter is that of §6 step 3, plus `"ids": [...]` when `ids` is given. An argument outside its limit → `LEANIX_ARGUMENT_INVALID`, and nothing is sent.
+- **LXA-BR-2 One relation list.** `query BulkRelation($id: ID!, $first: Int!) { factSheet(id: $id) { ... on <fs_type> { <rel>(first: $first) { … } } } }` with the same content of the list.
+- **LXA-BR-3 Rules of §1 and §6 that hold.** Both are reads: status, renewal of the pass, waiting and new tries follow §1 step 4, and an `errors` array follows §6. The answer is held to `MAX_RESPONSE_BYTES`; above it `LEANIX_TOO_LARGE`. A node without `id`, `name` or `type`, a relation entry without `id` or `factSheet.id`, or a list without `totalCount` → `LEANIX_RESPONSE_INVALID`. A date is read from the first ten characters; one that is not a date is `None`. The operation names in the log are `bulk_page` and `bulk_relation`. The agents' tools keep their page limit of 100.
+
+```gherkin
+Feature: Reading whole types (LXA-BR)
+  Scenario: Happy path — a page with relations
+    Given a stand-in with two applications, one with three relations
+    Then both are returned, with the ids of the relations and of their other ends
+  Scenario: Edge case — by id
+    When a page is asked for with two ids
+    Then the filter holds the type and both ids
+  Scenario: Edge case — a phase without a date
+    Then the phase is returned with no start date
+  Scenario: Error path — over the limit
+    Given an answer of more than 8 MiB
+    Then LEANIX_TOO_LARGE is returned and it is not asked for again by the adapter
+  Scenario: Error path — a page of 501
+    Then LEANIX_ARGUMENT_INVALID is returned and nothing was sent
+```
 
 ## Data Model
 

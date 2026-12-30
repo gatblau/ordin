@@ -12035,3 +12035,56 @@ Feature: No Publish where Ordin keeps it in step (SM-RG-75)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-30 — Import from LeanIX (SM-CI-1 to SM-CI-7) (ADR-154; UX-A135)
+
+> **Status:** Approved by the user 2026-12-30. **derivedFromHld:** 0.99.46 (ADR-154, decision 154). Amends SM-RG-57 (one entry). Data: ServiceApi.md SVC-CI-1; RegisterService.md RGS-CI-2 to RGS-CI-9. SM-RG-20 and SM-RG-30 hold. Shown only in builds that answer `register.leanix_choices`.
+
+- **SM-CI-1 The entry.** In the register's menu (SM-RG-57), **Import from LeanIX…** follows **Import…**, on "Your draft" only. It opens a page in the centre of the element list, with the register's name under the heading as SM-RG-31 says. The page has one main action at a time and **Cancel**. Leaving it before the import writes nothing.
+- **SM-CI-2 What to bring in.** "Copies items from your LeanIX workspace AcmeWs into Payments programme. Nothing in LeanIX is changed." Then the eleven types as tick boxes, ticked as `register.leanix_choices` says, and **Read LeanIX**, disabled with none ticked. LeanIX not connected, or its sign-in ended: the page says so in the sentence of the code and its main action is **Open Settings**, which opens **Settings › LeanIX**; coming back, the page reads the choices again.
+- **SM-CI-3 While reading.** "Reading applications: 500 of 1,200", from `register.leanix_progress` every second, spoken by a screen reader at each new type only, and **Stop**. After a stop, or a failure with its sentence, the page is that of SM-CI-2 with the same ticks. Closing the tab stops the read.
+- **SM-CI-4 The preview.** "38 new · 4 changed · 2,410 the same". Below, each part only when it has something, in this order:
+  1. **Different in both.** "You and LeanIX both changed these. Yours stays unless you choose LeanIX's." Each row has the item, the field, **Yours** and **LeanIX's** with both values, and the choice between them, set to **Yours**. **Use LeanIX's for all** and **Keep all mine** stand in the part's ⋯ menu.
+  2. **No longer in LeanIX.** "These stay in your register unless you tick them." Items and links, each with a tick box, unticked, and **Delete all of these too** as a tick box of its own. "An item can also be missing because you may not see it in LeanIX."
+  3. **Deleted here earlier.** "You deleted these, so they stay away unless you tick them." As above, with **Bring all of these back**.
+  4. **New and changed**, by name, folded.
+  5. **Not brought in.** One line for each entry of `not_brought` and one for each reason of `refused` with its number, folded: "Contract: 12 items. Your register has no such type." Entries of `relation_has_no_place` share one line: "Links of 9 other kinds, which your register does not have." With `same_name` above 0: "7 new items have the same name as an item you already have. They are added beside it."
+  A part whose list stops at 500 says "The first 500 of 1,204." and its choice for all covers every one.
+- **SM-CI-5 Importing.** The verb is **Import 42 items**, counting new, changed, chosen, deleted and brought back; it is **Done** at 0. When something is ticked under point 2, a confirmation (UX-A57) names the number: "Deletes 3 items and 12 links from your draft." With a shared register the page adds "Your team's register does not change until you publish.", or, while `shared.in_step` is true (SM-RG-75), "These changes then go to your team like the rest of the workspace." before the person imports. Afterwards: "Imported 42 items. You kept your own value in 3 places." `RGS_IMPORT_STALE` shows its sentence with **Read LeanIX** as the main action and the same types.
+- **SM-CI-6 On an item.** The element card on "Your draft" has, after its fields, "From LeanIX, read 30 December 2026." and, for each entry of `differs`, "LeanIX has another description:" with the value, folded when it is longer than three lines. It has no button; the item is changed with **Edit…**. On the shared tier the part is not drawn.
+- **SM-CI-7 Rules.** Every act can be done by keyboard, both values of a difference are read with the words **Yours** and **LeanIX's**, and nothing rests on colour alone. Values are shown as text, never as formatted content or a link. Every text is in the four catalogues, and none names a company.
+
+| Condition | Shown |
+|---|---|
+| `LEANIX_NOT_CONNECTED`, `LEANIX_SIGN_IN_NEEDED` | the sentence and **Open Settings** |
+| any other `LEANIX_` or `LXI_` code | the sentence above the choices, and **Read LeanIX** |
+| `LXI_STOPPED` | the choices, without a message |
+| `RGS_IMPORT_STALE` | the sentence and **Read LeanIX** |
+
+```gherkin
+Feature: Import from LeanIX (SM-CI-1 to SM-CI-7)
+  Scenario: Happy path — a first import
+    Given LeanIX is connected and the register is empty
+    When the person chooses Import from LeanIX, Read LeanIX and Import
+    Then the element list shows the items and the page says how many came in
+  Scenario: Happy path — both changed a description
+    Then both values are shown, Yours is chosen, and after the import the card names LeanIX's value
+  Scenario: Edge case — nothing new
+    Then the page says how many are the same and its main action is Done
+  Scenario: Edge case — the page is left at the preview
+    Then register.leanix_apply was never sent
+  Scenario: Edge case — an item is gone from LeanIX
+    Then it is unticked, and it is there after the import
+  Scenario: Edge case — the shared register
+    Then the menu does not have the entry
+  Scenario: Edge case — keyboard only
+    Then types, choices, ticks, Stop and Import can be used with the keyboard alone
+  Scenario: Edge case — a register kept in step
+    Then the page says before Import that the changes go to the team
+  Scenario: Error path — the sign-in has ended
+    Then the page says so and its main action is Open Settings
+  Scenario: Error path — the register changed since
+    Then the page says so and Read LeanIX reads the same types again
+```
+
+**Gaps:** None.

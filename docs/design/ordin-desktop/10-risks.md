@@ -443,6 +443,9 @@
 - **R-156 — A planted document teaches Ordin something harmful.** *Added in revision 0.99.42 (ADR-153).* Learning never widens permissions, relaxes a rule or removes a check; findings are in general words and quote nothing; gaps seen only in work that read outside material bring no proposal.
 - **R-157 — Nobody answers tickets.** *Added in revision 0.99.42 (ADR-153).* After 30 days the sender is told and may make an arrangement of their own; a repository shows how many tickets wait and for how long.
 - **R-158 — A ticket shows private work to others.** *Added in revision 0.99.42 (ADR-153).* The person reads the exact text and who can read it before it is sent, and the text passes the content check.
+- **R-159 — An import replaces the person's own work.** *Added in revision 0.99.46 (ADR-154, decision 154).* Each field is compared with what LeanIX said last; where both changed it, the person's value stays and both are shown. Nothing is written before the preview is confirmed, and the import is written as a whole or not at all.
+- **R-160 — Items look gone from LeanIX when they are only out of sight.** *Added in revision 0.99.46 (ADR-154, decision 154).* They are listed, unticked, and deleted only when the person ticks them; Ordin asks LeanIX for them by id first, and lists nothing as gone when a kind was not read in full.
+- **R-161 — LeanIX changes the interface or refuses large reads.** *Added in revision 0.99.46 (ADR-154, decision 154).* The interface is the one LeanIX's own pages use, without a promise from the vendor. A page that is too large is asked for in halves; a form that cannot be read ends the import with nothing written.
 
 ## Alternatives considered
 

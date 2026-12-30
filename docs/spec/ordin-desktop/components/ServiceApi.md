@@ -5224,3 +5224,45 @@ Feature: Commands for tickets (SVC-GR-1)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-30 — Commands for the import from LeanIX (SVC-CI-1) (ADR-154)
+
+> **Status:** Approved by the user 2026-12-30. **derivedFromHld:** 0.99.46 (ADR-154, decision 154). Adds to SVC-RG-1. Counterparts: LeanixImport.md LXI-1 to LXI-8; RegisterService.md RGS-CI-8, RGS-CI-9; ScreensModule.md SM-CI-1 to SM-CI-7. The TypeScript types are regenerated.
+
+- **SVC-CI-1** Five rows join the **Register** group. All are Local, the person's own (`PERSON_ONLY_COMMANDS`), and reached by no agent tool, workflow step or Remote API route.
+
+| Command | Input | Result | Kind | Budget | Method |
+|---|---|---|---|---|---|
+| `register.leanix_choices` | `{ at }` | `LeanixChoices` | Read | Interactive | `LeanixImport::choices` |
+| `register.leanix_read` | `{ at, types: CoreType[] }` | `LeanixPreview` | Change | WaitsForPerson | `LeanixImport::read` |
+| `register.leanix_progress` | `{}` | `LeanixProgress \| null` | Read | Interactive | `LeanixImport::progress` |
+| `register.leanix_stop` | `{}` | `{}` | Change | Interactive | `LeanixImport::stop` |
+| `register.leanix_apply` | `{ at, import_id, picks: ConnectorPicks }` | `ConnectorDone` | Change | WaitsForPerson | `Register::apply_change_set` |
+
+  1. `types` holds at most 12 entries and each list of `picks` 1 to 500, otherwise `SVC_INPUT_INVALID`.
+  2. The five need the switches `register` and `leanix`; without either the answer is `SVC_NOT_IN_THIS_VERSION`.
+  3. `register.leanix_read` keeps the budget of 11 minutes, so the limit of 10 minutes of LXI-3 ends first.
+  4. `register.get` answers `sources` (RGS-CI-9).
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| A list that is too long, or an empty `these` | `Err(permanent)` | `SVC_INPUT_INVALID` | as today |
+| A build without a switch | `Err(permanent)` | `SVC_NOT_IN_THIS_VERSION` | as today |
+| Any refusal of the owner | as the owner's | the `LXI_`, `LEANIX_` or `RGS_` code | sentence |
+
+```gherkin
+Feature: Commands for the import from LeanIX (SVC-CI-1)
+  Scenario: Happy path — read, look, import
+    When register.leanix_read and then register.leanix_apply are called with the id of the preview
+    Then the counts of the answer are those of the preview
+  Scenario: Edge case — an agent asks
+    Then no session is offered any of the five commands
+  Scenario: Edge case — progress while reading
+    Given a read under way
+    Then register.leanix_progress answers within its budget with the type, the number read and the total
+  Scenario: Error path — a build without leanix
+    When register.leanix_read is called
+    Then SVC_NOT_IN_THIS_VERSION is returned
+```
+
+**Gaps:** None.

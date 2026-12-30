@@ -617,3 +617,34 @@ Feature: Tables for tickets and gaps (DM-GR-1)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-30 — What another tool last said (DM-CI-1) (ADR-154)
+
+> **Status:** Approved by the user 2026-12-30. **derivedFromHld:** 0.99.46 (ADR-154, decision 154). Owner: `ordin-register`, module `register`, its next forward step (SQLite): step 7 when DM-RG-6 is built first, step 6 otherwise; the later of the two takes the higher number. The two touch no common table in a way that depends on their order. Counterpart: RegisterService.md RGS-CI-3, RGS-CI-8.
+
+- **DM-CI-1**
+
+```sql
+ALTER TABLE register_links ADD COLUMN supplied TEXT;   -- JSON object: the values of the last import; NULL = none known
+```
+
+Nothing is dropped, narrowed or filled in. The column is only read by RGS-CI-3 and RGS-CI-9, so going back means leaving it unread.
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| The step fails | the start stops; the file is as it was | `JRNL_MIGRATION_FAILED` (existing) | as today |
+| A build from before this step opens the database | the start stops | `JRNL_SCHEMA_NEWER` (existing) | as today |
+
+```gherkin
+Feature: What another tool last said (DM-CI-1)
+  Scenario: Happy path — a register in use
+    Given links without the column
+    When the step runs
+    Then every link is as it was and supplied is NULL
+  Scenario: Edge case — an empty database
+    Then every step runs
+  Scenario: Error path — the step fails
+    Then JRNL_MIGRATION_FAILED is reported and the file is as it was
+```
+
+**Gaps:** None.

@@ -3826,3 +3826,25 @@ OQ-31 settled by the user, January 2026, for ADR-044: no written confirmation is
   - *Pull requests without tickets.* Rejected by the user: the need and the declined ideas would leave no trace.
   - *Tickets for My agents.* Rejected: a person without an account could no longer improve their own agents.
   - *A large comparison before building.* Rejected by the user; the evaluation of causes is the one gate.
+
+### ADR-154 — The register is filled from LeanIX one way, field by field, after a preview (*revision 0.99.46*)
+
+- **Status.** Approved by the user 2026-12-30. Builds on ADR-148 to ADR-150 (LeanIX with the person's own sign-in) and ADR-151 (the register's connector boundary, whose import operation it replaces).
+- **Decision.**
+  1. A person copies chosen kinds of items from their LeanIX workspace into their own draft. Nothing is written in LeanIX. The import itself sends nothing to the team: the draft reaches a shared register as any other change does, by a publish or, in a team workspace kept in step (decision 153), by itself. The page says which before the person imports.
+  2. A new component, LeanIX Import, reads and translates. The Register Service compares and writes. Neither the register nor the LeanIX components know each other.
+  3. Every import reads all items of the chosen kinds, in pages, and compares them on this computer. Only what differs is written.
+  4. The register remembers what LeanIX said last about each field. A field only one side changed takes that side's value. A field both changed keeps the person's value and shows LeanIX's (user decision 2026-12-30).
+  5. An imported item's id is worked out from LeanIX's id, so two people sharing a register do not make it twice.
+  6. Items gone from LeanIX, and items the person deleted here, are listed and left as they are unless ticked.
+- **Context.** The register starts empty, and many people who would use it have their inventory in LeanIX. The import operation specified with ADR-151 replaced whole items, lost the person's edits and did not mark published items as changed. A trial on 2026-12-30 against a real workspace read hundreds of applications with their relations in about a second, and was refused by LeanIX's Integration API without administrator rights.
+- **Consequences.**
+  - 00 — decision 154, two glossary terms. 02 — LeanIX Import. 03 — sequence *Fill the register from LeanIX*. 04 — Last imported value. 08 — reading whole types. 10 — R-159 to R-161. 11 — UX-A135.
+  - A workspace of tens of thousands of items takes minutes at each import, because everything is read.
+  - Kinds and fields with no place in the register are counted and shown, never forced into it.
+- **Alternatives considered.**
+  - *Read only what changed since last time.* Rejected: it saves a few requests out of about ten, and misses a change whenever LeanIX does not move an item's date.
+  - *LeanIX's Integration API or an API token.* Rejected: both need an administrator.
+  - *LeanIX always wins, or ask about every difference before importing.* Rejected by the user in favour of keeping the person's value and showing the difference.
+  - *Let the register call LeanIX itself.* Rejected: the register would depend on one vendor's product.
+  - *Two-way exchange.* Not part of this decision; changes in LeanIX stay with the approval card of ADR-148.

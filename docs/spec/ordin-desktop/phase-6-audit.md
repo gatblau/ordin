@@ -1173,3 +1173,34 @@ None.
 **What only the build can show.** The answers to playbook §7.39 step 1, and whether Ordin passes the evaluation of causes.
 
 **Gaps:** none. **Verdict: passed.** Approved by the user 2026-12-28.
+
+## Audit of 2026-12-30 — Import from LeanIX (revision 0.99.46, ADR-154)
+
+> **derivedFromHld:** 0.99.46. Scope: LeanixImport.md and the amendments named RGS-CI, LXA-BR, SVC-CI, DSK-CI, SM-CI, ARCH-CI, EH-CI, DM-CI, SA-CI and playbook §7.40.
+
+| Item | Result |
+|---|---|
+| Data models with types and limits | Pass — one added column (DM-CI-1); the shapes of LXI, LXA-BR and RGS-CI-1 to RGS-CI-9 with their limits |
+| Inputs, outputs, steps and errors of every action | Pass |
+| No banned phrase | Pass (searched) |
+| Three or more scenarios and two or more error rows for each component | Pass |
+| Every code in the registry and in the retryability column | Pass — 5 new codes (EH-CI-1). Nothing is built yet, so the codes were listed from the rules of the specs; the `RGS_`, `LEANIX_` and `SVC_` codes they name were each looked up in ErrorHandling.md |
+| Both sides of every interaction | Pass — listed as counterparts in each section |
+| Build order without a loop | Pass — phase 6 on phases 2 and 5; no existing crate gains an edge |
+| Settings and variables | Pass — none added |
+| Each spec stands alone | Pass — LeanixImport.md copies the shapes it uses |
+| Assumptions, open questions | Pass — SA-CI-01 to SA-CI-10; none blocking |
+| Examples | Pass — LeanixImport.md and RGS-CI |
+| Security of every entry | Pass — the person's commands only; text from LeanIX is data; reads only |
+| Speed | Pass — 10 s for the preview and 10 s for the import at 5,000 elements and 20,000 relations |
+| Locale | Pass |
+| Destructive schema change | None |
+| Decisions in the design, not in a spec | Pass — ADR-154 |
+| Pins and changelog | Pass — 0.99.46 in every section and in 99-changelog.md |
+| New terms in the glossary | Pass — two |
+
+**Compared with the code.** Relation directions, value names, draft states and the worked-out id were read in `crates/ordin-types/src/domain/register.rs`, `crates/ordin-types/src/domain/register/rules.rs` and `crates/ordin-register/src/store.rs`. The defects listed in RGS-CI were found by reading, not by running.
+
+**What only a real workspace can show.** SA-CI-03 to SA-CI-06, answered by playbook §7.40 step 7. Each has a way out that writes nothing wrong.
+
+**Gaps:** none. **Verdict: passed.** Approved by the user 2026-12-30.

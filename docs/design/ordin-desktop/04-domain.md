@@ -473,6 +473,7 @@ Key fields are named without types; `/spec` fixes types and shapes.
 - **Gap, RunCount** (revision 0.99.42; ADR-153). Owned by Self Improvement. A Gap belongs to one Problem once a second gap like it exists; it carries a cause, a signal and the agent, the skill where known, and no content of the work. A RunCount is the number of runs of one agent on one kind of work on one day.
 - **Ticket, TestRun** (revision 0.99.42; ADR-153). Owned by the Authoring Service. A Ticket is this computer's record of an issue in an agent repository, or of a change record in *My agents*: its state, its fingerprint and the change it led to.
 - **PartGrouping** (revision 0.99.42; ADR-153). Optional metadata of a Skill or a Command: whose work it judges, and which kinds of sensitive information it uses.
+- **Last imported value** (revision 0.99.46; ADR-154). Part of the link between a register item and its counterpart in another tool: the values that tool had at the last import. Kept on this computer, never shared, deleted with the link. An item made by an import has an id worked out from the tool, its workspace and the counterpart's id, so two people who import the same source make the same item.
 
 ## Data Lifecycle
 

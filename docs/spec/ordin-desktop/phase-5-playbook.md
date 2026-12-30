@@ -1896,3 +1896,15 @@ None. G-SY-1 is closed (CatalogueService.md CAT-TA-1 to CAT-TA-5).
 8. **Gaps and their causes.** OH-SI-1, OH-SI-2, OH-GR-1 to OH-GR-6, SelfImprovement.md with SI-GR, `PROPOSALS_ON = false`. After 7. Gate: `cargo test -p ordin-self-improvement -p ordin-host`.
 9. **Commands and screens.** SVC-SI-1, SVC-GR-1, SM-SI-1, SM-GR. After 8; the screens for tickets and *My agents* may follow 7. Gate: `cargo test -p ordin-service-api -p ordin-desktop`, the whole suite of `apps/desktop/ui`, the check of recorded requests, the keyboard alone.
 10. **The evaluation of causes.** OH-GR-9 on both assistants. After 8. Passed → `PROPOSALS_ON = true`. Not passed → it stays off, the rest is delivered, and the result goes to the user. Then one full gate, with `make doc-ref-check`.
+
+## 7.40 Import from LeanIX (*added 2026-12-30, decision 154, ADR-154; Approved by the user 2026-12-30*)
+
+> derivedFromHld: 0.99.46. Specs: LeanixImport.md; RegisterService.md RGS-CI-1 to RGS-CI-9; LeanixAdapter.md LXA-BR-1 to LXA-BR-3; ServiceApi.md SVC-CI-1; OrdinDesktop.md DSK-CI-1; ScreensModule.md SM-CI-1 to SM-CI-7; ArchitectureTest.md ARCH-CI-1; ErrorHandling.md EH-CI-1; DatabaseMigrations.md DM-CI-1. Not at the same time as §7.37, which changes the same crate; either may come first. Every gate runs on the test server, and no automated test contacts LeanIX.
+
+1. **Codes and the column.** EH-CI-1, DM-CI-1. Gate: `cargo test -p ordin-localisation -p ordin-register`, with the step run on a copy of a database that has links.
+2. **The register takes rows from a connector.** RGS-CI-1 to RGS-CI-9; `import_change_set` goes, and its callers in `crates/ordin-register/tests/several_registers.rs`, `crates/ordin-register/tests/local_tier.rs` and `apps/server/tests/register.rs` use the new functions. First a failing test for each of the six defects. After 1. Gate: `cargo test -p ordin-register`, one test for each scenario row, and 5,000 elements with 20,000 relations read and applied in 10 s each.
+3. **Whole types from LeanIX.** LXA-BR-1 to LXA-BR-3. Stands alone. Gate: `cargo test -p ordin-leanix`.
+4. **The import.** LeanixImport.md, ARCH-CI-1. After 2 and 3. Gate: `cargo test -p ordin-leanix-import -p ordin-arch-test`, with a stand-in of 5,000 Fact Sheets.
+5. **Commands and the program.** SVC-CI-1, DSK-CI-1. After 4. Gate: `cargo test -p ordin-service-api -p ordin-desktop` with the default switches and with none.
+6. **Screens.** SM-CI-1 to SM-CI-7 in four languages. After 5. Gate: the whole suite of `apps/desktop/ui`, the catalogue check, the check of recorded requests, and the keyboard alone.
+7. **One import by the person.** On the Mac that can reach LeanIX, into a new register: a first import, a second with nothing changed, and one after a change in LeanIX. It answers SA-CI-03 to SA-CI-06. Then one full gate, with `make doc-ref-check`.

@@ -2628,3 +2628,32 @@ sequenceDiagram
         TKN--)KQC: More found (until 5 s)
     end
 ```
+
+### Sequence: Fill the register from LeanIX (*added in revision 0.99.46, ADR-154, decision 154; Approved by the user 2026-12-30*)
+
+**Trigger:** the person chooses **Import from LeanIX…** in the register's menu. **Result:** the chosen items are in the person's draft, or nothing is written. **Error posture:** a stop, a lost connection or an ended sign-in while reading leaves the register as it was; a register that changed after the preview is read again; what is missing in LeanIX is deleted only when the person ticks it.
+
+```mermaid
+sequenceDiagram
+    actor P as Person
+    participant LI as LeanIX Import
+    participant LA as LeanIX Adapter
+    participant LX as LeanIX
+    participant RS as Register Service
+    P->>LI: kinds of items, Read LeanIX
+    loop each kind, page by page
+        LI->>LA: next page
+        LA->>LX: read, with the person's sign-in
+        LX-->>LI: items and relations
+    end
+    LI->>RS: rows
+    RS->>RS: compare field by field with the draft and the last import
+    RS-->>P: new, changed, different in both, gone, left out
+    alt the person confirms
+        P->>RS: Import, with the choices made
+        RS->>RS: write all in one step
+        RS-->>P: what came in and what was kept
+    else the person leaves
+        Note over P,RS: nothing is written
+    end
+```

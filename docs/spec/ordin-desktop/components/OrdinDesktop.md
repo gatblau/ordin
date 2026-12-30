@@ -4650,3 +4650,28 @@ Feature: The architecture is kept in step (DSK-RG-19)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-30 — Joining LeanIX and the register (DSK-CI-1) (ADR-154)
+
+> **Status:** Approved by the user 2026-12-30. **derivedFromHld:** 0.99.46 (ADR-154, decision 154). Counterparts: LeanixImport.md; ServiceApi.md SVC-CI-1.
+
+- **DSK-CI-1** With `register` and `leanix`, both on by default (DSK-RG-14), the program makes `LeanixImport::new(adapter, register)` after the Register Service has started, with the one LeanIX Adapter of row 3.30b, and answers the five commands of SVC-CI-1 with it. At shutdown it calls `stop` before the Journal closes. The crate has no table, no background work and no tool provider. Without either switch the crate is not built.
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| A command in a build without a switch | `Err(permanent)` | `SVC_NOT_IN_THIS_VERSION` | as today |
+| Ordin is closed while a read is under way | the read ends | `LXI_STOPPED` | none; nothing was written |
+
+```gherkin
+Feature: Joining LeanIX and the register (DSK-CI-1)
+  Scenario: Happy path — one sign-in
+    Given LeanIX is connected in Settings
+    Then the import reads with that sign-in and opens no window
+  Scenario: Edge case — a build without leanix
+    Then the program has no path to ordin-leanix-import and the register works as before
+  Scenario: Error path — closed while reading
+    When Ordin is closed during a read and started again
+    Then the register is as it was and nothing is being read
+```
+
+**Gaps:** None.

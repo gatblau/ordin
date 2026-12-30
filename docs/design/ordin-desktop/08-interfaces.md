@@ -138,3 +138,4 @@ Names and shapes only. Field names, types, codes and file schemas are fixed in `
 
 - **GitHub issues, as the person** (ADR-127): find, open and comment on an issue in an agent repository on github.com, through the Project Service's existing `gh api` route, after an approval card. GitLab: not in this revision.
 - **Tickets in agent repositories** (revision 0.99.42, ADR-153): the same route also lists, reads, labels (`ordin-accepted`), reopens and closes issues of an agent repository on github.com. Each write follows an approval card or the person's own press. A repository on another host has no tickets; the pull request carries the same text.
+- **Reading whole types from LeanIX** (revision 0.99.46, ADR-154): the GraphQL route of ADR-148 also answers pages of up to 500 Fact Sheets of one type with their relations, one request at a time, at most 300 a minute, with the person's own sign-in. Reads only.

@@ -2953,7 +2953,7 @@ Feature: Codes for targets and patterns (EH-RG-2)
 | `RGS_WAITS_LOOP` | 400 | no | Register Service | "These initiatives would wait for each other in a circle. Remove one of the links first." |
 | `RGS_IMPORT_UNREADABLE` | 400 | no | Register Service | "That file isn't an architecture register, or it is damaged. Nothing was changed." |
 | `RGS_IMPORT_TOO_NEW` | 400 | no | Register Service | "That file was made by a newer version of ordin. Update ordin, then try again." |
-| `RGS_IMPORT_STALE` | 409 | no | Register Service | "Your register changed since you opened the file. Open the file again to see what it would change now." |
+| `RGS_IMPORT_STALE` | 409 | no | Register Service | "Your register changed since you opened the file. Open the file again to see what it would change now." *(sentence replaced by EH-CI-1)* |
 | `RGS_FIELD_IN_USE` | 409 | no | Register Service | "Some items still use this field. Clear it on those items first." |
 
 `RRT_INVALID` carries the first as a reason (RegisterRuntime.md RRT-TP-7).
@@ -3170,6 +3170,35 @@ Feature: The one sentence with a name in it (EH-RG-8)
     Given a register "Payments" that is connected to a place
     When another register is connected to the same place
     Then the refusal reads "Your register “Payments” already uses this place." in en-GB, and has the name in de-DE, es-ES and fr-FR
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-30 — Codes for the import from LeanIX (EH-CI-1) (ADR-154)
+
+> **Status:** Approved by the user 2026-12-30. **derivedFromHld:** 0.99.46 (ADR-154, decision 154). Counterparts: LeanixImport.md; RegisterService.md RGS-CI-8.
+
+- **EH-CI-1** The prefix `LXI_` is added, owned by LeanIX Import (`ordin-leanix-import`), with 5 codes. Each sentence is in the four catalogues and keeps EH-SEN-2.
+
+| Code | HTTP | Retryable | Sentence (en-GB) |
+|---|---|---|---|
+| `LXI_NOTHING_CHOSEN` | 400 | no | "Choose at least one kind of item that your LeanIX workspace has." |
+| `LXI_BUSY` | 409 | yes | "Ordin is already reading LeanIX. Wait until it has finished, or stop it." |
+| `LXI_TOO_LARGE` | 413 | no | "This is more than Ordin can bring in at once. Choose fewer kinds of items." |
+| `LXI_TIMED_OUT` | 504 | yes | "Reading LeanIX took too long, so nothing was changed. Try again, or choose fewer kinds of items." |
+| `LXI_STOPPED` | 409 | no | "Reading LeanIX was stopped. Nothing was changed." |
+
+  The sentence of `RGS_IMPORT_STALE` is used for both kinds of import and becomes "Your register has changed since this was read. Read it again to see what would change now."
+
+```gherkin
+Feature: Codes for the import from LeanIX (EH-CI-1)
+  Scenario: Happy path — every code has its sentence
+    Then each of the 5 codes has a registry row and a sentence in en-GB, de-DE, es-ES and fr-FR
+  Scenario: Edge case — the retryable ones
+    Then LXI_BUSY and LXI_TIMED_OUT are retryable and no other of the 5 is
+  Scenario: Error path — a code without a row
+    Given a code in ordin-leanix-import that the registry does not have
+    Then the registry test fails
 ```
 
 **Gaps:** None.
