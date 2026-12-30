@@ -8,7 +8,8 @@
 import type { BackendHandle, CommandName, CommandOutcome, InputOf, ResultOf } from '../../backend/backend';
 import { i18n, stripIsolates, t } from '../../i18n/fluent';
 import type { ServiceError } from '../../service-api/types.gen';
-import type { CoreType, Criticality, DeleteCount, Element, FitLevel, MaturityLevel, RadarQuadrant, RadarRing, RegisterAt, SearchRequest, SharedRevision, Tier } from '../../service-api/register.gen';
+import type { CoreType, Criticality, DeleteCount, Element, FitLevel, FolderLook, MaturityLevel, RadarQuadrant, RadarRing, RegisterAt, RegisterStatus, SearchRequest, Tier } from '../../service-api/register.gen';
+import { momentWords } from './as-of';
 
 export const REGISTER_SCREEN = 'register';
 
@@ -192,9 +193,28 @@ export const kindWords = (kinds: readonly string[]): string => kinds.map((k) => 
 
 export const score = (level: MaturityLevel): number => LEVELS.indexOf(level);
 
-/** The header's tier words: "Your draft" or "Shared, revision N" (SM-RG-1, SM-RG-2). */
-export function tierWords(tier: Tier, revision: SharedRevision | null | undefined): string {
-  return tier === 'shared' ? t('register-tier-shared', { revision: revision ?? 0 }) : t('register-tier-local');
+/** The header's tier words: "Your draft" or "Shared, as of 28 December, 14:05" (SM-RG-1, SM-RG-64). */
+// spec: ordin-desktop/components/ScreensModule#SM-RG-64
+export function tierWords(tier: Tier, asOf: string | null): string {
+  if (tier === 'local') return t('register-tier-local');
+  return asOf === null ? t('register-tier-shared-never') : t('register-tier-shared', { when: momentWords(asOf) });
+}
+
+/** Whether a register is shared, whether the person may publish it, and how current the shared copy here is. */
+export function sharingOf(status: RegisterStatus | null): { connected: boolean; writes: boolean; asOf: string | null; inStep: boolean } {
+  const shared = status?.shared ?? null;
+  if (shared !== null) return { connected: true, writes: shared.access === 'read_write', asOf: shared.as_of ?? null, inStep: shared.in_step === true };
+  const team = status?.team != null;
+  return { connected: team, writes: team, asOf: team ? (status?.last_pull ?? null) : null, inStep: false };
+}
+
+/** The sentence of a code that came without one, as the status and the list of unread items give it. */
+export const codeWords = (code: string): string => t(`error-${kebab(code)}`);
+
+/** Why a place that was looked at cannot be used; `null` when it can. */
+export function lookBarred(look: FolderLook): string | null {
+  if (look.used_by) return t('error-rgs-folder-taken', { name: look.used_by.name });
+  return look.holds == null && look.access === 'read_only' ? codeWords('RGS_SHARED_READ_ONLY') : null;
 }
 
 /** A search of `tier` with nothing narrowed. */

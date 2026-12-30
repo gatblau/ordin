@@ -17,6 +17,7 @@ mod files;
 mod git;
 mod model;
 mod ports;
+mod repos;
 mod server_carrier;
 mod server_items;
 mod service;
@@ -28,6 +29,7 @@ mod team_memory;
 mod team_sync;
 mod team_ws;
 mod text;
+mod tidy;
 
 /// Desktops for the tests of the program that carries their workspaces (`apps/server`).
 #[cfg(feature = "test-support")]
@@ -58,6 +60,7 @@ pub use ordin_memory_service::{
     TeamRelationship, TeamSource, TeamTerm, TeamTriple,
 };
 pub use ports::*;
+pub use repos::{RepoCommit, RepoFile, RepoTip, RepoVersion};
 pub use service::{TeamKnowledgeService, CHECK_INTERVAL, MODULE};
 pub use team_memory::SharedTeamMemory;
-pub use team_sync::SyncTiming;
+pub use team_sync::{RegisterSync, SyncTiming};

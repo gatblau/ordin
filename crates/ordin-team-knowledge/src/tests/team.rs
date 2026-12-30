@@ -134,7 +134,7 @@ async fn happy_path_sharing_a_workspace_as_a_team_workspace() {
     let l = labels(&p);
     assert_eq!(
         l.last().map(String::as_str),
-        Some("Knowledge, agents, workflows, dashboards, copied documents and results, from now on"),
+        Some("Knowledge, architecture, agents, workflows, dashboards, copied documents and results, from now on"),
         "{l:?}"
     );
     let d = description(&rig.host);
@@ -1623,6 +1623,60 @@ async fn happy_path_an_empty_branch_opens_the_default_branch() {
         .await
         .unwrap();
     assert_eq!(preview.places[0].display_name, "Contracts");
+}
+
+// Scenario: Happy path — a repository's own address shares at its top, on its default branch (TW-RA-2)
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-RA-2
+#[tokio::test]
+async fn a_repository_address_shares_at_the_top_of_the_default_branch() {
+    let rig = Rig::new().await;
+    let whole = || TeamFolderChoice::NewFolder {
+        url: rig.host.url(),
+        branch: String::new(),
+        path: String::new(),
+    };
+    let links = rig.workspaces.links_of(rig.ws).len();
+    let preview = rig
+        .service
+        .workspace_share_preview(rig.ws, whole())
+        .await
+        .unwrap();
+    assert!(
+        !preview.folder_name.contains(FOLDER),
+        "{}",
+        preview.folder_name
+    );
+    assert_eq!(
+        rig.workspaces.links_of(rig.ws).len(),
+        links,
+        "a look adds nothing"
+    );
+    let chosen = rig.service.whole_repository(rig.ws, whole()).await.unwrap();
+    assert!(
+        matches!(chosen, TeamFolderChoice::NewFolder { branch, path, .. } if branch == "main" && path.is_empty())
+    );
+}
+
+// Scenario: Edge case — the folder is a link of the workspace already (TW-RA-2)
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-RA-2
+#[tokio::test]
+async fn a_folder_that_is_linked_already_is_not_linked_twice() {
+    let rig = Rig::new().await;
+    let chosen = rig
+        .service
+        .whole_repository(
+            rig.ws,
+            TeamFolderChoice::NewFolder {
+                url: rig.host.url(),
+                branch: String::new(),
+                path: FOLDER.into(),
+            },
+        )
+        .await
+        .unwrap();
+    assert!(
+        matches!(chosen, TeamFolderChoice::Link { source_link_id } if source_link_id == rig.link.id)
+    );
 }
 
 // Scenario: TW-BG a second press while opening finds the same workspace

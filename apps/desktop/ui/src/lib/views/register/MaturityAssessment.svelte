@@ -53,7 +53,7 @@
 </script>
 
 <section class="maturity" aria-labelledby="register-maturity-heading" data-widget="maturity-assessment">
-  <WidgetHeader id="register-maturity-heading" title={t('register-maturity')} {tier} revision={answer?.revision ?? null}>
+  <WidgetHeader id="register-maturity-heading" title={t('register-maturity')} {tier}>
     {#snippet controls()}<ModelSelect options={models(every)} bind:value={model} />{/snippet}
   </WidgetHeader>
   <ErrorLine {error} />

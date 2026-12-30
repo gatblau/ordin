@@ -101,6 +101,9 @@ export function changeVerb(change: string | null | undefined): string | null {
     // spec: ordin-desktop/components/ScreensModule#SM-AU-18
     case 'principles_changed':
       return t('team-ws-change-principles-changed');
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-RG-3
+    case 'register_changed':
+      return t('team-ws-change-register-changed');
     default:
       return null;
   }

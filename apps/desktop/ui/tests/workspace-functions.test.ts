@@ -264,7 +264,7 @@ describe('the functions a workspace shows', () => {
     await go(OTHER);
     expect(words(target.textContent)).toContain('Theirs');
     expect(words(target.textContent)).not.toContain('Mine');
-    expect([...target.querySelectorAll('button')].map((b) => words(b.getAttribute('aria-label')))).toContain('Add an element to Theirs…');
+    expect([...target.querySelectorAll('button')].map((b) => words(b.getAttribute('aria-label')))).toContain('Add an element…');
     const searched = transport.sentOf('register.search').at(-1)?.input as { at: unknown };
     expect(searched.at).toEqual({ in: 'main', workspace_id: OTHER });
   });
@@ -291,19 +291,19 @@ describe('the functions a workspace shows', () => {
     };
     const choose = async (name: string): Promise<void> => press((await open()).find((b) => words(b.textContent) === name) as HTMLElement);
     expect((await open()).map((b) => words(b.textContent))).toEqual([
-      'Add an element to Mine…', 'Add a principle to Mine…', 'Publish…', 'Pull from the team server', 'Import…', 'Export…', 'Save the register report as PDF…', 'Change register…', 'Delete…',
+      'Add an element…', 'Add a principle…', 'Publish…', 'Get your team\'s changes', 'Import…', 'Export…', 'Save the architecture report as PDF…', 'Change register…', 'Delete…',
     ]);
     expect(document.activeElement).toBe(row.querySelector('[role="menuitem"]'));
-    await choose('Add an element to Mine…');
+    await choose('Add an element…');
     expect(row.querySelector('[role="menu"]')).toBeNull();
-    expect(words(area.querySelector('form h3')?.textContent)).toBe('Add an element to Mine');
+    expect(words(area.querySelector('form h3')?.textContent)).toBe('Add an element');
     // What is half typed is not thrown away.
     await choose('Delete…');
     expect(area.querySelector('form')).not.toBeNull();
     expect(words(area.querySelector('.said')?.textContent)).toBe('Save or cancel what is open here first.');
     await press(area.querySelector('form button[aria-label="Cancel"]') as HTMLElement);
     await choose('Export…');
-    expect(words(area.querySelector('form h3')?.textContent)).toBe('Export the register');
+    expect(words(area.querySelector('form h3')?.textContent)).toBe('Export your architecture');
   });
 
   // Scenario: Happy path — adding from the tree
@@ -318,12 +318,12 @@ describe('the functions a workspace shows', () => {
       const row = t.target.querySelector('[data-testid="architecture-tree"]') as HTMLElement;
       row.querySelector('.tree-row')?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
       await flush();
-      await press(entry(row, 'Add a principle to Mine…'));
+      await press(entry(row, 'Add a principle…'));
     };
     const title = (): string => words(area.querySelector('form h3')?.textContent);
     await inTree();
     expect(words(area.querySelector('#register-heading')?.textContent)).toBe('Architecture principles');
-    expect(title()).toBe('Add a principle to Mine');
+    expect(title()).toBe('Add a principle');
     const name = area.querySelector('form input') as HTMLInputElement;
     name.value = 'Half typed';
     name.dispatchEvent(new Event('input', { bubbles: true }));
@@ -334,8 +334,8 @@ describe('the functions a workspace shows', () => {
     openScreen(app, app.local.id, WS, REGISTER_SCREEN);
     await flush();
     await press(area.querySelector('.screen-header [aria-haspopup="menu"]') as HTMLElement);
-    await press(entry(area, 'Add a principle to Mine…'));
-    expect(title()).toBe('Add a principle to Mine');
+    await press(entry(area, 'Add a principle…'));
+    expect(title()).toBe('Add a principle');
   });
 
   // spec: ordin-desktop/components/ScreensModule#SM-RG-57

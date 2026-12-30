@@ -1,7 +1,7 @@
 //! The Register Service's request and answer types (RegisterService.md *Public Interface*). Those the
 //! shared tier answers too are in `ordin_types::domain::register::wire`.
 
-use ordin_types::domain::register::{ExternalLink, SharedRevision};
+use ordin_types::domain::register::{ExternalLink, PublishProblem, SharedPlace, SharedRevision};
 use ordin_types::time::Timestamp;
 use ordin_types::{ApprovalId, BackendId, RegisterId, RegisterItemId, RunId, TeamId, WorkspaceId};
 use serde::{Deserialize, Serialize};
@@ -19,6 +19,10 @@ pub struct RegisterSummary {
     pub elements: u32,
     pub team: Option<(BackendId, TeamId)>,
     pub main_of: Vec<WorkspaceId>,
+    /// The label of the place it is shared through.
+    // spec: ordin-desktop/components/RegisterService#RGS-GS-1
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shared: Option<String>,
 }
 
 /// What deleting a register would take, and which workspaces use it.
@@ -63,6 +67,10 @@ pub struct RegisterStatus {
     // spec: ordin-desktop/components/RegisterService#RGS-WR-2
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub newer_revision: Option<SharedRevision>,
+    /// The folder of a repository the register is shared through.
+    // spec: ordin-desktop/components/SharedTypes#ST-RG-3
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shared: Option<SharedPlace>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -96,6 +104,10 @@ pub enum PublishOutcome {
     },
     Refused {
         conflicts: Vec<RegisterItemId>,
+        /// The chosen items that break a rule against the newest shared register.
+        // spec: ordin-desktop/components/RegisterService#RGS-GS-11
+        #[serde(default)]
+        problems: Vec<PublishProblem>,
     },
 }
 
@@ -105,6 +117,10 @@ pub struct PullOutcome {
     pub updated: u32,
     pub new_conflicts: u32,
     pub revision: SharedRevision,
+    /// The files of the shared folder that are left out.
+    // spec: ordin-desktop/components/RegisterService#RGS-GS-10
+    #[serde(default)]
+    pub left_out: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

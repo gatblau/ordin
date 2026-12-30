@@ -4577,3 +4577,76 @@ Feature: The register shared through a repository, in the program (DSK-RG-14 to 
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-30 — Architecture is ready once it is shown (DSK-RG-17) (ADR-151)
+
+> **Status:** Decided by the user 2026-12-30 ("yes, build all four improvements") after the smoke test; wording and details are for the user's approval with the test app. derivedFromHld: 0.99.43 (decision 151, UX-A132). Adds to DSK-FN-2. Counterpart: RegisterService.md RGS-FR-1.
+
+- **DSK-RG-17** When **Architecture** is switched on in a workspace, `make_first` of the Register Service runs before the command answers. A failure is logged as `register.first_not_made`; the switch is on all the same, and the page of SM-RG-32 asks. The program implements `FirstRegisterName`: the workspace's name, or none while `team_workspace.register_offered` is true or the workspace is not known. At start nothing is made.
+
+```gherkin
+Feature: Architecture is ready once it is shown (DSK-RG-17)
+  Scenario: Happy path
+    When Architecture is switched on in the workspace Payments
+    Then it uses an empty register Payments
+  Scenario: Edge case — hidden and shown again
+    Then it uses the same register
+  Scenario: Edge case — the team offers one
+    Then no register is made
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-30 — The architecture of a team workspace is shared with it (DSK-RG-18) (ADR-151)
+
+> **Status:** Decided by the user 2026-12-30 ("yes, share it automatically and keep Publish") after the smoke test; wording and details are for the user's approval with the test app. derivedFromHld: 0.99.44 (decision 152, UX-A133). Counterparts: TeamKnowledgeService.md TW-RG-6, TW-RG-7; ScreensModule.md SM-RG-74.
+
+- **DSK-RG-18** The program connects the register of a team workspace to the workspace's own repository, with what `register.connect_folder` does, and names it in the workspace.
+  1. It does so when all of these hold: the workspace is a team workspace and not only proposed; the person may write in its repository; **Architecture** is shown; the team names no register; the register is used in no other workspace, those archived or in the bin included; it is shared nowhere else, a team server included; sharing was not stopped (TW-RG-6).
+  2. It looks at the start, on each `workspace_changed` and `register_workspace_set`, when a function is shown or hidden, and every 5 minutes.
+  3. *Replaced by DSK-RG-19, 2026-12-30:* connecting sends nothing itself; what is there is then sent as DSK-RG-19 says.
+  4. A failure is logged as `register.not_shared_with_team` and tried again after 5 minutes.
+  5. `team_workspace.register_waits` is true while item 1 holds and no attempt has failed. When it is false and the register is on this computer only, the person is asked (SM-RG-73).
+  6. `register.stop_sharing` marks the place as declined in each team workspace that names it, so that item 1 no longer holds there.
+
+```gherkin
+Feature: The architecture of a team workspace is shared with it (DSK-RG-18)
+  Scenario: Happy path — shared with the workspace
+    Given a team workspace with Architecture and one element
+    Then its register is connected to the workspace's repository and named in the workspace, and nothing was sent
+    When the person publishes
+    Then a colleague who opens the workspace is offered the register, with the element
+  Scenario: Edge case — sharing was stopped
+    Then it is not connected again
+  Scenario: Edge case — another workspace uses it
+    Then it is not connected, and register_waits is false
+  Scenario: Error path — the repository cannot be reached
+    Then register_waits is false, and it is tried again after 5 minutes
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-30 — The architecture is kept in step (DSK-RG-19) (ADR-151)
+
+> **Status:** Decided by the user 2026-12-30 ("the sync should be seamless in the same way as the sync of the rest of the workspace items"), which replaces "keep Publish" for team workspaces; wording and details are for the user's approval with the test app. derivedFromHld: 0.99.45 (decision 153, UX-A134). Replaces DSK-RG-18 item 3. Counterparts: RegisterService.md RGS-GS-18; TeamKnowledgeService.md TW-RG-8; ScreensModule.md SM-RG-75.
+
+- **DSK-RG-19** The program keeps the register of each team workspace in step with the team when it is in the workspace's own repository and **Architecture** is shown (RGS-GS-18).
+  1. **When.** At the start, every 300 seconds and at **Sync with the team now**: it gets, and sends what waits. 120 seconds after the last change of the register: the same. While a change is younger than 120 seconds, a turn of the 300 seconds only gets.
+  2. **As the workspace.** Paused → nothing. The person may only read, or has not approved syncing → it only gets. `set_in_step` names the registers that both get and send, and those of a person who may only read.
+  3. **It comes by itself.** When the team names a register in the workspace's own repository, the workspace uses none and the person has not declined it, the program takes it as `team_knowledge.accept_register` does, and `register_offered` is false meanwhile. When that fails it is offered, and tried again after 5 minutes. A workspace that uses a register of its own is still asked.
+  4. **At the end of the program** what waits is sent, beside the workspace's own last share and within its 10 seconds.
+  5. A run that fails is logged as `register.not_in_step`, and the next turn tries again.
+
+```gherkin
+Feature: The architecture is kept in step (DSK-RG-19)
+  Scenario: Happy path — two people
+    Given Ana's team workspace with Architecture and one element
+    Then the element is sent without a press
+    When Ben opens the workspace
+    Then Ben has the element without being asked
+    And what Ben adds comes to Ana
+  Scenario: Edge case — syncing is paused
+    Then a change stays here, and goes when syncing is resumed
+```
+
+**Gaps:** None.

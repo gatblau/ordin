@@ -4,9 +4,11 @@
 tree-architecture = Architecture
 tree-architecture-show = Show the architecture views
 tree-architecture-hide = Hide the architecture views
-register-heading = Architecture register
+register-heading = Architecture
 register-tier-local = Your draft
-register-tier-shared = Shared, revision { $revision }
+register-tier-shared = Shared, as of { $when }
+register-tier-shared-never = Shared, not published yet
+register-moment = { $day }, { $time }
 register-tier-switch = Show
 register-publish = Publish
 register-publish-open = Publish…
@@ -17,7 +19,7 @@ register-publish-count = { $count ->
 register-menu = More actions
 register-choose-one = Choose a register…
 register-finish-first = Save or cancel what is open here first.
-register-pull = Pull from the team server
+register-pull = Get your team's changes
 
 ## Element list and card
 register-list = Elements
@@ -174,11 +176,14 @@ register-review-message = What changed
 register-review-none = No local changes.
 register-keep-mine = Keep mine
 register-take-theirs = Take theirs
+register-take-deletion = Remove it here too
 register-edit = Edit
 register-refused = { $count ->
-    [one] Someone published newer changes to 1 item. Pull them, choose what to keep, then publish again.
-   *[other] Someone published newer changes to { $count } items. Pull them, choose what to keep, then publish again.
+    [one] 1 item was changed by your team since you last got it. Nothing was published.
+   *[other] { $count } items were changed by your team since you last got them. Nothing was published.
 }
+register-refused-problems = Nothing was published, because of these items:
+register-replaces-unreadable = The shared copy cannot be read. Yours takes its place.
 
 ## Technology radar
 register-radar = Technology radar
@@ -244,13 +249,13 @@ register-kind-date = Date
 register-kind-boolean = Yes or no
 
 ## Agent access (SM-RG-4)
-register-access = Architecture register
+register-access = Architecture
 register-access-none = No access
 register-access-read = Read
 register-access-read-and-edit = Read and edit my draft
 register-access-read-edit-and-ask-to-publish = Read, edit and ask to publish
 register-report-landscape = Landscape
-register-report-changes = Changes between revisions
+register-report-changes = Changes over time
 register-report-radar = Technology radar
 register-report-roadmap = Roadmap
 register-report-maturity-gap = Maturity gaps
@@ -258,8 +263,10 @@ register-report-dependency-impact = Dependencies
 register-report-portfolio = Application portfolio
 register-report-matrix = Matrix
 
-## Connecting to a team, newer revisions and choices
-register-newer = Newer shared revision: { $revision }
+## Connecting to a team, news and choices
+register-newer = Your team has published changes.
+register-newer-get = Get them
+register-confirming = Ordin is finding out whether your last changes arrived.
 register-conflicts = { $count ->
     [one] 1 item needs a choice.
    *[other] { $count } items need a choice.
@@ -279,12 +286,12 @@ register-conflict-theirs = Theirs: { $value }
 register-conflict-use = Use this
 
 ## Adding and changing (SM-RG-13)
-register-add-element = Add an element to { $register }…
+register-add-element = Add an element…
 register-edit-element = Edit…
 register-add-relation = Add a relation…
 register-delete-element = Delete…
 register-card-close = Close the card
-register-add-title = Add an element to { $register }
+register-add-title = Add an element
 register-edit-title = Edit { $name }
 register-form-save = Save
 register-form-cancel = Cancel
@@ -313,7 +320,7 @@ register-delete-confirm = Delete
 
 ## Views with nothing to draw yet (SM-RG-12)
 register-empty-how = To add one, choose Add an element… in the ⋯ menu of Architecture, or ask Ordin to do it.
-register-inventory-empty = Nothing in the register yet. Each kind of element appears here with its count.
+register-inventory-empty = Nothing here yet. Each kind of element appears here with its count.
 register-landscape-empty = No business capabilities yet. Each one appears here as a box, holding the applications that support it.
 register-portfolio-empty = No application has both a business fit and a technical fit yet. Each one that has appears here in its quadrant.
 register-matrix-empty = One of the two kinds has no elements yet, so there is nothing to compare.
@@ -399,8 +406,8 @@ register-targets-all = All targets
 register-targets-empty = A target architecture says what a part of your landscape should look like by a date. Add one to see what is still to do.
 register-targets-how = To add one, choose the plus at the top of this screen, or ask Ordin to draft it.
 register-target-one = Target
-register-target-add = Add a target to { $register }…
-register-target-add-title = Add a target to { $register }
+register-target-add = Add a target…
+register-target-add-title = Add a target
 register-target-date = To be reached by
 register-target-scope = What it covers
 register-target-objectives = Objectives it serves
@@ -447,9 +454,9 @@ register-outcome-change = Change
 register-outcome-replace = Replace
 register-outcome-retire = Retire
 register-line-about = What the line is about
-register-line-about-element = An element of the register
+register-line-about-element = An element of your architecture
 register-line-about-relation = A relation between two elements
-register-line-about-proposed = Not in the register yet
+register-line-about-proposed = Not in your architecture yet
 register-line-item = Item
 register-line-replaced-by = Replaced by
 register-line-replacement = Replacement
@@ -461,7 +468,7 @@ register-line-met = Done
 register-line-planned = Planned
 register-line-not-planned = Not planned
 register-reason-no-dates = No dates recorded
-register-reason-gone = No longer in the register
+register-reason-gone = No longer in your architecture
 register-line-initiatives = Initiatives
 register-line-initiatives-title = Initiatives for { $name }
 register-line-initiatives-hint = The line counts as planned once you choose an initiative that carries it out.
@@ -475,7 +482,7 @@ register-line-done = Mark as done…
 register-line-done-title = Mark { $name } as done
 register-line-done-on = Done on
 register-line-done-note = What was done
-register-line-register = Add to the register…
+register-line-register = Add to your architecture…
 register-line-remove = Remove the line
 
 ## Roadmap of a target (SM-RG-19)
@@ -488,8 +495,8 @@ register-patterns = Reference patterns
 register-patterns-all = All patterns
 register-patterns-empty = A reference pattern says which parts an application of one kind should have. Add one to see which applications differ from it.
 register-patterns-how = To add one, choose the plus at the top of this screen, or ask Ordin to draft it.
-register-pattern-add = Add a pattern to { $register }…
-register-pattern-add-title = Add a pattern to { $register }
+register-pattern-add = Add a pattern…
+register-pattern-add-title = Add a pattern
 register-pattern-roles = { $count ->
     [one] 1 role
    *[other] { $count } roles
@@ -661,9 +668,69 @@ register-field-remove-body = No item uses it, so nothing else changes.
 register-field-remove-verb = Remove the field
 register-form-extra-hint = You can add fields of your own in Settings › Architecture registers.
 
+## Sharing with a team, without a server (SM-RG-63, SM-RG-67, SM-RG-68)
+register-unread = { $count ->
+    [one] 1 shared item could not be read.
+   *[other] { $count } shared items could not be read.
+}
+register-unread-title = Shared items that could not be read
+register-unread-why = Why
+register-unread-back = Back to Architecture
+register-unread-hint = Their last good version is kept where there is one. To replace one, change the item here and publish it, or ask the person who changed the file.
+register-shared-here = Shared in this workspace
+register-sharing = Sharing with your team
+register-sharing-alone = This register is on this computer only.
+register-sharing-place = Shared in { $place }.
+register-sharing-as-of = As of { $when }.
+register-sharing-never = Not published yet.
+register-sharing-read-only = You can read it and not change it.
+register-sharing-change = Change the place…
+register-sharing-stop = Stop sharing…
+register-sharing-stop-title = Stop sharing { $name }?
+register-sharing-stop-body = It stays on this computer with all its items. Your team's register stays as it is.
+register-sharing-stop-verb = Stop sharing
+register-share = Share with your team…
+register-share-title = Share { $name } with your team
+register-team-share-title = Share this architecture with your team
+register-team-share-what = It will be kept in { $place }, the repository of this team workspace, and in step with your team like the rest of the workspace. Everyone who can open the repository can read it.
+register-team-share-verb = Share
+register-only-here = Only on this computer. Your team cannot see it.
+register-only-here-waits = Only on this computer for now. Ordin is connecting it to your team’s repository.
+register-on-its-way = { $count ->
+    [one] 1 change is on its way to your team.
+   *[other] { $count } changes are on their way to your team.
+}
+register-held = { $count ->
+    [one] 1 change could not go to your team.
+   *[other] { $count } changes could not go to your team.
+}
+register-held-open = See which
+register-team-share-gets = You will get what is there, and your team will get yours.
+register-unseen = { $count ->
+    [one] 1 change your team can’t see yet.
+   *[other] { $count } changes your team can’t see yet.
+}
+register-team-share-also = It is also used in { $workspaces }. Your team will see everything in it, what was added there included.
+register-share-address = Where your team keeps it
+register-share-address-hint = The address of a repository on GitHub or GitLab. Ordin keeps the register in the folder architecture-register at the top of it. One repository holds one shared register, and everyone who can open the repository can read it.
+register-share-known = Repositories of your team workspaces
+register-share-look = Look
+register-share-working = Getting the register. The first time can take a few minutes.
+register-share-empty = { $place } holds no register yet. Yours will be there when you publish.
+register-share-holds = { $count ->
+    [one] This place holds the register { $name }, with 1 item.
+   *[other] This place holds the register { $name }, with { $count } items.
+}
+register-share-gets = { $count ->
+    [0] You will get them.
+    [one] You will get them. Your own item stays, for you to publish.
+   *[other] You will get them. Your own { $count } items stay, for you to publish.
+}
+register-share-offer = Offer it to people who open { $workspace }
+
 ## Export, import and delete (SM-RG-28)
 register-export = Export…
-register-export-title = Export the register
+register-export-title = Export your architecture
 register-export-name = { $register } { $date }
 register-export-file = File name
 register-export-hint = The file holds your whole register in readable form. Keep it as you would any document of yours.
@@ -726,6 +793,7 @@ register-delete-choose = Nothing is chosen yet.
 register-delete-too-many = Choose at most 2,000 items at a time, or choose whole kinds.
 register-delete-export = Export first…
 register-delete-team = Your team’s register does not change until you publish.
+register-delete-team-in-step = It is deleted for your team too.
 register-delete-stale = The register changed in the meantime. These are the new numbers.
 register-delete-verb = { $count ->
     [one] Delete 1 item
@@ -744,7 +812,7 @@ register-publish-part = Publishes { $part } of { $total } changes. Publish again
 
 ## The register as a PDF (SM-RG-29)
 register-save-pdf = Save as PDF…
-register-save-report = Save the register report as PDF…
+register-save-report = Save the architecture report as PDF…
 register-pdf-saving = Saving the PDF…
 register-pdf-saved = Saved to { $file }.
 register-save-png = Save as PNG…
@@ -860,7 +928,7 @@ register-left-exceptions = { $count ->
 register-import-from = From the register { $register }
 register-import-into = Into { $register }
 register-pdf-title = { $view } · { $register }
-register-access-for = For this workspace’s register, { $register }.
+register-access-for = For this workspace’s architecture.
 
 ## Architecture principles (SM-RG-38 to SM-RG-41)
 register-principles = Architecture principles
@@ -876,8 +944,8 @@ register-principles-in-retired = Retired ({ $count })
 register-principles-order = Order
 register-principles-must-first = Must first
 register-principles-should-first = Should first
-register-principle-add = Add a principle to { $register }…
-register-principle-add-title = Add a principle to { $register }
+register-principle-add = Add a principle…
+register-principle-add-title = Add a principle
 register-principle-one = Principle
 register-principle-area = Area
 register-principle-area-general = General
@@ -910,8 +978,8 @@ register-principle-more = More
 register-principle-code = Code
 register-principle-sources = Sources
 register-principle-objectives = Objectives it serves
-register-principle-objectives-none = There are no objectives in this register yet.
-register-principle-objectives-how = Objectives are items in your register. To make a new one, choose Add an element… in the ⋯ menu of Architecture, with the type Objective.
+register-principle-objectives-none = There are no objectives here yet.
+register-principle-objectives-how = Objectives are elements of your architecture. To make a new one, choose Add an element… in the ⋯ menu of Architecture, with the type Objective.
 register-principle-patterns = Patterns that put it into practice
 register-principle-initiatives = Initiatives that do the work
 register-principle-clashes = Clashes with
@@ -946,7 +1014,7 @@ register-principle-show = Show
 register-principle-show-departures = Departures
 register-principle-show-not-assessed = Not assessed
 register-principle-show-all = All
-register-principle-none-fit = Nothing in the register is of a kind this principle applies to.
+register-principle-none-fit = Nothing in your architecture is of a kind this principle applies to.
 register-principle-none-shown = Nothing to show here.
 register-principle-first = Showing the first 2,000.
 register-principle-not-yet = The check starts when the principle is agreed.

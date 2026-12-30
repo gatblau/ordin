@@ -21,7 +21,7 @@
   import type { BackendState } from '../../store/backend-state.svelte';
   import ConfirmDialog from '../ConfirmDialog.svelte';
   import ErrorLine from '../ErrorLine.svelte';
-  import { ROLE_MESSAGE, teamKey, type TeamOnServer } from '../fixed/team-servers.svelte';
+  import { carriesThroughServers, ROLE_MESSAGE, teamKey, type TeamOnServer } from '../fixed/team-servers.svelte';
   import KnowledgeSourcesDialog from './KnowledgeSourcesDialog.svelte';
   import Notes from './Notes.svelte';
   import { ServersModel } from './servers-model.svelte';
@@ -34,7 +34,7 @@
   // svelte-ignore state_referenced_locally
   const app = given === undefined ? getApp() : null;
   // svelte-ignore state_referenced_locally
-  const model = given ?? new ServersModel(backend.handle, (id) => app?.stateFor(id));
+  const model = given ?? new ServersModel(backend.handle, (id) => app?.stateFor(id), carriesThroughServers(backend));
   let notes = $state<{ version: string; notes: string } | null>(null);
 
   onMount(() => {

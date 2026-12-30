@@ -87,7 +87,7 @@
 </script>
 
 <section class="matrix" aria-labelledby="register-matrix-heading" data-widget="matrix">
-  <WidgetHeader id="register-matrix-heading" title={t('register-matrix', { rows: typeWords(rowType), columns: typeWords(columnType) })} {tier} revision={answer?.revision ?? null}>
+  <WidgetHeader id="register-matrix-heading" title={t('register-matrix', { rows: typeWords(rowType), columns: typeWords(columnType) })} {tier}>
     {#snippet controls()}
       <label class="field">{t('register-matrix-rows')} <select name="rows" value={rowType} onchange={(e) => chooseRows(e.currentTarget.value as CoreType)}>{#each CORE_TYPES as c (c)}<option value={c}>{typeWords(c)}</option>{/each}</select></label>
       <label class="field">{t('register-matrix-columns')} <select name="columns" value={columnType} onchange={(e) => chooseColumns(e.currentTarget.value as CoreType)}>{#each CORE_TYPES as c (c)}<option value={c}>{typeWords(c)}</option>{/each}</select></label>

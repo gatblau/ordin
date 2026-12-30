@@ -55,6 +55,8 @@ ci:
 	# DSK-RG-6), then a desktop with none; and the server program's team profile (OrdinServer.md SRV-TS-1).
 	cargo clippy -p ordin-desktop -p ordin-server-connector --tests -- -D warnings
 	cargo clippy -p ordin-desktop --no-default-features -- -D warnings
+	# And with the team server, until it is removed (DSK-RG-16).
+	cargo clippy -p ordin-desktop --features team-memory --tests -- -D warnings
 	cargo clippy -p ordin-server -p ordin-remote-api -p ordin-team-server -p ordin-register-runtime -p ordin-team-knowledge-server --features ordin-server/team-profile --tests -- -D warnings
 	cargo run -p ordin-service-api --bin ordin-service-api-gen -- check $(SCREENS)
 	# The minutes build writes the same three files plus minutes.gen.ts and minutes.schema.gen.json (plan 07 FU-015);
@@ -159,6 +161,8 @@ test:
 	# team server are in the workspace run above: they are on by default. Eight tests at a time: each starts the whole
 	# program, and more of them together pass a limit of 1,024 open files.
 	cargo test -p ordin-desktop --no-default-features -- --test-threads=8
+	# And with the team server, until it is removed (DSK-RG-16).
+	cargo test -p ordin-desktop --features team-memory -- --test-threads=8
 	cargo test -p ordin-server -p ordin-remote-api -p ordin-team-server -p ordin-register-runtime -p ordin-team-knowledge-server --features ordin-server/team-profile
 
 .PHONY: harness-test

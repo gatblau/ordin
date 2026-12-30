@@ -7,6 +7,7 @@
   //
   // spec: ordin-desktop/components/ScreensModule#SM-TW-3
   // spec: ordin-desktop/components/ScreensModule#SM-TW-ER-1
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-68
   import { onMount } from 'svelte';
 
   import { formatList } from '../../format/intl';
@@ -226,6 +227,7 @@
           {/each}
         </ul>
         <p>{t('team-ws-preview-knowledge', { facts: preview.knowledge.new_facts, pages: preview.knowledge.new_pages })}</p>
+        {#if preview.register}<p>{t('team-ws-preview-register', { name: preview.register })}</p>{/if}
         <p>{t('team-ws-preview-results', { place: preview.results })}</p>
         <p>{t('team-ws-open-intro')}</p>
       </div>

@@ -11,8 +11,7 @@
   import { answers } from '../../backend/groups';
   import { t } from '../../i18n/fluent';
   import Icon from '../../icons/Icon.svelte';
-  import type { RegisterSummary } from '../../service-api/register.gen';
-  import type { ServiceError } from '../../service-api/types.gen';
+    import type { RegisterSummary, ServiceError } from '../../service-api/types.gen';
   import { getApp } from '../../shell/context';
   import type { BackendState } from '../../store/backend-state.svelte';
   import ErrorLine from '../ErrorLine.svelte';
@@ -22,10 +21,11 @@
   import { outcome } from '../register/register-model';
   import RegisterNameForm from '../register/RegisterNameForm.svelte';
   import { registersChanged, workspaceWords } from '../register/registers.svelte';
+  import { carriesThroughServers } from '../fixed/team-servers.svelte';
   import type { OfferedTeam } from './register-teams';
   import RegisterSetUp from './RegisterSetUp.svelte';
 
-  let { backend, onservers }: { backend: BackendState; onservers: () => void } = $props();
+  let { backend, onservers, onsignin }: { backend: BackendState; onservers: () => void; onsignin?: () => void } = $props();
   const app = getApp();
   let registers = $state.raw<RegisterSummary[] | null>(null);
   let teams = $state.raw<OfferedTeam[] | null>(null);
@@ -43,6 +43,11 @@
     if (got.value !== null) registers = got.value;
   }
   async function loadTeams(): Promise<void> {
+    // A build that carries nothing through a team server has no word about one (SM-RG-68, Rules).
+    if (!carriesThroughServers(backend)) {
+      teams = [];
+      return;
+    }
     const reached = app.stores.all().filter((s) => s.kind === 'server' && s.connection === 'connected' && answers(s, 'team.mine'));
     const lists = await Promise.all(reached.map(async (s) => ({ server: s, got: outcome(await s.handle.call('team.mine', {})) })));
     servers = reached.length;
@@ -55,7 +60,8 @@
     void loadTeams();
   });
   function teamWords(r: RegisterSummary): string {
-    if (r.team == null) return '–';
+    if (r.shared) return r.shared;
+    if (r.team == null || !carriesThroughServers(backend)) return '–';
     const [server, id] = r.team;
     const one = teams?.find((x) => x.backend === server && x.team_id === id);
     return one === undefined ? t('register-settings-connected-away') : t('register-connect-team', { team: one.name, server: one.server });
@@ -114,7 +120,7 @@
         </table>
       </div>
       {#if open !== null && teams !== null}
-        {#key open.id}<RegisterSetUp backend={backend.handle} register={open} {registers} {teams} {servers} {onservers} onchanged={() => void load()} />{/key}
+        {#key open.id}<RegisterSetUp {backend} {onsignin} register={open} {registers} {teams} {servers} {onservers} onchanged={() => void load()} />{/key}
       {/if}
     {/if}
   {/if}

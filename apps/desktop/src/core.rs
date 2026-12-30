@@ -171,6 +171,14 @@ impl Core {
         // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-1
         #[cfg(feature = "register")]
         if let Some(register) = &m.register {
+            // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-17
+            if let Some(workspaces) = &m.workspaces {
+                register.set_first_names(Arc::new(crate::functions::FirstRegister {
+                    workspaces: workspaces.clone(),
+                    #[cfg(feature = "team-knowledge")]
+                    team: m.team_knowledge.clone(),
+                }));
+            }
             if let Err(error) = register.start(self.shutdown_token.clone()).await {
                 tracing::warn!(target: "ordin::desktop", code = error.code(), "register.start_failed");
             }
@@ -319,6 +327,12 @@ impl Core {
         #[cfg(feature = "team-knowledge")]
         if let Some(team) = m.team_knowledge.clone() {
             tokio::spawn(team.run(self.shutdown_token.clone()));
+        }
+        // The architecture of a team workspace is shared with it.
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-18
+        #[cfg(all(feature = "register", feature = "team-knowledge"))]
+        if let Some(api) = m.service_api.clone() {
+            tokio::spawn(api.keep_architectures_shared(self.shutdown_token.clone()));
         }
         // The Minutes Service's job loop (MinutesService.md A2); it stops when step 10.3 cancels the
         // core's shutdown token.
@@ -506,7 +520,18 @@ impl Core {
         #[cfg(feature = "team-knowledge")]
         if reason != QuitReason::OperatingSystemEnding {
             if let Some(team) = &m.team_knowledge {
-                team.share_before_quit(QUIT_SHARE_BOUND).await;
+                // The architecture goes at the same time, so that both keep to the 10 s.
+                // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-19
+                #[cfg(feature = "register")]
+                let architecture = async {
+                    if let Some(api) = &m.service_api {
+                        let sent = api.send_architectures_before_quit();
+                        let _ = tokio::time::timeout(QUIT_SHARE_BOUND, sent).await;
+                    }
+                };
+                #[cfg(not(feature = "register"))]
+                let architecture = async {};
+                tokio::join!(team.share_before_quit(QUIT_SHARE_BOUND), architecture);
             }
         }
         if let Some(bridge) = &m.bridge {

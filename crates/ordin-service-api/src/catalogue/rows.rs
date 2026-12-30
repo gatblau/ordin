@@ -627,8 +627,8 @@ macro_rules! with_register {
             register declare_field register_declare_field => ::ordin_service_api::commands::register::DeclareFieldInput => ::ordin_service_api::Done, Local, Change, Interactive;
             register resolve register_resolve => ::ordin_service_api::commands::register::ResolveInput => ::ordin_service_api::commands::register::ElementOut, Local, Change, Interactive;
             register connect_team register_connect_team => ::ordin_service_api::commands::register::ConnectTeamInput => ::ordin_service_api::commands::register::RegisterStatus, Local, Change, Interactive;
-            register publish register_publish => ::ordin_service_api::commands::register::PublishRequest => ::ordin_service_api::commands::register::PublishOutcome, Local, Change, Interactive;
-            register pull register_pull => ::ordin_service_api::commands::register::RegisterAtInput => ::ordin_service_api::commands::register::PullOutcome, Local, Change, Interactive;
+            register publish register_publish => ::ordin_service_api::commands::register::PublishRequest => ::ordin_service_api::commands::register::PublishOutcome, Local, Change, WaitsForPerson;
+            register pull register_pull => ::ordin_service_api::commands::register::RegisterAtInput => ::ordin_service_api::commands::register::PullOutcome, Local, Change, WaitsForPerson;
             register set_access register_set_access => ::ordin_service_api::commands::register::SetAccessInput => ::ordin_service_api::Done, Local, Change, Interactive;
             register access register_access => ::ordin_service_api::commands::register::AccessInput => ::ordin_service_api::commands::register::AgentAccess, Local, Read, Interactive;
             register confirm_deletion register_confirm_deletion => ::ordin_service_api::commands::register::ConfirmDeletionInput => ::ordin_service_api::Done, Local, Change, Interactive;
@@ -652,6 +652,14 @@ macro_rules! with_register {
             register workspace register_workspace => ::ordin_service_api::commands::register::WorkspaceRegistersInput => ::ordin_service_api::commands::register::WorkspaceRegisters, Local, Read, Interactive;
             register set_workspace register_set_workspace => ::ordin_service_api::commands::register::SetWorkspaceRegistersInput => ::ordin_service_api::commands::register::WorkspaceRegisters, Local, Change, Interactive;
             register copy register_copy => ::ordin_service_api::commands::register::CopyInput => ::ordin_service_api::commands::register::Copied, Local, Change, Interactive;
+            register look_at_folder register_look_at_folder => ::ordin_service_api::commands::register::LookAtFolderInput => ::ordin_service_api::commands::register::FolderLook, Local, Read, WaitsForPerson;
+            register connect_folder register_connect_folder => ::ordin_service_api::commands::register::ConnectFolderInput => ::ordin_service_api::commands::register::RegisterStatus, Local, Change, WaitsForPerson;
+            register stop_sharing register_stop_sharing => ::ordin_service_api::commands::register::RegisterAtInput => ::ordin_service_api::commands::register::RegisterStatus, Local, Change, WaitsForPerson;
+            register check_shared register_check_shared => ::ordin_service_api::commands::register::RegisterAtInput => ::ordin_service_api::commands::register::RegisterStatus, Local, Read, WaitsForPerson;
+            register left_out register_left_out => ::ordin_service_api::commands::register::RegisterAtInput => Vec<::ordin_service_api::commands::register::LeftOutItem>, Local, Read, Interactive;
+            register open_shared register_open_shared => ::ordin_service_api::commands::register::OpenSharedInput => ::ordin_service_api::commands::register::RegisterSummary, Local, Change, WaitsForPerson;
+            team_knowledge accept_register team_knowledge_accept_register => ::ordin_service_api::commands::register::TeamRegisterInput => ::ordin_service_api::commands::register::RegisterSummary, Local, Change, WaitsForPerson;
+            team_knowledge decline_register team_knowledge_decline_register => ::ordin_service_api::commands::register::TeamRegisterInput => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeStatus, Local, Change, Interactive;
         }
     };
 }

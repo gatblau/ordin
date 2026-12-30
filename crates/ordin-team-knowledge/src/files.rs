@@ -13,6 +13,8 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use unicode_normalization::UnicodeNormalization;
 
+use crate::model::TeamRegister;
+
 /// `<folder>/ordin-team-knowledge.json`.
 pub const FORMAT_FILE: &str = "ordin-team-knowledge.json";
 /// `<folder>/ordin-team-workspace.json` (team workspace amendment, Shared Context 2).
@@ -21,6 +23,12 @@ pub const DESCRIPTION_FILE: &str = "ordin-team-workspace.json";
 pub const FOLDER_FORMAT: u64 = 2;
 /// The description format this build writes and reads.
 pub const DESCRIPTION_FORMAT: u8 = 2;
+/// `<folder>/ordin-team-register.json`, the address of the register the team uses.
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-RG-3
+pub const REGISTER_FILE: &str = "ordin-team-register.json";
+pub const REGISTER_FILE_MAX_BYTES: usize = 4_096;
+const REGISTER_FORMAT: u8 = 1;
+
 /// The format of a description without `principles` (TW-SY-29 item 2).
 // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-29
 pub const DESCRIPTION_FORMAT_PLAIN: u8 = 1;
@@ -59,6 +67,8 @@ pub const TEAM_CHANGES: &[&str] = &[
     // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-32
     "minutes_changed",
     "minutes_removed",
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-RG-3
+    "register_changed",
 ];
 /// At most 100 places and 50 agents in a description (Configuration additions).
 pub const MAX_PLACES: usize = 100;
@@ -161,6 +171,8 @@ pub enum PathKind {
     Minutes {
         key: String,
     },
+    /// `ordin-team-register.json` (TW-RG-3).
+    Register,
     /// `agents/<format>/<path>`, `<format>` `ordin` or `apm` (TW-SY-15).
     Agent {
         format: String,
@@ -169,13 +181,19 @@ pub enum PathKind {
 }
 
 /// §3: a file of any other name is ignored (`None`); the team workspace's names are recognised
-/// only by this build (TW Approach).
+/// only by this build (TW Approach). `ordin-register.json` and what is below `architecture-register/`
+/// belong to a register shared in the same folder: they are names of no kind here, so no get and no
+/// share reads, counts or lists them.
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-RG-4
 pub fn classify(path: &str) -> Option<PathKind> {
     if path == FORMAT_FILE {
         return Some(PathKind::Format);
     }
     if path == DESCRIPTION_FILE {
         return Some(PathKind::Description);
+    }
+    if path == REGISTER_FILE {
+        return Some(PathKind::Register);
     }
     if let Some(rest) = path.strip_prefix("results/") {
         return Some(PathKind::Result {
@@ -832,11 +850,17 @@ fn git_remote_ok(location: &str) -> bool {
         && !path.split('/').any(|s| s == "..")
 }
 
+/// The address of the person's own *My agents* (CatalogueService.md CAT-MY-1). It names another
+/// place on every computer, so it is never written into a description; an earlier version did.
+pub const MY_AGENTS_ADDRESS: &str = "local:my-agents";
+
 /// An agent repository: `profile_key` 1–64 characters; `address` `https://` 1–2,048 bytes with no
-/// user part and no query.
+/// user part and no query, or *My agents* as an earlier version wrote it.
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-LA-2
 fn repository_ok(r: &AgentRepositoryRef) -> bool {
     match r {
         AgentRepositoryRef::ProfileKey(k) => text_ok(k, 1, 64),
+        AgentRepositoryRef::Address(a) if a == MY_AGENTS_ADDRESS => true,
         AgentRepositoryRef::Address(a) => {
             a.starts_with("https://")
                 && (1..=2_048).contains(&a.len())
@@ -1143,4 +1167,67 @@ pub fn parse_documents_folder(bytes: &[u8], key: &str) -> Result<TeamDocumentsFo
         return Err(());
     }
     Ok(f)
+}
+
+/// The register's file, members in the order of their names.
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-RG-3
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TeamRegisterFile {
+    branch: String,
+    changed_at: Timestamp,
+    changed_by: String,
+    folder: String,
+    format: u8,
+    host: String,
+    name: String,
+    repository: String,
+}
+
+pub fn render_register(register: &TeamRegister) -> Vec<u8> {
+    let place = register.place.clone();
+    render(&TeamRegisterFile {
+        branch: place.branch,
+        changed_at: register.changed_at,
+        changed_by: register.changed_by.clone(),
+        folder: place.folder,
+        format: REGISTER_FORMAT,
+        host: place.host,
+        name: register.name.clone(),
+        repository: place.repository,
+    })
+}
+
+/// The register's file read strictly; the format of a newer one is told apart.
+pub fn parse_register(bytes: &[u8]) -> Result<TeamRegister, Option<u8>> {
+    if bytes.len() > REGISTER_FILE_MAX_BYTES {
+        return Err(None);
+    }
+    #[derive(Deserialize)]
+    struct FormatOnly {
+        format: u8,
+    }
+    let format = serde_json::from_slice::<FormatOnly>(bytes);
+    match format.map_err(|_| None)?.format {
+        REGISTER_FORMAT => {}
+        newer if newer > REGISTER_FORMAT => return Err(Some(newer)),
+        _ => return Err(None),
+    }
+    let file: TeamRegisterFile = serde_json::from_slice(bytes).map_err(|_| None)?;
+    if !text_ok(&file.name, 1, 80) || !login_ok(&file.changed_by) {
+        return Err(None);
+    }
+    // The place keeps the limits of its own type.
+    let place = serde_json::json!({
+        "host": file.host,
+        "repository": file.repository,
+        "branch": file.branch,
+        "folder": file.folder,
+    });
+    Ok(TeamRegister {
+        place: serde_json::from_value(place).map_err(|_| None)?,
+        name: file.name,
+        changed_by: file.changed_by,
+        changed_at: file.changed_at,
+    })
 }

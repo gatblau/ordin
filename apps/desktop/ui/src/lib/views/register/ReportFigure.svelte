@@ -47,7 +47,7 @@
 </script>
 
 <section class="report-figure" aria-labelledby="register-report-heading" data-widget="report-figure">
-  <WidgetHeader id="register-report-heading" title={t(`register-report-${kebab(report)}`)} {tier} revision={answer?.revision ?? null} />
+  <WidgetHeader id="register-report-heading" title={t(`register-report-${kebab(report)}`)} {tier} />
   <ErrorLine {error} />
   {#if report === 'inventory'}
     {#if answer !== null && groups.length === 0}

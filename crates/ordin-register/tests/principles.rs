@@ -16,7 +16,7 @@ use ordin_types::domain::register::planning::{PlanningKind, PrincipleArea};
 use ordin_types::domain::register::Tier;
 use ordin_types::{AgentInstanceId, CodedError, RegisterItemId, RunId, ToolRequestId};
 use serde_json::{json, Value};
-use support::{four_more, migrate, rows_of, Rig, FIRST};
+use support::{four_more, migrate, rows_of, up_to, Rig, FIRST};
 
 async fn lines(rig: &Rig, sql: &'static str) -> Vec<String> {
     let pool = rig.store.sqlite().unwrap();
@@ -126,9 +126,7 @@ async fn migration_5_keeps_every_row_and_every_answer() {
     let before = lines(&rig, indexes).await;
     assert_eq!(before.len(), 3);
 
-    migrate(&rig.store, RegisterService::migrations())
-        .await
-        .unwrap();
+    migrate(&rig.store, up_to(5)).await.unwrap();
     assert_eq!(lines(&rig, VERSION).await, ["5"]);
     assert_eq!(kept(&rig).await, rows);
     assert_eq!(lines(&rig, indexes).await, before);
@@ -145,7 +143,7 @@ async fn migration_5_keeps_every_row_and_every_answer() {
 // spec: ordin-desktop/components/SharedTypes#ST-AP-1
 #[tokio::test]
 async fn a_new_register_holds_the_three_records() {
-    let rig = Rig::new().await;
+    let rig = Rig::at_step(5).await;
     assert_eq!(lines(&rig, VERSION).await, ["5"]);
     let app = rig.el("application", "CRM").await;
     let ids = rig.principle(app).await;
@@ -186,7 +184,7 @@ async fn migration_5_that_fails_leaves_the_file_as_it_was() {
     let before = (kept(&rig).await, lines(&rig, schema).await);
     let seen = answers(&rig, target).await;
 
-    let all = RegisterService::migrations();
+    let all = up_to(5);
     let mut steps = all.sqlite.to_vec();
     let last = "DROP TABLE old_register_planning;";
     assert!(steps[4].2.trim_end().ends_with(last));

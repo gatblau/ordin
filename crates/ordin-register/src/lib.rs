@@ -13,6 +13,11 @@ mod connector;
 mod copy;
 mod error;
 mod file;
+mod folder;
+mod folder_items;
+mod folder_publish;
+mod folder_reads;
+mod folder_sync;
 mod model;
 mod parts;
 mod planning;
@@ -23,12 +28,17 @@ mod reports;
 mod service;
 mod shared;
 mod store;
+mod tool_text;
 
 use std::sync::Arc;
 
 pub use error::{RegisterError, ALL_CODES};
+pub use folder::{
+    FolderFile, FolderHolds, FolderLook, FolderTip, FolderVersion, NewCommit, PushAsked,
+    SharedFolderError, SharedFolders,
+};
 pub use model::*;
-pub use registers::{Need, Register};
+pub use registers::{FirstRegisterName, Need, Register};
 pub use service::{Clock, RegisterService};
 
 impl RegisterService {

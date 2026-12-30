@@ -1226,7 +1226,7 @@ None blocking.
 
 | ID | Area | Assumption | Rationale | Impact if wrong |
 |---|---|---|---|---|
-| SA-RG-86 | Which repository | Any repository, or a folder in it. The team workspace's own is suggested. The register has a folder of its own. | A register often serves several workspaces and teams. | One place only: the form loses its field. |
+| SA-RG-86 | Which repository | Any repository, by its own address; one shared register in each (*amended 2026-12-28 by the user*). The team workspace's own is suggested. The register has a folder of its own. | A register often serves several workspaces and teams. | One place only: the form loses its field. |
 | SA-RG-87 | When Ordin looks | On opening Architecture, before a publish, on **Get your team's changes**, and every 5 minutes while an architecture screen is in front. | It is soon enough for work of this kind and asks the host little. | Another time is one number; taking changes in unasked needs a new rule for the draft. |
 | SA-RG-88 | Attempts | 5, with waits of 0.2 to 1.6 s, and none begun after 3 minutes. | A team publishes a few times a day; five collisions in a row are not chance. | More attempts, or a longer wait. |
 | SA-RG-89 | A publish takes in others' changes first | What others published comes into the draft with a publish, also when it is then refused. | The conflicts are in front of the person at once, and what is checked is what will be there. | A publish that leaves the draft alone needs a second copy to check against. |

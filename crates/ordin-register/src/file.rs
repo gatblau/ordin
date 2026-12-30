@@ -59,26 +59,26 @@ struct Read {
 }
 
 /// One item of a file: its fields as they came, and what they say.
-struct FileItem {
-    fields: Map<String, Value>,
-    item: Item,
+pub(crate) struct FileItem {
+    pub fields: Map<String, Value>,
+    pub item: Item,
 }
 
 #[derive(Clone)]
-enum Item {
+pub(crate) enum Item {
     Register(Content),
     Planning(PlanningRecord),
 }
 
 impl Item {
-    fn id(&self) -> RegisterItemId {
+    pub(crate) fn id(&self) -> RegisterItemId {
         match self {
             Item::Register(content) => content.id(),
             Item::Planning(record) => record.id(),
         }
     }
 
-    fn kind(&self) -> &'static str {
+    pub(crate) fn kind(&self) -> &'static str {
         match self {
             Item::Register(Content::Declaration(..)) => "field_decl",
             Item::Register(Content::Element(_)) => "element",
@@ -88,7 +88,7 @@ impl Item {
     }
 
     /// The order items are written in, and listed in.
-    fn place(&self) -> u8 {
+    pub(crate) fn place(&self) -> u8 {
         match self {
             Item::Register(Content::Declaration(..)) => 0,
             Item::Register(Content::Element(_)) => 1,
@@ -158,7 +158,8 @@ impl HeldRow {
 }
 
 /// Every stored item by the id a file knows it by.
-struct Local(HashMap<RegisterItemId, Held>);
+#[derive(Default)]
+pub(crate) struct Local(HashMap<RegisterItemId, Held>);
 
 fn content_of(row: &ItemRow) -> Result<Content, RegisterError> {
     Ok(match row.item_kind.as_str() {
@@ -225,7 +226,7 @@ impl Local {
 // ---- the register as it would be ----
 
 #[derive(Default)]
-struct World {
+pub(crate) struct World {
     fields: BTreeMap<RegisterItemId, ExtraFieldDecl>,
     elements: HashMap<RegisterItemId, Element>,
     /// The elements of each type with their parents.
@@ -237,7 +238,7 @@ struct World {
 }
 
 impl World {
-    fn put(&mut self, item: Item) {
+    pub(crate) fn put(&mut self, item: Item) {
         self.take(item.id());
         match item {
             Item::Register(Content::Declaration(id, decl)) => {
@@ -260,7 +261,7 @@ impl World {
         }
     }
 
-    fn take(&mut self, id: RegisterItemId) {
+    pub(crate) fn take(&mut self, id: RegisterItemId) {
         self.fields.remove(&id);
         if let Some(e) = self.elements.remove(&id) {
             if let Some(same_type) = self.parents.get_mut(&e.core_type) {
@@ -286,7 +287,7 @@ impl World {
         self.elements.get(&id).map_or("", |e| e.name.as_str())
     }
 
-    fn name(&self, item: &Item) -> String {
+    pub(crate) fn name(&self, item: &Item) -> String {
         match item {
             Item::Register(Content::Declaration(_, decl)) => decl.label.clone(),
             Item::Register(Content::Element(e)) => e.name.clone(),
@@ -349,19 +350,22 @@ fn meets(file: &Item, held: Option<&Held>) -> Result<(), RegisterError> {
     }
 }
 
-struct Check<'a> {
-    file: &'a [FileItem],
-    local: &'a Local,
-    world: World,
+pub(crate) struct Check<'a> {
+    pub local: &'a Local,
+    pub world: World,
     /// The items of the file that are in the world.
-    incoming: HashSet<RegisterItemId>,
+    pub incoming: HashSet<RegisterItemId>,
+    /// The items are those of a shared register. One may name what was deleted after it was written: that
+    /// was asked where the change was made, so the record counts as its own earlier version here.
+    // spec: ordin-desktop/components/RegisterService#RGS-GS-9
+    pub shared: bool,
 }
 
 impl Check<'_> {
     /// One item against the world it would be in, by the rules of a normal write. Answers the item as
     /// it would be written.
     // spec: ordin-desktop/components/RegisterService#RGS-IO-2
-    fn check(&self, of: &FileItem) -> Result<Item, RegisterError> {
+    pub(crate) fn check(&self, of: &FileItem) -> Result<Item, RegisterError> {
         let local = Provenance::Local;
         match &of.item {
             Item::Register(Content::Declaration(id, decl)) => {
@@ -430,11 +434,13 @@ impl Check<'_> {
     fn record(&self, mut record: PlanningRecord) -> Result<PlanningRecord, RegisterError> {
         let context = &self.world.planning;
         let held = self.local.0.get(&record.id());
+        let own = self.shared.then(|| record.clone());
         // A record that was deleted here comes back with what it already named.
         let before = held.and_then(|held| match &held.item {
             Item::Planning(record) => Some(record),
             _ => None,
         });
+        let before = own.as_ref().or(before);
         context.check(&record, before.as_slice())?;
         if !held.is_some_and(|held| held.state.live()) {
             context.room(&record)?;
@@ -500,7 +506,7 @@ impl Check<'_> {
 }
 
 /// The order the items are checked and written in: what an item needs comes before it.
-fn order(file: &[FileItem]) -> Vec<usize> {
+pub(crate) fn order(file: &[FileItem]) -> Vec<usize> {
     let parents: HashMap<RegisterItemId, RegisterItemId> = file
         .iter()
         .filter_map(|of| match &of.item {
@@ -562,10 +568,10 @@ fn plan(local: &Local, file: &[FileItem], update: bool) -> Plan {
     }
     let incoming = wanted.iter().map(|n| file[*n].item.id()).collect();
     let mut check = Check {
-        file,
         local,
         world,
         incoming,
+        shared: false,
     };
     // Each pass takes out what breaks a rule, which may leave something else without what it needs.
     let mut ready: Vec<(Item, bool)>;
@@ -573,7 +579,7 @@ fn plan(local: &Local, file: &[FileItem], update: bool) -> Plan {
         ready = Vec::with_capacity(wanted.len());
         let before = wanted.len();
         wanted.retain(|n| {
-            let of = &check.file[*n];
+            let of = &file[*n];
             let id = of.item.id();
             let live = check.local.live(id);
             match check.check(of) {
@@ -715,7 +721,7 @@ fn parse(bytes: &[u8]) -> Result<Read, RegisterError> {
 }
 
 /// An item as the file holds it.
-fn exported(item: &Item) -> Result<Value, RegisterError> {
+pub(crate) fn exported(item: &Item) -> Result<Value, RegisterError> {
     let mut value = match item {
         Item::Register(Content::Declaration(_, decl)) => serde_json::to_value(decl)?,
         Item::Register(Content::Element(e)) => serde_json::to_value(e)?,
@@ -730,7 +736,7 @@ fn exported(item: &Item) -> Result<Value, RegisterError> {
 }
 
 /// Runs work that takes a processor for a while where it holds up nothing else.
-async fn aside<T: Send + 'static>(
+pub(crate) async fn aside<T: Send + 'static>(
     work: impl FnOnce() -> T + Send + 'static,
 ) -> Result<T, RegisterError> {
     tokio::task::spawn_blocking(work).await.map_err(|error| {

@@ -27,6 +27,26 @@ impl Register {
                 _ => Err(RegisterError::Store),
             };
         }
+        let inputs = self.report_inputs(&plan).await?;
+        let (figures, truncated) = plan.run(&inputs)?;
+        tracing::info!(
+            register.action = "report",
+            register.tier = "local",
+            "register.read"
+        );
+        Ok(ReportAnswer {
+            tier: Tier::Local,
+            revision: None,
+            figures,
+            truncated,
+        })
+    }
+
+    /// What the report reads of this tier.
+    pub(crate) async fn report_inputs(
+        &self,
+        plan: &ReportPlan,
+    ) -> Result<ReportInputs, RegisterError> {
         let mut inputs = ReportInputs {
             tier: Tier::Local,
             today: self.today(),
@@ -81,18 +101,7 @@ impl Register {
         if plan.reads_changed_at() {
             inputs.changed_at = self.changed_at().await?;
         }
-        let (figures, truncated) = plan.run(&inputs)?;
-        tracing::info!(
-            register.action = "report",
-            register.tier = "local",
-            "register.read"
-        );
-        Ok(ReportAnswer {
-            tier: Tier::Local,
-            revision: None,
-            figures,
-            truncated,
-        })
+        Ok(inputs)
     }
 
     /// When the newest version of each element was written.

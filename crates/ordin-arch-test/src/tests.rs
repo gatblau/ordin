@@ -808,6 +808,22 @@ fn error_path_a_tool_names_an_adopt_command() {
     );
 }
 
+// spec: ordin-desktop/components/ArchitectureTest#ARCH-RG-1
+#[test]
+fn the_register_s_own_adopt_is_no_call_of_the_guarded_one() {
+    let at = |relative: &str, method: &str| {
+        let text = format!("fn f(r: &R) {{ r.{method}(1); }}\n");
+        scan(
+            &[file("ordin-desktop", relative, &text)],
+            &["ordin-desktop"],
+        )
+        .is_empty()
+    };
+    assert!(at("src/core.rs", "adopt"));
+    assert!(!at("src/hosts_team.rs", "adopt"));
+    assert!(!at("src/core.rs", "adopt_again"));
+}
+
 #[test]
 fn error_path_a_workflow_step_calls_adopt_directly() {
     let files = [file(

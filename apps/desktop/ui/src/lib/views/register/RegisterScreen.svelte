@@ -26,17 +26,21 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RG-53
   // spec: ordin-desktop/components/ScreensModule#SM-RG-57
   // spec: ordin-desktop/components/ScreensModule#SM-RG-58
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-64
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-67
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-73
   import { onMount, tick, untrack } from 'svelte';
 
   import { stripIsolates, t } from '../../i18n/fluent';
   import Icon from '../../icons/Icon.svelte';
-  import type { Copied, DocSection, ImportPreview, LeftOut, RegisterStatus, RegisterSummary, SearchRequest, Tier, WorkspaceRegisters } from '../../service-api/register.gen';
-  import type { ServiceError } from '../../service-api/types.gen';
+  import type { Copied, DocSection, ImportPreview, LeftOut, RegisterStatus, SearchRequest, Tier, WorkspaceRegisters } from '../../service-api/register.gen';
+  import type { RegisterSummary, ServiceError } from '../../service-api/types.gen';
   import { getApp } from '../../shell/context';
   import { openScreen } from '../../shell/open-item';
-  import { makeKey, type ScreenProps } from '../../shell/screens';
+  import { makeKey, SCREEN_IDS, type ScreenProps } from '../../shell/screens';
   import ErrorLine from '../ErrorLine.svelte';
   import ApplicationPortfolio from './ApplicationPortfolio.svelte';
+  import { provideSharedAsOf } from './as-of';
   import ArchitecturePrinciples from './ArchitecturePrinciples.svelte';
   import ChangeRegisterForm from './ChangeRegisterForm.svelte';
   import ChangeSetReview from './ChangeSetReview.svelte';
@@ -54,16 +58,18 @@
   import OverlapMap from './OverlapMap.svelte';
   import { type FileKind, type SavedWords, savePicture, type Shot } from './picture-files';
   import { dateWords, todayHere } from './planning-model';
-  import { cancelled, everything, fileNameOf, outcome, REGISTER_SCREEN, REGISTER_VIEWS, registerAt } from './register-model';
-  import { answered, askedOf, askRegister, type RegisterAct, registerEntries, viewOf } from './register-menu';
+  import { cancelled, codeWords, everything, fileNameOf, outcome, REGISTER_SCREEN, REGISTER_VIEWS, registerAt, type RegisterView, sharingOf, tierWords } from './register-model';
+  import { answered, askedOf, askedRecordOf, askRecord, askRegister, recordOpened, type RegisterAct, registerEntries, viewOf } from './register-menu';
   import { registerReport } from './register-report';
-  import { registerChanges, registersChanged, workspaceWords } from './registers.svelte';
+  import { registerChanges, registersChanged, type TeamPlace, teamPlaceOf, workspaceWords } from './registers.svelte';
+  import ShareWithTeam from './ShareWithTeam.svelte';
   import ReferencePatterns from './ReferencePatterns.svelte';
   import RegisterMatrix from './RegisterMatrix.svelte';
   import ReportFigure from './ReportFigure.svelte';
   import RoadmapWidget from './RoadmapWidget.svelte';
   import TargetArchitectures from './TargetArchitectures.svelte';
   import TechnologyRadar from './TechnologyRadar.svelte';
+  import UnreadItems from './UnreadItems.svelte';
 
   let { backend, workspaceId, instance }: ScreenProps = $props();
   const app = getApp();
@@ -106,7 +112,7 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RG-50
   const plus = $derived(stripIsolates(t(adds ?? 'register-add-element', { register: main?.name ?? '' })));
   /** A page of the element list that fills the centre. */
-  let page = $state.raw<{ kind: 'export' | 'delete' | 'registers' | 'copy' } | { kind: 'import'; preview: ImportPreview } | null>(null);
+  let page = $state.raw<{ kind: 'export' | 'delete' | 'registers' | 'copy' | 'unread' | 'share' } | { kind: 'import'; preview: ImportPreview } | null>(null);
   /** What the last export, import, deletion or PDF did, in words. */
   let said = $state<string | null>(null);
   let came = $state(false);
@@ -120,8 +126,12 @@
     status = got.value;
     error = got.error;
   }
-  const connected = $derived(status?.team !== null && status?.team !== undefined);
-  const canPublish = $derived(connected && (status?.changes ?? 0) > 0);
+  /** Where this architecture can be shared with the team of the workspace, while it is not. */
+  let team = $state.raw<TeamPlace | null>(null);
+  const sharing = $derived(sharingOf(status));
+  const connected = $derived(sharing.connected);
+  const canPublish = $derived(sharing.writes && !sharing.inStep && (status?.changes ?? 0) > 0);
+  provideSharedAsOf(() => sharing.asOf);
 
   /** Counts the pulls and publishes, so what is drawn is read again after each. */
   let stamp = $state(0);
@@ -136,23 +146,53 @@
     pulling = false;
     if (got.value !== null && (got.value.updated > 0 || got.value.new_conflicts > 0)) stamp += 1;
     await loadStatus();
-    if (got.error !== null) error = got.error;
+    // The status names what failed of a shared register; its line says it (SM-RG-65).
+    if (got.error !== null && !status?.shared?.trouble) error = got.error;
   }
 
-  // While the view is open a newer shared revision is pulled as soon as the status names it (DSK-RG-1);
-  // a pull never discards a local edit. A failed pull waits for the next newer revision or the person.
+  // The team's news of a register shared through a repository: asked for when the screen opens and while it is
+  // the one in front, and only shown. A tab that is not in front is not drawn, so it asks nothing.
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-65
+  const NEWS_EVERY_MS = 5 * 60_000;
+  let asking = false;
+  async function askNews(): Promise<void> {
+    const of = main?.id;
+    if (asking || of === undefined || status?.shared == null) return;
+    asking = true;
+    const got = outcome(await handle.call('register.check_shared', {}));
+    asking = false;
+    if (main?.id !== of) return;
+    if (got.value !== null) status = got.value;
+    else error = got.error;
+    // Kept in step: what the team has is taken at once.
+    // spec: ordin-desktop/components/ScreensModule#SM-RG-75
+    if (sharing.inStep && status?.shared?.newer === true) await pull();
+  }
+  const news = $derived(!sharing.inStep && (status?.shared?.newer === true || (status?.newer_revision ?? 0) > 0));
+  /** What could not be done with the shared register, with its one act. */
+  const trouble = $derived.by((): ServiceError | null => {
+    const code = status?.shared?.trouble;
+    return code ? { code, message: codeWords(code), action: code === 'RGS_SHARED_SIGN_IN' ? 'sign_in_again' : 'try_again' } : null;
+  });
+
+  // While the view is open a newer state on a team server is taken as soon as the status names it (DSK-RG-1);
+  // that never discards a local edit. One that failed waits for the next newer state or the person.
   // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-1
   // spec: ordin-desktop/components/ScreensModule#SM-RG-32
   const LOOK_EVERY_MS = 5_000;
   let tried = 0;
   async function look(): Promise<void> {
-    if (main === null) return;
+    // Ordin makes the first register when it is asked to add something.
+    if (main === null) return void (used !== null && (await loadRegisters()));
     const got = outcome(await handle.call('register.status', {}));
     if (got.value === null) {
       if (status === null) error = got.error;
       return;
     }
     status = got.value;
+    // Ordin connects it meanwhile, or finds that it has to ask.
+    // spec: ordin-desktop/components/ScreensModule#SM-RG-74
+    if (!sharing.connected && page === null) void teamPlaceOf(backend, workspace_id).then((place) => (team = place));
     const newer = got.value.newer_revision ?? 0;
     if (newer > tried) {
       tried = newer;
@@ -172,6 +212,7 @@
     registers = all.value;
     used = got.value;
     error = null;
+    void teamPlaceOf(backend, workspace_id).then((place) => (team = place));
     if (main?.id === before) return;
     menuOpen = planning = came = false;
     pane = 'none';
@@ -181,6 +222,7 @@
     tried = 0;
     stamp += 1;
     await look();
+    await askNews();
   }
   $effect(() => {
     registerChanges();
@@ -188,7 +230,11 @@
   });
   onMount(() => {
     const timer = setInterval(() => void look(), LOOK_EVERY_MS);
-    return () => clearInterval(timer);
+    const asks = setInterval(() => { if (!document.hidden) void askNews(); }, NEWS_EVERY_MS);
+    return () => {
+      clearInterval(timer);
+      clearInterval(asks);
+    };
   });
 
   function edit(id: string | null): void {
@@ -196,7 +242,7 @@
     pane = 'none';
     form = { id };
   }
-  function show(next: 'export' | 'delete' | 'registers' | 'copy'): void {
+  function show(next: 'export' | 'delete' | 'registers' | 'copy' | 'unread' | 'share'): void {
     menuOpen = false;
     pane = 'none';
     said = left = null;
@@ -217,7 +263,35 @@
     else if (act === 'pdf') void savePdf();
     else show(act);
   }
-  const entries = $derived(registerEntries({ register: main?.name ?? '', tier, connected, changes: status?.changes ?? 0, others: others.length }));
+  const entries = $derived(registerEntries({ register: main?.name ?? '', tier, connected, writes: sharing.writes, changes: status?.changes ?? 0, others: others.length, team: team !== null && !team.waits, inStep: sharing.inStep }));
+  /** Shared: Ordin keeps it in step from now on. */
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-73
+  async function sharedNow(): Promise<void> {
+    page = team = null;
+    await loadStatus();
+    await tick();
+    list?.focus();
+  }
+  /** Opens a target, a pattern or a principle on its own screen, which finds here which one. */
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-66
+  function openRecord(at: RegisterView, id: string): void {
+    askRecord(backend.id, workspace_id, { view: at, id });
+    if (at !== view?.view) openScreen(app, backend.id, workspace_id, makeKey(REGISTER_SCREEN, at));
+  }
+  $effect(() => {
+    const one = used !== null ? askedRecordOf(backend.id, workspace_id) : null;
+    if (one === null || one.view !== view?.view) return;
+    untrack(() => {
+      recordOpened(backend.id, workspace_id);
+      if (main === null) return;
+      if (editing) said = t('register-finish-first');
+      else {
+        tier = 'local';
+        pane = 'none';
+        record = one.id;
+      }
+    });
+  });
   // Chosen in the tree's menu, which works on "Your draft". What is half typed here is not thrown away.
   $effect(() => {
     const act = used !== null ? askedOf(backend.id, workspace_id) : null;
@@ -327,7 +401,7 @@
         return;
       }
       const title = t('register-pdf-title', { view: t(view?.label ?? 'register-heading'), register: main?.name ?? '' });
-      const as_of = stripIsolates([t(tier === 'local' ? 'register-tier-local' : 'register-tier-shared', { revision: status?.shared_revision ?? 0 }), dateWords(todayHere())].join(' · '));
+      const as_of = stripIsolates([tierWords(tier, sharing.asOf), dateWords(todayHere())].join(' · '));
       const sent = outcome(await handle.call('register.save_pdf', { file_name: fileNameOf(title), document: { title: stripIsolates(title), as_of, sections: got.sections } }));
       error = cancelled(sent.error) ? null : sent.error;
       said = sent.value === null ? null : t('register-pdf-saved', { file: sent.value.saved_path });
@@ -404,7 +478,7 @@
     <label class="tier-switch">{t('register-tier-switch')}
       <select value={tier} onchange={(e) => (tier = e.currentTarget.value as Tier)} disabled={editing} aria-label={t('register-tier-switch')}>
         <option value="local">{t('register-tier-local')}</option>
-        {#if connected}<option value="shared">{t('register-tier-shared', { revision: status?.shared_revision ?? 0 })}</option>{/if}
+        {#if connected}<option value="shared">{tierWords('shared', sharing.asOf)}</option>{/if}
       </select>
     </label>
     {#if tier === 'local' && !editing && (view === null || adds !== null)}<button type="button" class="icon-button" aria-label={plus} title={plus} onclick={add}><Icon name="plus" /></button>{/if}
@@ -439,27 +513,46 @@
       <ul>{#each left.items as x, n (n)}<li>{leftWords(x)}</li>{/each}</ul>
     </div>
   {/if}
-  {#if status?.newer_revision}<p class="notice" role="status">{t('register-newer', { revision: status.newer_revision })}</p>{/if}
+  <ErrorLine error={trouble} onretry={() => void (news ? pull() : askNews())} onsignin={() => openScreen(app, app.local.id, null, makeKey(SCREEN_IDS.settings, 'sign-ins'))} />
+  <div role="status" data-testid="register-news">
+    {#if news && trouble === null}<p class="notice">{t('register-newer')} <button type="button" onclick={() => void pull()}>{t('register-newer-get')}</button></p>{/if}
+    {#if status?.shared?.confirming}<p class="notice">{t('register-confirming')}</p>{/if}
+    {#if (status?.shared?.left_out ?? 0) > 0 && !editing}<p class="notice"><button type="button" class="link" onclick={() => show('unread')}>{t('register-unread', { count: status?.shared?.left_out ?? 0 })}</button></p>{/if}
+  </div>
+  {#if view === null && tier === 'local' && team !== null && status !== null && !connected && !editing}
+    <p class="notice" data-testid="only-here">{#if team.waits}{t('register-only-here-waits')}{:else}{t('register-only-here')} <button type="button" onclick={() => show('share')}>{t('register-share')}</button>{/if}</p>
+  {:else if sharing.inStep && tier === 'local' && (status?.changes ?? 0) > 0 && (status?.conflicts ?? 0) === 0 && pane !== 'review' && !editing}
+    <p class="notice" data-testid="in-step">
+      {#if (status?.shared?.held ?? 0) > 0}{t('register-held', { count: status?.shared?.held ?? 0 })} <button type="button" onclick={() => (pane = 'review')}>{t('register-held-open')}</button>
+      {:else}{t('register-on-its-way', { count: status?.changes ?? 0 })}{/if}
+    </p>
+  {:else if view === null && tier === 'local' && canPublish && pane !== 'review' && !editing}
+    <p class="notice" data-testid="unseen">{t('register-unseen', { count: status?.changes ?? 0 })} <button type="button" onclick={() => (pane = 'review')}>{t('register-publish-open')}</button></p>
+  {/if}
   {#if (status?.conflicts ?? 0) > 0 && pane !== 'review'}
     <p class="notice" role="status">{t('register-conflicts', { count: status?.conflicts ?? 0 })} <button type="button" onclick={() => (pane = 'review')}>{t('register-conflicts-open')}</button></p>
   {/if}
 
   {#if pane === 'review'}
     {#key stamp}
-      <ChangeSetReview {handle} tier="local" {connected} onpublished={() => { pane = 'none'; stamp += 1; void loadStatus(); }} onresolved={() => void loadStatus()} onpull={() => void pull()} />
+      <ChangeSetReview {handle} tier="local" connected={sharing.writes} onopen={(id) => void openCard(id)} onrecord={openRecord} onpublished={() => { pane = 'none'; stamp += 1; void loadStatus(); }} onresolved={() => void loadStatus()} onpull={() => void pull()} />
     {/key}
   {/if}
 
   {#if page?.kind === 'registers'}
     <ChangeRegisterForm handle={backend.handle} workspaceId={workspace_id} workspaces={backend.workspaces} {registers} used={main} onclose={() => (page = null)} onsaved={() => { page = null; registersChanged(); }} />
+  {:else if page?.kind === 'share' && team !== null}
+    <ShareWithTeam backend={backend.handle} {handle} workspaceId={workspace_id} place={team} alsoIn={alsoIn.length === 0 ? null : workspaceWords(alsoIn, backend.workspaces)} onsignin={() => openScreen(app, app.local.id, null, makeKey(SCREEN_IDS.settings, 'sign-ins'))} onclose={() => (page = null)} onshared={() => void sharedNow()} />
   {:else if page?.kind === 'copy'}
     <CopyPage handle={backend.handle} workspaceId={workspace_id} into={main} {others} onclose={() => (page = null)} ongone={registersChanged} oncopied={(answer, from) => void copied(answer, from)} />
+  {:else if page?.kind === 'unread'}
+    <UnreadItems {handle} onclose={() => (page = null)} />
   {:else if page?.kind === 'export'}
     <ExportForm {handle} register={main.name} {tier} onclose={() => (page = null)} onsaved={(words) => void done(words, 'none')} />
   {:else if page?.kind === 'import'}
     <ImportPage {handle} register={main.name} preview={page.preview} onclose={() => (page = null)} onsaved={(words) => void done(words, 'import')} />
   {:else if page?.kind === 'delete'}
-    <DeletePage {handle} register={main.name} {connected} onclose={() => (page = null)} ondeleted={(words) => void done(words, 'delete')} />
+    <DeletePage {handle} register={main.name} {connected} inStep={sharing.inStep} onclose={() => (page = null)} ondeleted={(words) => void done(words, 'delete')} />
   {:else if form !== null}
     <ElementForm {handle} register={main.name} id={form.id} onclose={() => (form = null)} onsaved={(id) => void saved(id)} />
   {:else}

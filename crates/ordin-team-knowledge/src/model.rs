@@ -1,6 +1,7 @@
 //! The public shapes of the service (TeamKnowledgeService.md *Public Interface* and the team workspace
 //! amendment's *Public Interface (additions)*).
 
+use ordin_types::domain::register::FolderPlace;
 use ordin_types::domain::{FolderAccess, PullRequestRef, SourceLinkKind, TeamKnowledgeBinding};
 use ordin_types::time::Timestamp;
 use ordin_types::wire::approval::ContentRef;
@@ -163,6 +164,8 @@ pub struct TeamWorkspaceOpenPreview {
     pub knowledge: TeamCounts,
     /// "acme/supplier-team › knowledge › results" or the link's display name.
     pub results: String,
+    /// The name of the register the workspace names (TW-RG-3).
+    pub register: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -260,6 +263,25 @@ pub struct TeamWorkspaceStatus {
     pub documents_folders: Vec<TeamDocumentsFolderView>,
     /// The linked local folders copied here in the last 14 days (TW-SY-28 item 2).
     pub folders_copied: Vec<TeamFolderCopied>,
+    /// The register the workspace names (TW-RG-3).
+    pub register: Option<TeamRegister>,
+    /// It has not been declined on this computer (TW-RG-5).
+    pub register_offered: bool,
+    /// None is named, and the one that was in this workspace's own repository was declined or is no longer
+    /// shared from here (TW-RG-6).
+    pub register_stopped: bool,
+}
+
+/// The register the team of a workspace uses, by its address.
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-RG-3
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct TeamRegister {
+    pub place: FolderPlace,
+    /// 1–80 characters.
+    pub name: String,
+    pub changed_by: String,
+    pub changed_at: Timestamp,
 }
 
 /// TW-SY-28 item 1: one live team documents folder.

@@ -4,9 +4,11 @@
 tree-architecture = Architektur
 tree-architecture-show = Architekturansichten anzeigen
 tree-architecture-hide = Architekturansichten ausblenden
-register-heading = Architekturregister
+register-heading = Architektur
 register-tier-local = Ihr Entwurf
-register-tier-shared = Geteilt, Fassung { $revision }
+register-tier-shared = Geteilt, Stand: { $when }
+register-tier-shared-never = Geteilt, noch nicht veröffentlicht
+register-moment = { $day }, { $time }
 register-tier-switch = Anzeigen
 register-publish = Veröffentlichen
 register-publish-open = Veröffentlichen…
@@ -17,7 +19,7 @@ register-publish-count = { $count ->
 register-menu = Weitere Aktionen
 register-choose-one = Ein Register auswählen…
 register-finish-first = Speichern oder verwerfen Sie zuerst, was hier geöffnet ist.
-register-pull = Vom Teamserver holen
+register-pull = Änderungen Ihres Teams holen
 
 ## Element list and card
 register-list = Elemente
@@ -174,11 +176,14 @@ register-review-message = Was sich geändert hat
 register-review-none = Keine lokalen Änderungen.
 register-keep-mine = Meine behalten
 register-take-theirs = Die der anderen übernehmen
+register-take-deletion = Auch hier entfernen
 register-edit = Bearbeiten
 register-refused = { $count ->
-    [one] Jemand hat neuere Änderungen an 1 Eintrag veröffentlicht. Holen Sie sie, wählen Sie, was behalten werden soll, und veröffentlichen Sie dann erneut.
-   *[other] Jemand hat neuere Änderungen an { $count } Einträgen veröffentlicht. Holen Sie sie, wählen Sie, was behalten werden soll, und veröffentlichen Sie dann erneut.
+    [one] 1 Eintrag wurde von Ihrem Team geändert, seit Sie ihn zuletzt geholt haben. Es wurde nichts veröffentlicht.
+   *[other] { $count } Einträge wurden von Ihrem Team geändert, seit Sie sie zuletzt geholt haben. Es wurde nichts veröffentlicht.
 }
+register-refused-problems = Wegen dieser Einträge wurde nichts veröffentlicht:
+register-replaces-unreadable = Die geteilte Fassung lässt sich nicht lesen. Ihre tritt an ihre Stelle.
 
 ## Technology radar
 register-radar = Technologieradar
@@ -244,13 +249,13 @@ register-kind-date = Datum
 register-kind-boolean = Ja oder nein
 
 ## Agent access (SM-RG-4)
-register-access = Architekturregister
+register-access = Architektur
 register-access-none = Kein Zugriff
 register-access-read = Lesen
 register-access-read-and-edit = Lesen und meinen Entwurf bearbeiten
 register-access-read-edit-and-ask-to-publish = Lesen, bearbeiten und um Veröffentlichung bitten
 register-report-landscape = Landschaft
-register-report-changes = Änderungen zwischen Fassungen
+register-report-changes = Änderungen im Zeitverlauf
 register-report-radar = Technologieradar
 register-report-roadmap = Fahrplan
 register-report-maturity-gap = Reifegradlücken
@@ -258,8 +263,10 @@ register-report-dependency-impact = Abhängigkeiten
 register-report-portfolio = Anwendungsportfolio
 register-report-matrix = Matrix
 
-## Connecting to a team, newer revisions and choices
-register-newer = Neuere geteilte Revision: { $revision }
+## Connecting to a team, news and choices
+register-newer = Ihr Team hat Änderungen veröffentlicht.
+register-newer-get = Holen
+register-confirming = Ordin prüft gerade, ob Ihre letzten Änderungen angekommen sind.
 register-conflicts = { $count ->
     [one] 1 Eintrag braucht eine Entscheidung.
    *[other] { $count } Einträge brauchen eine Entscheidung.
@@ -279,12 +286,12 @@ register-conflict-theirs = Der andere: { $value }
 register-conflict-use = Das verwenden
 
 ## Adding and changing (SM-RG-13)
-register-add-element = Element zu { $register } hinzufügen…
+register-add-element = Element hinzufügen…
 register-edit-element = Bearbeiten…
 register-add-relation = Beziehung hinzufügen…
 register-delete-element = Löschen…
 register-card-close = Eintrag schließen
-register-add-title = Element zu { $register } hinzufügen
+register-add-title = Element hinzufügen
 register-edit-title = { $name } bearbeiten
 register-form-save = Speichern
 register-form-cancel = Abbrechen
@@ -313,7 +320,7 @@ register-delete-confirm = Löschen
 
 ## Views with nothing to draw yet (SM-RG-12)
 register-empty-how = Zum Hinzufügen wählen Sie „Element zu … hinzufügen“ im Menü ⋯ von Architektur oder bitten Ordin darum.
-register-inventory-empty = Im Register ist noch nichts. Jede Art von Element erscheint hier mit ihrer Anzahl.
+register-inventory-empty = Hier ist noch nichts. Jede Art von Element erscheint hier mit ihrer Anzahl.
 register-landscape-empty = Noch keine Geschäftsfähigkeiten. Jede erscheint hier als Kasten mit den Anwendungen, die sie unterstützen.
 register-portfolio-empty = Noch keine Anwendung hat zugleich eine fachliche und eine technische Passung. Jede, die beides hat, erscheint hier in ihrem Quadranten.
 register-matrix-empty = Eine der beiden Arten hat noch keine Elemente, daher gibt es nichts zu vergleichen.
@@ -399,8 +406,8 @@ register-targets-all = Alle Zielbilder
 register-targets-empty = Ein Zielbild beschreibt, wie ein Teil Ihrer Landschaft bis zu einem Termin aussehen soll. Legen Sie eins an, um zu sehen, was noch zu tun ist.
 register-targets-how = Um eins anzulegen, wählen Sie das Plus oben auf diesem Bildschirm oder bitten Ordin, eins zu entwerfen.
 register-target-one = Zielbild
-register-target-add = Zielbild zu { $register } hinzufügen…
-register-target-add-title = Zielbild zu { $register } hinzufügen
+register-target-add = Zielbild hinzufügen…
+register-target-add-title = Zielbild hinzufügen
 register-target-date = Zu erreichen bis
 register-target-scope = Was es abdeckt
 register-target-objectives = Ziele, denen es dient
@@ -447,9 +454,9 @@ register-outcome-change = Ändern
 register-outcome-replace = Ersetzen
 register-outcome-retire = Ausmustern
 register-line-about = Worum es in der Zeile geht
-register-line-about-element = Ein Element des Registers
+register-line-about-element = Ein Element Ihrer Architektur
 register-line-about-relation = Eine Beziehung zwischen zwei Elementen
-register-line-about-proposed = Noch nicht im Register
+register-line-about-proposed = Noch nicht in Ihrer Architektur
 register-line-item = Eintrag
 register-line-replaced-by = Ersetzt durch
 register-line-replacement = Ersatz
@@ -461,7 +468,7 @@ register-line-met = Erledigt
 register-line-planned = Geplant
 register-line-not-planned = Nicht geplant
 register-reason-no-dates = Keine Daten erfasst
-register-reason-gone = Nicht mehr im Register
+register-reason-gone = Nicht mehr in Ihrer Architektur
 register-line-initiatives = Initiativen
 register-line-initiatives-title = Initiativen für { $name }
 register-line-initiatives-hint = Die Zeile gilt als geplant, sobald Sie eine Initiative auswählen, die sie umsetzt.
@@ -475,7 +482,7 @@ register-line-done = Als erledigt markieren…
 register-line-done-title = { $name } als erledigt markieren
 register-line-done-on = Erledigt am
 register-line-done-note = Was erledigt wurde
-register-line-register = Ins Register übernehmen…
+register-line-register = In Ihre Architektur übernehmen…
 register-line-remove = Zeile entfernen
 
 ## Roadmap of a target (SM-RG-19)
@@ -488,8 +495,8 @@ register-patterns = Referenzmuster
 register-patterns-all = Alle Muster
 register-patterns-empty = Ein Referenzmuster legt fest, welche Teile eine Anwendung einer bestimmten Art haben sollte. Legen Sie eins an, um zu sehen, welche Anwendungen davon abweichen.
 register-patterns-how = Um eins anzulegen, wählen Sie das Plus oben auf diesem Bildschirm oder bitten Ordin, eins zu entwerfen.
-register-pattern-add = Muster zu { $register } hinzufügen…
-register-pattern-add-title = Muster zu { $register } hinzufügen
+register-pattern-add = Muster hinzufügen…
+register-pattern-add-title = Muster hinzufügen
 register-pattern-roles = { $count ->
     [one] 1 Rolle
    *[other] { $count } Rollen
@@ -661,9 +668,69 @@ register-field-remove-body = Kein Eintrag verwendet es, daher ändert sich sonst
 register-field-remove-verb = Feld entfernen
 register-form-extra-hint = Eigene Felder können Sie unter Einstellungen › Architekturregister hinzufügen.
 
+## Sharing with a team, without a server (SM-RG-63, SM-RG-67, SM-RG-68)
+register-unread = { $count ->
+    [one] 1 geteilter Eintrag konnte nicht gelesen werden.
+   *[other] { $count } geteilte Einträge konnten nicht gelesen werden.
+}
+register-unread-title = Geteilte Einträge, die nicht gelesen werden konnten
+register-unread-why = Warum
+register-unread-back = Zurück zu Architektur
+register-unread-hint = Die letzte gute Fassung bleibt erhalten, sofern es eine gibt. Um einen Eintrag zu ersetzen, ändern Sie ihn hier und veröffentlichen Sie ihn, oder fragen Sie die Person, die die Datei geändert hat.
+register-shared-here = In diesem Arbeitsbereich geteilt
+register-sharing = Teilen mit Ihrem Team
+register-sharing-alone = Dieses Register liegt nur auf diesem Computer.
+register-sharing-place = Geteilt in { $place }.
+register-sharing-as-of = Stand: { $when }.
+register-sharing-never = Noch nicht veröffentlicht.
+register-sharing-read-only = Sie können es lesen, aber nicht ändern.
+register-sharing-change = Ort ändern…
+register-sharing-stop = Teilen beenden…
+register-sharing-stop-title = { $name } nicht mehr teilen?
+register-sharing-stop-body = Es bleibt mit allen Einträgen auf diesem Computer. Das Register Ihres Teams bleibt, wie es ist.
+register-sharing-stop-verb = Teilen beenden
+register-share = Mit Ihrem Team teilen…
+register-share-title = { $name } mit Ihrem Team teilen
+register-team-share-title = Diese Architektur mit Ihrem Team teilen
+register-team-share-what = Sie wird in { $place } abgelegt, dem Repository dieses Team-Arbeitsbereichs, und wie der übrige Arbeitsbereich mit Ihrem Team auf gleichem Stand gehalten. Alle, die das Repository öffnen können, können sie lesen.
+register-team-share-verb = Teilen
+register-only-here = Nur auf diesem Computer. Ihr Team kann sie nicht sehen.
+register-only-here-waits = Vorerst nur auf diesem Computer. Ordin verbindet sie gerade mit dem Repository Ihres Teams.
+register-on-its-way = { $count ->
+    [one] 1 Änderung ist auf dem Weg zu Ihrem Team.
+   *[other] { $count } Änderungen sind auf dem Weg zu Ihrem Team.
+}
+register-held = { $count ->
+    [one] 1 Änderung konnte nicht zu Ihrem Team gelangen.
+   *[other] { $count } Änderungen konnten nicht zu Ihrem Team gelangen.
+}
+register-held-open = Anzeigen, welche
+register-team-share-gets = Sie erhalten, was dort ist, und Ihr Team erhält Ihres.
+register-unseen = { $count ->
+    [one] 1 Änderung, die Ihr Team noch nicht sieht.
+   *[other] { $count } Änderungen, die Ihr Team noch nicht sieht.
+}
+register-team-share-also = Sie wird auch in { $workspaces } verwendet. Ihr Team wird alles darin sehen, auch was dort hinzugefügt wurde.
+register-share-address = Wo Ihr Team es aufbewahrt
+register-share-address-hint = Die Adresse eines Repositorys auf GitHub oder GitLab. Ordin legt das Register dort ganz oben im Ordner architecture-register ab. Ein Repository enthält ein geteiltes Register, und alle, die das Repository öffnen können, können es lesen.
+register-share-known = Repositorys der Team-Arbeitsbereiche
+register-share-look = Nachsehen
+register-share-working = Das Register wird geholt. Das erste Mal kann es einige Minuten dauern.
+register-share-empty = { $place } enthält noch kein Register. Ihres wird dort sein, sobald Sie veröffentlichen.
+register-share-holds = { $count ->
+    [one] An diesem Ort liegt das Register { $name } mit 1 Eintrag.
+   *[other] An diesem Ort liegt das Register { $name } mit { $count } Einträgen.
+}
+register-share-gets = { $count ->
+    [0] Sie erhalten sie.
+    [one] Sie erhalten sie. Ihr eigener Eintrag bleibt, damit Sie ihn veröffentlichen können.
+   *[other] Sie erhalten sie. Ihre eigenen { $count } Einträge bleiben, damit Sie sie veröffentlichen können.
+}
+register-share-offer = Den Personen anbieten, die { $workspace } öffnen
+
 ## Export, import and delete (SM-RG-28)
 register-export = Exportieren…
-register-export-title = Register exportieren
+register-export-title = Ihre Architektur exportieren
 register-export-name = { $register } { $date }
 register-export-file = Dateiname
 register-export-hint = Die Datei enthält Ihr ganzes Register in lesbarer Form. Bewahren Sie sie auf wie jedes andere Ihrer Dokumente.
@@ -726,6 +793,7 @@ register-delete-choose = Es ist noch nichts ausgewählt.
 register-delete-too-many = Wählen Sie höchstens 2.000 Einträge auf einmal oder ganze Arten.
 register-delete-export = Zuerst exportieren…
 register-delete-team = Das Register Ihres Teams ändert sich erst, wenn Sie veröffentlichen.
+register-delete-team-in-step = Es wird auch für Ihr Team gelöscht.
 register-delete-stale = Das Register hat sich inzwischen geändert. Dies sind die neuen Zahlen.
 register-delete-verb = { $count ->
     [one] 1 Eintrag löschen
@@ -744,7 +812,7 @@ register-publish-part = Veröffentlicht { $part } von { $total } Änderungen. Ve
 
 ## The register as a PDF (SM-RG-29)
 register-save-pdf = Als PDF speichern…
-register-save-report = Registerbericht als PDF speichern…
+register-save-report = Architekturbericht als PDF speichern…
 register-pdf-saving = PDF wird gespeichert…
 register-pdf-saved = In { $file } gespeichert.
 register-save-png = Als PNG speichern…
@@ -860,7 +928,7 @@ register-left-exceptions = { $count ->
 register-import-from = Aus dem Register { $register }
 register-import-into = In { $register }
 register-pdf-title = { $view } · { $register }
-register-access-for = Für das Register dieses Arbeitsbereichs, { $register }.
+register-access-for = Für die Architektur dieses Arbeitsbereichs.
 
 ## Architecture principles (SM-RG-38 to SM-RG-41)
 register-principles = Architekturgrundsätze
@@ -876,8 +944,8 @@ register-principles-in-retired = Zurückgezogen ({ $count })
 register-principles-order = Reihenfolge
 register-principles-must-first = Muss zuerst
 register-principles-should-first = Soll zuerst
-register-principle-add = Grundsatz zu { $register } hinzufügen…
-register-principle-add-title = Grundsatz zu { $register } hinzufügen
+register-principle-add = Grundsatz hinzufügen…
+register-principle-add-title = Grundsatz hinzufügen
 register-principle-one = Grundsatz
 register-principle-area = Bereich
 register-principle-area-general = Allgemein
@@ -910,8 +978,8 @@ register-principle-more = Mehr
 register-principle-code = Kürzel
 register-principle-sources = Quellen
 register-principle-objectives = Ziele, denen er dient
-register-principle-objectives-none = In diesem Register gibt es noch keine Ziele.
-register-principle-objectives-how = Ziele sind Einträge in Ihrem Register. Um ein neues anzulegen, wählen Sie „Element zu … hinzufügen“ im Menü ⋯ von Architektur, mit dem Typ Ziel.
+register-principle-objectives-none = Hier gibt es noch keine Ziele.
+register-principle-objectives-how = Ziele sind Elemente Ihrer Architektur. Um ein neues anzulegen, wählen Sie „Element hinzufügen…“ im Menü ⋯ von Architektur, mit dem Typ Ziel.
 register-principle-patterns = Muster, die ihn umsetzen
 register-principle-initiatives = Initiativen, die ihn umsetzen
 register-principle-clashes = Steht im Konflikt mit
@@ -946,7 +1014,7 @@ register-principle-show = Anzeigen
 register-principle-show-departures = Abweichungen
 register-principle-show-not-assessed = Nicht bewertet
 register-principle-show-all = Alle
-register-principle-none-fit = Im Register gibt es nichts, wofür dieser Grundsatz gilt.
+register-principle-none-fit = In Ihrer Architektur gibt es nichts, wofür dieser Grundsatz gilt.
 register-principle-none-shown = Hier gibt es nichts anzuzeigen.
 register-principle-first = Die ersten 2.000 werden angezeigt.
 register-principle-not-yet = Die Prüfung beginnt, wenn der Grundsatz vereinbart ist.

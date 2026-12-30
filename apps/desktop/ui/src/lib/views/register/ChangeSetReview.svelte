@@ -1,31 +1,36 @@
 <script lang="ts">
   // Change set review (SM-RG-2, SM-RG-3): the local changes before a publish, every one selected, with a
-  // message field and **Publish N changes**. A refusal lists the items someone else changed, with **Pull
-  // from the team server**. An item that needs a choice offers Keep mine, Take theirs and Edit per field;
+  // message field and **Publish N changes**. A refusal names the items the team changed, each with its choices
+  // below, and those that break a rule, each opening where it can be mended (SM-RG-66). An item that needs a choice offers Keep mine, Take theirs and Edit per field;
   // its choices are sent together once every field has one. Targets, patterns and what is under them are
   // listed after the elements, each by its kind and name.
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-2
   // spec: ordin-desktop/components/ScreensModule#SM-RG-3
   // spec: ordin-desktop/components/ScreensModule#SM-RG-20
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-66
   import { t } from '../../i18n/fluent';
-  import type { Choice, ConflictOut, DraftState, ElementDetail, ElementOut, ElementPage, ItemMeta, PlanningOut, SearchRequest, Tier } from '../../service-api/register.gen';
+  import type { Choice, ConflictOut, DraftState, ElementDetail, ElementOut, ElementPage, ItemMeta, PlanningOut, PublishProblem, SearchRequest, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
   import { namesOf, PLANNING_KINDS, planningOf } from './planning-model';
-  import { everything, kebab, outcome, valueWords, type RegisterHandle } from './register-model';
+  import { codeWords, everything, kebab, outcome, type RegisterHandle, type RegisterView, valueWords } from './register-model';
   import WidgetHeader from './WidgetHeader.svelte';
 
   interface Props {
     handle: RegisterHandle;
     tier: Tier;
-    /** Whether there is a team to publish to; without one the changes are only shown. */
+    /** Whether there is a place to publish to, and the person may; without it the changes are only shown. */
     connected?: boolean;
     onpublished?: () => void;
     onresolved?: () => void;
     onpull?: () => void;
+    /** Opens an element's card. */
+    onopen?: (id: string) => void;
+    /** Opens a target, a pattern or a principle on its screen. */
+    onrecord?: (view: RegisterView, id: string) => void;
   }
-  let { handle, tier, connected = true, onpublished, onresolved, onpull }: Props = $props();
+  let { handle, tier, connected = true, onpublished, onresolved, onpull, onopen, onrecord }: Props = $props();
 
   /** An item, or a link of it, with the other side of its conflict. */
   interface Waiting {
@@ -45,6 +50,8 @@
     name: string;
     state: ItemMeta['state'];
     planning: boolean;
+    /** Where a planning record opens: its target, pattern or principle. */
+    at?: { view: RegisterView; id: string } | null;
   }
 
   let loaded = $state(false);
@@ -60,7 +67,11 @@
   let chosen = $state.raw(new Set<string>());
   let message = $state('');
   let error = $state<ServiceError | null>(null);
-  let refused = $state<string[] | null>(null);
+  /** What stopped the last publish; `behind` when what others published is not here yet. */
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-66
+  let refused = $state.raw<{ conflicts: string[]; problems: PublishProblem[]; behind: boolean } | null>(null);
+  /** Changed items whose shared file cannot be read: a publish replaces it. */
+  let replaces = $state.raw<ReadonlySet<string>>(new Set());
   let busy = $state(false);
   /** The choices made so far, by `<item id>|<field>`. */
   let choices = $state.raw<ReadonlyMap<string, Choice>>(new Map());
@@ -114,6 +125,21 @@
         if (!names.has(id)) await learn(id);
       }
     }
+    const patternOf = new Map(all.flatMap(({ record: r }) => (r.kind === 'pattern_following' ? [[r.id, r.pattern] as const] : [])));
+    for (const { record: r } of all) {
+      if (r.kind !== 'pattern_exception' || patternOf.has(r.following)) continue;
+      const of = outcome(await handle.call('register.get_planning', { tier: 'local', id: r.following })).value?.record.record;
+      if (of?.kind === 'pattern_following') patternOf.set(of.id, of.pattern);
+    }
+    const placeOf = ({ record: r }: PlanningOut): Listed['at'] => {
+      if (r.kind === 'target') return { view: 'targets', id: r.id };
+      if (r.kind === 'target_line') return { view: 'targets', id: r.target };
+      if (r.kind === 'pattern') return { view: 'patterns', id: r.id };
+      if (r.kind === 'pattern_exception') return patternOf.has(r.following) ? { view: 'patterns', id: patternOf.get(r.following) ?? '' } : null;
+      if (r.kind === 'principle') return { view: 'principles', id: r.id };
+      if (r.kind === 'principle_assessment' || r.kind === 'principle_exception') return { view: 'principles', id: r.principle };
+      return { view: 'patterns', id: r.pattern };
+    };
     const nameOf = ({ record: r }: PlanningOut): string => {
       if (r.kind === 'target_line') return t('register-change-target-line', { outcome: t(`register-outcome-${r.outcome}`), name: r.item_name ?? '' });
       if (r.kind === 'pattern_following') return t('register-change-pattern-following', { application: names.get(r.id) ?? '', pattern: names.get(r.pattern) ?? '' });
@@ -139,10 +165,11 @@
       found.push({ id, under: id, link: null, mine: { ...one.record }, conflict: got.conflict, planning: true });
     }
     known = names;
-    return { listed: all.map((x) => ({ id: x.record.id, name: nameOf(x), state: x.meta?.state ?? 'new', planning: true })), waiting: found };
+    return { listed: all.map((x) => ({ id: x.record.id, name: nameOf(x), state: x.meta?.state ?? 'new', planning: true, at: placeOf(x) })), waiting: found };
   }
 
-  async function load(): Promise<void> {
+  /** Reads what waits; `keep` is what stays chosen, everything when it is not given. */
+  async function load(keep?: ReadonlySet<string>): Promise<void> {
     error = null;
     const listed = await all(['new', 'edited', 'deleted', 'conflicting']);
     const conflicting = listed.length === 0 ? [] : await all(['conflicting']);
@@ -161,12 +188,14 @@
     const status = outcome(await handle.call('register.status', {}));
     waitingToGo = status.value?.changes ?? 0;
     declarations = Math.max(0, (status.value?.conflicts ?? 0) - found.length);
+    const unread = (status.value?.shared?.left_out ?? 0) === 0 ? null : outcome(await handle.call('register.left_out', {})).value;
+    replaces = new Set((unread ?? []).flatMap((one) => one.path.match(ID) ?? []));
     const blocked = new Set(found.map((w) => w.under));
     waiting = found;
     choices = new Map();
     elements = listed;
     changes = [...listed.map((c) => ({ id: c.element.id, name: c.element.name, state: c.meta?.state ?? 'new', planning: false })), ...planned.listed];
-    chosen = new Set(changes.map((c) => c.id).filter((id) => !blocked.has(id)));
+    chosen = new Set(changes.map((c) => c.id).filter((id) => !blocked.has(id) && (keep === undefined || keep.has(id))));
     loaded = true;
   }
   $effect(() => {
@@ -211,8 +240,35 @@
     const got = outcome(await handle.call('register.publish', input));
     busy = false;
     error = got.error;
-    if (got.value?.outcome === 'refused') refused = got.value.conflicts;
-    else if (got.value !== null) onpublished?.();
+    if (got.value?.outcome === 'refused') {
+      const { conflicts, problems = [] } = got.value;
+      // What the team published is in the draft by now, so the review is read again.
+      await load(new Set(chosen));
+      refused = { conflicts, problems, behind: conflicts.length > 0 && !conflicts.some(waits) };
+      onresolved?.();
+    } else if (got.value !== null) onpublished?.();
+  }
+  const waits = (id: string): boolean => waiting.some((w) => w.id === id || w.under === id);
+  /** The items of the refusal that still need a choice. */
+  const unsettled = $derived((refused?.conflicts ?? []).filter((id) => refused?.behind === true || waits(id)));
+  const called = (id: string): string => names.get(id) ?? names.get(waiting.find((w) => w.id === id)?.under ?? '') ?? id;
+  let root = $state<HTMLElement | null>(null);
+  /** Takes the person to the choices of an item in conflict. */
+  function toChoices(id: string): void {
+    const under = waiting.find((w) => w.id === id)?.under ?? id;
+    const first = root?.querySelector<HTMLElement>(`[data-change="${under}"] .choice button`);
+    first?.focus();
+    first?.scrollIntoView?.({ block: 'nearest' });
+  }
+  /** Opens what a refusal names; a link opens the element it is under. */
+  async function openItem(id: string): Promise<void> {
+    const one = changes.find((c) => c.id === id);
+    if (one?.planning) return one.at ? onrecord?.(one.at.view, one.at.id) : undefined;
+    if (one !== undefined) return onopen?.(id);
+    for (const c of elements) {
+      const of = await detail(c.element.id);
+      if (of?.relations.some((r) => r.relation.id === id)) return onopen?.(c.element.id);
+    }
   }
 
   const keyOf = (item: Waiting, field: string): string => `${item.id}|${field}`;
@@ -230,7 +286,7 @@
       error = got.error;
       return;
     }
-    await load();
+    await load(new Set([...chosen, item.under]));
     onresolved?.();
   }
   const theirs = (item: Waiting, field: string): unknown => (item.conflict.theirs as Record<string, unknown> | null)?.[field];
@@ -258,7 +314,7 @@
   const fieldLabel = (item: Waiting, field: string): string => (!item.planning || FIELD[field] === undefined ? field : t(PRINCIPLE[field] !== undefined && 'statement' in item.mine ? PRINCIPLE[field] : FIELD[field]));
 </script>
 
-<section class="change-set" aria-labelledby="register-review-heading" data-widget="change-set-review">
+<section class="change-set" bind:this={root} aria-labelledby="register-review-heading" data-widget="change-set-review">
   <WidgetHeader id="register-review-heading" title={t('register-review')} {tier} />
   {#if declarations > 0}<p class="hint">{t('register-declaration-conflict')}</p>{/if}
   {#if loaded && changes.length === 0}
@@ -266,9 +322,10 @@
   {:else if loaded}
     <ul>
       {#each changes as c (c.id)}
-        <li>
+        <li data-change={c.id}>
           <label><input type="checkbox" checked={chosen.has(c.id)} disabled={blocked.has(c.id)} onchange={(e) => toggle(c.id, e.currentTarget.checked)} />
             {c.name} · {stateWords(c)}</label>
+          {#if replaces.has(c.id)}<p class="hint">{t('register-replaces-unreadable')}</p>{/if}
           {#each waiting.filter((w) => w.under === c.id) as item (item.id)}
             {#each item.conflict.fields as field (field)}
               {@const label = field === 'deleted' ? t('register-conflict-deleted') : item.link === null ? fieldLabel(item, field) : t('register-conflict-link', { kind: item.link, field })}
@@ -279,7 +336,7 @@
                   <span>{t('register-conflict-theirs', { value: shown(item, theirs(item, field)) })}</span>
                 {/if}
                 <button type="button" aria-pressed={made(item, field) === 'keep_mine'} onclick={() => void choose(item, field, { choice: 'keep_mine' })}>{t('register-keep-mine')}</button>
-                <button type="button" aria-pressed={made(item, field) === 'take_theirs'} onclick={() => void choose(item, field, { choice: 'take_theirs' })}>{t('register-take-theirs')}</button>
+                <button type="button" aria-pressed={made(item, field) === 'take_theirs'} onclick={() => void choose(item, field, { choice: 'take_theirs' })}>{t(field === 'deleted' && item.conflict.theirs === null ? 'register-take-deletion' : 'register-take-theirs')}</button>
                 {#if typed(item, field)}
                   <button type="button" aria-pressed={made(item, field) === 'edit'} onclick={() => { editing = keyOf(item, field); edited = String(item.mine[field] ?? ''); }}>{t('register-edit')}</button>
                   {#if editing === keyOf(item, field)}
@@ -296,14 +353,20 @@
     {#if connected}
     {#if inParts}<p class="hint">{t('register-publish-part', { part: PART, total: waitingToGo })}</p>{/if}
     <label class="message">{t('register-review-message')} <input type="text" maxlength="500" bind:value={message} /></label>
-    <button type="button" data-default="true" disabled={busy || chosen.size === 0 || message.trim() === ''} onclick={() => void publish()}>{t('register-publish-count', { count: inParts ? PART : chosen.size })}</button>
+    {#if unsettled.length === 0 || refused?.behind}<button type="button" data-default="true" disabled={busy || chosen.size === 0 || message.trim() === ''} onclick={() => void publish()}>{t('register-publish-count', { count: inParts ? PART : chosen.size })}</button>{/if}
     {/if}
   {/if}
-  {#if refused !== null}
+  {#if refused !== null && (unsettled.length > 0 || refused.problems.length > 0)}
     <div class="refused" role="alert">
-      <p>{t('register-refused', { count: refused.length })}</p>
-      <ul>{#each refused as id (id)}<li>{names.get(id) ?? id}</li>{/each}</ul>
-      <button type="button" onclick={() => onpull?.()}>{t('register-pull')}</button>
+      {#if unsettled.length > 0}
+        <p>{t('register-refused', { count: unsettled.length })}</p>
+        <ul>{#each unsettled as id (id)}<li>{#if refused.behind}{called(id)}{:else}<button type="button" class="link" onclick={() => toChoices(id)}>{called(id)}</button>{/if}</li>{/each}</ul>
+        {#if refused.behind}<button type="button" onclick={() => onpull?.()}>{t('register-pull')}</button>{/if}
+      {/if}
+      {#if refused.problems.length > 0}
+        <p>{t('register-refused-problems')}</p>
+        <ul>{#each refused.problems as one (one.id)}<li><button type="button" class="link" onclick={() => void openItem(one.id)}>{one.name}</button> {codeWords(one.code)}</li>{/each}</ul>
+      {/if}
     </div>
   {/if}
   <ErrorLine {error} />

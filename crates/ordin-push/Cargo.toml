@@ -50,5 +50,7 @@ base64 = { workspace = true }
 reqwest = { workspace = true }
 url = { workspace = true }
 tracing-subscriber = { workspace = true }
+# A push that has no answer in time is tested by moving the clock.
+tokio = { workspace = true, features = ["test-util"] }
 # The SharePoint and Confluence stand-ins on loopback (plan, "HTTP stand-ins").
 wiremock = { workspace = true }

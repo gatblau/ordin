@@ -241,6 +241,21 @@ async fn start_wires_every_module_of_the_build_with_no_switch() {
         m.mcp_started,
         "the MCP Front started after bind_ref_resolver"
     );
+    // RulesEngine.md D.3: a server that is offered and not known as Ordin's own would ask the person
+    // before each call, as a package's tool does.
+    let (offered, prefixes) = m.mcp_front.as_ref().expect("front").server_names();
+    let own = crate::wiring::ordin_servers();
+    assert_eq!(prefixes, ["craft_"]);
+    let unknown: Vec<&str> = offered
+        .iter()
+        .map(|name| name.as_str())
+        .filter(|name| !name.starts_with("craft_") && !own.iter().any(|o| o == name))
+        .collect();
+    assert!(unknown.is_empty(), "not known as Ordin's own: {unknown:?}");
+    assert_eq!(
+        offered.iter().any(|name| name.as_str() == "register"),
+        cfg!(feature = "register")
+    );
     assert!(m.orchestrator.is_some() && m.memory.is_some() && m.craft.is_some());
     assert!(m.confluence.is_some() && m.jira.is_some() && m.projects.is_some());
     assert!(m.claude.is_some() && m.workspaces.is_some() && m.catalogue.is_some());

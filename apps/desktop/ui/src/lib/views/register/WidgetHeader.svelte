@@ -1,23 +1,26 @@
 <script lang="ts">
-  // Every register widget's header: its title, its tier and revision (SM-RG-2), and the fields that
+  // Every register widget's header: its title, its tier with the date of the shared one (SM-RG-2, SM-RG-64), and the fields that
   // choose what it shows (SM-RG-7: fields, not actions). Title and tier sit on the left; the fields sit
   // on the right in one row, each with its label above it (SM-RG-12).
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-2
   // spec: ordin-desktop/components/ScreensModule#SM-RG-7
   // spec: ordin-desktop/components/ScreensModule#SM-RG-12
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-64
   import type { Snippet } from 'svelte';
 
-  import type { SharedRevision, Tier } from '../../service-api/register.gen';
+  import type { Tier } from '../../service-api/register.gen';
+  import { sharedAsOf } from './as-of';
   import { tierWords } from './register-model';
 
-  let { title, tier, revision = null, id, controls }: { title: string; tier: Tier; revision?: SharedRevision | null; id: string; controls?: Snippet } = $props();
+  let { title, tier, id, controls }: { title: string; tier: Tier; id: string; controls?: Snippet } = $props();
+  const asOf = sharedAsOf();
 </script>
 
 <header class="widget-header">
   <div class="name">
     <h3 {id}>{title}</h3>
-    <span class="tier" data-testid="widget-tier">{tierWords(tier, revision)}</span>
+    <span class="tier" data-testid="widget-tier">{tierWords(tier, asOf())}</span>
   </div>
   {#if controls}<div class="controls">{@render controls()}</div>{/if}
 </header>

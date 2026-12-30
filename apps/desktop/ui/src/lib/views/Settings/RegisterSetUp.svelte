@@ -1,37 +1,42 @@
 <script lang="ts">
-  // One register in Settings › Architecture registers (SM-RG-37), in the two parts of SM-RG-27: the team it is
-  // shared with, and the extra fields of each kind of element. It is the one place for both.
+  // One register in Settings › Architecture registers (SM-RG-37): where it is shared (SM-RG-63), and the extra
+  // fields of each kind of element (SM-RG-27). It is the one place for both. The team server's part is drawn
+  // only by a build that still carries registers through one.
   //
   // spec: ordin-desktop/components/ScreensModule#SM-RG-27
   import { onMount, tick } from 'svelte';
 
-  import type { BackendHandle } from '../../backend/backend';
+  import type { BackendState } from '../../store/backend-state.svelte';
   import { i18n, t } from '../../i18n/fluent';
   import Icon from '../../icons/Icon.svelte';
   import SaveButtons from '../SaveButtons.svelte';
-  import type { FieldUse, RegisterStatus, RegisterSummary } from '../../service-api/register.gen';
-  import type { ServiceError } from '../../service-api/types.gen';
+  import type { FieldUse, RegisterStatus } from '../../service-api/register.gen';
+  import type { RegisterSummary, ServiceError } from '../../service-api/types.gen';
   import ConfirmDialog from '../ConfirmDialog.svelte';
   import ErrorLine from '../ErrorLine.svelte';
   import ExtraFieldForm from '../register/ExtraFieldForm.svelte';
   import type { Entry } from '../register/planning-model';
   import PlanningMenu from '../register/PlanningMenu.svelte';
   import { CORE_TYPES, kebab, outcome, registerAt } from '../register/register-model';
+  import { carriesThroughServers } from '../fixed/team-servers.svelte';
   import type { OfferedTeam } from './register-teams';
+  import RegisterSharing from './RegisterSharing.svelte';
 
   interface Props {
-    backend: BackendHandle;
+    backend: BackendState;
     register: RegisterSummary;
     registers: RegisterSummary[];
     /** The teams that share registers, on the servers that can be reached now. */
     teams: OfferedTeam[];
     servers: number;
     onservers: () => void;
+    /** Opens Settings › Sign-ins. */
+    onsignin?: () => void;
     /** The register's team changed. */
     onchanged: () => void;
   }
-  let { backend, register, registers, teams, servers, onservers, onchanged }: Props = $props();
-  const handle = $derived(registerAt(backend, { in: 'named', register: register.id }));
+  let { backend, register, registers, teams, servers, onservers, onsignin, onchanged }: Props = $props();
+  const handle = $derived(registerAt(backend.handle, { in: 'named', register: register.id }));
 
   // ---- the team ----
   let status = $state.raw<RegisterStatus | null>(null);
@@ -61,13 +66,16 @@
       // What the team already shares is on this computer when the person next looks.
       // A pull is made from a workspace that uses the register; without one, the first to use it pulls.
       const workspace_id = register.main_of[0];
-      const pulled = workspace_id === undefined ? null : outcome(await registerAt(backend, { in: 'main', workspace_id }).call('register.pull', {}));
+      const pulled = workspace_id === undefined ? null : outcome(await registerAt(backend.handle, { in: 'main', workspace_id }).call('register.pull', {}));
       await loadTeam();
       teamError ??= pulled?.error ?? null;
       onchanged();
     } else teamError = got.error;
     busy = false;
   }
+
+  // svelte-ignore state_referenced_locally
+  const byServer = carriesThroughServers(backend);
 
   // ---- the extra fields ----
   let fields = $state.raw<FieldUse[] | null>(null);
@@ -123,9 +131,12 @@
 <section class="register-set-up" aria-labelledby="settings-register-one" data-testid="register-set-up">
   <h4 id="settings-register-one" bind:this={heading} tabindex="-1">{register.name}</h4>
 
-  <h5>{t('register-settings-team')}</h5>
   <ErrorLine error={teamError} onretry={() => void loadTeam()} />
-  {#if status !== null}
+  {#if status !== null && (!byServer || status.team == null)}
+    <RegisterSharing {backend} {register} {status} {onsignin} onchanged={async () => { await loadTeam(); onchanged(); }} />
+  {/if}
+  {#if status !== null && byServer && status.shared == null}
+    <h5>{t('register-settings-team')}</h5>
     <div data-testid="register-team">
       {#if current === ''}
         <p>{t('register-settings-alone')}</p>

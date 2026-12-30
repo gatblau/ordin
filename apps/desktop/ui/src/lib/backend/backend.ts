@@ -160,6 +160,16 @@ export const WAITS_FOR_PERSON: ReadonlySet<string> = new Set([
   'register.save_pdf',
   // spec: ordin-desktop/components/ServiceApi#SVC-RG-8
   'register.delete_register',
+  // spec: ordin-desktop/components/ServiceApi#SVC-RG-13
+  // A first copy of a large repository may take minutes.
+  'register.publish',
+  'register.pull',
+  'register.look_at_folder',
+  'register.connect_folder',
+  'register.stop_sharing',
+  'register.check_shared',
+  'register.open_shared',
+  'team_knowledge.accept_register',
 ]);
 
 function failure(code: string): CommandOutcome<never> {
@@ -170,12 +180,10 @@ function failure(code: string): CommandOutcome<never> {
 // spec: ordin-desktop/components/ScreensModule#SM-FE-2
 /**
  * Commands given a longer deadline than `COMMAND_TIMEOUT_MS`: forgetting every workspace erases each in
- * turn; a register's publish and pull carry whole change sets to and from the team server.
+ * turn.
  */
 export const LONG_DEADLINES_MS: ReadonlyMap<string, number> = new Map([
   ['memory.forget_everything', 60_000],
-  ['register.publish', 60_000],
-  ['register.pull', 60_000],
 ]);
 
 export function createHandle(options: HandleOptions): BackendHandle {

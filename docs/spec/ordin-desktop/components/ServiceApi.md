@@ -4259,6 +4259,12 @@ None.
 - **SVC-TW-RA-1** `team_knowledge.workspace_open_preview` and `team_knowledge.open_workspace` take `branch` of 0–255 bytes; empty means the repository's default branch (TW-RA-1). Every other command with a folder (`TeamFolderChoice::NewFolder`) keeps 1–255 bytes.
 - **SVC-AI-1** `InstalledAgent` (the answer of `agents.list`, `agents.get` and the commands that return an agent) gains `agent_identifier: String`, the agent's `WorkspaceProfile` identifier, the same text as `LibraryEntry.part.part.identifier`. Absent in an older answer, it reads as empty. Additive: no command changes its input.
 
+## Amendment 2026-12-28 — An empty branch when sharing a workspace (SVC-TW-RA-2) (TeamKnowledgeService.md TW-RA-2; ScreensModule.md SM-TW-RA-2; amends SVC-TW-RA-1; decided by the user 2026-12-28)
+
+> **Status:** Decided by the user 2026-12-28. Source: The user's smoke test of 2026-12-28: `https://github.com/gatblau/team-space.git` left **Share** disabled. User decision 2026-12-28: "the share dialog must only accept the repo address, the location of the folders is by convention". Every other rule stays in force.
+
+- **SVC-TW-RA-2** `TeamFolderChoice::NewFolder` in `team_knowledge.workspace_share_preview` and `team_knowledge.share_workspace` takes `branch` of 0–255 bytes; empty means the repository's default branch (TW-RA-2). A named branch keeps its limit of 255 bytes.
+
 ## Amendment 2026-12-07 — Undo, Merge and Discard for a coding run; attempts withdrawn (SVC-FBR-1 to SVC-FBR-3) (ADR-136; plan 34 Phase 1; Approved 2026-12-07)
 
 > **Status:** Approved by the user 2026-12-07 ("proceed"). Source: ADR-136 item 4 and OQ-136-1. Evidence read: the *Code (engineering mode)* table rows `projects.review`, `projects.decide_entry`, `projects.keep_attempt`; SVC-CG-1; SVC-CG-5; ProjectService.md PRJ-FBR-1, PRJ-FBR-6, PRJ-FBR-7, PRJ-FBR-9; `apps/desktop/ui/src/lib/service-api/commands.gen.ts` (`projects.keep_attempt`, `projects.decide_entry`, `projects.review`).

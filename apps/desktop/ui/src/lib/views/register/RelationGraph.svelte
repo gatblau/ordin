@@ -40,7 +40,7 @@
 </script>
 
 <section class="relation-graph" aria-labelledby="register-graph-heading" data-widget="relation-graph">
-  <WidgetHeader id="register-graph-heading" title={t('register-graph', { name })} {tier} revision={answer?.revision ?? null}>
+  <WidgetHeader id="register-graph-heading" title={t('register-graph', { name })} {tier}>
     {#snippet controls()}
       <label>{t('register-hops')} <select bind:value={depth}>{#each [1, 2, 3] as d (d)}<option value={d}>{d}</option>{/each}</select></label>
       <label>{t('register-kind')} <select bind:value={kind}><option value="">{t('register-kind-all')}</option>{#each KINDS as k (k)}<option value={k}>{k}</option>{/each}</select></label>

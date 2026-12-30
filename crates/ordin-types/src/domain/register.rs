@@ -18,9 +18,11 @@ pub mod query;
 mod refusal;
 pub mod reports;
 pub mod rules;
+mod shared_place;
 pub mod wire;
 
 pub use refusal::RegisterRefusal;
+pub use shared_place::{FolderPlace, LeftOutItem, PublishProblem, SharedAccess, SharedPlace};
 
 /// Which of the person's registers a request is for. No type that crosses to a team server holds one.
 // spec: ordin-desktop/components/SharedTypes#ST-RG-1

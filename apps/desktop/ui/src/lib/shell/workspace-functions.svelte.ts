@@ -7,6 +7,7 @@
 import type { BackendHandle } from '../backend/backend';
 import type { FunctionView, ServiceError, WorkspaceFunction } from '../service-api/types.gen';
 import type { BackendState } from '../store/backend-state.svelte';
+import { registersChanged } from '../views/register/registers.svelte';
 
 /** The name of each function, as its row in the tree has it. */
 export const FUNCTION_NAMES: Readonly<Record<WorkspaceFunction, string>> = {
@@ -69,6 +70,9 @@ export class WorkspaceFunctions {
         const now = out.result;
         this.views = (this.views ?? []).map((v) => (v.function === name ? now : v));
         this.refused = null;
+        // Showing Architecture makes the workspace's first register.
+        // spec: ordin-desktop/components/ScreensModule#SM-RG-71
+        if (name === 'architecture' && on) registersChanged();
       } else this.refused = { function: name, error: out.error };
     });
     return this.#saving;

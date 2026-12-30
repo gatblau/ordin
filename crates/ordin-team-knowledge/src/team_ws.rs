@@ -30,7 +30,7 @@ use crate::ports::TeamAgentFolder;
 use crate::service::{lock, parse_origin, sha256_hex, split_url, TeamKnowledgeService, Tip};
 use crate::store::{self, Binding, ShareScope};
 use crate::sync::Plan;
-use crate::team_agents::agent_folder;
+use crate::team_agents::{agent_folder, team_repository};
 
 /// At most 5,000 activity files and 5,000 results taken in per get (Configuration additions).
 const MAX_PER_GET: usize = 5_000;
@@ -361,6 +361,8 @@ impl TeamKnowledgeService {
             // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-31
             "team_workspace_minutes",
             "team_shared_minutes",
+            // spec: ordin-desktop/components/TeamKnowledgeService#TW-RG-3
+            "team_workspace_registers",
             "team_sync_files",
             "team_activity",
             "team_workspace_files",
@@ -617,7 +619,8 @@ impl TeamKnowledgeService {
             access.dedup_by(|a, b| a.place == b.place);
             let mut entry = TeamAgentEntry {
                 key: key.clone(),
-                repository,
+                // spec: ordin-desktop/components/TeamKnowledgeService#TW-LA-1
+                repository: team_repository(&repository, &agent_folder(b)),
                 id,
                 version,
                 name: agent.display_name.chars().take(120).collect(),
@@ -695,6 +698,42 @@ impl TeamKnowledgeService {
     }
 
     // ---- TW-A ----
+
+    /// A repository's own address is its top folder on its default branch. The workspace's link to that
+    /// folder is used where there is one, so that no second link is made.
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-RA-2
+    pub(crate) async fn whole_repository(
+        &self,
+        ws: WorkspaceId,
+        choice: TeamFolderChoice,
+    ) -> Result<TeamFolderChoice, TeamError> {
+        let TeamFolderChoice::NewFolder { url, branch, path } = &choice else {
+            return Ok(choice);
+        };
+        if !branch.is_empty() {
+            return Ok(choice);
+        }
+        let (host, repository) =
+            split_url(url).ok_or_else(|| TeamError::permanent("TEAM_LINK_NOT_SUITABLE"))?;
+        self.access_of(&host, &repository).await?;
+        let branch = self.default_branch_of(&host, &repository).await?;
+        let folder = path.trim_end_matches('/');
+        let same = self.candidate_links(ws).await?.into_iter().find(|l| {
+            crate::service::parse_origin(&l.origin_location).is_some_and(|(h, r, b, f)| {
+                h == host && r.eq_ignore_ascii_case(&repository) && b == branch && f == folder
+            })
+        });
+        Ok(match same {
+            Some(link) => TeamFolderChoice::Link {
+                source_link_id: link.id,
+            },
+            None => TeamFolderChoice::NewFolder {
+                url: url.clone(),
+                branch,
+                path: path.clone(),
+            },
+        })
+    }
 
     /// TW-A steps 1–4 shared by the preview and the share. Returns the binding (existing or as it
     /// would be) and the tip of the folder.
@@ -925,6 +964,7 @@ impl TeamKnowledgeService {
         ws: WorkspaceId,
         choice: TeamFolderChoice,
     ) -> Result<TeamWorkspaceSharePreview, TeamError> {
+        let choice = self.whole_repository(ws, choice).await?;
         let (b, tip, temp) = self.share_checks(ws, &choice).await?;
         let knowledge = async {
             let name = self.person_name().await;
@@ -964,6 +1004,7 @@ impl TeamKnowledgeService {
         results: TeamResultsChoice,
         copy_folders: Vec<SourceLinkId>,
     ) -> Result<TeamKnowledgeStatus, TeamError> {
+        let choice = self.whole_repository(ws, choice).await?;
         let (b, _, temp) = self.share_checks(ws, &choice).await?;
         if let Some(t) = &temp {
             let _ = std::fs::remove_dir_all(t);
@@ -1118,6 +1159,15 @@ impl TeamKnowledgeService {
         if describe {
             let file = self.render_description(ws, b, &row, &login, true).await?;
             let bytes = files::render(&file);
+            // Settings no computer could read are never sent.
+            // spec: ordin-desktop/components/TeamKnowledgeService#TW-LA-3
+            let readable = files::parse_description(&bytes).is_ok();
+            if !readable {
+                tracing::warn!(target: "ordin::team_knowledge", workspace_id = ws.to_string().as_str(), "team.description_not_sent");
+                if scope == ShareScope::Workspace {
+                    return Err(TeamError::permanent("TEAM_WS_DESCRIPTION_UNREADABLE"));
+                }
+            }
             let remote = tip.files.get(files::DESCRIPTION_FILE);
             let record = records.get(files::DESCRIPTION_FILE);
             let add = remote.is_none() && record.is_none();
@@ -1126,7 +1176,7 @@ impl TeamKnowledgeService {
             let update = !same
                 && remote
                     .is_some_and(|o| record.is_some_and(|(_, blob, _)| *blob == o.to_string()));
-            if add || update {
+            if readable && (add || update) {
                 plan.workspace_subjects = changed_subjects(row.synced.as_ref(), &file);
                 plan.changes
                     .insert(files::DESCRIPTION_FILE.to_owned(), Some(bytes));
@@ -1196,6 +1246,9 @@ impl TeamKnowledgeService {
         // TW-SY-1: workflows and copied documents, in a workspace that stays in step by itself.
         if scope == ShareScope::All && row.state == "team" {
             self.plan_sync_parts(ws, tip, &login, plan).await?;
+            if b.server().is_none() {
+                self.plan_register(ws, tip, plan).await?;
+            }
         }
         Ok(())
     }
@@ -1544,6 +1597,9 @@ impl TeamKnowledgeService {
     ) -> Result<TeamWorkspaceOpenPreview, TeamError> {
         let (host, repository, branch, folder, _access, file, tip, _, temp) =
             self.read_open(&url, &branch, &path).await?;
+        // A register that cannot be read stops no opening.
+        // spec: ordin-desktop/components/TeamKnowledgeService#TW-RG-5
+        let register = self.register_at(None, temp.clone(), &tip).await;
         let _ = std::fs::remove_dir_all(&temp);
         self.already_open(&host, &repository, &branch, &folder, &file.workspace_key)
             .await?;
@@ -1574,7 +1630,12 @@ impl TeamKnowledgeService {
             let mut answer = self
                 .deps
                 .agents
-                .find_agent(ws_probe, &a.repository, &a.id, &a.version)
+                .find_agent(
+                    ws_probe,
+                    &team_repository(&a.repository, &agent_source),
+                    &a.id,
+                    &a.version,
+                )
                 .await;
             if matches!(answer, Ok(TeamAgentFind::NotInYourRepositories)) {
                 if !registered {
@@ -1649,6 +1710,7 @@ impl TeamKnowledgeService {
             agents,
             knowledge,
             results: results_name(&file, &header),
+            register: register.ok().and_then(Result::ok).flatten().map(|r| r.name),
         })
     }
 
@@ -3785,6 +3847,7 @@ impl TeamKnowledgeService {
             .fetch_one(self.pool()?)
             .await?;
         let (documents_folders, folders_copied) = self.documents_in_sight(ws).await?;
+        let named = self.register_row(ws).await?;
         Ok(Some(TeamWorkspaceStatus {
             state: if row.state == "team" {
                 TeamWorkspaceState::Team
@@ -3802,6 +3865,19 @@ impl TeamKnowledgeService {
             folders_offered: self.folders_offered(ws).await?,
             documents_folders,
             folders_copied,
+            // spec: ordin-desktop/components/TeamKnowledgeService#TW-RG-6
+            register_stopped: named.register.is_none()
+                && named.declined.as_ref().is_some_and(|d| {
+                    b.is_some_and(|b| {
+                        b.host.eq_ignore_ascii_case(&d.host)
+                            && b.repository.eq_ignore_ascii_case(&d.repository)
+                    })
+                }),
+            register_offered: named
+                .register
+                .as_ref()
+                .is_some_and(|r| named.declined.as_ref() != Some(&r.place)),
+            register: named.register,
         }))
     }
 }

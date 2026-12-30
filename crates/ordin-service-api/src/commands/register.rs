@@ -1,12 +1,13 @@
 //! The `register` group (ServiceApi.md SVC-RG-1; RegisterService.md *Public Interface*): the inputs and
-//! results of its thirty-eight rows, restated here with their schemas, since this crate depends on no
+//! results of its forty-four rows, restated here with their schemas, since this crate depends on no
 //! module crate. The element model is the shared one of `ordin_types::domain::register`. Compiled only
 //! with the `register` switch, so a build without it has no `register.*` row (SVC-RG-1).
 
 use ordin_types::domain::register::planning::{PlanningKind, PlanningRecord};
 use ordin_types::domain::register::{
-    CoreType, DraftState, Element, ElementStatus, FieldKey, ItemMeta, LifecyclePhaseName,
-    RegisterAt, Relation, RelationKind, SharedRevision, Tier,
+    CoreType, DraftState, Element, ElementStatus, FieldKey, FolderPlace, ItemMeta,
+    LifecyclePhaseName, PublishProblem, RegisterAt, Relation, RelationKind, SharedAccess,
+    SharedPlace, SharedRevision, Tier,
 };
 use ordin_types::time::Timestamp;
 use ordin_types::{
@@ -18,11 +19,12 @@ use serde::{Deserialize, Serialize};
 use super::rules;
 use crate::api::{CommandInput, InputRejection};
 
-pub use ordin_types::domain::register::ExtraFieldDecl;
+pub use ordin_types::domain::register::{ExtraFieldDecl, LeftOutItem};
 
 // ---- inputs ----
 
-/// `register.status`, `declarations`, `pull`, `read_import` and `field_use`: which register, and no more.
+/// `register.status`, `declarations`, `pull`, `read_import`, `field_use`, `stop_sharing`, `check_shared`
+/// and `left_out`: which register, and no more.
 // spec: ordin-desktop/components/ServiceApi#SVC-RG-7
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
@@ -633,6 +635,10 @@ pub struct RegisterSummary {
     pub name: String,
     pub elements: u32,
     pub team: Option<(BackendId, TeamId)>,
+    /// Where it is shared, as "acme/architecture › architecture-register".
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-13
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shared: Option<String>,
     pub main_of: Vec<WorkspaceId>,
 }
 
@@ -802,6 +808,10 @@ pub struct RegisterStatus {
     /// A revision another desktop published after the last pull.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub newer_revision: Option<SharedRevision>,
+    /// The folder of a repository it is shared through.
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-13
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shared: Option<SharedPlace>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -816,6 +826,10 @@ pub enum PublishOutcome {
     },
     Refused {
         conflicts: Vec<RegisterItemId>,
+        /// The chosen items that break a rule against the newest shared register.
+        // spec: ordin-desktop/components/ServiceApi#SVC-RG-13
+        #[serde(default)]
+        problems: Vec<PublishProblem>,
     },
 }
 
@@ -825,6 +839,108 @@ pub struct PullOutcome {
     pub updated: u32,
     pub new_conflicts: u32,
     pub revision: SharedRevision,
+    /// Items of the shared register that could not be taken.
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-13
+    #[serde(default)]
+    pub left_out: u32,
+}
+
+// ---- a register shared through a repository ----
+
+/// 1–2,048 bytes with no control character.
+fn address(raw: &str) -> Result<(), InputRejection> {
+    if (1..=2_048).contains(&raw.len()) && !raw.chars().any(char::is_control) {
+        Ok(())
+    } else {
+        Err(rules::reject("/address"))
+    }
+}
+
+/// `register.look_at_folder`.
+// spec: ordin-desktop/components/ServiceApi#SVC-RG-13
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct LookAtFolderInput {
+    /// The address of a repository.
+    pub address: String,
+}
+
+impl CommandInput for LookAtFolderInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        address(&self.address)
+    }
+}
+
+/// `register.connect_folder`.
+// spec: ordin-desktop/components/ServiceApi#SVC-RG-13
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct ConnectFolderInput {
+    pub at: RegisterAt,
+    pub address: String,
+    /// The team workspaces that name the register, so that a colleague is offered it; 0–50.
+    pub offer_in: Vec<WorkspaceId>,
+}
+
+impl CommandInput for ConnectFolderInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        address(&self.address)?;
+        if self.offer_in.len() > 50 {
+            return Err(rules::reject("/offer_in"));
+        }
+        Ok(())
+    }
+}
+
+/// `register.open_shared`.
+// spec: ordin-desktop/components/ServiceApi#SVC-RG-13
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct OpenSharedInput {
+    pub workspace_id: WorkspaceId,
+    pub address: String,
+}
+
+impl CommandInput for OpenSharedInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        address(&self.address)
+    }
+}
+
+/// What is at an address, before anything is connected.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct FolderLook {
+    pub place: FolderPlace,
+    /// "acme/architecture › architecture-register".
+    pub label: String,
+    pub access: SharedAccess,
+    /// The register that is there; null when the folder holds none.
+    pub holds: Option<FolderHolds>,
+    /// The register of this computer that has the place.
+    pub used_by: Option<RegisterSummary>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct FolderHolds {
+    pub shared_id: uuid::Uuid,
+    pub name: String,
+    pub items: u32,
+}
+
+/// `team_knowledge.accept_register` and `team_knowledge.decline_register`.
+// spec: ordin-desktop/components/ServiceApi#SVC-RG-13
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct TeamRegisterInput {
+    pub ws: WorkspaceId,
+}
+
+impl CommandInput for TeamRegisterInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        Ok(())
+    }
 }
 
 // ---- the register file, deleting many, extra fields and the PDF ----

@@ -308,6 +308,8 @@ team-ws-preview-no-places = No places are linked yet.
 team-ws-preview-stays = Stays on this computer: { $names }
 team-ws-preview-agents = Agents
 team-ws-agent-access = { $agent }, which can { $access }
+team-ws-preview-architecture = The architecture of this workspace
+team-ws-preview-architecture-not = The architecture of this workspace is not included, because another workspace uses it too. You can share it afterwards under Architecture.
 team-ws-preview-knowledge = { $facts ->
     [one] 1 fact
    *[other] { $facts } facts
@@ -315,9 +317,14 @@ team-ws-preview-knowledge = { $facts ->
     [one] 1 page
    *[other] { $pages } pages
  }
+team-ws-preview-register = Architecture register: { $name }
 team-ws-preview-results = Results will be saved in { $place }
 team-ws-share-intro = Everyone who can open this folder can open this workspace with the same places and agents, see its results and see what each person did. Your conversations stay yours.
 team-ws-share-verb = Share
+team-ws-share-address = The address of a GitHub or GitLab repository
+team-ws-share-address-hint = Ordin keeps the workspace at the top of the repository. One repository holds one team workspace.
+team-ws-share-address-invalid = Paste the repository's address, such as https://github.com/team/space or git@github.com:team/space.git.
+team-ws-share-looking = Looking at the repository…
 team-ws-open-title = Open a team workspace
 team-ws-open-address = Paste the address of the team's folder from GitHub or GitLab
 team-ws-open-address-invalid = Paste the repository's address, such as git@github.com:team/space.git, or a folder's address as GitHub or GitLab shows it.
@@ -438,7 +445,7 @@ team-ws-leave-title = Leave { $workspace }?
 team-ws-leave-body = It stays on this computer as your own workspace, with everything in it. You stop sharing with the team and getting what they share. Nothing changes in the team's folder.
 team-ws-leave-verb = Leave
 team-ws-left = You left the team workspace. Everything is still here.
-team-ws-error-folder-taken = This folder already holds a team workspace. Open it with Open a team workspace… instead.
+team-ws-error-folder-taken = This repository already holds a team workspace. Open it with Open a team workspace… instead.
 team-ws-problem-results-no-access = You can't open the place where the team saves results, so your results stay on this computer.
 team-ws-problem-result-too-large = { $file } is too large to share; it stays on this computer.
 team-ws-problem-result-kept = A colleague saved a result with the same name, so both are kept; yours is now { $file }.
@@ -1401,6 +1408,10 @@ team-ws-copy-folder-some-stay = { $count } files are larger than 50 MB and stay 
 team-ws-folder-offer = { $folder } is on this computer only. Copy it for your team?
 team-ws-folder-copy = Copy to the team folder
 team-ws-folder-keep = Keep on this computer
+team-ws-register-offer = Your team shares an architecture register here: { $name }.
+team-ws-register-instead = This workspace uses { $now }. It will use { $name } instead. { $now } stays, in Settings.
+team-ws-register-use = Use it
+team-ws-register-not-now = Not now
 team-ws-problem-document-too-large = { $file } is too large to share; it stays on this computer.
 team-ws-problem-workflow-not-taken = The workflow { $name } couldn't be brought here; it's unchanged on this computer.
 team-ws-change-page-changed = changed the page
@@ -1413,6 +1424,7 @@ team-ws-change-dashboard-removed = removed the dashboard
 team-ws-change-minutes-changed = changed the minutes
 team-ws-change-minutes-removed = removed the minutes
 team-ws-change-principles-changed = changed the principles and boundaries
+team-ws-change-register-changed = changed which architecture register the workspace uses
 
 # SM-AU-2, SM-AU-3, SM-AU-4, SM-AU-12, SM-AU-14 (amendments 2026-02-26 and 2026-12-13; Approved by the user).
 tree-principles = Principles…

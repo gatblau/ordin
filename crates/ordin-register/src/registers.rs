@@ -12,19 +12,25 @@ use sqlx::{AssertSqlSafe, SqliteConnection};
 use unicode_normalization::UnicodeNormalization;
 
 use crate::error::RegisterError;
+use crate::folder::label;
 use crate::model::{RegisterContents, RegisterName, RegisterSummary, WorkspaceRegisters};
 use crate::service::{lock, Inner, RegisterService};
 use crate::shared::take_back;
 use crate::store;
 
 /// The most characters of a register's name.
-const NAME_MAX: usize = 80;
+pub(crate) const NAME_MAX: usize = 80;
 /// The most registers on one computer.
 const REGISTERS_MAX: i64 = 50;
 /// The tables whose rows go with their register, those that name others first. The record of the publish
 /// cards stays.
 // spec: ordin-desktop/components/RegisterService#RGS-NR-4
-const OWNED: [&str; 9] = [
+const OWNED: [&str; 14] = [
+    "register_sends",
+    "register_left_out",
+    "register_shared_states",
+    "register_shared",
+    "register_folders",
     "register_planning_conflicts",
     "register_planning_versions",
     "register_planning",
@@ -53,6 +59,14 @@ pub enum Need {
 pub struct Register {
     pub(crate) inner: Arc<Inner>,
     pub(crate) id: RegisterId,
+}
+
+/// What the first register of a workspace is called. The program answers it, since this crate knows
+/// neither workspaces nor teams.
+#[async_trait::async_trait]
+pub trait FirstRegisterName: Send + Sync {
+    /// `None` when none is to be made: the workspace is not known, or its team offers a register.
+    async fn first_register_name(&self, workspace_id: WorkspaceId) -> Option<String>;
 }
 
 /// A name as it is kept, and the form in which two names are the same.
@@ -135,19 +149,27 @@ async fn summaries(
     conn: &mut SqliteConnection,
     only: Option<RegisterId>,
 ) -> Result<Vec<RegisterSummary>, RegisterError> {
-    type Row = (String, String, Option<String>, Option<String>, u32);
+    type Row = (
+        String,
+        String,
+        Option<String>,
+        Option<String>,
+        u32,
+        Option<String>,
+        Option<String>,
+    );
     let only = only.map(|id| id.to_string());
     let rows: Vec<Row> = sqlx::query_as(
         "SELECT r.id, r.name, r.backend_id, r.team_id, (SELECT count(*) FROM register_items i WHERE i.register_id = r.id \
-         AND i.item_kind = 'element' AND i.state NOT IN ('deleted','removed')) \
-         FROM register_registers r WHERE ?1 IS NULL OR r.id = ?1 ORDER BY r.name_key",
+         AND i.item_kind = 'element' AND i.state NOT IN ('deleted','removed')), f.repository, f.folder \
+         FROM register_registers r LEFT JOIN register_folders f ON f.register_id = r.id WHERE ?1 IS NULL OR r.id = ?1 ORDER BY r.name_key",
     )
     .bind(&only)
     .fetch_all(&mut *conn)
     .await?;
     let mut uses = uses(conn, only).await?;
     rows.into_iter()
-        .map(|(id, name, backend, team, elements)| {
+        .map(|(id, name, backend, team, elements, repository, folder)| {
             let main_of = uses.remove(&id).unwrap_or_default();
             let team = match (backend, team) {
                 (Some(backend), Some(team)) => Some((
@@ -162,6 +184,9 @@ async fn summaries(
                 elements,
                 team,
                 main_of,
+                shared: repository
+                    .zip(folder)
+                    .map(|(repository, folder)| label(&repository, &folder)),
             })
         })
         .collect()
@@ -231,7 +256,10 @@ impl RegisterService {
         summaries(&mut tx, None).await
     }
 
-    async fn summary(&self, register: RegisterId) -> Result<RegisterSummary, RegisterError> {
+    pub(crate) async fn summary(
+        &self,
+        register: RegisterId,
+    ) -> Result<RegisterSummary, RegisterError> {
         let mut tx = self.inner.pool.begin().await?;
         let mut found = summaries(&mut tx, Some(register)).await?;
         found.pop().ok_or(RegisterError::RegisterUnknown)
@@ -282,6 +310,38 @@ impl RegisterService {
         self.summary(id).await
     }
 
+    pub fn set_first_names(&self, names: Arc<dyn FirstRegisterName>) {
+        let _ = self.inner.first_names.set(names);
+    }
+
+    /// Makes the register of a workspace that uses none, empty and named after the workspace; a number
+    /// follows a name that is taken. True when one was made, `NoRegister` when none is to be made.
+    // spec: ordin-desktop/components/RegisterService#RGS-FR-1
+    pub async fn make_first(&self, workspace_id: WorkspaceId) -> Result<bool, RegisterError> {
+        let _one = self.inner.first.lock().await;
+        if self.workspace(workspace_id).await?.main.is_some() {
+            return Ok(false);
+        }
+        let name = match self.inner.first_names.get() {
+            Some(names) => names.first_register_name(workspace_id).await,
+            None => None,
+        };
+        let name = name.ok_or(RegisterError::NoRegister)?;
+        let name: String = name.trim().chars().take(NAME_MAX - 3).collect();
+        // At most `REGISTERS_MAX` names are taken, so one of these is free or the limit answers.
+        for n in 1..=REGISTERS_MAX + 1 {
+            let numbered = match n {
+                1 => name.clone(),
+                n => format!("{name} {n}"),
+            };
+            match self.create(numbered, Some(workspace_id)).await {
+                Err(RegisterError::RegisterName) => {}
+                made => return made.map(|_| true),
+            }
+        }
+        Err(RegisterError::RegisterLimit)
+    }
+
     // spec: ordin-desktop/components/RegisterService#RGS-NR-1
     pub async fn rename(
         &self,
@@ -324,9 +384,24 @@ impl RegisterService {
         register: RegisterId,
         expect: RegisterContents,
     ) -> Result<(), RegisterError> {
-        let id = register.to_string();
         // The team lock first, as a change of team takes the two.
-        let team = self.inner.team.lock().await;
+        let _team = self.inner.team.lock().await;
+        self.delete_held(register, expect).await
+    }
+
+    /// Deletes a register that was only just made.
+    pub(crate) async fn discard(&self, register: RegisterId) -> Result<(), RegisterError> {
+        let contents = self.contents(register).await?;
+        self.delete_held(register, contents).await
+    }
+
+    /// The deletion itself; the caller holds the team lock.
+    async fn delete_held(
+        &self,
+        register: RegisterId,
+        expect: RegisterContents,
+    ) -> Result<(), RegisterError> {
+        let id = register.to_string();
         let writer = self.inner.write.lock().await;
         let mut tx = store::begin(&self.inner.pool).await?;
         let contents = contents_of(&mut tx, register).await?;
@@ -355,7 +430,8 @@ impl RegisterService {
         lock(&self.inner.decls).remove(&register);
         lock(&self.inner.newest).remove(&register);
         lock(&self.inner.previews).remove(&register);
-        drop((writer, team));
+        drop(writer);
+        self.one(register).after_change().await;
         for card in cards {
             let card = ApprovalId::parse(&card).map_err(|_| RegisterError::Store)?;
             take_back(&self.inner, card).await;
@@ -367,6 +443,7 @@ impl RegisterService {
             "fields": contents.fields,
         });
         self.one(register).event("register_deleted", data).await;
+        self.tell_places().await;
         Ok(())
     }
 

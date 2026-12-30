@@ -39,10 +39,23 @@ impl DesktopServiceApi {
             ),
             _ => (Vec::new(), Vec::new()),
         };
+        let error = match (&error, &self.modules.localisation) {
+            // The one sentence that names something: the register that has the place.
+            // spec: ordin-desktop/cross-cutting/ErrorHandling#EH-RG-8
+            (RegisterError::FolderTaken { name }, Some(words)) => {
+                let name = ordin_localisation::ArgValue::Text(name.clone());
+                let named = ordin_localisation::MessageArgs(vec![("name", name)]);
+                ServiceError {
+                    message: words.error_sentence(error.code(), &named),
+                    ..self.module_error(error)
+                }
+            }
+            _ => self.module_error(error),
+        };
         ServiceError {
             conflicts: (!conflicts.is_empty()).then(|| Box::new(conflicts)),
             items: (!items.is_empty()).then(|| Box::new(items)),
-            ..self.module_error(error)
+            ..error
         }
     }
 
@@ -361,6 +374,17 @@ impl DesktopServiceApi {
         self.restate(out)
     }
 
+    /// Deprecated: only a build that still has the team server answers it.
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-13
+    #[cfg(not(feature = "team-workspace"))]
+    pub(in crate::service_api) async fn rg_connect_team(
+        &self,
+        _input: api::ConnectTeamInput,
+    ) -> Result<api::RegisterStatus, ServiceError> {
+        Err(self.not_answered())
+    }
+
+    #[cfg(feature = "team-workspace")]
     pub(in crate::service_api) async fn rg_connect_team(
         &self,
         input: api::ConnectTeamInput,
@@ -379,12 +403,16 @@ impl DesktopServiceApi {
         &self,
         input: api::PublishRequest,
     ) -> Result<api::PublishOutcome, ServiceError> {
+        let at = input.at;
         let outcome = self
             .register(input.at, Need::Change)
             .await?
             .publish(self.restate(input)?, ordin_register::PublishAsker::Person)
             .await
             .map_err(|e| self.register_error(e))?;
+        if matches!(outcome, ordin_register::PublishOutcome::Published { .. }) {
+            self.tell_users_of(at).await;
+        }
         self.restate(outcome)
     }
 
@@ -398,7 +426,224 @@ impl DesktopServiceApi {
             .pull()
             .await
             .map_err(|e| self.register_error(e))?;
+        self.tell_users_of(input.at).await;
         self.restate(outcome)
+    }
+
+    // ---- a register shared through a repository ----
+
+    /// The register `at` means, as the list shows it.
+    pub(in crate::service_api) async fn summary_at(
+        &self,
+        at: RegisterAt,
+    ) -> Result<ordin_register::RegisterSummary, RegisterError> {
+        let registers = self
+            .modules
+            .register
+            .as_ref()
+            .ok_or(RegisterError::RegisterUnknown)?;
+        let id = match at {
+            RegisterAt::Named { register } => register,
+            RegisterAt::Main { workspace_id } => {
+                let used = registers.workspace(workspace_id).await?;
+                used.main.ok_or(RegisterError::RegisterUnknown)?.id
+            }
+        };
+        let list = registers.list().await?;
+        let found = list.into_iter().find(|r| r.id == id);
+        found.ok_or(RegisterError::RegisterUnknown)
+    }
+
+    /// Open screens of every workspace that uses the register read again.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-15
+    pub(in crate::service_api) async fn tell_users_of(&self, at: RegisterAt) {
+        let Some(journal) = &self.modules.journal else {
+            return;
+        };
+        let users = match self.summary_at(at).await {
+            Ok(register) => register.main_of,
+            Err(error) => {
+                tracing::warn!(target: "ordin::desktop", code = error.code(), "register.users_unknown");
+                return;
+            }
+        };
+        for workspace in users {
+            let kind = ordin_types::wire::events::EventKind::WorkspaceChanged.as_str();
+            let data = serde_json::json!({ "workspace_id": workspace });
+            if journal.append_event(kind, data).await.is_err() {
+                tracing::warn!(target: "ordin::desktop", workspace_id = %workspace, "register.event_failed");
+            }
+        }
+    }
+
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-13
+    #[cfg(feature = "team-knowledge")]
+    pub(in crate::service_api) async fn rg_look_at_folder(
+        &self,
+        input: api::LookAtFolderInput,
+    ) -> Result<api::FolderLook, ServiceError> {
+        let look = self.registers()?.look_at_folder(&input.address).await;
+        self.restate(look.map_err(|e| self.register_error(e))?)
+    }
+
+    /// A workspace that refuses the address does not undo the connection.
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-13
+    #[cfg(feature = "team-knowledge")]
+    pub(in crate::service_api) async fn rg_connect_folder(
+        &self,
+        input: api::ConnectFolderInput,
+    ) -> Result<api::RegisterStatus, ServiceError> {
+        let register = self.register(input.at, Need::SetUp).await?;
+        let status = register.connect_folder(&input.address).await;
+        let status = status.map_err(|e| self.register_error(e))?;
+        if let (Some(shared), false) = (&status.shared, input.offer_in.is_empty()) {
+            match self.summary_at(input.at).await {
+                Ok(summary) => {
+                    let named = (shared.place.clone(), summary.name);
+                    for workspace in input.offer_in {
+                        self.name_in_team(workspace, Some(named.clone())).await;
+                    }
+                }
+                Err(error) => {
+                    tracing::warn!(target: "ordin::desktop", code = error.code(), "register.not_named");
+                }
+            }
+        }
+        self.restate(status)
+    }
+
+    /// Names the register, or none, in a team workspace. A refusal is logged.
+    #[cfg(feature = "team-knowledge")]
+    pub(in crate::service_api) async fn name_in_team(
+        &self,
+        workspace: WorkspaceId,
+        register: Option<(ordin_types::domain::register::FolderPlace, String)>,
+    ) {
+        let Some(team) = &self.modules.team_knowledge else {
+            return;
+        };
+        if let Err(error) = team.set_team_register(workspace, register).await {
+            tracing::warn!(target: "ordin::desktop", workspace_id = %workspace, code = error.code, "register.not_named");
+        }
+    }
+
+    /// The team workspaces that use the register and name its place name it no longer.
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-13
+    #[cfg(feature = "team-knowledge")]
+    pub(in crate::service_api) async fn rg_stop_sharing(
+        &self,
+        input: api::RegisterAtInput,
+    ) -> Result<api::RegisterStatus, ServiceError> {
+        let register = self.register(input.at, Need::SetUp).await?;
+        let before = register.status().await.map_err(|e| self.module_error(e))?;
+        let status = register.stop_sharing().await;
+        let status = status.map_err(|e| self.register_error(e))?;
+        let users = self.summary_at(input.at).await.map(|r| r.main_of);
+        if let (Some(shared), Some(team)) = (before.shared, &self.modules.team_knowledge) {
+            for workspace in users.unwrap_or_default() {
+                let named = team.status(workspace).await.ok();
+                let named = named.and_then(|s| s.team_workspace?.register);
+                if named.is_some_and(|named| named.place == shared.place) {
+                    // Ordin does not share it again by itself.
+                    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-18
+                    if let Err(error) = team.decline_register(workspace).await {
+                        tracing::warn!(target: "ordin::desktop", workspace_id = %workspace, code = error.code, "register.stop_not_kept");
+                    }
+                    self.name_in_team(workspace, None).await;
+                }
+            }
+        }
+        self.restate(status)
+    }
+
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-13
+    #[cfg(feature = "team-knowledge")]
+    pub(in crate::service_api) async fn rg_check_shared(
+        &self,
+        input: api::RegisterAtInput,
+    ) -> Result<api::RegisterStatus, ServiceError> {
+        let register = self.register(input.at, Need::SetUp).await?;
+        let status = register.check_shared().await;
+        self.restate(status.map_err(|e| self.register_error(e))?)
+    }
+
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-13
+    #[cfg(feature = "team-knowledge")]
+    pub(in crate::service_api) async fn rg_left_out(
+        &self,
+        input: api::RegisterAtInput,
+    ) -> Result<Vec<api::LeftOutItem>, ServiceError> {
+        let register = self.register(input.at, Need::Read).await?;
+        register
+            .left_out()
+            .await
+            .map_err(|e| self.register_error(e))
+    }
+
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-13
+    #[cfg(feature = "team-knowledge")]
+    pub(in crate::service_api) async fn rg_open_shared(
+        &self,
+        input: api::OpenSharedInput,
+    ) -> Result<api::RegisterSummary, ServiceError> {
+        self.active(input.workspace_id).await?;
+        let opened = self.registers()?;
+        let opened = opened.open_shared(input.workspace_id, &input.address).await;
+        self.show_opened(input.workspace_id, opened).await
+    }
+
+    /// `team_knowledge.accept_register`, for the place the workspace names.
+    #[cfg(feature = "team-knowledge")]
+    pub(in crate::service_api) async fn open_register_at(
+        &self,
+        workspace: WorkspaceId,
+        place: ordin_types::domain::register::FolderPlace,
+    ) -> Result<api::RegisterSummary, ServiceError> {
+        self.active(workspace).await?;
+        let opened = self.registers()?.open_shared_at(workspace, place).await;
+        self.show_opened(workspace, opened).await
+    }
+
+    /// A workspace that has a register shows Architecture.
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-13
+    #[cfg(feature = "team-knowledge")]
+    async fn show_opened(
+        &self,
+        workspace_id: WorkspaceId,
+        opened: Result<ordin_register::RegisterSummary, RegisterError>,
+    ) -> Result<api::RegisterSummary, ServiceError> {
+        use ordin_service_api::commands::workspaces::{
+            WorkspaceFunction, WorkspacesSetFunctionInput,
+        };
+        let summary = opened.map_err(|e| self.register_error(e))?;
+        self.set_workspace_function(WorkspacesSetFunctionInput {
+            workspace_id,
+            function: WorkspaceFunction::Architecture,
+            on: true,
+        })
+        .await?;
+        self.restate(summary)
+    }
+
+    /// Whether the workspace's register is the one at the place.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-15
+    #[cfg(feature = "team-knowledge")]
+    pub(in crate::service_api) async fn uses_register_at(
+        &self,
+        workspace_id: WorkspaceId,
+        place: &ordin_types::domain::register::FolderPlace,
+    ) -> bool {
+        let Some(registers) = &self.modules.register else {
+            return false;
+        };
+        let Ok(register) = registers
+            .at(RegisterAt::Main { workspace_id }, Need::SetUp)
+            .await
+        else {
+            return false;
+        };
+        let shared = register.status().await.ok().and_then(|s| s.shared);
+        shared.is_some_and(|shared| shared.place == *place)
     }
 
     pub(in crate::service_api) async fn rg_set_access(
@@ -627,5 +872,38 @@ impl DesktopServiceApi {
             Some(words) => words.message(id, &ordin_localisation::MessageArgs::new()),
             None => String::new(),
         }
+    }
+}
+
+/// A build without `team-knowledge` has no folder of a repository to share through.
+// spec: ordin-desktop/components/OrdinDesktop#DSK-RG-15
+#[cfg(not(feature = "team-knowledge"))]
+mod without_team {
+    use super::*;
+
+    macro_rules! not_answered {
+        ($($name:ident: $input:ty => $result:ty;)*) => {
+            impl DesktopServiceApi {
+                $(
+                    pub(in crate::service_api) async fn $name(
+                        &self,
+                        _input: $input,
+                    ) -> Result<$result, ServiceError> {
+                        Err(self.not_answered())
+                    }
+                )*
+            }
+        };
+    }
+
+    not_answered! {
+        rg_look_at_folder: api::LookAtFolderInput => api::FolderLook;
+        rg_connect_folder: api::ConnectFolderInput => api::RegisterStatus;
+        rg_stop_sharing: api::RegisterAtInput => api::RegisterStatus;
+        rg_check_shared: api::RegisterAtInput => api::RegisterStatus;
+        rg_left_out: api::RegisterAtInput => Vec<api::LeftOutItem>;
+        rg_open_shared: api::OpenSharedInput => api::RegisterSummary;
+        tk_accept_register: api::TeamRegisterInput => api::RegisterSummary;
+        tk_decline_register: api::TeamRegisterInput => ordin_service_api::commands::team_knowledge::TeamKnowledgeStatus;
     }
 }

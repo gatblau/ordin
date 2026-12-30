@@ -204,6 +204,9 @@ fn team_status(state: TeamSyncState, checked: Option<Timestamp>) -> TeamKnowledg
             folders_offered: vec![],
             documents_folders: vec![],
             folders_copied: vec![],
+            register: None,
+            register_offered: false,
+            register_stopped: false,
         }),
     }
 }

@@ -10648,6 +10648,34 @@
       ],
       "type": "object"
     },
+    "FolderPlace": {
+      "description": "The folder of a repository that holds a register. What is read keeps the limits of each field.",
+      "properties": {
+        "branch": {
+          "description": "1–255 bytes.",
+          "type": "string"
+        },
+        "folder": {
+          "description": "1–1,024 bytes, \"/\" between parts; no empty part, \".\", \"..\" or control character.",
+          "type": "string"
+        },
+        "host": {
+          "description": "1–255 bytes, lower case.",
+          "type": "string"
+        },
+        "repository": {
+          "description": "1–255 bytes, \"owner/name\"; compared without regard to case.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "host",
+        "repository",
+        "branch",
+        "folder"
+      ],
+      "type": "object"
+    },
     "FolderSort": {
       "enum": [
         "name_asc",
@@ -23854,6 +23882,62 @@
       ],
       "type": "object"
     },
+    "RegisterSummary": {
+      "description": "One of the person's registers.",
+      "properties": {
+        "elements": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "main_of": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        },
+        "shared": {
+          "description": "Where it is shared, as \"acme/architecture › architecture-register\".",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "team": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "format": "uuid",
+              "type": "string"
+            }
+          ],
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "elements",
+        "main_of"
+      ],
+      "type": "object"
+    },
     "Rehearsal": {
       "properties": {
         "agent_draft_id": {
@@ -32795,6 +32879,45 @@
       ],
       "type": "string"
     },
+    "TeamRegister": {
+      "description": "The register the team of a workspace uses, by its address.",
+      "properties": {
+        "changed_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "changed_by": {
+          "type": "string"
+        },
+        "name": {
+          "description": "1–80 characters.",
+          "type": "string"
+        },
+        "place": {
+          "$ref": "#/$defs/FolderPlace"
+        }
+      },
+      "required": [
+        "place",
+        "name",
+        "changed_by",
+        "changed_at"
+      ],
+      "type": "object"
+    },
+    "TeamRegisterInput": {
+      "additionalProperties": false,
+      "description": "`team_knowledge.accept_register` and `team_knowledge.decline_register`.",
+      "properties": {
+        "ws": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ws"
+      ],
+      "type": "object"
+    },
     "TeamResultRef": {
       "properties": {
         "file": {
@@ -32984,6 +33107,14 @@
           },
           "type": "array"
         },
+        "register": {
+          "default": null,
+          "description": "The name of the register the workspace names.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "results": {
           "description": "\"acme/supplier-team › knowledge › results\" or the link's display name.",
           "type": "string"
@@ -33130,6 +33261,28 @@
             "$ref": "#/$defs/TeamPlaceStatus"
           },
           "type": "array"
+        },
+        "register": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TeamRegister"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The register the workspace names; null when it names none."
+        },
+        "register_offered": {
+          "default": false,
+          "description": "It is not used here and has not been declined on this computer.",
+          "type": "boolean"
+        },
+        "register_waits": {
+          "default": false,
+          "description": "Ordin is connecting this workspace's own register to its repository.",
+          "type": "boolean"
         },
         "results": {
           "description": "The results place's name.",
@@ -45499,6 +45652,32 @@
         "$ref": "#/$defs/SetupUpdateServerResult"
       },
       "scope": "any"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/TeamRegisterInput"
+      },
+      "ipc_name": "team_knowledge_accept_register",
+      "name": "team_knowledge.accept_register",
+      "rest_path": "/v1/team_knowledge/accept_register",
+      "result": {
+        "$ref": "#/$defs/RegisterSummary"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/TeamRegisterInput"
+      },
+      "ipc_name": "team_knowledge_decline_register",
+      "name": "team_knowledge.decline_register",
+      "rest_path": "/v1/team_knowledge/decline_register",
+      "result": {
+        "$ref": "#/$defs/TeamKnowledgeStatus"
+      },
+      "scope": "local"
     }
   ],
   "x-ordin-events": [

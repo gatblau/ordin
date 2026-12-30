@@ -857,3 +857,21 @@ Feature: The patched fastembed (ARCH-FE-1)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-28 — Methods of another service with a guarded name (ARCH-RG-1) (approved by the user 2026-12-28)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. The person-only check reads method names and not types, so it took `RegisterService::adopt`, which gives the register of before its name at the start of the program, for `TeamKnowledgeService::adopt`.
+
+- **ARCH-RG-1** `check_sources` keeps a list of the calls that belong to another service: crate, file and method. It has one entry, `("ordin-desktop", "src/core.rs", "adopt")`. A call at a listed site is no violation; the same method in any other file, and any other guarded method in the listed file, is one as before. The names of the commands stay guarded in the listed file.
+
+```gherkin
+Feature: Methods of another service with a guarded name (ARCH-RG-1)
+  Scenario: Happy path — the register's own method at the start
+    Given apps/desktop/src/core.rs calls adopt
+    Then the architecture test passes
+  Scenario: Error path — another guarded method in the same file
+    Given apps/desktop/src/core.rs calls adopt_again
+    Then the report holds ARCH_PERSON_ONLY_CALLED
+```
+
+**Gaps:** None.

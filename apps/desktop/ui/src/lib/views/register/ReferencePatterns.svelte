@@ -13,7 +13,7 @@
   import { tick } from 'svelte';
 
   import { i18n, t } from '../../i18n/fluent';
-  import type { Element, Pattern, PatternException, PatternFollowing, PatternLink, PatternRole, Place2 as Place, PlanningDetail, PlanningOut, ReportAnswer, SharedRevision, Tier } from '../../service-api/register.gen';
+  import type { Element, Pattern, PatternException, PatternFollowing, PatternLink, PatternRole, Place2 as Place, PlanningDetail, PlanningOut, ReportAnswer, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
   import EmptyView from './EmptyView.svelte';
@@ -77,13 +77,11 @@
   let ask = $state<HTMLElement | null>(null);
   let applications = $state.raw<Element[]>([]);
   let application = $state('');
-  let revision = $state<SharedRevision | null>(null);
 
   async function loadList(): Promise<void> {
     const [got, roles, followings] = await Promise.all([planningOf(handle, tier, 'pattern'), planningOf(handle, tier, 'pattern_role'), planningOf(handle, tier, 'pattern_following')]);
     error = got.error ?? roles.error ?? followings.error;
     patterns = got.items.sort((a, b) => (a.record as Pattern).name.localeCompare((b.record as Pattern).name));
-    revision = patterns[0]?.revision ?? null;
     const of = (all: PlanningOut[], pattern: string): number => all.filter((x) => (x.record as PatternRole | PatternFollowing).pattern === pattern).length;
     tally = new Map(patterns.map((p) => [p.record.id, { roles: of(roles.items, p.record.id), applications: of(followings.items, p.record.id) }]));
     loaded = true;
@@ -314,7 +312,7 @@
   {/if}
 {:else if pattern === null}
   <section class="patterns" aria-labelledby="register-patterns-heading" data-widget="reference-patterns">
-    <WidgetHeader id="register-patterns-heading" title={t('register-patterns')} {tier} {revision}>
+    <WidgetHeader id="register-patterns-heading" title={t('register-patterns')} {tier}>
       {#snippet controls()}{#if patterns.some((x) => (x.record as Pattern).status === 'archived')}<label class="tick"><input type="checkbox" name="archived" bind:checked={archived} /> {t('register-show-archived')}</label>{/if}{/snippet}
     </WidgetHeader>
     <ErrorLine {error} />
@@ -340,7 +338,7 @@
 {:else}
   <section class="patterns" aria-labelledby="register-pattern-heading" data-widget="reference-pattern">
     <button type="button" class="link back" onclick={() => (chosen = null)}>{t('register-patterns-all')}</button>
-    <WidgetHeader id="register-pattern-heading" title={pattern.name} {tier} revision={detail?.record.revision ?? null}>
+    <WidgetHeader id="register-pattern-heading" title={pattern.name} {tier}>
       {#snippet controls()}<PlanningMenu name={pattern.name} entries={patternEntries} />{/snippet}
     </WidgetHeader>
     <ErrorLine {error} />

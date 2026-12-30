@@ -28,7 +28,7 @@
 </script>
 
 <section class="timeline" aria-labelledby="register-timeline-heading" data-widget="lifecycle-timeline">
-  <WidgetHeader id="register-timeline-heading" title={t('register-timeline')} {tier} revision={items[0]?.revision ?? null} />
+  <WidgetHeader id="register-timeline-heading" title={t('register-timeline')} {tier} />
   <ErrorLine {error} />
   {#each items as item (item.element.id)}
     {@const phases = item.element.lifecycle ?? []}

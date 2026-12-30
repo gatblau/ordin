@@ -104,6 +104,8 @@ pub(crate) fn kind_of(path: &str) -> Option<(SharedItemKind, TeamFunction)> {
         PathKind::Dashboard { .. } => SharedItemKind::Dashboard,
         PathKind::Minutes { .. } => SharedItemKind::Minutes,
         PathKind::Agent { .. } => SharedItemKind::Agent,
+        // The address of a register goes through a repository only (TW-RG-3).
+        PathKind::Register => return None,
     };
     Some((kind, TeamFunction::Workspace))
 }

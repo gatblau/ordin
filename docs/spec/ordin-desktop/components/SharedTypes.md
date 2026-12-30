@@ -1218,6 +1218,8 @@ pub struct SharedPlace {
     pub left_out: u32,
     pub confirming: bool,            // it is not yet known whether the last publish arrived
     pub trouble: Option<String>,     // the code of the last look or pull that failed
+    pub in_step: bool,               // the program sends and gets by itself (RGS-GS-18; 2026-12-30, 0.99.45)
+    pub held: u32,                   // the changes it could not send
 }
 #[serde(rename_all = "snake_case")]
 pub struct PublishProblem { pub id: RegisterItemId, pub name: String /* ≤ 200 */, pub code: String }

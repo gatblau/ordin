@@ -229,6 +229,17 @@ export class TeamController {
     return this.status?.header_line ?? this.status?.binding?.folder ?? '';
   }
 
+  /** Whether the architecture of the workspace is shared with it; `null` when it shows none. */
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-74
+  async architectureGoes(): Promise<boolean | null> {
+    const at = { workspace_id: this.workspaceId };
+    const [functions, used, all] = await Promise.all([this.#handle.call('workspaces.functions', at), this.#handle.call('register.workspace', at), this.#handle.call('register.list', {})]);
+    if (functions.kind !== 'ok' || used.kind !== 'ok' || all.kind !== 'ok') return null;
+    const one = all.result.find((r) => r.id === used.result.main?.id);
+    if (one === undefined || !functions.result.some((f) => f.function === 'architecture' && f.shown)) return null;
+    return one.main_of.length === 1 && one.shared == null && one.team == null;
+  }
+
   async load(): Promise<void> {
     const out = await this.#handle.call('team_knowledge.status', { ws: this.workspaceId });
     if (out.kind === 'ok') this.#take(out.result);

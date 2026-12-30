@@ -309,6 +309,8 @@ team-ws-preview-no-places = Noch keine Orte verknüpft.
 team-ws-preview-stays = Bleibt auf diesem Computer: { $names }
 team-ws-preview-agents = Agenten
 team-ws-agent-access = { $agent }, der { $access } kann
+team-ws-preview-architecture = Die Architektur dieses Arbeitsbereichs
+team-ws-preview-architecture-not = Die Architektur dieses Arbeitsbereichs ist nicht enthalten, weil ein anderer Arbeitsbereich sie auch verwendet. Sie können sie danach unter Architektur teilen.
 team-ws-preview-knowledge = { $facts ->
     [one] 1 Fakt
    *[other] { $facts } Fakten
@@ -316,9 +318,14 @@ team-ws-preview-knowledge = { $facts ->
     [one] 1 Seite
    *[other] { $pages } Seiten
  }
+team-ws-preview-register = Architekturregister: { $name }
 team-ws-preview-results = Ergebnisse werden in { $place } gespeichert
 team-ws-share-intro = Alle, die diesen Ordner öffnen können, können diesen Arbeitsbereich mit denselben Orten und Agenten öffnen, seine Ergebnisse sehen und sehen, was jede Person getan hat. Ihre Gespräche bleiben Ihre.
 team-ws-share-verb = Teilen
+team-ws-share-address = Die Adresse eines GitHub- oder GitLab-Repositorys
+team-ws-share-address-hint = Ordin legt den Arbeitsbereich ganz oben im Repository ab. Ein Repository enthält einen Team-Arbeitsbereich.
+team-ws-share-address-invalid = Fügen Sie die Adresse des Repositorys ein, etwa https://github.com/team/space oder git@github.com:team/space.git.
+team-ws-share-looking = Das Repository wird geprüft…
 team-ws-open-title = Einen Team-Arbeitsbereich öffnen
 team-ws-open-address = Die Adresse des Ordners des Teams aus GitHub oder GitLab einfügen
 team-ws-open-address-invalid = Die Adresse des Repositorys einfügen, etwa git@github.com:team/space.git, oder die Adresse eines Ordners, wie GitHub oder GitLab sie zeigt.
@@ -439,7 +446,7 @@ team-ws-leave-title = { $workspace } verlassen?
 team-ws-leave-body = Er bleibt auf diesem Computer als Ihr eigener Arbeitsbereich, mit allem darin. Sie hören auf, mit dem Team zu teilen und dessen Geteiltes zu erhalten. Im Ordner des Teams ändert sich nichts.
 team-ws-leave-verb = Verlassen
 team-ws-left = Sie haben den Team-Arbeitsbereich verlassen. Alles ist noch da.
-team-ws-error-folder-taken = Dieser Ordner enthält bereits einen Team-Arbeitsbereich. Öffnen Sie ihn stattdessen über „Einen Team-Arbeitsbereich öffnen…“.
+team-ws-error-folder-taken = Dieses Repository enthält bereits einen Team-Arbeitsbereich. Öffnen Sie ihn stattdessen mit Team-Arbeitsbereich öffnen….
 team-ws-problem-results-no-access = Sie können den Ort, an dem das Team Ergebnisse speichert, nicht öffnen, daher bleiben Ihre Ergebnisse auf diesem Computer.
 team-ws-problem-result-too-large = { $file } ist zu groß zum Teilen; es bleibt auf diesem Computer.
 team-ws-problem-result-kept = Eine Kollegin oder ein Kollege hat ein Ergebnis mit demselben Namen gespeichert, daher werden beide behalten; Ihres heißt jetzt { $file }.
@@ -1402,6 +1409,10 @@ team-ws-copy-folder-some-stay = { $count } Dateien sind größer als 50 MB und b
 team-ws-folder-offer = { $folder } liegt nur auf diesem Computer. Für Ihr Team kopieren?
 team-ws-folder-copy = In den Teamordner kopieren
 team-ws-folder-keep = Auf diesem Computer behalten
+team-ws-register-offer = Ihr Team teilt hier ein Architekturregister: { $name }.
+team-ws-register-instead = Dieser Arbeitsbereich verwendet { $now }. Stattdessen wird { $name } verwendet. { $now } bleibt in den Einstellungen.
+team-ws-register-use = Verwenden
+team-ws-register-not-now = Nicht jetzt
 team-ws-problem-document-too-large = { $file } ist zu groß zum Teilen; es bleibt auf diesem Computer.
 team-ws-problem-workflow-not-taken = Der Workflow { $name } konnte nicht hierher übernommen werden; er ist auf diesem Computer unverändert.
 team-ws-change-page-changed = hat die Seite geändert
@@ -1414,6 +1425,7 @@ team-ws-change-dashboard-removed = hat das Dashboard entfernt
 team-ws-change-minutes-changed = hat das Protokoll geändert
 team-ws-change-minutes-removed = hat das Protokoll entfernt
 team-ws-change-principles-changed = hat die Grundsätze und Grenzen geändert
+team-ws-change-register-changed = hat geändert, welches Architekturregister der Arbeitsbereich verwendet
 
 # SM-AU-2, SM-AU-3, SM-AU-4, SM-AU-12, SM-AU-14 (amendments 2026-02-26 and 2026-12-13; Approved by the user).
 tree-principles = Grundsätze…

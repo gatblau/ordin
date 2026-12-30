@@ -226,3 +226,22 @@ async fn what_is_worked_on_cannot_be_hidden() {
     }
     let _ = core.quit(QuitReason::PersonQuit).await;
 }
+
+// Scenarios: Happy path — Architecture is ready once it is shown; Edge case — hidden and shown again
+// spec: ordin-desktop/components/OrdinDesktop#DSK-RG-17
+#[tokio::test]
+async fn showing_architecture_makes_the_first_register_of_the_workspace() {
+    let dir = TempDir::new("functions-first-register");
+    let core = started(&dir).await;
+    let workspaces = core.modules.workspaces.clone().unwrap();
+    let id = workspaces.create("Payments".into()).await.unwrap().id;
+    let registers = core.modules.register.clone().unwrap();
+    assert!(registers.workspace(id).await.unwrap().main.is_none());
+    for on in [true, false, true] {
+        set(&core, id, "architecture", on).await.unwrap();
+    }
+    let used = registers.workspace(id).await.unwrap().main.unwrap();
+    assert_eq!(used.name, "Payments");
+    assert_eq!(registers.list().await.unwrap().len(), 1);
+    let _ = core.quit(QuitReason::PersonQuit).await;
+}

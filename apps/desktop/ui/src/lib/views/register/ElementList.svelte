@@ -62,7 +62,7 @@
 </script>
 
 <section class="element-list" aria-labelledby="register-list-heading" data-widget="element-list">
-  <WidgetHeader id="register-list-heading" title={t('register-list')} {tier} revision={items[0]?.revision ?? null}>
+  <WidgetHeader id="register-list-heading" title={t('register-list')} {tier}>
     {#snippet controls()}
       <input type="search" aria-label={t('register-filter')} placeholder={t('register-filter')} bind:value={filter} onchange={() => void load(null)} />
     {/snippet}

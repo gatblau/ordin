@@ -120,7 +120,7 @@
 {/snippet}
 
 <section bind:this={host} class="roadmap" aria-labelledby="register-roadmap-heading" data-widget="roadmap">
-  <WidgetHeader id="register-roadmap-heading" title={t('register-roadmap')} {tier} revision={answer?.revision ?? null}>
+  <WidgetHeader id="register-roadmap-heading" title={t('register-roadmap')} {tier}>
     {#snippet controls()}
       <label class="field">{t('register-target-one')}
         <select name="target" value={target} onchange={(e) => (target = e.currentTarget.value)}><option value="">{t('register-form-none')}</option>{#each targets as x (x.id)}<option value={x.id}>{x.name}</option>{/each}</select>

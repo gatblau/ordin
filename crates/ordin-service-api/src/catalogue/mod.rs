@@ -333,6 +333,24 @@ pub const PERSON_ONLY_COMMANDS: &[&str] = &[
     "leanix.disconnect",
     "leanix.set_access",
     "leanix.try_again",
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-13
+    // Three of them only read; the person's sign-in is used, so no agent sends them either.
+    #[cfg(feature = "register")]
+    "register.look_at_folder",
+    #[cfg(feature = "register")]
+    "register.connect_folder",
+    #[cfg(feature = "register")]
+    "register.stop_sharing",
+    #[cfg(feature = "register")]
+    "register.check_shared",
+    #[cfg(feature = "register")]
+    "register.left_out",
+    #[cfg(feature = "register")]
+    "register.open_shared",
+    #[cfg(feature = "register")]
+    "team_knowledge.accept_register",
+    #[cfg(feature = "register")]
+    "team_knowledge.decline_register",
 ];
 
 /// The command groups (`CommandMeta.module` names) every build of a program answers (ADR-114, *Command

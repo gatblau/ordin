@@ -602,6 +602,43 @@ impl IdentityService {
         Ok(id)
     }
 
+    /// A signed-in GitHub credential of the account `login`, as `save_github_token` leaves it, without
+    /// the check that asks GitHub. Only other crates' tests build this.
+    #[cfg(feature = "test-support")]
+    pub async fn seed_github_for_tests(
+        &self,
+        login: &str,
+        token: &str,
+    ) -> Result<CredentialId, CredError> {
+        let id = CredentialId::new();
+        let blob = TokenBlob {
+            access_token: token.to_owned(),
+            refresh_token: None,
+            expires_at: None,
+            scopes: Vec::new(),
+            token_type: "bearer".to_owned(),
+            method: Some("personal_access_token".to_owned()),
+            email: None,
+            account_id: None,
+            client_id: None,
+            token_endpoint: None,
+            client_secret: None,
+        };
+        let meta = store::Meta {
+            provider_host: "github.com".to_owned(),
+            scopes: Vec::new(),
+            needs_sign_in: false,
+            refused_at: None,
+            last_error_code: None,
+            display_name: None,
+        };
+        let (kind, now) = (CredentialKind::Github, Timestamp::now());
+        let row = new_row(id, kind, login.to_owned(), now, None, meta);
+        let bytes = serde_json::to_vec(&blob).or_else(|_| fail(code::STORE_FAILED))?;
+        self.inner.persist(row, true, &bytes, None).await?;
+        Ok(id)
+    }
+
     // ---- G: state readers
 
     pub async fn sign_in_state(&self, kind: CredentialKind) -> Result<SignInState, CredError> {

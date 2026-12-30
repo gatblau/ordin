@@ -154,8 +154,9 @@ mod tests {
     // Scenario: Happy path — a default build
     // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-6
     // spec: ordin-desktop/components/OrdinDesktop#DSK-LX-3
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-14
     #[test]
-    fn the_default_switches_hold_the_register_the_team_functions_and_leanix() {
+    fn the_default_switches_hold_the_register_and_leanix_and_no_team_server() {
         let manifest = include_str!("../Cargo.toml");
         let line = |key: &str| {
             manifest
@@ -166,7 +167,7 @@ mod tests {
         };
         assert_eq!(
             line("default"),
-            r#"default = ["team-knowledge", "minutes", "copilot", "sandbox", "register", "team-memory", "leanix"]"#
+            r#"default = ["team-knowledge", "minutes", "copilot", "sandbox", "register", "leanix"]"#
         );
         assert_eq!(line("team-memory"), r#"team-memory = ["team-workspace"]"#);
         for (switch, group) in [

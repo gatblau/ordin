@@ -4,6 +4,8 @@
 import type {
   Direction,
   Done,
+  FolderPlace,
+  RegisterSummary,
   SavedCopy,
   Timestamp,
 } from "./types.gen";
@@ -80,6 +82,14 @@ export interface ConflictOut {
   /** Null when the item was deleted there; the one field is then `deleted`. */
   theirs: unknown;
   theirs_revision?: (SharedRevision | null);
+}
+
+/** `register.connect_folder`. */
+export interface ConnectFolderInput {
+  address: string;
+  at: RegisterAt;
+  /** The team workspaces that name the register, so that a colleague is offered it; 0–50. */
+  offer_in: string[];
 }
 
 /** `register.connect_team`. */
@@ -340,6 +350,24 @@ export type FilterOp = "equals" | "one_of" | "contains" | "before" | "after";
 /** How well an application fits, for the business or technically; ordered lowest to highest. There is no default: an absent fit means *not assessed* and is never read as poor. */
 export type FitLevel = "poor" | "insufficient" | "adequate" | "excellent";
 
+export interface FolderHolds {
+  items: number;
+  name: string;
+  shared_id: string;
+}
+
+/** What is at an address, before anything is connected. */
+export interface FolderLook {
+  access: SharedAccess;
+  /** The register that is there; null when the folder holds none. */
+  holds?: (FolderHolds | null);
+  /** "acme/architecture › architecture-register". */
+  label: string;
+  place: FolderPlace;
+  /** The register of this computer that has the place. */
+  used_by?: (RegisterSummary | null);
+}
+
 export interface HistoryAnswer {
   id: string;
   tier: Tier;
@@ -410,6 +438,15 @@ export interface LeftOut {
   /** The name of the item it was left out of. */
   on: string;
   what: LeftOutWhat;
+}
+
+/** A file of the shared folder that was not taken in, and why. */
+export interface LeftOutItem {
+  code: string;
+  /** From the last good version. */
+  name?: string | null;
+  /** At most 200 characters, cut in the middle. */
+  path: string;
 }
 
 export type LeftOutWhat = ({
@@ -486,6 +523,12 @@ export interface ListPlanningInput {
   tier: Tier;
 }
 
+/** `register.look_at_folder`. */
+export interface LookAtFolderInput {
+  /** The address of a repository. */
+  address: string;
+}
+
 export type MadeBy = "person" | "agent";
 
 /** L0 Absent, L1 Initial, L2 Repeatable, L3 Defined, L4 Managed, L5 Optimising; wire `"L0"`..`"L5"`. */
@@ -507,6 +550,12 @@ export interface NeighboursRequest {
   id: string;
   kinds?: RelationKind[];
   tier: Tier;
+}
+
+/** `register.open_shared`. */
+export interface OpenSharedInput {
+  address: string;
+  workspace_id: string;
 }
 
 export type Outcome = "keep" | "introduce" | "change" | "replace" | "retire";
@@ -742,7 +791,17 @@ export type PublishOutcome = ({
 } | {
   conflicts: string[];
   outcome: "refused";
+  /** The chosen items that break a rule against the newest shared register. */
+  problems?: PublishProblem[];
 });
+
+/** A chosen item that a publish refused, and why. */
+export interface PublishProblem {
+  code: string;
+  id: string;
+  /** At most 200 characters. */
+  name: string;
+}
 
 /** `register.publish`: `items` absent publishes every local change; message 1–500 characters. */
 export interface PublishRequest {
@@ -752,6 +811,8 @@ export interface PublishRequest {
 }
 
 export interface PullOutcome {
+  /** Items of the shared register that could not be taken. */
+  left_out?: number;
   new_conflicts: number;
   revision: SharedRevision;
   updated: number;
@@ -770,7 +831,7 @@ export type RegisterAt = ({
   register: string;
 });
 
-/** `register.status`, `declarations`, `pull`, `read_import` and `field_use`: which register, and no more. */
+/** `register.status`, `declarations`, `pull`, `read_import`, `field_use`, `stop_sharing`, `check_shared` and `left_out`: which register, and no more. */
 export interface RegisterAtInput {
   at: RegisterAt;
 }
@@ -845,16 +906,9 @@ export interface RegisterStatus {
   last_pull?: (Timestamp | null);
   /** A revision another desktop published after the last pull. */
   newer_revision?: (SharedRevision | null);
+  /** The folder of a repository it is shared through. */
+  shared?: (SharedPlace | null);
   shared_revision?: (SharedRevision | null);
-  team?: [string, string] | null;
-}
-
-/** One of the person's registers. */
-export interface RegisterSummary {
-  elements: number;
-  id: string;
-  main_of: string[];
-  name: string;
   team?: [string, string] | null;
 }
 
@@ -968,6 +1022,31 @@ export interface SetWorkspaceRegistersInput {
   workspace_id: string;
 }
 
+/** What the person may do in the repository. */
+export type SharedAccess = "read_write" | "read_only";
+
+/** Where a register is shared, and how current this computer's copy of it is. */
+export interface SharedPlace {
+  /** As last asked. */
+  access: SharedAccess;
+  /** The last pull or publish that succeeded. */
+  as_of?: (Timestamp | null);
+  /** It is not yet known whether the last publish arrived. */
+  confirming: boolean;
+  /** The changes it could not send, which wait for the person. */
+  held?: number;
+  /** Ordin sends the changes made here and gets the others' by itself. */
+  in_step?: boolean;
+  /** "acme/architecture › architecture-register". */
+  label: string;
+  left_out: number;
+  /** Others published after `as_of`. */
+  newer: boolean;
+  place: FolderPlace;
+  /** The code of the last look or pull that failed. */
+  trouble?: string | null;
+}
+
 /** A shared register revision: at least 1; 0 is never issued. */
 export type SharedRevision = number;
 
@@ -1053,7 +1132,9 @@ export interface WorkspaceRegistersInput {
 export type RegisterCommands = {
   "register.access": { input: AccessInput; result: AgentAccess; scope: "local"; effect: "read" };
   "register.apply_import": { input: ApplyImportInput; result: ImportDone; scope: "local"; effect: "change" };
+  "register.check_shared": { input: RegisterAtInput; result: RegisterStatus; scope: "local"; effect: "read" };
   "register.confirm_deletion": { input: ConfirmDeletionInput; result: Done; scope: "local"; effect: "change" };
+  "register.connect_folder": { input: ConnectFolderInput; result: RegisterStatus; scope: "local"; effect: "change" };
   "register.connect_team": { input: ConnectTeamInput; result: RegisterStatus; scope: "local"; effect: "change" };
   "register.contents": { input: RegisterContentsInput; result: RegisterContents; scope: "local"; effect: "read" };
   "register.copy": { input: CopyInput; result: Copied; scope: "local"; effect: "change" };
@@ -1069,9 +1150,12 @@ export type RegisterCommands = {
   "register.get": { input: RegisterItemInput; result: ElementDetail; scope: "local"; effect: "read" };
   "register.get_planning": { input: RegisterItemInput; result: PlanningDetail; scope: "local"; effect: "read" };
   "register.history": { input: HistoryInput; result: HistoryAnswer; scope: "local"; effect: "read" };
+  "register.left_out": { input: RegisterAtInput; result: LeftOutItem[]; scope: "local"; effect: "read" };
   "register.list": { input: Done; result: RegisterSummary[]; scope: "local"; effect: "read" };
   "register.list_planning": { input: ListPlanningInput; result: PlanningPage; scope: "local"; effect: "read" };
+  "register.look_at_folder": { input: LookAtFolderInput; result: FolderLook; scope: "local"; effect: "read" };
   "register.neighbours": { input: NeighboursRequest; result: NeighboursAnswer; scope: "local"; effect: "read" };
+  "register.open_shared": { input: OpenSharedInput; result: RegisterSummary; scope: "local"; effect: "change" };
   "register.publish": { input: PublishRequest; result: PublishOutcome; scope: "local"; effect: "change" };
   "register.pull": { input: RegisterAtInput; result: PullOutcome; scope: "local"; effect: "change" };
   "register.read_import": { input: RegisterAtInput; result: ImportPreview; scope: "local"; effect: "change" };
@@ -1085,6 +1169,7 @@ export type RegisterCommands = {
   "register.set_access": { input: SetAccessInput; result: Done; scope: "local"; effect: "change" };
   "register.set_workspace": { input: SetWorkspaceRegistersInput; result: WorkspaceRegisters; scope: "local"; effect: "change" };
   "register.status": { input: RegisterAtInput; result: RegisterStatus; scope: "local"; effect: "read" };
+  "register.stop_sharing": { input: RegisterAtInput; result: RegisterStatus; scope: "local"; effect: "change" };
   "register.upsert_element": { input: UpsertElementInput; result: ElementOut; scope: "local"; effect: "change" };
   "register.upsert_planning": { input: UpsertPlanningInput; result: PlanningOut; scope: "local"; effect: "change" };
   "register.upsert_relation": { input: UpsertRelationInput; result: RelationOut; scope: "local"; effect: "change" };
@@ -1094,7 +1179,9 @@ export type RegisterCommands = {
 export const REGISTER_IPC_NAMES: Record<keyof RegisterCommands, string> = {
   "register.access": "register_access",
   "register.apply_import": "register_apply_import",
+  "register.check_shared": "register_check_shared",
   "register.confirm_deletion": "register_confirm_deletion",
+  "register.connect_folder": "register_connect_folder",
   "register.connect_team": "register_connect_team",
   "register.contents": "register_contents",
   "register.copy": "register_copy",
@@ -1110,9 +1197,12 @@ export const REGISTER_IPC_NAMES: Record<keyof RegisterCommands, string> = {
   "register.get": "register_get",
   "register.get_planning": "register_get_planning",
   "register.history": "register_history",
+  "register.left_out": "register_left_out",
   "register.list": "register_list",
   "register.list_planning": "register_list_planning",
+  "register.look_at_folder": "register_look_at_folder",
   "register.neighbours": "register_neighbours",
+  "register.open_shared": "register_open_shared",
   "register.publish": "register_publish",
   "register.pull": "register_pull",
   "register.read_import": "register_read_import",
@@ -1126,6 +1216,7 @@ export const REGISTER_IPC_NAMES: Record<keyof RegisterCommands, string> = {
   "register.set_access": "register_set_access",
   "register.set_workspace": "register_set_workspace",
   "register.status": "register_status",
+  "register.stop_sharing": "register_stop_sharing",
   "register.upsert_element": "register_upsert_element",
   "register.upsert_planning": "register_upsert_planning",
   "register.upsert_relation": "register_upsert_relation",

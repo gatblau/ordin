@@ -30,6 +30,8 @@ use crate::text;
 
 // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-31
 mod minutes;
+mod register;
+pub use register::RegisterSync;
 
 /// TW-SY-28: at most this many folders in each list.
 const FOLDERS_IN_SIGHT_MAX: usize = 100;
@@ -1522,6 +1524,9 @@ impl TeamKnowledgeService {
                     self.drop_sync_record(ws, &p.path).await?;
                     self.drop_minutes_row(ws, &key).await?;
                 }
+                (Some(PathKind::Register), _) => {
+                    self.register_sent(ws, bytes.as_deref()).await?;
+                }
                 // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-15
                 (Some(PathKind::Agent { .. }), Some(blob)) => {
                     self.put_sync_record(ws, &p.path, "agent", blob, None)
@@ -1755,7 +1760,10 @@ impl TeamKnowledgeService {
         self.get_dashboards(ws, b, tip, &records).await?;
 
         // 5. Minutes (TW-SY-32).
-        self.get_minutes(ws, b, tip, &records).await
+        self.get_minutes(ws, b, tip, &records).await?;
+
+        // 6. The register the workspace names (TW-RG-3).
+        self.get_register(ws, b, tip).await
     }
 
     /// The digest of a workflow's latest version as this computer exports it now.

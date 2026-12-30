@@ -463,7 +463,7 @@ async fn happy_path_the_card_says_the_numbers_are_shared() {
         .changes
         .contains("The numbers on its dashboards are shared with your team."));
     assert!(card.changes.contains(
-        "knowledge, agents, workflows, dashboards, copied documents and results to the team folder"
+        "knowledge, architecture, agents, workflows, dashboards, copied documents and results to the team folder"
     ));
 }
 

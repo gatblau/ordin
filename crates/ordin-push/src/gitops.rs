@@ -187,6 +187,15 @@ pub(crate) fn push_refspec(
     Ok(())
 }
 
+/// `true` when the bare copy at `clone` has `commit`.
+pub(crate) fn has_commit(clone: &Path, commit: &str) -> bool {
+    let (Ok(repo), Ok(id)) = (Repository::open_bare(clone), git2::Oid::from_str(commit)) else {
+        return false;
+    };
+    let found = repo.find_commit(id).is_ok();
+    found
+}
+
 /// Fetches one branch of `remote_name` into `refs/remotes/<remote_name>/<branch>`.
 pub(crate) fn fetch_branch(
     repo: &Repository,

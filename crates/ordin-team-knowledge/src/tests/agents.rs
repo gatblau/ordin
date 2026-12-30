@@ -2,6 +2,7 @@
 //! Gherkin scenarios and Error Table row `TEAM_WS_AGENT_NOT_SHARED`; the rig's `TeamAgents` stands
 //! in for the Catalogue Service's team source (CatalogueService.md CAT-TA-2 to CAT-TA-4).
 
+use ordin_types::wire::workflow_file::AgentRepositoryRef;
 use ordin_types::WorkspaceId;
 
 use super::support::*;
@@ -228,4 +229,119 @@ fn agent_paths_are_classified() {
     ));
     assert!(files::classify("agents/other/a.md").is_none());
     assert!(files::classify("agents/ordin/").is_none());
+}
+
+/// The repository of an agent built on this computer (CatalogueService.md CAT-MY-1).
+fn my_agents() -> AgentRepositoryRef {
+    AgentRepositoryRef::Address(files::MY_AGENTS_ADDRESS.into())
+}
+
+fn set_identity(rig: &Rig, repository: AgentRepositoryRef, version: &str) {
+    let mut here = rig.agents.here.lock().unwrap();
+    let agent = &mut here.get_mut(&rig.ws).unwrap()[0];
+    agent.identity = Some((repository, ANALYST.into(), version.into()));
+}
+
+fn repository_in_settings(rig: &Rig) -> AgentRepositoryRef {
+    let bytes = rig.host.file(files::DESCRIPTION_FILE).unwrap();
+    let file = files::parse_description(&bytes).expect("readable");
+    file.agents[0].repository.clone()
+}
+
+fn folder_agents(rig: &Rig) -> AgentRepositoryRef {
+    crate::team_agents::team_source_ref(&rig.agents.sources.lock().unwrap()[0])
+}
+
+/// Priya opens the workspace; the agent is only in the team folder.
+async fn priya_opens(asha: &Rig) -> (Rig, WorkspaceId) {
+    let priya = asha.colleague("priya-shah", "Priya Shah").await;
+    let offered = &priya.agents.team_library;
+    offered.lock().unwrap().insert(ANALYST.into());
+    let preview = priya
+        .service
+        .workspace_open_preview(asha.host.url(), "main".into(), FOLDER.into())
+        .await
+        .expect("the preview");
+    assert_eq!(preview.agents[0].found, Some(TeamAgentFound::InYourLibrary));
+    let opened = priya
+        .service
+        .open_workspace(
+            asha.host.url(),
+            "main".into(),
+            FOLDER.into(),
+            "Supplier review".into(),
+        )
+        .await
+        .expect("open");
+    let ws = opened.workspace_id;
+    for _ in 0..400 {
+        if priya.service.busy(ws).is_none() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+    }
+    (priya, ws)
+}
+
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-LA-1
+// Scenarios: Happy path — a colleague gets an agent built on another computer; Edge case — nothing
+// changed since the last share.
+#[tokio::test]
+async fn an_agent_built_here_is_named_by_the_team_folder_and_sent_once() {
+    let (asha, _, _) = shared().await;
+    set_identity(&asha, my_agents(), "1.3.0");
+    asha.service.mark_change(asha.ws).await;
+    share(&asha, asha.ws).await;
+    assert_eq!(repository_in_settings(&asha), folder_agents(&asha));
+
+    let (sent, settings) = (asha.push.count(), asha.host.file(files::DESCRIPTION_FILE));
+    for _ in 0..2 {
+        asha.service.mark_change(asha.ws).await;
+        let guard = asha.service.workspace_lock(asha.ws);
+        let _held = guard.lock().await;
+        asha.service.sync_share(asha.ws).await.unwrap();
+    }
+    assert_eq!(asha.push.count(), sent, "nothing changed, nothing is sent");
+    assert_eq!(asha.host.file(files::DESCRIPTION_FILE), settings);
+
+    let (priya, ws) = priya_opens(&asha).await;
+    assert_eq!(
+        *priya.agents.added_from_team.lock().unwrap(),
+        vec![ANALYST.to_owned()]
+    );
+    assert!(priya.agents.in_workspace(ws, ANALYST).is_some());
+}
+
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-LA-2
+// Scenario: Edge case — settings of an earlier version
+#[tokio::test]
+async fn settings_that_name_my_agents_open_from_the_team_folder() {
+    let (asha, _, _) = shared().await;
+    share(&asha, asha.ws).await;
+    let bytes = asha.host.file(files::DESCRIPTION_FILE).unwrap();
+    let mut old = files::parse_description(&bytes).unwrap();
+    old.agents[0].repository = my_agents();
+    asha.host.commit(
+        &[(files::DESCRIPTION_FILE, Some(&files::render(&old)))],
+        "Asha",
+    );
+    let (priya, ws) = priya_opens(&asha).await;
+    assert_eq!(
+        *priya.agents.added_from_team.lock().unwrap(),
+        vec![ANALYST.to_owned()]
+    );
+    assert!(priya.agents.in_workspace(ws, ANALYST).is_some());
+}
+
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-LA-3
+// Scenario: Error path — settings that could not be read
+#[tokio::test]
+async fn settings_that_could_not_be_read_are_not_sent() {
+    let (asha, _, _) = shared().await;
+    let before = asha.host.file(files::DESCRIPTION_FILE);
+    set_identity(&asha, repository(), &"1".repeat(65));
+    asha.service.mark_change(asha.ws).await;
+    share(&asha, asha.ws).await;
+    assert_eq!(asha.host.file(files::DESCRIPTION_FILE), before);
+    assert_eq!(agent_files(&asha).len(), 1, "the rest is sent");
 }

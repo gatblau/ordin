@@ -308,6 +308,8 @@ team-ws-preview-no-places = Todavía no hay lugares enlazados.
 team-ws-preview-stays = Se queda en este ordenador: { $names }
 team-ws-preview-agents = Agentes
 team-ws-agent-access = { $agent }, que puede { $access }
+team-ws-preview-architecture = La arquitectura de este espacio de trabajo
+team-ws-preview-architecture-not = La arquitectura de este espacio de trabajo no se incluye, porque otro espacio de trabajo también la usa. Puedes compartirla después en Arquitectura.
 team-ws-preview-knowledge = { $facts ->
     [one] 1 hecho
    *[other] { $facts } hechos
@@ -315,9 +317,14 @@ team-ws-preview-knowledge = { $facts ->
     [one] 1 página
    *[other] { $pages } páginas
  }
+team-ws-preview-register = Registro de arquitectura: { $name }
 team-ws-preview-results = Los resultados se guardarán en { $place }
 team-ws-share-intro = Todos los que pueden abrir esta carpeta podrán abrir este espacio de trabajo con los mismos lugares y agentes, ver sus resultados y ver lo que hizo cada persona. Tus conversaciones siguen siendo tuyas.
 team-ws-share-verb = Compartir
+team-ws-share-address = La dirección de un repositorio de GitHub o GitLab
+team-ws-share-address-hint = Ordin guarda el espacio de trabajo en la raíz del repositorio. Un repositorio contiene un solo espacio de trabajo de equipo.
+team-ws-share-address-invalid = Pega la dirección del repositorio, como https://github.com/team/space o git@github.com:team/space.git.
+team-ws-share-looking = Consultando el repositorio…
 team-ws-open-title = Abrir un espacio de trabajo de equipo
 team-ws-open-address = Pega la dirección de la carpeta del equipo de GitHub o GitLab
 team-ws-open-address-invalid = Pega la dirección del repositorio, como git@github.com:team/space.git, o la dirección de una carpeta tal como la muestra GitHub o GitLab.
@@ -438,7 +445,7 @@ team-ws-leave-title = ¿Salir de { $workspace }?
 team-ws-leave-body = Se queda en este ordenador como tu propio espacio de trabajo, con todo lo que contiene. Dejas de compartir con el equipo y de recibir lo que comparten. No cambia nada en la carpeta del equipo.
 team-ws-leave-verb = Salir
 team-ws-left = Has salido del espacio de trabajo de equipo. Todo sigue aquí.
-team-ws-error-folder-taken = Esta carpeta ya tiene un espacio de trabajo de equipo. Ábrelo con Abrir un espacio de trabajo de equipo… en su lugar.
+team-ws-error-folder-taken = Este repositorio ya contiene un espacio de trabajo de equipo. Ábrelo con Abrir un espacio de trabajo de equipo… en su lugar.
 team-ws-problem-results-no-access = No puedes abrir el lugar donde el equipo guarda los resultados, así que tus resultados se quedan en este ordenador.
 team-ws-problem-result-too-large = { $file } es demasiado grande para compartirse; se queda en este ordenador.
 team-ws-problem-result-kept = Un compañero guardó un resultado con el mismo nombre, así que se conservan ambos; el tuyo ahora es { $file }.
@@ -1401,6 +1408,10 @@ team-ws-copy-folder-some-stay = { $count } archivos ocupan más de 50 MB y se qu
 team-ws-folder-offer = { $folder } solo está en este ordenador. ¿Copiarlo para tu equipo?
 team-ws-folder-copy = Copiar a la carpeta del equipo
 team-ws-folder-keep = Dejar en este ordenador
+team-ws-register-offer = Tu equipo comparte aquí un registro de arquitectura: { $name }.
+team-ws-register-instead = Este espacio de trabajo usa { $now }. Usará { $name } en su lugar. { $now } se queda en Ajustes.
+team-ws-register-use = Usarlo
+team-ws-register-not-now = Ahora no
 team-ws-problem-document-too-large = { $file } es demasiado grande para compartirse; se queda en este ordenador.
 team-ws-problem-workflow-not-taken = No se pudo traer aquí el flujo de trabajo { $name }; sigue igual en este ordenador.
 team-ws-change-page-changed = cambió la página
@@ -1413,6 +1424,7 @@ team-ws-change-dashboard-removed = eliminó el panel
 team-ws-change-minutes-changed = cambió el acta
 team-ws-change-minutes-removed = eliminó el acta
 team-ws-change-principles-changed = cambió los principios y los límites
+team-ws-change-register-changed = cambió qué registro de arquitectura usa el espacio de trabajo
 
 # SM-AU-2, SM-AU-3, SM-AU-4, SM-AU-12, SM-AU-14 (amendments 2026-02-26 and 2026-12-13; Approved by the user).
 tree-principles = Principios…

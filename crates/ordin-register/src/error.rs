@@ -53,6 +53,24 @@ pub const ALL_CODES: &[&str] = &[
     "RGS_PRINCIPLE_AGREED",
     "RGS_ASSESSMENT_NOTE",
     "RGS_PRINCIPLE_EXCEPTION",
+    // spec: ordin-desktop/cross-cutting/ErrorHandling#EH-RG-7
+    "RGS_SHARED_ADDRESS",
+    "RGS_SHARED_SIGN_IN",
+    "RGS_SHARED_NO_ACCESS",
+    "RGS_SHARED_READ_ONLY",
+    "RGS_SHARED_UNREACHABLE",
+    "RGS_SHARED_BUSY",
+    "RGS_SHARED_REFUSED",
+    "RGS_SHARED_UNKNOWN",
+    "RGS_SHARED_TOO_NEW",
+    "RGS_SHARED_UNREADABLE",
+    "RGS_SHARED_GONE",
+    "RGS_SHARED_TOO_LARGE",
+    "RGS_SHARED_LEFT_OUT",
+    "RGS_FOLDER_TAKEN",
+    "RGS_FILE_UNREADABLE",
+    "RGS_FILE_TOO_LARGE",
+    "RGS_FILE_NAME",
 ];
 
 /// One refusal or failure. `at` names the field or parameter where the error table asks for it.
@@ -130,7 +148,7 @@ pub enum RegisterError {
     ImportStale,
     #[error("extra field in use")]
     FieldInUse,
-    #[error("the workspace has no main register")]
+    #[error("this workspace has no architecture register yet")]
     NoRegister,
     #[error("register unknown to the workspace")]
     RegisterUnknown,
@@ -151,6 +169,34 @@ pub enum RegisterError {
     AssessmentNote,
     #[error("the principle takes no exception")]
     PrincipleException,
+    // spec: ordin-desktop/cross-cutting/ErrorHandling#EH-RG-7
+    #[error("not a folder of a repository that can be used")]
+    SharedAddress,
+    #[error("the host asks for a sign-in")]
+    SharedSignIn,
+    #[error("the repository cannot be opened")]
+    SharedNoAccess,
+    #[error("the repository can only be read")]
+    SharedReadOnly,
+    #[error("the host cannot be reached")]
+    SharedUnreachable,
+    #[error("others keep publishing")]
+    SharedBusy,
+    #[error("the host refuses changes made directly to the branch")]
+    SharedRefused,
+    #[error("it is not known whether the publish arrived")]
+    SharedUnknown,
+    #[error("the shared register is of a newer version")]
+    SharedTooNew,
+    #[error("the shared register cannot be read")]
+    SharedUnreadable,
+    #[error("the shared register is not there any more")]
+    SharedGone,
+    #[error("the shared register has too many items")]
+    SharedTooLarge,
+    /// With the name of the register that has the place.
+    #[error("another register on this computer has the place")]
+    FolderTaken { name: String },
     #[error("register store failed")]
     Store,
     /// The connector's, the team server's or the Approval Service's own code.
@@ -207,6 +253,19 @@ impl RegisterError {
             RegisterError::PrincipleAgreed { .. } => "RGS_PRINCIPLE_AGREED",
             RegisterError::AssessmentNote => "RGS_ASSESSMENT_NOTE",
             RegisterError::PrincipleException => "RGS_PRINCIPLE_EXCEPTION",
+            RegisterError::SharedAddress => "RGS_SHARED_ADDRESS",
+            RegisterError::SharedSignIn => "RGS_SHARED_SIGN_IN",
+            RegisterError::SharedNoAccess => "RGS_SHARED_NO_ACCESS",
+            RegisterError::SharedReadOnly => "RGS_SHARED_READ_ONLY",
+            RegisterError::SharedUnreachable => "RGS_SHARED_UNREACHABLE",
+            RegisterError::SharedBusy => "RGS_SHARED_BUSY",
+            RegisterError::SharedRefused => "RGS_SHARED_REFUSED",
+            RegisterError::SharedUnknown => "RGS_SHARED_UNKNOWN",
+            RegisterError::SharedTooNew => "RGS_SHARED_TOO_NEW",
+            RegisterError::SharedUnreadable => "RGS_SHARED_UNREADABLE",
+            RegisterError::SharedGone => "RGS_SHARED_GONE",
+            RegisterError::SharedTooLarge => "RGS_SHARED_TOO_LARGE",
+            RegisterError::FolderTaken { .. } => "RGS_FOLDER_TAKEN",
             RegisterError::Store => "RGS_STORE",
             RegisterError::Server(refused) => refused.code,
         }
@@ -215,7 +274,9 @@ impl RegisterError {
     /// The status of the error table.
     pub fn status(&self) -> u16 {
         match self {
-            RegisterError::NotFound | RegisterError::RegisterUnknown => 404,
+            RegisterError::NotFound
+            | RegisterError::RegisterUnknown
+            | RegisterError::SharedGone => 404,
             RegisterError::VersionStale
             | RegisterError::StateTransition
             | RegisterError::ConflictsUnresolved { .. }
@@ -231,10 +292,20 @@ impl RegisterError {
             | RegisterError::OtherRegister
             | RegisterError::TeamTaken
             | RegisterError::PrincipleAgreed { .. }
+            | RegisterError::SharedBusy
+            | RegisterError::SharedTooNew
+            | RegisterError::FolderTaken { .. }
             | RegisterError::ServerTooOld => 409,
-            RegisterError::RoleRefused | RegisterError::Permission | RegisterError::PersonOnly => {
-                403
-            }
+            RegisterError::RoleRefused
+            | RegisterError::Permission
+            | RegisterError::PersonOnly
+            | RegisterError::SharedNoAccess
+            | RegisterError::SharedReadOnly
+            | RegisterError::SharedRefused => 403,
+            RegisterError::SharedSignIn => 401,
+            RegisterError::SharedTooLarge => 413,
+            RegisterError::SharedUnreadable => 422,
+            RegisterError::SharedUnreachable | RegisterError::SharedUnknown => 503,
             RegisterError::Store => 500,
             RegisterError::Server(refused) => ordin_types::error_registry::lookup(refused.code)
                 .and_then(|entry| entry.http_status)
@@ -245,7 +316,10 @@ impl RegisterError {
 
     pub fn retryable(&self) -> bool {
         match self {
-            RegisterError::Store => true,
+            RegisterError::Store
+            | RegisterError::SharedUnreachable
+            | RegisterError::SharedBusy
+            | RegisterError::SharedUnknown => true,
             RegisterError::Server(refused) => refused.retryable,
             _ => false,
         }

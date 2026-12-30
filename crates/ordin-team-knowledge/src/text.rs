@@ -121,6 +121,10 @@ fn sentence_of(plan: &Plan) -> String {
     if plan.dashboards > 0 {
         parts.push(plural(plan.dashboards as u32, "dashboard", "dashboards"));
     }
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-RG-3
+    if plan.register {
+        parts.push(REGISTER.to_owned());
+    }
     let mut s = parts.join(", ");
     if s.is_empty() {
         s = "Changes to this workspace".to_owned();
@@ -153,7 +157,17 @@ fn team_affects(plan: &Plan, affects: &mut Vec<AffectedItem>) {
             ),
         });
     }
+    // It may be all that a share holds, and a card names at least one thing.
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-RG-3
+    if plan.register {
+        affects.push(AffectedItem::Record {
+            label: REGISTER.to_owned(),
+        });
+    }
 }
+
+/// The register a workspace names, in a card and a commit message.
+const REGISTER: &str = "the architecture register it uses";
 
 /// §E step 8 (scope `all`, with TW-B step 3, TW-F step 3 and TW-G step 2's additions).
 pub(crate) fn share_card(b: &Binding, plan: &Plan) -> CardText {
@@ -246,14 +260,15 @@ pub(crate) fn sync_card(workspace: &str, b: &Binding, plan: Option<&Plan>) -> Ca
         }
     }
     // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-18
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-RG-8
     affects.push(AffectedItem::Record {
         label:
-            "Knowledge, agents, workflows, dashboards, copied documents and results, from now on"
+            "Knowledge, architecture, agents, workflows, dashboards, copied documents and results, from now on"
                 .to_owned(),
     });
     let mut changes = format!(
         "ordin will keep this workspace in step with your team in the background, sending its \
-         knowledge, agents, workflows, dashboards, copied documents and results to the team folder. \
+         knowledge, architecture, agents, workflows, dashboards, copied documents and results to the team folder. \
          The numbers on its dashboards are shared with your team. You can pause syncing from the \
          workspace's ⋯ menu. {HISTORY}"
     );

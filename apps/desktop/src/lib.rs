@@ -45,6 +45,8 @@ pub mod plan;
 pub mod prefs;
 pub mod recovery;
 pub mod service_api;
+#[cfg(all(feature = "team-knowledge", feature = "register"))]
+mod shared_folders;
 pub mod shell;
 pub mod wiring;
 pub mod words;

@@ -2,7 +2,7 @@
   // The share dialog (SM-TW-2), opened by the tree's **Share** (SM-TW-13) or by **Share the whole
   // workspace** (SM-TW-14): what is shared is said before it is shared. Step one is the folder: the
   // workspace's own team folder when it already shares knowledge (shown as `team-header`, not
-  // changeable, and upgraded in place), otherwise a linked folder or the folder's address. Choosing a folder sends
+  // changeable, and upgraded in place), otherwise a repository's address (SM-TW-RA-2). Choosing one sends
   // `team_knowledge.workspace_share_preview`; the places, what stays here, the agents and their access, the
   // knowledge and the results place are drawn before **Share** is offered. With `resultsOnly` the dialog
   // is **Change…** of the panel (SM-TW-5): the results radio buttons alone, read from
@@ -15,6 +15,7 @@
   // SM-TW-SY-4: each of the preview's `local_folders` is one row under *Stays on this computer*, with an
   // unchecked box; **Share** sends the checked ids as `copy_folders`.
   // spec: ordin-desktop/components/ScreensModule#SM-TW-SY-4
+  // spec: ordin-desktop/components/ScreensModule#SM-TW-RA-2
   import { onMount } from 'svelte';
 
   import { formatList } from '../../format/intl';
@@ -24,7 +25,7 @@
   import ErrorLine from '../ErrorLine.svelte';
   // spec: ordin-desktop/components/ScreensModule#SM-IB-1
   import SaveButtons from '../SaveButtons.svelte';
-  import { folderSizeLine, splitFolderAddress, type TeamController } from './team.svelte';
+  import { folderSizeLine, splitRepositoryAddress, type ParsedFolder, type TeamController } from './team.svelte';
   import { accessPhrase } from './team-workspace.svelte';
   import { teamChoice, teamKey, teamLine, teamsOnServers, type TeamOnServer } from './team-servers.svelte';
   import { appOrNull } from './util';
@@ -47,14 +48,17 @@
   let cancelButton = $state<HTMLElement | null>(null);
   let opener: Element | null = null;
 
-  let pickedLink = $state('');
   let address = $state('');
   let addressInvalid = $state(false);
+  let looking = $state(false);
+  let typed: ReturnType<typeof setTimeout> | undefined;
   let choice = $state.raw<TeamFolderChoice | null>(null);
   let preview = $state.raw<TeamWorkspaceSharePreview | null>(null);
   let resultsChoices = $state.raw<TeamResultsChoices | null>(null);
   let resultsAt = $state(0);
   let busy = $state(false);
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-74
+  let architecture = $state<boolean | null>(null);
   /** SM-TW-SY-4: the local folders the person checked, by their link's id. */
   let copying = $state<Record<string, boolean>>({});
 
@@ -69,7 +73,7 @@
     through = next;
     choice = null;
     preview = null;
-    pickedLink = '';
+    clearTimeout(typed);
     address = '';
     addressInvalid = false;
     pickedTeam = '';
@@ -101,14 +105,15 @@
     opener = document.activeElement;
     cancelButton?.focus();
     c.error = null;
+    if (!resultsOnly) void c.architectureGoes().then((goes) => (architecture = goes));
     if (resultsOnly) void loadChoices();
     else if (ownLink !== null) void previewFor({ kind: 'link', source_link_id: ownLink });
     else {
-      void c.loadCandidates();
       // A team the person can only read cannot take a workspace.
       if (app !== null) void teamsOnServers(app.stores.all()).then((all) => (teams = all.filter((x) => x.role !== 'reader')));
     }
     return () => {
+      clearTimeout(typed);
       if (opener instanceof HTMLElement) opener.focus();
     };
   });
@@ -128,25 +133,39 @@
     preview = null;
     resultsAt = 0;
     copying = {};
-    preview = await c.sharePreview(next);
+    looking = true;
+    const got = await c.sharePreview(next);
+    // Another place was given meanwhile: its own answer counts.
+    if (choice !== next) return;
+    looking = false;
+    preview = got;
   }
 
-  /** The value is read from the list itself: its `change` can reach this handler before `bind:value` has. */
-  function pick(value: string): void {
-    pickedLink = value;
-    if (pickedLink === '') return;
-    address = '';
+  /** The repository is looked at once its address is whole: a moment after the last key, or on leaving the field. */
+  function look(parsed: ParsedFolder): void {
+    if (choice?.kind === 'new_folder' && choice.url === parsed.url && (looking || preview !== null)) return;
+    void previewFor({ kind: 'new_folder', url: parsed.url, branch: parsed.branch, path: parsed.path });
+  }
+
+  function addressTyped(): void {
+    clearTimeout(typed);
     addressInvalid = false;
-    void previewFor({ kind: 'link', source_link_id: pickedLink });
+    c.error = null;
+    const parsed = splitRepositoryAddress(address);
+    if (choice?.kind === 'new_folder' && choice.url !== parsed?.url) {
+      choice = null;
+      preview = null;
+      looking = false;
+    }
+    if (parsed !== null) typed = setTimeout(() => look(parsed), 600);
   }
 
   function addressChosen(): void {
+    clearTimeout(typed);
     if (address.trim() === '') return;
-    const parsed = splitFolderAddress(address);
+    const parsed = splitRepositoryAddress(address);
     addressInvalid = parsed === null;
-    if (parsed === null) return;
-    pickedLink = '';
-    void previewFor({ kind: 'new_folder', url: parsed.url, branch: parsed.branch, path: parsed.path });
+    if (parsed !== null) look(parsed);
   }
 
   async function submit(): Promise<void> {
@@ -216,17 +235,18 @@
         </label>
         {:else}
         <label>
-          {t('team-share-dialog-pick')}
-          <select bind:value={pickedLink} onchange={(e) => pick(e.currentTarget.value)}>
-            <option value=""></option>
-            {#each c.candidates as link (link.id)}<option value={link.id}>{link.display_name}</option>{/each}
-          </select>
+          {t('team-ws-share-address')}
+          <input
+            type="text"
+            bind:value={address}
+            oninput={addressTyped}
+            onchange={addressChosen}
+            aria-invalid={addressInvalid}
+            aria-describedby="{headingId}-hint{addressInvalid ? ` ${headingId}-invalid` : ''}"
+          />
         </label>
-        <label>
-          {t('team-share-dialog-address')}
-          <input type="text" bind:value={address} onchange={addressChosen} aria-invalid={addressInvalid} aria-describedby={addressInvalid ? `${headingId}-invalid` : undefined} />
-        </label>
-        {#if addressInvalid}<p id="{headingId}-invalid">{t('team-share-dialog-address-invalid')}</p>{/if}
+        <p id="{headingId}-hint">{t('team-ws-share-address-hint')}</p>
+        {#if addressInvalid}<p id="{headingId}-invalid">{t('team-ws-share-address-invalid')}</p>{/if}
         {/if}
       {/if}
     {/if}
@@ -280,6 +300,7 @@
             {/each}
           </ul>
           <p>{t('team-ws-preview-knowledge', { facts: preview.knowledge.new_facts, pages: preview.knowledge.new_pages })}</p>
+          {#if architecture !== null && choice?.kind !== 'team_server'}<p>{t(architecture ? 'team-ws-preview-architecture' : 'team-ws-preview-architecture-not')}</p>{/if}
           {#if chosen !== null}<p>{t('team-ws-preview-results', { place: chosen.name })}</p>{/if}
           {#if choice?.kind === 'team_server'}
             <p>{t('team-ws-share-intro-server')}</p>
@@ -291,6 +312,7 @@
       {/if}
     {/if}
 
+    <p role="status">{looking ? t('team-ws-share-looking') : ''}</p>
     <ErrorLine error={c.error} onretry={() => void c.retry?.()} {onsignin} />
 
     <div class="dialog-buttons">

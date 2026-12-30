@@ -226,7 +226,7 @@ describe('the panel of a team workspace (SM-TW-4, SM-TW-5, SM-TW-11)', () => {
   it('SM-TW-11 — last_error TEAM_WS_FOLDER_TAKEN draws its sentence, never the code', async () => {
     expect(teamErrorMessage('TEAM_WS_FOLDER_TAKEN')).toEqual({ id: 'team-ws-error-folder-taken', action: null });
     const out = await draw({ last_error: 'TEAM_WS_FOLDER_TAKEN' });
-    expect(text(out)).toContain('This folder already holds a team workspace. Open it with Open a team workspace… instead.');
+    expect(text(out)).toContain('This repository already holds a team workspace. Open it with Open a team workspace… instead.');
     expect(out).not.toContain('TEAM_WS_FOLDER_TAKEN');
   });
 

@@ -13,7 +13,8 @@
   import type { BackendState } from '../store/backend-state.svelte';
   import ErrorLine from '../views/ErrorLine.svelte';
   import { askRegister, type RegisterAct, registerEntries, type RegisterEntry, viewOf } from '../views/register/register-menu';
-  import { outcome, REGISTER_SCREEN, REGISTER_VIEWS, registerAt, type RegisterView } from '../views/register/register-model';
+  import { outcome, REGISTER_SCREEN, REGISTER_VIEWS, registerAt, type RegisterView, sharingOf } from '../views/register/register-model';
+  import { teamPlaceOf } from '../views/register/registers.svelte';
   import { getApp } from './context';
   import { openScreen } from './open-item';
   import { makeKey } from './screens';
@@ -45,10 +46,11 @@
   let reading = false;
   const items = (): HTMLElement[] => [...(host?.querySelectorAll<HTMLElement>('[role="menu"] button') ?? [])];
   async function read(): Promise<void> {
-    const [choice, all, now] = await Promise.all([
+    const [choice, all, now, team] = await Promise.all([
       backend.handle.call('register.workspace', { workspace_id: workspaceId }),
       backend.handle.call('register.list', {}),
       registerAt(backend.handle, { in: 'main', workspace_id: workspaceId }).call('register.status', {}),
+      teamPlaceOf(backend, workspaceId),
     ]);
     const [used, registers, status] = [outcome(choice), outcome(all), outcome(now)];
     const failed = used.error ?? registers.error;
@@ -57,7 +59,7 @@
     else {
       const main = used.value.main ?? null;
       entries = main === null ? null : registerEntries({
-        register: main.name, tier: 'local', connected: status.value?.team != null, changes: status.value?.changes ?? 0, others: registers.value.filter((r) => r.id !== main.id).length,
+        register: main.name, tier: 'local', ...sharingOf(status.value), changes: status.value?.changes ?? 0, others: registers.value.filter((r) => r.id !== main.id).length, team: team !== null && !team.waits,
       });
     }
   }

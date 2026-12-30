@@ -58,6 +58,8 @@ pub(crate) struct Plan {
     pub agents: usize,
     /// TW-SY-31: minutes files written or deleted.
     pub minutes: usize,
+    /// TW-RG-3: the register's file written or deleted.
+    pub register: bool,
 }
 
 impl Plan {
@@ -73,6 +75,7 @@ impl Plan {
                 && self.document_folders == 0
                 && self.dashboards == 0
                 && self.agents == 0
+                && !self.register
                 && self.minutes == 0)
     }
 }
@@ -1151,15 +1154,7 @@ impl TeamKnowledgeService {
         let parent = tip.commit;
         let built = tokio::task::spawn_blocking(move || {
             let repo = git2::Repository::open_bare(&path).map_err(|_| git::GitFailure::Disk)?;
-            // SA-TEAM-03: the person's email, else the clone's user.email, else a reserved name.
-            let email = email
-                .or_else(|| {
-                    repo.config()
-                        .ok()
-                        .and_then(|c| c.get_string("user.email").ok())
-                        .filter(|e| !e.trim().is_empty())
-                })
-                .unwrap_or_else(|| "team-knowledge@ordin.invalid".to_owned());
+            let email = git::author_email(&repo, email);
             let signature =
                 git2::Signature::now(&author, &email).map_err(|_| git::GitFailure::Disk)?;
             let mut blobs = Vec::with_capacity(changes.len());

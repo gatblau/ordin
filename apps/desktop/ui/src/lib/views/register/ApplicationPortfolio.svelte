@@ -72,7 +72,7 @@
 {/snippet}
 
 <section class="portfolio" aria-labelledby="register-portfolio-heading" data-widget="application-portfolio">
-  <WidgetHeader id="register-portfolio-heading" title={t('register-portfolio')} {tier} revision={answer?.revision ?? null}>
+  <WidgetHeader id="register-portfolio-heading" title={t('register-portfolio')} {tier}>
     {#snippet controls()}
       <label class="field">{t('register-as-of')} <input type="date" bind:value={as_of} /></label>
       {#if answer?.truncated}<span class="truncated">{t('register-portfolio-truncated')}</span>{/if}

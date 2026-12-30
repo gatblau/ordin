@@ -77,7 +77,7 @@
 {/snippet}
 
 <section class="dependency-map" aria-labelledby="register-dependencies-heading" data-widget="dependency-map">
-  <WidgetHeader id="register-dependencies-heading" title={title === '' ? t('register-dependency-map') : t('register-dependencies', { name: title })} {tier} revision={answer?.revision ?? null}>
+  <WidgetHeader id="register-dependencies-heading" title={title === '' ? t('register-dependency-map') : t('register-dependencies', { name: title })} {tier}>
     {#snippet controls()}
       {#if id === undefined && choices.length > 0}
         <label class="field">{t('register-start-from')} <select name="start" value={from !== '' ? from : (start?.id ?? '')} onchange={(e) => (from = e.currentTarget.value)}>{#each choices as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select></label>

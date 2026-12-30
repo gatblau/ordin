@@ -32,6 +32,33 @@ pub(crate) fn answered() -> impl Iterator<Item = WorkspaceFunction> {
     })
 }
 
+/// The first register of a workspace has its name, unless its team offers one.
+// spec: ordin-desktop/components/OrdinDesktop#DSK-RG-17
+#[cfg(feature = "register")]
+pub(crate) struct FirstRegister {
+    pub workspaces: Arc<WorkspaceService>,
+    #[cfg(feature = "team-knowledge")]
+    pub team: Option<Arc<ordin_team_knowledge::TeamKnowledgeService>>,
+}
+
+#[cfg(feature = "register")]
+#[async_trait::async_trait]
+impl ordin_register::FirstRegisterName for FirstRegister {
+    async fn first_register_name(&self, workspace: WorkspaceId) -> Option<String> {
+        #[cfg(feature = "team-knowledge")]
+        if let Some(team) = &self.team {
+            let status = team.status(workspace).await.ok();
+            if status
+                .and_then(|s| s.team_workspace)
+                .is_some_and(|t| t.register_offered)
+            {
+                return None;
+            }
+        }
+        Some(self.workspaces.get(workspace).await.ok()?.name)
+    }
+}
+
 /// The services that say whether a function is in use, and that follow a change.
 #[derive(Clone)]
 pub(crate) struct Functions {
@@ -168,6 +195,9 @@ impl Functions {
             #[cfg(feature = "register")]
             WorkspaceFunction::Architecture => {
                 self.switch_register(workspace, on).await;
+                if on {
+                    self.first_register(workspace).await;
+                }
                 "register"
             }
             WorkspaceFunction::Minutes => "ordin",
@@ -192,6 +222,21 @@ impl Functions {
         };
         if let Err(error) = register.set_enabled_in(workspace, on).await {
             tracing::warn!(target: LOG, code = error.code(), "register.switch_failed");
+        }
+    }
+
+    /// Architecture is ready to be used once it is shown. Without a register the page of SM-RG-32 asks.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-17
+    #[cfg(feature = "register")]
+    async fn first_register(&self, workspace: WorkspaceId) {
+        let Some(register) = &self.register else {
+            return;
+        };
+        match register.make_first(workspace).await {
+            Ok(_) | Err(ordin_register::RegisterError::NoRegister) => {}
+            Err(error) => {
+                tracing::warn!(target: LOG, code = error.code(), "register.first_not_made");
+            }
         }
     }
 

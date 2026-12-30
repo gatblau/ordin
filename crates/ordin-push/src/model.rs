@@ -296,6 +296,28 @@ pub struct TeamShareProposal {
     pub standing: Option<ordin_types::ApprovalId>,
 }
 
+/// Who asked for a commit to be sent (PSH-RG-1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CommitAsked {
+    /// The press of **Publish** on ordin's own screen, which is the approval.
+    Person,
+    Approval(ordin_types::ApprovalId),
+}
+
+/// A commit in a bare copy, and the branch it goes to.
+// spec: ordin-desktop/components/PushService#PSH-RG-1
+#[derive(Debug, Clone)]
+pub struct CommitPush {
+    pub clone_path: PathBuf,
+    /// 40 lowercase hex.
+    pub commit: String,
+    pub host: String,
+    pub repository: String,
+    pub branch: String,
+    pub key: ordin_types::ExternalActionKey,
+    pub asked: CommitAsked,
+}
+
 /// The standing card for an opened team workspace (PSH-SY-2).
 // spec: ordin-desktop/components/PushService#PSH-SY-2
 #[derive(Debug, Clone, Serialize, Deserialize)]

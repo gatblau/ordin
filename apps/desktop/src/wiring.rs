@@ -356,8 +356,10 @@ pub fn check_attribution(relay: &HookRelay) -> Result<(), StartError> {
 /// The MCP server names the desktop's providers claim, before the MCP Front has started (row 3.14,
 /// *chosen here*): the names of RulesConfig's list whose providers this build constructs, and the
 /// Project Service's four (`crates/ordin-projects/src/tools.rs`), the File Service's `documents`, and
-/// with the `authoring` switch the Authoring Service's `authoring`.
-fn ordin_servers() -> Vec<String> {
+/// with their switches the Authoring Service's `authoring`, the Register Service's `register` and the
+/// LeanIX Service's `leanix`. A server that is missing here asks the person before each call, as a
+/// package's tool does.
+pub(crate) fn ordin_servers() -> Vec<String> {
     #[allow(unused_mut)]
     let mut names = vec![
         "ordin",
@@ -382,6 +384,13 @@ fn ordin_servers() -> Vec<String> {
     // without asking the person (RulesEngine.md D.3; found on macOS 2026-12-16).
     #[cfg(feature = "authoring")]
     names.push("authoring");
+    // An agent edits the draft at the level the person gave it; asking to publish has its own card
+    // (found on macOS 2026-12-29).
+    #[cfg(feature = "register")]
+    names.push("register");
+    // Every change to LeanIX has its own card.
+    #[cfg(feature = "leanix")]
+    names.push("leanix");
     names.into_iter().map(str::to_owned).collect()
 }
 
@@ -1667,6 +1676,12 @@ impl ModuleRunner {
             module: row.module(),
             code: ordin_types::CodedError::code(&e).to_owned(),
         })?;
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-15
+        #[cfg(feature = "team-knowledge")]
+        service.set_shared_folders(Arc::new(crate::shared_folders::RepositoryFolders::new(
+            earlier(&self.modules.team_knowledge, row)?,
+            earlier(&self.modules.push, row)?,
+        )));
         self.modules.register = Some(service);
         Ok(())
     }

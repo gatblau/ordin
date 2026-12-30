@@ -70,7 +70,7 @@
 </script>
 
 <section class="radar" aria-labelledby="register-radar-heading" data-widget="technology-radar">
-  <WidgetHeader id="register-radar-heading" title={t('register-radar')} {tier} revision={answer?.revision ?? null}>
+  <WidgetHeader id="register-radar-heading" title={t('register-radar')} {tier}>
     {#snippet controls()}
       <label class="field">{t('register-family')} <select name="family" value={family} onchange={(e) => (family = e.currentTarget.value)}><option value="">{t('register-family-all')}</option>{#each families as f (f.id)}<option value={f.id}>{f.name} ({f.count})</option>{/each}</select></label>
       <label class="field">{t('register-as-of')} <input type="date" name="as_of" bind:value={as_of} /></label>

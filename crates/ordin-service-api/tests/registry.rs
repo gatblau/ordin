@@ -30,8 +30,8 @@ use ordin_types::error_registry::{lookup, owns_prefix};
 // +2 with knowledge.link_targets and knowledge.page_headings (SVC-KOB-1).
 const ROWS: usize = (if cfg!(feature = "minutes") { 546 } else { 526 })
     + if cfg!(feature = "authoring") { 11 } else { 0 }
-    // The register rows (SVC-RG-1) and the remote team modules' rows (SVC-TS-1).
-    + if cfg!(feature = "register") { 38 } else { 0 }
+    // The register rows (SVC-RG-1), the eight of SVC-RG-13 among them, and the remote team modules' rows (SVC-TS-1).
+    + if cfg!(feature = "register") { 46 } else { 0 }
     + if cfg!(feature = "team-workspace") { 24 } else { 0 };
 
 #[test]
@@ -228,12 +228,25 @@ fn person_only_commands_are_catalogue_commands() {
         // One more with workspaces.set_function (SVC-FN-2).
         (if cfg!(feature = "minutes") { 69 } else { 62 })
             + if cfg!(feature = "authoring") { 4 } else { 0 }
+            // The eight commands of a register shared through a repository (SVC-RG-13).
+            + if cfg!(feature = "register") { 8 } else { 0 }
             // team.move and team.open_from_server (ScreensModule.md SM-TSV-2, SM-TSV-3).
             + if cfg!(feature = "team-workspace") { 2 } else { 0 }
     );
     for name in PERSON_ONLY_COMMANDS {
         let meta = command(name).unwrap_or_else(|| panic!("{name} in the catalogue"));
-        assert_eq!(meta.effect, Effect::Change, "{name}");
+        // These read with the person's own sign-in.
+        // spec: ordin-desktop/components/ServiceApi#SVC-RG-13
+        let reads = [
+            "register.look_at_folder",
+            "register.check_shared",
+            "register.left_out",
+        ];
+        let effect = match reads.contains(name) {
+            true => Effect::Read,
+            false => Effect::Change,
+        };
+        assert_eq!(meta.effect, effect, "{name}");
     }
 }
 

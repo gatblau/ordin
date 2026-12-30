@@ -125,8 +125,8 @@ const OVERLAP = report([
   ] }),
 ]);
 
-function transport(extra: (tr: FakeTransport) => void = () => undefined): FakeTransport {
-  const tr = new FakeTransport({ localGroups: GROUPS });
+function transport(extra: (tr: FakeTransport) => void = () => undefined, groups = GROUPS): FakeTransport {
+  const tr = new FakeTransport({ localGroups: groups });
   tr.on('register.status', ok({ changes: 0, conflicts: 0, team: null, shared_revision: null, last_pull: null }));
   tr.on('register.search', page());
   tr.on('register.get', ok({ element: FIXTURE[0], relations: [] }));
@@ -228,10 +228,11 @@ describe('the fourteen widgets', () => {
     expect(words(list?.querySelector('.badge')?.textContent)).toBe('New');
   });
 
-  it('a shared tier names its revision', async () => {
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-64
+  it('a shared tier names no state number', async () => {
     const tr = transport((t) => t.on('register.search', page(FIXTURE.map((f) => ({ ...f, tier: 'shared', meta: null, revision: 7 })))));
     const { target } = await draw(ElementList as Component<never>, { tier: 'shared' }, tr);
-    expect(words(target.querySelector('[data-testid="widget-tier"]')?.textContent)).toBe('Shared, revision 7');
+    expect(words(target.querySelector('[data-testid="widget-tier"]')?.textContent)).toBe('Shared, not published yet');
   });
 });
 
@@ -525,7 +526,7 @@ describe('the Register screen', () => {
   });
 
   // spec: ordin-desktop/components/ScreensModule#SM-RG-3
-  it('a refused publish lists the two items and offers Pull from the team server', async () => {
+  it('a refused publish lists the two items and offers to get the team’s changes', async () => {
     const changed = FIXTURE.slice(0, 2).map((f) => ({ ...f, meta: { state: 'edited', base_revision: 3, version: 2 } }));
     const tr = transport((t) => {
       t.on('register.search', page(changed));
@@ -539,9 +540,9 @@ describe('the Register screen', () => {
     buttonNamed('Publish 2 changes', target)?.click();
     await flush();
     const alert = target.querySelector('.refused');
-    expect(words(alert?.querySelector('p')?.textContent)).toBe('Someone published newer changes to 2 items. Pull them, choose what to keep, then publish again.');
+    expect(words(alert?.querySelector('p')?.textContent)).toBe('2 items were changed by your team since you last got them. Nothing was published.');
     expect(alert?.querySelectorAll('li')).toHaveLength(2);
-    expect(buttonNamed('Pull from the team server', alert as ParentNode)).toBeDefined();
+    expect(buttonNamed('Get your team\'s changes', alert as ParentNode)).toBeDefined();
   });
 
   const changedAs = (n: number, state: string) => ({ ...FIXTURE[n - 1], meta: { state, base_revision: 3, version: 2 } });
@@ -622,7 +623,7 @@ describe('the Register screen', () => {
     expect(target.querySelector('[data-widget="change-set-review"]')).not.toBeNull();
   });
 
-  it('names the newer revision when it could not be pulled, and does not ask again for the same one', async () => {
+  it('says there is news when it could not be got, and does not ask again for the same one', async () => {
     const tr = transport((t) => {
       t.on('register.status', statusWith({ newer_revision: 6 }));
       t.on('register.pull', err('TSRV_FUNCTION_OFF', 'Off.'));
@@ -630,7 +631,7 @@ describe('the Register screen', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     try {
       const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: WORKSPACE, instance: null }, tr);
-      expect(words(target.textContent)).toContain('Newer shared revision: 6');
+      expect(words(target.textContent)).toContain('Your team has published changes. Get them');
       const asked = tr.sentOf('register.status').length;
       vi.advanceTimersByTime(5_000);
       await flush();
@@ -642,7 +643,7 @@ describe('the Register screen', () => {
   });
 
   // spec: ordin-desktop/components/ScreensModule#SM-RG-27
-  it('the ⋯ menu offers no set-up, and Pull only with a team', async () => {
+  it('the ⋯ menu offers no set-up, and Get your team’s changes only with a team', async () => {
     const menu = async (tr: FakeTransport): Promise<string[]> => {
       const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: WORKSPACE, instance: null }, tr);
       (target.querySelector('.menu-host > button') as HTMLButtonElement).click();
@@ -652,7 +653,7 @@ describe('the Register screen', () => {
     const alone = await menu(transport());
     expect(alone.join()).not.toMatch(/team|field/i);
     const shared = await menu(transport((t) => t.on('register.status', ok({ changes: 0, conflicts: 0, team: [SERVER, id(77)], shared_revision: 4, last_pull: null }))));
-    expect(shared).toContain('Pull from the team server');
+    expect(shared).toContain('Get your team\'s changes');
   });
 
   it('an error from the register is drawn in its own words', async () => {
@@ -824,7 +825,7 @@ describe('adding, changing and deleting by hand', () => {
   it('a new element starts as an application, with Save as the one main action', async () => {
     const tr = editable((t) => t.on('register.status', ok({ changes: 2, conflicts: 0, team: [SERVER, id(77)], shared_revision: 4, last_pull: null })));
     const { target } = await draw(RegisterScreen as Component<never>, { workspaceId: WORKSPACE, instance: null }, tr);
-    (target.querySelector('button[aria-label^="Add an element to "]') as HTMLButtonElement).click();
+    (target.querySelector('button[aria-label^="Add an element"]') as HTMLButtonElement).click();
     await flush();
     expect((target.querySelector('[data-field="core_type"]') as HTMLSelectElement).value).toBe('application');
     const kind = target.querySelector('[data-field="core_type"]') as HTMLSelectElement;
@@ -1042,10 +1043,10 @@ describe('export, import and delete', () => {
   it('are in the menu of the element list only, and only Export and the PDF on the shared register', async () => {
     const tr = transport((t) => t.on('register.status', TEAM));
     const { target } = await list(tr);
-    expect(await menuOf(target)).toEqual(['Add an element to Mine…', 'Add a principle to Mine…', 'Pull from the team server', 'Import…', 'Export…', 'Save the register report as PDF…', 'Change register…', 'Delete…']);
+    expect(await menuOf(target)).toEqual(['Add an element…', 'Add a principle…', 'Get your team\'s changes', 'Import…', 'Export…', 'Save the architecture report as PDF…', 'Change register…', 'Delete…']);
     await menuOf(target);
     await shared(target);
-    expect(await menuOf(target)).toEqual(['Pull from the team server', 'Export…', 'Save the register report as PDF…', 'Change register…']);
+    expect(await menuOf(target)).toEqual(['Get your team\'s changes', 'Export…', 'Save the architecture report as PDF…', 'Change register…']);
     const view = await draw(RegisterScreen as Component<never>, { workspaceId: WORKSPACE, instance: 'radar' }, transport((t) => t.on('register.status', TEAM)));
     expect(await menuOf(view.target)).toEqual(['Save as PDF…']);
     // Scenario: Error path — a view on the shared revision
@@ -1237,13 +1238,15 @@ describe('export, import and delete', () => {
 describe('Settings › Architecture registers', () => {
   const FIELD = { decl: { core_type: 'application', key: 'cost_centre', label: 'Cost centre', kind: 'enum', enum_values: ['North', 'South'] }, elements: 12 };
   const FREE = { decl: { core_type: 'provider', key: 'region', label: 'Region', kind: 'string', enum_values: [] }, elements: 0 };
-  const settings = (more: (t: FakeTransport) => void = () => undefined) => transport((t) => {
+  /** A build that still carries registers through a team server lists the group `team`. */
+  const BY_SERVER = [...GROUPS, 'team'];
+  const settings = (more: (t: FakeTransport) => void = () => undefined, groups = GROUPS) => transport((t) => {
     t.on('register.field_use', ok([FREE, FIELD]));
     t.on('register.declare_field', ok({}));
     t.on('register.remove_field', ok({}));
     t.on('register.pull', ok({ changes: 0, conflicts: 0, team: [SERVER, id(77)], shared_revision: 4, last_pull: null }));
     more(t);
-  });
+  }, groups);
   const withServer = (t: FakeTransport): void => {
     t.on('servers.list', ok([{ server_connection_id: id(200), display_name: 'Studio server', address: 'https://studio', state: 'connected', backend: SERVER, as_of: null }]));
     const local = t.replies.get('service.hello');
@@ -1271,7 +1274,7 @@ describe('Settings › Architecture registers', () => {
   // spec: ordin-desktop/components/ScreensModule#SM-RG-27
   it('without a team server it says so and opens Servers', async () => {
     let opened = 0;
-    const { target } = await draw(ArchitectureRegister as Component<never>, { onservers: () => (opened += 1) }, settings());
+    const { target } = await draw(ArchitectureRegister as Component<never>, { onservers: () => (opened += 1) }, settings(undefined, BY_SERVER));
     await choose(target);
     expect(words(target.querySelector('[data-testid="register-team"]')?.textContent)).toContain('Your register is on this computer only. Connect a team server first.');
     buttonNamed('Open Servers', target)?.click();
@@ -1280,7 +1283,7 @@ describe('Settings › Architecture registers', () => {
 
   // spec: ordin-desktop/components/ScreensModule#SM-RG-27
   it('lists the teams that share a register, connects one, and then offers another only on request', async () => {
-    const tr = settings(withServer);
+    const tr = settings(withServer, BY_SERVER);
     const { target } = await draw(ArchitectureRegister as Component<never>, { onservers: () => undefined }, tr);
     await choose(target);
     const labels = Array.from(target.querySelectorAll('fieldset label')).map((l) => words(l.textContent));
@@ -1408,7 +1411,7 @@ describe('Settings › Architecture registers', () => {
     const tr = settings((t) => {
       withServer(t);
       t.on('register.list', ok([{ ...MINE, team: [SERVER, id(77)] }, OTHER]));
-    });
+    }, BY_SERVER);
     const { target } = await draw(ArchitectureRegister as Component<never>, { onservers: () => undefined }, tr);
     await choose(target, 1);
     expect(document.activeElement).toBe(target.querySelector('#settings-register-one'));
@@ -1533,6 +1536,16 @@ describe('choosing a register', () => {
     expect(words(target.querySelector('[data-testid="register-name"]')?.textContent)).toBe('Payments programme');
   });
 
+  // Scenario: Edge case — the team offers one
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-71
+  it('chooses the register of the team first', async () => {
+    const tr = choosing([]);
+    const named = { place: { host: 'github.com', repository: 'acme/a', branch: 'main', folder: 'architecture-register' }, name: 'Theirs' };
+    tr.on('team_knowledge.status', ok({ team_workspace: { state: 'team', register: named } }));
+    const { target } = await screen(tr, null);
+    expect(target.querySelector<HTMLInputElement>('input[value="team"]')?.checked).toBe(true);
+  });
+
   // spec: ordin-desktop/components/ScreensModule#SM-RG-31
   it('names the register and who else uses it on every view and over its forms', async () => {
     const tr = choosing([{ ...OTHER, main_of: [WORKSPACE, id(51)] }], named(OTHER));
@@ -1541,7 +1554,7 @@ describe('choosing a register', () => {
       expect(words(target.querySelector('[data-testid="register-name"]')?.textContent), view).toBe('Group standards · Also used in 1 workspace that is archived or in the bin');
     }
     const { target } = await screen(tr, null);
-    (target.querySelector('.screen-header button[aria-label^="Add an element to "]') as HTMLButtonElement).click();
+    (target.querySelector('.screen-header button[aria-label^="Add an element"]') as HTMLButtonElement).click();
     await flush();
     expect(target.querySelector('form')).not.toBeNull();
     expect(target.querySelector('[data-testid="register-name"]')).not.toBeNull();
@@ -1593,7 +1606,7 @@ describe('choosing a register', () => {
   it('an open screen follows a change of register made elsewhere, and closes what was open', async () => {
     const tr = choosing([MINE as never, OTHER], named(MINE));
     const { target } = await screen(tr, null);
-    (target.querySelector('.screen-header button[aria-label^="Add an element to "]') as HTMLButtonElement).click();
+    (target.querySelector('.screen-header button[aria-label^="Add an element"]') as HTMLButtonElement).click();
     await flush();
     expect(target.querySelector('form')).not.toBeNull();
     tr.on('register.workspace', ok({ main: named(OTHER) }));
@@ -1827,15 +1840,15 @@ describe('architecture principles', () => {
   it('says in the form where objectives come from, offers those there are, and keeps them when they cannot be read', async () => {
     const add = async (tr: FakeTransport): Promise<HTMLElement> => {
       const { target } = await onScreen('principles', tr);
-      target.querySelector<HTMLButtonElement>('.screen-header button[aria-label="Add a principle to Mine…"]')?.click();
+      target.querySelector<HTMLButtonElement>('.screen-header button[aria-label="Add a principle…"]')?.click();
       await flush();
       return target;
     };
     const field = (target: HTMLElement): Element | null => target.querySelector('[data-field="objectives"]');
-    const how = 'Objectives are items in your register. To make a new one, choose Add an element… in the ⋯ menu of Architecture, with the type Objective.';
+    const how = 'Objectives are elements of your architecture. To make a new one, choose Add an element… in the ⋯ menu of Architecture, with the type Objective.';
     const objectives = (answer: () => unknown) => (t: FakeTransport): void => void t.on('register.search', (input) => ((input as { types?: string[] }).types?.includes('objective') ? answer() : page([])) as ReturnType<typeof ok>);
     const none = await add(principled({}, objectives(() => page([]))));
-    expect(words(field(none)?.textContent)).toBe(`Objectives it serves There are no objectives in this register yet. ${how}`);
+    expect(words(field(none)?.textContent)).toBe(`Objectives it serves There are no objectives here yet. ${how}`);
     expect(field(none)?.closest('details')).toBeNull();
     const some = await add(principled({}, objectives(() => page([{ ...FIXTURE[0], element: { ...FIXTURE[0]?.element, id: id(840), name: 'Spend less', core_type: 'objective' } }]))));
     expect(words(field(some)?.textContent)).toBe(`Objectives it serves Spend less ${how}`);
@@ -1844,14 +1857,14 @@ describe('architecture principles', () => {
     expect(field(failed)?.querySelector('.error-line')).not.toBeNull();
     readable = true;
     await click('Try again', field(failed) as HTMLElement);
-    expect(words(field(failed)?.textContent)).toContain('There are no objectives in this register yet.');
+    expect(words(field(failed)?.textContent)).toContain('There are no objectives here yet.');
   });
 
   // Scenario: the area ticks its usual types until the person changes one
   // spec: ordin-desktop/components/ScreensModule#SM-RG-39
   it('a new principle takes the types of its area until a tick is changed, and is saved with all its fields', async () => {
     const { target, tr } = await onScreen('principles', principled());
-    target.querySelector<HTMLButtonElement>('.screen-header button[aria-label="Add a principle to Mine…"]')?.click();
+    target.querySelector<HTMLButtonElement>('.screen-header button[aria-label="Add a principle…"]')?.click();
     await flush();
     const ticked = (): string[] => Array.from(target.querySelectorAll<HTMLInputElement>('[data-field="types"] input:checked')).map((b) => b.value);
     await set(target, 'area', 'data');
@@ -2215,7 +2228,7 @@ describe('target architectures', () => {
     const empty = words(target.querySelector('[data-testid="empty-view"]')?.textContent);
     expect(empty).toContain('A target architecture says what a part of your landscape should look like by a date. Add one to see what is still to do.');
     expect(empty).toContain('choose the plus at the top of this screen');
-    expect(target.querySelector('button[aria-label="Add a target to Mine…"]')).not.toBeNull();
+    expect(target.querySelector('button[aria-label="Add a target…"]')).not.toBeNull();
   });
 
   // Scenario: Happy path — progress of a target
@@ -2227,7 +2240,7 @@ describe('target architectures', () => {
     expect(Array.from(target.querySelectorAll('.stages li')).map((s) => words(s.textContent))).toEqual(['First 31 March 2027 1 of 2 done', 'One platform 31 December 2027 14 of 22 done']);
     expect(words(target.querySelector('.timing')?.textContent)).toBe('CRM Classic is to be retired, but Billing still depends on it.');
     const rows = Array.from(target.querySelectorAll<HTMLTableRowElement>('tbody tr')).map((r) => words(Array.from(r.cells).map((c) => c.textContent).join(' ')));
-    expect(rows).toEqual(['Retire CRM Classic Not planned No dates recorded 1 suggestion', 'Change Billing Planned Item 10', 'Introduce New CRM Not in the register yet Not planned']);
+    expect(rows).toEqual(['Retire CRM Classic Not planned No dates recorded 1 suggestion', 'Change Billing Planned Item 10', 'Introduce New CRM Not in your architecture yet Not planned']);
     expect(words(target.querySelector('[data-testid="unassigned"]')?.textContent)).toBe('Someday');
     await click('All targets', target);
     expect(target.querySelector('[data-widget="target-architectures"]')).not.toBeNull();
@@ -2284,7 +2297,7 @@ describe('target architectures', () => {
     const tr = planning({}, (t) => t.on('register.upsert_element', ok(FIXTURE[12])));
     const { target } = await onScreen('targets', tr);
     await click('One platform', target);
-    await fromMenu(target.querySelector(`tr[data-id="${id(312)}"]`), 'Add to the register…');
+    await fromMenu(target.querySelector(`tr[data-id="${id(312)}"]`), 'Add to your architecture…');
     expect(target.querySelector<HTMLInputElement>('[data-field="name"]')?.value).toBe('New CRM');
     expect(target.querySelector<HTMLSelectElement>('[data-field="core_type"]')?.disabled).toBe(true);
     await submit(target);
@@ -2296,7 +2309,7 @@ describe('target architectures', () => {
   it('adds a target and a line, and works each menu, from the keyboard', async () => {
     const tr = planning();
     const { target } = await onScreen('targets', tr);
-    target.querySelector<HTMLButtonElement>('button[aria-label="Add a target to Mine…"]')?.click();
+    target.querySelector<HTMLButtonElement>('button[aria-label="Add a target…"]')?.click();
     await flush();
     expect((document.activeElement as HTMLElement).dataset.field).toBe('name');
     await set(target, 'name', 'Next');
@@ -2331,7 +2344,7 @@ describe('target architectures', () => {
     const { target } = await onScreen('targets', tr);
     const main = () => Array.from(target.querySelectorAll('[data-default="true"]')).map((b) => words(b.textContent) || b.getAttribute('aria-label'));
     expect(main()).toEqual([]);
-    target.querySelector<HTMLButtonElement>('button[aria-label="Add a target to Mine…"]')?.click();
+    target.querySelector<HTMLButtonElement>('button[aria-label="Add a target…"]')?.click();
     await flush();
     expect(main()).toEqual(['Save']);
   });
@@ -2425,7 +2438,7 @@ describe('reference patterns', () => {
   it('adds a pattern and a role, and nothing on the shared tier', async () => {
     const tr = planning();
     const { target } = await onScreen('patterns', tr);
-    target.querySelector<HTMLButtonElement>('button[aria-label="Add a pattern to Mine…"]')?.click();
+    target.querySelector<HTMLButtonElement>('button[aria-label="Add a pattern…"]')?.click();
     await flush();
     await set(target, 'name', 'Batch');
     await submit(target);
@@ -2838,7 +2851,7 @@ describe('the register as a PDF', () => {
     await before(target);
     target.querySelector<HTMLButtonElement>('.screen-header [aria-haspopup="menu"]')?.click();
     await flush();
-    await click(view === null ? 'Save the register report as PDF…' : 'Save as PDF…', target);
+    await click(view === null ? 'Save the architecture report as PDF…' : 'Save as PDF…', target);
     for (let n = 0; n < 6; n++) await flush();
     return { target, sent: tr.sentOf('register.save_pdf').at(-1)?.input as Sent | undefined, said: words(target.querySelector('.said')?.textContent) };
   };
@@ -2897,7 +2910,7 @@ describe('the register as a PDF', () => {
     });
     const { sent, said } = await save(null, tr);
     expect(said).toBe('Saved to Report.pdf.');
-    expect(sent?.document.title).toBe('Architecture register · Mine');
+    expect(sent?.document.title).toBe('Architecture · Mine');
     expect(sent?.document.sections.map((s) => s.heading)).toEqual(['Inventory', 'Landscape map', 'Applications', 'Technology', 'Roadmap', 'Target: One platform', 'Target: One platform', 'Pattern: Web app', 'Maturity assessment', 'Extra fields']);
     expect(words(JSON.stringify(sent))).toContain('- Billing departs from Buy before build.');
     for (const s of sent?.document.sections.filter((x) => /^(Target|Pattern):/.test(x.heading)) ?? []) expect(s.parts.some((p) => p.part === 'drawing'), s.heading).toBe(true);
@@ -3021,15 +3034,15 @@ describe('one register on the architecture screens', () => {
     ['targets', 'a target'],
     ['patterns', 'a pattern'],
     ['principles', 'a principle'],
-  ])('on the %s view the plus, its tooltip, the menu and the form say which register gets %s', async (view, what) => {
+  ])('on the %s view the plus, its tooltip, the menu and the form say that it adds %s', async (view, what) => {
     const { target } = await screen(several(), view);
-    const plus = target.querySelector<HTMLButtonElement>(`.screen-header button[aria-label="Add ${what} to Mine…"]`);
-    expect(plus?.title).toBe(`Add ${what} to Mine…`);
-    expect(await entries(target.querySelector('.screen-header'))).toContain(`Add ${what} to Mine…`);
+    const plus = target.querySelector<HTMLButtonElement>(`.screen-header button[aria-label="Add ${what}…"]`);
+    expect(plus?.title).toBe(`Add ${what}…`);
+    expect(await entries(target.querySelector('.screen-header'))).toContain(`Add ${what}…`);
     plus?.click();
     await flush();
     const form = target.querySelector('form') as HTMLElement;
-    expect(words(form.querySelector('h3')?.textContent)).toBe(`Add ${what} to Mine`);
+    expect(words(form.querySelector('h3')?.textContent)).toBe(`Add ${what}`);
     expect(form.querySelector('[name="register"], [data-field="register"]')).toBeNull();
     // The register's name stays in sight above the form.
     expect(words(target.querySelector('[data-testid="register-name"]')?.textContent)).toBe('Mine');
@@ -3221,6 +3234,6 @@ describe('one register on the architecture screens', () => {
   // spec: ordin-desktop/components/ScreensModule#SM-RG-53
   it('says under the choice of an agent’s access which register it is for', async () => {
     const { target } = await draw(RegisterAccess as Component<never>, { workspaceId: WORKSPACE, agentInstanceId: id(70) }, transport((t) => t.on('register.access', ok({ agent_instance_id: id(70), workspace_id: WORKSPACE, level: 'read' }))));
-    expect(words(target.querySelector('.hint')?.textContent)).toBe('For this workspace’s register, Mine.');
+    expect(words(target.querySelector('.hint')?.textContent)).toBe('For this workspace’s architecture.');
   });
 });

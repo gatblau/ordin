@@ -184,11 +184,18 @@ pub struct ApiModules {
 pub struct DesktopServiceApi {
     modules: ApiModules,
     sentences: Arc<dyn ErrorSentences>,
+    #[cfg(all(feature = "register", feature = "team-knowledge"))]
+    architecture: team_architecture::TeamArchitecture,
 }
 
 impl DesktopServiceApi {
     pub fn new(modules: ApiModules, sentences: Arc<dyn ErrorSentences>) -> DesktopServiceApi {
-        DesktopServiceApi { modules, sentences }
+        DesktopServiceApi {
+            modules,
+            sentences,
+            #[cfg(all(feature = "register", feature = "team-knowledge"))]
+            architecture: Default::default(),
+        }
     }
 
     /// A `ServiceError` for `code`, with its sentence and action (ServiceApi *Error mapping*).
@@ -478,6 +485,9 @@ impl DesktopServiceApi {
             .await
             .map_err(|e| self.module_error(e))?;
         functions.follow(workspace, function, on).await;
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-18
+        #[cfg(all(feature = "register", feature = "team-knowledge"))]
+        self.architecture.look_again();
         Ok(ordin_service_api::commands::workspaces::FunctionView {
             function: input.function,
             shown: on,
@@ -1282,6 +1292,9 @@ pub(crate) mod owners;
 
 #[path = "service_api/team.rs"]
 mod team;
+#[cfg(all(feature = "register", feature = "team-knowledge"))]
+#[path = "service_api/team_architecture.rs"]
+mod team_architecture;
 
 #[path = "service_api/dashboards.rs"]
 mod dashboards;
@@ -1332,6 +1345,10 @@ mod functions_tests;
 #[cfg(all(test, feature = "register"))]
 #[path = "service_api/register_tests.rs"]
 mod register_tests;
+
+#[cfg(all(test, feature = "register", feature = "team-knowledge"))]
+#[path = "service_api/shared_register_tests.rs"]
+mod shared_register_tests;
 
 #[cfg(all(test, feature = "authoring"))]
 #[path = "service_api/builder_tests.rs"]
@@ -2521,6 +2538,39 @@ macro_rules! answer {
     ($api:expr, $ctx:expr, $input:expr, register_confirm_deletion) => {{
         let _ = $ctx;
         $api.rg_confirm_deletion($input).await
+    }};
+    // A register shared through a repository (SVC-RG-13).
+    ($api:expr, $ctx:expr, $input:expr, register_look_at_folder) => {{
+        let _ = $ctx;
+        $api.rg_look_at_folder($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_connect_folder) => {{
+        let _ = $ctx;
+        $api.rg_connect_folder($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_stop_sharing) => {{
+        let _ = $ctx;
+        $api.rg_stop_sharing($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_check_shared) => {{
+        let _ = $ctx;
+        $api.rg_check_shared($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_left_out) => {{
+        let _ = $ctx;
+        $api.rg_left_out($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_open_shared) => {{
+        let _ = $ctx;
+        $api.rg_open_shared($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, team_knowledge_accept_register) => {{
+        let _ = $ctx;
+        $api.tk_accept_register($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, team_knowledge_decline_register) => {{
+        let _ = $ctx;
+        $api.tk_decline_register($input).await
     }};
     ($api:expr, $ctx:expr, $input:expr, $other:ident) => {{
         delegate!($api, $ctx, $input, $other)

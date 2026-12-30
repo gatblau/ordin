@@ -29,6 +29,12 @@ const TEAM_KNOWLEDGE_CRATE: &str = "ordin-team-knowledge";
 /// The programs whose `service_api` module registers the Service API dispatch (SA-ARCH-ADOPT-01).
 const DISPATCH_PROGRAMS: &[&str] = &["ordin-desktop", "ordin-server"];
 
+/// Calls of another service's method that has the name of a guarded one: the crate, the file and the
+/// method. The Register Service's own `adopt` gives the register of before its name at the start; the
+/// start of the program calls no method of the Team Knowledge Service of that name.
+// spec: ordin-desktop/components/ArchitectureTest#ARCH-RG-1
+const OTHER_OWNERS: &[(&str, &str, &str)] = &[("ordin-desktop", "src/core.rs", "adopt")];
+
 /// What the tokeniser found in one source file.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Tokens {
@@ -309,6 +315,10 @@ pub fn check_sources(
         }
         if file.krate != TEAM_KNOWLEDGE_CRATE && depends_on_team_knowledge.contains(&file.krate) {
             for (name, line) in &tokens.method_calls {
+                let site = (file.krate.as_str(), file.relative.as_str(), name.as_str());
+                if OTHER_OWNERS.contains(&site) {
+                    continue;
+                }
                 if ADOPT_METHODS.contains(&name.as_str())
                     || TEAM_WORKSPACE_METHODS.contains(&name.as_str())
                 {

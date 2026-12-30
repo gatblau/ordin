@@ -7,8 +7,8 @@
 
   import { t } from '../../i18n/fluent';
   import type { BackendHandle } from '../../backend/backend';
-  import type { RegisterContents, RegisterSummary } from '../../service-api/register.gen';
-  import type { ServiceError } from '../../service-api/types.gen';
+  import type { RegisterContents } from '../../service-api/register.gen';
+  import type { RegisterSummary, ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
   import ExportForm from './ExportForm.svelte';
   import { countWords, outcome, registerAt } from './register-model';
@@ -73,7 +73,7 @@
       {#if contents.unpublished > 0}<p>{t('register-delete-register-unpublished', { count: contents.unpublished })}</p>{/if}
     {/if}
   </div>
-  {#if register.team}<p class="hint">{t('register-delete-register-team')}</p>{/if}
+  {#if register.team || register.shared}<p class="hint">{t('register-delete-register-team')}</p>{/if}
   {#if exporting}<ExportForm handle={registerAt(handle, { in: 'named', register: register.id })} register={register.name} tier="local" onclose={() => (exporting = false)} onsaved={(words) => { exported = words; exporting = false; }} />
   {:else}<p><button type="button" onclick={() => (exporting = true)}>{t('register-delete-export')}</button> <span role="status">{exported}</span></p>{/if}
   <label>{t('register-delete-register-type', { name: register.name })} <input type="text" autocomplete="off" data-field="typed" bind:value={typed} /></label>

@@ -5,7 +5,7 @@
 use super::RegistryEntry;
 
 #[rustfmt::skip]
-pub(super) static REGISTRY: [RegistryEntry; 2365] = [
+pub(super) static REGISTRY: [RegistryEntry; 2382] = [
     RegistryEntry { code: "ADRAFT_BRANCH_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-branch-invalid" },
     RegistryEntry { code: "ADRAFT_LIST_TOO_LONG", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-list-too-long" },
     RegistryEntry { code: "ADRAFT_NAME_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-name-invalid" },
@@ -1608,8 +1608,12 @@ pub(super) static REGISTRY: [RegistryEntry; 2365] = [
     RegistryEntry { code: "RGS_DATE_RANGE", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-date-range" },
     RegistryEntry { code: "RGS_FIELD_IN_USE", owner_crate: "ordin-register", http_status: Some(409), retryable: false, sentence_id: "rgs-field-in-use" },
     RegistryEntry { code: "RGS_FIELD_KIND", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-field-kind" },
+    RegistryEntry { code: "RGS_FILE_NAME", owner_crate: "ordin-register", http_status: Some(422), retryable: false, sentence_id: "rgs-file-name" },
+    RegistryEntry { code: "RGS_FILE_TOO_LARGE", owner_crate: "ordin-register", http_status: Some(413), retryable: false, sentence_id: "rgs-file-too-large" },
+    RegistryEntry { code: "RGS_FILE_UNREADABLE", owner_crate: "ordin-register", http_status: Some(422), retryable: false, sentence_id: "rgs-file-unreadable" },
     RegistryEntry { code: "RGS_FILTER_FIELD_UNKNOWN", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-filter-field-unknown" },
     RegistryEntry { code: "RGS_FILTER_OPERATOR", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-filter-operator" },
+    RegistryEntry { code: "RGS_FOLDER_TAKEN", owner_crate: "ordin-register", http_status: Some(409), retryable: false, sentence_id: "rgs-folder-taken" },
     RegistryEntry { code: "RGS_IMPORT_STALE", owner_crate: "ordin-register", http_status: Some(409), retryable: false, sentence_id: "rgs-import-stale" },
     RegistryEntry { code: "RGS_IMPORT_TOO_NEW", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-import-too-new" },
     RegistryEntry { code: "RGS_IMPORT_UNREADABLE", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-import-unreadable" },
@@ -1637,6 +1641,19 @@ pub(super) static REGISTRY: [RegistryEntry; 2365] = [
     RegistryEntry { code: "RGS_RESOLVE_INCOMPLETE", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-resolve-incomplete" },
     RegistryEntry { code: "RGS_ROLE_REFUSED", owner_crate: "ordin-register", http_status: Some(403), retryable: false, sentence_id: "rgs-role-refused" },
     RegistryEntry { code: "RGS_SERVER_TOO_OLD", owner_crate: "ordin-register", http_status: Some(409), retryable: false, sentence_id: "rgs-server-too-old" },
+    RegistryEntry { code: "RGS_SHARED_ADDRESS", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-shared-address" },
+    RegistryEntry { code: "RGS_SHARED_BUSY", owner_crate: "ordin-register", http_status: Some(409), retryable: true, sentence_id: "rgs-shared-busy" },
+    RegistryEntry { code: "RGS_SHARED_GONE", owner_crate: "ordin-register", http_status: Some(404), retryable: false, sentence_id: "rgs-shared-gone" },
+    RegistryEntry { code: "RGS_SHARED_LEFT_OUT", owner_crate: "ordin-register", http_status: Some(409), retryable: false, sentence_id: "rgs-shared-left-out" },
+    RegistryEntry { code: "RGS_SHARED_NO_ACCESS", owner_crate: "ordin-register", http_status: Some(403), retryable: false, sentence_id: "rgs-shared-no-access" },
+    RegistryEntry { code: "RGS_SHARED_READ_ONLY", owner_crate: "ordin-register", http_status: Some(403), retryable: false, sentence_id: "rgs-shared-read-only" },
+    RegistryEntry { code: "RGS_SHARED_REFUSED", owner_crate: "ordin-register", http_status: Some(403), retryable: false, sentence_id: "rgs-shared-refused" },
+    RegistryEntry { code: "RGS_SHARED_SIGN_IN", owner_crate: "ordin-register", http_status: Some(401), retryable: false, sentence_id: "rgs-shared-sign-in" },
+    RegistryEntry { code: "RGS_SHARED_TOO_LARGE", owner_crate: "ordin-register", http_status: Some(413), retryable: false, sentence_id: "rgs-shared-too-large" },
+    RegistryEntry { code: "RGS_SHARED_TOO_NEW", owner_crate: "ordin-register", http_status: Some(409), retryable: false, sentence_id: "rgs-shared-too-new" },
+    RegistryEntry { code: "RGS_SHARED_UNKNOWN", owner_crate: "ordin-register", http_status: Some(503), retryable: true, sentence_id: "rgs-shared-unknown" },
+    RegistryEntry { code: "RGS_SHARED_UNREACHABLE", owner_crate: "ordin-register", http_status: Some(503), retryable: true, sentence_id: "rgs-shared-unreachable" },
+    RegistryEntry { code: "RGS_SHARED_UNREADABLE", owner_crate: "ordin-register", http_status: Some(422), retryable: false, sentence_id: "rgs-shared-unreadable" },
     RegistryEntry { code: "RGS_STAGE_DATE", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-stage-date" },
     RegistryEntry { code: "RGS_STAGE_LOOP", owner_crate: "ordin-register", http_status: Some(400), retryable: false, sentence_id: "rgs-stage-loop" },
     RegistryEntry { code: "RGS_STATE_TRANSITION", owner_crate: "ordin-register", http_status: Some(409), retryable: false, sentence_id: "rgs-state-transition" },

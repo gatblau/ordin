@@ -131,7 +131,7 @@ describe('Share through (SM-TSV-1)', () => {
       await menu(o);
       await press('Share with your team…');
       expect(page()).not.toContain('Share through');
-      expect(page()).toContain('Choose a folder in a GitHub or GitLab repository');
+      expect(page()).toContain('The address of a GitHub or GitLab repository');
     });
   }
 });
@@ -187,6 +187,14 @@ describe('How a workspace is shared, and moving it (SM-TSV-2)', () => {
     expect(page()).not.toContain('Move to');
   });
 
+  // Scenario: Edge case — a default build
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-68
+  it('an owner is offered no move in a build without team servers', async () => {
+    await menu({ shared: true, built: false });
+    expect(named('Leave the team workspace')).toBeDefined();
+    expect(page()).not.toContain('Move to');
+  });
+
   it('the move offered follows the carrier and the role', () => {
     const team = (role: TeamOnServer['role']): TeamOnServer[] => [{ backend: SERVER, server: 'S', team_id: PAYMENTS, team: 'Payments', role }];
     expect(moveOffer(git as never, true, team('owner'))).toBe('to_server');
@@ -206,6 +214,16 @@ describe('Where team servers are listed (SM-TSV-3)', () => {
     await flush();
     expect(page()).toContain('Payments: you are an owner');
     expect(page()).toContain('Platform: you can read');
+  });
+
+  // Scenario: Edge case — a default build
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-68
+  it('Settings › Servers lists no team in a build without team servers', async () => {
+    const made = await app({ built: false });
+    draw(Servers, { backend: made.app.local }, made.app);
+    await flush();
+    expect(page()).not.toContain('Payments');
+    expect(made.transport.sentOf('team.mine')).toHaveLength(0);
   });
 
   // spec: ordin-desktop/components/TeamKnowledgeServer#TKN-BD-8

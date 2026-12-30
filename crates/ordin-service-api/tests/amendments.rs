@@ -37,7 +37,7 @@ use support::*;
 const ROWS: usize = (if cfg!(feature = "minutes") { 546 } else { 526 })
     + if cfg!(feature = "authoring") { 11 } else { 0 }
     // The register rows (SVC-RG-1) and the remote team modules' rows (SVC-TS-1).
-    + if cfg!(feature = "register") { 38 } else { 0 }
+    + if cfg!(feature = "register") { 46 } else { 0 }
     + if cfg!(feature = "team-workspace") { 24 } else { 0 };
 
 const WS: &str = "0192a0f1-1111-7222-8333-444455556666";

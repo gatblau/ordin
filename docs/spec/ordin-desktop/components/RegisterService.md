@@ -1494,6 +1494,12 @@ A write **from an agent** is one that arrives through the `register` tool, Ordin
 - **RGS-PU-5 Creating.** A write without an `id`, or with one no item has, creates an item and needs the fields it needs today. A `null` in it reads as absent.
 - **RGS-PU-6 The person's writes stay whole.** `upsert_element`, `upsert_relation` and `upsert_planning` with `PlanningActor::Person` write the item as sent, and a field left out is cleared. Connector imports, register files and pulls also stay whole.
 - **RGS-PU-7 What the tool says.** The input schema states, on `element`, `relation` and `record`, that with an `id` only the fields sent change, that `null` clears a field, and that lists are replaced whole; on `element` also that `extra` is merged key by key; and on `base`, that it is the version last read and that the write is refused when the item has changed since.
+- **RGS-PU-8 The fields a new item needs.** *(Added 2026-12-29 from the user's smoke test: Ordin sent `type` for `core_type` six times and could not learn why it was refused. The wording is for the user's approval with the test app.)* The input schema also names what each action needs and every field that can be sent:
+  1. on `element`, each field with its values, `core_type` as the list of the core types, the types that have a field where not all do, and that a new element needs `core_type` and `name`;
+  2. on `relation`, each kind with the types it joins, and that a new relation needs `kind`, `from` and `to`;
+  3. on `record`, for each kind of planning record its fields, those a new one needs, and those that are the person's or are set by the register;
+  4. the form of a filter, of `cursor` and of an extra value.
+- **RGS-PU-9 What a refusal says.** The message of a refused call is "The register refused the call: " with the reason of its code, the field named where the code has one, and what to send instead: the core types for `RGS_UNKNOWN_TYPE`, the kinds and the types they join for `RGS_RELATION_NOT_ALLOWED`, the fields for `RGS_UNKNOWN_FIELD`, a record's fields when one of its fields is refused, the kinds of record when `kind` is none of them, what the action needs when its arguments do not have its form, and for `RGS_NO_REGISTER` the way to choose a register: **Architecture** under the workspace, then **Use this register**. No code changes, and the message holds nothing of another register.
 
 ### Example
 
@@ -1610,6 +1616,17 @@ Feature: An agent's write changes what it sends (RGS-PU-1 to RGS-PU-7)
   Scenario: The tool says so
     When the MCP Front takes the register tool as the desktop starts
     Then it is accepted, and its input schema states the rules of RGS-PU-7
+
+  Scenario: The tool names every field it takes (RGS-PU-8)
+    Then its input schema names every core type, field, relation kind and field of a planning record
+    And an agent that sends only the fields marked as needed can add each of them
+
+  Scenario: Error path — the wrong name for a field (RGS-PU-9)
+    When an agent upserts an element with type "application" and no core_type
+    Then RGS_UNKNOWN_TYPE is returned, and the message names core_type and lists the core types
+  Scenario: Error path — a workspace with no register (RGS-PU-9)
+    When an agent adds an element in a workspace that uses no register
+    Then RGS_NO_REGISTER is returned, and the message says that the person chooses one under Architecture
 ```
 
 ### Non-functional requirements
@@ -2369,7 +2386,7 @@ impl RegisterService {
 
 Input, from a session opened before the register was switched off: `{"action":"search","text":"billing"}`
 
-Output: `{"code":"RGS_PERMISSION","message":"The register refused the call.","retryable":false}`
+Output: `{"code":"RGS_PERMISSION","message":"The register refused the call: the agent's level does not allow the action.","retryable":false}`
 
 ### Data model
 
@@ -2633,7 +2650,7 @@ impl Register {
 - **RGS-GS-3 The shared copy.** `register_shared` holds, for each item, the last good content read from the folder or published to it, its path, its file id (Git's own hash of the file) and the state number at which it last changed. The base of a local item is its row there. `base_revision` keeps holding the state number.
 
 - **RGS-GS-4 Looking at an address** (`look_at_folder`). It writes nothing to the register's tables.
-  1. `place(address)`. The register is kept in the folder of the address when that folder holds `ordin-register.json`, and otherwise in its sub-folder `architecture-register`. The `FolderPlace` in the answer is that folder.
+  1. `place(address)`. A register is always kept in a folder named `architecture-register` (*corrected 2026-12-28; user decision: "always use the architecture-register folder"*). The address is the repository's own, and means that folder at the top of the repository, on its default branch (*amended 2026-12-28; user decision: "the register share should only accept the repo address too"*). The address of a folder, a branch or a page in it → `RGS_SHARED_ADDRESS`. A place that is connected already, or that a team workspace names, is used as it is. The `FolderPlace` in the answer is that folder.
   2. `access`, then `fetch`. A folder with `ordin-register.json` answers `holds`, with the number of item files; one without answers `None`.
   3. `ordin-register.json` that is not of the form of RGS-GS-2 → `RGS_SHARED_UNREADABLE`. A higher `version` → `RGS_SHARED_TOO_NEW`.
   4. `used_by` names the register of this computer that has the place.
@@ -2739,7 +2756,7 @@ DatabaseMigrations.md DM-RG-6: `register_folders`, `register_shared`, `register_
 
 | Condition | Status | Code | Response Body |
 |---|---|---|---|
-| The address is not a repository on a host Ordin can sign in to, or a folder in one | `Err(permanent)` | `RGS_SHARED_ADDRESS` | sentence |
+| The address is not a repository's own, on a host Ordin can sign in to | `Err(permanent)` | `RGS_SHARED_ADDRESS` | sentence |
 | The host asks for a sign-in, or the sign-in ended | `Err(permanent)` | `RGS_SHARED_SIGN_IN` | sentence |
 | The person cannot open the repository | `Err(permanent)` | `RGS_SHARED_NO_ACCESS` | sentence |
 | Publishing, or starting a register, with read access; the host refuses the push for permission | `Err(permanent)` | `RGS_SHARED_READ_ONLY` | sentence |
@@ -2872,5 +2889,59 @@ Feature: The register shared through a repository (RGS-GS-1 to RGS-GS-17)
 - **Performance.** Measured on the test server with 5,000 elements and 10,000 relations, the network left out: publishing 100 changes ≤ 2 s and a pull of 100 changes ≤ 2 s, both p95. A read of the shared tier keeps the 500 ms p95 of A-77.
 - **Security.** What the folder holds is data: it is parsed, checked and stored, and never run or used as a path on this computer. No sign-in, name of an account or path of this computer is written to the folder. Sign-ins stay in the keychain, asked for through the Team Knowledge Service. Agents see shared text as the results of a tool, as today. The commands that choose a place are the person's only.
 - **Observability.** The log names of RGS-GS-17; each publish and pull logs its duration.
+
+**Gaps:** None.
+
+## Amendment 2026-12-30 — The first register of a workspace (RGS-FR-1, RGS-FR-2) (ADR-151)
+
+> **Status:** Decided by the user 2026-12-30 ("yes, build all four improvements") after the smoke test; wording and details are for the user's approval with the test app. derivedFromHld: 0.99.43 (decision 151, UX-A132). Amends RGS-NR-1 (its last sentence), RGS-OR-5 and RGS-PU-9. Counterparts: OrdinDesktop.md DSK-RG-17; ScreensModule.md SM-RG-71.
+
+- **RGS-FR-1 `make_first(workspace_id) -> Result<bool, RegisterError>`.** For a workspace that uses a register it does nothing and answers `false`. Else it asks the program for a name through `FirstRegisterName`, makes an empty register with it as the workspace's own, and answers `true`. The name is cut to 77 characters; when it is taken, " 2", " 3" and on follow it. With no name, which is so while the team of the workspace offers a register, nothing is made → `RGS_NO_REGISTER`. The limit of 50 registers holds → `RGS_REGISTER_LIMIT`. Two calls at once make one register.
+- **RGS-FR-2 Ordin adds the first item.** When Ordin calls `upsert` or `upsert_planning` in a workspace with no register, `make_first` runs first, and the answer's `register` has `made_now: true`, so that Ordin can say so. No other action and no other agent makes a register. The message of `RGS_NO_REGISTER` says for those two actions how the person chooses one (RGS-PU-9), and for every other that the register is made when Ordin adds the first item.
+
+```gherkin
+Feature: The first register of a workspace (RGS-FR-1, RGS-FR-2)
+  Scenario: Happy path — Ordin adds the first item
+    Given the workspace Payments uses no register
+    When Ordin adds an application
+    Then a register Payments holds it, and the answer says that it was made now
+  Scenario: Edge case — the name is taken
+    Given a register has the name of the workspace
+    Then the new one has the name with " 2"
+  Scenario: Edge case — asked twice at once
+    Then one register is made
+  Scenario: Edge case — the team offers one
+    Then none is made and RGS_NO_REGISTER is returned
+  Scenario: Edge case — an agent adds it, or Ordin only reads
+    Then none is made and RGS_NO_REGISTER is returned
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-30 — A register kept in step (RGS-GS-18, RGS-PU-10) (ADR-151)
+
+> **Status:** Decided by the user 2026-12-30 ("the sync should be seamless in the same way as the sync of the rest of the workspace items"), which replaces "keep Publish" for team workspaces; wording and details are for the user's approval with the test app. derivedFromHld: 0.99.45 (decision 153, UX-A134). Adds to RGS-GS-7, RGS-GS-11 and RGS-GS-13. Counterparts: OrdinDesktop.md DSK-RG-19; ScreensModule.md SM-RG-75.
+
+- **RGS-GS-18 In step.** `set_in_step(registers)` names the registers the program keeps in step. `keep_in_step(standing: Option<ApprovalId>) -> Result<(), RegisterError>` runs under the team lock:
+  1. It settles a send whose outcome is not known, and gets what others published (RGS-GS-10).
+  2. Without `standing` it ends here.
+  3. It sends every change that can go, as RGS-GS-11 does, with an empty message. The push carries `standing` as its approval, and PushService checks that this approval is approved. The journal's `register_published` has the asker `in_step`.
+  4. An item in conflict, an item that breaks a rule, an item whose file cannot be read, and each change that would take one of these along are left out, and the rest is sent. After 20 rounds the next run goes on. A refusal here writes no `register_publish_refused`.
+  5. `SharedPlace.in_step` is true for a named register, and `SharedPlace.held` counts the changes that step 4 left out in the last run with `standing`.
+- **RGS-PU-10 Ordin and agents publish nothing there.** For a register in step the tool's `publish` answers `outcome: "sent_by_itself"` with a note, raises no approval card and sends nothing itself.
+
+```gherkin
+Feature: A register kept in step (RGS-GS-18)
+  Scenario: Happy path — it gets and sends
+    Given Ana and Ben share a register, and each changed another item
+    When Ben's register is kept in step with the standing approval
+    Then Ben has Ana's change, and Ben's change is in the folder
+  Scenario: Edge case — no approval
+    Then changes are got and none is sent
+  Scenario: Error path — both changed one item
+    Then that item waits as a conflict and held is 1, and Ben's other change is sent
+    When Ben has chosen
+    Then the next run sends it and held is 0
+```
 
 **Gaps:** None.

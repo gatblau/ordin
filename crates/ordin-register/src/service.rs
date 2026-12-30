@@ -20,16 +20,19 @@ use tokio_util::sync::CancellationToken;
 
 use crate::error::RegisterError;
 use crate::file::Preview;
+use crate::folder::SharedFolders;
+use crate::folder_publish::settle_beside;
+use crate::folder_reads::Readable;
 use crate::model::{
     Choice, ConflictOut, ElementDetail, ElementInput, ElementOut, FieldChoice, HistoryAnswer,
     HistoryVersion, PlanningActor, RegisterAccess, RegisterRead, RegisterReadOf, RegisterStatus,
     RelationInput, RelationOut,
 };
-use crate::registers::Register;
+use crate::registers::{FirstRegisterName, Register};
 use crate::shared::{is_shared, Waiting, DELETED};
 use crate::store::{self, Columns, Event, ItemRow, Stored, Write};
 
-const MIGRATIONS: &[MigrationStep] = &[
+pub(crate) const MIGRATIONS: &[MigrationStep] = &[
     (
         1,
         "create register tables",
@@ -51,6 +54,11 @@ const MIGRATIONS: &[MigrationStep] = &[
         include_str!("sql/sqlite_v4.sql"),
     ),
     (5, "add principles", include_str!("sql/sqlite_v5.sql")),
+    (
+        6,
+        "share a register through a repository",
+        include_str!("sql/sqlite_v6.sql"),
+    ),
 ];
 /// `register.draft_retention_days`.
 pub(crate) const RETENTION_DAYS: i64 = 400;
@@ -83,6 +91,19 @@ pub(crate) struct Inner {
     /// The workspaces whose agents and Ordin may use the tool; the program says so at start.
     // spec: ordin-desktop/components/RegisterService#RGS-SW-4
     pub enabled: Mutex<HashSet<WorkspaceId>>,
+    /// The registers the program keeps in step, with the changes of each that could not be sent.
+    pub in_step: Mutex<HashMap<RegisterId, u32>>,
+    /// The folders registers are shared through; the program gives them before `start`.
+    pub folders: std::sync::OnceLock<Arc<dyn SharedFolders>>,
+    /// Names the first register of a workspace; the program gives it.
+    pub first_names: std::sync::OnceLock<Arc<dyn FirstRegisterName>>,
+    /// One first register at a time, so that a workspace never gets two.
+    pub first: tokio::sync::Mutex<()>,
+    /// Set by `start`: folders that come later are not taken.
+    pub started: std::sync::OnceLock<()>,
+    /// The shared copy that was read last, ready to be read.
+    // spec: ordin-desktop/components/RegisterService#RGS-GS-14
+    pub readable: tokio::sync::Mutex<Option<Readable>>,
 }
 
 /// The person's local architecture registers.
@@ -96,6 +117,47 @@ pub(crate) fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 impl Inner {
+    fn of(
+        pool: SqlitePool,
+        journal: Journal,
+        approvals: Arc<ApprovalService>,
+        connector: Arc<ServerConnector>,
+        clock: Clock,
+    ) -> Inner {
+        Inner {
+            pool,
+            journal,
+            approvals,
+            connector,
+            clock: Mutex::new(clock),
+            write: tokio::sync::Mutex::new(()),
+            decls: Mutex::new(HashMap::new()),
+            team: tokio::sync::Mutex::new(()),
+            waiting: Mutex::new(HashMap::new()),
+            newest: Mutex::new(HashMap::new()),
+            previews: Mutex::new(HashMap::new()),
+            enabled: Mutex::new(HashSet::new()),
+            in_step: Mutex::new(HashMap::new()),
+            folders: std::sync::OnceLock::new(),
+            first_names: std::sync::OnceLock::new(),
+            first: tokio::sync::Mutex::new(()),
+            started: std::sync::OnceLock::new(),
+            readable: tokio::sync::Mutex::new(None),
+        }
+    }
+
+    /// The same service over another database, to read a register from.
+    pub(crate) fn over(pool: SqlitePool, like: &Inner) -> Inner {
+        let clock = lock(&like.clock).clone();
+        Inner::of(
+            pool,
+            like.journal.clone(),
+            like.approvals.clone(),
+            like.connector.clone(),
+            clock,
+        )
+    }
+
     pub(crate) fn now(&self) -> Timestamp {
         let clock = lock(&self.clock).clone();
         clock()
@@ -123,21 +185,9 @@ impl RegisterService {
             .sqlite()
             .ok_or(RegisterError::Store)?
             .clone();
+        let clock: Clock = Arc::new(Timestamp::now);
         Ok(RegisterService {
-            inner: Arc::new(Inner {
-                pool,
-                journal,
-                approvals,
-                connector,
-                clock: Mutex::new(Arc::new(Timestamp::now)),
-                write: tokio::sync::Mutex::new(()),
-                decls: Mutex::new(HashMap::new()),
-                team: tokio::sync::Mutex::new(()),
-                waiting: Mutex::new(HashMap::new()),
-                newest: Mutex::new(HashMap::new()),
-                previews: Mutex::new(HashMap::new()),
-                enabled: Mutex::new(HashSet::new()),
-            }),
+            inner: Arc::new(Inner::of(pool, journal, approvals, connector, clock)),
         })
     }
 
@@ -187,11 +237,15 @@ impl RegisterService {
     /// Internal Logic 1: reads the declarations, logs the counts and runs retention daily until
     /// `cancel`.
     pub async fn start(&self, cancel: CancellationToken) -> Result<(), RegisterError> {
+        let _ = self.inner.started.set(());
         self.drop_shown().await?;
         for id in self.ids().await? {
             self.one(id).refresh_decls().await?;
         }
+        self.take_back_withdrawn().await?;
         self.listen_for_decisions().await?;
+        self.tell_places().await;
+        settle_beside(self, cancel.clone());
         let (elements, relations, changes): (i64, i64, i64) = sqlx::query_as(
             "SELECT (SELECT count(*) FROM register_items WHERE register_id IN (SELECT id FROM register_registers) AND item_kind = 'element' AND state != 'removed'), \
              (SELECT count(*) FROM register_items WHERE register_id IN (SELECT id FROM register_registers) AND item_kind = 'relation' AND state != 'removed'), \
@@ -533,17 +587,17 @@ impl Register {
                 .bind(self.id.to_string())
                 .fetch_optional(&self.inner.pool)
                 .await?;
-        let (team, shared_revision, last_pull) = match settings {
-            Some((Some(backend), Some(team), revision, at)) => (
-                ordin_types::TeamId::parse(&team)
-                    .ok()
-                    .map(|team| (backend, team)),
-                (revision >= 1).then_some(SharedRevision(revision)),
-                at.map(|a| serde_json::from_value(Value::String(a)))
-                    .transpose()?,
-            ),
-            _ => (None, None, None),
-        };
+        // Both are empty when the register is connected to nothing.
+        let (backend, team, revision, at) = settings.unwrap_or_default();
+        let team = backend.zip(team).and_then(|(backend, team)| {
+            let team = ordin_types::TeamId::parse(&team).ok()?;
+            Some((backend, team))
+        });
+        let shared_revision = (revision >= 1).then_some(SharedRevision(revision));
+        let last_pull: Option<Timestamp> = at
+            .map(|a| serde_json::from_value(Value::String(a)))
+            .transpose()?;
+        let shared = self.shared_place(last_pull).await?;
         let newest = lock(&self.inner.newest).get(&self.id).copied().unwrap_or(0);
         let pulled = shared_revision.map_or(0, |r| r.0);
         Ok(RegisterStatus {
@@ -553,6 +607,7 @@ impl Register {
             team,
             shared_revision,
             last_pull,
+            shared,
         })
     }
 
@@ -912,12 +967,7 @@ impl Register {
         stored.provenance = by.clone();
         let body = serde_json::to_string(&stored)?;
         let provenance = by.stored();
-        let columns = Columns {
-            rel_kind: Some(relation.kind.0.clone()),
-            rel_from: Some(relation.from.to_string()),
-            rel_to: Some(relation.to.to_string()),
-            ..Columns::default()
-        };
+        let columns = relation_columns(relation);
         let version = store::write(
             tx,
             previous,
@@ -1260,6 +1310,16 @@ pub(crate) fn differing_fields(
         .filter(|k| mine.get(*k) != theirs.get(*k))
         .cloned()
         .collect()
+}
+
+/// The columns of a relation (DM-RG-1).
+pub(crate) fn relation_columns(relation: &Relation) -> Columns {
+    Columns {
+        rel_kind: Some(relation.kind.0.clone()),
+        rel_from: Some(relation.from.to_string()),
+        rel_to: Some(relation.to.to_string()),
+        ..Columns::default()
+    }
 }
 
 /// The planning-view columns of an element (DM-RG-1).

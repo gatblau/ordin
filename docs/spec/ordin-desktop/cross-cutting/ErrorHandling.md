@@ -3077,7 +3077,7 @@ Feature: Codes for architecture principles (EH-RG-5)
 
 | Code | HTTP | Retryable | Sentence (en-GB) |
 |---|---|---|---|
-| `RGS_SHARED_ADDRESS` | 400 | no | "Ordin cannot use this address. Give the address of a repository on GitHub or GitLab, or of a folder in it." |
+| `RGS_SHARED_ADDRESS` | 400 | no | "Ordin cannot use this address. Give the address of a repository on GitHub or GitLab, not of a folder in it." |
 | `RGS_SHARED_SIGN_IN` | 401 | no | "Sign in again to reach the place where your team keeps its register." |
 | `RGS_SHARED_NO_ACCESS` | 403 | no | "You cannot open this repository. Ask the person who looks after it to let you in." |
 | `RGS_SHARED_READ_ONLY` | 403 | no | "You can read your team's register and not change it. Ask the person who looks after the repository to let you change it." |
@@ -3154,6 +3154,22 @@ Feature: Codes for tickets and regrouping (EH-GR-1)
     Then only AUTHR_TICKET_NOT_ACCEPTED, PKG_AGENT_RUNNING and OH_CHOOSING_TIMEOUT of the first table, and SI_STORE_UNAVAILABLE, SI_RESET_FAILED and SI_COUNT_CHANGED of the second, are retryable
   Scenario: Error path — a code without a row
     Then the registry test fails
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — The one sentence with a name in it (EH-RG-8) (ADR-151; approved by the user 2026-12-28)
+
+> **Status:** Drafted 2026-12-28 while EH-RG-7 was built; approved by the user 2026-12-28. derivedFromHld: 0.99.41 (decision 149). Amends EH-SEN-2 for one code.
+
+- **EH-RG-8** The sentence of `RGS_FOLDER_TAKEN` (EH-RG-7) names the register that has the place already, so EH-SEN-2's rule that a sentence holds no variable has this one exception. The program fills in `$name` when it answers the refusal, in the person's language. `ErrorSentences::sentence` still passes no value, and every other sentence stays without one.
+
+```gherkin
+Feature: The one sentence with a name in it (EH-RG-8)
+  Scenario: Happy path — the name is in the sentence
+    Given a register "Payments" that is connected to a place
+    When another register is connected to the same place
+    Then the refusal reads "Your register “Payments” already uses this place." in en-GB, and has the name in de-DE, es-ES and fr-FR
 ```
 
 **Gaps:** None.

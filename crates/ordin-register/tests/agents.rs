@@ -449,3 +449,220 @@ async fn principles_through_the_tool_by_caller_and_level() {
         assert_eq!(changed, want);
     }
 }
+
+// Scenario: The user's request of 2026-12-29 — an agent adds items it was only told about by the tool
+// spec: ordin-desktop/components/RegisterService#RGS-PU-8
+#[tokio::test]
+async fn an_agent_adds_each_kind_of_item_with_the_fields_the_tool_marks() {
+    let three = Three::new().await;
+    let id = |answer: &Value, of: &str| answer[of]["id"].as_str().unwrap().to_owned();
+    let element = |core_type: &str, name: &str| json!({ "action": "upsert", "element": { "core_type": core_type, "name": name } });
+    let app = three
+        .ask(element("application", "Test Customer Portal"))
+        .await
+        .unwrap();
+    let app = id(&app, "element");
+    let capability = three
+        .ask(element("business_capability", "Test Customer Service"))
+        .await
+        .unwrap();
+    let capability = id(&capability, "element");
+    let relation = json!({ "kind": "supports", "from": app, "to": capability });
+    three
+        .ask(json!({ "action": "upsert", "relation": relation }))
+        .await
+        .unwrap();
+
+    let record =
+        |record: Value| three.ask(json!({ "action": "upsert_planning", "record": record }));
+    let made = record(json!({ "kind": "target", "name": "Next year", "date": "2027-12-31" }))
+        .await
+        .unwrap();
+    let target = id(&made, "record");
+    record(json!({ "kind": "target_line", "target": target, "outcome": "keep", "item": app }))
+        .await
+        .unwrap();
+    let made = record(json!({ "kind": "pattern", "name": "Web application" }))
+        .await
+        .unwrap();
+    let pattern = id(&made, "record");
+    let role = json!({ "kind": "pattern_role", "pattern": pattern, "name": "Database", "required": true, "expects": "it_component" });
+    let role = id(&record(role).await.unwrap(), "record");
+    record(json!({ "kind": "pattern_link", "pattern": pattern, "link": "stores_in", "to": role }))
+        .await
+        .unwrap();
+    record(json!({ "kind": "pattern_following", "pattern": pattern, "application": app }))
+        .await
+        .unwrap();
+    let made = record(
+        json!({ "kind": "principle", "name": "Buy first", "statement": "Buy before building." }),
+    )
+    .await
+    .unwrap();
+    let principle = id(&made, "record");
+    record(json!({ "kind": "principle_assessment", "principle": principle, "element": app, "result": "follows" })).await.unwrap();
+}
+
+// Scenario: Error path — the wrong name for a field
+// spec: ordin-desktop/components/RegisterService#RGS-PU-9
+#[tokio::test]
+async fn a_refusal_says_what_to_send_instead() {
+    let three = Three::new().await;
+    let app = three.a.app;
+    let cases = [
+        (
+            json!({ "action": "upsert", "element": { "type": "application", "name": "Test Customer Portal" } }),
+            "RGS_UNKNOWN_TYPE",
+            "needs core_type, one of: application, ",
+        ),
+        (
+            json!({ "action": "upsert", "element": { "core_type": "application", "name": "A", "title": "B" } }),
+            "RGS_UNKNOWN_FIELD",
+            "title. Fields of an element: core_type, name, ",
+        ),
+        (
+            json!({ "action": "upsert", "element": { "core_type": "application", "name": "A", "criticality": "huge" } }),
+            "RGS_CORE_FIELD_VALUE",
+            "criticality",
+        ),
+        (
+            json!({ "action": "upsert", "relation": { "kind": "helps", "from": app, "to": app } }),
+            "RGS_RELATION_NOT_ALLOWED",
+            "supports: application to business_capability",
+        ),
+        (
+            json!({ "action": "upsert", "relation": { "kind": "depends_on", "from": app, "to": app, "why": "x" } }),
+            "RGS_UNKNOWN_FIELD",
+            "Fields of a relation: kind, from, to",
+        ),
+        (
+            json!({ "action": "upsert", "name": "A" }),
+            "RGS_FILTER_OPERATOR",
+            "upsert, which needs either element or relation",
+        ),
+        (
+            json!({ "action": "get" }),
+            "RGS_FILTER_OPERATOR",
+            "get, which needs id.",
+        ),
+        (
+            json!({ "action": "upsert_planning", "record": { "kind": "goal", "name": "A" } }),
+            "RGS_CORE_FIELD_VALUE",
+            "record.kind is one of: target, ",
+        ),
+        (
+            json!({ "action": "upsert_planning", "record": { "kind": "target", "name": "A" } }),
+            "RGS_CORE_FIELD_VALUE",
+            "Fields of target: name*, date*",
+        ),
+    ];
+    for (arguments, code, says) in cases {
+        let refused = three
+            .call_as(ToolCaller::Ordin, arguments.clone())
+            .await
+            .unwrap_err();
+        assert_eq!(refused.code, code, "{arguments}");
+        assert!(
+            refused.message.contains(says),
+            "{arguments}: {}",
+            refused.message
+        );
+    }
+}
+
+// spec: ordin-desktop/components/RegisterService#RGS-PU-9
+// Scenario: Error path — a workspace with no register
+#[tokio::test]
+async fn a_refusal_says_where_the_person_chooses_a_register() {
+    let mut three = Three::new().await;
+    three.workspace = WorkspaceId::new();
+    let on = three.rig.registers.set_enabled_in(three.workspace, true);
+    on.await.unwrap();
+    let element = json!({ "core_type": "application", "name": "Customer Portal" });
+    let refused = three
+        .call_as(
+            ToolCaller::Ordin,
+            json!({ "action": "upsert", "element": element }),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code, "RGS_NO_REGISTER");
+    for says in [
+        "no architecture register yet",
+        "select Architecture under this workspace",
+        "Use this register",
+    ] {
+        assert!(refused.message.contains(says), "{}", refused.message);
+    }
+}
+
+/// Names every workspace, or none, as a team that offers its own register has it.
+struct Names(Option<&'static str>);
+#[async_trait::async_trait]
+impl ordin_register::FirstRegisterName for Names {
+    async fn first_register_name(&self, _: WorkspaceId) -> Option<String> {
+        self.0.map(str::to_owned)
+    }
+}
+
+async fn without_a_register(name: Option<&'static str>) -> Three {
+    let mut three = Three::new().await;
+    let names = std::sync::Arc::new(Names(name));
+    three.rig.registers.set_first_names(names);
+    three.workspace = WorkspaceId::new();
+    let on = three.rig.registers.set_enabled_in(three.workspace, true);
+    on.await.unwrap();
+    three
+}
+
+fn portal() -> Value {
+    let element = json!({ "core_type": "application", "name": "Customer Portal" });
+    json!({ "action": "upsert", "element": element })
+}
+
+// spec: ordin-desktop/components/RegisterService#RGS-FR-2
+// Scenarios: Happy path — Ordin adds the first item; Edge case — an agent adds it
+#[tokio::test]
+async fn ordin_makes_the_first_register_when_it_adds_an_item() {
+    let three = without_a_register(Some("Payments")).await;
+    let refused = three.call_as(ToolCaller::Agent, portal()).await;
+    assert!(refused.is_err());
+    let read = json!({ "action": "status" });
+    let refused = three.call_as(ToolCaller::Ordin, read).await.unwrap_err();
+    assert_eq!(refused.code, "RGS_NO_REGISTER");
+    assert!(
+        refused.message.contains("when Ordin adds the first item"),
+        "{}",
+        refused.message
+    );
+    let before = three.rig.registers.workspace(three.workspace).await;
+    assert!(before.unwrap().main.is_none(), "reading makes none");
+
+    let added = three.call_as(ToolCaller::Ordin, portal()).await.unwrap();
+    assert_eq!(added["register"]["name"], "Payments");
+    assert_eq!(added["register"]["made_now"], true);
+    let again = three.call_as(ToolCaller::Ordin, portal()).await.unwrap();
+    assert_eq!(again["register"]["id"], added["register"]["id"]);
+    assert!(again["register"].get("made_now").is_none());
+}
+
+// spec: ordin-desktop/components/RegisterService#RGS-FR-1
+// Scenarios: Edge case — the name is taken; Edge case — asked twice at once; Edge case — the team offers one
+#[tokio::test]
+async fn a_workspace_gets_one_first_register_with_a_free_name() {
+    let three = without_a_register(Some("group standards")).await;
+    let registers = &three.rig.registers;
+    let (one, two) = tokio::join!(
+        registers.make_first(three.workspace),
+        registers.make_first(three.workspace)
+    );
+    assert_ne!(one.unwrap(), two.unwrap(), "one of the two makes it");
+    let used = registers.workspace(three.workspace).await.unwrap().main;
+    assert_eq!(used.unwrap().name, "group standards 2");
+
+    let three = without_a_register(None).await;
+    let refused = three.rig.registers.make_first(three.workspace).await;
+    assert_eq!(refused.unwrap_err().code(), "RGS_NO_REGISTER");
+    let refused = three.call_as(ToolCaller::Ordin, portal()).await;
+    assert_eq!(refused.unwrap_err().code, "RGS_NO_REGISTER");
+}

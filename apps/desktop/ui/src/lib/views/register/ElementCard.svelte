@@ -172,7 +172,7 @@
 <section class="element-card" aria-labelledby="register-card-heading" data-widget="element-card" bind:this={host}>
   {#if detail}
     {@const e = detail.element.element}
-    <WidgetHeader id="register-card-heading" title={e.name} {tier} revision={detail.element.revision ?? null}>
+    <WidgetHeader id="register-card-heading" title={e.name} {tier}>
       {#snippet controls()}
         {#if editable}<button type="button" class="icon-button" aria-label={t('register-edit-element')} title={t('register-edit-element')} onclick={() => onedit?.(e.id)}><Icon name="edit" /></button>{/if}
         <div class="menu-host">

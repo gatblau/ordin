@@ -23,12 +23,14 @@
     handle: RegisterHandle;
     /** Whether a team is connected: its register stays as it is until a publish. */
     connected: boolean;
+    /** Whether Ordin sends the deletions to the team by itself. */
+    inStep?: boolean;
     /** The register's name. */
     register: string;
     onclose: () => void;
     ondeleted: (words: string) => void;
   }
-  let { handle, connected, register, onclose, ondeleted }: Props = $props();
+  let { handle, connected, inStep = false, register, onclose, ondeleted }: Props = $props();
 
   /** The most items one deletion names. */
   const IDS_MAX = 2_000;
@@ -135,7 +137,7 @@
     {:else if scope === 'items' && ids.size > IDS_MAX}<p>{t('register-delete-too-many')}</p>
     {:else if what === null}<p>{t('register-delete-choose')}</p>{/if}
   </div>
-  {#if connected}<p class="hint">{t('register-delete-team')}</p>{/if}
+  {#if connected}<p class="hint">{t(inStep ? 'register-delete-team-in-step' : 'register-delete-team')}</p>{/if}
   {#if exporting}<ExportForm {handle} {register} tier="local" onclose={() => (exporting = false)} onsaved={(words) => { exported = words; exporting = false; }} />
   {:else}<p><button type="button" onclick={() => (exporting = true)}>{t('register-delete-export')}</button> <span role="status">{exported}</span></p>{/if}
   {#if scope === 'items'}
@@ -152,7 +154,7 @@
     title={t('register-delete-ask-many', { count: total, register })} body={countWords(count)} verb={t('register-delete-verb', { count: total })} initialFocus="cancel"
     blocked={busy || (scope === 'everything' && typed.trim() !== String(total))} onconfirm={() => void remove()} oncancel={() => (asking = false)}
   >
-    {#if connected}<p>{t('register-delete-team')}</p>{/if}
+    {#if connected}<p>{t(inStep ? 'register-delete-team-in-step' : 'register-delete-team')}</p>{/if}
     {#if scope === 'everything'}<label class="typed">{t('register-delete-type', { count: String(total) })} <input type="text" inputmode="numeric" autocomplete="off" bind:value={typed} /></label>{/if}
   </ConfirmDialog>
 {/if}

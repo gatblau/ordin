@@ -4,8 +4,7 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RG-37
   import { t } from '../../i18n/fluent';
   import type { BackendHandle } from '../../backend/backend';
-  import type { RegisterSummary } from '../../service-api/register.gen';
-  import type { ServiceError } from '../../service-api/types.gen';
+    import type { RegisterSummary, ServiceError } from '../../service-api/types.gen';
   import PlanningForm from './PlanningForm.svelte';
   import { outcome } from './register-model';
   import { REGISTER_NAME_MAX } from './registers.svelte';

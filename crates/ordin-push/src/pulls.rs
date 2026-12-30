@@ -31,10 +31,18 @@ fn stored_form(proposal: &PullRequestProposal) -> Result<String, PushError> {
     serde_json::to_string(&copy).map_err(|_| PushError::store(false, "proposal does not serialise"))
 }
 
-fn valid_ref(branch: &str) -> bool {
+pub(crate) fn valid_ref(branch: &str) -> bool {
     !branch.is_empty()
         && branch.len() <= 255
         && git2::Reference::is_valid_name(&format!("refs/heads/{branch}"))
+}
+
+/// 40 lowercase hex.
+pub(crate) fn is_commit_id(text: &str) -> bool {
+    text.len() == 40
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
 /// The 2C card limits this component must respect when it builds a request.
@@ -492,15 +500,11 @@ impl PushService {
     /// I.1: stores the submission and raises the card; returns the card's approval id.
     pub async fn propose_team_share(&self, p: TeamShareProposal) -> Result<ApprovalId, PushError> {
         let pool = self.pool()?;
-        let hex = p.commit.len() == 40
-            && p.commit
-                .bytes()
-                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
         if !(1..=256).contains(&p.title.chars().count())
             || p.body.chars().count() > 65_536
             || !valid_ref(&p.branch)
             || p.review_branch.as_deref().is_some_and(|b| !valid_ref(b))
-            || !hex
+            || !is_commit_id(&p.commit)
             || !card_valid(&p.card)
         {
             return Err(PushError::new(
@@ -516,16 +520,9 @@ impl PushService {
         }
         let commit = p.commit.clone();
         let clone = p.clone_path.clone();
-        let present = tokio::task::spawn_blocking(move || {
-            let repo = git2::Repository::open_bare(&clone).ok()?;
-            let oid = git2::Oid::from_str(&commit).ok()?;
-            let found = repo.find_commit(oid).is_ok();
-            Some(found)
-        })
-        .await
-        .ok()
-        .flatten()
-        .unwrap_or(false);
+        let present = tokio::task::spawn_blocking(move || gitops::has_commit(&clone, &commit))
+            .await
+            .unwrap_or(false);
         if !present {
             return Err(PushError::new(
                 "PUSH_TEAM_COMMIT_MISSING",

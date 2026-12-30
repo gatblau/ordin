@@ -256,6 +256,32 @@
       ],
       "type": "object"
     },
+    "ConnectFolderInput": {
+      "additionalProperties": false,
+      "description": "`register.connect_folder`.",
+      "properties": {
+        "address": {
+          "type": "string"
+        },
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
+        "offer_in": {
+          "description": "The team workspaces that name the register, so that a colleague is offered it; 0–50.",
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "at",
+        "address",
+        "offer_in"
+      ],
+      "type": "object"
+    },
     "ConnectTeamInput": {
       "additionalProperties": false,
       "description": "`register.connect_team`.",
@@ -1377,6 +1403,71 @@
       ],
       "type": "string"
     },
+    "FolderHolds": {
+      "properties": {
+        "items": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "shared_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "shared_id",
+        "name",
+        "items"
+      ],
+      "type": "object"
+    },
+    "FolderLook": {
+      "description": "What is at an address, before anything is connected.",
+      "properties": {
+        "access": {
+          "$ref": "#/$defs/SharedAccess"
+        },
+        "holds": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FolderHolds"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The register that is there; null when the folder holds none."
+        },
+        "label": {
+          "description": "\"acme/architecture › architecture-register\".",
+          "type": "string"
+        },
+        "place": {
+          "$ref": "#/$defs/FolderPlace"
+        },
+        "used_by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RegisterSummary"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The register of this computer that has the place."
+        }
+      },
+      "required": [
+        "place",
+        "label",
+        "access"
+      ],
+      "type": "object"
+    },
     "HistoryAnswer": {
       "properties": {
         "id": {
@@ -1641,6 +1732,30 @@
       "required": [
         "on",
         "what"
+      ],
+      "type": "object"
+    },
+    "LeftOutItem": {
+      "description": "A file of the shared folder that was not taken in, and why.",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "description": "From the last good version.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "description": "At most 200 characters, cut in the middle.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "code"
       ],
       "type": "object"
     },
@@ -1973,6 +2088,20 @@
       ],
       "type": "object"
     },
+    "LookAtFolderInput": {
+      "additionalProperties": false,
+      "description": "`register.look_at_folder`.",
+      "properties": {
+        "address": {
+          "description": "The address of a repository.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "address"
+      ],
+      "type": "object"
+    },
     "MadeBy": {
       "enum": [
         "person",
@@ -2068,6 +2197,24 @@
         "id",
         "direction",
         "depth"
+      ],
+      "type": "object"
+    },
+    "OpenSharedInput": {
+      "additionalProperties": false,
+      "description": "`register.open_shared`.",
+      "properties": {
+        "address": {
+          "type": "string"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "address"
       ],
       "type": "object"
     },
@@ -3036,6 +3183,14 @@
             "outcome": {
               "const": "refused",
               "type": "string"
+            },
+            "problems": {
+              "default": [],
+              "description": "The chosen items that break a rule against the newest shared register.",
+              "items": {
+                "$ref": "#/$defs/PublishProblem"
+              },
+              "type": "array"
             }
           },
           "required": [
@@ -3045,6 +3200,28 @@
           "type": "object"
         }
       ]
+    },
+    "PublishProblem": {
+      "description": "A chosen item that a publish refused, and why.",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "name": {
+          "description": "At most 200 characters.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "code"
+      ],
+      "type": "object"
     },
     "PublishRequest": {
       "additionalProperties": false,
@@ -3075,6 +3252,13 @@
     },
     "PullOutcome": {
       "properties": {
+        "left_out": {
+          "default": 0,
+          "description": "Items of the shared register that could not be taken.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
         "new_conflicts": {
           "format": "uint32",
           "minimum": 0,
@@ -3159,7 +3343,7 @@
     },
     "RegisterAtInput": {
       "additionalProperties": false,
-      "description": "`register.status`, `declarations`, `pull`, `read_import` and `field_use`: which register, and no more.",
+      "description": "`register.status`, `declarations`, `pull`, `read_import`, `field_use`, `stop_sharing`, `check_shared`\nand `left_out`: which register, and no more.",
       "properties": {
         "at": {
           "$ref": "#/$defs/RegisterAt"
@@ -3416,6 +3600,17 @@
           ],
           "description": "A revision another desktop published after the last pull."
         },
+        "shared": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SharedPlace"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The folder of a repository it is shared through."
+        },
         "shared_revision": {
           "anyOf": [
             {
@@ -3447,55 +3642,6 @@
       "required": [
         "changes",
         "conflicts"
-      ],
-      "type": "object"
-    },
-    "RegisterSummary": {
-      "description": "One of the person's registers.",
-      "properties": {
-        "elements": {
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
-        },
-        "id": {
-          "format": "uuid",
-          "type": "string"
-        },
-        "main_of": {
-          "items": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "name": {
-          "type": "string"
-        },
-        "team": {
-          "maxItems": 2,
-          "minItems": 2,
-          "prefixItems": [
-            {
-              "format": "uuid",
-              "type": "string"
-            },
-            {
-              "format": "uuid",
-              "type": "string"
-            }
-          ],
-          "type": [
-            "array",
-            "null"
-          ]
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "elements",
-        "main_of"
       ],
       "type": "object"
     },
@@ -3975,6 +4121,82 @@
       "required": [
         "workspace_id",
         "main"
+      ],
+      "type": "object"
+    },
+    "SharedAccess": {
+      "description": "What the person may do in the repository.",
+      "enum": [
+        "read_write",
+        "read_only"
+      ],
+      "type": "string"
+    },
+    "SharedPlace": {
+      "description": "Where a register is shared, and how current this computer's copy of it is.",
+      "properties": {
+        "access": {
+          "$ref": "#/$defs/SharedAccess",
+          "description": "As last asked."
+        },
+        "as_of": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The last pull or publish that succeeded."
+        },
+        "confirming": {
+          "description": "It is not yet known whether the last publish arrived.",
+          "type": "boolean"
+        },
+        "held": {
+          "default": 0,
+          "description": "The changes it could not send, which wait for the person.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "in_step": {
+          "default": false,
+          "description": "Ordin sends the changes made here and gets the others' by itself.",
+          "type": "boolean"
+        },
+        "label": {
+          "description": "\"acme/architecture › architecture-register\".",
+          "type": "string"
+        },
+        "left_out": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "newer": {
+          "description": "Others published after `as_of`.",
+          "type": "boolean"
+        },
+        "place": {
+          "$ref": "#/$defs/FolderPlace"
+        },
+        "trouble": {
+          "description": "The code of the last look or pull that failed.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "place",
+        "label",
+        "access",
+        "newer",
+        "left_out",
+        "confirming"
       ],
       "type": "object"
     },
@@ -4806,6 +5028,87 @@
       "rest_path": "/v1/register/copy",
       "result": {
         "$ref": "#/$defs/Copied"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/LookAtFolderInput"
+      },
+      "ipc_name": "register_look_at_folder",
+      "name": "register.look_at_folder",
+      "rest_path": "/v1/register/look_at_folder",
+      "result": {
+        "$ref": "#/$defs/FolderLook"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/ConnectFolderInput"
+      },
+      "ipc_name": "register_connect_folder",
+      "name": "register.connect_folder",
+      "rest_path": "/v1/register/connect_folder",
+      "result": {
+        "$ref": "#/$defs/RegisterStatus"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/RegisterAtInput"
+      },
+      "ipc_name": "register_stop_sharing",
+      "name": "register.stop_sharing",
+      "rest_path": "/v1/register/stop_sharing",
+      "result": {
+        "$ref": "#/$defs/RegisterStatus"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/RegisterAtInput"
+      },
+      "ipc_name": "register_check_shared",
+      "name": "register.check_shared",
+      "rest_path": "/v1/register/check_shared",
+      "result": {
+        "$ref": "#/$defs/RegisterStatus"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/RegisterAtInput"
+      },
+      "ipc_name": "register_left_out",
+      "name": "register.left_out",
+      "rest_path": "/v1/register/left_out",
+      "result": {
+        "items": {
+          "$ref": "#/$defs/LeftOutItem"
+        },
+        "type": "array"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/OpenSharedInput"
+      },
+      "ipc_name": "register_open_shared",
+      "name": "register.open_shared",
+      "rest_path": "/v1/register/open_shared",
+      "result": {
+        "$ref": "#/$defs/RegisterSummary"
       },
       "scope": "local"
     }

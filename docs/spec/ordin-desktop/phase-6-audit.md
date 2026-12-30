@@ -1136,6 +1136,12 @@ None.
 - **TW-TD-1 to TW-TD-3:** trigger, steps, failures, log and scenarios are stated; every step was run through `git2` 0.21.0 on Linux and Windows but for a fetch during the tidying, stopping half-way, a full disk and the lock, which are for the build to prove. No table, no code for the person and no design rule changes, so the design revision stays 0.99.41.
 - **Gaps:** none. **Verdict: passed.** Approved by the user 2026-12-28.
 
+### Addition of 2026-12-28 — the folder of a register (RGS-GS-4, TW-RG-2)
+
+- **Defect found and put right:** an address without a folder could mean a register at the top of a repository, a place that ST-RG-3 cannot write down. By the user's decision of 2026-12-28 a register is always in a folder named `architecture-register`. RGS-GS-4 point 1 and TW-RG-2 point 1 say so, with a scenario.
+- **Amended the same day:** sharing a register takes a repository's own address only, as sharing a workspace does (SM-TW-RA-2). RGS-GS-4 point 1, TW-RG-2 point 1, SM-RG-63 point 2, SA-RG-86 and the sentence of `RGS_SHARED_ADDRESS` say so.
+- **Gaps:** none. **Verdict: passed.**
+
 ### Addition of 2026-12-28 — principles easier to find (SM-RG-69, SM-RG-70)
 
 - Trigger, place, order, what is left out, both tiers, the failure and the scenarios are stated. No table, command, code for the person or design rule changes, so the design revision stays the same.

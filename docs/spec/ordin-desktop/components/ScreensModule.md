@@ -9878,6 +9878,36 @@ Feature: The run strip in a workspace with code (SM-RST-1 to SM-RST-6)
     And choosing it offers no Add it
 ```
 
+## Amendment 2026-12-28 — A workspace is shared in a repository, not in a folder (SM-TW-RA-2) (TeamKnowledgeService.md TW-RA-2; ServiceApi.md SVC-TW-RA-2; ADR-121; amends SM-TW-2, SM-TW-RA-1; decided by the user 2026-12-28)
+
+> **Status:** Decided by the user 2026-12-28; the wording is for the user's approval with the test app. Source: The user's smoke test of 2026-12-28: `https://github.com/gatblau/team-space.git` left **Share** disabled. User decision 2026-12-28: "the share dialog must only accept the repo address, the location of the folders is by convention". Every other rule stays in force.
+
+- **SM-TW-RA-2 The share dialog takes a repository's address only.** Where the workspace shares nothing yet, step one of SM-TW-2 is one field, `team-ws-share-address`, with `team-ws-share-address-hint` under it. There is no list of linked folders.
+  1. The field takes the two forms of SM-TW-RA-1. They are sent as `{ url, branch: "", path: "" }`.
+  2. The repository is looked at (`team_knowledge.workspace_share_preview`) 600 ms after the last key when the text is such an address, and at once when the person leaves the field. The same address is not looked at twice. Meanwhile the status line says `team-ws-share-looking`.
+  3. When the text no longer names the repository that was looked at, the preview goes and **Share** is disabled.
+  4. Any other text, a folder's address too, → `team-ws-share-address-invalid` when the person leaves the field, and nothing is sent.
+  5. A workspace that shares knowledge already keeps its own folder, as SM-TW-2 says. **Open a team workspace…** still takes a folder's address, for team workspaces that were shared in one.
+
+| Message id | en-GB |
+|---|---|
+| `team-ws-share-address` | The address of a GitHub or GitLab repository |
+| `team-ws-share-address-hint` | Ordin keeps the workspace at the top of the repository. One repository holds one team workspace. |
+| `team-ws-share-address-invalid` | Paste the repository's address, such as https://github.com/team/space or git@github.com:team/space.git. |
+| `team-ws-share-looking` | Looking at the repository… |
+| `team-ws-error-folder-taken` | This repository already holds a team workspace. Open it with Open a team workspace… instead. |
+
+```gherkin
+  Scenario: Happy path — a pasted address is looked at without leaving the field (SM-TW-RA-2)
+    When "https://github.com/acme/supplier-team.git" is pasted and 600 ms pass
+    Then workspace_share_preview is sent once with url "https://github.com/acme/supplier-team", an empty branch and an empty path
+    And Share is offered with the preview
+
+  Scenario: Error path — an address that is not a repository's (SM-TW-RA-2)
+    When "https://github.com/acme/supplier-team/tree/main/knowledge" is entered and the field is left
+    Then the dialog asks for the repository's address and nothing is sent
+```
+
 ## Amendment 2026-12-07 — Each repository is removed from its own row (SM-CG-RM-1) (amends SM-CG-1, SM-CG-2; UX guidelines §4; Approved 2026-12-07)
 
 > **Status:** Approved by the user 2026-12-07 (smoke-test report: "it tries to remove the first one. also there does not seem to be a remove repo link on the context menu for each repo"). Every other rule stays in force.
@@ -11793,7 +11823,7 @@ Feature: The two overlap maps are drawn alike (SM-RG-62)
 
 - **SM-RG-63 Sharing in Settings › Architecture registers.** A register's page has **Sharing with your team** in place of **Your team**.
   1. *Not shared:* "This register is on this computer only." and **Share with your team…**.
-  2. That opens a form in the place of the section, with the field **Where your team keeps it**, and under it "The address of a repository on GitHub or GitLab, or of a folder in it. Everyone who can open it can read the register." The repositories of the team workspaces that use this register are offered under the field; choosing one fills it.
+  2. That opens a form in the place of the section, with the field **Where your team keeps it**, and under it "The address of a repository on GitHub or GitLab. Ordin keeps the register in the folder architecture-register at the top of it. One repository holds one shared register, and everyone who can open the repository can read it." (*amended 2026-12-28; user decision: "the register share should only accept the repo address too"*). The address of a folder is refused by **Look** with the sentence of `RGS_SHARED_ADDRESS`. The repositories of the team workspaces that use this register are offered under the field; choosing one fills it.
   3. **Look** reads the place. The form then says one of:
      - "acme/architecture holds no register yet. Yours will be there when you publish."
      - "This place holds the register Payments programme, with 214 items. You will get them. Your own 12 items stay, for you to publish."
@@ -11850,6 +11880,9 @@ Feature: The register shared with a team, without a server (SM-RG-63 to SM-RG-68
     Given the same element was changed by a colleague
     When the person publishes
     Then the review names it and nothing was published
+  Scenario: Error path — the address of a folder
+    When the person gives "https://github.com/acme/architecture/tree/main/docs" and presses Look
+    Then the sentence of RGS_SHARED_ADDRESS stands under the field and Connect is disabled
   Scenario: Error path — no access
     When Look answers RGS_SHARED_NO_ACCESS
     Then its sentence stands under the field and Connect is disabled
@@ -11918,6 +11951,87 @@ Feature: Improvements, tickets and words (SM-GR, SM-WD-1)
     Then no shown text in the four languages holds the word, and Stop ends every agent's run
   Scenario: Edge case — keyboard only
     Then the card, the sheet and the list of changes can be used with the keyboard alone
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-30 — Architecture without set-up (SM-RG-71 to SM-RG-73) (ADR-151; UX-A132)
+
+> **Status:** Decided by the user 2026-12-30 ("yes, build all four improvements") after the smoke test; wording and details are for the user's approval with the test app. derivedFromHld: 0.99.43 (decision 151, UX-A132). Amends SM-RG-32, SM-RG-49, SM-RG-50, SM-RG-57, SM-RG-64 and SM-RG-69. Data: RegisterService.md RGS-FR-1, RGS-FR-2; OrdinDesktop.md DSK-RG-17.
+
+- **SM-RG-71 Ready at once.** Showing **Architecture** makes the workspace's register, so its screens open on an empty list. The question of SM-RG-32 stays for a workspace that has none all the same: its register was deleted, or its team offers one, which is then chosen at first. An open question gives way within 5 seconds once Ordin has made the register.
+- **SM-RG-72 Words.** What is about the one architecture of the workspace does not say "register": the heading is **Architecture**, and the entries and titles are **Add an element…**, **Add a target…**, **Add a pattern…** and **Add a principle…**, without a name. The name of the register stays under the heading. "Register" is said where one is chosen, copied from, renamed, shared by its address or deleted. "Main register" is said nowhere.
+- **SM-RG-73 Shared in the team workspace's repository.** In a team workspace whose repository the person may write, and whose team shares no architecture, while this one is on this computer only:
+  1. The element list has the line "Only on this computer. Your team cannot see it." with **Share with your team…**, and the menu of SM-RG-57 has the same entry, before **Publish…**.
+  2. It opens a page that names the repository. No address is asked. The place is looked at when the page opens; what it holds, or why it cannot be used, is said as in SM-RG-63. **Share** is the one main action. It connects the register and offers it in the workspace.
+  3. Afterwards, when there are changes to publish, the review of **Publish…** is open. Nothing is sent before the person publishes.
+  4. Elsewhere the form in Settings with an address stays (SM-RG-63).
+
+```gherkin
+Feature: Architecture without set-up (SM-RG-71 to SM-RG-73)
+  Scenario: Happy path — shared without an address
+    Given a team workspace with 3 items that are on this computer only
+    When the person chooses Share with your team… and Share
+    Then the register is connected to the workspace's repository, and the review shows the 3 items
+    And nothing was sent
+  Scenario: Edge cases — not a team workspace, only reading, the team has one already
+    Then neither the line nor the entry is there
+  Scenario: Edge case — the team offers one
+    When the question of SM-RG-32 is shown
+    Then the team's register is chosen
+  Scenario: Error path — the place is used by another register
+    Then the page says which, and Share is disabled
+  Scenario: Error path — the repository cannot be reached
+    Then the page says so with Try again
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-30 — Shared with the workspace (SM-RG-74) (ADR-151; UX-A133)
+
+> **Status:** Decided by the user 2026-12-30 ("yes, share it automatically and keep Publish") after the smoke test; wording and details are for the user's approval with the test app. derivedFromHld: 0.99.44 (decision 152, UX-A133). Amends SM-RG-73 and SM-TW-2. Data: OrdinDesktop.md DSK-RG-18.
+
+- **SM-RG-74**
+  1. While `register_waits` is true, the line of SM-RG-73 says "Only on this computer for now. Ordin is connecting it to your team's repository.", without a button, and no menu has **Share with your team…**.
+  2. **Share with your team…** (SM-RG-73) stays where Ordin does not share by itself. When other workspaces use the register too, its page names them and says that the team will see everything in it.
+  3. Once it is shared, the element list says how many changes the team can't see yet, with **Publish…** beside it, while there are any and the review is not open.
+  4. The window that shares a workspace through a repository says that its architecture is included and that the team sees what is published; or that it is not included, because another workspace uses it too. It says nothing when the workspace shows no architecture.
+
+```gherkin
+Feature: Shared with the workspace (SM-RG-74)
+  Scenario: Happy path — Ordin shares it
+    Given register_waits is true
+    Then the line has no button and the menu no Share with your team…
+  Scenario: Happy path — what the team cannot see
+    Given a shared register with 3 changes
+    Then the element list says "3 changes your team can't see yet." with Publish…
+  Scenario: Edge case — another workspace uses it too
+    Then the page of Share with your team… names it
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-30 — No Publish where Ordin keeps it in step (SM-RG-75) (ADR-151; UX-A134)
+
+> **Status:** Decided by the user 2026-12-30 ("the sync should be seamless in the same way as the sync of the rest of the workspace items"), which replaces "keep Publish" for team workspaces; wording and details are for the user's approval with the test app. derivedFromHld: 0.99.45 (decision 153, UX-A134). Amends SM-RG-64 and SM-RG-73, and replaces SM-RG-74 item 3 for a register in step. Data: OrdinDesktop.md DSK-RG-19.
+
+- **SM-RG-75** While `shared.in_step` is true:
+  1. No menu, button or line has **Publish…** or **Get your team's changes**.
+  2. The element list says "3 changes are on their way to your team." while there are any. When `held` is above 0 it says "2 changes could not go to your team." with **See which**, which opens the review. While there are conflicts, the line of the conflicts stands there instead.
+  3. When the look at the shared place finds newer items, they are taken at once, without a line.
+  4. The page that deletes items says that they are deleted for the team too.
+  5. The page of **Share with your team…** says that the architecture is kept in step like the rest of the workspace, and **Share** leads back to the element list.
+  6. The window that shares a workspace names the architecture among what is shared, without a word about publishing.
+
+```gherkin
+Feature: No Publish where Ordin keeps it in step (SM-RG-75)
+  Scenario: Happy path — a change is on its way
+    Given a register in step with 1 change
+    Then the list says so, and nothing offers Publish or Get your team's changes
+  Scenario: Edge case — the team has newer items
+    Then they are taken without a press
+  Scenario: Error path — changes that cannot go
+    Then the list counts them, with See which
 ```
 
 **Gaps:** None.

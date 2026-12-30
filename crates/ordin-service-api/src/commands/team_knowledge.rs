@@ -14,6 +14,7 @@
 //! `TeamKnowledgeService.md` (*Public Interface (additions)*) with 2C wire §18's shapes.
 //! `open_workspace`, `allow_grant` and `decline_grant` are person-only (SVC-TW-2).
 
+use ordin_types::domain::register::FolderPlace;
 use ordin_types::prelude::*;
 use ordin_types::wire::ContentRef;
 use serde::{Deserialize, Serialize};
@@ -319,6 +320,10 @@ pub struct TeamWorkspaceOpenPreview {
     pub knowledge: TeamCounts,
     /// "acme/supplier-team › knowledge › results" or the link's display name.
     pub results: String,
+    /// The name of the register the workspace names.
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-RG-3
+    #[serde(default)]
+    pub register: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -468,6 +473,30 @@ pub struct TeamWorkspaceStatus {
     // spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-4
     #[serde(default)]
     pub folders_copied: Vec<TeamFolderCopied>,
+    /// The register the workspace names; null when it names none.
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-RG-5
+    #[serde(default)]
+    pub register: Option<TeamRegister>,
+    /// It is not used here and has not been declined on this computer.
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-RG-5
+    #[serde(default)]
+    pub register_offered: bool,
+    /// Ordin is connecting this workspace's own register to its repository.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-18
+    #[serde(default)]
+    pub register_waits: bool,
+}
+
+/// The register the team of a workspace uses, by its address.
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-RG-3
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct TeamRegister {
+    pub place: FolderPlace,
+    /// 1–80 characters.
+    pub name: String,
+    pub changed_by: String,
+    pub changed_at: Timestamp,
 }
 
 /// One live team documents folder (W-SY-4).
@@ -708,7 +737,8 @@ shape_only!(
 
 /// `url`: 1–2,048 bytes.
 const URL_MAX_BYTES: usize = 2048;
-/// `branch`: 1–255 bytes; 0–255 when opening, where empty means the default branch (SVC-TW-RA-1).
+/// `branch`: 1–255 bytes; 0–255 when a team workspace is opened or shared, where empty means the
+/// default branch (SVC-TW-RA-1, SVC-TW-RA-2).
 const BRANCH_MAX_BYTES: usize = 255;
 /// `path`: at most 1,024 bytes, no `..`.
 const PATH_MAX_BYTES: usize = 1024;
@@ -716,15 +746,9 @@ const PATH_MAX_BYTES: usize = 1024;
 const NAME_MAX_CHARS: usize = 80;
 
 /// The repository folder of a team workspace, checked as SVC-TW-1 states; `at` is the pointer of the
-/// object that holds the three fields. Everything that depends on the folder is the owner's.
+/// object that holds the three fields. An empty `branch` is the default branch (SVC-TW-RA-1).
+/// Everything that depends on the folder is the owner's.
 // spec: ordin-desktop/components/ServiceApi#SVC-TW-1
-fn check_folder(url: &str, branch: &str, path: &str, at: &str) -> Result<(), InputRejection> {
-    rules::bytes(branch, 1, BRANCH_MAX_BYTES, &format!("{at}/branch"))?;
-    check_open_folder(url, branch, path, at)
-}
-
-/// The folder of an open (preview or open): as `check_folder`, but an empty `branch` is the default
-/// branch (SVC-TW-RA-1).
 // spec: ordin-desktop/components/ServiceApi#SVC-TW-RA-1
 pub(crate) fn check_open_folder(
     url: &str,
@@ -741,12 +765,14 @@ pub(crate) fn check_open_folder(
     Ok(())
 }
 
-/// A new folder named by a share's `TeamFolderChoice` is checked as the open inputs are.
+/// A new folder named by a share's `TeamFolderChoice` is checked as the open inputs are, an empty
+/// `branch` among them.
+// spec: ordin-desktop/components/ServiceApi#SVC-TW-RA-2
 fn check_choice(choice: &TeamFolderChoice) -> Result<(), InputRejection> {
     match choice {
         TeamFolderChoice::Link { .. } | TeamFolderChoice::TeamServer { .. } => Ok(()),
         TeamFolderChoice::NewFolder { url, branch, path } => {
-            check_folder(url, branch, path, "/choice")
+            check_open_folder(url, branch, path, "/choice")
         }
     }
 }
@@ -1124,13 +1150,11 @@ mod tests {
         assert!(passes::<TeamKnowledgeWorkspaceOpenPreviewInput>(
             json!({ "url": URL, "branch": "", "path": "" })
         ));
-        // A share's new folder still needs its branch (SVC-TW-RA-1 changes only the open inputs).
-        assert_eq!(
-            refusal::<TeamKnowledgeWorkspaceSharePreviewInput>(json!({ "ws": WS,
-                "choice": { "kind": "new_folder", "url": URL, "branch": "", "path": "" } }))
-            .as_deref(),
-            Some("/input/choice/branch")
-        );
+        // SVC-TW-RA-2: so it is in a share's new folder.
+        assert!(passes::<TeamKnowledgeWorkspaceSharePreviewInput>(
+            json!({ "ws": WS,
+                "choice": { "kind": "new_folder", "url": URL, "branch": "", "path": "" } })
+        ));
         let bad_choice = json!({ "ws": WS,
             "choice": { "kind": "new_folder", "url": URL, "branch": "main", "path": "../x" },
             "results": { "kind": "team_folder" } });

@@ -41,6 +41,7 @@
   import { folderSizeLine, splitFolderAddress, TeamController, teamErrorMessage } from './team.svelte';
   import TeamGrantCard from './TeamGrantCard.svelte';
   import { offersTeamWorkspace, PLACE_STATE_MESSAGE, TeamGrants, teamWorkspaceProblem } from './team-workspace.svelte';
+  import TeamRegisterOffer from './TeamRegisterOffer.svelte';
   import TeamWorkspaceShareDialog from './TeamWorkspaceShareDialog.svelte';
   import { appOrNull } from './util';
 
@@ -287,6 +288,7 @@
           <ErrorLine error={offerErrors[folder.source_link_id] ?? null} />
         </div>
       {/each}
+      {#if teamWs.register_offered && teamWs.register}<TeamRegisterOffer {backend} {workspaceId} name={teamWs.register.name} onanswered={() => void c.load()} onsignin={signIn} />{/if}
       <!-- SM-TW-5: the team panel's lines. -->
       {#each teamWs.places as place (place.key)}
         {@const line = PLACE_STATE_MESSAGE[place.state]}

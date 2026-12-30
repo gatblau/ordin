@@ -43,6 +43,15 @@ const PERSON_ONLY_COMMANDS: &[&str] = &[
     "leanix.disconnect",
     "leanix.set_access",
     "leanix.try_again",
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-13
+    "register.look_at_folder",
+    "register.connect_folder",
+    "register.stop_sharing",
+    "register.check_shared",
+    "register.left_out",
+    "register.open_shared",
+    "team_knowledge.accept_register",
+    "team_knowledge.decline_register",
 ];
 
 fn workspace_manifest() -> std::path::PathBuf {

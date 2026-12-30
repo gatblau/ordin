@@ -82,7 +82,7 @@
 {/snippet}
 
 <section class="landscape by-{kebab(colourBy.replace('field:', ''))}" aria-labelledby="register-landscape-heading" data-widget="landscape-map">
-  <WidgetHeader id="register-landscape-heading" title={t('register-landscape')} {tier} revision={answer?.revision ?? null}>
+  <WidgetHeader id="register-landscape-heading" title={t('register-landscape')} {tier}>
     {#snippet controls()}
       <ModelSelect options={models(every)} bind:value={model} />
       <label class="field">{t('register-colour-by')} <select name="colour" value={colourBy} onchange={(e) => (colourBy = e.currentTarget.value as ColourBy)}>{#each COLOURS as c (c)}<option value={c}>{label(c)}</option>{/each}</select></label>

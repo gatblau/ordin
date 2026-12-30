@@ -72,6 +72,18 @@ pub fn open_or_init(path: &Path, url: &str) -> Result<Repository, GitFailure> {
     Ok(repo)
 }
 
+/// Puts the branch as one copy has it into another, from disk to disk.
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-RG-7
+pub fn copy_branch(from: &Path, to: &Path, url: &str, branch: &str) -> Result<(), GitFailure> {
+    let repo = open_or_init(to, url)?;
+    let from = from.to_str().ok_or(GitFailure::Disk)?;
+    let mut remote = repo.remote_anonymous(from).map_err(disk)?;
+    let at = format!("refs/remotes/origin/{branch}");
+    remote
+        .fetch(&[format!("+{at}:{at}")], None, None)
+        .map_err(disk)
+}
+
 /// One fetch of `refs/heads/<branch>` into `refs/remotes/origin/<branch>`; the fetched tip.
 /// `None` when the remote holds no branch at all (TW-ER-1: an empty repository).
 // spec: ordin-desktop/components/TeamKnowledgeService#TW-ER-1
@@ -316,6 +328,18 @@ fn apply(
         return Ok(None);
     }
     builder.write().map(Some).map_err(disk)
+}
+
+/// SA-TEAM-03: the person's email, else the clone's `user.email`, else a reserved name.
+pub fn author_email(repo: &Repository, email: Option<String>) -> String {
+    email
+        .or_else(|| {
+            repo.config()
+                .ok()
+                .and_then(|c| c.get_string("user.email").ok())
+                .filter(|e| !e.trim().is_empty())
+        })
+        .unwrap_or_else(|| "team-knowledge@ordin.invalid".to_owned())
 }
 
 /// True when `tip` is `commit` or descends from it.

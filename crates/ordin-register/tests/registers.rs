@@ -58,6 +58,7 @@ async fn a_register_is_made_named_and_listed() {
         elements: 0,
         team: None,
         main_of: vec![workspace],
+        shared: None,
     };
     assert_eq!(made, expected);
 

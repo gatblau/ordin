@@ -28,6 +28,9 @@ use sqlx::{Sqlite, SqliteConnection, Transaction};
 
 use crate::connector::Content;
 use crate::error::RegisterError;
+use crate::folder::label;
+use crate::folder_publish::Sending;
+use crate::folder_sync::unshare;
 use crate::model::{
     PublishAsker, PublishOutcome, PublishRequest, PullOutcome, RegisterRead, RegisterReadAnswer,
     RegisterReadOf, RegisterStatus, ReportKey, SharedItem, SharedPullPage,
@@ -59,6 +62,8 @@ pub(crate) struct Waiting {
     agent: String,
     /// The workspace the agent asked from.
     workspace_id: WorkspaceId,
+    /// The items on the card.
+    items: HashSet<RegisterItemId>,
 }
 
 /// The team the register is connected to, and the last revision pulled from it.
@@ -69,15 +74,22 @@ pub(crate) struct Connected {
     pub pulled: i64,
 }
 
+/// Where an agent asks to publish to.
+enum Asked {
+    Team(Connected, TeamMembershipView),
+    /// The label of the place.
+    Folder(String),
+}
+
 /// The change set of a publish with the rows it was built from.
-struct Collected {
-    rows: Vec<ItemRow>,
-    planning: Vec<PlanningRow>,
+pub(crate) struct Collected {
+    pub rows: Vec<ItemRow>,
+    pub planning: Vec<PlanningRow>,
     changes: Vec<RegisterChange>,
 }
 
 impl Collected {
-    fn hash(&self) -> Result<String, RegisterError> {
+    pub(crate) fn hash(&self) -> Result<String, RegisterError> {
         let bytes = serde_json::to_vec(&self.changes)?;
         Ok(Sha256::digest(bytes)
             .iter()
@@ -85,7 +97,26 @@ impl Collected {
             .collect())
     }
 
-    fn count(&self) -> usize {
+    fn ids(&self) -> HashSet<RegisterItemId> {
+        let records = self.planning.iter().map(|row| row.record.id());
+        self.rows.iter().map(|row| row.id).chain(records).collect()
+    }
+
+    pub(crate) fn states(&self) -> impl Iterator<Item = Stored> + '_ {
+        let rows = self.rows.iter().map(|row| row.state);
+        rows.chain(self.planning.iter().map(|row| row.state))
+    }
+
+    pub(crate) fn versions(&self) -> impl Iterator<Item = (RegisterItemId, i64)> + '_ {
+        let rows = self.rows.iter().map(|row| (row.id, row.version));
+        rows.chain(
+            self.planning
+                .iter()
+                .map(|row| (row.record.id(), row.version)),
+        )
+    }
+
+    pub(crate) fn count(&self) -> usize {
         self.rows.len() + self.planning.len()
     }
 
@@ -154,7 +185,10 @@ fn planning_change(row: &PlanningRow) -> Result<RegisterChange, RegisterError> {
 
 /// The state of an item once a change set that held it is accepted. An item written while the set was
 /// on its way keeps its new content as a change on top of that revision.
-fn accepted_state(sent: (Stored, i64), now: (Stored, i64)) -> Result<Stored, RegisterError> {
+pub(crate) fn accepted_state(
+    sent: (Stored, i64),
+    now: (Stored, i64),
+) -> Result<Stored, RegisterError> {
     if sent == now {
         return store::transition(Some(now.0), Event::PublishAccepted);
     }
@@ -185,7 +219,7 @@ fn reads_planning(request: &RegisterRead) -> bool {
 }
 
 /// What became of one pulled item.
-enum Applied {
+pub(crate) enum Applied {
     Updated,
     Conflict,
     /// The desktop has it already.
@@ -241,6 +275,12 @@ impl Register {
         if before.is_some_and(|b| b.backend == backend && b.team == team_id) {
             return self.status().await;
         }
+        // One register has one place: a team, or the folder of a repository.
+        // spec: ordin-desktop/components/RegisterService#RGS-GS-1
+        let foldered = self.folder().await?.is_some();
+        if foldered {
+            self.settle_to_leave().await?;
+        }
         let writer = self.inner.write.lock().await;
         let mut tx = store::begin(&self.inner.pool).await?;
         // spec: ordin-desktop/components/RegisterService#RGS-NR-7
@@ -256,23 +296,11 @@ impl Register {
         if taken.is_some() {
             return Err(RegisterError::TeamTaken);
         }
-        if before.is_some() {
+        if before.is_some() || foldered {
             // An item with another team's base revision keeps its content and becomes new for the new team; an
             // item deleted for the old team was never in the new one, so it is removed.
             // spec: ordin-desktop/components/RegisterService#RGS-WR-10
-            for sql in [
-                "DELETE FROM register_conflicts WHERE register_id = ?",
-                "UPDATE register_items SET state = 'removed', base_revision = NULL WHERE register_id = ? AND state IN ('deleted','removed')",
-                "UPDATE register_items SET state = 'new', base_revision = NULL WHERE register_id = ? AND state IN ('clean','edited','conflicting')",
-                "DELETE FROM register_planning_conflicts WHERE register_id = ?",
-                "UPDATE register_planning SET state = 'removed', base_revision = NULL WHERE register_id = ? AND state IN ('deleted','removed')",
-                "UPDATE register_planning SET state = 'new', base_revision = NULL WHERE register_id = ? AND state IN ('clean','edited','conflicting')",
-            ] {
-                sqlx::query(sql)
-                    .bind(self.id.to_string())
-                    .execute(&mut *tx)
-                    .await?;
-            }
+            unshare(&mut tx, self.id).await?;
         }
         sqlx::query(
             "UPDATE register_registers SET backend_id = ?, team_id = ?, last_pull_revision = 0, last_pull_at = NULL, \
@@ -286,6 +314,10 @@ impl Register {
         tx.commit().await?;
         drop(writer);
         lock(&self.inner.newest).remove(&self.id);
+        if foldered {
+            self.after_change().await;
+            self.service().tell_places().await;
+        }
         self.withdraw_cards().await?;
         tracing::info!(target: "ordin::register", team_id = %team_id, "register.connected");
         self.status().await
@@ -317,6 +349,9 @@ impl Register {
         &self,
         request: RegisterRead,
     ) -> Result<RegisterReadAnswer, RegisterError> {
+        if let Some(folder) = self.folder().await? {
+            return self.read_folder(folder, request).await;
+        }
         let connected = self.connected().await?;
         let answer: Result<RegisterReadAnswer, RegisterError> = self
             .ask(
@@ -386,6 +421,9 @@ impl Register {
         request: PublishRequest,
         asked_by: PublishAsker,
     ) -> Result<PublishOutcome, RegisterError> {
+        if self.folder().await?.is_some() {
+            return self.publish_to_folder(request, asked_by).await;
+        }
         let connected = self.connected().await?;
         let team = self.membership(connected).await?;
         match asked_by {
@@ -403,8 +441,57 @@ impl Register {
                 let collected = self.collect(request.items.as_deref()).await?;
                 self.check_server(connected, &collected).await?;
                 self.ask_person(
-                    connected,
-                    &team,
+                    &Asked::Team(connected, team),
+                    collected,
+                    request,
+                    run_id,
+                    agent_name,
+                    workspace_id,
+                )
+                .await
+            }
+        }
+    }
+
+    /// The publish of a register that is shared through a repository. An agent's gets first, so that a
+    /// conflict is met before the person is asked.
+    // spec: ordin-desktop/components/RegisterService#RGS-GS-13
+    async fn publish_to_folder(
+        &self,
+        request: PublishRequest,
+        asked_by: PublishAsker,
+    ) -> Result<PublishOutcome, RegisterError> {
+        let _team = self.inner.team.lock().await;
+        match asked_by {
+            PublishAsker::Person => {
+                self.send_to_folder(Sending {
+                    chosen: request.items.as_deref(),
+                    message: &request.message,
+                    agent: None,
+                    standing: None,
+                })
+                .await
+            }
+            PublishAsker::Agent {
+                run_id,
+                agent_name,
+                workspace_id,
+            } => {
+                self.settle_pending().await?;
+                let folder = self.folder().await?.ok_or(RegisterError::NotConnected)?;
+                self.get_shared(&folder).await?;
+                let collected = match self.collect(request.items.as_deref()).await {
+                    Err(RegisterError::ConflictsUnresolved { conflicts }) => {
+                        return Ok(PublishOutcome::Refused {
+                            conflicts,
+                            problems: Vec::new(),
+                        })
+                    }
+                    collected => collected?,
+                };
+                let place = label(&folder.place.repository, &folder.place.folder);
+                self.ask_person(
+                    &Asked::Folder(place),
                     collected,
                     request,
                     run_id,
@@ -468,7 +555,10 @@ impl Register {
     }
 
     /// The chosen changed items, or every one, with what they need to be accepted.
-    async fn collect(&self, chosen: Option<&[RegisterItemId]>) -> Result<Collected, RegisterError> {
+    pub(crate) async fn collect(
+        &self,
+        chosen: Option<&[RegisterItemId]>,
+    ) -> Result<Collected, RegisterError> {
         let _writer = self.inner.write.lock().await;
         let all: HashMap<RegisterItemId, ItemRow> = store::load_many(
             &self.inner.pool,
@@ -663,7 +753,10 @@ impl Register {
                     json!({ "conflicts": conflicts.iter().take(1_000).collect::<Vec<_>>() }),
                 )
                 .await;
-                Ok(PublishOutcome::Refused { conflicts })
+                Ok(PublishOutcome::Refused {
+                    conflicts,
+                    problems: Vec::new(),
+                })
             }
             Err(error) => Err(error),
         }
@@ -711,8 +804,7 @@ impl Register {
     #[allow(clippy::too_many_arguments)]
     async fn ask_person(
         &self,
-        connected: Connected,
-        team: &TeamMembershipView,
+        place: &Asked,
         collected: Collected,
         request: PublishRequest,
         run_id: RunId,
@@ -720,9 +812,7 @@ impl Register {
         workspace_id: WorkspaceId,
     ) -> Result<PublishOutcome, RegisterError> {
         let hash = collected.hash()?;
-        let (names, text) = self
-            .card_text(connected, &collected, &request.message)
-            .await?;
+        let (names, text) = self.card_text(place, &collected, &request.message).await?;
         let count = names.len();
         let named = if count > CARD_AFFECTS {
             CARD_AFFECTS - 1
@@ -741,7 +831,11 @@ impl Register {
                 label: format!("{} more items", count - named),
             });
         }
-        let where_line = cut(&format!("The register of {}", team.team_name), 200);
+        let where_line = match place {
+            Asked::Team(_, team) => format!("The register of {}", team.team_name),
+            Asked::Folder(label) => format!("The register in {label}"),
+        };
+        let where_line = cut(&where_line, 200);
         // spec: ordin-desktop/components/RegisterService#RGS-NR-6
         let register = self.name(&mut *self.inner.pool.acquire().await?).await?;
         let consequence =
@@ -785,6 +879,7 @@ impl Register {
                 request,
                 agent,
                 workspace_id,
+                items: collected.ids(),
             },
         );
         sqlx::query(
@@ -806,7 +901,7 @@ impl Register {
     /// field before and after, and deleted items.
     async fn card_text(
         &self,
-        connected: Connected,
+        place: &Asked,
         collected: &Collected,
         message: &str,
     ) -> Result<(Vec<String>, String), RegisterError> {
@@ -836,7 +931,7 @@ impl Register {
                 _ => format!("Changed: {name}"),
             };
             if let (Stored::Draft(DraftState::Edited), Some(id)) = (state, id) {
-                if let Some(before) = self.published_body(connected, id, base_revision).await? {
+                if let Some(before) = self.published_body(place, id, base_revision).await? {
                     for field in differing_fields(&before, &body) {
                         let shown = |from: &Map<String, Value>| match from.get(&field) {
                             None | Some(Value::Null) => "nothing".to_owned(),
@@ -869,7 +964,7 @@ impl Register {
         Ok((names, text))
     }
 
-    async fn name_of(
+    pub(crate) async fn name_of(
         &self,
         row: &ItemRow,
         body: &Map<String, Value>,
@@ -899,7 +994,10 @@ impl Register {
 
     /// A planning record on the card: its kind and what it is called.
     // spec: ordin-desktop/components/RegisterService#RGS-TP-14
-    async fn planning_name(&self, record: &PlanningRecord) -> Result<String, RegisterError> {
+    pub(crate) async fn planning_name(
+        &self,
+        record: &PlanningRecord,
+    ) -> Result<String, RegisterError> {
         let mut conn = self.inner.pool.acquire().await?;
         let app = |id: RegisterItemId| {
             sqlx::query_scalar::<_, Option<String>>(
@@ -982,10 +1080,23 @@ impl Register {
     /// any more.
     async fn published_body(
         &self,
-        connected: Connected,
+        place: &Asked,
         id: RegisterItemId,
         base_revision: Option<i64>,
     ) -> Result<Option<Map<String, Value>>, RegisterError> {
+        let connected = match place {
+            Asked::Team(connected, _) => *connected,
+            Asked::Folder(_) => {
+                let body: Option<String> = sqlx::query_scalar(
+                    "SELECT body FROM register_shared WHERE register_id = ? AND id = ?",
+                )
+                .bind(self.id.to_string())
+                .bind(id.to_string())
+                .fetch_optional(&self.inner.pool)
+                .await?;
+                return Ok(body.map(|body| serde_json::from_str(&body)).transpose()?);
+            }
+        };
         let request = RegisterRead::History {
             id,
             from: None,
@@ -1042,6 +1153,23 @@ impl Register {
         Ok(())
     }
 
+    /// Withdraws the cards that list one of these items.
+    // spec: ordin-desktop/components/RegisterService#RGS-GS-10
+    pub(crate) async fn withdraw_cards_with(
+        &self,
+        changed: &HashSet<RegisterItemId>,
+    ) -> Result<(), RegisterError> {
+        for (register, id) in pending_cards(&self.inner).await? {
+            let lists = lock(&self.inner.waiting)
+                .get(&id)
+                .is_some_and(|waiting| !waiting.items.is_disjoint(changed));
+            if register == self.id && lists {
+                self.withdraw_card(id).await?;
+            }
+        }
+        Ok(())
+    }
+
     /// Whether the card was still waiting.
     async fn withdraw_card(&self, id: ApprovalId) -> Result<bool, RegisterError> {
         let waited = self.settle_request(id, "withdrawn").await?;
@@ -1077,7 +1205,10 @@ impl Register {
             self.settle_request(id, "withdrawn").await?;
             return Ok(());
         }
-        let connected = self.connected().await?;
+        let connected = match self.folder().await? {
+            Some(_) => None,
+            None => Some(self.connected().await?),
+        };
         let collected = match &waiting {
             Some(waiting) => match self.collect(waiting.request.items.as_deref()).await {
                 Ok(collected) => Some(collected),
@@ -1098,14 +1229,23 @@ impl Register {
         if !self.settle_request(id, "sent").await? {
             return Ok(());
         }
-        let outcome = self
-            .send(
-                connected,
-                collected,
-                &waiting.request.message,
-                Some(waiting.agent),
-            )
-            .await;
+        let message = &waiting.request.message;
+        let outcome = match connected {
+            Some(connected) => {
+                self.send(connected, collected, message, Some(waiting.agent))
+                    .await
+            }
+            // spec: ordin-desktop/components/RegisterService#RGS-GS-13
+            None => {
+                self.send_to_folder(Sending {
+                    chosen: waiting.request.items.as_deref(),
+                    message,
+                    agent: Some((&waiting.agent, id, &hash)),
+                    standing: None,
+                })
+                .await
+            }
+        };
         // A send that failed on the way marks the request refused; the changes stay in the draft for another
         // publish.
         // spec: ordin-desktop/components/RegisterService#RGS-WR-8
@@ -1127,6 +1267,12 @@ impl Register {
     // spec: ordin-desktop/components/RegisterRuntime#register_shared.pull
     pub async fn pull(&self) -> Result<PullOutcome, RegisterError> {
         let _team = self.inner.team.lock().await;
+        if self.folder().await?.is_some() {
+            self.settle_pending().await?;
+            // The settling may have moved the state.
+            let folder = self.folder().await?.ok_or(RegisterError::NotConnected)?;
+            return Ok(self.get_shared(&folder).await?.outcome);
+        }
         let connected = self.connected().await?;
         let mut since = connected.pulled;
         let mut cursor: Option<String> = None;
@@ -1134,6 +1280,7 @@ impl Register {
             updated: 0,
             new_conflicts: 0,
             revision: SharedRevision(since),
+            left_out: 0,
         };
         let mut waiting: Vec<SharedItem> = Vec::new();
         loop {
@@ -1248,7 +1395,7 @@ impl Register {
     }
 
     /// One pulled planning record, by the same table as [`Self::apply_shared`].
-    async fn apply_planning(
+    pub(crate) async fn apply_planning(
         &self,
         tx: &mut Transaction<'_, Sqlite>,
         item: &SharedItem,
@@ -1403,7 +1550,7 @@ impl Register {
     }
 
     /// One pulled item by the table of Internal Logic 4: a local edit or deletion is never overwritten.
-    async fn apply_shared(
+    pub(crate) async fn apply_shared(
         &self,
         tx: &mut Transaction<'_, Sqlite>,
         item: &SharedItem,
@@ -1580,7 +1727,7 @@ impl Register {
     }
 
     /// The Journal entry of a publish; it names counts and ids, never the items' text.
-    async fn record(&self, kind: &str, summary: String, data: Value) {
+    pub(crate) async fn record(&self, kind: &str, summary: String, data: Value) {
         let entry = NewJournalEntry {
             kind: kind.to_owned(),
             component: "register".to_owned(),
@@ -1721,7 +1868,7 @@ impl RegisterService {
     }
 }
 
-fn cut(text: &str, max: usize) -> String {
+pub(crate) fn cut(text: &str, max: usize) -> String {
     if text.chars().count() <= max {
         return text.to_owned();
     }

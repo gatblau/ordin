@@ -45,6 +45,20 @@ pub(crate) fn team_source_ref(f: &TeamAgentFolder) -> AgentRepositoryRef {
     AgentRepositoryRef::Address(address)
 }
 
+/// The repository a team names an agent by: an agent of the person's own *My agents* is named by
+/// the team folder's `agents/`, where its files travel.
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-LA-1
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-LA-2
+pub(crate) fn team_repository(
+    repository: &AgentRepositoryRef,
+    folder: &TeamAgentFolder,
+) -> AgentRepositoryRef {
+    match repository {
+        AgentRepositoryRef::Address(a) if a == files::MY_AGENTS_ADDRESS => team_source_ref(folder),
+        other => other.clone(),
+    }
+}
+
 impl TeamKnowledgeService {
     /// TW-SY-15 step 1: the binding's folder's `agents/` registered with the Catalogue Service.
     /// A failure is logged; the next get registers it again (step 3).
@@ -94,6 +108,8 @@ impl TeamKnowledgeService {
         id: &str,
         version: &str,
     ) -> Result<(TeamAgentFind, AgentRepositoryRef), TeamAgentError> {
+        let named = folder.map(|f| team_repository(repository, f));
+        let repository = named.as_ref().unwrap_or(repository);
         let found = self
             .deps
             .agents

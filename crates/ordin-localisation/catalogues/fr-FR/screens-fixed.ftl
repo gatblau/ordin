@@ -308,6 +308,8 @@ team-ws-preview-no-places = Aucun lieu n'est encore relié.
 team-ws-preview-stays = Reste sur cet ordinateur : { $names }
 team-ws-preview-agents = Agents
 team-ws-agent-access = { $agent }, qui peut { $access }
+team-ws-preview-architecture = L'architecture de cet espace de travail
+team-ws-preview-architecture-not = L'architecture de cet espace de travail n'est pas incluse, car un autre espace de travail l'utilise aussi. Vous pourrez la partager ensuite sous Architecture.
 team-ws-preview-knowledge = { $facts ->
     [one] 1 fait
    *[other] { $facts } faits
@@ -315,9 +317,14 @@ team-ws-preview-knowledge = { $facts ->
     [one] 1 page
    *[other] { $pages } pages
  }
+team-ws-preview-register = Registre d'architecture : { $name }
 team-ws-preview-results = Les résultats seront enregistrés dans { $place }
 team-ws-share-intro = Toute personne pouvant ouvrir ce dossier pourra ouvrir cet espace de travail avec les mêmes lieux et agents, voir ses résultats et voir ce que chacun a fait. Vos conversations restent les vôtres.
 team-ws-share-verb = Partager
+team-ws-share-address = L'adresse d'un dépôt GitHub ou GitLab
+team-ws-share-address-hint = Ordin range l'espace de travail à la racine du dépôt. Un dépôt contient un seul espace de travail d'équipe.
+team-ws-share-address-invalid = Collez l'adresse du dépôt, par exemple https://github.com/team/space ou git@github.com:team/space.git.
+team-ws-share-looking = Consultation du dépôt…
 team-ws-open-title = Ouvrir un espace de travail d'équipe
 team-ws-open-address = Collez l'adresse du dossier de l'équipe depuis GitHub ou GitLab
 team-ws-open-address-invalid = Collez l'adresse du dépôt, par exemple git@github.com:team/space.git, ou l'adresse d'un dossier telle que GitHub ou GitLab l'affiche.
@@ -438,7 +445,7 @@ team-ws-leave-title = Quitter { $workspace } ?
 team-ws-leave-body = Il reste sur cet ordinateur comme votre propre espace de travail, avec tout son contenu. Vous arrêtez de partager avec l'équipe et de recevoir ce qu'elle partage. Rien ne change dans le dossier de l'équipe.
 team-ws-leave-verb = Quitter
 team-ws-left = Vous avez quitté l'espace de travail d'équipe. Tout est toujours là.
-team-ws-error-folder-taken = Ce dossier contient déjà un espace de travail d'équipe. Ouvrez-le plutôt avec Ouvrir un espace de travail d'équipe…
+team-ws-error-folder-taken = Ce dépôt contient déjà un espace de travail d'équipe. Ouvrez-le plutôt avec « Ouvrir un espace de travail d'équipe… ».
 team-ws-problem-results-no-access = Vous ne pouvez pas ouvrir l'emplacement où l'équipe enregistre les résultats : vos résultats restent donc sur cet ordinateur.
 team-ws-problem-result-too-large = { $file } est trop volumineux pour être partagé ; il reste sur cet ordinateur.
 team-ws-problem-result-kept = Un collègue a enregistré un résultat portant le même nom : les deux sont conservés, et le vôtre s'appelle maintenant { $file }.
@@ -1416,6 +1423,10 @@ team-ws-copy-folder-some-stay = { $count } fichiers dépassent 50 Mo et restent 
 team-ws-folder-offer = { $folder } n'est que sur cet ordinateur. Le copier pour votre équipe ?
 team-ws-folder-copy = Copier dans le dossier de l'équipe
 team-ws-folder-keep = Garder sur cet ordinateur
+team-ws-register-offer = Votre équipe partage ici un registre d'architecture : { $name }.
+team-ws-register-instead = Cet espace de travail utilise { $now }. Il utilisera { $name } à la place. { $now } reste dans les paramètres.
+team-ws-register-use = L'utiliser
+team-ws-register-not-now = Pas maintenant
 team-ws-problem-document-too-large = { $file } est trop volumineux pour être partagé ; il reste sur cet ordinateur.
 team-ws-problem-workflow-not-taken = Le workflow { $name } n'a pas pu être ramené ici ; il est inchangé sur cet ordinateur.
 team-ws-change-page-changed = a modifié la page
@@ -1428,6 +1439,7 @@ team-ws-change-dashboard-removed = a supprimé le tableau de bord
 team-ws-change-minutes-changed = a modifié le compte rendu
 team-ws-change-minutes-removed = a supprimé le compte rendu
 team-ws-change-principles-changed = a modifié les principes et les limites
+team-ws-change-register-changed = a changé le registre d'architecture utilisé par l'espace de travail
 
 # SM-AU-2, SM-AU-3, SM-AU-4, SM-AU-12, SM-AU-14 (amendments 2026-02-26 and 2026-12-13; Approved by the user).
 tree-principles = Principes…

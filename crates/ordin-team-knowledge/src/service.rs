@@ -98,6 +98,11 @@ pub struct TeamKnowledgeService {
     pub(crate) tips: Mutex<HashMap<WorkspaceId, Tip>>,
     /// The workspaces with a receive waiting for a running command, after a feed event.
     pub(crate) feed_waiting: Mutex<std::collections::HashSet<WorkspaceId>>,
+    /// TW-RG-1: the lock of each repository's copy, and the copies that registers use, by repo key.
+    pub(crate) repo_locks: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
+    pub(crate) repos_used: Mutex<std::collections::HashSet<String>>,
+    /// TW-TD-1: the copies waiting to be tidied.
+    pub(crate) tidying: Arc<crate::tidy::Tidying>,
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) seams: Mutex<Seams>,
 }
@@ -209,6 +214,8 @@ impl TeamKnowledgeService {
                 (6, "team minutes", include_str!("sql/sqlite_v6.sql")),
                 // spec: ordin-desktop/components/TeamCarrier#team_carriers
                 (7, "team carriers", include_str!("sql/sqlite_v7.sql")),
+                // spec: ordin-desktop/components/TeamKnowledgeService#TW-RG-3
+                (8, "team registers", include_str!("sql/sqlite_v8.sql")),
             ],
             postgres: &[],
         }
@@ -236,6 +243,9 @@ impl TeamKnowledgeService {
             carriers: crate::carrier::Carriers::new(me.clone()),
             tips: Mutex::new(HashMap::new()),
             feed_waiting: Mutex::new(std::collections::HashSet::new()),
+            repo_locks: Mutex::new(HashMap::new()),
+            repos_used: Mutex::new(std::collections::HashSet::new()),
+            tidying: Arc::default(),
             #[cfg(any(test, feature = "test-support"))]
             seams: Mutex::new(Seams::default()),
         })
@@ -426,7 +436,7 @@ impl TeamKnowledgeService {
             let _ = store::delete_workspace(pool, ws).await;
         }
         self.carriers.forget(ws);
-        let _ = std::fs::remove_dir_all(self.clone_path(ws));
+        self.tidying.remove_copy(&self.clone_path(ws));
     }
 
     async fn link_removed(&self, ws: WorkspaceId, link: ordin_types::SourceLinkId) {
@@ -489,6 +499,13 @@ impl TeamKnowledgeService {
 
     // ---- Git ----
 
+    /// Test support (feature `test-support`, off in every shipped build): `<base>/<owner>/<name>.git`
+    /// stands in for every repository of a host.
+    #[cfg(feature = "test-support")]
+    pub fn use_test_remotes(&self, base: impl Into<PathBuf>) {
+        lock(&self.seams).remote_base = Some(base.into());
+    }
+
     pub(crate) fn clone_path(&self, ws: WorkspaceId) -> PathBuf {
         self.deps.clones_dir.join(format!("{ws}.git"))
     }
@@ -504,8 +521,38 @@ impl TeamKnowledgeService {
         format!("https://{host}/{repository}.git")
     }
 
-    /// §B step 4's fetch with its attempts and timeout, into the clone at `path`.
+    /// §B step 4's fetch, into the clone at `path`. A copy that is kept is then looked at in the
+    /// background, and nobody waits for it.
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-TD-1
     pub(crate) async fn fetch(
+        &self,
+        path: PathBuf,
+        host: &str,
+        repository: &str,
+        branch: &str,
+    ) -> Result<Option<Oid>, TeamError> {
+        let tip = self
+            .fetch_attempts(path.clone(), host, repository, branch)
+            .await?;
+        if let Some(copy_lock) = self.lock_of_copy(&path) {
+            self.tidying.look_at(path, copy_lock);
+        }
+        Ok(tip)
+    }
+
+    /// The lock of a copy that a team workspace or a register keeps; `None` for a short-lived one.
+    fn lock_of_copy(&self, path: &std::path::Path) -> Option<Arc<tokio::sync::Mutex<()>>> {
+        let stem = path.file_stem()?.to_str()?;
+        if path.parent() == Some(self.repos_dir().as_path()) {
+            return Some(self.repo_lock(stem));
+        }
+        WorkspaceId::parse(stem)
+            .ok()
+            .map(|ws| self.workspace_lock(ws))
+    }
+
+    /// The fetch with its attempts and timeout.
+    async fn fetch_attempts(
         &self,
         path: PathBuf,
         host: &str,
@@ -1062,20 +1109,20 @@ impl TeamKnowledgeService {
         let tip = match fetched {
             Ok(tip) => tip,
             Err(e) => {
-                let _ = std::fs::remove_dir_all(&path);
+                self.tidying.remove_copy(&path);
                 return Err(e);
             }
         };
         let files = match self.tip_files(path.clone(), tip, &folder).await {
             Ok(t) => t,
             Err(e) => {
-                let _ = std::fs::remove_dir_all(&path);
+                self.tidying.remove_copy(&path);
                 return Err(e);
             }
         };
         if let Ok(Some(n)) = self.folder_format(ws, &files).await? {
             if n > files::FOLDER_FORMAT {
-                let _ = std::fs::remove_dir_all(&path);
+                self.tidying.remove_copy(&path);
                 return Err(TeamError::permanent("TEAM_FORMAT_NEWER"));
             }
         }
@@ -1101,7 +1148,7 @@ impl TeamKnowledgeService {
             last_share: None,
         };
         if let Err(e) = store::insert_binding(pool, &binding).await {
-            let _ = std::fs::remove_dir_all(&path);
+            self.tidying.remove_copy(&path);
             return Err(e);
         }
         // Internal Logic 1: the carrier of the person's choice.
@@ -1170,7 +1217,7 @@ impl TeamKnowledgeService {
         }
         store::delete_binding(pool, ws).await?;
         self.carriers.forget(ws);
-        let _ = std::fs::remove_dir_all(self.clone_path(ws));
+        self.tidying.remove_copy(&self.clone_path(ws));
         lock(&self.errors).remove(&ws);
         self.journal(
             "turned_off",

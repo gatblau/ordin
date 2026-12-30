@@ -3,7 +3,7 @@
 // card's buttons and focus, Team activity in the tree and its screen, and Leave. Each refusal the spec lists
 // is drawn as its sentence through ErrorLine, never as its code.
 import { flushSync, mount, unmount } from 'svelte';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { stripIsolates, t } from '../src/lib/i18n/fluent';
 import { APP_KEY, type AppContext } from '../src/lib/shell/context';
@@ -70,7 +70,7 @@ function draw(component: unknown, props: Record<string, unknown>, app?: AppConte
   return target;
 }
 
-const OWN_LINK = uid('sl-team');
+const REPOSITORY = { kind: 'new_folder', url: 'https://github.com/acme/supplier-team', branch: '', path: '' };
 const sharePreview = {
   folder_name: 'acme/supplier-team › knowledge',
   places: [{ key: 'p1', display_name: 'Contracts', kind: 'sharepoint_location' }],
@@ -88,7 +88,7 @@ async function shareDialog(setup: (t: FakeTransport) => void) {
   const b = await backendWith({
     groups: TEAM_GROUPS,
     setup: (t) => {
-      t.on('team_knowledge.candidate_links', ok([{ id: OWN_LINK, display_name: 'acme/supplier-team › knowledge' }])).on('team_knowledge.workspace_share_preview', ok(sharePreview));
+      t.on('team_knowledge.workspace_share_preview', ok(sharePreview));
       setup(t);
     },
   });
@@ -97,9 +97,7 @@ async function shareDialog(setup: (t: FakeTransport) => void) {
   let closed = 0;
   draw(TeamWorkspaceShareDialog, { controller, workspaceName: 'Q3 supplier review', onclose: () => closed++ });
   await flush();
-  const select = document.querySelector('select') as HTMLSelectElement;
-  select.value = OWN_LINK;
-  select.dispatchEvent(new Event('change', { bubbles: true }));
+  type(document.querySelector('input[type=text]') as HTMLInputElement, 'https://github.com/acme/supplier-team.git');
   await flush();
   return { ...b, controller, closed: () => closed };
 }
@@ -108,7 +106,7 @@ describe('Share as a team workspace… (SM-TW-2)', () => {
   it('Happy path — the share dialog says what is shared before it is shared', async () => {
     const { transport, controller, closed, state } = await shareDialog((t) => t.on('team_knowledge.share_workspace', ok(status({ busy: 'sharing' }))));
     expect(page()).toContain('Share Q3 supplier review as a team workspace');
-    expect(transport.sentOf('team_knowledge.workspace_share_preview')[0]?.input).toEqual({ ws: WS, choice: { kind: 'link', source_link_id: OWN_LINK } });
+    expect(transport.sentOf('team_knowledge.workspace_share_preview')[0]?.input).toEqual({ ws: WS, choice: REPOSITORY });
     const words = page();
     expect(words).toContain('Places everyone will link, each with their own sign-in: Contracts');
     expect(words).toContain('Stays on this computer: Notes');
@@ -124,7 +122,7 @@ describe('Share as a team workspace… (SM-TW-2)', () => {
     expect(clean(document.activeElement?.textContent)).toBe('Cancel');
     expect(transport.sentOf('team_knowledge.share_workspace')).toHaveLength(0);
     await press('Share');
-    expect(transport.sentOf('team_knowledge.share_workspace')[0]?.input).toEqual({ ws: WS, choice: { kind: 'link', source_link_id: OWN_LINK }, results: { kind: 'team_folder' }, copy_folders: [] });
+    expect(transport.sentOf('team_knowledge.share_workspace')[0]?.input).toEqual({ ws: WS, choice: REPOSITORY, results: { kind: 'team_folder' }, copy_folders: [] });
     expect(closed()).toBe(1);
     // The panel then shows Preparing your share….
     void unmount(drawn as never);
@@ -203,16 +201,60 @@ describe('Share as a team workspace… (SM-TW-2)', () => {
     expect(b.transport.sentOf('team_knowledge.workspace_share_preview')[0]?.input).toEqual({ ws: WS, choice: { kind: 'link', source_link_id: uid('sl-own') } });
   });
 
-  it('an address that is not a folder says so and sends nothing', async () => {
-    const b = await backendWith({ groups: TEAM_GROUPS, setup: (t) => t.on('team_knowledge.candidate_links', ok([])) });
+  // Scenario: Error path — an address that is not a repository's (SM-TW-RA-2)
+  // spec: ordin-desktop/components/ScreensModule#SM-TW-RA-2
+  it.each(['not an address', 'https://github.com/acme/supplier-team/tree/main/knowledge'])('%s is no repository: the dialog says so and sends nothing', async (text) => {
+    const b = await backendWith({ groups: TEAM_GROUPS });
     const controller = new TeamController(b.handle, WS);
     controller.status = status({ binding: null, header_line: null }) as never;
     draw(TeamWorkspaceShareDialog, { controller, workspaceName: 'W', onclose: () => undefined });
     await flush();
-    type(document.querySelector('input[type=text]') as HTMLInputElement, 'not an address');
+    expect(document.querySelector('select')).toBeNull();
+    expect(page()).toContain('Ordin keeps the workspace at the top of the repository.');
+    type(document.querySelector('input[type=text]') as HTMLInputElement, text);
     await flush();
-    expect(page()).toContain('Paste the address of a folder as GitHub or GitLab shows it.');
+    expect(page()).toContain("Paste the repository's address, such as https://github.com/team/space or git@github.com:team/space.git.");
+    expect(button('Share').disabled).toBe(true);
     expect(b.transport.sentOf('team_knowledge.workspace_share_preview')).toHaveLength(0);
+  });
+
+  // Scenario: Happy path — a pasted address is looked at without leaving the field (SM-TW-RA-2)
+  // spec: ordin-desktop/components/ScreensModule#SM-TW-RA-2
+  it('a pasted address is looked at by itself, once, and another address takes Share away again', async () => {
+    const b = await backendWith({ groups: TEAM_GROUPS, setup: (t) => t.on('team_knowledge.workspace_share_preview', ok(sharePreview)) });
+    const controller = new TeamController(b.handle, WS);
+    controller.status = status({ binding: null, header_line: null }) as never;
+    draw(TeamWorkspaceShareDialog, { controller, workspaceName: 'W', onclose: () => undefined });
+    await flush();
+    const input = document.querySelector('input[type=text]') as HTMLInputElement;
+    const paste = (text: string): void => {
+      input.value = text;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      paste('https://github.com/acme/supplier');
+      vi.advanceTimersByTime(300);
+      paste('https://github.com/acme/supplier-team.git');
+      vi.advanceTimersByTime(599);
+      expect(b.transport.sentOf('team_knowledge.workspace_share_preview')).toHaveLength(0);
+      vi.advanceTimersByTime(1);
+    } finally {
+      vi.useRealTimers();
+    }
+    flushSync();
+    expect(page()).toContain('Looking at the repository…');
+    await flush();
+    expect(b.transport.sentOf('team_knowledge.workspace_share_preview').map((x) => x.input)).toEqual([{ ws: WS, choice: REPOSITORY }]);
+    expect(page()).not.toContain('Looking at the repository…');
+    expect(button('Share').disabled).toBe(false);
+    // Leaving the field does not ask a second time.
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await flush();
+    expect(b.transport.sentOf('team_knowledge.workspace_share_preview')).toHaveLength(1);
+    paste('https://github.com/acme/other');
+    await flush();
+    expect(button('Share').disabled).toBe(true);
   });
 
   it.each([

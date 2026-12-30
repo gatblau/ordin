@@ -10,7 +10,7 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RG-23
   // spec: ordin-desktop/components/ScreensModule#SM-RG-42
   import { t } from '../../i18n/fluent';
-  import type { PlanningDetail, PlanningOut, ReportAnswer, SharedRevision, Target, TargetLine, TargetState, Tier } from '../../service-api/register.gen';
+  import type { PlanningDetail, PlanningOut, ReportAnswer, Target, TargetLine, TargetState, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
   import ChooseInitiatives from './ChooseInitiatives.svelte';
@@ -62,7 +62,6 @@
   let confirming = $state(false);
   let doneOn = $state(todayHere());
   let doneNote = $state('');
-  let revision = $state<SharedRevision | null>(null);
   let drawing = $state<ReturnType<typeof TargetDrawing> | null>(null);
 
   const AT_ONCE = 4;
@@ -73,7 +72,6 @@
     const got = await planningOf(handle, tier, 'target');
     error = got.error;
     targets = got.items.sort((a, b) => (a.record as Target).date.localeCompare((b.record as Target).date) || (a.record as Target).name.localeCompare((b.record as Target).name));
-    revision = targets[0]?.revision ?? null;
     loaded = true;
     const waiting = targets.map((x) => x.record.id);
     await Promise.all(Array.from({ length: AT_ONCE }, async () => {
@@ -222,7 +220,7 @@
   {/if}
 {:else if target === null}
   <section class="targets" aria-labelledby="register-targets-heading" data-widget="target-architectures">
-    <WidgetHeader id="register-targets-heading" title={t('register-targets')} {tier} {revision}>
+    <WidgetHeader id="register-targets-heading" title={t('register-targets')} {tier}>
       {#snippet controls()}{#if targets.some((x) => (x.record as Target).status === 'archived')}<label class="tick"><input type="checkbox" name="archived" bind:checked={archived} /> {t('register-show-archived')}</label>{/if}{/snippet}
     </WidgetHeader>
     <ErrorLine {error} />
@@ -249,7 +247,7 @@
 {:else}
   <section class="targets" aria-labelledby="register-target-heading" data-widget="target-architecture">
     <button type="button" class="link back" onclick={() => (chosen = null)}>{t('register-targets-all')}</button>
-    <WidgetHeader id="register-target-heading" title={target.name} {tier} revision={detail?.record.revision ?? null}>
+    <WidgetHeader id="register-target-heading" title={target.name} {tier}>
       {#snippet controls()}<PlanningMenu name={target.name} entries={targetEntries} />{/snippet}
     </WidgetHeader>
     <ErrorLine {error} />

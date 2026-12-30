@@ -57,3 +57,20 @@ ed25519-dalek = { workspace = true }
 reqwest = { workspace = true, features = ["http2"] }
 rustls = { workspace = true }
 zeroize = { workspace = true }
+# A register's commit goes through the real Push Service, started with its own test support, included by
+# path (TW-RG-2, PSH-RG-1).
+ordin-team-knowledge = { path = ".", features = ["test-support"] }
+# The register's own journeys over these real repositories, with its test support included by path.
+ordin-register = { workspace = true }
+chrono = { workspace = true }
+ordin-agent-folders = { workspace = true }
+ordin-confluence = { workspace = true, features = ["test-support"] }
+ordin-craft-toolkit = { workspace = true }
+ordin-files = { workspace = true }
+ordin-localisation = { workspace = true }
+ordin-mcp-front = { workspace = true }
+ordin-projects = { workspace = true, features = ["test-support"] }
+ordin-rules = { workspace = true }
+ordin-sharepoint = { workspace = true, features = ["test-support"] }
+url = { workspace = true }
+wiremock = { workspace = true }

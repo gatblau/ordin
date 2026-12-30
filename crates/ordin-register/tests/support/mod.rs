@@ -2,6 +2,9 @@
 //! file, and the Register Service over them, with a clock the test sets.
 #![allow(dead_code)]
 
+pub mod folders;
+pub mod pair;
+
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -15,7 +18,7 @@ use ordin_journal::{
 };
 use ordin_register::{
     ElementInput, ElementOut, PlanningActor, PlanningInput, PlanningOut, Register, RegisterService,
-    RelationInput, RelationOut, ReportAnswer, ReportKey, ReportRequest,
+    RelationInput, RelationOut, ReportAnswer, ReportKey, ReportRequest, SharedFolders,
 };
 use ordin_server_connector::{ConnectorConfig, ServerConnector};
 use ordin_types::domain::register::{Provenance, Tier};
@@ -70,7 +73,10 @@ pub struct Rig {
     pub service: Register,
     pub store: Datastore,
     pub journal: Journal,
+    pub approvals: Arc<ApprovalService>,
+    connector: Arc<ServerConnector>,
     pub now: Arc<Mutex<Timestamp>>,
+    tick: Arc<Mutex<i64>>,
     _dir: TempDir,
 }
 
@@ -187,18 +193,61 @@ pub async fn migrate(store: &Datastore, register: ModuleMigrations) -> Result<()
     applied.map(drop)
 }
 
+/// The register's own steps up to `steps`.
+pub fn up_to(steps: usize) -> ModuleMigrations {
+    let all = RegisterService::migrations();
+    ModuleMigrations {
+        sqlite: &all.sqlite[..steps],
+        ..all
+    }
+}
+
+/// A Register Service that has started.
+async fn started(
+    journal: &Journal,
+    approvals: &Arc<ApprovalService>,
+    connector: &Arc<ServerConnector>,
+    (now, tick): (&Arc<Mutex<Timestamp>>, &Arc<Mutex<i64>>),
+    folders: Option<Arc<dyn SharedFolders>>,
+) -> RegisterService {
+    let registers = RegisterService::new(journal.clone(), approvals.clone(), connector.clone())
+        .expect("register");
+    let (clock, tick) = (now.clone(), tick.clone());
+    registers.set_clock(Arc::new(move || {
+        // Each read is one millisecond later, so two writes never share an instant.
+        let mut n = tick.lock().unwrap();
+        *n += 1;
+        let base = *clock.lock().unwrap();
+        Timestamp(base.0 + chrono::Duration::milliseconds(*n))
+    }));
+    if let Some(folders) = folders {
+        registers.set_shared_folders(folders);
+    }
+    registers
+        .start(tokio_util::sync::CancellationToken::new())
+        .await
+        .expect("start");
+    registers
+}
+
 impl Rig {
     pub async fn new() -> Rig {
         Rig::at_step(RegisterService::migrations().sqlite.len()).await
     }
 
+    /// The rig of a program that can share through a repository.
+    pub async fn sharing(folders: Arc<dyn SharedFolders>) -> Rig {
+        let steps = RegisterService::migrations().sqlite.len();
+        Rig::made(steps, Some(folders)).await
+    }
+
     /// The rig over a register whose tables are as step `steps` leaves them.
     pub async fn at_step(steps: usize) -> Rig {
-        let all = RegisterService::migrations();
-        let register = ModuleMigrations {
-            sqlite: &all.sqlite[..steps],
-            ..all
-        };
+        Rig::made(steps, None).await
+    }
+
+    async fn made(steps: usize, folders: Option<Arc<dyn SharedFolders>>) -> Rig {
+        let register = up_to(steps);
         let dir = TempDir::new();
         let store = Datastore::open(DatastoreConfig::Sqlite {
             path: dir.0.join("journal.db"),
@@ -239,31 +288,37 @@ impl Rig {
             Arc::new(NoKeys),
         )
         .expect("connector");
-        let registers = RegisterService::new(journal.clone(), approvals, Arc::new(connector))
-            .expect("register");
+        let connector = Arc::new(connector);
         let now = Arc::new(Mutex::new(at("2027-01-01")));
-        let clock = now.clone();
         let tick = Arc::new(Mutex::new(0i64));
-        registers.set_clock(Arc::new(move || {
-            // Each read is one millisecond later, so two writes never share an instant.
-            let mut n = tick.lock().unwrap();
-            *n += 1;
-            let base = *clock.lock().unwrap();
-            Timestamp(base.0 + chrono::Duration::milliseconds(*n))
-        }));
-        registers
-            .start(tokio_util::sync::CancellationToken::new())
-            .await
-            .expect("start");
+        let clock = (&now, &tick);
+        let registers = started(&journal, &approvals, &connector, clock, folders).await;
         let service = registers.adopted().await.expect("the register");
         Rig {
             registers,
             service,
             store,
             journal,
+            approvals,
+            connector,
             now,
+            tick,
             _dir: dir,
         }
+    }
+
+    /// The program started again on the same data.
+    pub async fn again(&self, folders: Arc<dyn SharedFolders>) -> Register {
+        let clock = (&self.now, &self.tick);
+        let folders = Some(folders);
+        let registers = started(
+            &self.journal,
+            &self.approvals,
+            &self.connector,
+            clock,
+            folders,
+        );
+        registers.await.adopted().await.expect("the register")
     }
 
     /// A new workspace that uses the rig's register.

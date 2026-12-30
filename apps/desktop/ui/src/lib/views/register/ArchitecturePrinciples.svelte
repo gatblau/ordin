@@ -11,7 +11,7 @@
 
   import { i18n, t } from '../../i18n/fluent';
   import Icon from '../../icons/Icon.svelte';
-  import type { PlanningDetail, PlanningOut, Principle, PrincipleState, SharedRevision, Strength, Tier } from '../../service-api/register.gen';
+  import type { PlanningDetail, PlanningOut, Principle, PrincipleState, Strength, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
   import EmptyView from './EmptyView.svelte';
@@ -68,7 +68,6 @@
   /** What goes with the principle that is to be deleted. */
   let confirming = $state.raw<string[] | null>(null);
   let root = $state<HTMLElement | null>(null);
-  let revision = $state<SharedRevision | null>(null);
 
   const check = (id: string, which: Shows) => principleCheck(handle, tier, { principle: id, ...(SHOWS[which] === null ? {} : { results: [...SHOWS[which]] }) });
 
@@ -88,7 +87,6 @@
     error = got.error ?? stands.error;
     principles = got.items;
     counts = new Map(stands.counts.map((c) => [c.principle.id, c]));
-    revision = principles[0]?.revision ?? null;
     loaded = true;
   }
   /** Reads the open principle and its table; the first time, the table starts with what there is most to say about. */
@@ -273,7 +271,7 @@
   {/if}
 {:else if principle === null}
   <section class="principles" aria-labelledby="register-principles-heading" data-widget="architecture-principles" bind:this={root} tabindex="-1">
-    <WidgetHeader id="register-principles-heading" title={t('register-principles')} {tier} {revision}>
+    <WidgetHeader id="register-principles-heading" title={t('register-principles')} {tier}>
       {#snippet controls()}
         {#if principles.length > 0}<label class="field">{t('register-principles-order')}
           <select name="order" value={first} onchange={(e) => (first = e.currentTarget.value as Strength)}>{#each ['must', 'should'] as const as s (s)}<option value={s}>{t(`register-principles-${s}-first`)}</option>{/each}</select>
@@ -316,7 +314,7 @@
   {@const against = detail?.clashed_by ?? []}
   <section class="principles" aria-labelledby="register-principle-heading" data-widget="architecture-principle" bind:this={root} tabindex="-1">
     <button type="button" class="link back" onclick={() => go(null)}>{t('register-principles-all')}</button>
-    <WidgetHeader id="register-principle-heading" title={principle.name} {tier} revision={detail?.record.revision ?? null}>
+    <WidgetHeader id="register-principle-heading" title={principle.name} {tier}>
       {#snippet controls()}<PlanningMenu name={principle.name} entries={principleEntries} />{/snippet}
     </WidgetHeader>
     <p class="note" data-testid="principle-facts">{[principle.code, t(`register-principle-area-${principle.area ?? 'general'}`), strengthWords(principle), principle.state === 'agreed' && principle.agreed_at ? t('register-principle-agreed-on', { date: dayWords(principle.agreed_at) }) : stateWords(principle), principle.owner_note, reviewWords(principle.review_on)].filter(Boolean).join(' · ')}</p>

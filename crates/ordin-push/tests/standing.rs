@@ -382,6 +382,63 @@ async fn error_the_host_refuses_with_its_own_wording() {
     refused_direct_share("pre-receive hook declined").await;
 }
 
+// Scenario: Error path — a protected branch, for a commit sent for the register (PSH-RG-1)
+// Error Table: the host refuses a direct change
+// spec: ordin-desktop/components/PushService#PSH-RG-1
+#[tokio::test]
+async fn error_a_protected_branch_refuses_a_commit() {
+    let stack = Stack::new().await;
+    let t = team(&stack);
+    let before = stack.events_of("needs_you_changed").await.len();
+    let host = MockServer::start().await;
+    Mock::given(path_regex(r"^/acme/supplier-team\.git/"))
+        .respond_with(ProtectedHost {
+            main: main_of(&t.clone),
+            refusal: "pre-receive hook declined",
+        })
+        .mount(&host)
+        .await;
+    git2::Repository::open_bare(&t.clone)
+        .expect("clone")
+        .remote_set_url("origin", &format!("{}/acme/supplier-team.git", host.uri()))
+        .expect("origin");
+    let key = ordin_types::ExternalActionKey::new();
+    let push = ordin_push::CommitPush {
+        clone_path: t.clone.clone(),
+        commit: t.commit.to_string(),
+        host: "github.com".to_owned(),
+        repository: "acme/supplier-team".to_owned(),
+        branch: "main".to_owned(),
+        key,
+        asked: ordin_push::CommitAsked::Person,
+    };
+    let error = stack.service.push_commit(push).await.expect_err("refused");
+    assert_eq!(error.code, "PUSH_REVIEW_REQUIRED");
+    let requests = host.received_requests().await.unwrap_or_default();
+    let posts: Vec<_> = requests
+        .iter()
+        .filter(|r| r.method.as_str() == "POST")
+        .collect();
+    assert_eq!(posts.len(), 1, "one attempt");
+    let sent = String::from_utf8_lossy(&posts[0].body);
+    assert_eq!(sent.matches("refs/heads/").count(), 1, "no other branch");
+    let action = stack
+        .journal
+        .external_action(key)
+        .await
+        .expect("read")
+        .expect("begun");
+    assert_eq!(
+        action.state,
+        ordin_types::domain::runs::ExternalActionState::Refused
+    );
+    assert_eq!(
+        stack.events_of("needs_you_changed").await.len(),
+        before,
+        "nothing in Needs you"
+    );
+}
+
 async fn refused_direct_share(refusal: &'static str) {
     let stack = Stack::new().await;
     let standing = approved_standing(&stack).await;

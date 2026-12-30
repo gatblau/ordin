@@ -2678,6 +2678,18 @@ export interface FolderGrant {
   workspace_id: string;
 }
 
+/** The folder of a repository that holds a register. What is read keeps the limits of each field. */
+export interface FolderPlace {
+  /** 1–255 bytes. */
+  branch: string;
+  /** 1–1,024 bytes, "/" between parts; no empty part, ".", ".." or control character. */
+  folder: string;
+  /** 1–255 bytes, lower case. */
+  host: string;
+  /** 1–255 bytes, "owner/name"; compared without regard to case. */
+  repository: string;
+}
+
 export type FolderSort = "name_asc" | "name_desc" | "kind_asc" | "changed_desc" | "changed_asc" | "changed_by_asc";
 
 export interface FollowStageInput {
@@ -6218,6 +6230,17 @@ export interface RefusedProgram {
   sha256: Sha256Hex;
 }
 
+/** One of the person's registers. */
+export interface RegisterSummary {
+  elements: number;
+  id: string;
+  main_of: string[];
+  name: string;
+  /** Where it is shared, as "acme/architecture › architecture-register". */
+  shared?: string | null;
+  team?: [string, string] | null;
+}
+
 export interface Rehearsal {
   agent_draft_id: string;
   /** Commit of the draft's branch rehearsed. */
@@ -8488,6 +8511,20 @@ export interface TeamProblem {
 
 export type TeamReach = "will_link" | "no_access" | "sign_in_needed" | "not_set_up" | "cannot_tell";
 
+/** The register the team of a workspace uses, by its address. */
+export interface TeamRegister {
+  changed_at: Timestamp;
+  changed_by: string;
+  /** 1–80 characters. */
+  name: string;
+  place: FolderPlace;
+}
+
+/** `team_knowledge.accept_register` and `team_knowledge.decline_register`. */
+export interface TeamRegisterInput {
+  ws: string;
+}
+
 export interface TeamResultRef {
   /** Where it opens (`ContentRef::PlaceFile` only); None when the file is not on this computer yet. */
   file?: (ContentRef | null);
@@ -8540,6 +8577,8 @@ export interface TeamWorkspaceOpenPreview {
   name_in_use: boolean;
   /** With `reach`. */
   places: TeamPlaceLine[];
+  /** The name of the register the workspace names. */
+  register?: string | null;
   /** "acme/supplier-team › knowledge › results" or the link's display name. */
   results: string;
 }
@@ -8583,6 +8622,12 @@ export interface TeamWorkspaceStatus {
   folders_offered: TeamFolderOffer[];
   pending_grants: number;
   places: TeamPlaceStatus[];
+  /** The register the workspace names; null when it names none. */
+  register?: (TeamRegister | null);
+  /** It is not used here and has not been declined on this computer. */
+  register_offered?: boolean;
+  /** Ordin is connecting this workspace's own register to its repository. */
+  register_waits?: boolean;
   /** The results place's name. */
   results: string;
   /** Results stay on this computer (read-only access, or no access to the place). */

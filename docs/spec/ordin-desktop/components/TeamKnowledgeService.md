@@ -2675,6 +2675,28 @@ None.
     Then the preview is read from "main"
 ```
 
+## Amendment 2026-12-28 — A workspace is shared at the top of a repository (TW-RA-2) (ScreensModule.md SM-TW-RA-2; ServiceApi.md SVC-TW-RA-2; ADR-121; amends TW-A; decided by the user 2026-12-28)
+
+> **Status:** Decided by the user 2026-12-28; the wording is for the user's approval with the test app. Source: The user's smoke test of 2026-12-28: `https://github.com/gatblau/team-space.git` left **Share** disabled. User decision 2026-12-28: "the share dialog must only accept the repo address, the location of the folders is by convention". Every other rule stays in force.
+
+- **TW-RA-2 Empty branch in a share.** `workspace_share_preview` and `share_workspace` accept `NewFolder` with an empty `branch`. After the access check the branch is the repository's default branch, with the errors of TW-RA-1. With an empty `path` the team folder is the top of the repository, where TW-RA-1 opens it. When the workspace has an active link to that folder already, the link is used and no second one is made. An empty repository is shared into as TW-ER-1 and TW-ER-4 say.
+
+| Code | Sentence now |
+|---|---|
+| `TEAM_LINK_NOT_SUITABLE` | Give the address of a GitHub or GitLab repository. |
+| `TEAM_WS_FOLDER_TAKEN` | This repository already holds a team workspace. Open it with Open a team workspace… instead. |
+
+```gherkin
+  Scenario: Happy path — a repository's own address shares at its top, on its default branch (TW-RA-2)
+    Given the repository's default branch is "main"
+    When workspace_share_preview is called with an empty branch and an empty path
+    Then the top folder of "main" is previewed and no link is added
+
+  Scenario: Edge case — the folder is a link of the workspace already (TW-RA-2)
+    When the workspace is shared there with an empty branch
+    Then its link is used and no second one is made
+```
+
 ## Amendment 2026-12-11 — A team workspace starts in a repository that holds none (TW-ER-1 to TW-ER-6) (ServiceApi.md SVC-TW-ER-1; ScreensModule.md SM-TW-ER-1; PushService.md PSH-ER-1; Approved 2026-12-11)
 
 > **Status:** Approved by the user 2026-12-11 ("approve it and draft the push service amendment"). TW-ER-6 was added the same day with PushService.md PSH-ER-1 and approved with it ("approve both"). Source: user smoke test 2026-12-11. Pasting `https://github.com/gatblau/team-space.git`, an empty repository, into **Open a team workspace…** gave "Choose a folder in a GitHub or GitLab repository." User decision 2026-12-11: "if the repo is empty, it should set it up. Typically someone creates an empty repo and then makes it available to people in a group to connect." Evidence read: `crates/ordin-team-knowledge/src/git.rs` (`fetch_once` maps a missing remote ref to `GitFailure::NoBranch`, and `commit` requires a parent), `crates/ordin-team-knowledge/src/service.rs` (`NoBranch` → `TEAM_LINK_NOT_SUITABLE`), `crates/ordin-team-knowledge/src/team_ws.rs` (`read_open`). Amends TW-C, TW-RA-1, §B step 4, §E step 6 and TW-A. Every other rule stays in force.
@@ -3745,7 +3767,7 @@ impl TeamKnowledgeService {
 
 - **TW-RG-1 The copy on this computer** (*corrected 2026-12-28, approved by the user 2026-12-28: §J is not built, and every team workspace keeps a bare copy of its own under its own lock*). The `repo_*` calls use one bare copy for each repository, at the path of §J step 1, `<clones_dir>/repos/<repo key>.git`, with a lock of its own. Every register shared in that repository uses it. A team workspace in the same repository keeps its own copy beside it until §J is built. `repos_in_use` replaces the list of places used by registers; a copy under `repos/` that no place in it names is removed. Only the repository's lock is taken, never a workspace's.
 - **TW-RG-2 The calls.**
-  1. `repo_place` reads an address as TW-C step 1 and TW-RA-1 do, with the default branch when none is given.
+  1. `repo_place` reads a repository's own address, in the two forms of TW-RA-1 (*amended 2026-12-28; user decision: "the register share should only accept the repo address too"*). The place is the folder `architecture-register` at the top of its default branch, by the rule of RegisterService.md RGS-GS-4 point 1. The address of a folder, a branch or a page → `TEAM_LINK_NOT_SUITABLE`.
   2. `repo_access` answers from `TeamRepos::repository_permission` by the rule of §B step 3. None → `TEAM_NO_ACCESS`.
   3. `repo_fetch` fetches the place's branch by the rules of §B step 4 (120 s, 3 attempts) and answers the commit at its end and the tree of the folder. An empty repository → both `None` (TW-ER-1). A folder that is not there → `tree: None`. A named branch that is not there → `TEAM_LINK_NOT_SUITABLE`.
   4. `repo_list`, `repo_read`, `repo_contains` and `repo_history` read the copy and use no network. `repo_list` walks the place's folder alone; a link or a submodule has `regular: false` and is not followed. `repo_read` answers a file larger than `max_bytes` with `TEAM_FILE_UNREADABLE`. `repo_history` follows the first parents from the tip last fetched, at most 10,000 commits.
@@ -3758,7 +3780,7 @@ impl TeamKnowledgeService {
 
   1. It is at most 4 KiB. A file with a higher `format`, an unknown member or a value outside ST-RG-3 is ignored and logged `team.register_not_read`; the rest of the get goes on.
   2. `ordin-team-workspace.json` does not change, and neither does its `format`. A build from before this amendment does not know the name and leaves the file as it is.
-  3. `set_team_register` stores the choice; `None` removes the file. It is sent with the next share (TW-SY-1) and taken in with a get (TW-SY-2). When both sides changed, the later share wins and the other is recorded in Team activity as `replaced`, as for a setting (TW-SY-30 step 2). Only the address is settled so; what the register holds never is. With access `ReadOnly` → `TEAM_READ_ONLY`; a workspace that is not a team workspace → `TEAM_WS_NOT_TEAM`.
+  3. `set_team_register` stores the choice; `None` removes the file. It is sent with the next share (TW-SY-1) and taken in with a get (TW-SY-2). When both sides changed, the later share wins and the other is recorded in Team activity as `replaced`, as for a setting (TW-SY-30 step 2), with `change: "register_changed"`, which is added to `TEAM_CHANGES`, and `subject: "architecture register"` (*named 2026-12-28 while it was built, approved by the user 2026-12-28*). A file of a higher `format` is never written over; one that cannot be read is, by a person's own choice. Only the address is settled so; what the register holds never is. With access `ReadOnly` → `TEAM_READ_ONLY`; a workspace that is not a team workspace → `TEAM_WS_NOT_TEAM`.
 - **TW-RG-4 The register's files and the team folder.** `ordin-register.json` and the sub-folder `architecture-register` are neither read, counted nor listed as problems by a get or a share of the team folder.
 - **TW-RG-5 The offer.** `register_offered` is true when the workspace names a register and this computer has not declined that place. `decline_register` stores the place; another place is offered again. The program takes the offer away when the workspace uses a register that has the place (DSK-RG-15). A get, a share and the opening of the workspace never wait for an answer and never fail because of the register.
 
@@ -3805,6 +3827,12 @@ Feature: A folder of a repository for the register (TW-RG-1 to TW-RG-5)
   Scenario: Edge case — declined
     When decline_register is called
     Then register_offered is false until the workspace names another place
+  Scenario: Edge case — the address of a repository
+    When repo_place is called with "https://github.com/acme/architecture"
+    Then the folder is "architecture-register", on the default branch
+  Scenario: Error path — the address of a folder
+    When repo_place is called with "https://github.com/acme/architecture/tree/main/docs"
+    Then the answer is TEAM_LINK_NOT_SUITABLE
   Scenario: Edge case — an empty repository
     Then repo_fetch answers no commit, and repo_commit without a parent makes the first one
   Scenario: Error path — a file that cannot be read
@@ -3885,3 +3913,71 @@ Feature: Tidying the copies of repositories (TW-TD-1 to TW-TD-3)
 - **Observability:** `team.copy_tidied` with the packs before and after, `kept` and the time taken; `team.copy_not_tidied` with the reason; never the repository.
 
 **Gaps:** None.
+
+## Amendment 2026-12-29 — An agent of "My agents" in a team workspace (TW-LA-1 to TW-LA-3) (CatalogueService.md CAT-MY-1, CAT-TA-2; ADR-121, ADR-141; amends TW-B, TW-SY-15)
+
+> **Status:** Found in the smoke test of 2026-12-29; the details are for the user's approval.
+>
+> Evidence: a workspace with an agent built on the person's own computer was shared with `{"address": "local:my-agents"}` as the agent's repository. The rule for `TeamAgentEntry.repository` refuses that address, so nobody could open the workspace (`TEAM_WS_DESCRIPTION_UNREADABLE`). The computer that wrote it could not read it back after the send either, so it kept no record of the settings as sent and sent them again at every cycle, every five minutes.
+
+### Internal logic
+
+- **TW-LA-1 What is written.** *My agents* is another place on every computer, so its address `local:my-agents` is never written into a description. An agent of it is named by the address of the team folder's own `agents/` (CAT-TA-2), where TW-SY-15 step 2 puts its files.
+- **TW-LA-2 What is read.** A description that names `local:my-agents`, as earlier versions wrote it, is read. The address stands for the team folder's own `agents/`, never for the reader's *My agents*. The next share of the workspace's settings writes the address of TW-LA-1.
+- **TW-LA-3 Never what cannot be read.** Before a description is sent it is read by the rules a colleague's computer uses. If that fails it is not sent. A first share, and a share of the settings alone, are refused; any other share sends the rest.
+
+### Error table
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| The settings to send break a rule of the description, at a first share or a share of the settings alone | `Err(permanent)`, nothing sent | `TEAM_WS_DESCRIPTION_UNREADABLE` | the sentence of TW-C |
+| The same at any other share | the rest is sent | none (logged `team.description_not_sent`) | — |
+
+### Acceptance criteria
+
+```gherkin
+Feature: An agent of "My agents" in a team workspace (TW-LA-1 to TW-LA-3)
+  Scenario: Happy path — a colleague gets an agent built on another computer
+    Given a team workspace with an agent of the person's own "My agents"
+    When it is shared and a colleague opens it
+    Then the settings name the agent by the team folder's agents address
+    And the colleague's agent is added from there
+  Scenario: Edge case — nothing changed since the last share
+    When the next cycle runs
+    Then the settings are not sent again
+  Scenario: Edge case — settings of an earlier version
+    Given settings that name an agent by "local:my-agents"
+    When a colleague opens the workspace
+    Then it opens, and the agent is found in the team folder's agents
+  Scenario: Error path — settings that could not be read
+    When a share would send settings that break a rule of the description
+    Then the settings in the repository stay as they were
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-30 — A register in the workspace's own repository (TW-RG-6, TW-RG-7) (ADR-151)
+
+> **Status:** Decided by the user 2026-12-30 ("yes, share it automatically and keep Publish") after the smoke test; wording and details are for the user's approval with the test app. derivedFromHld: 0.99.44 (decision 152, UX-A133). Adds to TW-RG-1 and TW-RG-5. Counterpart: OrdinDesktop.md DSK-RG-18.
+
+- **TW-RG-6** `TeamWorkspaceStatus.register_stopped` is true when the workspace names no register and the place declined last on this computer is in the workspace's own repository.
+- **TW-RG-7** The first copy of a repository for a register (TW-RG-1) starts from the copy that a team workspace of this computer has of the same repository and branch, read from the disk under that workspace's lock; then the host is asked only for what is newer. When no workspace has one, its lock is not free within 10 seconds, or the copying fails (`team.repo_not_copied`), all is fetched from the host. In the smoke test the second whole fetch of a repository took 31 seconds.
+
+```gherkin
+Feature: A register in the workspace's own repository (TW-RG-6, TW-RG-7)
+  Scenario: Happy path — the workspace's own copy is used
+    Given a team workspace in the repository
+    Then the first copy for a register has the workspace's state before the host is asked
+  Scenario: Edge case — no team workspace is in it
+    Then the copy is fetched from the host
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-30 — The register follows the workspace's syncing (TW-RG-8) (ADR-151)
+
+> **Status:** Decided by the user 2026-12-30 ("the sync should be seamless in the same way as the sync of the rest of the workspace items"), which replaces "keep Publish" for team workspaces; wording and details are for the user's approval with the test app. derivedFromHld: 0.99.45 (decision 153, UX-A134). Amends TW-SY-18 (the card's text). Counterpart: OrdinDesktop.md DSK-RG-19.
+
+- **TW-RG-8** `register_sync(ws) -> Result<Option<RegisterSync>, TeamError>` says how the workspace's register is kept in step. It is `None` when the workspace is not a team workspace or its syncing is paused. `standing` is the workspace's standing approval (TW-SY-5) when the person may change the folder. `waits_for_approval` is true when the person may change it and has not approved syncing. `timing` is that of TW-SY-3. The card's closing line is "Knowledge, architecture, agents, workflows, dashboards, copied documents and results, from now on", and its `changes` names the architecture at the same place.
+
+**Gaps:** None. An approval given before this amendment covers the architecture too: the user asked for it for the workspaces that exist.

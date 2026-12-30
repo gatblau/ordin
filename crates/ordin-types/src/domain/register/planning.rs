@@ -911,7 +911,7 @@ impl Fields<'_> {
 }
 
 /// The fields a kind of record takes beside `kind`, `id` and `provenance`.
-const fn fields_of(kind: PlanningKind) -> &'static [&'static str] {
+pub const fn fields_of(kind: PlanningKind) -> &'static [&'static str] {
     match kind {
         PlanningKind::Target => &[
             "name",

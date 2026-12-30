@@ -58,7 +58,7 @@
 </script>
 
 <section class="overlap" aria-labelledby="register-overlap-heading" data-widget="overlap-map">
-  <WidgetHeader id="register-overlap-heading" title={t('register-overlap')} {tier} revision={answer?.revision ?? null}>
+  <WidgetHeader id="register-overlap-heading" title={t('register-overlap')} {tier}>
     {#snippet controls()}
       <ModelSelect options={models(every)} bind:value={model} />
       <label class="field">{t('register-overlap-of')} <select name="shows" value={shows} onchange={(e) => (shows = e.currentTarget.value as typeof shows)}><option value="technology">{t('register-overlap-technologies')}</option><option value="application">{t('register-overlap-applications')}</option></select></label>

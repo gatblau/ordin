@@ -518,6 +518,7 @@ import type {
   PushUpdateCopiesInput,
   ReadyItem,
   RefreshOutcome,
+  RegisterSummary,
   Rehearsal,
   RehearseInput,
   RememberedInRun,
@@ -661,6 +662,7 @@ import type {
   TeamKnowledgeWorkspaceSharePreviewInput,
   TeamMinutesShared,
   TeamPendingGrantView,
+  TeamRegisterInput,
   TeamResultsChoices,
   TeamWorkspaceOpenPreview,
   TeamWorkspaceOpened,
@@ -1208,6 +1210,7 @@ export type Commands = {
   "slack.try_again": { input: SlackTryAgainInput; result: string; scope: "any"; effect: "change" };
   "slack.turn_off_rule": { input: SlackTurnOffRuleInput; result: SlackRule; scope: "any"; effect: "change" };
   "slack.unlink": { input: SlackUnlinkInput; result: Done; scope: "any"; effect: "change" };
+  "team_knowledge.accept_register": { input: TeamRegisterInput; result: RegisterSummary; scope: "local"; effect: "change" };
   "team_knowledge.activity": { input: TeamKnowledgeActivityInput; result: Page_TeamActivityView; scope: "local"; effect: "read" };
   "team_knowledge.add_read_folder": { input: TeamKnowledgeAddReadFolderInput; result: TeamKnowledgeStatus; scope: "any"; effect: "change" };
   "team_knowledge.adopt": { input: TeamKnowledgeAdoptInput; result: AdoptResult; scope: "any"; effect: "change" };
@@ -1218,6 +1221,7 @@ export type Commands = {
   "team_knowledge.check_recall": { input: TeamKnowledgeCheckRecallInput; result: TeamKnowledgeStatus; scope: "any"; effect: "read" };
   "team_knowledge.copy_folder": { input: TeamKnowledgeCopyFolderInput; result: TeamKnowledgeStatus; scope: "local"; effect: "change" };
   "team_knowledge.decline_grant": { input: TeamKnowledgeDeclineGrantInput; result: TeamKnowledgeStatus; scope: "local"; effect: "change" };
+  "team_knowledge.decline_register": { input: TeamRegisterInput; result: TeamKnowledgeStatus; scope: "local"; effect: "change" };
   "team_knowledge.get": { input: TeamKnowledgeGetInput; result: TeamKnowledgeStatus; scope: "any"; effect: "change" };
   "team_knowledge.keep_as_is": { input: TeamKnowledgeKeepAsIsInput; result: Done; scope: "any"; effect: "change" };
   "team_knowledge.keep_in_step": { input: TeamKnowledgeKeepInStepInput; result: TeamKnowledgeStatus; scope: "local"; effect: "change" };
@@ -1737,6 +1741,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "slack.try_again": "slack_try_again",
   "slack.turn_off_rule": "slack_turn_off_rule",
   "slack.unlink": "slack_unlink",
+  "team_knowledge.accept_register": "team_knowledge_accept_register",
   "team_knowledge.activity": "team_knowledge_activity",
   "team_knowledge.add_read_folder": "team_knowledge_add_read_folder",
   "team_knowledge.adopt": "team_knowledge_adopt",
@@ -1747,6 +1752,7 @@ export const IPC_NAMES: Record<keyof Commands, string> = {
   "team_knowledge.check_recall": "team_knowledge_check_recall",
   "team_knowledge.copy_folder": "team_knowledge_copy_folder",
   "team_knowledge.decline_grant": "team_knowledge_decline_grant",
+  "team_knowledge.decline_register": "team_knowledge_decline_register",
   "team_knowledge.get": "team_knowledge_get",
   "team_knowledge.keep_as_is": "team_knowledge_keep_as_is",
   "team_knowledge.keep_in_step": "team_knowledge_keep_in_step",
