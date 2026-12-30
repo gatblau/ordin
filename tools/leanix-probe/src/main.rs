@@ -6,6 +6,9 @@
 //! execution; an unparseable body cannot create anything). Every reply is
 //! scrubbed of names, ids, emails, hosts and sign-in values before one report
 //! file is written. The cookie is held in memory only.
+//!
+//! One word after the command chooses other checks: `introspect`, `check-only`, or
+//! `register-export` (reads only: what a bulk read for the architecture register needs to know).
 
 use std::collections::HashMap;
 use std::io::{self, Write};
@@ -13,6 +16,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use base64::Engine;
 use serde_json::{json, Map, Value};
+
+mod register_export;
 
 const PF: &str = "/services/pathfinder/v1";
 const ZERO_ID: &str = "00000000-0000-0000-0000-000000000000";
@@ -35,7 +40,7 @@ const FACT_SHEETS: &str = "query FactSheets($first: Int!, $after: String, $filte
 // LeanixAdapter.md Example, verbatim.
 const FACT_SHEET: &str = "query FactSheet($id: ID!) { factSheet(id: $id) { id name type rev ... on BusinessCapability { description relToParent { edges { node { factSheet { id name type } } } } lifecycle { phases { phase startDate } } } } }";
 // LeanIX allows one `__type` per request ("introspection in good faith"), so one query each.
-const TYPE_FIELDS: &str = "inputFields { name type { name kind ofType { name kind ofType { name kind } } } }";
+const INTROSPECT_FIELDS: &str = "inputFields { name type { name kind ofType { name kind ofType { name kind } } } }";
 const INTROSPECT_TYPES: &[(&str, &str)] = &[
     ("introspection_patch", "Patch"),
     ("introspection_base_input", "BaseFactSheetInput"),
@@ -121,6 +126,22 @@ impl Probe {
         parsed
     }
 
+    fn last_status(&self) -> Option<u64> {
+        self.entries.last()?.get("status")?.as_u64()
+    }
+
+    fn last_bytes(&self) -> u64 {
+        self.entries.last().and_then(|e| e.get("body_bytes")?.as_u64()).unwrap_or(0)
+    }
+
+    /// Puts findings in place of the last reply, so the reply itself never reaches the report.
+    fn replace_body(&mut self, findings: Value) {
+        if let Some(entry) = self.entries.last_mut().and_then(Value::as_object_mut) {
+            entry.remove("body");
+            entry.insert("findings".into(), findings);
+        }
+    }
+
     fn gql(&mut self, name: &str, query: &str, vars: Value, with_cookie: bool) -> Option<Value> {
         let body = json!({ "query": query, "variables": vars }).to_string();
         self.send(name, "POST", &format!("{PF}/graphql"), Some(body), with_cookie)
@@ -150,7 +171,7 @@ fn run_check_only(p: &mut Probe) {
 
 fn introspect(p: &mut Probe) {
     for (check, name) in INTROSPECT_TYPES {
-        let q = format!("{{ t: __type(name: \"{name}\") {{ kind {TYPE_FIELDS} enumValues {{ name }} }} }}");
+        let q = format!("{{ t: __type(name: \"{name}\") {{ kind {INTROSPECT_FIELDS} enumValues {{ name }} }} }}");
         p.gql(check, &q, json!({}), true);
     }
     p.gql("introspection_mutations", INTROSPECT_MUTATIONS, json!({}), true);
@@ -424,7 +445,10 @@ fn main() {
     let signed_in = tc.as_ref().and_then(|v| v.pointer("/data/allFactSheets/totalCount")).is_some();
     let only_introspect = std::env::args().any(|a| a == "introspect");
     let check_only = std::env::args().any(|a| a == "check-only");
-    if signed_in && check_only {
+    let register_export = std::env::args().any(|a| a == "register-export");
+    if signed_in && register_export {
+        register_export::run(&mut p);
+    } else if signed_in && check_only {
         run_check_only(&mut p);
     } else if signed_in && only_introspect {
         introspect(&mut p);
@@ -492,6 +516,11 @@ fn main() {
             if let Some(Value::String(rq)) = o.get("request").cloned() {
                 o.insert("request".into(), json!(s.words(&rq)));
             }
+            for key in ["findings", "error"] {
+                if let Some(v) = o.get(key).map(|v| s.words_value(v)) {
+                    o.insert(key.into(), v);
+                }
+            }
             if let Some(b) = o.remove("body") {
                 // Introspection is kept whole: ARRAY_KEEP would cut field lists.
                 let b = if schema { s.words_value(&b) } else { s.value(None, &b, false) };
@@ -501,7 +530,7 @@ fn main() {
         })
         .collect();
     let report = json!({
-        "probe": "ordin leanix-probe 0.1 (plan 45 Phase 1)",
+        "probe": "ordin leanix-probe 0.1",
         "note": "Names, ids, emails, hosts and sign-in values are replaced; arrays keep at most 3 items, except introspection.",
         "sign_in_cookies": cookie_lifetimes(&cookie),
         "checks": entries,
