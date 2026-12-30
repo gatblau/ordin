@@ -10,7 +10,8 @@
 #   CHECKS_ONLY=gate|journeys  run one of the two.
 #
 # The gate keeps its compiled code between runs in ~/.cache/ordin-gate on the server, so a run after a
-# small change rebuilds only what changed. Logs land in target/release-checks/<commit>/.
+# small change rebuilds only what changed. The screens' packages are installed afresh from their lock file,
+# so the gate never runs with older ones. Logs land in target/release-checks/<commit>/.
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 load_conf
@@ -48,7 +49,7 @@ docker run --rm --ulimit nofile=65536:65536 --user \$(id -u):\$(id -g) --group-a
   -v ~/.cache/ordin-gate/target:/tmp/target -v ~/.cache/ordin-gate/cargo-home:/tmp/cargo-home \
   -e CARGO_HOME=/tmp/cargo-home -e CARGO_TARGET_DIR=/tmp/target -e HOME=/tmp \
   -e DOCKER_HOST=unix:///var/run/docker.sock -v /var/run/docker.sock:/var/run/docker.sock \
-  --network host ordin-ci:1.101 make gate-record
+  --network host ordin-ci:1.101 sh -c 'npm --prefix apps/desktop/ui ci --no-audit --no-fund && make gate-record'
 EOF
 }
 
