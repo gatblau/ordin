@@ -9,9 +9,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ordin_localisation::Localisation;
-use ordin_package_catalogue::{BundledAgent, PackageCatalogue, PackageError};
+use ordin_package_catalogue::{AgentNotice, BundledAgent, PackageCatalogue, PackageError};
 use ordin_types::{AgentInstanceId, WorkspaceId};
 use ordin_workspaces::{WorkspaceListFilter, WorkspaceService};
+use tokio::sync::broadcast::{error::RecvError, Receiver};
 use tokio_util::sync::CancellationToken;
 
 /// The wait before another attempt after a retryable failure (*chosen here* by DSK-REC-24).
@@ -272,6 +273,30 @@ where
     StarterOutcome::Cancelled
 }
 
+/// Calls `tell` with the workspace of each agent added, until `shutdown`: an agent joins a workspace
+/// some time after the workspace is made, and the screens read its agents again only when told.
+// spec: ordin-desktop/components/OrdinDesktop#DSK-DOC-1
+pub async fn follow_added<F, Fut>(
+    mut notices: Receiver<AgentNotice>,
+    tell: F,
+    shutdown: CancellationToken,
+) where
+    F: Fn(WorkspaceId) -> Fut,
+    Fut: Future<Output = ()>,
+{
+    loop {
+        let notice = tokio::select! {
+            () = shutdown.cancelled() => return,
+            notice = notices.recv() => notice,
+        };
+        match notice {
+            Ok(AgentNotice::Added { workspace_id, .. }) => tell(workspace_id).await,
+            Ok(_) | Err(RecvError::Lagged(_)) => {}
+            Err(RecvError::Closed) => return,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::sync::Mutex;
@@ -310,6 +335,32 @@ mod tests {
             action: None,
             detail: String::new(),
         }
+    }
+
+    // The screens are told of the workspace an agent joined, and of nothing else.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-DOC-1
+    #[tokio::test]
+    async fn an_added_agent_names_its_workspace() {
+        let (notices, received) = tokio::sync::broadcast::channel(8);
+        let workspace_id = WorkspaceId::new();
+        let agent_instance_id = BundledAgent::Ordin.instance_id();
+        notices
+            .send(AgentNotice::Removed { agent_instance_id })
+            .unwrap();
+        notices
+            .send(AgentNotice::Added {
+                agent_instance_id,
+                workspace_id,
+            })
+            .unwrap();
+        drop(notices);
+        let told = Mutex::new(Vec::new());
+        let tell = |id| {
+            told.lock().unwrap().push(id);
+            async {}
+        };
+        follow_added(received, tell, CancellationToken::new()).await;
+        assert_eq!(*told.lock().unwrap(), vec![workspace_id]);
     }
 
     // DSK-REC-24 step 1 and the order: Ordin first, then the agent maker.

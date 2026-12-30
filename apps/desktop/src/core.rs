@@ -231,6 +231,29 @@ impl Core {
                     }
                 });
             }
+            // The screens read a workspace's agents again when one joins it, whoever added it.
+            // spec: ordin-desktop/components/OrdinDesktop#DSK-DOC-1
+            if let (Some(packages), Some(journal)) = (&m.packages, m.journal.clone()) {
+                let tell = move |workspace_id| {
+                    let journal = journal.clone();
+                    async move {
+                        let kind = ordin_types::wire::events::EventKind::WorkspaceChanged.as_str();
+                        let data = serde_json::json!({ "workspace_id": workspace_id });
+                        if let Err(e) = journal.append_event(kind, data).await {
+                            tracing::warn!(
+                                component = "desktop",
+                                code = e.code(),
+                                "agents.event_failed"
+                            );
+                        }
+                    }
+                };
+                tokio::spawn(crate::bundled::follow_added(
+                    packages.subscribe(),
+                    tell,
+                    self.shutdown_token.clone(),
+                ));
+            }
             // spec: ordin-desktop/components/OrdinDesktop#DSK-REC-24
             if let (true, Some(packages), Some(localisation)) =
                 (ok, m.packages.clone(), m.localisation.clone())
