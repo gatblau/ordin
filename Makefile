@@ -157,6 +157,8 @@ test:
 	cargo test --workspace
 	# The crates the minutes switch changes, built with it on (plan 07 Phase 9).
 	cargo test -p ordin-desktop -p ordin-host -p ordin-service-api -p ordin-dictation -p ordin-minutes -p ordin-obs --features ordin-desktop/minutes
+	# The agent builder offered as an agent to add, as test-feed builds have it (PKG-AB-2).
+	cargo test -p ordin-package-catalogue --features authoring
 	# A desktop with no switch on (DSK-RG-6), and the server program's team profile (SRV-TS-1). The register and the
 	# team server are in the workspace run above: they are on by default. Eight tests at a time: each starts the whole
 	# program, and more of them together pass a limit of 1,024 open files.

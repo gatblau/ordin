@@ -28,7 +28,8 @@ copilot = ["dep:ordin-copilot-adapter"]
 slack = ["dep:ordin-slack-service", "dep:ordin-slack-thread-adapter"]
 mail = ["dep:ordin-mail"]
 team-knowledge = ["dep:ordin-team-knowledge"]
-authoring = ["dep:ordin-authoring", "ordin-host/authoring", "ordin-service-api/authoring"]
+# spec: ordin-desktop/components/OrdinDesktop#DSK-SA-3
+authoring = ["dep:ordin-authoring", "ordin-host/authoring", "ordin-package-catalogue/authoring", "ordin-service-api/authoring"]
 handover = ["mail", "slack", "dep:ordin-handover"]
 telegram = ["dep:ordin-telegram-adapter", "dep:ordin-telegram-service"]
 # LeanIX as an agent tool (OrdinDesktop.md DSK-LX-1, ADR-148), on by default (DSK-LX-3).

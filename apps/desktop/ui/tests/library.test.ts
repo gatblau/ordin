@@ -5,7 +5,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import Library from '../src/lib/views/fixed/Library.svelte';
 import { backendWith, WS } from './fixed-support';
-import { err, ok, settle } from './support/fake-backend';
+import { err, ok, R1_GROUPS, settle } from './support/fake-backend';
 import { uid } from './support/ids';
 import { loadWindowCatalogue } from './support/ssr';
 
@@ -105,21 +105,42 @@ describe('The agent library (SM-AL-1, SM-AL-2)', () => {
   });
 });
 
-describe("ordin's own agents (SM-AL-6)", () => {
+describe("ordin's own agents (SM-AL-6, SM-AL-9)", () => {
   // spec: ordin-desktop/components/ScreensModule#SM-AL-6
-  it('Edge case — Ordin and the agent maker in the bundled catalogue are not listed', async () => {
+  // spec: ordin-desktop/components/ScreensModule#SM-AL-9
+  const listed = async (groups: string[], preview = PREVIEW()): Promise<HTMLElement> => {
     const BUNDLED = '01900000-0000-7000-8000-000000000001';
     const own = (id: string, identifier: string, name: string) => {
       const e = entry(id, identifier, name, 'Ordin itself.');
       e.part.part.agent_repository_id = BUNDLED;
       return e;
     };
-    const list = ok({ items: [own(uid('part-ordin'), 'urn:ordin:default:workspaces:coordinator', 'Ordin'), own(uid('part-maker'), 'urn:ordin:default:workspaces:agent-builder', 'Agent maker'), entry(DOC_ID, DOC, 'Document agent', 'Summarises.')], next_cursor: null });
-    const { state } = await backendWith({ setup: (t) => t.on('catalogue.search', list).on('agents.preview_add', PREVIEW()) });
-    const target = await draw(state, null);
-    const rows = [...target.querySelectorAll('li')].map((li) => text(li));
+    const list = ok({ items: [own(uid('part-ordin'), 'urn:ordin:default:workspaces:coordinator', 'Ordin'), own(uid('part-maker'), BUILDER, 'Agent builder'), entry(DOC_ID, DOC, 'Document agent', 'Summarises.')], next_cursor: null });
+    const { state } = await backendWith({ groups, setup: (t) => t.on('catalogue.search', list).on('agents.preview_add', preview) });
+    return draw(state, null);
+  };
+  const BUILDER = 'urn:ordin:default:workspaces:agent-builder';
+  const rowsOf = (target: HTMLElement): string[] => [...target.querySelectorAll('li')].map((li) => text(li));
+
+  it('Happy path — a backend with authoring lists the agent builder, and never Ordin', async () => {
+    const rows = rowsOf(await listed([...R1_GROUPS, 'authoring']));
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toContain('Agent builder');
+    expect(rows[1]).toContain('Document agent');
+  });
+
+  it('Edge case — a backend without authoring lists neither Ordin nor the agent builder', async () => {
+    const rows = rowsOf(await listed(R1_GROUPS));
     expect(rows).toHaveLength(1);
     expect(rows[0]).toContain('Document agent');
+  });
+
+  it('Error path — an agent builder already in the workspace shows so, with no Add it', async () => {
+    const target = await listed([...R1_GROUPS, 'authoring'], err('PKG_ALREADY_ADDED', 'That agent is already in this workspace.'));
+    (target.querySelectorAll('li button')[0] as HTMLButtonElement).click();
+    await settle(20);
+    expect(text(target)).toContain('Added to this workspace.');
+    expect(button(target, 'Add it')).toBeUndefined();
   });
 });
 

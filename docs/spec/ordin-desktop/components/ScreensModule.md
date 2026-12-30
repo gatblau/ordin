@@ -12088,3 +12088,29 @@ Feature: Import from LeanIX (SM-CI-1 to SM-CI-7)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-30 — The library lists the agent builder (SM-AL-9) (Approved 2026-12-30)
+
+> **Status:** Approved by the user 2026-12-30. Source: user decision 2026-12-30 ("add from the library"), decision 155. **Mode:** greenfield. **derivedFromHld:** 0.99.47. Amends SM-AL-6. Counterpart: PackageCatalogue.md PKG-AB-2.
+
+- **SM-AL-9 The agent builder is listed (amends SM-AL-6).** The library leaves out Ordin (`urn:ordin:default:workspaces:coordinator` in the bundled catalogue) in every build. It leaves out the bundled agent builder (`urn:ordin:default:workspaces:agent-builder`) only when the backend does not answer `authoring.descriptions`, the same test the Interviews section uses (SM-AG-9). When it is listed, its row, its preview and **Add it** are those of any agent (SM-AL-1 to SM-AL-3). No new text.
+
+| Condition | Shown |
+|---|---|
+| The backend answers `authoring.descriptions` | the agent builder's row |
+| It does not | no row for the agent builder |
+| The agent builder is already in the workspace | `library-already-added`, no action (SM-AL-2) |
+
+```gherkin
+Feature: The library lists the agent builder (SM-AL-9)
+  Scenario: Happy path — a build with authoring
+    Given the search answers Ordin, the agent builder and the document agent
+    Then the agent builder and the document agent are listed and Ordin is not
+  Scenario: Edge case — a build without authoring
+    Then only the document agent is listed
+  Scenario: Error path — already in the workspace
+    Given agents.preview_add answers PKG_ALREADY_ADDED for the agent builder
+    Then library-already-added is shown and there is no Add it
+```
+
+**Gaps:** None.

@@ -1266,3 +1266,44 @@ Feature: Borrowed parts and putting away (PKG-GR)
 ```
 
 **Rollback:** the two columns are additive; an earlier version ignores them and lists the agent again. **Gaps:** None.
+
+## Amendment 2026-12-30 — The agent builder is added from the library (PKG-AB-2) (Approved 2026-12-30)
+
+> **Status:** Approved by the user 2026-12-30. Source: user decision 2026-12-30 ("add from the library"), decision 155. **Mode:** greenfield. **derivedFromHld:** 0.99.47. Amends PKG-OWN-1, PKG-SA-6 and PKG-AB-1. Counterparts: ScreensModule.md SM-AL-9; AuthoringService.md AB-19b; OrdinDesktop.md DSK-SA-3.
+>
+> Evidence read: `crates/ordin-package-catalogue/src/types.rs` (`is_own_agent`), `src/add.rs` (the refusal after the sub-agent check), `src/views.rs` (`find_agents`; `list` leaves out the bundled instances), `crates/ordin-host/src/direct.rs` (`hand_to_agent` takes only an agent installed in the workspace). PKG-AB-1 gave the agent maker the agent builder's identifier, so PKG-OWN-1 began to refuse the agent builder. The bundled instance serves no workspace (PKG-REC-1), so no new workspace could have an agent builder. That contradicts the scenario *adding the builder adds its reviewer* (PKG-SA-2) and OrdinHost.md OH-DC-1.
+
+- **PKG-AB-2 The agent builder is offered like any agent (amends PKG-OWN-1).** In a build with the `authoring` switch, `is_own_agent` is true only for `BundledAgent::Ordin.identifier()` in the bundled catalogue. `preview_add` and `add` accept the bundled agent builder, `find_agents` may return it, and it is added with its reviewer (PKG-SA-2), once per workspace (`PKG_ALREADY_ADDED` for a second). It is listed, updated and removed as an ordinary instance, with an id of its own.
+- **Without the switch** nothing changes: the agent builder stays one of ordin's own agents, and `preview_add` and `add` refuse it with `PKG_AGENT_NOT_OFFERED`, because the tools it works with are not in that build. The crate gains a Cargo feature `authoring`, turned on by the program's `authoring` switch (DSK-SA-3).
+- **The bundled instance stays.** `BundledAgent::AgentMaker`, its id `01900000-0000-7000-8000-000000000102` and PKG-REC-2 do not change. It serves no workspace and `list` leaves it out, so the person sees only the agent builder they added. No migration.
+
+| Condition | Code | Retryable |
+|---|---|---|
+| Ordin added to a workspace, any build | `PKG_AGENT_NOT_OFFERED` | no |
+| The agent builder added, a build without `authoring` | `PKG_AGENT_NOT_OFFERED` | no |
+| The agent builder added a second time to a workspace | `PKG_ALREADY_ADDED` | no |
+
+```gherkin
+Feature: The agent builder is added from the library (PKG-AB-2)
+  Scenario: Happy path — a build with authoring
+    Given the bundled agent maker instance is ready
+    When the person adds the bundled agent builder to a workspace
+    Then a new agent builder instance serves that workspace, with sub_agents [reviewer]
+    And list for that workspace shows one agent builder
+  Scenario: Happy path — Ordin finds it
+    Given a build with authoring
+    When find_agents is called for "make an agent" and the library's search returns the agent builder among its first ten
+    Then the agent builder is among the agents found
+  Scenario: Edge case — Ordin itself
+    When preview_add is called for Ordin's part
+    Then it fails with PKG_AGENT_NOT_OFFERED
+  Scenario: Error path — a build without authoring
+    When preview_add is called for the bundled agent builder
+    Then it fails with PKG_AGENT_NOT_OFFERED
+  Scenario: Error path — added twice
+    Given the workspace has the agent builder
+    When the person adds it again
+    Then add fails with PKG_ALREADY_ADDED
+```
+
+**Gaps:** None.

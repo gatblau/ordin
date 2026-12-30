@@ -373,13 +373,21 @@ impl BundledAgent {
     }
 }
 
-/// Whether a catalogue part is one of ordin's own two agents (Ordin, the agent maker): the bundled
-/// catalogue's part with a `BundledAgent` identifier. They are never added to a workspace and never
-/// offered as agents to add (PKG-OWN-1).
+/// The agents never added to a workspace and never offered as agents to add: Ordin, and in a build
+/// without the `authoring` switch the agent builder, whose tools that build does not hold.
+// spec: ordin-desktop/components/PackageCatalogue#PKG-AB-2
+const OWN_AGENTS: &[BundledAgent] = if cfg!(feature = "authoring") {
+    &[BundledAgent::Ordin]
+} else {
+    &[BundledAgent::Ordin, BundledAgent::AgentMaker]
+};
+
+/// Whether a catalogue part is one of ordin's own agents (`OWN_AGENTS`): the bundled catalogue's part
+/// with that identifier (PKG-OWN-1).
 // spec: ordin-desktop/components/PackageCatalogue#PKG-OWN-1
 pub fn is_own_agent(repository: ordin_types::AgentRepositoryId, identifier: &str) -> bool {
     repository == ordin_resolver::model::BUNDLED_REPOSITORY_ID
-        && [BundledAgent::Ordin, BundledAgent::AgentMaker]
+        && OWN_AGENTS
             .iter()
             .any(|a| a.identifier() == Some(identifier))
 }

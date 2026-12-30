@@ -4,6 +4,7 @@
 //! with the `authoring` tool provider.
 
 use std::collections::HashMap;
+use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -18,9 +19,10 @@ use ordin_authoring::{
 use ordin_catalogue::CatalogueService;
 use ordin_checker::Checker;
 use ordin_files::FileService;
-use ordin_package_catalogue::PackageCatalogue;
+use ordin_package_catalogue::{AgentNotice, PackageCatalogue};
 use ordin_types::WorkspaceId;
 use ordin_workspaces::{WorkspaceListFilter, WorkspaceService};
+use tokio::sync::broadcast::{error::RecvError, Receiver};
 
 /// The agent builder's WorkspaceProfile identifier in the bundled catalogue (AuthoringService.md
 /// AB-23; `ordin-agents` `workspaces/agent-builder/`).
@@ -238,28 +240,53 @@ impl PartChecks for DesktopPartChecks {
     }
 }
 
-/// Marks every installed agent builder as the builder's instance with the tool provider: now, and
-/// again each time a workspace is opened.
+/// Marks every installed agent builder as the builder's instance with the tool provider: now, again
+/// each time a workspace is opened, and each time an agent is added.
 // Each workspace has its own agent builder instance; the installed agents are read by their
-// identifier at start and whenever a workspace is opened.
+// identifier. The builder's sub-agent sends an `Added` notice of its own once it is installed, so the
+// reviewer is registered too.
 // spec: ordin-desktop/components/AuthoringService#AB-19a
+// spec: ordin-desktop/components/AuthoringService#AB-19b
 // spec: ordin-desktop/components/AuthoringService#AB-23a
 pub fn follow_builders(
     provider: Arc<AuthoringToolProvider>,
     packages: Arc<PackageCatalogue>,
     workspaces: Arc<WorkspaceService>,
 ) {
-    let mut opened = workspaces.opened();
-    tokio::spawn(async move {
-        register_builders(&provider, &packages).await;
-        loop {
-            match opened.recv().await {
-                Ok(_) => register_builders(&provider, &packages).await,
-                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
-                Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
-            }
+    let opened = workspaces.opened();
+    let added = packages.subscribe();
+    tokio::spawn(follow(opened, added, move || {
+        let (provider, packages) = (provider.clone(), packages.clone());
+        async move { register_builders(&provider, &packages).await }
+    }));
+}
+
+/// Calls `read` now, for each opened workspace and for each `Added` notice, and once when messages
+/// were missed. Ends when either sender is gone.
+// spec: ordin-desktop/components/AuthoringService#AB-19b
+async fn follow<T, F, Fut>(mut opened: Receiver<T>, mut notices: Receiver<AgentNotice>, mut read: F)
+where
+    T: Clone,
+    F: FnMut() -> Fut,
+    Fut: Future<Output = ()>,
+{
+    read().await;
+    loop {
+        let again = tokio::select! {
+            workspace = opened.recv() => match workspace {
+                Ok(_) | Err(RecvError::Lagged(_)) => true,
+                Err(RecvError::Closed) => break,
+            },
+            notice = notices.recv() => match notice {
+                Ok(notice) => matches!(notice, AgentNotice::Added { .. }),
+                Err(RecvError::Lagged(_)) => true,
+                Err(RecvError::Closed) => break,
+            },
+        };
+        if again {
+            read().await;
         }
-    });
+    }
 }
 
 async fn register_builders(provider: &AuthoringToolProvider, packages: &PackageCatalogue) {
@@ -281,5 +308,92 @@ async fn register_builders(provider: &AuthoringToolProvider, packages: &PackageC
             code = error.code,
             "authoring.builders_not_read"
         ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::Duration;
+
+    use ordin_types::AgentInstanceId;
+    use tokio::sync::broadcast;
+
+    use super::*;
+
+    fn added() -> AgentNotice {
+        AgentNotice::Added {
+            agent_instance_id: AgentInstanceId::new(),
+            workspace_id: WorkspaceId::new(),
+        }
+    }
+
+    /// A reader that counts its calls.
+    fn counting(reads: &Arc<AtomicUsize>) -> impl FnMut() -> std::future::Ready<()> {
+        let reads = reads.clone();
+        move || {
+            reads.fetch_add(1, Ordering::SeqCst);
+            std::future::ready(())
+        }
+    }
+
+    async fn reaches(reads: &AtomicUsize, wanted: usize) {
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while reads.load(Ordering::SeqCst) != wanted {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .unwrap_or_else(|_| panic!("{} reads, not {wanted}", reads.load(Ordering::SeqCst)));
+    }
+
+    // Scenario: Happy path — added, then asked (AB-19b): an added agent is read without an opening.
+    // spec: ordin-desktop/components/AuthoringService#AB-19b
+    #[tokio::test]
+    async fn happy_path_the_agents_are_read_when_one_is_added_or_a_workspace_opened() {
+        let (opened, opened_rx) = broadcast::channel::<()>(8);
+        let (notices, notices_rx) = broadcast::channel(8);
+        let reads = Arc::new(AtomicUsize::new(0));
+        let task = tokio::spawn(follow(opened_rx, notices_rx, counting(&reads)));
+        reaches(&reads, 1).await;
+        notices.send(added()).expect("followed");
+        reaches(&reads, 2).await;
+        opened.send(()).expect("followed");
+        reaches(&reads, 3).await;
+        // Another notice reads nothing: the next `Added` is the fourth read, not the fifth.
+        notices
+            .send(AgentNotice::Removed {
+                agent_instance_id: AgentInstanceId::new(),
+            })
+            .expect("followed");
+        notices.send(added()).expect("followed");
+        reaches(&reads, 4).await;
+        drop(opened);
+        task.await.expect("ends with the workspaces");
+        assert_eq!(reads.load(Ordering::SeqCst), 4);
+    }
+
+    // Scenario: Edge case — missed notices (AB-19b)
+    // spec: ordin-desktop/components/AuthoringService#AB-19b
+    #[tokio::test]
+    async fn edge_case_missed_notices_read_the_agents_once() {
+        let (opened, opened_rx) = broadcast::channel::<()>(8);
+        let (notices, notices_rx) = broadcast::channel(1);
+        for _ in 0..3 {
+            notices
+                .send(AgentNotice::Removed {
+                    agent_instance_id: AgentInstanceId::new(),
+                })
+                .expect("held");
+        }
+        drop(notices);
+        let reads = Arc::new(AtomicUsize::new(0));
+        follow(opened_rx, notices_rx, counting(&reads)).await;
+        drop(opened);
+        assert_eq!(
+            reads.load(Ordering::SeqCst),
+            2,
+            "at start and once for the gap"
+        );
     }
 }

@@ -112,7 +112,7 @@ impl PackageCatalogue {
             .map(|(_, spec)| spec)
             .unwrap_or_default();
         Self::refuse_sub_agent_only(&profile)?;
-        // PKG-OWN-1: Ordin and the agent maker are ordin's own; neither is added to a workspace.
+        // PKG-OWN-1, PKG-AB-2: ordin's own agents are never added to a workspace.
         if crate::types::is_own_agent(view.part.agent_repository_id, &view.part.identifier) {
             return Err(PackageError::agent_not_offered("ordin's own agent"));
         }

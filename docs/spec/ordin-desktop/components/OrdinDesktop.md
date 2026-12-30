@@ -4675,3 +4675,23 @@ Feature: Joining LeanIX and the register (DSK-CI-1)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-30 — The switch that offers the agent builder (DSK-SA-3) (Approved 2026-12-30)
+
+> **Status:** Approved by the user 2026-12-30. Source: user decision 2026-12-30 ("add from the library"), decision 155. **Mode:** greenfield. **derivedFromHld:** 0.99.47. Extends DSK-SA-1 and DSK-SA-2. Counterparts: PackageCatalogue.md PKG-AB-2; AuthoringService.md AB-19b.
+
+- **DSK-SA-3 One switch.** The program's `authoring` switch also turns on `ordin-package-catalogue/authoring`, so the agent builder is offered exactly in the builds that hold its tools. `follow_builders` follows the Package Catalogue's notices beside the workspaces' openings (AB-19b). DSK-SA-2 stands: a build for the test feed has the switch on, one for the real feed has it off.
+
+| Condition | Handling |
+|---|---|
+| A build without `authoring` | the agent builder is not offered (PKG-AB-2), and no notices are followed for it |
+
+```gherkin
+Feature: One switch for the agent builder (DSK-SA-3)
+  Scenario: Happy path — a build with authoring
+    Then the agent builder can be added and its tools are served
+  Scenario: Edge case — a build without authoring
+    Then adding the agent builder is refused with PKG_AGENT_NOT_OFFERED
+```
+
+**Gaps:** None.

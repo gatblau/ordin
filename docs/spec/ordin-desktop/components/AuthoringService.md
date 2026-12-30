@@ -1856,3 +1856,29 @@ Feature: Tickets, regrouping and test examples (AB-TK, AB-GR, AB-EX)
 ```
 
 **Performance, Security, Observability.** Drafting a ticket ≤ 2 s p95, the network left out. Logs carry ids, codes and counts: `authoring.ticket_sent { host, joined }`, `authoring.regroup_applied { kind, agents, workflows }`, `authoring.examples_ran { agents, failed }`; never a ticket's text. **Gaps:** None.
+
+## Amendment 2026-12-30 — A newly added agent builder has its tools at once (AB-19b) (Approved 2026-12-30)
+
+> **Status:** Approved by the user 2026-12-30. Source: user decision 2026-12-30 ("add from the library"), decision 155. **Mode:** greenfield. **derivedFromHld:** 0.99.47. Amends AB-19a and AB-SA-2. Counterpart: PackageCatalogue.md PKG-AB-2.
+
+- **AB-19b Registered when added (amends AB-19a).** The program also reads the installed agents and registers each agent builder, and its sub-agent named `reviewer`, on every `AgentNotice::Added` from `PackageCatalogue::subscribe()`. An agent builder added from the library is offered its tools in the first session that starts after the notice is read; the workspace need not be opened again. This replaces "an agent builder added between two openings is offered its tools from the next opening". When the receiver has fallen behind (`Lagged`), the installed agents are read once and following goes on. Registering an instance twice changes nothing.
+
+| Condition | Handling |
+|---|---|
+| The installed agents cannot be read | `authoring.builders_not_read` logged at `warn` with the code; read again at the next notice or opening |
+| Notices were missed (`Lagged`) | the installed agents are read once |
+
+```gherkin
+Feature: A newly added agent builder has its tools at once (AB-19b)
+  Scenario: Happy path — added, then asked
+    Given a workspace that is open and has no agent builder
+    When the person adds the agent builder and its Added notice has been read
+    Then its next session is offered the authoring tools, and its reviewer the review tools
+  Scenario: Edge case — missed notices
+    Given the receiver lagged
+    Then every installed agent builder is registered
+  Scenario: Error path — the list cannot be read
+    Then authoring.builders_not_read is logged and the next notice reads it again
+```
+
+**Gaps:** None.

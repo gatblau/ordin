@@ -268,8 +268,6 @@ fn edge_the_builder_reviewer_is_not_ordins_own() {
     ));
     assert!(crate::types::is_own_agent(
         ordin_resolver::model::BUNDLED_REPOSITORY_ID,
-        BundledAgent::AgentMaker
-            .identifier()
-            .expect("an identifier")
+        BundledAgent::Ordin.identifier().expect("an identifier")
     ));
 }

@@ -9,6 +9,8 @@
   // spec: ordin-desktop/components/ScreensModule#SM-AL-4
   // spec: ordin-desktop/components/ScreensModule#SM-AL-6
   // spec: ordin-desktop/components/ScreensModule#SM-AL-7
+  // spec: ordin-desktop/components/ScreensModule#SM-AL-9
+  import { answers } from '../../backend/groups';
   import AskButton from '../../blocks/AskButton.svelte';
   import { i18n, t } from '../../i18n/fluent';
   import Icon from '../../icons/Icon.svelte';
@@ -18,11 +20,13 @@
 
   let { backend, workspaceId, instance }: ScreenProps = $props();
 
-  /** SM-AL-6: ordin's own agents (Ordin and the agent maker, PackageCatalogue.md PKG-OWN-1), in the bundled
-   *  catalogue, are never offered to add. */
+  /** SM-AL-6, SM-AL-9: in the bundled catalogue, Ordin is never offered to add, and the agent builder only by a
+   *  backend that holds its tools (PackageCatalogue.md PKG-OWN-1, PKG-AB-2). */
   const BUNDLED_REPOSITORY_ID = '01900000-0000-7000-8000-000000000001';
-  const OWN_AGENTS = ['urn:ordin:default:workspaces:coordinator', 'urn:ordin:default:workspaces:agent-builder'];
-  const isOwnAgent = (e: LibraryEntry): boolean => e.part.part.agent_repository_id === BUNDLED_REPOSITORY_ID && OWN_AGENTS.includes(e.part.part.identifier);
+  const ORDIN = 'urn:ordin:default:workspaces:coordinator';
+  const AGENT_BUILDER = 'urn:ordin:default:workspaces:agent-builder';
+  const isOwnAgent = ({ part: { part } }: LibraryEntry): boolean =>
+    part.agent_repository_id === BUNDLED_REPOSITORY_ID && (part.identifier === ORDIN || (part.identifier === AGENT_BUILDER && !answers(backend, 'authoring.descriptions')));
 
   // svelte-ignore state_referenced_locally
   const suggested: string | null = instance;

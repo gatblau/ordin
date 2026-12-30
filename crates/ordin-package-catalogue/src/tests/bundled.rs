@@ -405,8 +405,8 @@ async fn a_bundled_candidate_that_needs_it_approval_keeps_the_installed_version(
     assert_eq!(fx.journal_kinds("agent_update_refused").await, 1);
 }
 
-// PKG-OWN-1: Ordin and the agent maker are ordin's own agents and are never offered to add; the same
-// identifiers in another repository are ordinary agents.
+// PKG-OWN-1: ordin's own agents are never offered to add; the same identifiers in another repository are
+// ordinary agents. PKG-AB-2: the agent builder is one of them only without the `authoring` switch.
 // spec: ordin-desktop/components/PackageCatalogue#PKG-OWN-1
 #[test]
 fn ordins_own_agents_are_told_apart_by_repository_and_identifier() {
@@ -416,10 +416,10 @@ fn ordins_own_agents_are_told_apart_by_repository_and_identifier() {
         BUNDLED_REPOSITORY_ID,
         "urn:ordin:default:workspaces:coordinator"
     ));
-    assert!(is_own_agent(
-        BUNDLED_REPOSITORY_ID,
-        "urn:ordin:default:workspaces:agent-builder"
-    ));
+    assert_eq!(
+        is_own_agent(BUNDLED_REPOSITORY_ID, AGENT_BUILDER),
+        cfg!(not(feature = "authoring"))
+    );
     assert!(!is_own_agent(
         BUNDLED_REPOSITORY_ID,
         "urn:ordin:default:workspaces:document-agent"
@@ -428,4 +428,133 @@ fn ordins_own_agents_are_told_apart_by_repository_and_identifier() {
         ordin_types::AgentRepositoryId::new(),
         "urn:ordin:default:workspaces:coordinator"
     ));
+}
+
+const BUILDER_REVIEWER: &str = "urn:ordin:default:workspaces:builder-reviewer";
+
+/// The bundled agent builder, offered, with its reviewer; its part's id.
+fn offer_builder(fx: &Fx) -> PartId {
+    let id = PartId::new();
+    let offered = view(
+        part(
+            id,
+            BUNDLED_REPOSITORY_ID,
+            PartKind::WorkspaceProfile,
+            AGENT_BUILDER,
+            "Agent builder",
+            "1.0.0",
+        ),
+        true,
+        PartStateLabel::Current,
+    );
+    lock(&fx.catalogue.parts).push(offered.clone());
+    lock(&fx.catalogue.entries).push(ordin_catalogue::LibraryEntry {
+        part: offered,
+        from: "ordin".to_owned(),
+    });
+    let names_reviewer = format!("subAgents:\n  - id: {BUILDER_REVIEWER}\n    as: reviewer\n");
+    for (identifier, name, extra, body) in [
+        (AGENT_BUILDER, "Agent builder", "", names_reviewer.as_str()),
+        (
+            BUILDER_REVIEWER,
+            "Builder reviewer",
+            "  usage: sub-agent-only\n",
+            "",
+        ),
+    ] {
+        lock(&fx.catalogue.profiles).insert(
+            identifier.to_owned(),
+            sourced_profile(BUNDLED_REPOSITORY_ID, identifier, name, extra, body),
+        );
+    }
+    id
+}
+
+// Scenarios: Happy path — a build with authoring; Error path — added twice (PKG-AB-2)
+// spec: ordin-desktop/components/PackageCatalogue#PKG-AB-2
+#[cfg(feature = "authoring")]
+#[tokio::test]
+async fn happy_path_the_agent_builder_is_added_once_with_its_reviewer() {
+    let fx = Fx::new().await;
+    let builder = offer_builder(&fx);
+    fx.pc
+        .bundled_instance(BundledAgent::AgentMaker, "en-GB")
+        .await
+        .expect("the bundled instance");
+    let added = fx.add_agent(builder).await;
+    assert_ne!(added.instance.id, BundledAgent::AgentMaker.instance_id());
+    let listed = fx.pc.list(Some(fx.workspace)).await.expect("the list");
+    assert_eq!(listed.len(), 1, "one agent builder");
+    assert_eq!(listed[0].instance.id, added.instance.id);
+    assert_eq!(listed[0].agent_identifier, AGENT_BUILDER);
+    assert_eq!(listed[0].sub_agents.len(), 1);
+    assert_eq!(listed[0].sub_agents[0].name, "reviewer");
+
+    let mut again = fx.input();
+    again.agent = builder;
+    let error = fx.pc.add(again).await.expect_err("already there");
+    assert_eq!(error.code, "PKG_ALREADY_ADDED");
+}
+
+// Scenario: Happy path — Ordin finds it (PKG-AB-2); without the switch it is left out (PKG-OWN-1).
+// spec: ordin-desktop/components/PackageCatalogue#PKG-AB-2
+#[tokio::test]
+async fn ordin_finds_the_agent_builder_only_with_the_authoring_switch() {
+    let fx = Fx::new().await;
+    offer_builder(&fx);
+    let found = fx
+        .pc
+        .find_agents(fx.workspace, "make an agent")
+        .await
+        .expect("agents");
+    let names: Vec<&str> = found.iter().map(|a| a.identifier.as_str()).collect();
+    if cfg!(feature = "authoring") {
+        assert_eq!(names, vec![AGENT_BUILDER]);
+    } else {
+        assert!(names.is_empty(), "{names:?}");
+    }
+}
+
+// Scenario: Error path — a build without authoring (PKG-AB-2)
+// spec: ordin-desktop/components/PackageCatalogue#PKG-AB-2
+#[cfg(not(feature = "authoring"))]
+#[tokio::test]
+async fn error_path_the_agent_builder_is_refused_without_the_authoring_switch() {
+    let fx = Fx::new().await;
+    let mut input = fx.input();
+    input.agent = offer_builder(&fx);
+    let error = fx.pc.preview_add(input.clone()).await.expect_err("refused");
+    assert_eq!(error.code, "PKG_AGENT_NOT_OFFERED");
+    let error = fx.pc.add(input).await.expect_err("refused");
+    assert_eq!(error.code, "PKG_AGENT_NOT_OFFERED");
+    assert_eq!(fx.instance_count().await, 0);
+}
+
+// Scenario: Edge case — Ordin itself, in every build (PKG-AB-2)
+// spec: ordin-desktop/components/PackageCatalogue#PKG-AB-2
+#[tokio::test]
+async fn edge_case_ordin_itself_is_never_added() {
+    let fx = Fx::new().await;
+    let ordin = BundledAgent::Ordin.identifier().expect("an identifier");
+    let id = PartId::new();
+    lock(&fx.catalogue.parts).push(view(
+        part(
+            id,
+            BUNDLED_REPOSITORY_ID,
+            PartKind::WorkspaceProfile,
+            ordin,
+            "Ordin",
+            "1.0.0",
+        ),
+        true,
+        PartStateLabel::Current,
+    ));
+    lock(&fx.catalogue.profiles).insert(
+        ordin.to_owned(),
+        sourced_profile(BUNDLED_REPOSITORY_ID, ordin, "Ordin", "", ""),
+    );
+    let mut input = fx.input();
+    input.agent = id;
+    let error = fx.pc.preview_add(input).await.expect_err("refused");
+    assert_eq!(error.code, "PKG_AGENT_NOT_OFFERED");
 }
