@@ -11,7 +11,8 @@
   import { answers } from '../../backend/groups';
   import { t } from '../../i18n/fluent';
   import Icon from '../../icons/Icon.svelte';
-    import type { RegisterSummary, ServiceError } from '../../service-api/types.gen';
+    import type { RegisterSummary } from '../../service-api/register.gen';
+    import type { ServiceError } from '../../service-api/types.gen';
   import { getApp } from '../../shell/context';
   import type { BackendState } from '../../store/backend-state.svelte';
   import ErrorLine from '../ErrorLine.svelte';

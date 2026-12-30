@@ -35,8 +35,8 @@
   import { answersAll } from '../../backend/groups';
   import { stripIsolates, t } from '../../i18n/fluent';
   import Icon from '../../icons/Icon.svelte';
-  import type { Copied, DocSection, ImportPreview, LeftOut, RegisterStatus, SearchRequest, Tier, WorkspaceRegisters } from '../../service-api/register.gen';
-  import type { RegisterSummary, ServiceError } from '../../service-api/types.gen';
+  import type { Copied, DocSection, ImportPreview, LeftOut, RegisterStatus, RegisterSummary, SearchRequest, Tier, WorkspaceRegisters } from '../../service-api/register.gen';
+  import type { ServiceError } from '../../service-api/types.gen';
   import { getApp } from '../../shell/context';
   import { openScreen } from '../../shell/open-item';
   import { ScreenAreaState } from '../../shell/screen-area.svelte';

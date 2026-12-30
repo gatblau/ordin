@@ -6,7 +6,7 @@
 import type { BackendHandle } from '../../backend/backend';
 import { answers } from '../../backend/groups';
 import { i18n, t } from '../../i18n/fluent';
-import type { RegisterSummary } from '../../service-api/types.gen';
+import type { RegisterSummary } from '../../service-api/register.gen';
 import type { BackendState } from '../../store/backend-state.svelte';
 
 /** The longest name a register has. */

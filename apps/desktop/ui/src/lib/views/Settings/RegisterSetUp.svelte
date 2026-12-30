@@ -10,8 +10,8 @@
   import { i18n, t } from '../../i18n/fluent';
   import Icon from '../../icons/Icon.svelte';
   import SaveButtons from '../SaveButtons.svelte';
-  import type { FieldUse, RegisterStatus } from '../../service-api/register.gen';
-  import type { RegisterSummary, ServiceError } from '../../service-api/types.gen';
+  import type { FieldUse, RegisterStatus, RegisterSummary } from '../../service-api/register.gen';
+  import type { ServiceError } from '../../service-api/types.gen';
   import ConfirmDialog from '../ConfirmDialog.svelte';
   import ErrorLine from '../ErrorLine.svelte';
   import ExtraFieldForm from '../register/ExtraFieldForm.svelte';

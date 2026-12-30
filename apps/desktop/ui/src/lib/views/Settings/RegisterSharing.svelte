@@ -7,8 +7,8 @@
 
   import { answers } from '../../backend/groups';
   import { t } from '../../i18n/fluent';
-  import type { FolderLook, RegisterStatus } from '../../service-api/register.gen';
-  import type { RegisterSummary, ServiceError } from '../../service-api/types.gen';
+  import type { FolderLook, RegisterStatus, RegisterSummary } from '../../service-api/register.gen';
+  import type { ServiceError } from '../../service-api/types.gen';
   import type { BackendState } from '../../store/backend-state.svelte';
   import ConfirmDialog from '../ConfirmDialog.svelte';
   import ErrorLine from '../ErrorLine.svelte';

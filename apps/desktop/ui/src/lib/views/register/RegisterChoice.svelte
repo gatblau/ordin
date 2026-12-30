@@ -6,7 +6,7 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RG-51
   // spec: ordin-desktop/components/ScreensModule#SM-RG-68
   import { t } from '../../i18n/fluent';
-  import type { RegisterSummary } from '../../service-api/types.gen';
+  import type { RegisterSummary } from '../../service-api/register.gen';
   import { NEW_REGISTER, REGISTER_NAME_MAX, TEAM_REGISTER, workspaceWords } from './registers.svelte';
 
   interface Props {

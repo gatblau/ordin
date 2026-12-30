@@ -7,7 +7,8 @@
 
   import { t } from '../../i18n/fluent';
   import type { BackendHandle } from '../../backend/backend';
-    import type { RegisterSummary, ServiceError } from '../../service-api/types.gen';
+    import type { RegisterSummary } from '../../service-api/register.gen';
+    import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
   import { outcome } from './register-model';
   import RegisterChoice from './RegisterChoice.svelte';

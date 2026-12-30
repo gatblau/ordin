@@ -9,8 +9,8 @@
 
   import type { BackendHandle } from '../../backend/backend';
   import { t } from '../../i18n/fluent';
-  import type { Copied, Pattern, PlanningOut, Principle, RegisterName } from '../../service-api/register.gen';
-  import type { RegisterSummary, ServiceError } from '../../service-api/types.gen';
+  import type { Copied, Pattern, PlanningOut, Principle, RegisterName, RegisterSummary } from '../../service-api/register.gen';
+  import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
   import SaveButtons from '../SaveButtons.svelte';
   import ElementList from './ElementList.svelte';
