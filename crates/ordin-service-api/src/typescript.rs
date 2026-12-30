@@ -43,6 +43,13 @@ pub const TEAM_SERVER_SCHEMA_FILE: &str = "team-server.schema.gen.json";
 /// `TEAM_SERVER_IPC_NAMES`.
 pub const TEAM_SERVER_FILE: &str = "team-server.gen.ts";
 
+/// The rows of `team_knowledge` that only a build with `register` has: a team's register is taken up or
+/// declined there (SVC-RG-13).
+const REGISTER_TEAM_ROWS: &[&str] = &[
+    "team_knowledge.accept_register",
+    "team_knowledge.decline_register",
+];
+
 /// The modules the `team-workspace` switch adds.
 const TEAM_SERVER_MODULES: &[&str] = &["team.", "team_sync.", "team_memory.", "register_shared."];
 /// Its rows of `team_knowledge`, whose others are in every catalogue.
@@ -78,7 +85,9 @@ pub fn generate() -> Vec<(&'static str, String)> {
     // spec: ordin-desktop/components/ServiceApi#SVC-AB-1
     let (base, authoring) = split_rows(base, |n| AUTHORING_ROWS.contains(&n));
     // spec: ordin-desktop/components/ServiceApi#SVC-RG-1
-    let (base, register) = split_rows(base, |n| n.starts_with("register."));
+    let (base, register) = split_rows(base, |n| {
+        n.starts_with("register.") || REGISTER_TEAM_ROWS.contains(&n)
+    });
     // spec: ordin-desktop/components/ServiceApi#SVC-TS-1
     let (base, team_server) = split_rows(base, |n| {
         TEAM_SERVER_MODULES

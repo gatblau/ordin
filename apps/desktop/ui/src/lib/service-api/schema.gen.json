@@ -23882,62 +23882,6 @@
       ],
       "type": "object"
     },
-    "RegisterSummary": {
-      "description": "One of the person's registers.",
-      "properties": {
-        "elements": {
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
-        },
-        "id": {
-          "format": "uuid",
-          "type": "string"
-        },
-        "main_of": {
-          "items": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "name": {
-          "type": "string"
-        },
-        "shared": {
-          "description": "Where it is shared, as \"acme/architecture › architecture-register\".",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "team": {
-          "maxItems": 2,
-          "minItems": 2,
-          "prefixItems": [
-            {
-              "format": "uuid",
-              "type": "string"
-            },
-            {
-              "format": "uuid",
-              "type": "string"
-            }
-          ],
-          "type": [
-            "array",
-            "null"
-          ]
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "elements",
-        "main_of"
-      ],
-      "type": "object"
-    },
     "Rehearsal": {
       "properties": {
         "agent_draft_id": {
@@ -32901,20 +32845,6 @@
         "name",
         "changed_by",
         "changed_at"
-      ],
-      "type": "object"
-    },
-    "TeamRegisterInput": {
-      "additionalProperties": false,
-      "description": "`team_knowledge.accept_register` and `team_knowledge.decline_register`.",
-      "properties": {
-        "ws": {
-          "format": "uuid",
-          "type": "string"
-        }
-      },
-      "required": [
-        "ws"
       ],
       "type": "object"
     },
@@ -45652,32 +45582,6 @@
         "$ref": "#/$defs/SetupUpdateServerResult"
       },
       "scope": "any"
-    },
-    {
-      "effect": "change",
-      "input": {
-        "$ref": "#/$defs/TeamRegisterInput"
-      },
-      "ipc_name": "team_knowledge_accept_register",
-      "name": "team_knowledge.accept_register",
-      "rest_path": "/v1/team_knowledge/accept_register",
-      "result": {
-        "$ref": "#/$defs/RegisterSummary"
-      },
-      "scope": "local"
-    },
-    {
-      "effect": "change",
-      "input": {
-        "$ref": "#/$defs/TeamRegisterInput"
-      },
-      "ipc_name": "team_knowledge_decline_register",
-      "name": "team_knowledge.decline_register",
-      "rest_path": "/v1/team_knowledge/decline_register",
-      "result": {
-        "$ref": "#/$defs/TeamKnowledgeStatus"
-      },
-      "scope": "local"
     }
   ],
   "x-ordin-events": [

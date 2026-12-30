@@ -6230,17 +6230,6 @@ export interface RefusedProgram {
   sha256: Sha256Hex;
 }
 
-/** One of the person's registers. */
-export interface RegisterSummary {
-  elements: number;
-  id: string;
-  main_of: string[];
-  name: string;
-  /** Where it is shared, as "acme/architecture › architecture-register". */
-  shared?: string | null;
-  team?: [string, string] | null;
-}
-
 export interface Rehearsal {
   agent_draft_id: string;
   /** Commit of the draft's branch rehearsed. */
@@ -8518,11 +8507,6 @@ export interface TeamRegister {
   /** 1–80 characters. */
   name: string;
   place: FolderPlace;
-}
-
-/** `team_knowledge.accept_register` and `team_knowledge.decline_register`. */
-export interface TeamRegisterInput {
-  ws: string;
 }
 
 export interface TeamResultRef {

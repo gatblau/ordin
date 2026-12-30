@@ -5,8 +5,8 @@ import type {
   Direction,
   Done,
   FolderPlace,
-  RegisterSummary,
   SavedCopy,
+  TeamKnowledgeStatus,
   Timestamp,
 } from "./types.gen";
 
@@ -1029,6 +1029,17 @@ export interface RegisterStatus {
   team?: [string, string] | null;
 }
 
+/** One of the person's registers. */
+export interface RegisterSummary {
+  elements: number;
+  id: string;
+  main_of: string[];
+  name: string;
+  /** Where it is shared, as "acme/architecture › architecture-register". */
+  shared?: string | null;
+  team?: [string, string] | null;
+}
+
 export interface Relation {
   /** At most 2,000 characters. */
   description?: string;
@@ -1226,6 +1237,11 @@ export interface TargetLine {
 
 export type TargetState = "draft" | "agreed" | "superseded";
 
+/** `team_knowledge.accept_register` and `team_knowledge.decline_register`. */
+export interface TeamRegisterInput {
+  ws: string;
+}
+
 export type Tier = "local" | "shared";
 
 export type Tone = "plain" | "main" | "good" | "waiting" | "danger" | "quiet";
@@ -1316,6 +1332,8 @@ export type RegisterCommands = {
   "register.upsert_planning": { input: UpsertPlanningInput; result: PlanningOut; scope: "local"; effect: "change" };
   "register.upsert_relation": { input: UpsertRelationInput; result: RelationOut; scope: "local"; effect: "change" };
   "register.workspace": { input: WorkspaceRegistersInput; result: WorkspaceRegisters; scope: "local"; effect: "read" };
+  "team_knowledge.accept_register": { input: TeamRegisterInput; result: RegisterSummary; scope: "local"; effect: "change" };
+  "team_knowledge.decline_register": { input: TeamRegisterInput; result: TeamKnowledgeStatus; scope: "local"; effect: "change" };
 };
 
 export const REGISTER_IPC_NAMES: Record<keyof RegisterCommands, string> = {
@@ -1368,6 +1386,8 @@ export const REGISTER_IPC_NAMES: Record<keyof RegisterCommands, string> = {
   "register.upsert_planning": "register_upsert_planning",
   "register.upsert_relation": "register_upsert_relation",
   "register.workspace": "register_workspace",
+  "team_knowledge.accept_register": "team_knowledge_accept_register",
+  "team_knowledge.decline_register": "team_knowledge_decline_register",
 };
 
 
