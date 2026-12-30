@@ -59,6 +59,29 @@ export async function openWorkspacePart(page: Page, workspace: string, part: str
   await group.locator('button', { hasText: words(part) }).first().click();
 }
 
+/** **Wiki** or **Memory**, the two rows inside a workspace's Knowledge (SM-KG-1). */
+export async function openKnowledgePart(page: Page, workspace: string, part: 'Wiki' | 'Memory'): Promise<void> {
+  const row = workspaceRow(page, workspace);
+  if ((await row.getAttribute('aria-expanded')) !== 'true') await row.locator('.tree-toggle').first().click();
+  const group = workspaceGroup(page, workspace);
+  const show = group.getByRole('button', { name: 'Show Wiki and Memory' });
+  await expect(show.or(group.getByRole('button', { name: 'Hide Wiki and Memory' }))).toBeVisible();
+  if (await show.isVisible()) await show.click();
+  await group.locator('button.tree-row', { hasText: new RegExp(`^${words(part).source}$`) }).first().click();
+}
+
+/** Ticks a function in **Show in this workspace**, in the workspace's ⋯ menu (SM-FN-1); shown already, it stays. */
+export async function showFunction(page: Page, workspace: string, name: string): Promise<void> {
+  const row = workspaceRow(page, workspace);
+  // The ⋯ button shows while the row is pointed at.
+  await row.hover();
+  await row.locator('button[aria-haspopup=menu]').first().click();
+  const tick = regions(page).tree.locator(`[data-testid=ws-functions] [data-function=${name}]`);
+  if ((await tick.getAttribute('aria-checked')) !== 'true') await tick.click();
+  await expect(tick).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('Escape');
+}
+
 /** A section's name as Settings draws it: a name may hold a word in isolation marks ("How Ordin talks to you"). */
 const sectionName = (name: string): RegExp => new RegExp(`^${words(name).source}$`);
 

@@ -2,7 +2,7 @@
 // download, Ordin remembers a fact the person states, and writes a knowledge page. Needs journey 02.
 import { expect, test } from '../support/test';
 import { script } from '../support/stand-ins';
-import { fieldsSideBySide, openWorkspace, openWorkspacePart, ordinShows, regions, say, words } from '../support/ui';
+import { fieldsSideBySide, openKnowledgePart, openWorkspace, ordinShows, regions, say, words } from '../support/ui';
 
 test('memory: the one-time download, a fact kept, a knowledge page', async ({ app }) => {
   const { page } = app;
@@ -59,14 +59,14 @@ test('memory: the one-time download, a fact kept, a knowledge page', async ({ ap
     // facts as they were when it opened (FU-102).
     await app.waitForLog('write.persisted');
     await page.waitForTimeout(3_000);
-    await openWorkspacePart(page, 'Supplier review', 'Memory');
+    await openKnowledgePart(page, 'Supplier review', 'Memory');
     await expect(screen.getByText(/costs reported in GBP/).first()).toBeVisible();
   });
 
   await app.step('they ask Ordin to write a page; Knowledge shows it formatted', async () => {
     await say(page, 'Please write up how we pay suppliers');
     await ordinShows(page, "I've written a page on paying suppliers.");
-    await openWorkspacePart(page, 'Supplier review', 'Knowledge');
+    await openKnowledgePart(page, 'Supplier review', 'Wiki');
     await screen.getByText(words('Paying suppliers')).first().click();
     await expect(screen.locator('strong', { hasText: 'due within 30 days' })).toBeVisible();
     await expect(screen.locator('li', { hasText: 'Pay by bank transfer' })).toBeVisible();

@@ -10,7 +10,7 @@ import { answerNextDialog, where } from '../support/ordin';
 import { fixture, minutesBuild, placeLargerModel, speechModelFiles, startFakeObs } from '../support/minutes';
 import { script } from '../support/stand-ins';
 import { expect, test } from '../support/test';
-import { createWorkspace, expectSettingsSectionCount, goTo, openWorkspace, openWorkspacePart, regions, words, workspaceGroup, workspaceRow } from '../support/ui';
+import { createWorkspace, expectSettingsSectionCount, goTo, openWorkspace, openWorkspacePart, regions, showFunction, words, workspaceGroup, workspaceRow } from '../support/ui';
 
 const WORKSPACE = 'Supplier review';
 const FROM_TRANSCRIPT = 'Northwind renewal';
@@ -93,6 +93,12 @@ test('meeting minutes', async ({ app }) => {
       await minutesRow.getByRole('button', { name: words(title) }).first().click();
       await expect(screen.getByTestId('minutes-save')).toBeVisible();
     };
+
+    // Minutes is hidden in a workspace until the person shows it (SM-FN-5).
+    await app.step('the person shows Minutes in the workspace', async () => {
+      await showFunction(page, WORKSPACE, 'minutes');
+      await openMinutesRow();
+    });
 
     await app.step('the person makes minutes from meeting.vtt and accepts the one-time notice (SM-MIN-4)', async () => {
       answerNextDialog(fixture('meeting.vtt'));
