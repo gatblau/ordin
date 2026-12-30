@@ -747,7 +747,10 @@ async fn a_stale_base_refuses_the_whole_publish() {
 
     ana.rename(e, "E by Ana").await;
     let f = ana.app("F").await;
-    let refused = PublishOutcome::Refused { conflicts: vec![e] };
+    let refused = PublishOutcome::Refused {
+        conflicts: vec![e],
+        problems: vec![],
+    };
     assert_eq!(ana.publish(None).await, refused);
     assert_eq!(
         ana.now(e).await,
@@ -1409,6 +1412,7 @@ async fn a_target_is_shared_line_by_line() {
     ben.plan(id, fields).await;
     let refused = PublishOutcome::Refused {
         conflicts: vec![l1],
+        problems: vec![],
     };
     assert_eq!(ben.publish(None).await, refused);
     let pulled = ben.pull().await;
