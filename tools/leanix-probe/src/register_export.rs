@@ -37,6 +37,16 @@ const RELATIONS: &[(&str, &str)] = &[
     ("ITComponent", "relITComponentToTechnologyStack"),
 ];
 
+/// The two selections the register takes, each with the values LeanIX ships. Only these are reported by
+/// name; a workspace's own values are counted.
+const SELECTIONS: &[(&str, &[&str])] = &[
+    ("businessCriticality", &["missionCritical", "businessCritical", "businessOperational", "administrativeService"]),
+    ("technicalSuitability", &["inappropriate", "unreasonable", "adequate", "fullyAppropriate"]),
+];
+/// The page size Ordin uses.
+const BULK_PAGE: u32 = 500;
+
+const BY_IDS: &str = "query ByIds($first: Int!, $filter: FilterInput!) { allFactSheets(first: $first, filter: $filter) { totalCount edges { node { id } } } }";
 const RECENT: &str = "query Recent($filter: FilterInput!, $sortings: [Sorting]) { allFactSheets(first: 100, filter: $filter, sort: $sortings) { edges { node { id ... on Application { updatedAt } } } } }";
 /// No user, path or value is asked for.
 const LOG: &str = "query Log($id: ID!) { allLogEvents(factSheetId: $id) { edges { node { eventType createdAt } } } }";
@@ -47,6 +57,7 @@ pub fn run(p: &mut Probe) {
     let widest = page_sizes(p, &relations);
     relation_lists(p, widest);
     relation_changes(p);
+    bulk_read(p, &relations);
     for (check, name) in [("introspection_filter_input", "FilterInput"), ("introspection_sorting", "Sorting")] {
         let q = format!("{{ t: __type(name: \"{name}\") {{ kind {INTROSPECT_FIELDS} enumValues {{ name }} }} }}");
         p.gql(check, &q, json!({}), true);
@@ -80,7 +91,30 @@ fn data_model(p: &mut Probe) -> Option<Vec<(&'static str, &'static str)>> {
         RELATIONS.iter().filter(|r| found.contains(r) == has).map(|(t, r)| format!("{t}.{r}")).collect()
     };
     p.replace_body(json!({ "read": found.is_some(), "standard_present": list(true), "standard_absent": list(false) }));
+    for finding in model.iter().flat_map(selections) {
+        p.entries.push(finding);
+    }
     found
+}
+
+/// Check 8: which of the expected values each selection of applications has.
+fn selections(model: &Value) -> Vec<Value> {
+    SELECTIONS
+        .iter()
+        .map(|(field, expected)| {
+            let values: Option<Vec<&str>> = model
+                .pointer(&format!("/data/factSheets/Application/fields/{field}/values"))
+                .and_then(Value::as_array)
+                .map(|v| v.iter().filter_map(Value::as_str).collect());
+            let has = |v: &&&str| values.as_ref().is_some_and(|all| all.contains(*v));
+            json!({
+                "check": "selection_values", "field": field, "read": values.is_some(),
+                "expected_present": expected.iter().filter(has).collect::<Vec<_>>(),
+                "expected_absent": expected.iter().filter(|v| !has(v)).collect::<Vec<_>>(),
+                "others": values.as_ref().map(|all| all.iter().filter(|v| !expected.contains(v)).count()),
+            })
+        })
+        .collect()
 }
 
 fn present_relations(model: &Value) -> Option<Vec<(&'static str, &'static str)>> {
@@ -97,6 +131,99 @@ fn present_relations(model: &Value) -> Option<Vec<(&'static str, &'static str)>>
 
 fn applications() -> Value {
     json!({ "facetFilters": [{ "facetKey": "FactSheetTypes", "operator": "OR", "keys": ["Application"] }] })
+}
+
+/// Checks 5 to 7: the page as Ordin will ask for it, with LeanIX's own count of each relation list; the
+/// same page with the dates of each relation; and two items asked for by id.
+fn bulk_read(p: &mut Probe, relations: &[(&'static str, &'static str)]) {
+    let rels: Vec<&'static str> = relations.iter().filter(|(t, _)| *t == "Application").map(|(_, r)| *r).collect();
+    let mut ids = Vec::new();
+    for (check, dates) in [("page_with_counts", false), ("page_with_counts_and_dates", true)] {
+        let vars = json!({ "first": BULK_PAGE, "filter": applications() });
+        let reply = p.gql(check, &bulk_query(&rels, dates), vars, true);
+        let bytes = p.last_bytes();
+        let nodes = reply.as_ref().and_then(|v| edges(v, "/data/allFactSheets"));
+        let lists = nodes.map(|n| counted_lists(n, rels.len()));
+        let error = first_error(reply.as_ref());
+        println!("\n  {check}: {}", if error.is_none() && nodes.is_some() { "answered" } else { "refused" });
+        let mut findings = json!({
+            "asked": BULK_PAGE,
+            "returned": nodes.map(Vec::len),
+            "relations_asked": rels.len(),
+            "lists": lists.as_ref().map(|l| l.all),
+            "lists_without_a_count": lists.as_ref().map(|l| l.uncounted),
+            "lists_shorter_than_their_count": lists.as_ref().map(|l| l.short),
+            "within_ordin_limit": bytes <= REPLY_LIMIT,
+            "error": error,
+        });
+        if dates {
+            findings["relations_with_a_start"] = json!(lists.as_ref().map(|l| l.starts));
+            findings["relations_with_an_end"] = json!(lists.as_ref().map(|l| l.ends));
+        }
+        p.replace_body(findings);
+        if ids.is_empty() {
+            ids = nodes.into_iter().flatten().filter_map(|e| e.pointer("/node/id")?.as_str().map(String::from)).take(2).collect();
+        }
+    }
+    if ids.len() < 2 {
+        p.entries.push(json!({ "check": "by_ids_verdict", "verdict": "not asked: fewer than two items seen" }));
+        return;
+    }
+    let mut filter = applications();
+    filter["ids"] = json!(ids);
+    let reply = p.gql("by_ids", BY_IDS, json!({ "first": BULK_PAGE, "filter": filter }), true);
+    let got: Option<Vec<&str>> = reply
+        .as_ref()
+        .and_then(|v| edges(v, "/data/allFactSheets"))
+        .map(|n| n.iter().filter_map(|e| e.pointer("/node/id")?.as_str()).collect());
+    let verdict = exactly(&ids, got.as_deref());
+    println!("\n  by id: {verdict}");
+    p.replace_body(json!({ "asked": ids.len(), "returned": got.map(|g| g.len()), "verdict": verdict, "error": first_error(reply.as_ref()) }));
+}
+
+fn exactly(asked: &[String], got: Option<&[&str]>) -> &'static str {
+    let Some(got) = got else { return "refused" };
+    let asked: BTreeSet<&str> = asked.iter().map(String::as_str).collect();
+    match got.iter().copied().collect::<BTreeSet<_>>() {
+        g if g == asked && got.len() == asked.len() => "exactly the items asked for",
+        g if g.is_superset(&asked) => "more than the items asked for",
+        _ => "not all of the items asked for",
+    }
+}
+
+#[derive(Debug, Default, PartialEq)]
+struct Lists {
+    all: usize,
+    uncounted: usize,
+    short: usize,
+    starts: usize,
+    ends: usize,
+}
+
+fn counted_lists(nodes: &[Value], relations: usize) -> Lists {
+    let mut found = Lists::default();
+    for list in nodes.iter().flat_map(|e| (0..relations).filter_map(move |n| e.pointer(&format!("/node/r{n}")))) {
+        let items = list["edges"].as_array().map_or(&[][..], Vec::as_slice);
+        found.all += 1;
+        match list["totalCount"].as_u64() {
+            None => found.uncounted += 1,
+            Some(total) if total > items.len() as u64 => found.short += 1,
+            Some(_) => {}
+        }
+        found.starts += items.iter().filter(|i| i.pointer("/node/activeFrom").is_some_and(|d| !d.is_null())).count();
+        found.ends += items.iter().filter(|i| i.pointer("/node/activeUntil").is_some_and(|d| !d.is_null())).count();
+    }
+    found
+}
+
+fn bulk_query(relations: &[&str], dates: bool) -> String {
+    let dates = if dates { " activeFrom activeUntil" } else { "" };
+    let rels: String = relations
+        .iter()
+        .enumerate()
+        .map(|(n, r)| format!(" r{n}: {r} {{ totalCount edges {{ node {{ id{dates} factSheet {{ id }} }} }} }}"))
+        .collect();
+    format!("query Bulk($first: Int!, $filter: FilterInput!) {{ allFactSheets(first: $first, filter: $filter) {{ totalCount pageInfo {{ hasNextPage endCursor }} edges {{ node {{ id name type ... on Application {{ description lifecycle {{ phases {{ phase startDate }} }}{rels} }} }} }} }} }}")
 }
 
 /// Aliased (`r0`, `r1`…), so the reply is read by position.
@@ -279,7 +406,7 @@ mod tests {
 
     #[test]
     fn nothing_here_can_change_leanix() {
-        for q in [RECENT.to_string(), LOG.to_string(), page_query(&["relToParent"])] {
+        for q in [RECENT.to_string(), LOG.to_string(), BY_IDS.to_string(), page_query(&["relToParent"]), bulk_query(&["relToParent"], true)] {
             assert!(q.starts_with("query "), "{q}");
             assert!(!q.contains("mutation"));
         }
@@ -315,6 +442,38 @@ mod tests {
         ];
         assert_eq!(widest(&nodes, &["relA", "relB"]), Some(("two".into(), "relB", 5)));
         assert_eq!(widest(&nodes[..0], &["relA"]), None);
+    }
+
+    #[test]
+    fn counted_lists_tell_short_from_whole_and_find_dates() {
+        let item = |from: Value| json!({ "node": { "id": "x", "activeFrom": from, "activeUntil": null } });
+        let nodes = [json!({ "node": {
+            "r0": { "totalCount": 3, "edges": [item(json!("2024-01-01"))] },
+            "r1": { "totalCount": 1, "edges": [item(Value::Null)] },
+            "r2": { "edges": [] },
+        } })];
+        assert_eq!(counted_lists(&nodes, 3), Lists { all: 3, uncounted: 1, short: 1, starts: 1, ends: 0 });
+    }
+
+    #[test]
+    fn items_asked_for_by_id_are_compared() {
+        let asked = ["a".to_string(), "b".to_string()];
+        assert_eq!(exactly(&asked, Some(&["b", "a"])), "exactly the items asked for");
+        assert_eq!(exactly(&asked, Some(&["a", "b", "c"])), "more than the items asked for");
+        assert_eq!(exactly(&asked, Some(&["a"])), "not all of the items asked for");
+        assert_eq!(exactly(&asked, None), "refused");
+    }
+
+    #[test]
+    fn a_workspaces_own_selection_values_are_only_counted() {
+        let model = json!({ "data": { "factSheets": { "Application": { "fields": {
+            "businessCriticality": { "values": ["missionCritical", "secretTier"] },
+        } } } } });
+        let found = selections(&model);
+        assert_eq!(found[0]["expected_present"], json!(["missionCritical"]));
+        assert_eq!(found[0]["others"], 1);
+        assert_eq!(found[1]["read"], false);
+        assert!(!json!(found).to_string().contains("secretTier"));
     }
 
     #[test]
@@ -384,6 +543,13 @@ mod tests {
         } else if has("query Page") {
             (200, json!({ "data": { "allFactSheets": { "totalCount": 150, "pageInfo": { "hasNextPage": has("\"first\":100") },
                 "edges": [{ "node": { "id": "one", "name": "Secret Name", "r0": list(50) } }] } } }))
+        } else if has("query Bulk") && has("activeFrom") {
+            (200, json!({ "errors": [{ "message": "no such field" }] }))
+        } else if has("query Bulk") {
+            let node = |id: &str| json!({ "node": { "id": id, "name": "Secret Name", "r0": { "totalCount": 1, "edges": [{ "node": { "id": "x" } }] } } });
+            (200, json!({ "data": { "allFactSheets": { "edges": [node("one"), node("two")] } } }))
+        } else if has("query ByIds") {
+            (200, json!({ "data": { "allFactSheets": { "edges": [{ "node": { "id": "one" } }, { "node": { "id": "two" } }] } } }))
         } else if has("first: 1000") {
             (200, json!({ "data": { "factSheet": { "r": list(80) } } }))
         } else if has("query List") {
@@ -399,8 +565,8 @@ mod tests {
 
     #[test]
     fn a_whole_run_keeps_verdicts_and_no_reply() {
-        // 2 integration, 1 model, 2 pages, 2 lists, 1 recent, 1 log, 2 introspection.
-        let (base, served) = stand_in(11);
+        // 2 integration, 1 model, 2 pages, 2 lists, 1 recent, 1 log, 2 bulk, 1 by id, 2 introspection.
+        let (base, served) = stand_in(14);
         let http = reqwest::blocking::Client::builder().no_proxy().build().unwrap();
         let mut p = Probe { http, base, cookie: "Bearer x".into(), entries: Vec::new() };
         run(&mut p);
@@ -415,8 +581,12 @@ mod tests {
         assert!(of("page_of_500").is_null());
         assert_eq!(of("relation_list_verdict")["verdict"], "cut short in a page");
         assert_eq!(of("relation_change_verdict")["verdict"], "a relation change moves the update time");
+        assert_eq!(of("page_with_counts")["findings"]["lists_shorter_than_their_count"], 0);
+        assert_eq!(of("page_with_counts_and_dates")["findings"]["error"]["message"], "no such field");
+        assert_eq!(of("by_ids")["findings"]["verdict"], "exactly the items asked for");
+        assert_eq!(of("selection_values")["read"], false);
         assert!(p.entries.iter().all(|e| e.get("body").is_none() || e["check"].as_str().unwrap().starts_with("introspection")));
         let text = json!(p.entries).to_string();
-        assert!(!text.contains("Secret") && !text.contains("\"one\""), "{text}");
+        assert!(!text.contains("Secret") && !text.contains("\"one\"") && !text.contains("\"two\""), "{text}");
     }
 }
