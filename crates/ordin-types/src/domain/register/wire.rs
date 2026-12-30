@@ -6,8 +6,8 @@ use serde::{Deserialize, Serialize};
 
 use super::planning::{PlanningKind, PlanningRecord};
 use super::{
-    CoreType, DraftState, Element, ElementStatus, ItemMeta, LifecyclePhaseName, RegisterChange,
-    Relation, RelationKind, SharedRevision, Tier,
+    ConnectorName, CoreType, DraftState, Element, ElementStatus, ItemMeta, LifecyclePhaseName,
+    RegisterChange, Relation, RelationKind, SharedRevision, Tier,
 };
 use crate::paging::Page;
 use crate::time::Timestamp;
@@ -151,6 +151,30 @@ pub struct ElementDetail {
     /// The other side, on an element in conflict.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub conflict: Option<ConflictOut>,
+    /// The other tools the element comes from; always empty on the shared tier.
+    // spec: ordin-desktop/components/RegisterService#RGS-CI-9
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sources: Vec<SourceOut>,
+}
+
+/// Another tool an element was imported from.
+// spec: ordin-desktop/components/RegisterService#RGS-CI-9
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct SourceOut {
+    pub connector: ConnectorName,
+    pub scope: String,
+    pub read_at: Timestamp,
+    /// The fields whose value there, at the last import, is not the value here.
+    pub differs: Vec<SourceDifference>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct SourceDifference {
+    pub field: String,
+    /// The other tool's value, `null` when it is empty there; for `parent` the parent's name.
+    pub theirs: serde_json::Value,
 }
 
 // The versions of one item.

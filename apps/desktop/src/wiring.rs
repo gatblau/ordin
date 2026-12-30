@@ -206,6 +206,13 @@ pub struct Modules {
     /// Row 3.30b, behind `leanix` (DSK-LX-1).
     #[cfg(feature = "leanix")]
     pub leanix: Option<Arc<ordin_leanix_service::LeanixService>>,
+    /// The one LeanIX Adapter of row 3.30b.
+    #[cfg(feature = "leanix")]
+    pub leanix_adapter: Option<Arc<ordin_leanix::LeanixAdapter>>,
+    /// Behind `leanix` and `register`, built with the Register Service.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-CI-1
+    #[cfg(all(feature = "leanix", feature = "register"))]
+    pub leanix_import: Option<Arc<ordin_leanix_import::LeanixImport>>,
     pub projects: Option<Arc<ProjectService>>,
     pub claude: Option<Arc<ClaudeLocalAdapter>>,
     /// Row 3.33, behind `copilot`.
@@ -1154,7 +1161,7 @@ impl ModuleRunner {
     #[cfg(feature = "leanix")]
     async fn leanix_row(&mut self) -> Result<(), StartError> {
         let row = Row::Leanix;
-        let service = crate::leanix::start(crate::leanix::LeanixRowDeps {
+        let (adapter, service) = crate::leanix::start(crate::leanix::LeanixRowDeps {
             identity: earlier(&self.modules.identity, row)?,
             approvals: earlier(&self.modules.approval, row)?,
             journal: (*self.journal(row)?).clone(),
@@ -1165,6 +1172,7 @@ impl ModuleRunner {
         })
         .await
         .map_err(failed(row))?;
+        self.modules.leanix_adapter = Some(adapter);
         self.modules.leanix = Some(service);
         Ok(())
     }
@@ -1682,6 +1690,14 @@ impl ModuleRunner {
             earlier(&self.modules.team_knowledge, row)?,
             earlier(&self.modules.push, row)?,
         )));
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-CI-1
+        #[cfg(feature = "leanix")]
+        {
+            self.modules.leanix_import = Some(Arc::new(ordin_leanix_import::LeanixImport::new(
+                earlier(&self.modules.leanix_adapter, row)?,
+                Arc::new(service.clone()),
+            )));
+        }
         self.modules.register = Some(service);
         Ok(())
     }
@@ -2053,6 +2069,8 @@ impl ModuleRunner {
                 jira: self.modules.jira.clone(),
                 #[cfg(feature = "leanix")]
                 leanix: self.modules.leanix.clone(),
+                #[cfg(all(feature = "leanix", feature = "register"))]
+                leanix_import: self.modules.leanix_import.clone(),
                 supervisor: self.modules.supervisor.clone(),
                 usage: self.modules.usage.clone(),
                 workspaces: self.modules.workspaces.clone(),

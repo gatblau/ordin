@@ -449,6 +449,13 @@ pub const ALLOWED: &[AllowedCrate] = &[
             "ordin-journal",
         ]),
     },
+    // spec: ordin-desktop/components/ArchitectureTest#ARCH-CI-1
+    AllowedCrate {
+        name: "ordin-leanix-import",
+        phase: 6,
+        programs: p(true, false, false, false),
+        deps: AllowedDeps::List(&["ordin-leanix", "ordin-register"]),
+    },
     // spec: ordin-desktop/components/ArchitectureTest#ARCH-RG-1
     // The team profile of the ordin server only; never a dependency of the desktop program.
     AllowedCrate {

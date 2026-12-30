@@ -27,7 +27,7 @@ const UPDATE: &str = "mutation UpdateFactSheet($id: ID!, $rev: Long, $patches: [
 const CHECK_CREATE: &str = "mutation CheckCreateFactSheet($input: BaseFactSheetInput!, $patches: [Patch]) { createFactSheet(input: $input, patches: $patches, validateOnly: true) { factSheet { id rev } } }";
 const CHECK_UPDATE: &str = "mutation CheckUpdateFactSheet($id: ID!, $rev: Long, $patches: [Patch]!) { updateFactSheet(id: $id, rev: $rev, patches: $patches, validateOnly: true) { factSheet { id rev } } }";
 
-fn graphql(op: &'static str, query: &str, variables: Value) -> Request {
+pub(crate) fn graphql(op: &'static str, query: &str, variables: Value) -> Request {
     Request::post(
         op,
         "graphql",
@@ -35,12 +35,12 @@ fn graphql(op: &'static str, query: &str, variables: Value) -> Request {
     )
 }
 
-fn parse(body: &[u8]) -> Result<Value, LeanixError> {
+pub(crate) fn parse(body: &[u8]) -> Result<Value, LeanixError> {
     serde_json::from_slice(body).or_else(|_| fail(code::RESPONSE_INVALID))
 }
 
 /// LeanIX's first GraphQL message, cut to 300 characters.
-fn first_message(json: &Value) -> Option<String> {
+pub(crate) fn first_message(json: &Value) -> Option<String> {
     json.get("errors")?
         .as_array()?
         .first()?
@@ -56,7 +56,7 @@ fn has_errors(json: &Value) -> bool {
 }
 
 /// §6.8: `data.<field>` when usable; `errors` with no usable data → LEANIX_GRAPHQL_ERROR.
-fn data_of<'a>(json: &'a Value, field: &str) -> Result<&'a Value, LeanixError> {
+pub(crate) fn data_of<'a>(json: &'a Value, field: &str) -> Result<&'a Value, LeanixError> {
     match json.get("data").and_then(|d| d.get(field)) {
         Some(v) if !v.is_null() => Ok(v),
         _ if has_errors(json) => Err(LeanixError::with_detail(
@@ -67,7 +67,7 @@ fn data_of<'a>(json: &'a Value, field: &str) -> Result<&'a Value, LeanixError> {
     }
 }
 
-fn text(v: &Value, key: &str) -> Result<String, LeanixError> {
+pub(crate) fn text(v: &Value, key: &str) -> Result<String, LeanixError> {
     v.get(key)
         .and_then(Value::as_str)
         .map(str::to_owned)

@@ -12,6 +12,8 @@
   import type { ServiceError } from '../service-api/types.gen';
   import type { BackendState } from '../store/backend-state.svelte';
   import ErrorLine from '../views/ErrorLine.svelte';
+  import { answersAll } from '../backend/groups';
+  import { LEANIX_COMMANDS } from '../views/register/leanix-import.svelte';
   import { askRegister, type RegisterAct, registerEntries, type RegisterEntry, viewOf } from '../views/register/register-menu';
   import { outcome, REGISTER_SCREEN, REGISTER_VIEWS, registerAt, type RegisterView, sharingOf } from '../views/register/register-model';
   import { teamPlaceOf } from '../views/register/registers.svelte';
@@ -59,7 +61,7 @@
     else {
       const main = used.value.main ?? null;
       entries = main === null ? null : registerEntries({
-        register: main.name, tier: 'local', ...sharingOf(status.value), changes: status.value?.changes ?? 0, others: registers.value.filter((r) => r.id !== main.id).length, team: team !== null && !team.waits,
+        register: main.name, tier: 'local', ...sharingOf(status.value), changes: status.value?.changes ?? 0, others: registers.value.filter((r) => r.id !== main.id).length, team: team !== null && !team.waits, leanix: answersAll(backend, LEANIX_COMMANDS),
       });
     }
   }

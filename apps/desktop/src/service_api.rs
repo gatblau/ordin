@@ -179,6 +179,9 @@ pub struct ApiModules {
     /// Row 3.30b, behind `leanix` (DSK-LX-1).
     #[cfg(feature = "leanix")]
     pub leanix: Option<Arc<ordin_leanix_service::LeanixService>>,
+    /// Behind `leanix` and `register` (DSK-CI-1).
+    #[cfg(all(feature = "leanix", feature = "register"))]
+    pub leanix_import: Option<Arc<ordin_leanix_import::LeanixImport>>,
 }
 
 pub struct DesktopServiceApi {
@@ -1350,6 +1353,15 @@ mod register_tests;
 #[path = "service_api/shared_register_tests.rs"]
 mod shared_register_tests;
 
+#[cfg(all(
+    test,
+    feature = "leanix",
+    feature = "register",
+    feature = "team-knowledge"
+))]
+#[path = "service_api/leanix_import_tests.rs"]
+mod leanix_import_tests;
+
 #[cfg(all(test, feature = "authoring"))]
 #[path = "service_api/builder_tests.rs"]
 mod builder_tests;
@@ -2482,6 +2494,26 @@ macro_rules! answer {
     ($api:expr, $ctx:expr, $input:expr, register_apply_import) => {{
         let _ = $ctx;
         $api.rg_apply_import($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_leanix_choices) => {{
+        let _ = $ctx;
+        $api.rg_leanix_choices($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_leanix_read) => {{
+        let _ = $ctx;
+        $api.rg_leanix_read($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_leanix_progress) => {{
+        let _ = $ctx;
+        $api.rg_leanix_progress($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_leanix_stop) => {{
+        let _ = $ctx;
+        $api.rg_leanix_stop($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_leanix_apply) => {{
+        let _ = $ctx;
+        $api.rg_leanix_apply($input).await
     }};
     ($api:expr, $ctx:expr, $input:expr, register_count_deletion) => {{
         let _ = $ctx;

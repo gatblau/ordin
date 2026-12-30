@@ -347,6 +347,17 @@ pub const PERSON_ONLY_COMMANDS: &[&str] = &[
     "register.left_out",
     #[cfg(feature = "register")]
     "register.open_shared",
+    // spec: ordin-desktop/components/ServiceApi#SVC-CI-1
+    #[cfg(feature = "register")]
+    "register.leanix_choices",
+    #[cfg(feature = "register")]
+    "register.leanix_read",
+    #[cfg(feature = "register")]
+    "register.leanix_progress",
+    #[cfg(feature = "register")]
+    "register.leanix_stop",
+    #[cfg(feature = "register")]
+    "register.leanix_apply",
     #[cfg(feature = "register")]
     "team_knowledge.accept_register",
     #[cfg(feature = "register")]

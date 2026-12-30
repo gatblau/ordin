@@ -1,0 +1,39 @@
+{
+  "data": {
+    "allFactSheets": {
+      "totalCount": 2,
+      "pageInfo": { "hasNextPage": false, "endCursor": "Y3Vyc29yLWV4YW1wbGUtMDAwMg==" },
+      "edges": [
+        {
+          "node": {
+            "id": "00000000-0000-4000-8000-0000000000c1",
+            "name": "Billing",
+            "type": "Application",
+            "description": "Sends invoices.",
+            "businessCriticality": "missionCritical",
+            "lifecycle": { "phases": [{ "phase": "plan", "startDate": null }, { "phase": "active", "startDate": "2024-06-01" }] },
+            "relApplicationToITComponent": {
+              "totalCount": 3,
+              "edges": [
+                { "node": { "id": "00000000-0000-4000-8000-0000000000d1", "description": "Stores the invoices.", "activeFrom": "2024-06-01", "activeUntil": null, "factSheet": { "id": "00000000-0000-4000-8000-0000000000e1" } } },
+                { "node": { "id": "00000000-0000-4000-8000-0000000000d2", "description": null, "activeFrom": null, "activeUntil": "2027-01-31T00:00:00Z", "factSheet": { "id": "00000000-0000-4000-8000-0000000000e2" } } },
+                { "node": { "id": "00000000-0000-4000-8000-0000000000d3", "description": null, "activeFrom": "soon", "activeUntil": null, "factSheet": { "id": "00000000-0000-4000-8000-0000000000e3" } } }
+              ]
+            }
+          }
+        },
+        {
+          "node": {
+            "id": "00000000-0000-4000-8000-0000000000c2",
+            "name": "Ledger",
+            "type": "Application",
+            "description": null,
+            "businessCriticality": null,
+            "lifecycle": null,
+            "relApplicationToITComponent": { "totalCount": 0, "edges": [] }
+          }
+        }
+      ]
+    }
+  }
+}

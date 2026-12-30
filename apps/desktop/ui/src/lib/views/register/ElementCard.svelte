@@ -11,17 +11,18 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RG-13
   // spec: ordin-desktop/components/ScreensModule#SM-RG-42
   // spec: ordin-desktop/components/ScreensModule#SM-RG-70
+  // spec: ordin-desktop/components/ScreensModule#SM-CI-6
   import { tick, untrack } from 'svelte';
-  import { t } from '../../i18n/fluent';
+  import { i18n, t } from '../../i18n/fluent';
   import Icon from '../../icons/Icon.svelte';
   import type { ElementDetail, Principle, Provenance, Strength, Tier } from '../../service-api/register.gen';
   import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../ErrorLine.svelte';
   import DepartureList from './DepartureList.svelte';
-  import { byState, type Entry, planningOf, type PrincipleCheck, principleCheckFor, type PrincipleRow, reasonOf, SHOWS, STANDINGS, standingWords } from './planning-model';
+  import { byState, dayWords, type Entry, planningOf, type PrincipleCheck, principleCheckFor, type PrincipleRow, reasonOf, SHOWS, STANDINGS, standingWords } from './planning-model';
   import PlanningMenu from './PlanningMenu.svelte';
   import { standingEntries, type StandingFormOf } from './principle-acts';
-  import { fieldWords, kebab, kindWords, outcome, type RegisterHandle } from './register-model';
+  import { fieldWords, kebab, kindWords, outcome, type RegisterHandle, sourceFieldLabel, sourceValue } from './register-model';
   import RelationForm from './RelationForm.svelte';
   import StandingForm from './StandingForm.svelte';
   import WidgetHeader from './WidgetHeader.svelte';
@@ -161,6 +162,15 @@
   const CORE = ['description', 'subtype', 'owner_note', 'criticality', 'radar_ring', 'radar_quadrant', 'radar_note',
     'maturity_current', 'maturity_target', 'maturity_assessed_on', 'maturity_note',
     'business_fit', 'technical_fit', 'fit_assessed_on', 'fit_note', 'start', 'end'] as const;
+  /** Where LeanIX is the source; the shared tier has none. */
+  const fromLeanix = $derived(tier === 'local' ? (detail?.sources ?? []).filter((s) => s.connector === 'leanix') : []);
+  /** Longer than about three lines of the card: it is folded. */
+  const isLong = (words: string): boolean => words.length > 240 || words.split('\n').length > 3;
+  const differsWords = (field: string): string => {
+    const name = sourceFieldLabel(field);
+    // Within the sentence in English; the other languages quote the label.
+    return t('register-leanix-differs', { field: i18n.locale.startsWith('en') ? name.toLowerCase() : name });
+  };
   const shown = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value));
 
   let related = $state<HTMLUListElement | null>(null);
@@ -228,6 +238,16 @@
         {#each e.lifecycle ?? [] as p (p.phase)}<li>{t(`register-phase-${kebab(p.phase)}`)} {p.start}</li>{/each}
       </ol>
     {/if}
+    {#each fromLeanix as s (s.scope)}
+      <div class="source" data-testid="card-leanix">
+        <p>{t('register-leanix-from', { date: dayWords(s.read_at) })}</p>
+        {#each s.differs as d (d.field)}
+          {@const theirs = sourceValue(d.field, d.theirs)}
+          {#if isLong(theirs)}<details><summary>{differsWords(d.field)}</summary><p class="value">{theirs}</p></details>
+          {:else}<p>{differsWords(d.field)} <span class="value">{theirs}</span></p>{/if}
+        {/each}
+      </div>
+    {/each}
     {#if detail.relations.length > 0}
       <h4>{t('register-card-relations')}</h4>
       <ul class="relations" bind:this={related}>
@@ -283,6 +303,13 @@
   }
   dd {
     margin: 0;
+  }
+  .source p {
+    margin: var(--space-04) 0 0;
+  }
+  .value {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
   }
   .related {
     background: var(--color-accent-soft);

@@ -30,8 +30,8 @@ use ordin_types::error_registry::{lookup, owns_prefix};
 // +2 with knowledge.link_targets and knowledge.page_headings (SVC-KOB-1).
 const ROWS: usize = (if cfg!(feature = "minutes") { 546 } else { 526 })
     + if cfg!(feature = "authoring") { 11 } else { 0 }
-    // The register rows (SVC-RG-1), the eight of SVC-RG-13 among them, and the remote team modules' rows (SVC-TS-1).
-    + if cfg!(feature = "register") { 46 } else { 0 }
+    // The register rows (SVC-RG-1), the eight of SVC-RG-13 and the five of SVC-CI-1 among them, and the remote team modules' rows (SVC-TS-1).
+    + if cfg!(feature = "register") { 51 } else { 0 }
     + if cfg!(feature = "team-workspace") { 24 } else { 0 };
 
 #[test]
@@ -124,6 +124,12 @@ fn budgets_follow_the_notes() {
         // spec: ordin-desktop/components/ServiceApi#SVC-RG-8
         ("register.delete_register", Budget::WaitsForPerson),
         ("register.copy", Budget::Interactive),
+        // spec: ordin-desktop/components/ServiceApi#SVC-CI-1
+        ("register.leanix_choices", Budget::Interactive),
+        ("register.leanix_read", Budget::WaitsForPerson),
+        ("register.leanix_progress", Budget::Interactive),
+        ("register.leanix_stop", Budget::Interactive),
+        ("register.leanix_apply", Budget::WaitsForPerson),
     ] {
         assert_eq!(command(name).unwrap().budget, budget, "{name}");
     }
@@ -169,7 +175,7 @@ fn budgets_follow_the_notes() {
         (if cfg!(feature = "minutes") { 523 } else { 505 })
             + if cfg!(feature = "authoring") { 10 } else { 0 }
             // Every register row (SVC-RG-1); every team row but the eight `Transfer` ones (SVC-TS-1).
-            + if cfg!(feature = "register") { 32 } else { 0 }
+            + if cfg!(feature = "register") { 35 } else { 0 }
             + if cfg!(feature = "team-workspace") { 16 } else { 0 }
     );
 }
@@ -228,8 +234,9 @@ fn person_only_commands_are_catalogue_commands() {
         // One more with workspaces.set_function (SVC-FN-2).
         (if cfg!(feature = "minutes") { 69 } else { 62 })
             + if cfg!(feature = "authoring") { 4 } else { 0 }
-            // The eight commands of a register shared through a repository (SVC-RG-13).
-            + if cfg!(feature = "register") { 8 } else { 0 }
+            // The eight commands of a register shared through a repository (SVC-RG-13) and the
+            // five of the import from LeanIX (SVC-CI-1).
+            + if cfg!(feature = "register") { 13 } else { 0 }
             // team.move and team.open_from_server (ScreensModule.md SM-TSV-2, SM-TSV-3).
             + if cfg!(feature = "team-workspace") { 2 } else { 0 }
     );
@@ -241,6 +248,9 @@ fn person_only_commands_are_catalogue_commands() {
             "register.look_at_folder",
             "register.check_shared",
             "register.left_out",
+            // spec: ordin-desktop/components/ServiceApi#SVC-CI-1
+            "register.leanix_choices",
+            "register.leanix_progress",
         ];
         let effect = match reads.contains(name) {
             true => Effect::Read,
@@ -292,6 +302,8 @@ fn the_window_never_times_out_exactly_the_commands_that_wait_for_the_person() {
         .filter(|name| cfg!(feature = "authoring") || *name != "authoring.save_description")
         // SVC-RG-5: the register's rows only in a build with `register`.
         .filter(|name| cfg!(feature = "register") || !name.starts_with("register."))
+        // SVC-RG-13: a team's register is accepted only in such a build too.
+        .filter(|name| cfg!(feature = "register") || *name != "team_knowledge.accept_register")
         .collect();
     window.sort_unstable();
     let mut rows: Vec<&str> = CATALOGUE

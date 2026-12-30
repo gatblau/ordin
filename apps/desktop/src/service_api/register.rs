@@ -907,3 +907,102 @@ mod without_team {
         tk_decline_register: api::TeamRegisterInput => ordin_service_api::commands::team_knowledge::TeamKnowledgeStatus;
     }
 }
+
+/// The import from LeanIX (LeanixImport.md). A build without `leanix` refuses the five commands.
+// spec: ordin-desktop/components/ServiceApi#SVC-CI-1
+impl DesktopServiceApi {
+    #[cfg(feature = "leanix")]
+    fn leanix_import(
+        &self,
+    ) -> Result<std::sync::Arc<ordin_leanix_import::LeanixImport>, ServiceError> {
+        self.handle(&self.modules.leanix_import)
+    }
+
+    #[cfg(feature = "leanix")]
+    pub(in crate::service_api) async fn rg_leanix_choices(
+        &self,
+        input: api::RegisterAtInput,
+    ) -> Result<api::LeanixChoices, ServiceError> {
+        let choices = self.leanix_import()?.choices(input.at).await;
+        self.restate(choices.map_err(|e| self.module_error(e))?)
+    }
+
+    #[cfg(feature = "leanix")]
+    pub(in crate::service_api) async fn rg_leanix_read(
+        &self,
+        input: api::LeanixReadInput,
+    ) -> Result<api::LeanixPreview, ServiceError> {
+        let read = self.leanix_import()?.read(input.at, input.types).await;
+        self.restate(read.map_err(|e| self.module_error(e))?)
+    }
+
+    #[cfg(feature = "leanix")]
+    pub(in crate::service_api) async fn rg_leanix_progress(
+        &self,
+        _input: Done,
+    ) -> Result<Option<api::LeanixProgress>, ServiceError> {
+        self.restate(self.leanix_import()?.progress())
+    }
+
+    #[cfg(feature = "leanix")]
+    pub(in crate::service_api) async fn rg_leanix_stop(
+        &self,
+        _input: Done,
+    ) -> Result<Done, ServiceError> {
+        self.leanix_import()?.stop();
+        Ok(Done {})
+    }
+
+    #[cfg(feature = "leanix")]
+    pub(in crate::service_api) async fn rg_leanix_apply(
+        &self,
+        input: api::LeanixApplyInput,
+    ) -> Result<api::ConnectorDone, ServiceError> {
+        self.leanix_import()?;
+        let done = self
+            .register(input.at, Need::Change)
+            .await?
+            .apply_change_set(ImportId(input.import_id), self.restate(input.picks)?)
+            .await
+            .map_err(|e| self.module_error(e))?;
+        self.restate(done)
+    }
+}
+
+#[cfg(not(feature = "leanix"))]
+impl DesktopServiceApi {
+    pub(in crate::service_api) async fn rg_leanix_choices(
+        &self,
+        _input: api::RegisterAtInput,
+    ) -> Result<api::LeanixChoices, ServiceError> {
+        Err(self.not_answered())
+    }
+
+    pub(in crate::service_api) async fn rg_leanix_read(
+        &self,
+        _input: api::LeanixReadInput,
+    ) -> Result<api::LeanixPreview, ServiceError> {
+        Err(self.not_answered())
+    }
+
+    pub(in crate::service_api) async fn rg_leanix_progress(
+        &self,
+        _input: Done,
+    ) -> Result<Option<api::LeanixProgress>, ServiceError> {
+        Err(self.not_answered())
+    }
+
+    pub(in crate::service_api) async fn rg_leanix_stop(
+        &self,
+        _input: Done,
+    ) -> Result<Done, ServiceError> {
+        Err(self.not_answered())
+    }
+
+    pub(in crate::service_api) async fn rg_leanix_apply(
+        &self,
+        _input: api::LeanixApplyInput,
+    ) -> Result<api::ConnectorDone, ServiceError> {
+        Err(self.not_answered())
+    }
+}

@@ -32,8 +32,10 @@ team-knowledge = ["dep:ordin-team-knowledge"]
 authoring = ["dep:ordin-authoring", "ordin-host/authoring", "ordin-package-catalogue/authoring", "ordin-service-api/authoring"]
 handover = ["mail", "slack", "dep:ordin-handover"]
 telegram = ["dep:ordin-telegram-adapter", "dep:ordin-telegram-service"]
-# LeanIX as an agent tool (OrdinDesktop.md DSK-LX-1, ADR-148), on by default (DSK-LX-3).
-leanix = ["dep:ordin-leanix", "dep:ordin-leanix-service", "dep:secrecy"]
+# LeanIX as an agent tool (OrdinDesktop.md DSK-LX-1, ADR-148), on by default (DSK-LX-3), and with `register` the
+# import into the architecture register (DSK-CI-1).
+# spec: ordin-desktop/components/OrdinDesktop#DSK-CI-1
+leanix = ["dep:ordin-leanix", "dep:ordin-leanix-import", "dep:ordin-leanix-service", "dep:secrecy"]
 hosted-agents = ["dep:ordin-hosted-agent-adapter"]
 # Row 3.13a only; `ordin-knowledge-query-client` stays a normal dependency (the Memory Service needs it).
 knowledge-agents = []
@@ -115,6 +117,7 @@ ordin-handover = { workspace = true, optional = true }
 ordin-telegram-adapter = { workspace = true, optional = true }
 ordin-telegram-service = { workspace = true, optional = true }
 ordin-leanix = { workspace = true, optional = true }
+ordin-leanix-import = { workspace = true, optional = true }
 ordin-leanix-service = { workspace = true, optional = true }
 secrecy = { workspace = true, optional = true }
 ordin-hosted-agent-adapter = { workspace = true, optional = true }

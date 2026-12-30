@@ -305,9 +305,206 @@
       ],
       "type": "object"
     },
+    "ConnectorDone": {
+      "properties": {
+        "added": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "brought_back": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "changed": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "deleted": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "kept": {
+          "description": "Conflicts in which the value here stayed.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "added",
+        "changed",
+        "kept",
+        "deleted",
+        "brought_back"
+      ],
+      "type": "object"
+    },
     "ConnectorName": {
       "description": "`^[a-z][a-z0-9-]{0,31}$`.",
       "type": "string"
+    },
+    "ConnectorPicks": {
+      "additionalProperties": false,
+      "description": "What the person chose in a preview.",
+      "properties": {
+        "bring_back": {
+          "$ref": "#/$defs/PickedItems"
+        },
+        "delete_gone": {
+          "$ref": "#/$defs/PickedItems"
+        },
+        "take_theirs": {
+          "$ref": "#/$defs/PickedFields",
+          "description": "The conflicts in which the other tool's value is taken."
+        }
+      },
+      "required": [
+        "take_theirs",
+        "delete_gone",
+        "bring_back"
+      ],
+      "type": "object"
+    },
+    "ConnectorPreview": {
+      "description": "What importing from another tool would do. Each list holds the first 500.",
+      "properties": {
+        "added": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "changed": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "conflicts": {
+          "items": {
+            "$ref": "#/$defs/FieldConflict"
+          },
+          "type": "array"
+        },
+        "conflicts_total": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "connector": {
+          "$ref": "#/$defs/ConnectorName"
+        },
+        "deleted_here": {
+          "items": {
+            "$ref": "#/$defs/LinkedItem"
+          },
+          "type": "array"
+        },
+        "deleted_here_total": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "gone": {
+          "description": "Elements first.",
+          "items": {
+            "$ref": "#/$defs/LinkedItem"
+          },
+          "type": "array"
+        },
+        "gone_elements": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "gone_relations": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "import_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "read_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "refused": {
+          "items": {
+            "$ref": "#/$defs/ConnectorRefusal"
+          },
+          "type": "array"
+        },
+        "refused_total": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rows": {
+          "description": "Added or changed, by kind then name.",
+          "items": {
+            "$ref": "#/$defs/ImportRowOut"
+          },
+          "type": "array"
+        },
+        "same": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "same_name": {
+          "description": "Added elements with the type and name of an element that is here already.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "scope": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "import_id",
+        "connector",
+        "scope",
+        "read_at",
+        "added",
+        "changed",
+        "same",
+        "rows",
+        "conflicts",
+        "conflicts_total",
+        "gone",
+        "gone_elements",
+        "gone_relations",
+        "deleted_here",
+        "deleted_here_total",
+        "refused",
+        "refused_total",
+        "same_name"
+      ],
+      "type": "object"
+    },
+    "ConnectorRefusal": {
+      "properties": {
+        "external_id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "reason": {
+          "description": "An `RGS_` code.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "external_id",
+        "name",
+        "reason"
+      ],
+      "type": "object"
     },
     "Copied": {
       "description": "The copies in the order asked for, the number of items written, and what was left out.",
@@ -1075,6 +1272,13 @@
             "$ref": "#/$defs/RelationOut"
           },
           "type": "array"
+        },
+        "sources": {
+          "description": "The other tools the element comes from; always empty on the shared tier.",
+          "items": {
+            "$ref": "#/$defs/SourceOut"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -1319,6 +1523,31 @@
       "required": [
         "field",
         "choice"
+      ],
+      "type": "object"
+    },
+    "FieldConflict": {
+      "description": "A field that was changed here and in the other tool. The values of `parent` are the parents' names.",
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "mine": true,
+        "name": {
+          "type": "string"
+        },
+        "theirs": true
+      },
+      "required": [
+        "id",
+        "name",
+        "field",
+        "mine",
+        "theirs"
       ],
       "type": "object"
     },
@@ -1718,6 +1947,116 @@
       ],
       "type": "object"
     },
+    "LeanixApplyInput": {
+      "additionalProperties": false,
+      "description": "`register.leanix_apply`.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
+        "import_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "picks": {
+          "$ref": "#/$defs/ConnectorPicks"
+        }
+      },
+      "required": [
+        "at",
+        "import_id",
+        "picks"
+      ],
+      "type": "object"
+    },
+    "LeanixChoices": {
+      "properties": {
+        "needs_sign_in": {
+          "type": "boolean"
+        },
+        "types": {
+          "items": {
+            "$ref": "#/$defs/TypeChoice"
+          },
+          "type": "array"
+        },
+        "workspace": {
+          "description": "The LeanIX workspace's name; null when LeanIX is not connected.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "needs_sign_in",
+        "types"
+      ],
+      "type": "object"
+    },
+    "LeanixPreview": {
+      "properties": {
+        "not_brought": {
+          "description": "At most 100.",
+          "items": {
+            "$ref": "#/$defs/NotBrought"
+          },
+          "type": "array"
+        },
+        "preview": {
+          "$ref": "#/$defs/ConnectorPreview"
+        }
+      },
+      "required": [
+        "preview",
+        "not_brought"
+      ],
+      "type": "object"
+    },
+    "LeanixProgress": {
+      "properties": {
+        "core_type": {
+          "$ref": "#/$defs/CoreType"
+        },
+        "read": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "total": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "core_type",
+        "read",
+        "total"
+      ],
+      "type": "object"
+    },
+    "LeanixReadInput": {
+      "additionalProperties": false,
+      "description": "`register.leanix_read`.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
+        "types": {
+          "description": "At most 12.",
+          "items": {
+            "$ref": "#/$defs/CoreType"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "at",
+        "types"
+      ],
+      "type": "object"
+    },
     "LeftOut": {
       "description": "Something that belongs to the other register.",
       "properties": {
@@ -2031,6 +2370,26 @@
       ],
       "type": "string"
     },
+    "LinkedItem": {
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "item_kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "item_kind",
+        "name"
+      ],
+      "type": "object"
+    },
     "ListPlanningInput": {
       "additionalProperties": false,
       "description": "`register.list_planning`: `limit` 0 (the default page) to 200.",
@@ -2199,6 +2558,41 @@
         "depth"
       ],
       "type": "object"
+    },
+    "NotBrought": {
+      "properties": {
+        "count": {
+          "description": "0 means that it was not counted.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "name": {
+          "description": "A type, a relation or a field as LeanIX names it.",
+          "type": "string"
+        },
+        "why": {
+          "$ref": "#/$defs/NotBroughtWhy"
+        }
+      },
+      "required": [
+        "why",
+        "name",
+        "count"
+      ],
+      "type": "object"
+    },
+    "NotBroughtWhy": {
+      "enum": [
+        "type_not_in_leanix",
+        "type_has_no_place",
+        "relation_has_no_place",
+        "parent_has_no_place",
+        "other_end_not_here",
+        "value_unknown",
+        "shortened"
+      ],
+      "type": "string"
     },
     "OpenSharedInput": {
       "additionalProperties": false,
@@ -2478,6 +2872,72 @@
         "expects"
       ],
       "type": "object"
+    },
+    "PickedFields": {
+      "oneOf": [
+        {
+          "enum": [
+            "none",
+            "all"
+          ],
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "1–500: the item and the field.",
+          "properties": {
+            "these": {
+              "items": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ],
+                "type": "array"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "these"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "PickedItems": {
+      "oneOf": [
+        {
+          "enum": [
+            "none",
+            "all"
+          ],
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "1–500.",
+          "properties": {
+            "these": {
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "these"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "Place2": {
       "additionalProperties": false,
@@ -3343,7 +3803,7 @@
     },
     "RegisterAtInput": {
       "additionalProperties": false,
-      "description": "`register.status`, `declarations`, `pull`, `read_import`, `field_use`, `stop_sharing`, `check_shared`\nand `left_out`: which register, and no more.",
+      "description": "`register.status`, `declarations`, `pull`, `read_import`, `leanix_choices`, `field_use`, `stop_sharing`, `check_shared`\nand `left_out`: which register, and no more.",
       "properties": {
         "at": {
           "$ref": "#/$defs/RegisterAt"
@@ -4205,6 +4665,49 @@
       "format": "int64",
       "type": "integer"
     },
+    "SourceDifference": {
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "theirs": {
+          "description": "The other tool's value, null when it is empty there; for `parent` the parent's name."
+        }
+      },
+      "required": [
+        "field",
+        "theirs"
+      ],
+      "type": "object"
+    },
+    "SourceOut": {
+      "description": "Another tool an element was imported from.",
+      "properties": {
+        "connector": {
+          "$ref": "#/$defs/ConnectorName"
+        },
+        "differs": {
+          "description": "The fields whose value there, at the last import, is not the value here.",
+          "items": {
+            "$ref": "#/$defs/SourceDifference"
+          },
+          "type": "array"
+        },
+        "read_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "scope": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "connector",
+        "scope",
+        "read_at",
+        "differs"
+      ],
+      "type": "object"
+    },
     "Strength": {
       "enum": [
         "must",
@@ -4416,6 +4919,21 @@
         "quiet"
       ],
       "type": "string"
+    },
+    "TypeChoice": {
+      "properties": {
+        "chosen": {
+          "type": "boolean"
+        },
+        "core_type": {
+          "$ref": "#/$defs/CoreType"
+        }
+      },
+      "required": [
+        "core_type",
+        "chosen"
+      ],
+      "type": "object"
     },
     "UpsertElementInput": {
       "additionalProperties": false,
@@ -4853,6 +5371,78 @@
       "rest_path": "/v1/register/apply_import",
       "result": {
         "$ref": "#/$defs/ImportDone"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/RegisterAtInput"
+      },
+      "ipc_name": "register_leanix_choices",
+      "name": "register.leanix_choices",
+      "rest_path": "/v1/register/leanix_choices",
+      "result": {
+        "$ref": "#/$defs/LeanixChoices"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/LeanixReadInput"
+      },
+      "ipc_name": "register_leanix_read",
+      "name": "register.leanix_read",
+      "rest_path": "/v1/register/leanix_read",
+      "result": {
+        "$ref": "#/$defs/LeanixPreview"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/Done"
+      },
+      "ipc_name": "register_leanix_progress",
+      "name": "register.leanix_progress",
+      "rest_path": "/v1/register/leanix_progress",
+      "result": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/LeanixProgress"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/Done"
+      },
+      "ipc_name": "register_leanix_stop",
+      "name": "register.leanix_stop",
+      "rest_path": "/v1/register/leanix_stop",
+      "result": {
+        "$ref": "#/$defs/Done"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/LeanixApplyInput"
+      },
+      "ipc_name": "register_leanix_apply",
+      "name": "register.leanix_apply",
+      "rest_path": "/v1/register/leanix_apply",
+      "result": {
+        "$ref": "#/$defs/ConnectorDone"
       },
       "scope": "local"
     },

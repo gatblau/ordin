@@ -364,6 +364,7 @@ impl Reader<'_> {
         .fetch_all(&mut *self.conn)
         .await?;
         Ok(ElementDetail {
+            sources: Vec::new(),
             element,
             relations: relations
                 .into_iter()

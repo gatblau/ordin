@@ -5,7 +5,7 @@
 use super::RegistryEntry;
 
 #[rustfmt::skip]
-pub(super) static REGISTRY: [RegistryEntry; 2382] = [
+pub(super) static REGISTRY: [RegistryEntry; 2387] = [
     RegistryEntry { code: "ADRAFT_BRANCH_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-branch-invalid" },
     RegistryEntry { code: "ADRAFT_LIST_TOO_LONG", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-list-too-long" },
     RegistryEntry { code: "ADRAFT_NAME_INVALID", owner_crate: "ordin-authoring", http_status: Some(200), retryable: false, sentence_id: "adraft-name-invalid" },
@@ -1005,6 +1005,11 @@ pub(super) static REGISTRY: [RegistryEntry; 2382] = [
     RegistryEntry { code: "LOC_STORE_UNAVAILABLE", owner_crate: "ordin-localisation", http_status: Some(200), retryable: true, sentence_id: "loc-store-unavailable" },
     RegistryEntry { code: "LOC_TAG_INVALID", owner_crate: "ordin-localisation", http_status: Some(200), retryable: false, sentence_id: "loc-tag-invalid" },
     RegistryEntry { code: "LOC_TOO_MANY_LANGUAGES", owner_crate: "ordin-localisation", http_status: Some(200), retryable: false, sentence_id: "loc-too-many-languages" },
+    RegistryEntry { code: "LXI_BUSY", owner_crate: "ordin-leanix-import", http_status: Some(409), retryable: true, sentence_id: "lxi-busy" },
+    RegistryEntry { code: "LXI_NOTHING_CHOSEN", owner_crate: "ordin-leanix-import", http_status: Some(400), retryable: false, sentence_id: "lxi-nothing-chosen" },
+    RegistryEntry { code: "LXI_STOPPED", owner_crate: "ordin-leanix-import", http_status: Some(409), retryable: false, sentence_id: "lxi-stopped" },
+    RegistryEntry { code: "LXI_TIMED_OUT", owner_crate: "ordin-leanix-import", http_status: Some(504), retryable: true, sentence_id: "lxi-timed-out" },
+    RegistryEntry { code: "LXI_TOO_LARGE", owner_crate: "ordin-leanix-import", http_status: Some(413), retryable: false, sentence_id: "lxi-too-large" },
     RegistryEntry { code: "LXS_APPROVAL_UNAVAILABLE", owner_crate: "ordin-leanix-service", http_status: None, retryable: true, sentence_id: "lxs-approval-unavailable" },
     RegistryEntry { code: "LXS_ARGS_INVALID", owner_crate: "ordin-leanix-service", http_status: None, retryable: false, sentence_id: "lxs-args-invalid" },
     RegistryEntry { code: "LXS_CHANGE_EMPTY", owner_crate: "ordin-leanix-service", http_status: None, retryable: false, sentence_id: "lxs-change-empty" },
@@ -2392,7 +2397,7 @@ pub(super) static REGISTRY: [RegistryEntry; 2382] = [
 
 /// Each prefix (without the underscore) with the crates that own it, sorted by prefix.
 #[rustfmt::skip]
-pub(super) static PREFIX_OWNERS: [(&str, &[&str]); 147] = [
+pub(super) static PREFIX_OWNERS: [(&str, &[&str]); 148] = [
     ("ADRAFT", &["ordin-authoring"]),
     ("AFM", &["ordin-agent-folders"]),
     ("AGI", &["ordin-package-catalogue"]),
@@ -2461,6 +2466,7 @@ pub(super) static PREFIX_OWNERS: [(&str, &[&str]); 147] = [
     ("LIFE", &["ordin-catalogue", "ordin-handover", "ordin-checker"]),
     ("LOAD", &["ordin-agent-loader"]),
     ("LOC", &["ordin-localisation"]),
+    ("LXI", &["ordin-leanix-import"]),
     ("LXS", &["ordin-leanix-service"]),
     ("MAIL", &["ordin-workspaces", "ordin-mail"]),
     ("MCP", &["ordin-mcp-front"]),

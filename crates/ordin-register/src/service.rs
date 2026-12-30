@@ -15,7 +15,7 @@ use ordin_types::domain::register::{
 use ordin_types::time::Timestamp;
 use ordin_types::{AgentInstanceId, ApprovalId, RegisterId, RegisterItemId, WorkspaceId};
 use serde_json::{Map, Value};
-use sqlx::SqlitePool;
+use sqlx::{AssertSqlSafe, SqlitePool};
 use tokio_util::sync::CancellationToken;
 
 use crate::error::RegisterError;
@@ -58,6 +58,11 @@ pub(crate) const MIGRATIONS: &[MigrationStep] = &[
         6,
         "share a register through a repository",
         include_str!("sql/sqlite_v6.sql"),
+    ),
+    (
+        7,
+        "keep what another tool last said",
+        include_str!("sql/sqlite_v7.sql"),
     ),
 ];
 /// `register.draft_retention_days`.
@@ -347,16 +352,27 @@ impl RegisterService {
         .bind(&cutoff)
         .execute(&mut *tx)
         .await?;
-        let removed: Vec<(String, String)> = sqlx::query_as(
-            "SELECT register_id, id FROM register_items WHERE state = 'removed' AND updated_at < ?",
-        )
+        // An item that came from another tool is kept with its newest version, so that the next import
+        // knows it was deleted here.
+        // spec: ordin-desktop/components/RegisterService#RGS-CI-6
+        let linked = "EXISTS (SELECT 1 FROM register_links l WHERE l.register_id = i.register_id AND l.item_id = i.id)";
+        sqlx::query(AssertSqlSafe(format!(
+            "DELETE FROM register_versions WHERE recorded_to IS NOT NULL AND EXISTS \
+             (SELECT 1 FROM register_items i WHERE i.register_id = register_versions.register_id AND i.id = register_versions.item_id \
+             AND i.state = 'removed' AND i.updated_at < ? AND i.version > register_versions.version AND {linked})"
+        )))
+        .bind(&cutoff)
+        .execute(&mut *tx)
+        .await?;
+        let removed: Vec<(String, String)> = sqlx::query_as(AssertSqlSafe(format!(
+            "SELECT register_id, id FROM register_items i WHERE state = 'removed' AND updated_at < ? AND NOT {linked}"
+        )))
         .bind(&cutoff)
         .fetch_all(&mut *tx)
         .await?;
         for (register, id) in removed {
             for sql in [
                 "DELETE FROM register_versions WHERE register_id = ? AND item_id = ?",
-                "DELETE FROM register_links WHERE register_id = ? AND item_id = ?",
                 "DELETE FROM register_conflicts WHERE register_id = ? AND item_id = ?",
                 "DELETE FROM register_proposed_deletions WHERE register_id = ? AND item_id = ?",
                 "DELETE FROM register_items WHERE register_id = ?1 AND id = ?2 AND NOT EXISTS \
@@ -514,6 +530,7 @@ impl Register {
             element,
             relations: found,
             conflict: self.conflict_out(&row).await?,
+            sources: self.sources(&row).await?,
         })
     }
 

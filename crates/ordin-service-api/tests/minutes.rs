@@ -31,8 +31,8 @@ fn contract_twenty_local_commands_in_a_build_with_minutes() {
     // files.save_picture (SVC-RG-12) and files.create_document (SVC-ND-1); 546 with workspaces.functions and
     // workspaces.set_function (SVC-FN-1, SVC-FN-2).
     let builder = if cfg!(feature = "authoring") { 11 } else { 0 };
-    // 46 with `register` (SVC-RG-1 to SVC-RG-3, SVC-RG-5, SVC-RG-8, SVC-RG-13) and 24 with `team-workspace` (SVC-TS-1, SVC-RG-4).
-    let register = if cfg!(feature = "register") { 46 } else { 0 };
+    // 51 with `register` (SVC-RG-1 to SVC-RG-3, SVC-RG-5, SVC-RG-8, SVC-RG-13, SVC-CI-1) and 24 with `team-workspace` (SVC-TS-1, SVC-RG-4).
+    let register = if cfg!(feature = "register") { 51 } else { 0 };
     let team = if cfg!(feature = "team-workspace") {
         24
     } else {
@@ -76,8 +76,8 @@ fn contract_twenty_local_commands_in_a_build_with_minutes() {
     // (SVC-LX-1); 520 with knowledge.link_targets and knowledge.page_headings (SVC-KOB-1).
     // 521 with files.create_document (SVC-ND-1).
     let interactive_builder = if cfg!(feature = "authoring") { 10 } else { 0 };
-    // Every register row but the fourteen that wait for the person (SVC-RG-1, SVC-RG-5, SVC-RG-8, SVC-RG-13); every team row but the eight `Transfer` ones (SVC-TS-1).
-    let interactive_team = if cfg!(feature = "register") { 32 } else { 0 }
+    // Every register row but the sixteen that wait for the person (SVC-RG-1, SVC-RG-5, SVC-RG-8, SVC-RG-13, SVC-CI-1); every team row but the eight `Transfer` ones (SVC-TS-1).
+    let interactive_team = if cfg!(feature = "register") { 35 } else { 0 }
         + if cfg!(feature = "team-workspace") {
             16
         } else {

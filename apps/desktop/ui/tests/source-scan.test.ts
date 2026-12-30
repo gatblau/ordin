@@ -150,7 +150,7 @@ describe('icons — the whole window', () => {
   it('a Cancel in words is found only where the button beside it deletes, sends, shares, starts a task or leads on', () => {
     const inWords = new Set([
       'views/ConfirmDialog', 'views/ContinueDialog', 'views/principles/PrinciplesScreen', 'views/fixed/ForgetEverythingDialog', 'views/Settings/KnowledgeSourcesDialog',
-      'views/register/ArchitecturePrinciples', 'views/register/DeletePage', 'views/register/DeleteRegisterPage', 'views/register/ElementCard', 'views/register/ReferencePatterns', 'views/register/TargetArchitectures',
+      'views/register/ArchitecturePrinciples', 'views/register/DeletePage', 'views/register/DeleteRegisterPage', 'views/register/ElementCard', 'views/register/LeanixImportPage', 'views/register/ReferencePatterns', 'views/register/TargetArchitectures',
       'views/authoring/DocumentPage', 'views/authoring/WorkflowScreen', 'views/fixed/MoveTeamWorkspaceDialog', 'views/fixed/TeamWorkspaceShareDialog',
       'views/tasks/TaskFormView', 'views/tasks/DocumentBrowser', 'views/fixed/OpenTeamWorkspaceDialog', 'views/Settings/MakeLanguageDialog',
     ].map((f) => `src/lib/${f}.svelte`));

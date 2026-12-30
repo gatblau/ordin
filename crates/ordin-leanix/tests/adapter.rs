@@ -9,8 +9,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ordin_leanix::{
-    BookmarkId, FactSheetId, FactSheetList, FactSheetRead, FakeSignInWindow, GraphqlName,
-    LeanixAddress, LeanixError, Patch, WindowError, WriteError,
+    BookmarkId, BulkRead, BulkRelation, FactSheetId, FactSheetList, FactSheetRead,
+    FakeSignInWindow, GraphqlName, LeanixAddress, LeanixError, Patch, PhaseName, WindowError,
+    WriteError,
 };
 use serde_json::{json, Value};
 use support::*;
@@ -980,4 +981,203 @@ async fn a_create_with_no_patches_is_sent_with_an_empty_list() {
     let body: Value =
         serde_json::from_slice(&env.requests_to(GRAPHQL).await.pop().unwrap().body).unwrap();
     assert_eq!(body["variables"]["patches"], json!([]));
+}
+
+fn name(n: &str) -> GraphqlName {
+    GraphqlName(n.into())
+}
+
+fn components() -> BulkRelation {
+    BulkRelation {
+        name: name("relApplicationToITComponent"),
+        fields: vec![name("description")],
+    }
+}
+
+fn bulk_read() -> BulkRead {
+    BulkRead {
+        fs_type: name("Application"),
+        ids: None,
+        fields: vec![name("description"), name("businessCriticality")],
+        relations: vec![components()],
+        lifecycle: true,
+        relation_dates: true,
+        first: 500,
+        after: None,
+    }
+}
+
+async fn bulk_answers(env: &Env, reply: ResponseTemplate) {
+    Mock::given(method("POST"))
+        .and(path(GRAPHQL))
+        .and(body_string_contains("query Bulk"))
+        .respond_with(reply)
+        .mount(&env.mock)
+        .await;
+}
+
+async fn bulk_requests(env: &Env) -> Vec<Value> {
+    env.requests_to(GRAPHQL)
+        .await
+        .iter()
+        .map(|r| serde_json::from_slice::<Value>(&r.body).unwrap())
+        .filter(|b| b["query"].as_str().unwrap().starts_with("query Bulk"))
+        .collect()
+}
+
+// Scenario: Happy path — a page with relations (LXA-BR)
+// Scenario: Edge case — a phase without a date (LXA-BR)
+#[tokio::test]
+async fn happy_path_a_page_with_relations() {
+    let env = Env::new().await;
+    env.connected("PASS-1", 3600, "RENEW-1").await;
+    bulk_answers(&env, json_reply(fixture("graphql-bulk-page.json"))).await;
+    let page = env.adapter.bulk_page(&bulk_read()).await.unwrap();
+    assert_eq!((page.total, page.next, page.items.len()), (2, None, 2));
+    let billing = &page.items[0];
+    assert_eq!(
+        billing.fields["businessCriticality"],
+        json!("missionCritical")
+    );
+    let list = &billing.relations["relApplicationToITComponent"];
+    assert_eq!(list.total, 3);
+    let ends: Vec<_> = list
+        .ends
+        .iter()
+        .map(|e| (&e.relation_id[34..], &e.target.0[34..]))
+        .collect();
+    assert_eq!(ends, [("d1", "e1"), ("d2", "e2"), ("d3", "e3")]);
+    assert_eq!(list.ends[0].fields["description"], "Stores the invoices.");
+    let day = |s: &str| Some(s.parse::<chrono::NaiveDate>().unwrap());
+    assert_eq!(list.ends[0].active_from, day("2024-06-01"));
+    assert_eq!(list.ends[1].active_until, day("2027-01-31"));
+    assert_eq!(list.ends[2].active_from, None, "a text that is not a date");
+    let phases = billing.lifecycle.as_ref().unwrap();
+    assert_eq!(
+        (phases[0].phase, phases[0].start_date),
+        (PhaseName::Plan, None)
+    );
+    assert_eq!(phases[1].start_date, day("2024-06-01"));
+    assert!(page.items[1].lifecycle.is_none());
+}
+
+// Scenario: Edge case — by id (LXA-BR)
+#[tokio::test]
+async fn edge_case_a_page_by_id() {
+    let env = Env::new().await;
+    env.connected("PASS-1", 3600, "RENEW-1").await;
+    bulk_answers(&env, json_reply(fixture("graphql-bulk-page.json"))).await;
+    let ids = ["c1", "c2"].map(|n| format!("00000000-0000-4000-8000-0000000000{n}"));
+    let req = BulkRead {
+        ids: Some(ids.iter().cloned().map(FactSheetId).collect()),
+        ..bulk_read()
+    };
+    env.adapter.bulk_page(&req).await.unwrap();
+    let sent = &bulk_requests(&env).await[0]["variables"];
+    assert_eq!(
+        sent["filter"]["facetFilters"][0]["keys"],
+        json!(["Application"])
+    );
+    assert_eq!(sent["filter"]["ids"], json!(ids));
+    assert_eq!(sent["first"], json!(500));
+}
+
+// LXA-BR-2: the list of one relation, whole.
+#[tokio::test]
+async fn happy_path_one_relation_list() {
+    let env = Env::new().await;
+    env.connected("PASS-1", 3600, "RENEW-1").await;
+    bulk_answers(&env, json_reply(fixture("graphql-bulk-relation.json"))).await;
+    let id = FactSheetId(FS_ID.into());
+    let list = env
+        .adapter
+        .bulk_relation(&id, &name("Application"), &components(), false, 120)
+        .await
+        .unwrap();
+    assert_eq!((list.total, list.ends.len()), (2, 2));
+    let sent = &bulk_requests(&env).await[0];
+    assert_eq!(sent["variables"], json!({ "id": FS_ID, "first": 120 }));
+    assert_eq!(
+        sent["query"],
+        "query BulkRelation($id: ID!, $first: Int!) { factSheet(id: $id) { ... on Application { relApplicationToITComponent(first: $first) { totalCount edges { node { id description factSheet { id } } } } } } }"
+    );
+}
+
+// Scenario: Error path — over the limit (LXA-BR)
+#[tokio::test]
+async fn error_path_a_page_over_the_limit() {
+    let env = Env::new().await;
+    env.connected("PASS-1", 3600, "RENEW-1").await;
+    bulk_answers(&env, json_reply(" ".repeat(8 * 1024 * 1024 + 1))).await;
+    let e = env.adapter.bulk_page(&bulk_read()).await.unwrap_err();
+    assert_eq!(code(&e), "LEANIX_TOO_LARGE");
+    assert_eq!(bulk_requests(&env).await.len(), 1);
+}
+
+// Scenario: Error path — a page of 501 (LXA-BR), and every other argument outside its limit
+#[tokio::test]
+async fn error_path_bulk_arguments_outside_their_limits() {
+    let env = Env::new().await;
+    env.connected("PASS-1", 3600, "RENEW-1").await;
+    let id = || FactSheetId(FS_ID.into());
+    let wrong: Vec<fn(&mut BulkRead)> = vec![
+        |r| r.first = 501,
+        |r| r.first = 0,
+        |r| r.after = Some(String::new()),
+        |r| r.ids = Some(Vec::new()),
+        |r| r.ids = Some(vec![FactSheetId(FS_ID.into()); 501]),
+        |r| r.ids = Some(vec![FactSheetId("x".into())]),
+        |r| r.fields = vec![GraphqlName("a".into()); 31],
+        |r| r.relations = vec![components(); 13],
+        |r| r.relations[0].fields = vec![GraphqlName("a".into()); 6],
+    ];
+    for (n, change) in wrong.iter().enumerate() {
+        let mut req = bulk_read();
+        change(&mut req);
+        let e = env.adapter.bulk_page(&req).await.unwrap_err();
+        assert_eq!(code(&e), "LEANIX_ARGUMENT_INVALID", "argument {n}");
+    }
+    for first in [0, 10_001] {
+        let e = env
+            .adapter
+            .bulk_relation(&id(), &name("Application"), &components(), false, first)
+            .await
+            .unwrap_err();
+        assert_eq!(code(&e), "LEANIX_ARGUMENT_INVALID");
+    }
+    assert!(bulk_requests(&env).await.is_empty());
+}
+
+// LXA-BR-3: a reply without what the reader needs, and a refused query.
+#[tokio::test]
+async fn error_path_a_bulk_reply_that_cannot_be_used() {
+    let whole: Value = serde_json::from_str(&fixture("graphql-bulk-page.json")).unwrap();
+    let node = "/data/allFactSheets/edges/0/node";
+    let list = format!("{node}/relApplicationToITComponent");
+    for (at, key) in [
+        (node.to_owned(), "id"),
+        (node.to_owned(), "name"),
+        (node.to_owned(), "type"),
+        (list.clone(), "totalCount"),
+        (format!("{list}/edges/0/node"), "id"),
+        (format!("{list}/edges/0/node/factSheet"), "id"),
+    ] {
+        let env = Env::new().await;
+        env.connected("PASS-1", 3600, "RENEW-1").await;
+        let mut reply = whole.clone();
+        reply
+            .pointer_mut(&at)
+            .and_then(Value::as_object_mut)
+            .unwrap()
+            .remove(key);
+        bulk_answers(&env, json_reply(reply.to_string())).await;
+        let e = env.adapter.bulk_page(&bulk_read()).await.unwrap_err();
+        assert_eq!(code(&e), "LEANIX_RESPONSE_INVALID", "{at} without {key}");
+    }
+    let env = Env::new().await;
+    env.connected("PASS-1", 3600, "RENEW-1").await;
+    let refused = json!({ "errors": [{ "message": "Field 'activeFrom' is undefined" }] });
+    bulk_answers(&env, json_reply(refused.to_string())).await;
+    let e = env.adapter.bulk_page(&bulk_read()).await.unwrap_err();
+    assert_eq!(code(&e), "LEANIX_GRAPHQL_ERROR");
 }

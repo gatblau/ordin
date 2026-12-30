@@ -391,9 +391,20 @@ pub fn waits(
 // name the same item, and the second one's publish is refused as stale.
 // spec: ordin-desktop/components/RegisterService#RGS-WR-4
 pub fn declaration_id(core_type: &str, key: &str) -> RegisterItemId {
+    worked_out_id(&format!("register-field:{core_type}:{key}"))
+}
+
+/// The id of an item an import makes, always the same for one item of one place in another tool, so two
+/// people who import it into a register they share make the same item.
+// spec: ordin-desktop/components/RegisterService#RGS-CI-1
+pub fn linked_id(connector: &str, scope: &str, external_id: &str) -> RegisterItemId {
+    worked_out_id(&format!("register-link:{connector}:{scope}:{external_id}"))
+}
+
+fn worked_out_id(of: &str) -> RegisterItemId {
     use sha2::{Digest, Sha256};
 
-    let digest = Sha256::digest(format!("register-field:{core_type}:{key}"));
+    let digest = Sha256::digest(of);
     let mut bytes = [0u8; 16];
     bytes.copy_from_slice(&digest[..16]);
     RegisterItemId(

@@ -1,7 +1,10 @@
 //! The Register Service's request and answer types (RegisterService.md *Public Interface*). Those the
 //! shared tier answers too are in `ordin_types::domain::register::wire`.
 
-use ordin_types::domain::register::{ExternalLink, PublishProblem, SharedPlace, SharedRevision};
+use ordin_types::domain::register::{
+    ConnectorName, CoreType, ExternalLink, PublishProblem, RelationKind, SharedPlace,
+    SharedRevision,
+};
 use ordin_types::time::Timestamp;
 use ordin_types::{ApprovalId, BackendId, RegisterId, RegisterItemId, RunId, TeamId, WorkspaceId};
 use serde::{Deserialize, Serialize};
@@ -159,55 +162,151 @@ pub struct RelationInput {
     pub fields: serde_json::Map<String, serde_json::Value>,
 }
 
-// Rows matched by `(connector, scope, external_id)`: that link with a JSON body, read as an element or a
-// relation by `item`. A relation row names its ends by their links.
-// spec: ordin-desktop/components/RegisterService#RGS-WR-1
+/// What another tool holds, read by its connector and not yet compared.
+// spec: ordin-desktop/components/RegisterService#RGS-CI-2
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub struct ImportBatch {
-    pub rows: Vec<ImportRow>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub struct ImportRow {
+pub struct ConnectorBatch {
+    pub connector: ConnectorName,
+    /// 1–200 characters: the place in the other tool.
     pub scope: String,
+    /// At most 100,000.
+    pub rows: Vec<ConnectorRow>,
+    pub covers: Covers,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct ConnectorRow {
+    /// 1–200 characters.
     pub external_id: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub external_revision: Option<String>,
-    pub item: ImportItem,
+    pub item: ConnectorItem,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "item", rename_all = "snake_case")]
-pub enum ImportItem {
-    /// The element's fields; `core_type` is read as text so an unknown type can be rejected.
+#[serde(rename_all = "snake_case")]
+pub enum ConnectorItem {
     Element {
-        fields: serde_json::Map<String, serde_json::Value>,
+        core_type: CoreType,
+        /// The fields the other tool has; every other field of the item stays as it is.
+        supplied: serde_json::Map<String, serde_json::Value>,
+        /// The parent's external id.
+        parent: Supplied<String>,
     },
-    /// A relation between two linked elements of the same connector and scope.
+    /// `from` and `to` are external ids.
     Relation {
-        kind: String,
-        from_external_id: String,
-        to_external_id: String,
+        kind: RelationKind,
+        from: String,
+        to: String,
+        supplied: serde_json::Map<String, serde_json::Value>,
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub struct ImportManifest {
-    pub created: u32,
-    pub updated: u32,
-    pub conflicts: Vec<RegisterItemId>,
-    pub rejected: Vec<RejectedRow>,
+pub enum Supplied<T> {
+    /// The other tool does not say.
+    No,
+    /// It says there is none.
+    Empty,
+    Is(T),
 }
 
+/// The element types, and the rows of the relation catalogue, that the source was read for in full.
+// spec: ordin-desktop/components/RegisterService#RGS-CI-7
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct Covers {
+    pub elements: Vec<CoreType>,
+    pub relations: Vec<(RelationKind, CoreType, CoreType)>,
+}
+
+/// What importing a [`ConnectorBatch`] would do. Each list holds the first 500.
+// spec: ordin-desktop/components/RegisterService#RGS-CI-2
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub struct RejectedRow {
-    pub index: u32,
-    /// `RGS_UNKNOWN_TYPE`, `RGS_UNKNOWN_FIELD` or `RGS_RELATION_NOT_ALLOWED`.
+pub struct ConnectorPreview {
+    pub import_id: ImportId,
+    pub connector: ConnectorName,
+    pub scope: String,
+    pub read_at: Timestamp,
+    pub added: u32,
+    pub changed: u32,
+    pub same: u32,
+    /// Added or changed, by kind then name.
+    pub rows: Vec<ImportRowOut>,
+    pub conflicts: Vec<FieldConflict>,
+    pub conflicts_total: u32,
+    /// Elements first.
+    pub gone: Vec<LinkedItem>,
+    pub gone_elements: u32,
+    pub gone_relations: u32,
+    pub deleted_here: Vec<LinkedItem>,
+    pub deleted_here_total: u32,
+    pub refused: Vec<ConnectorRefusal>,
+    pub refused_total: u32,
+    /// Added elements with the type and name of an element that is here already.
+    pub same_name: u32,
+}
+
+/// A field that was changed here and in the other tool. The values of `parent` are the parents' names.
+// spec: ordin-desktop/components/RegisterService#RGS-CI-3
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct FieldConflict {
+    pub id: RegisterItemId,
+    pub name: String,
+    pub field: String,
+    pub mine: serde_json::Value,
+    pub theirs: serde_json::Value,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct LinkedItem {
+    pub id: RegisterItemId,
+    pub item_kind: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct ConnectorRefusal {
+    pub external_id: String,
+    pub name: String,
+    /// An `RGS_` code.
     pub reason: String,
+}
+
+/// What the person chose in a preview.
+// spec: ordin-desktop/components/RegisterService#RGS-CI-8
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct ConnectorPicks {
+    /// The conflicts in which the other tool's value is taken: the item and the field.
+    pub take_theirs: Pick<(RegisterItemId, String)>,
+    pub delete_gone: Pick<RegisterItemId>,
+    pub bring_back: Pick<RegisterItemId>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Pick<T> {
+    #[default]
+    None,
+    All,
+    These(Vec<T>),
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct ConnectorDone {
+    pub added: u32,
+    pub changed: u32,
+    /// Conflicts in which the value here stayed.
+    pub kept: u32,
+    pub deleted: u32,
+    pub brought_back: u32,
 }
 
 // The current body, the links, and the body of the version current at the link's last exchange.

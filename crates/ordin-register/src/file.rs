@@ -25,6 +25,7 @@ use sha2::{Digest, Sha256};
 use sqlx::SqliteConnection;
 
 use crate::connector::Content;
+use crate::connector_import::ConnectorRead;
 use crate::error::RegisterError;
 use crate::model::{
     ImportChange, ImportDone, ImportId, ImportPreview, ImportRefusal, ImportRowOut, RegisterFile,
@@ -38,17 +39,25 @@ use crate::store::{self, Event, ItemRow, Stored};
 const FORMAT: &str = "ordin-register";
 const VERSION: u64 = 1;
 const BYTES_MAX: usize = 64 * 1024 * 1024;
-const ITEMS_MAX: usize = 100_000;
+pub(crate) const ITEMS_MAX: usize = 100_000;
 /// The most rows, and the most refusals, a preview lists.
-const LISTED_MAX: usize = 500;
+pub(crate) const LISTED_MAX: usize = 500;
 const PREVIEW_MINUTES: i64 = 30;
 
-/// A register file that was read, with the register it was read against.
+/// What was read to be imported, with the register it was read against. One place holds the preview of a
+/// register file and that of another tool, so the newer replaces the older.
+// spec: ordin-desktop/components/RegisterService#RGS-CI-2
 pub(crate) struct Preview {
-    id: ImportId,
-    at: Timestamp,
-    register: [u8; 32],
-    items: Arc<Vec<FileItem>>,
+    pub id: ImportId,
+    pub at: Timestamp,
+    pub register: [u8; 32],
+    pub of: Previewed,
+}
+
+#[derive(Clone)]
+pub(crate) enum Previewed {
+    File(Arc<Vec<FileItem>>),
+    Connector(Arc<ConnectorRead>),
 }
 
 /// What a register file says.
@@ -136,10 +145,20 @@ impl Item {
 // ---- the local register, in memory ----
 
 /// A stored item that a file's item may meet, live or not.
-struct Held {
-    item: Item,
-    state: Stored,
+pub(crate) struct Held {
+    pub item: Item,
+    pub state: Stored,
     row: HeldRow,
+}
+
+impl Held {
+    /// The stored row of an element, a relation or a field.
+    pub(crate) fn item_row(&self) -> Option<&ItemRow> {
+        match &self.row {
+            HeldRow::Item(row) => Some(row),
+            HeldRow::Planning(_) => None,
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -159,7 +178,7 @@ impl HeldRow {
 
 /// Every stored item by the id a file knows it by.
 #[derive(Default)]
-pub(crate) struct Local(HashMap<RegisterItemId, Held>);
+pub(crate) struct Local(pub HashMap<RegisterItemId, Held>);
 
 fn content_of(row: &ItemRow) -> Result<Content, RegisterError> {
     Ok(match row.item_kind.as_str() {
@@ -173,7 +192,7 @@ fn content_of(row: &ItemRow) -> Result<Content, RegisterError> {
 }
 
 impl Local {
-    async fn load(
+    pub(crate) async fn load(
         conn: &mut SqliteConnection,
         register: RegisterId,
     ) -> Result<(Local, [u8; 32]), RegisterError> {
@@ -218,7 +237,7 @@ impl Local {
         Ok((Local(all), seen.finalize().into()))
     }
 
-    fn live(&self, id: RegisterItemId) -> Option<&Held> {
+    pub(crate) fn live(&self, id: RegisterItemId) -> Option<&Held> {
         self.0.get(&id).filter(|held| held.state.live())
     }
 }
@@ -228,16 +247,25 @@ impl Local {
 #[derive(Default)]
 pub(crate) struct World {
     fields: BTreeMap<RegisterItemId, ExtraFieldDecl>,
-    elements: HashMap<RegisterItemId, Element>,
+    pub elements: HashMap<RegisterItemId, Element>,
     /// The elements of each type with their parents.
     parents: HashMap<CoreType, HashMap<RegisterItemId, Option<RegisterItemId>>>,
-    relations: HashMap<RegisterItemId, Relation>,
+    pub relations: HashMap<RegisterItemId, Relation>,
     /// The relations that start at an element.
     from: HashMap<RegisterItemId, HashSet<RegisterItemId>>,
     planning: PlanningContext,
 }
 
 impl World {
+    /// The live items of the local register.
+    pub(crate) fn of(local: &Local) -> World {
+        let mut world = World::default();
+        for held in local.0.values().filter(|held| held.state.live()) {
+            world.put(held.item.clone());
+        }
+        world
+    }
+
     pub(crate) fn put(&mut self, item: Item) {
         self.take(item.id());
         match item {
@@ -545,10 +573,7 @@ pub(crate) fn order(file: &[FileItem]) -> Vec<usize> {
 /// What importing `file` would do to `local`; without `update`, items that differ are left alone.
 // spec: ordin-desktop/components/RegisterService#RGS-IO-2
 fn plan(local: &Local, file: &[FileItem], update: bool) -> Plan {
-    let mut world = World::default();
-    for held in local.0.values().filter(|held| held.state.live()) {
-        world.put(held.item.clone());
-    }
+    let mut world = World::of(local);
     let mut same = 0;
     let mut wanted: Vec<usize> = Vec::new();
     let mut refused: Vec<(usize, &'static str)> = Vec::new();
@@ -808,7 +833,7 @@ impl Register {
             id,
             at: self.now(),
             register,
-            items,
+            of: Previewed::File(items),
         };
         lock(&self.inner.previews).insert(self.id, read);
         let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
@@ -834,6 +859,23 @@ impl Register {
         Ok(preview)
     }
 
+    /// The preview `import_id` names, while it is the newest of this register and not too old.
+    pub(crate) fn previewed(
+        &self,
+        import_id: ImportId,
+    ) -> Result<([u8; 32], Previewed), RegisterError> {
+        let oldest = self.now().0 - chrono::Duration::minutes(PREVIEW_MINUTES);
+        let mut previews = lock(&self.inner.previews);
+        if previews.get(&self.id).is_some_and(|p| p.at.0 < oldest) {
+            previews.remove(&self.id);
+        }
+        previews
+            .get(&self.id)
+            .filter(|p| p.id == import_id)
+            .map(|p| (p.register, p.of.clone()))
+            .ok_or(RegisterError::ImportStale)
+    }
+
     /// Imports a file that was read: what is not here and, with `update`, what differs.
     // spec: ordin-desktop/components/RegisterService#RGS-IO-3
     // spec: ordin-desktop/components/RegisterService#RGS_IMPORT_STALE
@@ -843,16 +885,8 @@ impl Register {
         update: bool,
     ) -> Result<ImportDone, RegisterError> {
         let writer = self.inner.write.lock().await;
-        let oldest = self.now().0 - chrono::Duration::minutes(PREVIEW_MINUTES);
-        let (register, items) = {
-            let mut previews = lock(&self.inner.previews);
-            if previews.get(&self.id).is_some_and(|p| p.at.0 < oldest) {
-                previews.remove(&self.id);
-            }
-            match previews.get(&self.id).filter(|p| p.id == import_id) {
-                Some(p) => (p.register, p.items.clone()),
-                None => return Err(RegisterError::ImportStale),
-            }
+        let (register, Previewed::File(items)) = self.previewed(import_id)? else {
+            return Err(RegisterError::ImportStale);
         };
         let mut tx = store::begin(&self.inner.pool).await?;
         let (local, now) = Local::load(&mut tx, self.id).await?;

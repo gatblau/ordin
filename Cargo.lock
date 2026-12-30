@@ -6317,6 +6317,7 @@ dependencies = [
  "ordin-knowledge",
  "ordin-knowledge-query-client",
  "ordin-leanix",
+ "ordin-leanix-import",
  "ordin-leanix-service",
  "ordin-localisation",
  "ordin-mail",
@@ -6866,6 +6867,38 @@ dependencies = [
  "url",
  "uuid",
  "wiremock",
+]
+
+[[package]]
+name = "ordin-leanix-import"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "chrono",
+ "ordin-approval",
+ "ordin-identity",
+ "ordin-journal",
+ "ordin-leanix",
+ "ordin-leanix-import",
+ "ordin-register",
+ "ordin-server-connector",
+ "ordin-types",
+ "reqwest 0.13.5",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sqlx",
+ "thiserror 1.0.69",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "tracing-subscriber",
+ "url",
+ "uuid",
+ "wiremock",
+ "zeroize",
 ]
 
 [[package]]

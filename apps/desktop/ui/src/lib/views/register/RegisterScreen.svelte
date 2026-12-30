@@ -29,14 +29,17 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RG-64
   // spec: ordin-desktop/components/ScreensModule#SM-RG-67
   // spec: ordin-desktop/components/ScreensModule#SM-RG-73
-  import { onMount, tick, untrack } from 'svelte';
+  // spec: ordin-desktop/components/ScreensModule#SM-CI-1
+  import { onDestroy, onMount, tick, untrack } from 'svelte';
 
+  import { answersAll } from '../../backend/groups';
   import { stripIsolates, t } from '../../i18n/fluent';
   import Icon from '../../icons/Icon.svelte';
   import type { Copied, DocSection, ImportPreview, LeftOut, RegisterStatus, SearchRequest, Tier, WorkspaceRegisters } from '../../service-api/register.gen';
   import type { RegisterSummary, ServiceError } from '../../service-api/types.gen';
   import { getApp } from '../../shell/context';
   import { openScreen } from '../../shell/open-item';
+  import { ScreenAreaState } from '../../shell/screen-area.svelte';
   import { makeKey, SCREEN_IDS, type ScreenProps } from '../../shell/screens';
   import ErrorLine from '../ErrorLine.svelte';
   import ApplicationPortfolio from './ApplicationPortfolio.svelte';
@@ -54,6 +57,8 @@
   import FirstRegister from './FirstRegister.svelte';
   import ImportPage from './ImportPage.svelte';
   import LandscapeMap from './LandscapeMap.svelte';
+  import { LEANIX_COMMANDS, LeanixImportModel, leanixImportOf, leaveLeanixImport, openLeanixImport } from './leanix-import.svelte';
+  import LeanixImportPage from './LeanixImportPage.svelte';
   import MaturityAssessment from './MaturityAssessment.svelte';
   import OverlapMap from './OverlapMap.svelte';
   import { type FileKind, type SavedWords, savePicture, type Shot } from './picture-files';
@@ -112,7 +117,7 @@
   // spec: ordin-desktop/components/ScreensModule#SM-RG-50
   const plus = $derived(stripIsolates(t(adds ?? 'register-add-element', { register: main?.name ?? '' })));
   /** A page of the element list that fills the centre. */
-  let page = $state.raw<{ kind: 'export' | 'delete' | 'registers' | 'copy' | 'unread' | 'share' } | { kind: 'import'; preview: ImportPreview } | null>(null);
+  let page = $state.raw<{ kind: 'export' | 'delete' | 'registers' | 'copy' | 'unread' | 'share' } | { kind: 'import'; preview: ImportPreview } | { kind: 'leanix'; model: LeanixImportModel } | null>(null);
   /** What the last export, import, deletion or PDF did, in words. */
   let said = $state<string | null>(null);
   let came = $state(false);
@@ -221,12 +226,32 @@
     tier = 'local';
     tried = 0;
     stamp += 1;
+    resumeLeanix();
     await look();
     await askNews();
   }
   $effect(() => {
     registerChanges();
     untrack(() => void loadRegisters());
+  });
+  // The import from LeanIX outlives the screen while its tab is open: the person may be in Settings › LeanIX.
+  // spec: ordin-desktop/components/ScreensModule#SM-CI-2
+  // spec: ordin-desktop/components/ScreensModule#SM-CI-3
+  let here = true;
+  const tabOpen = (): boolean => here || app.screens.tabs(ScreenAreaState.scope(backend.id, workspace_id)).some((x) => x.key === REGISTER_SCREEN);
+  function resumeLeanix(): void {
+    const model = view === null ? leanixImportOf(backend.id, workspace_id) : null;
+    if (model === null) return;
+    if (model.register === main?.id) page = { kind: 'leanix', model };
+    else leaveLeanixImport(backend.id, workspace_id);
+  }
+  function closeLeanix(): void {
+    leaveLeanixImport(backend.id, workspace_id);
+    page = null;
+  }
+  onDestroy(() => {
+    here = false;
+    if (view === null && !tabOpen()) leaveLeanixImport(backend.id, workspace_id);
   });
   onMount(() => {
     const timer = setInterval(() => void look(), LOOK_EVERY_MS);
@@ -260,10 +285,16 @@
     else if (act === 'publish') pane = 'review';
     else if (act === 'pull') void pull();
     else if (act === 'import') void chooseImport();
-    else if (act === 'pdf') void savePdf();
+    else if (act === 'leanix') {
+      if (main === null) return;
+      said = left = null;
+      came = false;
+      pane = 'none';
+      page = { kind: 'leanix', model: openLeanixImport(backend.id, workspace_id, new LeanixImportModel(backend.handle, handle, main.id, tabOpen)) };
+    } else if (act === 'pdf') void savePdf();
     else show(act);
   }
-  const entries = $derived(registerEntries({ register: main?.name ?? '', tier, connected, writes: sharing.writes, changes: status?.changes ?? 0, others: others.length, team: team !== null && !team.waits, inStep: sharing.inStep }));
+  const entries = $derived(registerEntries({ register: main?.name ?? '', tier, connected, writes: sharing.writes, changes: status?.changes ?? 0, others: others.length, team: team !== null && !team.waits, inStep: sharing.inStep, leanix: answersAll(backend, LEANIX_COMMANDS) }));
   /** Shared: Ordin keeps it in step from now on. */
   // spec: ordin-desktop/components/ScreensModule#SM-RG-73
   async function sharedNow(): Promise<void> {
@@ -551,6 +582,8 @@
     <ExportForm {handle} register={main.name} {tier} onclose={() => (page = null)} onsaved={(words) => void done(words, 'none')} />
   {:else if page?.kind === 'import'}
     <ImportPage {handle} register={main.name} preview={page.preview} onclose={() => (page = null)} onsaved={(words) => void done(words, 'import')} />
+  {:else if page?.kind === 'leanix'}
+    <LeanixImportPage model={page.model} register={main.name} {connected} inStep={sharing.inStep} onsettings={() => openScreen(app, app.local.id, null, makeKey(SCREEN_IDS.settings, 'leanix'))} onclose={closeLeanix} onimported={(words) => { closeLeanix(); void done(words, 'import'); }} />
   {:else if page?.kind === 'delete'}
     <DeletePage {handle} register={main.name} {connected} inStep={sharing.inStep} onclose={() => (page = null)} ondeleted={(words) => void done(words, 'delete')} />
   {:else if form !== null}

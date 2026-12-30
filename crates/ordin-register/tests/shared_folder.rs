@@ -3,11 +3,11 @@
 mod support;
 
 use ordin_journal::ModuleMigrations;
-use ordin_register::{ListPlanning, RegisterService, RegisterStatus, ReportKey, SearchRequest};
+use ordin_register::{ListPlanning, RegisterStatus, ReportKey, SearchRequest};
 use ordin_types::domain::register::Tier;
 use ordin_types::{CodedError, RegisterId};
 use serde_json::{json, Value};
-use support::{four_more, migrate, rows_of, Rig, FIRST};
+use support::{four_more, migrate, rows_of, up_to, Rig, FIRST};
 
 const SECOND: &str = "00000000-0000-7000-8000-000000000002";
 /// The tables of the step.
@@ -190,9 +190,7 @@ async fn migration_6_keeps_every_item_and_disconnects_the_connected_register() {
     assert_eq!(before.len(), 6);
     assert_eq!(states(&rig, "register_planning").await, before);
 
-    migrate(&rig.store, RegisterService::migrations())
-        .await
-        .unwrap();
+    migrate(&rig.store, up_to(6)).await.unwrap();
     assert_eq!(lines(&rig, VERSION).await, ["6"]);
     is_sound(&rig).await;
 
@@ -241,7 +239,7 @@ async fn migration_6_keeps_every_item_and_disconnects_the_connected_register() {
 // spec: ordin-desktop/cross-cutting/DatabaseMigrations#DM-RG-6
 #[tokio::test]
 async fn an_empty_database_reaches_step_6() {
-    let rig = Rig::new().await;
+    let rig = Rig::at_step(6).await;
     assert_eq!(lines(&rig, VERSION).await, ["6"]);
     is_sound(&rig).await;
     rig.el("application", "CRM").await;
@@ -257,7 +255,7 @@ async fn migration_6_that_fails_leaves_the_file_as_it_was() {
     let before = (kept(&rig).await, lines(&rig, schema).await);
     let seen = answers(&rig).await;
 
-    let all = RegisterService::migrations();
+    let all = up_to(6);
     let mut steps = all.sqlite.to_vec();
     let last = "UPDATE register_registers SET backend_id = NULL";
     let (_, tail) = steps[5].2.split_once(last).expect("the last statement");

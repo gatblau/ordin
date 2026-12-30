@@ -6,9 +6,10 @@ use std::process::Command;
 
 use serde_json::Value;
 
-fn metadata() -> Value {
+fn metadata(switches: &[&str]) -> Value {
     let output = Command::new(env!("CARGO"))
-        .args(["metadata", "--format-version", "1", "--all-features"])
+        .args(["metadata", "--format-version", "1"])
+        .args(switches)
         .current_dir(env!("CARGO_MANIFEST_DIR"))
         .output()
         .expect("cargo metadata runs");
@@ -20,9 +21,9 @@ fn metadata() -> Value {
     serde_json::from_slice(&output.stdout).expect("metadata is JSON")
 }
 
-#[test]
-fn ordin_telemetry_is_absent_from_the_desktop_dependency_graph() {
-    let metadata = metadata();
+/// Every package `ordin-desktop` is built from with these switches.
+fn reached(switches: &[&str]) -> BTreeSet<String> {
+    let metadata = metadata(switches);
     let packages = metadata["packages"].as_array().expect("packages");
     let name_of: HashMap<&str, &str> = packages
         .iter()
@@ -66,7 +67,23 @@ fn ordin_telemetry_is_absent_from_the_desktop_dependency_graph() {
             stack.extend(deps_of.get(id).into_iter().flatten().copied());
         }
     }
-    let reached: BTreeSet<&str> = seen.iter().map(|id| name_of[id]).collect();
+    seen.iter().map(|id| name_of[id].to_owned()).collect()
+}
+
+// Scenario: Edge case — a build without leanix
+// spec: ordin-desktop/components/OrdinDesktop#DSK-CI-1
+#[test]
+fn a_build_without_leanix_has_no_import() {
+    let import = "ordin-leanix-import";
+    let without = reached(&["--no-default-features", "--features", "register"]);
+    assert!(without.contains("ordin-register"));
+    assert!(!without.contains(import));
+    assert!(reached(&[]).contains(import), "the default switches");
+}
+
+#[test]
+fn ordin_telemetry_is_absent_from_the_desktop_dependency_graph() {
+    let reached = reached(&["--all-features"]);
     assert!(
         reached.contains("ordin-session-supervisor"),
         "the walk reaches the modules"

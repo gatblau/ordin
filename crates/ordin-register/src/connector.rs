@@ -1,193 +1,19 @@
-//! The connector boundary (RegisterService.md *Internal Logic* 13 and 14): in-process only, with no
+//! The connector boundary (RegisterService.md *Internal Logic* 14; the import is in `connector_import`): in-process only, with no
 //! Service API command and no tool. Imported text is stored as data and is never placed in an
 //! instruction to a model.
 
 use ordin_types::domain::register::{
-    rules, ConnectorName, Element, ExternalLink, ExtraFieldDecl, Provenance, Relation,
+    ConnectorName, Element, ExternalLink, ExtraFieldDecl, Provenance, Relation,
 };
 use ordin_types::{ProposedDeletionId, RegisterItemId};
-use serde_json::{json, Map, Value};
+use serde_json::{json, Value};
 
 use crate::error::RegisterError;
-use crate::model::{ExportItem, ImportBatch, ImportItem, ImportManifest, ImportRow, RejectedRow};
+use crate::model::ExportItem;
 use crate::registers::Register;
-use crate::store::{self, Columns, Event, Stored, Write};
-
-/// Rows per transaction of an import.
-const IMPORT_CHUNK: usize = 500;
-
-enum Applied {
-    Created,
-    Updated,
-    Conflict(RegisterItemId),
-}
+use crate::store::{self, Columns, Stored, Write};
 
 impl Register {
-    /// Internal Logic 13.
-    // spec: ordin-desktop/components/RegisterService#RGS_UNKNOWN_TYPE
-    pub async fn import_change_set(
-        &self,
-        connector: ConnectorName,
-        items: ImportBatch,
-    ) -> Result<ImportManifest, RegisterError> {
-        let _writer = self.inner.write.lock().await;
-        let decls = self.declarations().await?;
-        let provenance = Provenance::Connector {
-            name: connector.clone(),
-        };
-        let mut manifest = ImportManifest {
-            created: 0,
-            updated: 0,
-            conflicts: Vec::new(),
-            rejected: Vec::new(),
-        };
-        for (chunk_at, chunk) in items.rows.chunks(IMPORT_CHUNK).enumerate() {
-            let mut tx = store::begin(&self.inner.pool).await?;
-            for (offset, row) in chunk.iter().enumerate() {
-                let index = u32::try_from(chunk_at * IMPORT_CHUNK + offset).unwrap_or(u32::MAX);
-                match self
-                    .import_row(&mut tx, &connector, &provenance, row, &decls)
-                    .await
-                {
-                    Ok(Applied::Created) => manifest.created += 1,
-                    Ok(Applied::Updated) => manifest.updated += 1,
-                    Ok(Applied::Conflict(id)) => manifest.conflicts.push(id),
-                    Err(RegisterError::Store) => return Err(RegisterError::Store),
-                    Err(error) => manifest.rejected.push(RejectedRow {
-                        index,
-                        reason: error.code().to_owned(),
-                    }),
-                }
-            }
-            tx.commit().await?;
-        }
-        self.withdraw_cards().await?;
-        tracing::info!(
-            register.action = "import",
-            register.items = items.rows.len(),
-            "register.import"
-        );
-        Ok(manifest)
-    }
-
-    async fn linked(
-        &self,
-        conn: &mut sqlx::SqliteConnection,
-        connector: &ConnectorName,
-        scope: &str,
-        external_id: &str,
-    ) -> Result<Option<RegisterItemId>, RegisterError> {
-        let id: Option<(String,)> = sqlx::query_as("SELECT item_id FROM register_links WHERE register_id = ? AND connector = ? AND scope = ? AND external_id = ?")
-            .bind(self.id.to_string())
-            .bind(&connector.0)
-            .bind(scope)
-            .bind(external_id)
-            .fetch_optional(conn)
-            .await?;
-        id.map(|(id,)| RegisterItemId::parse(&id).map_err(|_| RegisterError::Store))
-            .transpose()
-    }
-
-    async fn import_row(
-        &self,
-        tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
-        connector: &ConnectorName,
-        provenance: &Provenance,
-        row: &ImportRow,
-        decls: &[ExtraFieldDecl],
-    ) -> Result<Applied, RegisterError> {
-        let existing = match self
-            .linked(tx, connector, &row.scope, &row.external_id)
-            .await?
-        {
-            Some(id) => store::load(tx, self.id, id)
-                .await?
-                .filter(|r| r.state != Stored::Removed),
-            None => None,
-        };
-        let id = existing.as_ref().map_or_else(RegisterItemId::new, |r| r.id);
-        let content = match &row.item {
-            ImportItem::Element { fields } => {
-                let element = rules::element(id, fields, decls, provenance.clone())?;
-                Content::Element(element)
-            }
-            ImportItem::Relation {
-                kind,
-                from_external_id,
-                to_external_id,
-            } => {
-                let from = self
-                    .linked(tx, connector, &row.scope, from_external_id)
-                    .await?
-                    .ok_or(RegisterError::NotFound)?;
-                let to = self
-                    .linked(tx, connector, &row.scope, to_external_id)
-                    .await?
-                    .ok_or(RegisterError::NotFound)?;
-                let mut fields = Map::new();
-                fields.insert("kind".into(), json!(kind));
-                fields.insert("from".into(), json!(from));
-                fields.insert("to".into(), json!(to));
-                let relation = rules::relation(id, &fields, provenance.clone())?;
-                self.check_relation_ends(tx, &relation).await?;
-                Content::Relation(relation)
-            }
-        };
-        let applied = match &existing {
-            None => {
-                let state = store::transition(None, Event::LocalCreate)?;
-                content
-                    .write(self, tx, None, state, None, provenance)
-                    .await?;
-                Applied::Created
-            }
-            Some(previous) => {
-                let state = store::transition(Some(previous.state), Event::ImportUpdate)?;
-                if state == Stored::Draft(ordin_types::domain::register::DraftState::Conflicting) {
-                    store::record_conflict(
-                        tx,
-                        self.id,
-                        id,
-                        &content.body()?,
-                        None,
-                        &provenance.stored(),
-                    )
-                    .await?;
-                    store::set_state(tx, self.id, id, state, self.now()).await?;
-                    Applied::Conflict(id)
-                } else {
-                    content
-                        .write(
-                            self,
-                            tx,
-                            Some(previous),
-                            state,
-                            previous.base_revision,
-                            provenance,
-                        )
-                        .await?;
-                    Applied::Updated
-                }
-            }
-        };
-        let now = self.now().to_wire();
-        sqlx::query(
-            "INSERT INTO register_links (register_id, item_id, connector, scope, external_id, external_revision, exchanged_at) VALUES (?,?,?,?,?,?,?) \
-             ON CONFLICT(register_id, item_id, connector, scope) DO UPDATE SET external_id = excluded.external_id, \
-             external_revision = excluded.external_revision, exchanged_at = excluded.exchanged_at",
-        )
-        .bind(self.id.to_string())
-        .bind(id.to_string())
-        .bind(&connector.0)
-        .bind(&row.scope)
-        .bind(&row.external_id)
-        .bind(&row.external_revision)
-        .bind(&now)
-        .execute(&mut **tx)
-        .await?;
-        Ok(applied)
-    }
-
     /// Internal Logic 14: the chosen local items with their links and the values last exchanged.
     pub async fn export_selection(
         &self,

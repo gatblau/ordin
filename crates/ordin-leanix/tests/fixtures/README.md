@@ -23,6 +23,9 @@ exactly as received. Every name, title, description, id, email, count, version a
 | `rest-bookmark-missing.json` | `GET /services/pathfinder/v1/bookmarks/{unknown id}`; the message text is invented (63 chars received) | 404 |
 | `rest-bookmark-post-malformed.json` | `POST /services/pathfinder/v1/bookmarks` with the body `{` | 500 |
 
+Written by hand from LXA-BR-1 and LXA-BR-2, not recorded, with invented content:
+`graphql-bulk-page.json` (`BulkPage`) and `graphql-bulk-relation.json` (`BulkRelation`).
+
 Not recorded: a request without sign-in answers 401 with an empty body. No
 token-exchange reply exists (the sign-in is a browser pass, not an API token).
 No applied mutation reply exists; a check-only reply has the same shape (see above).

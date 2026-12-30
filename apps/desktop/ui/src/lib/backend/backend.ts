@@ -156,6 +156,9 @@ export const WAITS_FOR_PERSON: ReadonlySet<string> = new Set([
   'register.export',
   'register.read_import',
   'register.apply_import',
+  // spec: ordin-desktop/components/ServiceApi#SVC-CI-1
+  'register.leanix_read',
+  'register.leanix_apply',
   'register.delete_many',
   'register.save_pdf',
   // spec: ordin-desktop/components/ServiceApi#SVC-RG-8

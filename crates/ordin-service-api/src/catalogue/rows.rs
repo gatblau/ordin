@@ -639,6 +639,11 @@ macro_rules! with_register {
             register export register_export => ::ordin_service_api::commands::register::RegisterExportInput => ::ordin_service_api::commands::register::RegisterExported, Local, Change, WaitsForPerson;
             register read_import register_read_import => ::ordin_service_api::commands::register::RegisterAtInput => ::ordin_service_api::commands::register::ImportPreview, Local, Change, WaitsForPerson;
             register apply_import register_apply_import => ::ordin_service_api::commands::register::ApplyImportInput => ::ordin_service_api::commands::register::ImportDone, Local, Change, WaitsForPerson;
+            register leanix_choices register_leanix_choices => ::ordin_service_api::commands::register::RegisterAtInput => ::ordin_service_api::commands::register::LeanixChoices, Local, Read, Interactive;
+            register leanix_read register_leanix_read => ::ordin_service_api::commands::register::LeanixReadInput => ::ordin_service_api::commands::register::LeanixPreview, Local, Change, WaitsForPerson;
+            register leanix_progress register_leanix_progress => ::ordin_service_api::Done => Option<::ordin_service_api::commands::register::LeanixProgress>, Local, Read, Interactive;
+            register leanix_stop register_leanix_stop => ::ordin_service_api::Done => ::ordin_service_api::Done, Local, Change, Interactive;
+            register leanix_apply register_leanix_apply => ::ordin_service_api::commands::register::LeanixApplyInput => ::ordin_service_api::commands::register::ConnectorDone, Local, Change, WaitsForPerson;
             register count_deletion register_count_deletion => ::ordin_service_api::commands::register::CountDeletionInput => ::ordin_service_api::commands::register::DeleteCount, Local, Read, Interactive;
             register delete_many register_delete_many => ::ordin_service_api::commands::register::DeleteManyInput => ::ordin_service_api::commands::register::DeleteCount, Local, Change, WaitsForPerson;
             register field_use register_field_use => ::ordin_service_api::commands::register::RegisterAtInput => Vec<::ordin_service_api::commands::register::FieldUse>, Local, Read, Interactive;

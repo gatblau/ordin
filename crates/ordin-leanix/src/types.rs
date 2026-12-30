@@ -152,6 +152,72 @@ pub enum PhaseName {
     EndOfLife,
 }
 
+/// One page of a whole type, asked for by LeanIX Import only (§9).
+#[derive(Debug, Clone)]
+pub struct BulkRead {
+    pub fs_type: GraphqlName,
+    /// 1–500; `None` = all of the type.
+    pub ids: Option<Vec<FactSheetId>>,
+    /// 0–30
+    pub fields: Vec<GraphqlName>,
+    /// 0–12
+    pub relations: Vec<BulkRelation>,
+    pub lifecycle: bool,
+    pub relation_dates: bool,
+    /// 1–500
+    pub first: u32,
+    /// Opaque cursor from the last page, 1–1,024 chars.
+    pub after: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BulkRelation {
+    pub name: GraphqlName,
+    /// 0–5
+    pub fields: Vec<GraphqlName>,
+}
+
+#[derive(Debug, Clone)]
+pub struct BulkPage {
+    pub items: Vec<BulkFactSheet>,
+    pub total: u64,
+    pub next: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct BulkFactSheet {
+    pub id: FactSheetId,
+    pub name: String,
+    pub fs_type: String,
+    /// The requested fields as LeanIX returned them.
+    pub fields: serde_json::Map<String, serde_json::Value>,
+    pub lifecycle: Option<Vec<BulkPhase>>,
+    /// Relation name → its list, one entry for each relation asked for.
+    pub relations: BTreeMap<String, BulkRelationList>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BulkPhase {
+    pub phase: PhaseName,
+    pub start_date: Option<chrono::NaiveDate>,
+}
+
+/// `total` is LeanIX's own count; above `ends.len()` the list was cut short.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BulkRelationList {
+    pub total: u64,
+    pub ends: Vec<BulkEnd>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct BulkEnd {
+    pub relation_id: String,
+    pub target: FactSheetId,
+    pub fields: serde_json::Map<String, serde_json::Value>,
+    pub active_from: Option<chrono::NaiveDate>,
+    pub active_until: Option<chrono::NaiveDate>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum BookmarkType {

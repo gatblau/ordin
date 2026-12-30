@@ -188,6 +188,15 @@ export function fieldWords(field: string, value: unknown): string | null {
   return message !== undefined && typeof value === 'string' ? t(`${message}-${kebab(value)}`) : valueWords(value);
 }
 
+/** The label of a field another tool supplies, and its value in words; a value there is never drawn as a link. */
+// spec: ordin-desktop/components/ScreensModule#SM-CI-7
+const SOURCE_FIELDS: Record<string, string> = { name: 'register-col-name', parent: 'register-form-parent', lifecycle: 'register-card-lifecycle', valid_from: 'register-leanix-valid-from', valid_to: 'register-leanix-valid-to' };
+export const sourceFieldLabel = (field: string): string => t(SOURCE_FIELDS[field] ?? `register-field-${kebab(field)}`);
+export function sourceValue(field: string, value: unknown): string {
+  if (field === 'lifecycle' && Array.isArray(value) && value.length > 0) return (value as { phase: string; start: string }[]).map((p) => `${t(`register-phase-${kebab(p.phase)}`)} ${p.start}`).join(', ');
+  return fieldWords(field, value) ?? '–';
+}
+
 /** The kinds of a relation, or of several, in words. */
 export const kindWords = (kinds: readonly string[]): string => kinds.map((k) => t(`register-relation-${kebab(k)}`)).join(', ');
 

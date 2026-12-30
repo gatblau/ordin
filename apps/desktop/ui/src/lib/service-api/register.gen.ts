@@ -99,8 +99,57 @@ export interface ConnectTeamInput {
   team_id: string;
 }
 
+export interface ConnectorDone {
+  added: number;
+  brought_back: number;
+  changed: number;
+  deleted: number;
+  /** Conflicts in which the value here stayed. */
+  kept: number;
+}
+
 /** `^[a-z][a-z0-9-]{0,31}$`. */
 export type ConnectorName = string;
+
+/** What the person chose in a preview. */
+export interface ConnectorPicks {
+  bring_back: PickedItems;
+  delete_gone: PickedItems;
+  /** The conflicts in which the other tool's value is taken. */
+  take_theirs: PickedFields;
+}
+
+/** What importing from another tool would do. Each list holds the first 500. */
+export interface ConnectorPreview {
+  added: number;
+  changed: number;
+  conflicts: FieldConflict[];
+  conflicts_total: number;
+  connector: ConnectorName;
+  deleted_here: LinkedItem[];
+  deleted_here_total: number;
+  /** Elements first. */
+  gone: LinkedItem[];
+  gone_elements: number;
+  gone_relations: number;
+  import_id: string;
+  read_at: Timestamp;
+  refused: ConnectorRefusal[];
+  refused_total: number;
+  /** Added or changed, by kind then name. */
+  rows: ImportRowOut[];
+  same: number;
+  /** Added elements with the type and name of an element that is here already. */
+  same_name: number;
+  scope: string;
+}
+
+export interface ConnectorRefusal {
+  external_id: string;
+  name: string;
+  /** An `RGS_` code. */
+  reason: string;
+}
 
 /** The copies in the order asked for, the number of items written, and what was left out. */
 export interface Copied {
@@ -263,6 +312,8 @@ export interface ElementDetail {
   conflict?: (ConflictOut | null);
   element: ElementOut;
   relations: RelationOut[];
+  /** The other tools the element comes from; always empty on the shared tier. */
+  sources?: SourceOut[];
 }
 
 export interface ElementOut {
@@ -321,6 +372,15 @@ export type ExtraValue = ({
 export interface FieldChoice {
   choice: Choice;
   field: string;
+}
+
+/** A field that was changed here and in the other tool. The values of `parent` are the parents' names. */
+export interface FieldConflict {
+  field: string;
+  id: string;
+  mine: unknown;
+  name: string;
+  theirs: unknown;
 }
 
 /** `^[a-z][a-z0-9_]{0,39}$`. */
@@ -433,6 +493,39 @@ export interface ItemMeta {
   version: number;
 }
 
+/** `register.leanix_apply`. */
+export interface LeanixApplyInput {
+  at: RegisterAt;
+  import_id: string;
+  picks: ConnectorPicks;
+}
+
+export interface LeanixChoices {
+  needs_sign_in: boolean;
+  types: TypeChoice[];
+  /** The LeanIX workspace's name; null when LeanIX is not connected. */
+  workspace?: string | null;
+}
+
+export interface LeanixPreview {
+  /** At most 100. */
+  not_brought: NotBrought[];
+  preview: ConnectorPreview;
+}
+
+export interface LeanixProgress {
+  core_type: CoreType;
+  read: number;
+  total: number;
+}
+
+/** `register.leanix_read`. */
+export interface LeanixReadInput {
+  at: RegisterAt;
+  /** At most 12. */
+  types: CoreType[];
+}
+
 /** Something that belongs to the other register. */
 export interface LeftOut {
   /** The name of the item it was left out of. */
@@ -510,6 +603,12 @@ export type LineStyle = "solid" | "dashed" | "dotted" | "double";
 /** How one block of a pattern is joined to another. */
 export type LinkKind = "calls" | "sends_events" | "stores_in" | "runs_on";
 
+export interface LinkedItem {
+  id: string;
+  item_kind: string;
+  name: string;
+}
+
 /** `register.list_planning`: `limit` 0 (the default page) to 200. */
 export interface ListPlanningInput {
   at: RegisterAt;
@@ -551,6 +650,16 @@ export interface NeighboursRequest {
   kinds?: RelationKind[];
   tier: Tier;
 }
+
+export interface NotBrought {
+  /** 0 means that it was not counted. */
+  count: number;
+  /** A type, a relation or a field as LeanIX names it. */
+  name: string;
+  why: NotBroughtWhy;
+}
+
+export type NotBroughtWhy = "type_not_in_leanix" | "type_has_no_place" | "relation_has_no_place" | "parent_has_no_place" | "other_end_not_here" | "value_unknown" | "shortened";
 
 /** `register.open_shared`. */
 export interface OpenSharedInput {
@@ -626,6 +735,14 @@ export interface PatternRole {
   provenance?: Provenance;
   required: boolean;
 }
+
+export type PickedFields = (("none" | "all") | {
+  these: [string, string][];
+});
+
+export type PickedItems = (("none" | "all") | {
+  these: string[];
+});
 
 /** A cell of the picture's grid, each number 0 to 23. */
 export interface Place2 {
@@ -831,7 +948,7 @@ export type RegisterAt = ({
   register: string;
 });
 
-/** `register.status`, `declarations`, `pull`, `read_import`, `field_use`, `stop_sharing`, `check_shared` and `left_out`: which register, and no more. */
+/** `register.status`, `declarations`, `pull`, `read_import`, `leanix_choices`, `field_use`, `stop_sharing`, `check_shared` and `left_out`: which register, and no more. */
 export interface RegisterAtInput {
   at: RegisterAt;
 }
@@ -1050,6 +1167,21 @@ export interface SharedPlace {
 /** A shared register revision: at least 1; 0 is never issued. */
 export type SharedRevision = number;
 
+export interface SourceDifference {
+  field: string;
+  /** The other tool's value, null when it is empty there; for `parent` the parent's name. */
+  theirs: unknown;
+}
+
+/** Another tool an element was imported from. */
+export interface SourceOut {
+  connector: ConnectorName;
+  /** The fields whose value there, at the last import, is not the value here. */
+  differs: SourceDifference[];
+  read_at: Timestamp;
+  scope: string;
+}
+
 export type Strength = "must" | "should";
 
 /** What a named part of the landscape should look like by a date. */
@@ -1097,6 +1229,11 @@ export type TargetState = "draft" | "agreed" | "superseded";
 export type Tier = "local" | "shared";
 
 export type Tone = "plain" | "main" | "good" | "waiting" | "danger" | "quiet";
+
+export interface TypeChoice {
+  chosen: boolean;
+  core_type: CoreType;
+}
 
 /** `register.upsert_element`: the element's fields with `id` absent to create (RegisterService.md SPEC-GAP-4 in `crates/ordin-register`). */
 export interface UpsertElementInput {
@@ -1150,6 +1287,11 @@ export type RegisterCommands = {
   "register.get": { input: RegisterItemInput; result: ElementDetail; scope: "local"; effect: "read" };
   "register.get_planning": { input: RegisterItemInput; result: PlanningDetail; scope: "local"; effect: "read" };
   "register.history": { input: HistoryInput; result: HistoryAnswer; scope: "local"; effect: "read" };
+  "register.leanix_apply": { input: LeanixApplyInput; result: ConnectorDone; scope: "local"; effect: "change" };
+  "register.leanix_choices": { input: RegisterAtInput; result: LeanixChoices; scope: "local"; effect: "read" };
+  "register.leanix_progress": { input: Done; result: (LeanixProgress | null); scope: "local"; effect: "read" };
+  "register.leanix_read": { input: LeanixReadInput; result: LeanixPreview; scope: "local"; effect: "change" };
+  "register.leanix_stop": { input: Done; result: Done; scope: "local"; effect: "change" };
   "register.left_out": { input: RegisterAtInput; result: LeftOutItem[]; scope: "local"; effect: "read" };
   "register.list": { input: Done; result: RegisterSummary[]; scope: "local"; effect: "read" };
   "register.list_planning": { input: ListPlanningInput; result: PlanningPage; scope: "local"; effect: "read" };
@@ -1197,6 +1339,11 @@ export const REGISTER_IPC_NAMES: Record<keyof RegisterCommands, string> = {
   "register.get": "register_get",
   "register.get_planning": "register_get_planning",
   "register.history": "register_history",
+  "register.leanix_apply": "register_leanix_apply",
+  "register.leanix_choices": "register_leanix_choices",
+  "register.leanix_progress": "register_leanix_progress",
+  "register.leanix_read": "register_leanix_read",
+  "register.leanix_stop": "register_leanix_stop",
   "register.left_out": "register_left_out",
   "register.list": "register_list",
   "register.list_planning": "register_list_planning",

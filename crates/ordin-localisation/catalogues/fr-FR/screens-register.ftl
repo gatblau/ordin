@@ -1068,3 +1068,94 @@ register-card-principles = Principes
 register-card-serving = Principes qui le servent
 register-departures = Écarts par rapport aux principes
 register-departure = { $element } s'écarte de { $principle }.
+
+## Import from LeanIX (SM-CI-1 to SM-CI-7)
+register-leanix = Importer depuis LeanIX…
+register-leanix-title = Importer depuis LeanIX
+register-leanix-what = Copie des éléments de votre espace de travail LeanIX { $workspace } dans { $register }. Rien n’est modifié dans LeanIX.
+register-leanix-which = Ce qui est importé
+register-leanix-read = Lire LeanIX
+register-leanix-settings = Ouvrir les paramètres
+register-leanix-starting = Lecture de LeanIX…
+register-leanix-reading = Lecture : { $types }, { $read } sur { $total }
+register-leanix-reading-types = Lecture : { $types }
+register-leanix-stop = Arrêter
+register-leanix-types-application = applications
+register-leanix-types-it-component = composants technologiques
+register-leanix-types-business-capability = capacités métier
+register-leanix-types-organisation = organisations
+register-leanix-types-data-object = données
+register-leanix-types-interface = interfaces
+register-leanix-types-provider = fournisseurs
+register-leanix-types-technical-stack = piles techniques
+register-leanix-types-initiative = initiatives
+register-leanix-types-objective = objectifs
+register-leanix-types-platform = plateformes
+register-leanix-first = Les { $shown } premiers sur { $total }.
+register-leanix-both = Différents des deux côtés
+register-leanix-both-hint = Vous et LeanIX avez tous deux modifié ces valeurs. La vôtre reste, sauf si vous choisissez celle de LeanIX.
+register-leanix-theirs = Celui de LeanIX : { $value }
+register-leanix-theirs-all = Utiliser partout la valeur de LeanIX
+register-leanix-mine-all = Garder toutes les miennes
+register-leanix-gone = Absents de LeanIX désormais
+register-leanix-gone-hint = Ils restent dans votre registre, sauf si vous les cochez.
+register-leanix-gone-access = Un élément peut aussi manquer parce que vous n’avez pas le droit de le voir dans LeanIX.
+register-leanix-gone-all = Supprimer aussi tous ces éléments
+register-leanix-link = Lien : { $name }
+register-leanix-deleted = Supprimés ici auparavant
+register-leanix-deleted-hint = Vous les avez supprimés ; ils ne reviennent que si vous les cochez.
+register-leanix-deleted-all = Rétablir tous ces éléments
+register-leanix-rows = Nouveaux et modifiés
+register-leanix-not = Non importés
+register-leanix-valid-from = Valable à partir du
+register-leanix-valid-to = Valable jusqu’au
+register-leanix-not-type-not-in-leanix = { $name } : votre espace de travail LeanIX n’a pas ce type.
+register-leanix-not-type-has-no-place = { $count ->
+    [one] { $name } : 1 élément. Votre registre n’a pas ce type.
+   *[other] { $name } : { $count } éléments. Votre registre n’a pas ce type.
+}
+register-leanix-not-parent-has-no-place = { $count ->
+    [one] { $name } : 1 élément fait partie d’un autre dans LeanIX. Votre registre ne le conserve pas pour ce type.
+   *[other] { $name } : { $count } éléments font partie d’un autre dans LeanIX. Votre registre ne le conserve pas pour ce type.
+}
+register-leanix-not-other-end-not-here = { $count ->
+    [one] { $name } : 1 lien mène à un élément qui n’est pas ici.
+   *[other] { $name } : { $count } liens mènent à des éléments qui ne sont pas ici.
+}
+register-leanix-not-value-unknown = { $count ->
+    [one] { $name } : 1 élément a une valeur que votre registre ne connaît pas.
+   *[other] { $name } : { $count } éléments ont une valeur que votre registre ne connaît pas.
+}
+register-leanix-not-shortened = { $count ->
+    [one] { $name } : 1 texte était trop long et a été raccourci.
+   *[other] { $name } : { $count } textes étaient trop longs et ont été raccourcis.
+}
+register-leanix-not-relations = { $count ->
+    [one] Des liens de 1 autre sorte, que votre registre n’a pas.
+   *[other] Des liens de { $count } autres sortes, que votre registre n’a pas.
+}
+register-leanix-same-name = { $count ->
+    [one] 1 nouvel élément porte le même nom qu’un élément que vous avez déjà. Il est ajouté à côté.
+   *[other] { $count } nouveaux éléments portent le même nom qu’un élément que vous avez déjà. Ils sont ajoutés à côté.
+}
+register-leanix-count-items = { $count ->
+    [one] 1 élément
+   *[other] { $count } éléments
+}
+register-leanix-count-links = { $count ->
+    [one] 1 lien
+   *[other] { $count } liens
+}
+register-leanix-ask = { $count ->
+    [one] Importer 1 élément et supprimer ce que vous avez coché ?
+   *[other] Importer { $count } éléments et supprimer ce que vous avez coché ?
+}
+register-leanix-kept = { $count ->
+    [one] Vous avez gardé votre propre valeur à 1 endroit.
+   *[other] Vous avez gardé votre propre valeur à { $count } endroits.
+}
+register-leanix-deletes = Supprime { $items } de votre brouillon.
+register-leanix-done = Terminé
+register-leanix-in-step = Ces modifications parviennent ensuite à votre équipe comme le reste de l’espace de travail.
+register-leanix-from = De LeanIX, lu le { $date }.
+register-leanix-differs = LeanIX a une autre valeur pour « { $field } » :

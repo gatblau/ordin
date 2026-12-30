@@ -10,6 +10,7 @@
 
 mod adapter;
 mod address;
+mod bulk;
 mod error;
 mod graphql;
 mod http;
@@ -26,9 +27,10 @@ pub use error::{LeanixError, WriteError, ALL_CODES};
 #[cfg(feature = "test-support")]
 pub use test_support::FakeSignInWindow;
 pub use types::{
-    BookmarkId, BookmarkSummary, BookmarkType, CheckedChange, FactSheet, FactSheetId,
-    FactSheetList, FactSheetPage, FactSheetRead, FactSheetRef, GraphqlName, LeanixWorkspace,
-    Lifecycle, LifecyclePhase, Patch, PatchOp, PhaseName,
+    BookmarkId, BookmarkSummary, BookmarkType, BulkEnd, BulkFactSheet, BulkPage, BulkPhase,
+    BulkRead, BulkRelation, BulkRelationList, CheckedChange, FactSheet, FactSheetId, FactSheetList,
+    FactSheetPage, FactSheetRead, FactSheetRef, GraphqlName, LeanixWorkspace, Lifecycle,
+    LifecyclePhase, Patch, PatchOp, PhaseName,
 };
 pub use window::{CapturedPasses, SignInWindow, WindowError};
 
@@ -58,6 +60,12 @@ pub(crate) const MAX_PATCH_VALUE_BYTES: usize = 16 * 1024;
 /// `MAX_FIELDS` and the relation limit per Fact Sheet read.
 pub(crate) const MAX_FIELDS: usize = 30;
 pub(crate) const MAX_RELATIONS: usize = 10;
+/// The limits of a read of a whole type (LXA-BR-1, LXA-BR-2).
+pub(crate) const MAX_BULK_PAGE: u32 = 500;
+pub(crate) const MAX_BULK_IDS: usize = 500;
+pub(crate) const MAX_BULK_RELATIONS: usize = 12;
+pub(crate) const MAX_BULK_RELATION_FIELDS: usize = 5;
+pub(crate) const MAX_BULK_LIST: u32 = 10_000;
 /// The largest bookmark body `create_bookmark` sends.
 pub(crate) const MAX_BOOKMARK_BYTES: usize = 4 * 1024 * 1024;
 /// GraphQL and LeanIX messages are cut to this many characters.

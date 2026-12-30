@@ -581,6 +581,12 @@ impl Core {
         if let Some(minutes) = &m.minutes {
             bounded("minutes.shutdown", STEP_BOUND, minutes.shutdown()).await;
         }
+        // A read from LeanIX that is under way ends; it has written nothing.
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-CI-1
+        #[cfg(all(feature = "leanix", feature = "register"))]
+        if let Some(import) = &m.leanix_import {
+            import.stop();
+        }
         // DSK-LX-1 step 6: the LeanIX Service's approval task stops before the Journal closes.
         // spec: ordin-desktop/components/OrdinDesktop#DSK-LX-1
         #[cfg(feature = "leanix")]

@@ -22,8 +22,8 @@ use ordin_mcp_front::{
     ToolOutput,
 };
 use ordin_register::{
-    Choice, DeleteWhat, ElementDetail, ElementInput, FieldChoice, ImportBatch, ImportItem,
-    ImportRow, Need, PlanningActor, PlanningDetail, PlanningInput, PublishAsker, PublishOutcome,
+    Choice, ConnectorBatch, ConnectorPicks, DeleteWhat, ElementDetail, ElementInput, FieldChoice,
+    Need, Pick, PlanningActor, PlanningDetail, PlanningInput, PublishAsker, PublishOutcome,
     PublishRequest, PullOutcome, Register, RegisterAccess, RegisterError, RegisterService,
     RegisterStatus, RelationInput, ReportAnswer, ReportKey, ReportRequest, SearchRequest,
 };
@@ -1204,39 +1204,25 @@ async fn an_agent_pulls_and_asks_to_publish_by_its_level() {
     );
 }
 
-// Exit criterion (FU-004): the import manifest over a clean and an edited item, and its resolution.
-// spec: ordin-desktop/components/RegisterService#RGS_UNKNOWN_TYPE
+// Exit criterion (FU-004): an import over a clean and an edited item, and the person's choice.
+// spec: ordin-desktop/components/RegisterService#RGS-CI-4
+// spec: ordin-desktop/components/RegisterService#RGS-CI-8
 #[tokio::test(flavor = "multi_thread")]
-async fn an_import_updates_clean_items_and_leaves_edited_ones_to_the_person() {
+async fn an_import_changes_clean_items_and_leaves_edited_ones_to_the_person() {
     let site = Site::started(&["Platform"]).await;
     let ana = Desk::new(&site, "ANA-MBP", "member").await;
-    let row = |id: &str, core_type: &str, name: &str| ImportRow {
-        scope: "main".into(),
-        external_id: id.into(),
-        external_revision: None,
-        item: ImportItem::Element {
-            fields: json!({ "core_type": core_type, "name": name })
-                .as_object()
-                .unwrap()
-                .clone(),
-        },
-    };
-    let connector = || ConnectorName::try_from("fixture".to_owned()).unwrap();
-    let import = |rows: Vec<ImportRow>| {
+    let row = |id: &str, name: &str| json!({ "external_id": id, "item": { "element": { "core_type": "application", "supplied": { "name": name }, "parent": "no" } } });
+    let read = |rows: Vec<Value>| {
         let register = ana.register.clone();
-        async move {
-            register
-                .import_change_set(connector(), ImportBatch { rows })
-                .await
-                .unwrap()
-        }
+        let batch = json!({ "connector": "fixture", "scope": "main", "rows": rows,
+            "covers": { "elements": [], "relations": [] } });
+        let batch: ConnectorBatch = serde_json::from_value(batch).unwrap();
+        async move { register.read_change_set(batch).await.unwrap() }
     };
-    let first = import(vec![
-        row("clean", "application", "Clean"),
-        row("edited", "application", "Edited"),
-    ])
-    .await;
-    assert_eq!(first.created, 2);
+    let first = read(vec![row("clean", "Clean"), row("edited", "Edited")]).await;
+    let picks = ConnectorPicks::default();
+    let done = ana.register.apply_change_set(first.import_id, picks).await;
+    assert_eq!(done.unwrap().added, 2);
     ana.publish(None).await;
     let mut ids = std::collections::HashMap::new();
     for item in ana
@@ -1252,41 +1238,42 @@ async fn an_import_updates_clean_items_and_leaves_edited_ones_to_the_person() {
     assert_eq!(ana.now(clean).await.1, DraftState::Clean);
     ana.rename(edited, "Edited here").await;
 
-    let manifest = import(vec![
-        row("clean", "application", "Clean, imported"),
-        row("edited", "application", "Edited, imported"),
-        row("fresh", "application", "Fresh"),
-        row("odd", "spaceship", "Odd"),
-    ])
-    .await;
-    assert_eq!((manifest.created, manifest.updated), (1, 1));
-    assert_eq!(manifest.conflicts, [edited]);
-    assert_eq!(manifest.rejected.len(), 1);
-    assert_eq!(
-        (
-            manifest.rejected[0].index,
-            manifest.rejected[0].reason.as_str()
-        ),
-        (3, "RGS_UNKNOWN_TYPE")
-    );
-    let taken = ana.get(clean).await.element;
-    assert_eq!(taken.element.name, "Clean, imported");
-    assert_eq!(
-        taken.element.provenance,
-        Provenance::Connector { name: connector() }
-    );
-    assert_eq!(taken.meta.unwrap().state, DraftState::Clean);
-    assert_eq!(
-        ana.now(edited).await,
-        ("Edited here".into(), DraftState::Conflicting, Some(1))
-    );
+    let rows = vec![
+        row("clean", "Clean, imported"),
+        row("edited", "Edited, imported"),
+        row("fresh", "Fresh"),
+        row("odd", ""),
+    ];
+    let preview = read(rows).await;
+    assert_eq!((preview.added, preview.changed), (1, 1));
+    assert_eq!(preview.conflicts_total, 1);
+    assert_eq!(preview.conflicts[0].id, edited);
+    assert_eq!(preview.refused_total, 1);
+    assert_eq!(preview.refused[0].external_id, "odd");
+    // Until it is applied, everything is as it was.
+    assert_eq!(ana.now(clean).await.0, "Clean");
 
-    let choice = vec![choose("name", Choice::TakeTheirs)];
-    ana.register.resolve(edited, choice).await.unwrap();
-    assert_eq!(
-        ana.now(edited).await,
-        ("Edited, imported".into(), DraftState::Edited, Some(1))
-    );
+    let picks = ConnectorPicks {
+        take_theirs: Pick::These(vec![(edited, "name".into())]),
+        ..Default::default()
+    };
+    let done = ana
+        .register
+        .apply_change_set(preview.import_id, picks)
+        .await;
+    assert_eq!(done.unwrap().changed, 2);
+    let taken = ana.get(clean).await.element;
+    let name = ConnectorName::try_from("fixture".to_owned()).unwrap();
+    assert_eq!(taken.element.provenance, Provenance::Connector { name });
+    // Both are to be published, like any other change.
+    for (id, name) in [(clean, "Clean, imported"), (edited, "Edited, imported")] {
+        assert_eq!(
+            ana.now(id).await,
+            (name.into(), DraftState::Edited, Some(1))
+        );
+    }
+    ana.publish(None).await;
+    assert_eq!(ana.now(clean).await.1, DraftState::Clean);
 }
 
 /// Connecting needs a team this desktop belongs to, and another team starts from the whole draft.

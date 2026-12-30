@@ -10,7 +10,7 @@ import { stripIsolates, t } from '../../i18n/fluent';
 import type { Tier } from '../../service-api/register.gen';
 import type { RegisterView } from './register-model';
 
-export type RegisterAct = 'add' | 'principle' | 'share' | 'publish' | 'pull' | 'import' | 'export' | 'copy' | 'pdf' | 'registers' | 'delete';
+export type RegisterAct = 'add' | 'principle' | 'share' | 'publish' | 'pull' | 'import' | 'leanix' | 'export' | 'copy' | 'pdf' | 'registers' | 'delete';
 export interface RegisterEntry {
   act: RegisterAct;
   words: string;
@@ -23,7 +23,8 @@ export interface RegisterEntry {
 // spec: ordin-desktop/components/ScreensModule#SM-RG-64
 // spec: ordin-desktop/components/ScreensModule#SM-RG-73
 // spec: ordin-desktop/components/ScreensModule#SM-RG-75
-export function registerEntries({ register, tier, connected, writes, changes, others, team = false, inStep = false }: { register: string; tier: Tier; connected: boolean; writes: boolean; changes: number; others: number; team?: boolean; inStep?: boolean }): RegisterEntry[] {
+// spec: ordin-desktop/components/ScreensModule#SM-CI-1
+export function registerEntries({ register, tier, connected, writes, changes, others, team = false, inStep = false, leanix = false }: { register: string; tier: Tier; connected: boolean; writes: boolean; changes: number; others: number; team?: boolean; inStep?: boolean; leanix?: boolean }): RegisterEntry[] {
   const draft = tier === 'local';
   const groups: RegisterEntry[][] = [
     draft ? [{ act: 'add', words: stripIsolates(t('register-add-element', { register })) }, { act: 'principle', words: stripIsolates(t('register-principle-add', { register })) }] : [],
@@ -34,6 +35,7 @@ export function registerEntries({ register, tier, connected, writes, changes, ot
     ],
     [
       ...(draft ? [{ act: 'import' as const, words: t('register-import') }] : []),
+      ...(draft && leanix ? [{ act: 'leanix' as const, words: t('register-leanix') }] : []),
       { act: 'export', words: t('register-export') },
       ...(draft && others > 0 ? [{ act: 'copy' as const, words: t('register-copy') }] : []),
     ],

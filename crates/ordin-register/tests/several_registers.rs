@@ -11,9 +11,9 @@ use ordin_journal::{
     MIGRATIONS,
 };
 use ordin_register::{
-    Choice, DeleteWhat, Direction, ElementInput, FieldChoice, ImportBatch, ListPlanning, Need,
-    NeighboursRequest, PlanningActor, PlanningInput, Register, RegisterError, RegisterService,
-    RelationInput, ReportKey, ReportRequest, SearchRequest,
+    Choice, ConnectorBatch, ConnectorPicks, DeleteWhat, Direction, ElementInput, FieldChoice,
+    ListPlanning, Need, NeighboursRequest, PlanningActor, PlanningInput, Register, RegisterError,
+    RegisterService, RelationInput, ReportKey, ReportRequest, SearchRequest,
 };
 use ordin_types::domain::register::{
     ConnectorName, CoreType, ExternalLink, ExtraFieldDecl, FieldKey, Provenance, RegisterAt, Tier,
@@ -537,21 +537,17 @@ async fn read_all(r: &Register, ids: &Ids) -> Vec<String> {
 async fn change_all(rig: &Rig, r: &Register, ids: &Ids, tag: &str) {
     let local = Provenance::Local;
     // The external name is the same in both registers.
-    let import = |name: String| -> ImportBatch {
-        from(json!({ "rows": [
-            { "scope": "s", "external_id": "x", "external_revision": "1",
-              "item": { "item": "element", "fields": { "core_type": "application", "name": name } } },
-            { "scope": "s", "external_id": "y",
-              "item": { "item": "element", "fields": { "core_type": "application", "name": "Y" } } },
-            { "scope": "s", "external_id": "z",
-              "item": { "item": "relation", "kind": "depends_on", "from_external_id": "x", "to_external_id": "y" } },
-        ] }))
-    };
-    let first = r
-        .import_change_set(connector(), import(format!("X {tag}")))
-        .await
-        .unwrap();
-    assert_eq!((first.created, first.rejected.len()), (3, 0), "{first:?}");
+    let element = |id: &str, name: String| json!({ "external_id": id, "item": { "element": { "core_type": "application", "supplied": { "name": name }, "parent": "no" } } });
+    let batch: ConnectorBatch = from(json!({ "connector": connector(), "scope": "s",
+        "covers": { "elements": [], "relations": [] },
+        "rows": [
+            element("x", format!("X {tag}")), element("y", "Y".into()),
+            { "external_id": "z", "item": { "relation": { "kind": "depends_on", "from": "x", "to": "y", "supplied": {} } } },
+        ] }));
+    let preview = r.read_change_set(batch).await.unwrap();
+    let picks = ConnectorPicks::default();
+    let done = r.apply_change_set(preview.import_id, picks).await.unwrap();
+    assert_eq!((done.added, preview.refused_total), (3, 0), "{preview:?}");
     let named: SearchRequest = from(json!({ "tier": "local", "text": format!("X {tag}") }));
     let x = r.search(named).await.unwrap().items[0].element.id;
 
@@ -594,11 +590,13 @@ async fn change_all(rig: &Rig, r: &Register, ids: &Ids, tag: &str) {
         r.confirm_deletion(proposal, confirm).await.unwrap();
     }
 
-    // An edited item that arrives again is in conflict; so is a record a pull met.
+    // An item and a record that a pull met in conflict.
     let pool = rig.store.sqlite().unwrap();
     let register = r.id().to_string();
     for sql in [
-        "UPDATE register_items SET state = 'edited', base_revision = 1 WHERE register_id = ? AND id = ?",
+        "UPDATE register_items SET state = 'conflicting', base_revision = 1 WHERE register_id = ? AND id = ?",
+        "INSERT INTO register_conflicts (register_id, item_id, theirs, theirs_revision, source) \
+         SELECT register_id, id, json_set(body, '$.name', 'X theirs'), 2, 'shared' FROM register_items WHERE register_id = ? AND id = ?",
         "UPDATE register_planning SET state = 'conflicting', base_revision = 1 WHERE register_id = ? AND id = ?",
         "INSERT INTO register_planning_conflicts (register_id, record_id, theirs, theirs_revision) \
          SELECT register_id, id, json_set(body, '$.name', 'Theirs'), 2 FROM register_planning WHERE register_id = ? AND id = ?",
@@ -607,11 +605,6 @@ async fn change_all(rig: &Rig, r: &Register, ids: &Ids, tag: &str) {
         let done = sqlx::query(sql).bind(&register).bind(id.to_string());
         assert_eq!(done.execute(pool).await.unwrap().rows_affected(), 1);
     }
-    let again = r
-        .import_change_set(connector(), import("X theirs".into()))
-        .await
-        .unwrap();
-    assert_eq!(again.conflicts, [x]);
     let take = || {
         vec![FieldChoice {
             field: "name".into(),

@@ -7,7 +7,7 @@ use ordin_journal::{
     ApplyMode, Datastore, DatastoreConfig, MigrationRegistry, ModuleMigrations, MIGRATIONS,
 };
 use ordin_register::{
-    Choice, Direction, FieldChoice, Filter, FilterOp, ImportBatch, ImportItem, ImportRow,
+    Choice, ConnectorBatch, ConnectorPicks, Direction, FieldChoice, Filter, FilterOp,
     NeighboursRequest, RegisterAccess, RegisterService, ReportKey, SearchRequest,
 };
 use ordin_types::domain::register::{
@@ -1497,28 +1497,22 @@ mod tool {
 #[tokio::test]
 async fn connector_import_manifest_and_provenance() {
     let rig = Rig::new().await;
-    let element = |scope: &str, id: &str, core_type: &str, name: &str| ImportRow {
-        scope: scope.into(),
-        external_id: id.into(),
-        external_revision: Some("r1".into()),
-        item: ImportItem::Element {
-            fields: json!({"core_type": core_type, "name": name})
-                .as_object()
-                .unwrap()
-                .clone(),
-        },
+    let element = |id: &str, core_type: &str, name: &str| json!({ "external_id": id, "item": { "element": { "core_type": core_type, "supplied": { "name": name }, "parent": "no" } } });
+    let import = |rows: Vec<Value>| {
+        let covers = json!({ "elements": [], "relations": [] });
+        let batch =
+            json!({ "connector": connector(), "scope": "s", "rows": rows, "covers": covers });
+        let batch: ConnectorBatch = serde_json::from_value(batch).unwrap();
+        let service = &rig.service;
+        async move {
+            let preview = service.read_change_set(batch).await.unwrap();
+            let picks = ConnectorPicks::default();
+            let done = service.apply_change_set(preview.import_id, picks).await;
+            (preview, done.unwrap())
+        }
     };
-    let first = rig
-        .service
-        .import_change_set(
-            connector(),
-            ImportBatch {
-                rows: vec![element("s", "linked", "application", "L")],
-            },
-        )
-        .await
-        .unwrap();
-    assert_eq!(first.created, 1);
+    let (_, first) = import(vec![element("linked", "application", "L")]).await;
+    assert_eq!(first.added, 1);
     let linked = rig
         .service
         .search(SearchRequest::all(Tier::Local))
@@ -1532,35 +1526,17 @@ async fn connector_import_manifest_and_provenance() {
         json!({"source": "connector", "name": "fixture"})
     );
     assert_eq!(linked.external_links.len(), 1);
-    let manifest = rig
-        .service
-        .import_change_set(
-            connector(),
-            ImportBatch {
-                rows: vec![
-                    element("s", "linked", "application", "L updated"),
-                    element("s", "fresh", "application", "F"),
-                    element("s", "odd", "service", "X"),
-                    ImportRow {
-                        scope: "s".into(),
-                        external_id: "rel".into(),
-                        external_revision: None,
-                        item: ImportItem::Relation {
-                            kind: "owns".into(),
-                            from_external_id: "linked".into(),
-                            to_external_id: "fresh".into(),
-                        },
-                    },
-                ],
-            },
-        )
-        .await
-        .unwrap();
-    assert_eq!((manifest.created, manifest.updated), (1, 1));
-    assert_eq!(manifest.rejected.len(), 2);
-    assert_eq!(manifest.rejected[0].index, 2);
-    assert_eq!(manifest.rejected[0].reason, "RGS_UNKNOWN_TYPE");
-    assert_eq!(manifest.rejected[1].reason, "RGS_RELATION_NOT_ALLOWED");
+    let owns = json!({ "external_id": "rel", "item": { "relation": { "kind": "owns", "from": "linked", "to": "fresh", "supplied": {} } } });
+    let (preview, done) = import(vec![
+        element("linked", "application", "L updated"),
+        element("fresh", "application", "F"),
+        owns,
+    ])
+    .await;
+    assert_eq!((done.added, done.changed), (1, 1));
+    assert_eq!(preview.refused_total, 1);
+    assert_eq!(preview.refused[0].external_id, "rel");
+    assert_eq!(preview.refused[0].reason, "RGS_RELATION_NOT_ALLOWED");
     let read = rig.service.get(Tier::Local, linked.id).await.unwrap();
     assert_eq!(read.element.element.name, "L updated");
     // A person's edit keeps the item's own provenance local.
@@ -1788,7 +1764,7 @@ async fn migration_2_over_a_register_at_migration_1() {
     let after = steps().await;
     assert_eq!(
         after.iter().map(|s| s.0).collect::<Vec<_>>(),
-        [1, 2, 3, 4, 5, 6]
+        [1, 2, 3, 4, 5, 6, 7]
     );
     assert_eq!(after[0], before[0], "migration 1 is as it was");
     let row: (String, Option<String>, Option<String>) = sqlx::query_as(

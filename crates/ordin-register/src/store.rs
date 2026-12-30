@@ -59,8 +59,7 @@ pub(crate) enum Event {
     PublishAccepted,
     PullNewer,
     Resolve,
-    ImportUpdate,
-    /// A register file brings an item that is not live here.
+    /// An import brings an item that is not live here.
     ImportAdd,
 }
 
@@ -87,11 +86,6 @@ pub(crate) fn transition(from: Option<Stored>, event: Event) -> Result<Stored, R
         // spec: ordin-desktop/components/RegisterService#RGS-WR-3
         (Some(Stored::Draft(New | Conflicting)), PullNewer) => Stored::Draft(Conflicting),
         (Some(Stored::Draft(Conflicting)), Resolve) => Stored::Draft(Edited),
-        (Some(Stored::Draft(Clean)), ImportUpdate) => Stored::Draft(Clean),
-        // An import is applied to an item that is still new, and it stays new.
-        // spec: ordin-desktop/components/RegisterService#RGS-WR-3
-        (Some(Stored::Draft(New)), ImportUpdate) => Stored::Draft(New),
-        (Some(Stored::Draft(Edited)), ImportUpdate) => Stored::Draft(Conflicting),
         // spec: ordin-desktop/components/RegisterService#RGS-IO-3
         (None | Some(Stored::Removed), ImportAdd) => Stored::Draft(New),
         (Some(Stored::Draft(Deleted)), ImportAdd) => Stored::Draft(Edited),
@@ -396,14 +390,13 @@ mod tests {
         Some(Stored::Draft(Conflicting)),
         Some(Stored::Removed),
     ];
-    const EVENTS: [Event; 8] = [
+    const EVENTS: [Event; 7] = [
         LocalCreate,
         LocalEdit,
         LocalDelete,
         PublishAccepted,
         PullNewer,
         Resolve,
-        ImportUpdate,
         ImportAdd,
     ];
 
@@ -422,9 +415,6 @@ mod tests {
             (f, PullNewer) if f == d(Edited) || f == d(Deleted) => Stored::Draft(Conflicting),
             (f, PullNewer) if f == d(New) || f == d(Conflicting) => Stored::Draft(Conflicting),
             (f, Resolve) if f == d(Conflicting) => Stored::Draft(Edited),
-            (f, ImportUpdate) if f == d(Clean) => Stored::Draft(Clean),
-            (f, ImportUpdate) if f == d(New) => Stored::Draft(New),
-            (f, ImportUpdate) if f == d(Edited) => Stored::Draft(Conflicting),
             (None | Some(Stored::Removed), ImportAdd) => Stored::Draft(New),
             (f, ImportAdd) if f == d(Deleted) => Stored::Draft(Edited),
             _ => return None,
@@ -447,6 +437,6 @@ mod tests {
                 }
             }
         }
-        assert_eq!(allowed, 22);
+        assert_eq!(allowed, 19);
     }
 }

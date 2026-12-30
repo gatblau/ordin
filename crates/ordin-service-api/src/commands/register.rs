@@ -1,11 +1,11 @@
 //! The `register` group (ServiceApi.md SVC-RG-1; RegisterService.md *Public Interface*): the inputs and
-//! results of its forty-four rows, restated here with their schemas, since this crate depends on no
+//! results of its forty-nine rows, restated here with their schemas, since this crate depends on no
 //! module crate. The element model is the shared one of `ordin_types::domain::register`. Compiled only
 //! with the `register` switch, so a build without it has no `register.*` row (SVC-RG-1).
 
 use ordin_types::domain::register::planning::{PlanningKind, PlanningRecord};
 use ordin_types::domain::register::{
-    CoreType, DraftState, Element, ElementStatus, FieldKey, FolderPlace, ItemMeta,
+    ConnectorName, CoreType, DraftState, Element, ElementStatus, FieldKey, FolderPlace, ItemMeta,
     LifecyclePhaseName, PublishProblem, RegisterAt, Relation, RelationKind, SharedAccess,
     SharedPlace, SharedRevision, Tier,
 };
@@ -23,7 +23,7 @@ pub use ordin_types::domain::register::{ExtraFieldDecl, LeftOutItem};
 
 // ---- inputs ----
 
-/// `register.status`, `declarations`, `pull`, `read_import`, `field_use`, `stop_sharing`, `check_shared`
+/// `register.status`, `declarations`, `pull`, `read_import`, `leanix_choices`, `field_use`, `stop_sharing`, `check_shared`
 /// and `left_out`: which register, and no more.
 // spec: ordin-desktop/components/ServiceApi#SVC-RG-7
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -750,6 +750,29 @@ pub struct ElementDetail {
     /// The other side, on an element in conflict.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub conflict: Option<ConflictOut>,
+    /// The other tools the element comes from; always empty on the shared tier.
+    // spec: ordin-desktop/components/ServiceApi#SVC-CI-1
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sources: Vec<SourceOut>,
+}
+
+/// Another tool an element was imported from.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct SourceOut {
+    pub connector: ConnectorName,
+    pub scope: String,
+    pub read_at: Timestamp,
+    /// The fields whose value there, at the last import, is not the value here.
+    pub differs: Vec<SourceDifference>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct SourceDifference {
+    pub field: String,
+    /// The other tool's value, null when it is empty there; for `parent` the parent's name.
+    pub theirs: serde_json::Value,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -1031,6 +1054,202 @@ impl CommandInput for ApplyImportInput {
 pub struct ImportDone {
     pub added: u32,
     pub changed: u32,
+}
+
+// ---- the import from LeanIX (LeanixImport.md, RegisterService.md RGS-CI-2) ----
+
+/// The items in one list of picks.
+const PICKS_MAX: usize = 500;
+/// The types one read brings in.
+const LEANIX_TYPES_MAX: usize = 12;
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct LeanixChoices {
+    /// The LeanIX workspace's name; null when LeanIX is not connected.
+    pub workspace: Option<String>,
+    pub needs_sign_in: bool,
+    pub types: Vec<TypeChoice>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct TypeChoice {
+    pub core_type: CoreType,
+    pub chosen: bool,
+}
+
+/// `register.leanix_read`.
+// spec: ordin-desktop/components/ServiceApi#SVC-CI-1
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct LeanixReadInput {
+    pub at: RegisterAt,
+    /// At most 12.
+    pub types: Vec<CoreType>,
+}
+
+impl CommandInput for LeanixReadInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        rules::count(&self.types, 0, LEANIX_TYPES_MAX, "/types")
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct LeanixProgress {
+    pub core_type: CoreType,
+    pub read: u32,
+    pub total: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct LeanixPreview {
+    pub preview: ConnectorPreview,
+    /// At most 100.
+    pub not_brought: Vec<NotBrought>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct NotBrought {
+    pub why: NotBroughtWhy,
+    /// A type, a relation or a field as LeanIX names it.
+    pub name: String,
+    /// 0 means that it was not counted.
+    pub count: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum NotBroughtWhy {
+    TypeNotInLeanix,
+    TypeHasNoPlace,
+    RelationHasNoPlace,
+    ParentHasNoPlace,
+    OtherEndNotHere,
+    ValueUnknown,
+    Shortened,
+}
+
+/// What importing from another tool would do. Each list holds the first 500.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct ConnectorPreview {
+    pub import_id: uuid::Uuid,
+    pub connector: ConnectorName,
+    pub scope: String,
+    pub read_at: Timestamp,
+    pub added: u32,
+    pub changed: u32,
+    pub same: u32,
+    /// Added or changed, by kind then name.
+    pub rows: Vec<ImportRowOut>,
+    pub conflicts: Vec<FieldConflict>,
+    pub conflicts_total: u32,
+    /// Elements first.
+    pub gone: Vec<LinkedItem>,
+    pub gone_elements: u32,
+    pub gone_relations: u32,
+    pub deleted_here: Vec<LinkedItem>,
+    pub deleted_here_total: u32,
+    pub refused: Vec<ConnectorRefusal>,
+    pub refused_total: u32,
+    /// Added elements with the type and name of an element that is here already.
+    pub same_name: u32,
+}
+
+/// A field that was changed here and in the other tool. The values of `parent` are the parents' names.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct FieldConflict {
+    pub id: RegisterItemId,
+    pub name: String,
+    pub field: String,
+    pub mine: serde_json::Value,
+    pub theirs: serde_json::Value,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct LinkedItem {
+    pub id: RegisterItemId,
+    pub item_kind: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct ConnectorRefusal {
+    pub external_id: String,
+    pub name: String,
+    /// An `RGS_` code.
+    pub reason: String,
+}
+
+/// `register.leanix_apply`.
+// spec: ordin-desktop/components/ServiceApi#SVC-CI-1
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct LeanixApplyInput {
+    pub at: RegisterAt,
+    pub import_id: uuid::Uuid,
+    pub picks: ConnectorPicks,
+}
+
+impl CommandInput for LeanixApplyInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        if let PickedFields::These(these) = &self.picks.take_theirs {
+            rules::count(these, 1, PICKS_MAX, "/picks/take_theirs/these")?;
+        }
+        if let PickedItems::These(these) = &self.picks.delete_gone {
+            rules::count(these, 1, PICKS_MAX, "/picks/delete_gone/these")?;
+        }
+        if let PickedItems::These(these) = &self.picks.bring_back {
+            rules::count(these, 1, PICKS_MAX, "/picks/bring_back/these")?;
+        }
+        Ok(())
+    }
+}
+
+/// What the person chose in a preview.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct ConnectorPicks {
+    /// The conflicts in which the other tool's value is taken.
+    pub take_theirs: PickedFields,
+    pub delete_gone: PickedItems,
+    pub bring_back: PickedItems,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PickedItems {
+    None,
+    All,
+    /// 1–500.
+    These(Vec<RegisterItemId>),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PickedFields {
+    None,
+    All,
+    /// 1–500: the item and the field.
+    These(Vec<(RegisterItemId, String)>),
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct ConnectorDone {
+    pub added: u32,
+    pub changed: u32,
+    /// Conflicts in which the value here stayed.
+    pub kept: u32,
+    pub deleted: u32,
+    pub brought_back: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]

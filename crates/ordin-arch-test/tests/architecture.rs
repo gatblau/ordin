@@ -50,6 +50,12 @@ const PERSON_ONLY_COMMANDS: &[&str] = &[
     "register.check_shared",
     "register.left_out",
     "register.open_shared",
+    // spec: ordin-desktop/components/ServiceApi#SVC-CI-1
+    "register.leanix_choices",
+    "register.leanix_read",
+    "register.leanix_progress",
+    "register.leanix_stop",
+    "register.leanix_apply",
     "team_knowledge.accept_register",
     "team_knowledge.decline_register",
 ];

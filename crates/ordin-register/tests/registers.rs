@@ -220,7 +220,7 @@ async fn a_deleted_register_leaves_no_row_and_no_other_changes() {
     run(
         &rig,
         &[
-            "INSERT INTO register_links SELECT register_id, id, 'fixture', 's', id, NULL, '2026-12-01T00:00:00.000Z' FROM register_items WHERE item_kind = 'element'",
+            "INSERT INTO register_links (register_id, item_id, connector, scope, external_id, external_revision, exchanged_at) SELECT register_id, id, 'fixture', 's', id, NULL, '2026-12-01T00:00:00.000Z' FROM register_items WHERE item_kind = 'element'",
             "INSERT INTO register_conflicts SELECT register_id, id, '{}', 1, 'shared' FROM register_items WHERE item_kind = 'element'",
             "INSERT INTO register_planning_conflicts SELECT register_id, id, '{}', 1 FROM register_planning",
             "INSERT INTO register_proposed_deletions SELECT register_id || id, register_id, id, 'fixture', 'r', 'proposed', '' FROM register_items WHERE item_kind = 'element'",

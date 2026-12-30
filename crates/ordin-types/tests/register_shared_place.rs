@@ -24,7 +24,7 @@ fn a_shared_place_round_trips() {
     let raw = json!({
         "place": place(), "label": "acme/architecture › architecture-register", "access": "read_only",
         "as_of": "2026-12-28T14:05:00.000Z", "newer": true, "left_out": 2, "confirming": true,
-        "trouble": "RGS_SHARED_UNREACHABLE",
+        "in_step": true, "held": 1, "trouble": "RGS_SHARED_UNREACHABLE",
     });
     let read: SharedPlace = serde_json::from_value(raw.clone()).unwrap();
     assert_eq!(read.access, SharedAccess::ReadOnly);

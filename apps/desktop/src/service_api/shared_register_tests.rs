@@ -21,16 +21,16 @@ use crate::wiring::ModuleRunner;
 use crate::wiring_tests::{context, inputs};
 use ordin_team_knowledge::SyncTiming;
 
-const REPOSITORY: &str = "https://github.com/acme/architecture";
+pub(super) const REPOSITORY: &str = "https://github.com/acme/architecture";
 const TEAM: &str = "https://github.com/acme/team";
 
-struct Host {
+pub(super) struct Host {
     dir: TempDir,
     api: MockServer,
 }
 
 impl Host {
-    async fn new(name: &str) -> Host {
+    pub(super) async fn new(name: &str) -> Host {
         let dir = TempDir::new(name);
         for repository in ["architecture", "team"] {
             let bare = dir.path().join(format!("acme/{repository}.git"));
@@ -48,7 +48,7 @@ impl Host {
         Host { dir, api }
     }
 
-    fn commits(&self) -> usize {
+    pub(super) fn commits(&self) -> usize {
         let bare = self.dir.path().join("acme/architecture.git");
         let repo = git2::Repository::open_bare(bare).expect("bare");
         let mut walk = repo.revwalk().expect("walk");
@@ -84,18 +84,34 @@ async fn signed_in(dir: &TempDir, runner: &ModuleRunner, login: &str) -> Arc<Ide
     let identity = IdentityService::new(config, Some(pool.into())).await;
     let identity = identity.expect("identity");
     let seeded = identity.seed_github_for_tests(login, "stand-in-token");
-    seeded.await.expect("signed in");
+    // Started again on the same folder, the sign-in is there already.
+    match seeded.await {
+        Ok(_) => {}
+        Err(e) if ordin_types::CodedError::code(&e) == "CRED_DUPLICATE" => {}
+        Err(e) => panic!("signed in: {e:?}"),
+    }
     Arc::new(identity)
 }
 
-struct Installed {
-    runner: ModuleRunner,
-    dir: TempDir,
+pub(super) struct Installed {
+    pub(super) runner: ModuleRunner,
+    pub(super) dir: TempDir,
 }
 
 impl Installed {
     async fn new(host: &Host, login: &str) -> Installed {
-        let dir = TempDir::new(login);
+        Installed::on(TempDir::new(login), host, login, |_| {}).await
+    }
+
+    /// On this folder, as after a restart. `leanix` runs once the LeanIX row is there.
+    pub(super) async fn on(
+        dir: TempDir,
+        host: &Host,
+        login: &str,
+        leanix: impl Fn(&mut ModuleRunner),
+    ) -> Installed {
+        #[cfg(not(feature = "leanix"))]
+        let _ = leanix;
         let mut runner = ModuleRunner::new(inputs(&dir));
         let mut without_store = None;
         for step in start_steps() {
@@ -110,6 +126,10 @@ impl Installed {
                 std::mem::swap(&mut runner.modules.identity, &mut without_store);
             }
             ran.unwrap_or_else(|e| panic!("{step:?}: {e:?}"));
+            #[cfg(feature = "leanix")]
+            if step == Step::Construct(Row::Leanix) {
+                leanix(&mut runner);
+            }
             if step == Step::Construct(Row::Identity) {
                 let signed_in = Some(signed_in(&dir, &runner, login).await);
                 without_store = std::mem::replace(&mut runner.modules.identity, signed_in);
@@ -136,11 +156,11 @@ impl Installed {
         Installed { runner, dir }
     }
 
-    fn api(&self) -> Arc<DesktopServiceApi> {
+    pub(super) fn api(&self) -> Arc<DesktopServiceApi> {
         self.runner.modules.service_api.clone().expect("commands")
     }
 
-    async fn send(&self, name: &str, input: Value) -> Result<Value, (String, String)> {
+    pub(super) async fn send(&self, name: &str, input: Value) -> Result<Value, (String, String)> {
         let mut ctx = context();
         ctx.deadline = Instant::now() + Duration::from_secs(60);
         dispatch(&*self.api(), &ctx, command(name).expect("row"), input)
@@ -148,13 +168,13 @@ impl Installed {
             .map_err(|e| (e.code, e.message))
     }
 
-    async fn ok(&self, name: &str, input: Value) -> Value {
+    pub(super) async fn ok(&self, name: &str, input: Value) -> Value {
         let answer = self.send(name, input).await;
         answer.unwrap_or_else(|e| panic!("{name}: {e:?}"))
     }
 
     /// A new workspace with a new register.
-    async fn workspace(&self, name: &str) -> Value {
+    pub(super) async fn workspace(&self, name: &str) -> Value {
         let made = self.ok("workspaces.create", json!({ "name": name })).await;
         let input = json!({ "name": name, "main_of": made["id"] });
         self.ok("register.create", input).await;
@@ -167,7 +187,7 @@ impl Installed {
         self.ok("register.upsert_element", input).await["element"].clone()
     }
 
-    async fn publish(&self, at: &Value) -> Value {
+    pub(super) async fn publish(&self, at: &Value) -> Value {
         self.ok(
             "register.publish",
             json!({ "at": at, "message": "Changes" }),
@@ -176,7 +196,7 @@ impl Installed {
     }
 
     /// The names of the register's applications, in order.
-    async fn names(&self, at: &Value) -> Vec<String> {
+    pub(super) async fn names(&self, at: &Value) -> Vec<String> {
         let input = json!({ "at": at, "tier": "local", "limit": 50 });
         let found = self.ok("register.search", input).await;
         let mut names: Vec<String> = found["items"]

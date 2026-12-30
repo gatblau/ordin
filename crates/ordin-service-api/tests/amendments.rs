@@ -37,7 +37,7 @@ use support::*;
 const ROWS: usize = (if cfg!(feature = "minutes") { 546 } else { 526 })
     + if cfg!(feature = "authoring") { 11 } else { 0 }
     // The register rows (SVC-RG-1) and the remote team modules' rows (SVC-TS-1).
-    + if cfg!(feature = "register") { 46 } else { 0 }
+    + if cfg!(feature = "register") { 51 } else { 0 }
     + if cfg!(feature = "team-workspace") { 24 } else { 0 };
 
 const WS: &str = "0192a0f1-1111-7222-8333-444455556666";
@@ -2718,5 +2718,62 @@ fn the_types_of_each_area_are_generated() {
         "\"principle_check\"",
     ] {
         assert!(text.contains(line), "{line}");
+    }
+}
+
+// ---- The import from LeanIX ----
+
+// Scenario: Error path — a list that is too long, or an empty `these`
+// spec: ordin-desktop/components/ServiceApi#SVC-CI-1
+#[cfg(feature = "register")]
+#[test]
+fn the_lists_of_the_import_from_leanix_have_limits() {
+    let at = json!({ "in": "main", "workspace_id": WS });
+    let read = |n: usize| json!({ "at": at, "types": vec!["application"; n] });
+    assert!(accept_local("register.leanix_read", read(12)).is_ok());
+    let long = refused("register.leanix_read", read(13));
+    assert_eq!(long.code, "SVC_INPUT_INVALID");
+
+    let apply = |list: &str, these: Value| {
+        let mut picks =
+            json!({ "take_theirs": "none", "delete_gone": "all", "bring_back": "none" });
+        picks[list] = json!({ "these": these });
+        json!({ "at": at, "import_id": OTHER, "picks": picks })
+    };
+    for list in ["take_theirs", "delete_gone", "bring_back"] {
+        let one = match list {
+            "take_theirs" => json!([WS, "name"]),
+            _ => json!(WS),
+        };
+        let name = "register.leanix_apply";
+        assert!(
+            accept_local(name, apply(list, json!(vec![&one; 500]))).is_ok(),
+            "{list}"
+        );
+        for wrong in [json!([]), json!(vec![&one; 501])] {
+            let refusal = refused(name, apply(list, wrong));
+            assert_eq!(refusal.code, "SVC_INPUT_INVALID", "{list}");
+        }
+    }
+}
+
+// Scenario: Edge case — an agent asks
+// Scenario: Error path — a build without leanix
+// spec: ordin-desktop/components/ServiceApi#SVC-CI-1
+#[tokio::test]
+async fn only_the_person_imports_from_leanix() {
+    for name in [
+        "register.leanix_choices",
+        "register.leanix_read",
+        "register.leanix_progress",
+        "register.leanix_stop",
+        "register.leanix_apply",
+    ] {
+        let there = cfg!(feature = "register");
+        assert_eq!(PERSON_ONLY_COMMANDS.contains(&name), there, "{name}");
+        let api = no_switch_desktop(json!({}));
+        let (_, json) = handle_local(&api, name, json!({})).await;
+        assert_eq!(json["error"]["code"], "SVC_NOT_IN_THIS_VERSION", "{name}");
+        assert!(api.calls().is_empty());
     }
 }

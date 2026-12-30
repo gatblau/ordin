@@ -1059,3 +1059,94 @@ register-card-principles = Principles
 register-card-serving = Principles that serve it
 register-departures = Departures from principles
 register-departure = { $element } departs from { $principle }.
+
+## Import from LeanIX (SM-CI-1 to SM-CI-7)
+register-leanix = Import from LeanIX…
+register-leanix-title = Import from LeanIX
+register-leanix-what = Copies items from your LeanIX workspace { $workspace } into { $register }. Nothing in LeanIX is changed.
+register-leanix-which = What to bring in
+register-leanix-read = Read LeanIX
+register-leanix-settings = Open Settings
+register-leanix-starting = Reading LeanIX…
+register-leanix-reading = Reading { $types }: { $read } of { $total }
+register-leanix-reading-types = Reading { $types }
+register-leanix-stop = Stop
+register-leanix-types-application = applications
+register-leanix-types-it-component = technology components
+register-leanix-types-business-capability = business capabilities
+register-leanix-types-organisation = organisations
+register-leanix-types-data-object = data
+register-leanix-types-interface = interfaces
+register-leanix-types-provider = suppliers
+register-leanix-types-technical-stack = technical stacks
+register-leanix-types-initiative = initiatives
+register-leanix-types-objective = objectives
+register-leanix-types-platform = platforms
+register-leanix-first = The first { $shown } of { $total }.
+register-leanix-both = Different in both
+register-leanix-both-hint = You and LeanIX both changed these. Yours stays unless you choose LeanIX’s.
+register-leanix-theirs = LeanIX’s: { $value }
+register-leanix-theirs-all = Use LeanIX’s for all
+register-leanix-mine-all = Keep all mine
+register-leanix-gone = No longer in LeanIX
+register-leanix-gone-hint = These stay in your register unless you tick them.
+register-leanix-gone-access = An item can also be missing because you may not see it in LeanIX.
+register-leanix-gone-all = Delete all of these too
+register-leanix-link = Link: { $name }
+register-leanix-deleted = Deleted here earlier
+register-leanix-deleted-hint = You deleted these, so they stay away unless you tick them.
+register-leanix-deleted-all = Bring all of these back
+register-leanix-rows = New and changed
+register-leanix-not = Not brought in
+register-leanix-valid-from = Valid from
+register-leanix-valid-to = Valid to
+register-leanix-not-type-not-in-leanix = { $name }: your LeanIX workspace has no such type.
+register-leanix-not-type-has-no-place = { $count ->
+    [one] { $name }: 1 item. Your register has no such type.
+   *[other] { $name }: { $count } items. Your register has no such type.
+}
+register-leanix-not-parent-has-no-place = { $count ->
+    [one] { $name }: 1 item is part of another in LeanIX. Your register does not keep that for this type.
+   *[other] { $name }: { $count } items are part of another in LeanIX. Your register does not keep that for this type.
+}
+register-leanix-not-other-end-not-here = { $count ->
+    [one] { $name }: 1 link leads to an item that is not here.
+   *[other] { $name }: { $count } links lead to items that are not here.
+}
+register-leanix-not-value-unknown = { $count ->
+    [one] { $name }: 1 item has a value your register does not know.
+   *[other] { $name }: { $count } items have a value your register does not know.
+}
+register-leanix-not-shortened = { $count ->
+    [one] { $name }: 1 text was too long and is shortened.
+   *[other] { $name }: { $count } texts were too long and are shortened.
+}
+register-leanix-not-relations = { $count ->
+    [one] Links of 1 other kind, which your register does not have.
+   *[other] Links of { $count } other kinds, which your register does not have.
+}
+register-leanix-same-name = { $count ->
+    [one] 1 new item has the same name as an item you already have. It is added beside it.
+   *[other] { $count } new items have the same name as an item you already have. They are added beside it.
+}
+register-leanix-count-items = { $count ->
+    [one] 1 item
+   *[other] { $count } items
+}
+register-leanix-count-links = { $count ->
+    [one] 1 link
+   *[other] { $count } links
+}
+register-leanix-ask = { $count ->
+    [one] Import 1 item and delete what you ticked?
+   *[other] Import { $count } items and delete what you ticked?
+}
+register-leanix-kept = { $count ->
+    [one] You kept your own value in 1 place.
+   *[other] You kept your own value in { $count } places.
+}
+register-leanix-deletes = Deletes { $items } from your draft.
+register-leanix-done = Done
+register-leanix-in-step = These changes then go to your team like the rest of the workspace.
+register-leanix-from = From LeanIX, read { $date }.
+register-leanix-differs = LeanIX has another { $field }:

@@ -119,15 +119,18 @@ pub async fn start_service(
     .await
 }
 
-/// Row 3.30b: [`adapter`], then [`start_service`].
-pub async fn start(deps: LeanixRowDeps) -> Result<Arc<LeanixService>, LeanixServiceError> {
+/// Row 3.30b: [`adapter`], then [`start_service`]. The import into the register uses the same adapter.
+pub async fn start(
+    deps: LeanixRowDeps,
+) -> Result<(Arc<LeanixAdapter>, Arc<LeanixService>), LeanixServiceError> {
     let adapter = Arc::new(adapter(deps.identity, deps.window, deps.http));
-    start_service(
-        adapter,
+    let service = start_service(
+        Arc::clone(&adapter),
         deps.approvals,
         deps.journal,
         deps.mcp_front as Arc<dyn ToolRegistry>,
         Arc::new(DirectoryNames(deps.inspector)),
     )
-    .await
+    .await?;
+    Ok((adapter, service))
 }
