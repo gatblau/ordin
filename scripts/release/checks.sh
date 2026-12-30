@@ -43,7 +43,7 @@ git fetch -q ~/ordin release-checks
 git checkout -q -f $COMMIT
 git clean -fdq
 mkdir -p ~/.cache/ordin-gate/target ~/.cache/ordin-gate/cargo-home
-docker run --rm --user \$(id -u):\$(id -g) --group-add \$(stat -c %g /var/run/docker.sock) \
+docker run --rm --ulimit nofile=65536:65536 --user \$(id -u):\$(id -g) --group-add \$(stat -c %g /var/run/docker.sock) \
   -v "\$PWD":/work -w /work -v ~/ordin-agents:/ordin-agents \
   -v ~/.cache/ordin-gate/target:/tmp/target -v ~/.cache/ordin-gate/cargo-home:/tmp/cargo-home \
   -e CARGO_HOME=/tmp/cargo-home -e CARGO_TARGET_DIR=/tmp/target -e HOME=/tmp \
