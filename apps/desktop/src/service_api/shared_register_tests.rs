@@ -57,6 +57,17 @@ impl Host {
     }
 }
 
+/// The agents of a team's repository are read from the stand-in too, so that no test here waits for the
+/// network.
+struct Mirrors(std::path::PathBuf);
+
+#[async_trait::async_trait]
+impl ordin_catalogue::TeamMirrors for Mirrors {
+    async fn mirror(&self, _host: &str, repository: &str) -> Option<std::path::PathBuf> {
+        Some(self.0.join(format!("{repository}.git")))
+    }
+}
+
 /// An Identity that keeps its secrets in a file, as the test machines have no keychain.
 async fn signed_in(dir: &TempDir, runner: &ModuleRunner, login: &str) -> Arc<IdentityService> {
     let key = dir.path().join("secrets.key");
@@ -103,11 +114,26 @@ impl Installed {
         Installed::on(TempDir::new(login), host, login, |_| {}).await
     }
 
+    /// With a shorter schedule. It is set before the schedule starts, which reads its first wait once.
+    async fn timed(host: &Host, login: &str, timing: SyncTiming) -> Installed {
+        Installed::start(TempDir::new(login), host, login, Some(timing), |_| {}).await
+    }
+
     /// On this folder, as after a restart. `leanix` runs once the LeanIX row is there.
     pub(super) async fn on(
         dir: TempDir,
         host: &Host,
         login: &str,
+        leanix: impl Fn(&mut ModuleRunner),
+    ) -> Installed {
+        Installed::start(dir, host, login, None, leanix).await
+    }
+
+    async fn start(
+        dir: TempDir,
+        host: &Host,
+        login: &str,
+        timing: Option<SyncTiming>,
         leanix: impl Fn(&mut ModuleRunner),
     ) -> Installed {
         #[cfg(not(feature = "leanix"))]
@@ -130,6 +156,10 @@ impl Installed {
             if step == Step::Construct(Row::Leanix) {
                 leanix(&mut runner);
             }
+            if step == Step::Construct(Row::Catalogue) {
+                let catalogue = runner.modules.catalogue.as_ref().expect("catalogue");
+                catalogue.install_team_mirrors(Arc::new(Mirrors(host.dir.path().to_owned())));
+            }
             if step == Step::Construct(Row::Identity) {
                 let signed_in = Some(signed_in(&dir, &runner, login).await);
                 without_store = std::mem::replace(&mut runner.modules.identity, signed_in);
@@ -142,6 +172,9 @@ impl Installed {
             .expect("the host");
         let team = m.team_knowledge.as_ref().expect("team knowledge");
         team.use_test_remotes(host.dir.path());
+        if let Some(timing) = timing {
+            team.set_sync_timing(timing);
+        }
         // As step 4 of the start does.
         let push = m.push.clone().expect("push");
         tokio::spawn(async move { push.run(CancellationToken::new()).await });
@@ -463,17 +496,16 @@ async fn the_start_does_not_wait_for_the_network() {
 #[tokio::test]
 async fn the_architecture_of_a_team_workspace_is_kept_in_step() {
     let host = Host::new("own-register-host").await;
+    let timing = SyncTiming {
+        cycle: Duration::from_secs(1),
+        share_after: Duration::from_millis(200),
+    };
     let (ana, ben) = tokio::join!(
-        Installed::new(&host, "ana-silva"),
-        Installed::new(&host, "ben-okoro")
+        Installed::timed(&host, "ana-silva", timing),
+        Installed::timed(&host, "ben-okoro", timing)
     );
     let stop = CancellationToken::new();
     for one in [&ana, &ben] {
-        let team = one.runner.modules.team_knowledge.as_ref().expect("team");
-        team.set_sync_timing(SyncTiming {
-            cycle: Duration::from_secs(1),
-            share_after: Duration::from_millis(200),
-        });
         tokio::spawn(one.api().keep_architectures_shared(stop.clone()));
     }
     let team = json!({ "url": TEAM, "branch": "main", "path": "", "name": "Payments" });
