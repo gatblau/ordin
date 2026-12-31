@@ -12,7 +12,9 @@ use tokio::sync::mpsc;
 use super::*;
 
 // Made-up JWT-shaped values (three base64url parts); not real passes.
-const PASS: &str = "eyJhbGciOiJub25lIn0.eyJleHAiOjF9.c2ln";
+// PASS ends in 2100, ENDED ended in 1970.
+const PASS: &str = "eyJhbGciOiJub25lIn0.eyJleHAiOjQxMDI0NDQ4MDB9.c2ln";
+const ENDED: &str = "eyJhbGciOiJub25lIn0.eyJleHAiOjF9.c2ln";
 const RENEWAL: &str = "eyJhbGciOiJub25lIn0.eyJleHAiOjJ9.c2ln";
 const PAGE: &str = "https://xx-1.leanix.net/AcmeWs/";
 const WAIT: Duration = Duration::from_secs(5);
@@ -75,7 +77,11 @@ impl FakeHost {
         self.send(Report::Loaded);
         let stored = lock(&self.profile).stored.clone();
         match stored {
-            Some((pass, renewal_pass)) => self.send(Report::Passes { pass, renewal_pass }),
+            Some((pass, renewal_pass)) => self.send(Report::Passes {
+                workspace: "AcmeWs".into(),
+                pass,
+                renewal_pass,
+            }),
             None if self.signed_out_page_leaves => self.send(Report::LeftLeanix),
             None => {}
         }
@@ -85,6 +91,7 @@ impl FakeHost {
     fn person_signs_in(&self) {
         lock(&self.profile).stored = Some((PASS.into(), RENEWAL.into()));
         self.send(Report::Passes {
+            workspace: "AcmeWs".into(),
             pass: PASS.into(),
             renewal_pass: RENEWAL.into(),
         });
@@ -250,15 +257,70 @@ async fn sign_in_times_out_and_closes_the_window() {
     assert!(!host.calls().exists, "closed after the timeout");
 }
 
+// "Sign in again" after a long time away: the page still keeps the ended passes when it opens.
+#[tokio::test]
+async fn sign_in_passes_over_an_ended_pass_and_waits_for_the_new_one() {
+    let ended = Arc::new(Mutex::new(Profile {
+        stored: Some((ENDED.into(), RENEWAL.into())),
+    }));
+    let host = FakeHost::new(ended);
+    let w = Arc::new(window(&host));
+    let call = {
+        let w = w.clone();
+        tokio::spawn(async move { w.sign_in(&page(), WAIT).await })
+    };
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert!(!call.is_finished(), "still waiting for the person");
+    host.person_signs_in();
+    let passes = call.await.expect("task").expect("passes");
+    assert_eq!(values(&passes), (PASS.into(), RENEWAL.into()));
+}
+
+// An address with no workspace opens LeanIX's first page, and the page names the workspace.
+#[tokio::test]
+async fn sign_in_at_an_address_without_a_workspace_answers_the_pages_workspace() {
+    let host = FakeHost::new(stored_profile());
+    let bare = Url::parse("https://xx-1.leanix.net/").expect("url");
+    let passes = window(&host).sign_in(&bare, WAIT).await.expect("passes");
+    assert_eq!(passes.workspace, "AcmeWs");
+    assert_eq!(host.calls().makes, vec![(bare, true)]);
+}
+
+// Signed in, but the passes can't be read: the wait ends and the window closes.
+#[tokio::test]
+async fn sign_in_ends_when_the_signed_in_page_shows_no_readable_passes() {
+    let host = FakeHost::new(Arc::default());
+    let w = Arc::new(window(&host));
+    let call = {
+        let w = w.clone();
+        tokio::spawn(async move { w.sign_in(&page(), WAIT).await })
+    };
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    host.send(Report::Unread {
+        pass: true,
+        renewal_pass: false,
+    });
+    assert_eq!(
+        call.await.expect("task").err(),
+        Some(WindowError::Unreadable)
+    );
+    assert!(!host.calls().exists, "closed");
+}
+
 // Scenario: Happy path — the passes are read from the page's storage and reported by navigation.
 #[test]
 fn a_report_to_the_reserved_address_is_read_and_cancelled() {
     let url = Url::parse(&format!(
-        "https://{SIGNAL_HOST}/#k=passes&a={PASS}&r={RENEWAL}"
+        "https://{SIGNAL_HOST}/#k=passes&w=AcmeWs&a={PASS}&r={RENEWAL}"
     ))
     .expect("url");
     match report_of(&url) {
-        Some(Some(Report::Passes { pass, renewal_pass })) => {
+        Some(Some(Report::Passes {
+            workspace,
+            pass,
+            renewal_pass,
+        })) => {
+            assert_eq!(workspace, "AcmeWs");
             assert_eq!((pass.as_str(), renewal_pass.as_str()), (PASS, RENEWAL));
         }
         other => panic!("not read as passes: {other:?}"),
@@ -277,7 +339,10 @@ fn a_report_to_the_reserved_address_is_read_and_cancelled() {
         }))
     ));
     // A malformed report on the reserved host is still cancelled, and carries nothing.
-    let bad = Url::parse(&format!("https://{SIGNAL_HOST}/#k=passes&a=nope&r=nope")).expect("url");
+    let bad = Url::parse(&format!(
+        "https://{SIGNAL_HOST}/#k=passes&w=AcmeWs&a=nope&r=nope"
+    ))
+    .expect("url");
     assert!(matches!(report_of(&bad), Some(None)));
     assert!(matches!(
         report_of(&Url::parse(&format!("https://{SIGNAL_HOST}/#k=stored&ok=1")).expect("url")),
@@ -290,8 +355,10 @@ fn the_initialisation_script_reads_the_two_keys_of_the_workspace_and_reports_to_
 {
     let script = init_script("xx-1.leanix.net", "AcmeWs");
     assert!(script.contains(r#"var HOST = "xx-1.leanix.net", WS = "AcmeWs""#));
-    assert!(script.contains("'lxAccessToken'") && script.contains("'lxRefreshToken'"));
-    assert!(script.contains("(name + ':' + WS).toLowerCase()"));
+    assert!(script.contains("/^lx(Access|Refresh)Token:(.+)$/i"));
+    assert!(script.contains("all[WS.toLowerCase()]"));
+    // Without a workspace in the address, only the passes the page itself sends are taken.
+    assert!(script.contains("all[k].access === header && all[k].refresh"));
     // A pass inside quotes or an object is found too.
     assert!(script.contains("INSIDE.exec(localStorage.getItem(key)"));
     assert!(script.contains(&format!("https://{SIGNAL_HOST}/#")));
@@ -306,6 +373,7 @@ fn the_initialisation_script_reads_the_two_keys_of_the_workspace_and_reports_to_
         "__A__",
         "__R__",
         "__LOAD_WAIT__",
+        "__UNREAD_AFTER__",
     ] {
         assert!(!script.contains(placeholder), "{placeholder} is filled");
     }
@@ -318,11 +386,10 @@ fn the_initialisation_script_reads_the_two_keys_of_the_workspace_and_reports_to_
 fn the_page_reports_nothing_while_it_loads_and_nothing_without_passes() {
     let script = init_script("xx-1.leanix.net", "AcmeWs");
     assert_eq!(script.matches("__ordinLeanixSend('").count(), 2);
-    // The second is sent only when the page already holds a pass, so never while the person signs in.
-    assert!(
-        script.contains("(entries || header)) { told = true; window.__ordinLeanixSend('k=unread&'")
-    );
-    assert!(script.contains("__ordinLeanixSend('k=passes&a='"));
+    // The second is sent only once the page sends a pass of its own, so never while the person signs in.
+    assert!(script
+        .contains("if (told || !signedIn || Date.now() - signedIn < 20000 || check()) return;"));
+    assert!(script.contains("__ordinLeanixSend('k=passes&w='"));
     assert!(script.contains("!(waited || document.readyState === 'complete')) return;"));
     // That the page has loaded comes from the web view.
     assert!(include_str!("leanix_tauri.rs").contains(".on_page_load("));
@@ -400,6 +467,7 @@ async fn written_passes_are_read_back_after_a_restart_without_a_sign_in() {
         let host = FakeHost::new(profile.clone());
         let w = window(&host);
         let captured = CapturedPasses {
+            workspace: "AcmeWs".into(),
             pass: SecretString::from(new_pass.to_owned()),
             renewal_pass: SecretString::from(new_renewal.to_owned()),
         };
@@ -433,6 +501,7 @@ fn the_store_script_carries_the_values_as_json_literals_never_joined_text() {
         "__A__",
         "__R__",
         "__LOAD_WAIT__",
+        "__UNREAD_AFTER__",
     ] {
         assert!(!script.contains(placeholder), "{placeholder} is filled");
     }
@@ -466,6 +535,7 @@ async fn a_store_the_page_refuses_answers_unavailable() {
     }
     let w = LeanixSignInWindow::new(Arc::new(Refusing(FakeHost::new(stored_profile()))));
     let captured = CapturedPasses {
+        workspace: "AcmeWs".into(),
         pass: SecretString::from(PASS.to_owned()),
         renewal_pass: SecretString::from(RENEWAL.to_owned()),
     };
@@ -607,6 +677,7 @@ fn the_shell_closes_the_leanix_window_on_exit() {
 #[test]
 fn the_passes_never_appear_in_a_report_debug_line() {
     let report = Report::Passes {
+        workspace: "AcmeWs".into(),
         pass: PASS.into(),
         renewal_pass: RENEWAL.into(),
     };

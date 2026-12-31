@@ -22,14 +22,16 @@ pub struct FakeSignInWindow {
     read_stored_calls: Mutex<u32>,
     stores: Mutex<Vec<(String, String)>>,
     clears: Mutex<u32>,
+    workspace: Mutex<Option<String>>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn captured((pass, renewal): (String, String)) -> CapturedPasses {
+fn captured(workspace: String, (pass, renewal): (String, String)) -> CapturedPasses {
     CapturedPasses {
+        workspace,
         pass: SecretString::from(pass),
         renewal_pass: SecretString::from(renewal),
     }
@@ -46,6 +48,7 @@ impl Default for FakeSignInWindow {
             read_stored_calls: Mutex::new(0),
             stores: Mutex::new(Vec::new()),
             clears: Mutex::new(0),
+            workspace: Mutex::new(None),
         }
     }
 }
@@ -62,6 +65,16 @@ impl FakeSignInWindow {
             *lock(&self.stored) = Ok(passes.clone());
         }
         *lock(&self.sign_in) = answer;
+    }
+    /// The workspace the page names; by default the one in the address it is opened at.
+    pub fn set_workspace(&self, name: &str) {
+        *lock(&self.workspace) = Some(name.to_owned());
+    }
+    fn workspace(&self, page_url: &url::Url) -> String {
+        lock(&self.workspace).clone().unwrap_or_else(|| {
+            let mut parts = page_url.path_segments().into_iter().flatten();
+            parts.next().unwrap_or_default().to_owned()
+        })
     }
     pub fn set_stored(&self, answer: Answer) {
         *lock(&self.stored) = answer;
@@ -96,11 +109,17 @@ impl SignInWindow for FakeSignInWindow {
         _: Duration,
     ) -> Result<CapturedPasses, WindowError> {
         lock(&self.shown).push(page_url.to_string());
-        lock(&self.sign_in).clone().map(captured)
+        let workspace = self.workspace(page_url);
+        lock(&self.sign_in).clone().map(|p| captured(workspace, p))
     }
-    async fn read_stored(&self, _: &url::Url, _: Duration) -> Result<CapturedPasses, WindowError> {
+    async fn read_stored(
+        &self,
+        page_url: &url::Url,
+        _: Duration,
+    ) -> Result<CapturedPasses, WindowError> {
         *lock(&self.read_stored_calls) += 1;
-        lock(&self.stored).clone().map(captured)
+        let workspace = self.workspace(page_url);
+        lock(&self.stored).clone().map(|p| captured(workspace, p))
     }
     async fn store_passes(&self, _: &url::Url, passes: &CapturedPasses) -> Result<(), WindowError> {
         let pair = (

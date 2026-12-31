@@ -8,7 +8,7 @@ use ordin_types::{CodedError as _, CredentialId};
 use secrecy::{ExposeSecret as _, SecretString};
 use tokio::sync::Mutex;
 
-use crate::address::LeanixAddress;
+use crate::address::{workspace_ok, LeanixAddress, LeanixSite};
 use crate::error::{code, fail, LeanixError};
 use crate::types::LeanixWorkspace;
 use crate::window::{CapturedPasses, SignInWindow, WindowError};
@@ -83,18 +83,20 @@ impl LeanixAdapter {
     /// address through Identity (Internal Logic §3). The pass is never logged, echoed or returned.
     // spec: ordin-desktop/components/LeanixAdapter#SA-LX-9
     pub async fn connect(&self, page_address: &str) -> Result<LeanixWorkspace, LeanixError> {
-        let address = LeanixAddress::parse(page_address)?;
-        if let Some(kept) = self
+        let site = LeanixSite::parse(page_address)?;
+        let kept = self
             .identity
             .leanix_address()
             .await
-            .map_err(identity_error)?
-        {
-            if kept.host != address.host || kept.workspace != address.workspace {
+            .map_err(identity_error)?;
+        if let Some(kept) = &kept {
+            let same = |hint: &String| hint.eq_ignore_ascii_case(&kept.workspace);
+            if kept.host != site.host || !site.workspace_hint.as_ref().is_none_or(same) {
                 return fail(code::ALREADY_CONNECTED);
             }
         }
-        self.sign_in_at(&address).await
+        self.sign_in_at(&site.page_url(), &site.host, kept.map(|k| k.workspace))
+            .await
     }
 
     /// Opens the sign-in window for the kept address (Internal Logic §4).
@@ -111,7 +113,12 @@ impl LeanixAdapter {
             host: kept.host,
             workspace: kept.workspace,
         };
-        self.sign_in_at(&address).await
+        self.sign_in_at(
+            &address.page_url(),
+            &address.host,
+            Some(address.workspace.clone()),
+        )
+        .await
     }
 
     /// The connected workspace, or Ok(None) when no credential exists. No network call and no window.
@@ -154,19 +161,38 @@ impl LeanixAdapter {
     }
 
     /// §3 steps 2 to 6, for `connect` and `sign_in_again`.
-    async fn sign_in_at(&self, address: &LeanixAddress) -> Result<LeanixWorkspace, LeanixError> {
-        let page = address.page_url();
+    /// The workspace is the one the page names; with `kept`, it must be that one.
+    async fn sign_in_at(
+        &self,
+        page: &url::Url,
+        host: &str,
+        kept: Option<String>,
+    ) -> Result<LeanixWorkspace, LeanixError> {
         let shown = tokio::time::timeout(
             SIGN_IN_TIMEOUT + std::time::Duration::from_secs(5),
-            self.window.sign_in(&page, SIGN_IN_TIMEOUT),
+            self.window.sign_in(page, SIGN_IN_TIMEOUT),
         )
         .await
         .unwrap_or(Err(WindowError::TimedOut));
         let passes = match shown {
             Ok(passes) => passes,
             Err(WindowError::ClosedByPerson) => return fail(code::SIGN_IN_CANCELLED),
-            Err(WindowError::TimedOut) => return fail(code::SIGN_IN_FAILED),
+            Err(WindowError::TimedOut | WindowError::Unreadable) => {
+                return fail(code::SIGN_IN_FAILED)
+            }
             Err(WindowError::Unavailable) => return fail(code::WINDOW_UNAVAILABLE),
+        };
+        if !workspace_ok(&passes.workspace) {
+            return fail(code::SIGN_IN_FAILED);
+        }
+        let workspace = match kept {
+            Some(kept) if kept.eq_ignore_ascii_case(&passes.workspace) => kept,
+            Some(_) => return fail(code::ALREADY_CONNECTED),
+            None => passes.workspace,
+        };
+        let address = &LeanixAddress {
+            host: host.to_owned(),
+            workspace,
         };
         let now = self.now();
         let expires_at = jwt::exp_of(passes.pass.expose_secret())
@@ -306,8 +332,12 @@ impl LeanixAdapter {
             }
         };
         let exp = jwt::exp_of(passes.pass.expose_secret());
-        let (Some(expires_at), true) = (exp, jwt::shape_ok(passes.renewal_pass.expose_secret()))
-        else {
+        // The page may hold passes for another workspace too; they are never used for this one.
+        let ours = passes.workspace.eq_ignore_ascii_case(&address.workspace);
+        let (Some(expires_at), true) = (
+            exp,
+            ours && jwt::shape_ok(passes.renewal_pass.expose_secret()),
+        ) else {
             return Err(self
                 .refused(cache, address, credential_id, "unreadable")
                 .await);
@@ -376,6 +406,7 @@ impl LeanixAdapter {
         // Step 6: write both back into the window's page storage; a failure does not fail the call.
         if let Some(entry) = cache.entry.as_ref() {
             let passes = CapturedPasses {
+                workspace: address.workspace.clone(),
                 pass: copy(&entry.pass),
                 renewal_pass: copy(&entry.renewal_pass),
             };

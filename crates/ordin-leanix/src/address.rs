@@ -14,11 +14,20 @@ pub struct LeanixAddress {
     pub workspace: String,
 }
 
-impl LeanixAddress {
+/// What the person's address says: always the host, and the workspace only as a hint. LeanIX's own
+/// addresses don't always name the workspace, so its name is taken from the signed-in page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LeanixSite {
+    /// matches LEANIX_HOST, lower-case
+    pub host: String,
+    /// The first part of the path when it could be a workspace name; it may be something else.
+    pub workspace_hint: Option<String>,
+}
+
+impl LeanixSite {
     /// Internal Logic §2. No network call and no window.
     // spec: ordin-desktop/components/LeanixAdapter#SA-LX-1
-    // spec: ordin-desktop/components/LeanixAdapter#SA-LX-9
-    pub fn parse(page_address: &str) -> Result<LeanixAddress, LeanixError> {
+    pub fn parse(page_address: &str) -> Result<LeanixSite, LeanixError> {
         let trimmed = page_address.trim();
         if trimmed.is_empty() || trimmed.len() > ADDRESS_BYTES {
             return fail(code::ADDRESS_INVALID);
@@ -36,19 +45,29 @@ impl LeanixAddress {
             .map(str::to_ascii_lowercase)
             .filter(|h| host_ok(h))
             .ok_or_else(|| LeanixError::of(code::ADDRESS_INVALID))?;
-        let first = url
+        let workspace_hint = url
             .path_segments()
             .and_then(|mut segments| segments.find(|s| !s.is_empty()))
-            .ok_or_else(|| LeanixError::of(code::ADDRESS_INVALID))?;
-        let workspace =
-            percent_decode(first).ok_or_else(|| LeanixError::of(code::ADDRESS_INVALID))?;
-        if !workspace_ok(&workspace) {
-            return fail(code::ADDRESS_INVALID);
-        }
-        Ok(LeanixAddress { host, workspace })
+            .and_then(percent_decode)
+            .filter(|name| workspace_ok(name));
+        Ok(LeanixSite {
+            host,
+            workspace_hint,
+        })
     }
 
+    /// The page the sign-in window opens: the hinted workspace's, or LeanIX's own first page.
+    pub fn page_url(&self) -> url::Url {
+        match &self.workspace_hint {
+            Some(name) => at(&self.host, &format!("/{name}/")),
+            None => at(&self.host, "/"),
+        }
+    }
+}
+
+impl LeanixAddress {
     /// "https://{host}/{workspace}/": the page the window shows and loads (SA-LX-9).
+    // spec: ordin-desktop/components/LeanixAdapter#SA-LX-9
     pub fn page_url(&self) -> url::Url {
         self.at(&format!("/{}/", self.workspace))
     }
@@ -65,10 +84,14 @@ impl LeanixAddress {
     }
 
     fn at(&self, path: &str) -> url::Url {
-        // The host and workspace passed their patterns, so the address always parses.
-        url::Url::parse(&format!("https://{}{path}", self.host))
-            .unwrap_or_else(|_| unreachable!("a checked LeanIX address is a valid URL"))
+        at(&self.host, path)
     }
+}
+
+fn at(host: &str, path: &str) -> url::Url {
+    // The host and workspace passed their patterns, so the address always parses.
+    url::Url::parse(&format!("https://{host}{path}"))
+        .unwrap_or_else(|_| unreachable!("a checked LeanIX address is a valid URL"))
 }
 
 /// `LEANIX_HOST` = `^[a-z0-9][a-z0-9-]{0,62}\.leanix\.net$`.

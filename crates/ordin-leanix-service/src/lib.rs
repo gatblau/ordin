@@ -22,7 +22,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use ordin_approval::ApprovalService;
 use ordin_journal::{Journal, MigrationStep, ModuleMigrations, NewJournalEntry, SubscriptionId};
-use ordin_leanix::{LeanixAdapter, LeanixAddress, LeanixWorkspace};
+use ordin_leanix::{LeanixAdapter, LeanixSite, LeanixWorkspace};
 use ordin_mcp_front::{ProgramProfile, ServerName, ToolProvider, ToolRegistry};
 use ordin_types::paging::{Cursor, Page, PAGE_SIZE};
 use ordin_types::{AgentInstanceId, ApprovalId, RunId, WorkspaceId};
@@ -229,7 +229,7 @@ impl LeanixService {
 
     /// `leanix.connect`: checks the address, then opens the LeanIX sign-in window (§8).
     pub async fn connect(&self, address: String) -> Result<LeanixWorkspace, LeanixServiceError> {
-        LeanixAddress::parse(&address).map_err(|e| LeanixServiceError::from_adapter(&e))?;
+        LeanixSite::parse(&address).map_err(|e| LeanixServiceError::from_adapter(&e))?;
         let ws = self
             .inner
             .adapter

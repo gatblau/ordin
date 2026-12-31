@@ -22,7 +22,7 @@ mod types;
 mod window;
 
 pub use adapter::{LeanixAdapter, LeanixAdapterDeps};
-pub use address::LeanixAddress;
+pub use address::{LeanixAddress, LeanixSite};
 pub use error::{LeanixError, WriteError, ALL_CODES};
 #[cfg(feature = "test-support")]
 pub use test_support::FakeSignInWindow;
@@ -33,6 +33,16 @@ pub use types::{
     LifecyclePhase, Patch, PatchOp, PhaseName,
 };
 pub use window::{CapturedPasses, SignInWindow, WindowError};
+
+/// When a LeanIX pass ends, in seconds since the epoch; `None` when it can't be read.
+pub fn pass_ends_at(pass: &str) -> Option<i64> {
+    jwt::exp_of(pass)
+}
+
+/// Whether `name` has the form of a LeanIX workspace name.
+pub fn is_workspace_name(name: &str) -> bool {
+    address::workspace_ok(name)
+}
 
 use std::time::Duration;
 

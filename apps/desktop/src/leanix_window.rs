@@ -6,9 +6,9 @@
 //! adapter and are never logged or kept (step 11).
 //!
 //! G-DSK-LX-2, chosen here: the page reports by navigating to `https://leanix-sign-in.ordin.invalid/`
-//! with a fragment in form encoding. `k` names the report: `passes` (with `a`, the pass, and `r`, the
-//! renewal pass), `stored` (with `ok=1` or `ok=0`, the result of writing the passes back) and `unread`
-//! (with `a` and `r`, each 0 or 1: only one of the two passes could be read; it carries no value).
+//! with a fragment in form encoding. `k` names the report: `passes` (with `w`, the workspace's name as
+//! LeanIX writes it, `a`, the pass, and `r`, the renewal pass), `stored` (with `ok=1` or `ok=0`, the result of writing the passes back) and `unread`
+//! (the person is signed in but ordin can't read both passes; `a` and `r`, each 0 or 1, say which it saw).
 //!
 //! The page reports nothing else, and nothing while it loads: WebKit stops loading a page that asks
 //! for another address, even when the window cancels that navigation, and it drops the page's own
@@ -18,7 +18,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use ordin_leanix::{CapturedPasses, SignInWindow, WindowError};
+use ordin_leanix::{is_workspace_name, pass_ends_at, CapturedPasses, SignInWindow, WindowError};
 use reqwest::Url;
 use secrecy::{ExposeSecret as _, SecretString};
 use tokio::sync::{mpsc, Mutex};
@@ -42,6 +42,8 @@ const RETRY_PAUSE: Duration = Duration::from_secs(3);
 const NONE_AFTER: Duration = Duration::from_secs(3);
 /// The longest a report waits for the page to finish loading.
 const LOAD_WAIT_MS: u32 = 10_000;
+/// How long a signed-in page has to show passes ordin can read before the sign-in is given up.
+const UNREAD_AFTER_MS: u32 = 20_000;
 
 /// What the window tells [`LeanixSignInWindow`]. Built by the host from the page's reports and the
 /// window's own events.
@@ -49,11 +51,15 @@ const LOAD_WAIT_MS: u32 = 10_000;
 pub enum Report {
     /// A LeanIX page has loaded in the window.
     Loaded,
-    /// The page holds both passes.
-    Passes { pass: String, renewal_pass: String },
+    /// The page holds both passes, for the workspace it names.
+    Passes {
+        workspace: String,
+        pass: String,
+        renewal_pass: String,
+    },
     /// The result of the script of step 6.
     Stored { ok: bool },
-    /// The signed-in page holds pass entries, but not both passes could be read from them.
+    /// The person has been signed in for a while and the page shows no passes ordin can read.
     Unread { pass: bool, renewal_pass: bool },
     /// The window went to a host other than LeanIX's (the organisation's sign-in).
     LeftLeanix,
@@ -139,9 +145,15 @@ pub fn report_of(url: &Url) -> Option<Option<Report>> {
             pass: field("a").as_deref() == Some("1"),
             renewal_pass: field("r").as_deref() == Some("1"),
         }),
-        Some("passes") => match (field("a"), field("r")) {
-            (Some(pass), Some(renewal_pass)) if is_jwt(&pass) && is_jwt(&renewal_pass) => {
-                Some(Report::Passes { pass, renewal_pass })
+        Some("passes") => match (field("w"), field("a"), field("r")) {
+            (Some(workspace), Some(pass), Some(renewal_pass))
+                if is_workspace_name(&workspace) && is_jwt(&pass) && is_jwt(&renewal_pass) =>
+            {
+                Some(Report::Passes {
+                    workspace,
+                    pass,
+                    renewal_pass,
+                })
             }
             _ => None,
         },
@@ -186,6 +198,7 @@ pub fn init_script(host: &str, workspace: &str) -> String {
         .replace("__WS__", &js(workspace))
         .replace("__SIG__", &js(&format!("https://{SIGNAL_HOST}/#")))
         .replace("__LOAD_WAIT__", &LOAD_WAIT_MS.to_string())
+        .replace("__UNREAD_AFTER__", &UNREAD_AFTER_MS.to_string())
 }
 
 const INIT_SCRIPT: &str = r#"
@@ -206,36 +219,45 @@ const INIT_SCRIPT: &str = r#"
   setTimeout(function () { waited = true; pump(); }, __LOAD_WAIT__);
   var JWT = /^eyJ[\w-]+\.[\w-]+\.[\w-]+$/;
   var INSIDE = /eyJ[\w-]+\.[\w-]+\.[\w-]+/;
-  var header = null, last = '', entries = false, told = false;
-  // The page may wrap a pass (in quotes, or in an object), and names the entry after the workspace as
-  // LeanIX writes it, which can differ in capitals from the address the person typed.
-  function stored(name) {
+  var header = null, last = '', signedIn = 0, told = false, found = '';
+  // Every workspace the page keeps passes for. The page may wrap a pass (in quotes, or in an object).
+  function kept() {
+    var all = {};
     try {
-      var want = (name + ':' + WS).toLowerCase();
       for (var i = 0; i < localStorage.length; i++) {
-        var key = localStorage.key(i);
-        if (key.toLowerCase() !== want) continue;
-        entries = true;
+        var key = localStorage.key(i), n = /^lx(Access|Refresh)Token:(.+)$/i.exec(key);
+        if (!n) continue;
+        var of = all[n[2].toLowerCase()] || (all[n[2].toLowerCase()] = { name: n[2] });
         var m = INSIDE.exec(localStorage.getItem(key) || '');
-        if (m) return m[0];
+        if (m) of[n[1].toLowerCase()] = m[0];
       }
     } catch (e) {}
-    return null;
+    return all;
   }
-  var missing = '';
+  // The workspace of the address when the page keeps passes for it; otherwise the one whose pass the
+  // page itself sends. Never just any: the page may still keep an earlier sign-in to another one.
   function check() {
-    var a = stored('lxAccessToken') || header, r = stored('lxRefreshToken');
-    if (!a || !r) { missing = (a ? 'a=1' : 'a=0') + (r ? '&r=1' : '&r=0'); return false; }
-    if (a + ' ' + r !== last) {
-      last = a + ' ' + r;
-      window.__ordinLeanixSend('k=passes&a=' + encodeURIComponent(a) + '&r=' + encodeURIComponent(r));
+    var all = kept(), at = WS && all[WS.toLowerCase()], pick = null;
+    if (at && at.refresh && (at.access || header)) {
+      pick = { name: at.name, a: at.access || header, r: at.refresh };
+    } else if (header) {
+      for (var k in all) if (all[k].access === header && all[k].refresh) pick = { name: all[k].name, a: header, r: all[k].refresh };
+    }
+    if (!pick) {
+      found = 'a=0&r=0';
+      for (var j in all) found = 'a=' + (all[j].access ? 1 : 0) + '&r=' + (all[j].refresh ? 1 : 0);
+      return false;
+    }
+    if (pick.a + ' ' + pick.r !== last) {
+      last = pick.a + ' ' + pick.r;
+      window.__ordinLeanixSend('k=passes&w=' + encodeURIComponent(pick.name) + '&a=' + encodeURIComponent(pick.a) + '&r=' + encodeURIComponent(pick.r));
     }
     return true;
   }
   function seen(value) {
     if (!value) return;
     var m = /^Bearer\s+(\S+)$/i.exec(String(value).trim());
-    if (m && JWT.test(m[1])) { header = m[1]; check(); }
+    if (m && JWT.test(m[1])) { header = m[1]; signedIn = signedIn || Date.now(); check(); }
   }
   var originalFetch = window.fetch;
   if (originalFetch) {
@@ -254,9 +276,12 @@ const INIT_SCRIPT: &str = r#"
   };
   check();
   setInterval(check, 1000);
+  // Signed in for a while and still nothing to read: say so, so that nobody waits for nothing.
   setInterval(function () {
-    if (!told && !check() && (entries || header)) { told = true; window.__ordinLeanixSend('k=unread&' + missing); }
-  }, 15000);
+    if (told || !signedIn || Date.now() - signedIn < __UNREAD_AFTER__ || check()) return;
+    told = true;
+    window.__ordinLeanixSend('k=unread&' + found);
+  }, 1000);
 })();
 "#;
 
@@ -329,7 +354,8 @@ impl<H: WebHost> LeanixSignInWindow<H> {
         visible: bool,
     ) -> Result<(), WindowError> {
         let host = page_url.host_str().ok_or(WindowError::Unavailable)?;
-        let workspace = workspace_of(page_url).ok_or(WindowError::Unavailable)?;
+        // None when the person's address names no workspace: the page then says which it is.
+        let workspace = workspace_of(page_url).unwrap_or_default();
         for attempt in 1..=ATTEMPTS {
             let (tx, rx) = mpsc::unbounded_channel();
             let making = Making {
@@ -385,8 +411,14 @@ async fn next(state: &mut State) -> Option<Report> {
     }
 }
 
-fn passes(pass: String, renewal_pass: String) -> CapturedPasses {
+/// Whether a pass has not ended yet.
+fn is_current(pass: &str) -> bool {
+    pass_ends_at(pass).is_some_and(|end| end > chrono::Utc::now().timestamp())
+}
+
+fn passes(workspace: String, pass: String, renewal_pass: String) -> CapturedPasses {
     CapturedPasses {
+        workspace,
         pass: SecretString::from(pass),
         renewal_pass: SecretString::from(renewal_pass),
     }
@@ -408,23 +440,30 @@ impl<H: WebHost> SignInWindow for LeanixSignInWindow<H> {
         let waited = tokio::time::timeout(timeout, async {
             loop {
                 match next(&mut state).await {
-                    Some(Report::Passes { pass, renewal_pass }) => {
-                        return Ok(passes(pass, renewal_pass))
-                    }
-                    Some(Report::Closed) | None => return Err(WindowError::ClosedByPerson),
-                    Some(Report::Unread { pass, renewal_pass }) => tracing::warn!(
-                        component = "desktop",
+                    // An ended pass is from an earlier sign-in: the page is about to renew it or to ask
+                    // the person to sign in.
+                    Some(Report::Passes {
+                        workspace,
                         pass,
                         renewal_pass,
-                        "leanix_window_passes_unread"
-                    ),
+                    }) if is_current(&pass) => return Ok(passes(workspace, pass, renewal_pass)),
+                    Some(Report::Closed) | None => return Err(WindowError::ClosedByPerson),
+                    Some(Report::Unread { pass, renewal_pass }) => {
+                        tracing::warn!(
+                            component = "desktop",
+                            pass,
+                            renewal_pass,
+                            "leanix_window_passes_unread"
+                        );
+                        return Err(WindowError::Unreadable);
+                    }
                     Some(_) => {}
                 }
             }
         })
         .await;
         let answer = waited.unwrap_or(Err(WindowError::TimedOut));
-        if answer.is_ok() || answer.as_ref().err() == Some(&WindowError::TimedOut) {
+        if !matches!(answer, Err(WindowError::ClosedByPerson)) {
             self.host.close();
         }
         if answer.is_err() {
@@ -452,9 +491,11 @@ impl<H: WebHost> SignInWindow for LeanixSignInWindow<H> {
                     None => next(&mut state).await,
                 };
                 match report {
-                    Some(Report::Passes { pass, renewal_pass }) => {
-                        return Ok(passes(pass, renewal_pass))
-                    }
+                    Some(Report::Passes {
+                        workspace,
+                        pass,
+                        renewal_pass,
+                    }) => return Ok(passes(workspace, pass, renewal_pass)),
                     Some(Report::Loaded) => {
                         none_at.get_or_insert_with(|| tokio::time::Instant::now() + NONE_AFTER);
                     }

@@ -10,8 +10,8 @@ use secrecy::SecretString;
 // spec: ordin-desktop/components/LeanixAdapter#SA-LX-10
 #[async_trait::async_trait]
 pub trait SignInWindow: Send + Sync + 'static {
-    /// Shows the window at `page_url` and waits until the loaded LeanIX page holds a pass and a
-    /// renewal pass, the person closes the window, or `timeout` passes. Closes the window before answering.
+    /// Shows the window at `page_url` and waits until the loaded LeanIX page holds a current pass and
+    /// a renewal pass, whichever workspace the person signed in to (the answer names it), the person closes the window, or `timeout` passes. Closes the window before answering.
     async fn sign_in(
         &self,
         page_url: &url::Url,
@@ -37,6 +37,8 @@ pub trait SignInWindow: Send + Sync + 'static {
 
 /// The pass (without the "Bearer " prefix) and the renewal pass the page keeps.
 pub struct CapturedPasses {
+    /// The workspace the page keeps them for, as LeanIX writes its name.
+    pub workspace: String,
     pub pass: SecretString,
     pub renewal_pass: SecretString,
 }
@@ -44,6 +46,7 @@ pub struct CapturedPasses {
 impl std::fmt::Debug for CapturedPasses {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("CapturedPasses")
+            .field("workspace", &self.workspace)
             .field("pass", &"[redacted]")
             .field("renewal_pass", &"[redacted]")
             .finish()
@@ -58,6 +61,8 @@ pub enum WindowError {
     TimedOut,
     /// The window could not be made or loaded, or the page held no stored passes.
     Unavailable,
+    /// The person is signed in, but the page keeps its passes in a way ordin can't read.
+    Unreadable,
 }
 
 impl WindowError {
@@ -67,6 +72,7 @@ impl WindowError {
             WindowError::ClosedByPerson => "closed",
             WindowError::TimedOut => "timed_out",
             WindowError::Unavailable => "unavailable",
+            WindowError::Unreadable => "unreadable",
         }
     }
 }

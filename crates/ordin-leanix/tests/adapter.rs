@@ -10,8 +10,8 @@ use std::time::{Duration, Instant};
 
 use ordin_leanix::{
     BookmarkId, BulkRead, BulkRelation, FactSheetId, FactSheetList, FactSheetRead,
-    FakeSignInWindow, GraphqlName, LeanixAddress, LeanixError, Patch, PhaseName, WindowError,
-    WriteError,
+    FakeSignInWindow, GraphqlName, LeanixAddress, LeanixError, LeanixSite, Patch, PhaseName,
+    WindowError, WriteError,
 };
 use serde_json::{json, Value};
 use support::*;
@@ -46,7 +46,12 @@ async fn happy_path_the_address_names_the_host_and_workspace() {
     assert_eq!((kept.host.as_str(), kept.workspace.as_str()), (HOST, WS));
     env.fact_sheet_reply().await;
     env.adapter.fact_sheet(&read_with_parent()).await.unwrap();
-    let address = LeanixAddress::parse(ADDRESS).unwrap();
+    let site = LeanixSite::parse(ADDRESS).unwrap();
+    assert_eq!(site.workspace_hint.as_deref(), Some(WS));
+    let address = LeanixAddress {
+        host: site.host,
+        workspace: WS.into(),
+    };
     assert_eq!(
         address.api_base().join("graphql").unwrap().as_str(),
         "https://xx-1.leanix.net/services/pathfinder/v1/graphql"
@@ -65,7 +70,7 @@ async fn error_path_a_bad_address_is_refused_before_any_window_opens() {
     for address in [
         "http://xx-1.leanix.net/AcmeWs/",
         "https://xx-1.example.com/AcmeWs/",
-        "https://xx-1.leanix.net/",
+        "https://leanix.net/AcmeWs/",
         "https://user@xx-1.leanix.net/AcmeWs/",
         "https://xx-1.leanix.net:8443/AcmeWs/",
     ] {
@@ -74,6 +79,54 @@ async fn error_path_a_bad_address_is_refused_before_any_window_opens() {
     }
     assert!(env.window.shown().is_empty());
     assert!(env.mock.received_requests().await.unwrap().is_empty());
+}
+
+// The address need not name the workspace, or may name something else: the signed-in page decides.
+#[tokio::test]
+async fn happy_path_the_workspace_comes_from_the_signed_in_page() {
+    for (address, opened) in [
+        ("https://xx-1.leanix.net", "https://xx-1.leanix.net/"),
+        (
+            "https://xx-1.leanix.net/login",
+            "https://xx-1.leanix.net/login/",
+        ),
+        ("https://xx-1.leanix.net/a.html", "https://xx-1.leanix.net/"),
+    ] {
+        let env = Env::new().await;
+        env.connected("PASS-1", 3600, "RENEW-1").await;
+        env.adapter.forget_session().await.unwrap();
+        let kept = env.identity.leanix_access().await.unwrap().unwrap();
+        env.identity.sign_out(kept.credential_id).await.unwrap();
+        env.window.set_workspace(WS);
+        env.window
+            .set_sign_in(Ok((jwt("PASS-2", T + 3600), jwt("RENEW-2", T + 86_400))));
+        let ws = env.adapter.connect(address).await.unwrap();
+        assert_eq!((ws.host.as_str(), ws.workspace.as_str()), (HOST, WS));
+        assert_eq!(env.window.shown().last().unwrap(), opened);
+        let kept = env.identity.leanix_access().await.unwrap().unwrap();
+        assert_eq!(kept.workspace, WS, "{address}");
+    }
+}
+
+// Signing in again to another workspace changes nothing.
+#[tokio::test]
+async fn error_path_signing_in_again_to_another_workspace_is_refused() {
+    let env = Env::new().await;
+    env.connected("PASS-1", 3600, "RENEW-1").await;
+    env.window.set_workspace("OtherWs");
+    let e = env.adapter.sign_in_again().await.unwrap_err();
+    assert_eq!(code(&e), "LEANIX_ALREADY_CONNECTED");
+    let kept = env.identity.leanix_access().await.unwrap().unwrap();
+    assert_eq!(kept.workspace, WS);
+}
+
+// Signed in, but the passes can't be read
+#[tokio::test]
+async fn error_path_a_sign_in_that_cannot_be_read_ends_with_a_message() {
+    let env = Env::new().await;
+    env.window.set_sign_in(Err(WindowError::Unreadable));
+    let e = env.adapter.connect(PAGE).await.unwrap_err();
+    assert_eq!(code(&e), "LEANIX_SIGN_IN_FAILED");
 }
 
 // Scenario: Error path — the person closes the sign-in window
