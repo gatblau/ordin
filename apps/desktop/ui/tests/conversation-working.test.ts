@@ -466,6 +466,38 @@ describe("The person's message shows the moment it is sent (SM-CV-5)", () => {
     expect(bubbles(target)).toEqual(['First', 'Second']);
   });
 
+  // Ordin usually records the message before it answers the send; the text then showed twice.
+  // spec: ordin-desktop/components/ScreensModule#SM-CV-5
+  it('Edge case — a message recorded before the send is answered shows once', async () => {
+    const { target, transport, seq } = await draw();
+    let n = 0;
+    for (const [i, body] of ['First', 'Second'].entries()) {
+      transport.on('ordin.send_message', () => {
+        transport.emit(event(LOCAL, seq(), { kind: 'block_shown', workspace_id: WS, block_id: uid(`mine-${++n}`), block: message(body), author: 'person' } as never));
+        return ok({ accepted: true, position_in_queue: 0 });
+      });
+      await sendText(target, body);
+      expect(pending(target)).toEqual([]);
+      expect(bubbles(target)).toEqual(['First', 'Second'].slice(0, i + 1));
+    }
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-CV-5
+  it('Edge case — the first of two is recorded while the second is being sent', async () => {
+    const { target, transport, seq } = await draw();
+    await sendText(target, 'First');
+    transport.on('ordin.send_message', () => {
+      transport.emit(event(LOCAL, seq(), { kind: 'block_shown', workspace_id: WS, block_id: uid('mine-1'), block: message('First'), author: 'person' } as never));
+      return ok({ accepted: true, position_in_queue: 0 });
+    });
+    await sendText(target, 'Second');
+    expect(pending(target)).toEqual(['Second']);
+    expect(bubbles(target)).toEqual(['First', 'Second']);
+    transport.emit(event(LOCAL, seq(), { kind: 'block_shown', workspace_id: WS, block_id: uid('mine-2'), block: message('Second'), author: 'person' } as never));
+    await flush();
+    expect(bubbles(target)).toEqual(['First', 'Second']);
+  });
+
   // spec: ordin-desktop/components/ScreensModule#SM-CV-5
   it('Error case — a refused send shows nothing', async () => {
     const { target, transport } = await draw();

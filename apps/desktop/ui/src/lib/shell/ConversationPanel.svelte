@@ -173,13 +173,16 @@
   async function send(text: string): Promise<boolean> {
     if (active === null || activeState === undefined) return false;
     failed = null;
+    // Counted before the call: Ordin often records the message before it answers. Messages already
+    // waiting are recorded ahead of this one.
+    const base = people + pendingTexts.length;
     const out = await activeState.handle.call('ordin.send_message', { workspace_id: active.workspaceId, text });
     error = out.kind === 'error' ? out.error : null;
     const accepted = out.kind === 'ok' && out.result.accepted;
     if (accepted) turn = { key: ShellState.tabKey(active), text, working: working !== undefined };
     if (accepted) {
       const key = ShellState.tabKey(active);
-      sent = sent !== null && sent.key === key ? { ...sent, texts: [...sent.texts, text] } : { key, base: people, texts: [text] };
+      sent = sent !== null && sent.key === key ? { ...sent, texts: [...sent.texts, text] } : { key, base, texts: [text] };
     }
     // SM-SCR-1: sending brings the person's message and the working line into view.
     if (accepted) {
