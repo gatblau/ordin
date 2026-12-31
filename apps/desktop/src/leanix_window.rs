@@ -6,9 +6,13 @@
 //! adapter and are never logged or kept (step 11).
 //!
 //! G-DSK-LX-2, chosen here: the page reports by navigating to `https://leanix-sign-in.ordin.invalid/`
-//! with a fragment in form encoding. `k` names the report: `loaded` (a LeanIX page has loaded),
-//! `passes` (with `a`, the pass, and `r`, the renewal pass), `none` (the loaded page holds no stored
-//! passes) and `stored` (with `ok=1` or `ok=0`, the result of writing the passes back).
+//! with a fragment in form encoding. `k` names the report: `passes` (with `a`, the pass, and `r`, the
+//! renewal pass) and `stored` (with `ok=1` or `ok=0`, the result of writing the passes back).
+//!
+//! The page reports nothing else, and nothing while it loads: WebKit stops loading a page that asks
+//! for another address, even when the window cancels that navigation, and it drops the page's own
+//! redirect to the organisation's sign-in. Either leaves the person an empty window. That a page has
+//! loaded comes from the web view itself, and that it holds no passes from the time passed since.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -33,8 +37,10 @@ pub const SIGNAL_HOST: &str = "leanix-sign-in.ordin.invalid";
 /// Steps 8 and 9: attempts and the pause between them.
 const ATTEMPTS: u32 = 5;
 const RETRY_PAUSE: Duration = Duration::from_secs(3);
-/// How long the loaded page waits for its stored passes before it reports `none`.
-const NONE_AFTER_MS: u32 = 3_000;
+/// How long a loaded page has to report its stored passes before it is taken to hold none.
+const NONE_AFTER: Duration = Duration::from_secs(3);
+/// The longest a report waits for the page to finish loading.
+const LOAD_WAIT_MS: u32 = 10_000;
 
 /// What the window tells [`LeanixSignInWindow`]. Built by the host from the page's reports and the
 /// window's own events.
@@ -44,8 +50,6 @@ pub enum Report {
     Loaded,
     /// The page holds both passes.
     Passes { pass: String, renewal_pass: String },
-    /// The loaded page holds no stored passes.
-    NoneStored,
     /// The result of the script of step 6.
     Stored { ok: bool },
     /// The window went to a host other than LeanIX's (the organisation's sign-in).
@@ -59,7 +63,6 @@ impl std::fmt::Debug for Report {
         match self {
             Report::Loaded => f.write_str("Loaded"),
             Report::Passes { .. } => f.write_str("Passes([redacted])"),
-            Report::NoneStored => f.write_str("NoneStored"),
             Report::Stored { ok } => write!(f, "Stored({ok})"),
             Report::LeftLeanix => f.write_str("LeftLeanix"),
             Report::Closed => f.write_str("Closed"),
@@ -125,8 +128,6 @@ pub fn report_of(url: &Url) -> Option<Option<Report>> {
             .map(|(_, v)| v.clone())
     };
     let report = match field("k").as_deref() {
-        Some("loaded") => Some(Report::Loaded),
-        Some("none") => Some(Report::NoneStored),
         Some("stored") => Some(Report::Stored {
             ok: field("ok").as_deref() == Some("1"),
         }),
@@ -169,13 +170,14 @@ fn js(value: &str) -> String {
 /// Step 3: the initialisation script for the page at `host`, workspace `workspace`. It runs on
 /// every page the window loads and does nothing off LeanIX's host. It reads the pass from the
 /// `authorization: Bearer` header of the page's own `fetch` and XHR requests and both passes from
-/// `localStorage`, and reports by navigating to [`SIGNAL_HOST`], one report at a time.
+/// `localStorage`, and reports by navigating to [`SIGNAL_HOST`], one report at a time and never before
+/// the page has loaded.
 pub fn init_script(host: &str, workspace: &str) -> String {
     INIT_SCRIPT
         .replace("__HOST__", &js(host))
         .replace("__WS__", &js(workspace))
         .replace("__SIG__", &js(&format!("https://{SIGNAL_HOST}/#")))
-        .replace("__NONE_AFTER__", &NONE_AFTER_MS.to_string())
+        .replace("__LOAD_WAIT__", &LOAD_WAIT_MS.to_string())
 }
 
 const INIT_SCRIPT: &str = r#"
@@ -183,15 +185,17 @@ const INIT_SCRIPT: &str = r#"
   var HOST = __HOST__, WS = __WS__, SIG = __SIG__;
   if (location.hostname !== HOST || window.__ordinLeanix) return;
   window.__ordinLeanix = true;
-  var queue = [], busy = false;
+  var queue = [], busy = false, waited = false;
   function pump() {
-    if (busy || !queue.length) return;
+    if (busy || !queue.length || !(waited || document.readyState === 'complete')) return;
     busy = true;
     var next = queue.shift();
     try { location.assign(SIG + next); } catch (e) {}
     setTimeout(function () { busy = false; pump(); }, 150);
   }
   window.__ordinLeanixSend = function (text) { queue.push(text); pump(); };
+  window.addEventListener('load', function () { setTimeout(pump, 0); });
+  setTimeout(function () { waited = true; pump(); }, __LOAD_WAIT__);
   var JWT = /^eyJ[\w-]+\.[\w-]+\.[\w-]+$/;
   var header = null, last = '';
   function stored(name) {
@@ -226,10 +230,7 @@ const INIT_SCRIPT: &str = r#"
     try { if (String(name).toLowerCase() === 'authorization') seen(value); } catch (e) {}
     return originalSet.apply(this, arguments);
   };
-  window.__ordinLeanixSend('k=loaded');
-  if (!check()) {
-    setTimeout(function () { if (!check()) window.__ordinLeanixSend('k=none'); }, __NONE_AFTER__);
-  }
+  check();
   setInterval(check, 1000);
 })();
 "#;
@@ -396,12 +397,23 @@ impl<H: WebHost> SignInWindow for LeanixSignInWindow<H> {
         let mut state = self.state.lock().await;
         self.open_at(&mut state, page_url, false).await?;
         tokio::time::timeout(timeout, async {
+            // Set once the page has loaded: with no passes by then, it holds none.
+            let mut none_at = None;
             loop {
-                match next(&mut state).await {
+                let report = match none_at {
+                    Some(at) => tokio::time::timeout_at(at, next(&mut state))
+                        .await
+                        .unwrap_or(None),
+                    None => next(&mut state).await,
+                };
+                match report {
                     Some(Report::Passes { pass, renewal_pass }) => {
                         return Ok(passes(pass, renewal_pass))
                     }
-                    Some(Report::NoneStored | Report::LeftLeanix | Report::Closed) | None => {
+                    Some(Report::Loaded) => {
+                        none_at.get_or_insert_with(|| tokio::time::Instant::now() + NONE_AFTER);
+                    }
+                    Some(Report::LeftLeanix | Report::Closed) | None => {
                         return Err(WindowError::Unavailable)
                     }
                     Some(_) => {}

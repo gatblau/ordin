@@ -70,14 +70,14 @@ impl FakeHost {
         }
     }
 
-    /// The page has loaded: it reports `loaded`, then its stored passes or `none`.
+    /// The page has loaded: the web view says so, then the page reports its stored passes, if any.
     fn page_loaded(&self) {
         self.send(Report::Loaded);
         let stored = lock(&self.profile).stored.clone();
         match stored {
             Some((pass, renewal_pass)) => self.send(Report::Passes { pass, renewal_pass }),
             None if self.signed_out_page_leaves => self.send(Report::LeftLeanix),
-            None => self.send(Report::NoneStored),
+            None => {}
         }
     }
 
@@ -276,10 +276,6 @@ fn a_report_to_the_reserved_address_is_read_and_cancelled() {
         report_of(&Url::parse(&format!("https://{SIGNAL_HOST}/#k=stored&ok=1")).expect("url")),
         Some(Some(Report::Stored { ok: true }))
     ));
-    assert!(matches!(
-        report_of(&Url::parse(&format!("https://{SIGNAL_HOST}/#k=none")).expect("url")),
-        Some(Some(Report::NoneStored))
-    ));
 }
 
 #[test]
@@ -300,10 +296,23 @@ fn the_initialisation_script_reads_the_two_keys_of_the_workspace_and_reports_to_
         "__SIG__",
         "__A__",
         "__R__",
-        "__NONE_AFTER__",
+        "__LOAD_WAIT__",
     ] {
         assert!(!script.contains(placeholder), "{placeholder} is filled");
     }
+}
+
+// The sign-in window of 0.2.1-test.7 was empty on macOS: WebKit stops loading a page that asks for
+// another address, and drops its redirect to the organisation's sign-in. The page's only reports are
+// the passes and the result of writing them, and they wait for the page to load.
+#[test]
+fn the_page_reports_nothing_while_it_loads_and_nothing_without_passes() {
+    let script = init_script("xx-1.leanix.net", "AcmeWs");
+    assert_eq!(script.matches("__ordinLeanixSend('").count(), 1);
+    assert!(script.contains("__ordinLeanixSend('k=passes&a='"));
+    assert!(script.contains("!(waited || document.readyState === 'complete')) return;"));
+    // That the page has loaded comes from the web view.
+    assert!(include_str!("leanix_tauri.rs").contains(".on_page_load("));
 }
 
 // Scenario: Edge case — a stored read is never shown.
@@ -410,7 +419,7 @@ fn the_store_script_carries_the_values_as_json_literals_never_joined_text() {
         "__SIG__",
         "__A__",
         "__R__",
-        "__NONE_AFTER__",
+        "__LOAD_WAIT__",
     ] {
         assert!(!script.contains(placeholder), "{placeholder} is filled");
     }

@@ -4,6 +4,7 @@
 use std::time::Duration;
 
 use reqwest::Url;
+use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 use crate::leanix_window::{
@@ -102,6 +103,8 @@ fn build(app: &AppHandle, making: Making) -> Result<(), HostError> {
         reports,
     } = making;
     let on_nav = reports.clone();
+    let on_load = reports.clone();
+    let loaded_host = leanix_host.clone();
     let mut builder = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::External(url))
         .title(TITLE)
         .inner_size(SIZE.0, SIZE.1)
@@ -120,6 +123,15 @@ fn build(app: &AppHandle, making: Making) -> Result<(), HostError> {
                     let _ = on_nav.send(Report::LeftLeanix);
                 }
                 true
+            }
+        })
+        // The web view says that a page has loaded; the page itself is never asked to (see
+        // `leanix_window`).
+        .on_page_load(move |_, page| {
+            if page.event() == PageLoadEvent::Finished
+                && page.url().host_str() == Some(loaded_host.as_str())
+            {
+                let _ = on_load.send(Report::Loaded);
             }
         });
     // Step 1: centred on the main window, or on the screen when it has none.
