@@ -112,7 +112,7 @@ async fn identity(data: &Path) -> Arc<IdentityService> {
         browser: None,
     };
     Arc::new(
-        IdentityService::new(config, Some(store.sqlite().expect("sqlite").clone()))
+        IdentityService::new(config, Some(store.sqlite().expect("sqlite").clone().into()))
             .await
             .expect("identity"),
     )

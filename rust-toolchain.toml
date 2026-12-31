@@ -1,4 +1,5 @@
 [toolchain]
-# The current stable release at the time of Step 0 (Playbook P7, decision 81).
-channel = "1.96.0"
+# The current stable release on 2026-12-25 (Playbook P7, decision 81). Change it together with the test
+# images (scripts/test-image/) and the tag scripts/release/checks.sh runs.
+channel = "1.101.0"
 components = ["rustfmt", "clippy", "llvm-tools-preview", "rust-analyzer"]

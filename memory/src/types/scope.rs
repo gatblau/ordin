@@ -9,7 +9,7 @@ use crate::types::domain::Visibility;
 /// The owning scope stored on every record.
 #[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
 pub struct ScopeRef {
-    /// Tenant id -> SurrealDB namespace (ADR-011).
+    /// Tenant id; every stored row carries it (ADR-011).
     pub tenant: String,
     /// Team id, null for user-only facts.
     pub team: Option<String>,

@@ -357,6 +357,54 @@ fn starting_vocabulary_files_travel_with_a_part_that_cites_an_axis() {
     let _ = VocabularyAxis::Category;
 }
 
+/// One part read from `path` holding `text`.
+fn one_part(path: &str, text: &str) -> ordin_agent_model::ModelPart {
+    let files = std::collections::BTreeMap::from([(path.to_owned(), text.as_bytes().to_vec())]);
+    let reading =
+        ordin_agent_model::read_tree(&files, &ordin_agent_model::VocabularySet::default());
+    assert!(reading.refused.is_empty(), "{:?}", reading.refused);
+    reading.parts.into_iter().next().expect("one part")
+}
+
+// A control loop cites the loop-strategy axis through its body: the vocabulary travels with it, so
+// the written tree reads its strategy as the Checker of an installed agent does.
+#[test]
+fn a_control_loops_strategy_brings_the_loop_strategy_vocabulary() {
+    let control = one_part(
+        "models/@acme/loops/research.md",
+        "---\napiVersion: ai.enterprise/v1\nkind: control-loop\nmetadata:\n  id: urn:ordin:acme:loops:research\n  name: Research loop\n  version: 1.0.0\n  owner: acme\nmodes:\n  - urn:ordin:acme:modes:work\nstrategy: reactive\ntrigger: human-pulled\n---\n# Control loop\n",
+    );
+    let strategies = one_part(
+        "models/@default/vocabulary/loop-strategy.yaml",
+        "apiVersion: ai.enterprise/v1\nkind: vocabulary\nmetadata:\n  id: urn:ordin:default:vocabulary:loop-strategy\n  name: Loop strategies\n  version: 1.0.0\n  owner: ordin\naxis: loop-strategy\nterms:\n  - code: reactive\n    label: Reactive\n",
+    );
+    let mut request = write_request(vec![control.clone()]);
+    request.starting_vocabulary = vec![strategies];
+    let written = plugins()
+        .get(FormatId::Ordin)
+        .write(&request)
+        .expect("writes");
+    assert_eq!(
+        written
+            .starting_files
+            .keys()
+            .map(String::as_str)
+            .collect::<Vec<_>>(),
+        vec!["models/@default/vocabulary/loop-strategy.yaml"]
+    );
+    let error = plugins()
+        .get(FormatId::Ordin)
+        .write(&write_request(vec![control]))
+        .expect_err("no loop-strategy vocabulary to start from");
+    assert_eq!(
+        error,
+        FormatError::PartInvalid {
+            identifier: "urn:ordin:acme:loops:research".to_owned(),
+            code: "starting_vocabulary_missing".to_owned(),
+        }
+    );
+}
+
 // ---- APM ----
 
 #[test]

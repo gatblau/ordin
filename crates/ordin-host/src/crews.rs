@@ -1178,6 +1178,8 @@ impl OrdinHost {
             arguments: vec![],
             attached_artefacts: vec![],
             run_again_of,
+            delegated_by: None,
+            conversation: false,
             requested_at: Timestamp::now(),
             summary: None,
         };

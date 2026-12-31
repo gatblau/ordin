@@ -24,6 +24,8 @@ pub mod approval;
 pub mod artefacts;
 pub mod authoring;
 pub mod brand;
+#[cfg(feature = "authoring")]
+pub mod builder;
 pub mod catalogue;
 pub mod checker;
 pub mod confluence;
@@ -41,6 +43,7 @@ pub mod jira;
 pub mod journal;
 pub mod knowledge;
 pub mod knowledge_agents;
+pub mod leanix;
 pub mod localisation;
 pub mod mail;
 pub mod memory;
@@ -51,6 +54,9 @@ pub mod plans;
 pub mod profile;
 pub mod projects;
 pub mod push;
+// spec: ordin-desktop/components/ServiceApi#SVC-RG-1
+#[cfg(feature = "register")]
+pub mod register;
 pub mod remote_agents;
 pub mod reports;
 pub mod runs;
@@ -59,6 +65,9 @@ pub mod setup;
 pub mod sharepoint;
 pub mod slack;
 pub mod team_knowledge;
+// spec: ordin-desktop/components/ServiceApi#SVC-TS-1
+#[cfg(feature = "team-workspace")]
+pub mod team_server;
 pub mod telegram;
 pub mod usage;
 pub mod voice;
@@ -86,6 +95,8 @@ pub mod limits {
     pub const CURSOR_MAX_CHARS: usize = 1024;
     /// `files.save_export.text`: at most 8 MiB of UTF-8.
     pub const SAVE_EXPORT_TEXT_MAX_BYTES: usize = 8 * 1024 * 1024;
+    /// `files.save_picture.png_b64`: a picture of at most 20 MiB (OrdinDesktop.md DSK-RG-12).
+    pub const SAVE_PICTURE_B64_MAX_BYTES: usize = (20 * 1024 * 1024_usize).div_ceil(3) * 4;
     /// `files.save_exports.files`: 1–200 entries (OrdinDesktop.md DSK-EXA-1).
     pub const SAVE_EXPORTS_MAX_FILES: usize = 200;
 }
@@ -127,6 +138,10 @@ pub struct ServiceHello {
 pub enum BackendProfile {
     Desktop,
     PersonalServer,
+    /// A team-profile server (`team_servers()` lists the servers whose greeting names it).
+    // spec: ordin-desktop/components/ServerConnector#SC-TS-1
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-TS-3
+    Team,
 }
 
 // ---- this program (OrdinDesktop.md) ----
@@ -333,6 +348,9 @@ pub enum SettingsSection {
     Display,
     Code,
     WhatOrdinRemembers,
+    /// Settings › Autonomous decisions, one key `autonomy.enabled` (SVC-AU-6).
+    // spec: ordin-desktop/components/ServiceApi#SVC-AU-6
+    AutonomousDecisions,
     Diagnostics,
     /// The version running, **Check for updates** and **What's new** (amended January 2026, ADR-114).
     About,
@@ -386,6 +404,16 @@ pub struct FilesSaveExportInput {
     pub text: String,
 }
 
+/// `files.save_picture` (OrdinDesktop.md DSK-RG-12): the save dialog, then a local write of a PNG.
+// spec: ordin-desktop/components/OrdinDesktop#DSK-RG-12
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct FilesSavePictureInput {
+    pub file_name: String,
+    /// The PNG's bytes in base64, at most 20 MiB of them.
+    pub png_b64: String,
+}
+
 /// `files.save_exports` (OrdinDesktop.md DSK-EXA-1): one folder picker, then a local write of each file.
 // spec: ordin-desktop/components/OrdinDesktop#DSK-EXA-1
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -409,6 +437,33 @@ pub struct SavedExports {
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct AppOpenSlackLinkInput {
     pub url: String,
+}
+
+/// `app.open_link` (OrdinDesktop.md DSK-OL-1): a web address the person followed from Markdown text,
+/// opened in the person's default browser. Only `http` and `https` are accepted.
+// spec: ordin-desktop/components/OrdinDesktop#DSK-OL-1
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct AppOpenLinkInput {
+    pub url: String,
+}
+
+/// Whether `url` is an absolute `http:` or `https:` address with a host, of at most 2,048 bytes: the
+/// only links Markdown text may follow (OrdinDesktop.md DSK-OL-1).
+// spec: ordin-desktop/components/OrdinDesktop#DSK-OL-1
+pub fn is_web_link(url: &str) -> bool {
+    url.len() <= 2048
+        && url::Url::parse(url).is_ok_and(|u| {
+            matches!(u.scheme(), "http" | "https") && u.host_str().is_some_and(|h| !h.is_empty())
+        })
+}
+
+/// The host of a web link, the only part of it a log line may carry (OrdinDesktop.md DSK-OL-2).
+// spec: ordin-desktop/components/OrdinDesktop#DSK-OL-2
+pub fn web_link_host(url: &str) -> Option<String> {
+    url::Url::parse(url)
+        .ok()
+        .and_then(|u| u.host_str().map(str::to_owned))
 }
 
 /// A page ordin itself names, which `app.open_web_page` opens; never a free address (SVC-WEB-1).
@@ -705,6 +760,18 @@ impl CommandInput for FilesSaveExportInput {
     }
 }
 
+impl CommandInput for FilesSavePictureInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        rules::file_name(&self.file_name, "/file_name")?;
+        rules::bytes(
+            &self.png_b64,
+            1,
+            limits::SAVE_PICTURE_B64_MAX_BYTES,
+            "/png_b64",
+        )
+    }
+}
+
 impl CommandInput for FilesSaveExportsInput {
     fn check(&mut self) -> Result<(), InputRejection> {
         if self.files.is_empty() || self.files.len() > limits::SAVE_EXPORTS_MAX_FILES {
@@ -735,6 +802,16 @@ impl CommandInput for AppOpenSlackLinkInput {
                 && u.path().starts_with("/archives/")
         });
         if !ok {
+            return Err(rules::reject("/url"));
+        }
+        Ok(())
+    }
+}
+
+// spec: ordin-desktop/components/OrdinDesktop#DSK-OL-1
+impl CommandInput for AppOpenLinkInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        if !is_web_link(&self.url) {
             return Err(rules::reject("/url"));
         }
         Ok(())
@@ -924,6 +1001,30 @@ mod tests {
             let mut link = AppOpenSlackLinkInput { url: bad.into() };
             assert!(link.check().is_err(), "{bad}");
         }
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-OL-1
+        for good in [
+            "https://www.thoughtworks.com/radar/faq",
+            "http://example.com",
+        ] {
+            let mut link = AppOpenLinkInput { url: good.into() };
+            assert!(link.check().is_ok(), "{good}");
+        }
+        for bad in [
+            "javascript:alert(1)",
+            "file:///etc/passwd",
+            "data:text/html,x",
+            "mailto:a@b.c",
+            "docs/a.md",
+            "ftp://example.com",
+            "",
+        ] {
+            let mut link = AppOpenLinkInput { url: bad.into() };
+            assert_eq!(link.check().unwrap_err().at, "/input/url", "{bad}");
+        }
+        assert_eq!(
+            web_link_host("https://www.thoughtworks.com/radar/faq?q=secret").as_deref(),
+            Some("www.thoughtworks.com")
+        );
         let mut export_runs = SupportExport {
             run_ids: (0..21).map(|_| RunId::new()).collect(),
             last_minutes: None,

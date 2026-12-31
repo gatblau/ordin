@@ -20,6 +20,8 @@ pub const ALL_CODES: &[&str] = &[
     "USAGE_JOURNAL_UNAVAILABLE",
     "USAGE_LEVEL_UNKNOWN",
     "USAGE_NOT_ANSWER_ONLY",
+    "USAGE_ORDIN_LEVEL_NOT_ALLOWED",
+    "USAGE_ORDIN_MODEL_UNKNOWN",
     "USAGE_STORE_UNAVAILABLE",
 ];
 
@@ -40,6 +42,12 @@ pub enum UsageError {
     NotAnswerOnly,
     #[error("request text invalid")]
     RequestInvalid,
+    /// UP-OR-3: the profile's allowed Talking levels exclude Ordin's level.
+    #[error("Ordin's level is not allowed")]
+    OrdinLevelNotAllowed,
+    /// UP-OR-3: no model is known for Ordin's level on this harness.
+    #[error("no model for Ordin's level")]
+    OrdinModelUnknown,
     #[error("datastore unavailable")]
     Store(#[source] sqlx::Error),
     #[error("journal unavailable")]
@@ -57,6 +65,8 @@ impl UsageError {
             UsageError::DailyPauseReached { .. } => "USAGE_DAILY_PAUSE_REACHED",
             UsageError::NotAnswerOnly => "USAGE_NOT_ANSWER_ONLY",
             UsageError::RequestInvalid => "REUSE_REQUEST_INVALID",
+            UsageError::OrdinLevelNotAllowed => "USAGE_ORDIN_LEVEL_NOT_ALLOWED",
+            UsageError::OrdinModelUnknown => "USAGE_ORDIN_MODEL_UNKNOWN",
             UsageError::Store(_) => "USAGE_STORE_UNAVAILABLE",
             UsageError::Journal(_) => "USAGE_JOURNAL_UNAVAILABLE",
         }

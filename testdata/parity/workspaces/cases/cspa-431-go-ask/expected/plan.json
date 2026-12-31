@@ -28,7 +28,7 @@
       "version": "1.0.0"
     }
   ],
-  "planHash": "sha256:ef128efb9dbaf914a83173fe50ec2d792250e544f3581e836027573276de758a",
+  "planHash": "sha256:d02525ab86183d886287e1deb58cb553aad0e7d2a78c9d3223068fefdc0f4a7f",
   "practicePacks": [
     {
       "commit": "0000000000000000000000000000000000000000",
@@ -124,7 +124,7 @@
     },
     {
       "commit": "0000000000000000000000000000000000000000",
-      "contentHash": "sha256:e32362b04721b2386758cc8a133ed9035f859fdb131bef3c0e775e0582b92334",
+      "contentHash": "sha256:57ea9e043588915158de2434340ed543cedf4d35b65988799d1b9d049be29af1",
       "id": "urn:ordin:default:workspaces:cspa-431",
       "kind": "WorkspaceProfile",
       "name": "cspa-431",
@@ -169,10 +169,10 @@
     },
     {
       "commit": "0000000000000000000000000000000000000000",
-      "contentHash": "sha256:5c753fdb555d5e86971bca33283b01f97e40ad9864dbaab8930e3d4bdf5fa63e",
-      "id": "urn:ordin:default:output-contracts:role-dossier",
+      "contentHash": "sha256:39709aa0628b60d9411c35f2de24b3d69dae101713db72eb4cd4e73bcb5e4057",
+      "id": "urn:ordin:default:output-contracts:role-description",
       "kind": "OutputContract",
-      "name": "role-dossier",
+      "name": "role-description",
       "repository": "bundled",
       "version": "1.0.0"
     },
@@ -197,7 +197,7 @@
   ],
   "root": {
     "commit": "0000000000000000000000000000000000000000",
-    "contentHash": "sha256:e32362b04721b2386758cc8a133ed9035f859fdb131bef3c0e775e0582b92334",
+    "contentHash": "sha256:57ea9e043588915158de2434340ed543cedf4d35b65988799d1b9d049be29af1",
     "id": "urn:ordin:default:workspaces:cspa-431",
     "kind": "WorkspaceProfile",
     "name": "cspa-431",

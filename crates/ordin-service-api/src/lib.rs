@@ -39,15 +39,16 @@ pub use catalogue::{
 };
 pub use envelope::{
     accept, check_request, handle, Accepted, HandledReply, Incoming, Refusal, MAX_BODY_BYTES,
-    MAX_EVENT_DATA_BYTES, MAX_TEXT_SAVE_BODY_BYTES,
+    MAX_EVENT_DATA_BYTES, MAX_PICTURE_BODY_BYTES, MAX_TEAM_FILE_BODY_BYTES, MAX_TEAM_FILE_BYTES,
+    MAX_TEXT_SAVE_BODY_BYTES,
 };
 pub use error::ALL_CODES;
 pub use events::{
-    encode_for_transport, EventError, OrdinTurnFailure, OrdinTurnState, ServiceEvent,
-    TransportEvent,
+    encode_for_transport, EventError, MemoryAlertLevel, MemoryAlertUnit, MemoryUnitKind,
+    OrdinTurnFailure, OrdinTurnState, OrdinTurnWaiting, ServiceEvent, TransportEvent,
 };
 pub use schema::json_schemas;
 pub use wire::{
-    CommandEnvelope, CommandName, CommandOutcome, CommandReply, EventEnvelope, ServiceApiVersion,
-    ServiceError,
+    CommandEnvelope, CommandName, CommandOutcome, CommandReply, EventEnvelope, RefusedItem,
+    ServiceApiVersion, ServiceError,
 };

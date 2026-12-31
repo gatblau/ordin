@@ -2,6 +2,8 @@
 
 **File:** `src/auth` | **Package:** `memory::auth` | **Phase:** 2 | **Dependencies:** none (shared types only — `ScopeRef`, `ScopeContext`, `OpSet`, `Visibility`, `AppError`)
 
+> **Amended 2026-12-19 (ADR-023).** The OIDC validator (`Authenticator`: discovery, JWKS cache, token validation) was removed with the standalone service. What remains is the `CallerAuthenticator` seam the host implements, the per-operation authorisation check and the `can_read` predicate. The text below is kept as history for the removed parts.
+>
 > **Mode:** greenfield
 > **derivedFromHld:** 0.12.0
 

@@ -67,6 +67,7 @@ pub(crate) struct Inner {
     pub journal: Arc<Journal>,
     pub tokens: Option<Arc<dyn TokenSource>>,
     pub mode: Mode,
+    pub team_servers: Option<Arc<dyn TeamServersToAsk>>,
     pub transport: Transport,
     pub timings: Timings,
     /// ADR-115 fields of each connection's last-read `about` (SPEC-GAP-2: the Data Model has no
@@ -196,6 +197,7 @@ impl KnowledgeQueryClient {
                 journal: deps.journal,
                 tokens,
                 mode,
+                team_servers: deps.team_servers,
                 transport: Transport::new(deps.http),
                 timings,
                 about_cache: Mutex::new(HashMap::new()),
@@ -449,6 +451,20 @@ impl KnowledgeQueryClient {
         Ok(())
     }
 
+    /// The names of everything a workspace's question is put to: its live connections, then the teams
+    /// of the connected team servers.
+    // spec: ordin-desktop/components/TeamKnowledgeServer#TKN-BD-7
+    pub async fn asked_names(&self, ws: WorkspaceId) -> Vec<String> {
+        let mut names: Vec<String> = self
+            .connections_of(ws)
+            .await
+            .into_iter()
+            .map(|c| c.name)
+            .collect();
+        names.extend(self.inner.teams_to_ask().await.into_iter().map(|t| t.name));
+        names
+    }
+
     /// The live connections of a workspace (not removed by the person); empty on A. Never fails.
     pub async fn connections_of(&self, ws: WorkspaceId) -> Vec<KnowledgeConnection> {
         if !matches!(self.inner.mode, Mode::Person { .. }) {
@@ -551,6 +567,13 @@ impl Inner {
             .sqlite()
             .cloned()
             .ok_or(KqError::StoreUnavailable)
+    }
+
+    pub(crate) async fn teams_to_ask(&self) -> Vec<TeamToAsk> {
+        match &self.team_servers {
+            Some(servers) => servers.teams().await,
+            None => Vec::new(),
+        }
     }
 
     pub(crate) fn require_person(&self) -> Result<(), KqError> {

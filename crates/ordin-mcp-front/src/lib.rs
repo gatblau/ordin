@@ -6,6 +6,9 @@
 //!
 //! The JSON-RPC methods of the bridge connection are answered directly (see `bridge`); the crate
 //! owns no durable data and registers no migration.
+// The Rules Engine's decision future (with its approval card on the decision lane) nests deeply
+// enough that the release build's layout query passes the default limit of 128.
+#![recursion_limit = "256"]
 
 mod bridge;
 mod call;

@@ -13,4 +13,5 @@ mod error_table;
 mod no_company;
 mod no_it;
 mod person;
+mod shared_register;
 mod world;

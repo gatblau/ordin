@@ -162,7 +162,6 @@ impl CrewHost for DesktopCrewHost {
                 agent_instance_id: start.agent_instance_id,
                 request: start.request,
                 task_name: start.task_name,
-                attempt_group_id: None,
                 based_on: start.based_on,
             })
             .await
@@ -421,6 +420,38 @@ impl DesktopSessionSetup {
         }
     }
 
+    /// `SessionSetup.web_reading` and `web_search`: the agent's model declares them
+    /// (PackageInspector.md PI-WR-1, PI-WS-1). A failed read is `false` for both, logged; the
+    /// session still starts, without web tools.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-WR-1
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-WS-1
+    async fn web_tools(&self, run_id: RunId, agent_instance_id: AgentInstanceId) -> (bool, bool) {
+        let read = async {
+            let inspector = self
+                .late
+                .inspector
+                .get()
+                .ok_or_else(|| START_FAILED.to_owned())?;
+            inspector
+                .model(agent_instance_id)
+                .await
+                .map(|model| (model.web_reading, model.web_search))
+                .map_err(|e| e.code().to_owned())
+        };
+        match read.await {
+            Ok(declared) => declared,
+            Err(code) => {
+                tracing::warn!(
+                    component = "desktop",
+                    run_id = run_id.to_string().as_str(),
+                    code = code.as_str(),
+                    "web_reading_unread"
+                );
+                (false, false)
+            }
+        }
+    }
+
     /// `apply_grants` at session start and on resume; `session_access` when a resumed session's
     /// setup is rebuilt and its grants are still held.
     async fn grants(
@@ -527,6 +558,9 @@ impl SessionSetupSource for DesktopSessionSetup {
         setup.shell_allowed = self
             .shell_allowed(run_id, agent_instance_id, workspace_id)
             .await;
+        let (web_reading, web_search) = self.web_tools(run_id, agent_instance_id).await;
+        setup.web_reading = web_reading;
+        setup.web_search = web_search;
         Ok(setup)
     }
 }
@@ -787,6 +821,8 @@ pub fn assemble(parts: SetupParts) -> SessionSetup {
         extra_dirs: parts.extra_dirs,
         // Set by the `SessionSetupSource` (DSK-REC-27).
         shell_allowed: false,
+        web_reading: false,
+        web_search: false,
         // R1: no package-declared server can be started from what a package declares (DSK-REC-28).
         // spec: ordin-desktop/components/OrdinDesktop#DSK-REC-28
         package_servers: Vec::new(),
@@ -1148,7 +1184,6 @@ fn project_settings_of(snapshot: &ProfileSnapshot) -> ProjectSettings {
     ProjectSettings {
         language_servers,
         always_approved_kinds: document.engineering.github.always_approved_kinds.clone(),
-        max_attempts: document.engineering.coding_tasks.max_attempts,
         gitlab_host: document
             .gitlab
             .as_ref()

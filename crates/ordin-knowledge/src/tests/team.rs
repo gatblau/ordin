@@ -718,3 +718,111 @@ async fn error_path_a_failed_removal_is_retried_with_the_tombstones_values() {
         .unwrap();
     assert_eq!(left, 0, "the tombstone is deleted on success");
 }
+
+// ---- KS-TP-1: a shared page keeps its folder ----
+
+// spec: ordin-desktop/components/KnowledgeService#KS-TP-1
+#[tokio::test]
+async fn happy_path_the_folder_travels_with_the_page() {
+    let rig = Rig::desktop().await;
+    let mut req = rig.req("Pricing", "How we price.", Vec::new());
+    req.folder = Some("Sales/Proposals".into());
+    let p = rig
+        .svc
+        .write_page(KnowledgeAuthor::Ordin, req)
+        .await
+        .unwrap();
+    let top = rig.write("Loose", "Directly in knowledge.").await;
+    let files = rig.svc.export_team_pages(rig.w).await.unwrap();
+    let text = |id| {
+        String::from_utf8(
+            files
+                .iter()
+                .find(|f| f.page_id == id)
+                .unwrap()
+                .bytes
+                .clone(),
+        )
+        .unwrap()
+    };
+    assert!(text(p).contains("ordin_knowledge_page: 1\nfiled_under: \"Sales/Proposals\"\n"));
+    assert!(!text(top).contains("filed_under"));
+    // The page's own file on this computer is unchanged.
+    assert!(!rig
+        .text("knowledge/Sales/Proposals/Pricing.md")
+        .contains("filed_under"));
+
+    // A colleague's computer takes it as new: filed under the same folder, the line gone.
+    let other = Rig::desktop().await;
+    // The Team Knowledge Service names the sharer before it writes the file.
+    let bytes = String::from_utf8(files.iter().find(|f| f.page_id == p).unwrap().bytes.clone())
+        .unwrap()
+        .replace("shared_by: \"\"", "shared_by: \"Asha Patel\"")
+        .into_bytes();
+    let got = other
+        .svc
+        .import_team_page(other.w, import(p, bytes, false))
+        .await
+        .unwrap();
+    assert_eq!(got, TeamPageImported::Written { version: 1 });
+    let there = other.text("knowledge/Sales/Proposals/Pricing.md");
+    assert!(!there.contains("filed_under"));
+    assert_eq!(
+        other.row(p).await.relative_path,
+        "knowledge/Sales/Proposals/Pricing.md"
+    );
+}
+
+// spec: ordin-desktop/components/KnowledgeService#KS-TP-1
+#[tokio::test]
+async fn edge_an_unusable_folder_files_the_page_in_knowledge() {
+    let rig = Rig::desktop().await;
+    let p = KnowledgePageId::new();
+    let bytes = team_bytes(
+        p,
+        "Deep",
+        "Too deep.",
+        "Priya Shah",
+        Timestamp::now(),
+        vec![],
+    );
+    let text = String::from_utf8(bytes).unwrap().replacen(
+        "ordin_knowledge_page: 1\n",
+        "ordin_knowledge_page: 1\nfiled_under: \"a/b/c/d/e/f\"\n",
+        1,
+    );
+    rig.svc
+        .import_team_page(rig.w, import(p, text.into_bytes(), false))
+        .await
+        .unwrap();
+    assert_eq!(rig.row(p).await.relative_path, "knowledge/Deep.md");
+}
+
+// spec: ordin-desktop/components/KnowledgeService#KS-TP-1
+#[tokio::test]
+async fn edge_an_own_page_read_back_from_the_team_is_unchanged() {
+    let rig = Rig::desktop().await;
+    let mut req = rig.req("Pricing", "How we price.", Vec::new());
+    req.folder = Some("Sales".into());
+    let p = rig
+        .svc
+        .write_page(KnowledgeAuthor::Ordin, req)
+        .await
+        .unwrap();
+    let files = rig.svc.export_team_pages(rig.w).await.unwrap();
+    let mut bytes = files.iter().find(|f| f.page_id == p).unwrap().bytes.clone();
+    // The Team Knowledge Service names the sharer before it writes the file.
+    bytes = String::from_utf8(bytes)
+        .unwrap()
+        .replace("shared_by: \"\"", "shared_by: \"gatblau\"")
+        .into_bytes();
+    let _ = rig
+        .svc
+        .import_team_page(rig.w, import(p, bytes, false))
+        .await
+        .unwrap();
+    assert_eq!(rig.row(p).await.relative_path, "knowledge/Sales/Pricing.md");
+    assert!(!rig
+        .text("knowledge/Sales/Pricing.md")
+        .contains("filed_under"));
+}

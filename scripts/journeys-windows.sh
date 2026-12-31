@@ -30,10 +30,14 @@ COMMIT=$(git -C "$ROOT" rev-parse --verify "${COMMIT:-HEAD}^{commit}")
 read -r -a WIN <<< "${JOURNEYS_WINDOWS_SSH:-ssh -p 2222 ordin@127.0.0.1}"
 REPO="${JOURNEYS_WINDOWS_REPO:-/c/o}"
 REMOTE="${JOURNEYS_WINDOWS_REMOTE:-server}"
-# The release's own switches, as the default build has them, plus `journeys`.
-BUILD_FLAGS="--features journeys"
+# The release's own switches, as the test feed's build has them, plus `journeys`. PB-SA-1: the test
+# feed ships the agent builder, so `authoring` is on unless AUTHORING=0.
+# spec: ordin-desktop/phase-5-playbook#PB-SA-1
+AUTHORING_FEATURE=",authoring"
+if [ "${AUTHORING:-1}" = 0 ]; then AUTHORING_FEATURE=""; fi
+BUILD_FLAGS="--features journeys$AUTHORING_FEATURE"
 MINUTES_FLAG=1
-if [ "${MINUTES:-1}" = 0 ]; then BUILD_FLAGS="--no-default-features --features journeys,team-knowledge"; MINUTES_FLAG=0; fi
+if [ "${MINUTES:-1}" = 0 ]; then BUILD_FLAGS="--no-default-features --features journeys,team-knowledge$AUTHORING_FEATURE"; MINUTES_FLAG=0; fi
 OUT="$ROOT/target/journeys/$COMMIT"
 SOURCE="${RELEASE_BUNDLED_AGENTS_SOURCE:-}"
 case "$SOURCE" in ""|/*) ;; *) SOURCE="$ROOT/$SOURCE" ;; esac

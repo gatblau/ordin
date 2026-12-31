@@ -11,7 +11,7 @@ use git2::{
     build::CheckoutBuilder, AutotagOption, BranchType, Cred, Delta, Diff, DiffOptions, Direction,
     ErrorClass, ErrorCode, FetchOptions, IndexAddOption, MergeFileInput, MergeFileOptions, Oid,
     Patch, PushOptions, Remote, RemoteCallbacks, Repository, Sort, StatusOptions,
-    WorktreeAddOptions, WorktreePruneOptions,
+    WorktreePruneOptions,
 };
 use ordin_types::time::Timestamp;
 
@@ -420,17 +420,6 @@ pub(crate) fn optional_file_at(
 
 // ---- coding tasks
 
-/// `(base branch, base commit)`: the engineer's current branch and its `HEAD` commit.
-pub(crate) fn base_of(path: &Path) -> Result<(String, String), ProjectError> {
-    let repo = open(path)?;
-    let branch = current_branch(&repo)?;
-    let commit = repo
-        .head()
-        .and_then(|head| head.peel_to_commit())
-        .map_err(failed)?;
-    Ok((branch, commit.id().to_string()))
-}
-
 pub(crate) fn branch_exists(path: &Path, name: &str) -> Result<bool, ProjectError> {
     let repo = open(path)?;
     let found = repo.find_branch(name, BranchType::Local).map(|_| ());
@@ -445,121 +434,403 @@ pub(crate) fn valid_branch_name(name: &str) -> bool {
     git2::Branch::name_is_valid(name).unwrap_or(false)
 }
 
-/// Creates the branch at `commit`, then the worktree holding it. Any failure is
-/// `PROJ_WORKTREE_FAILED` and the branch is deleted again (Internal Logic 5.4).
-pub(crate) fn add_worktree(
-    path: &Path,
-    task: &str,
-    branch: &str,
-    commit: &str,
-    worktree: &Path,
-) -> Result<(), ProjectError> {
+/// The checked-out branch's short name, or `None` for a detached `HEAD` (PRJ-FBR-2).
+pub(crate) fn checked_out_branch(path: &Path) -> Result<Option<String>, ProjectError> {
     let repo = open(path)?;
-    let added = (|| -> Result<(), git2::Error> {
-        let oid = Oid::from_str(commit)?;
-        let target = repo.find_commit(oid)?;
-        let reference = repo.branch(branch, &target, false)?.into_reference();
-        let mut options = WorktreeAddOptions::new();
-        options.reference(Some(&reference));
-        repo.worktree(task, worktree, Some(&options))?;
+    let head = repo.find_reference("HEAD").map_err(failed)?;
+    Ok(head.symbolic_target().map_err(failed)?.map(|target| {
+        target
+            .strip_prefix("refs/heads/")
+            .unwrap_or(target)
+            .to_owned()
+    }))
+}
+
+/// PRJ-FBR-2: records the base (the checked-out branch and its head), makes `branch` at that commit
+/// and checks it out safely, so uncommitted edits stay in the folder and come onto the branch, as
+/// `git switch -c` does. Any failure deletes the branch again and leaves the folder on its base.
+// spec: ordin-desktop/components/ProjectService#PRJ-FBR-2
+pub(crate) fn start_branch(path: &Path, branch: &str) -> Result<(String, String), ProjectError> {
+    let base_branch = checked_out_branch(path)?.ok_or(ProjectError::DetachedHead)?;
+    let repo = open(path)?;
+    let head = repo
+        .head()
+        .and_then(|head| head.peel_to_commit())
+        .map_err(failed)?;
+    let base_commit = head.id().to_string();
+    let made = (|| -> Result<(), git2::Error> {
+        repo.branch(branch, &head, false)?;
+        let mut checkout = CheckoutBuilder::new();
+        checkout.safe();
+        repo.checkout_tree(head.as_object(), Some(&mut checkout))?;
+        repo.set_head(&format!("refs/heads/{branch}"))?;
         Ok(())
     })();
-    added.map_err(|error| {
+    if let Err(error) = made {
         crate::log::git_failed(class_name(&error));
+        let _ = repo.set_head(&format!("refs/heads/{base_branch}"));
         if let Ok(mut created) = repo.find_branch(branch, BranchType::Local) {
             let _ = created.delete();
         }
-        ProjectError::WorktreeFailed
-    })
+        return Err(ProjectError::BranchSwitchFailed);
+    }
+    Ok((base_branch, base_commit))
 }
 
-/// A read-only worktree at `commit` with a detached `HEAD` (Internal Logic 6.1).
-pub(crate) fn add_base_worktree(
-    path: &Path,
-    name: &str,
-    commit: &str,
-    worktree: &Path,
-) -> Result<(), ProjectError> {
-    let repo = open(path)?;
-    let added = (|| -> Result<(), git2::Error> {
-        let oid = Oid::from_str(commit)?;
-        let target = repo.find_commit(oid)?;
-        let mut branch = repo.branch(&format!("ordin-base/{name}"), &target, false)?;
-        {
-            let reference = repo.find_reference(branch.get().name()?)?;
-            let mut options = WorktreeAddOptions::new();
-            options.reference(Some(&reference));
-            repo.worktree(name, worktree, Some(&options))?;
-        }
-        let linked = Repository::open(worktree)?;
-        linked.set_head_detached(oid)?;
-        branch.delete()?;
-        Ok(())
-    })();
-    added.map_err(|error| {
-        crate::log::git_failed(class_name(&error));
-        ProjectError::WorktreeFailed
-    })
+/// Checks `branch` out safely: a switch that would overwrite uncommitted edits is refused with
+/// `PROJ_WORKING_COPY_DIRTY` and nothing moves (PRJ-FBR-12). Already checked out: nothing to do.
+pub(crate) fn ensure_on(path: &Path, branch: &str) -> Result<(), ProjectError> {
+    if checked_out_branch(path)?.as_deref() == Some(branch) {
+        return Ok(());
+    }
+    if !branch_exists(path, branch)? {
+        return Err(ProjectError::RunBranchMissing);
+    }
+    switch_branch(path, branch)
 }
 
-/// Internal Logic 5.8: prunes the worktree with the valid and working-tree flags and deletes the
-/// local branch, when there is one.
-pub(crate) fn remove_worktree(
+/// Stages every change and commits on the checked-out branch with `message`, author and committer
+/// the repository's `user.name`/`user.email`. `None` when nothing changed (PRJ-FBR-4).
+// spec: ordin-desktop/components/ProjectService#PRJ-FBR-4
+pub(crate) fn commit_run(path: &Path, message: &str) -> Result<Option<String>, ProjectError> {
+    match commit_all(path, message) {
+        Ok(summary) => Ok(Some(summary.commit)),
+        Err(ProjectError::NothingToCommit) => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+/// One file a run's branch changed against its base (PRJ-FBR-1).
+#[derive(Debug, Clone)]
+pub(crate) struct BranchChange {
+    pub path: String,
+    pub status: &'static str,
+    pub diff: String,
+}
+
+fn delta_word(delta: Delta) -> &'static str {
+    match delta {
+        Delta::Added | Delta::Untracked | Delta::Copied => "new",
+        Delta::Deleted => "deleted",
+        Delta::Renamed => "renamed",
+        _ => "modified",
+    }
+}
+
+/// PRJ-FBR-5: the diff from `base_commit` to the head of `branch`, or to the folder's working
+/// directory (untracked files included) when `branch` is `None`; renames detected; one entry per
+/// file, its unified text cut to "too large to show here" past `MAX_HUNK_BYTES`.
+// spec: ordin-desktop/components/ProjectService#PRJ-FBR-5
+pub(crate) fn branch_changes(
     path: &Path,
-    name: &str,
-    worktree: &Path,
+    base_commit: &str,
     branch: Option<&str>,
-) -> Result<(), ProjectError> {
-    let repo = open(path).map_err(|_| ProjectError::WorktreeFailed)?;
-    let worktree_failed = |error: git2::Error| {
-        crate::log::git_failed(class_name(&error));
-        ProjectError::WorktreeFailed
-    };
-    match repo.find_worktree(name) {
-        Ok(found) => {
-            let mut options = WorktreePruneOptions::new();
-            options.valid(true).working_tree(true).locked(true);
-            found.prune(Some(&mut options)).map_err(worktree_failed)?;
+) -> Result<Vec<BranchChange>, ProjectError> {
+    let repo = open(path)?;
+    let oid = Oid::from_str(base_commit).map_err(failed)?;
+    let base = repo
+        .find_commit(oid)
+        .and_then(|c| c.tree())
+        .map_err(failed)?;
+    let mut options = DiffOptions::new();
+    options
+        .include_untracked(true)
+        .recurse_untracked_dirs(true)
+        .show_untracked_content(true);
+    let mut diff = match branch {
+        Some(name) => {
+            let tree = repo
+                .find_branch(name, BranchType::Local)
+                .map_err(|error| match error.code() {
+                    ErrorCode::NotFound => ProjectError::RunBranchMissing,
+                    _ => failed(error),
+                })?
+                .get()
+                .peel_to_tree()
+                .map_err(failed)?;
+            repo.diff_tree_to_tree(Some(&base), Some(&tree), Some(&mut options))
         }
-        Err(error) if error.code() == ErrorCode::NotFound => {}
-        Err(error) => return Err(worktree_failed(error)),
+        None => repo.diff_tree_to_workdir_with_index(Some(&base), Some(&mut options)),
     }
-    if worktree.exists() {
-        std::fs::remove_dir_all(worktree).map_err(|_| ProjectError::WorktreeFailed)?;
-    }
-    if let Some(branch) = branch {
-        match repo.find_branch(branch, BranchType::Local) {
-            Ok(mut found) => found.delete().map_err(worktree_failed)?,
-            Err(error) if error.code() == ErrorCode::NotFound => {}
-            Err(error) => return Err(worktree_failed(error)),
+    .map_err(failed)?;
+    diff.find_similar(None).map_err(failed)?;
+    let mut out = Vec::new();
+    for index in 0..diff.deltas().len() {
+        let Some(delta) = diff.get_delta(index) else {
+            continue;
+        };
+        if delta.status() == Delta::Unmodified {
+            continue;
         }
+        let file = delta
+            .new_file()
+            .path()
+            .or_else(|| delta.old_file().path())
+            .map(|p| p.to_string_lossy().replace('\\', "/"))
+            .unwrap_or_default();
+        let text = match Patch::from_diff(&diff, index).map_err(failed)? {
+            Some(mut patch) if !patch.delta().flags().is_binary() => {
+                let buf = patch.to_buf().map_err(failed)?;
+                String::from_utf8_lossy(&buf).into_owned()
+            }
+            _ => crate::BINARY_HUNK.to_owned(),
+        };
+        out.push(BranchChange {
+            path: file,
+            status: delta_word(delta.status()),
+            diff: if text.len() > crate::MAX_HUNK_BYTES {
+                crate::TOO_LARGE_HUNK.to_owned()
+            } else {
+                text
+            },
+        });
     }
-    Ok(())
+    Ok(out)
 }
 
-/// Whether `file` under `root` is a regular file reached through no symbolic link. `root` itself is
-/// not walked: a worktree's own location is the service's choice.
-pub(crate) fn plain_file_in(root: &Path, file: &str) -> bool {
+/// PRJ-FBR-6: puts `file` back to its version at `base_commit` (removed when new there) and commits
+/// it on the checked-out branch.
+// spec: ordin-desktop/components/ProjectService#PRJ-FBR-6
+pub(crate) fn undo_file(path: &Path, base_commit: &str, file: &str) -> Result<(), ProjectError> {
     if !relative_path_ok(file) {
-        return false;
+        return Err(ProjectError::PathNotChanged);
     }
-    let mut at = root.to_path_buf();
-    let mut parts = Path::new(file).components().peekable();
-    while let Some(part) = parts.next() {
-        at.push(part);
-        let Ok(found) = std::fs::symlink_metadata(&at) else {
-            return false;
-        };
-        let wanted = if parts.peek().is_some() {
-            found.is_dir()
-        } else {
-            found.is_file()
-        };
-        if !wanted {
-            return false;
+    let target = path.join(file);
+    match optional_file_at(path, base_commit, file)? {
+        Some(bytes) => {
+            if let Some(parent) = target.parent() {
+                std::fs::create_dir_all(parent).map_err(|_| ProjectError::GitFailed)?;
+            }
+            std::fs::write(&target, bytes).map_err(|_| ProjectError::GitFailed)?;
         }
+        None => match std::fs::remove_file(&target) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(_) => return Err(ProjectError::GitFailed),
+        },
     }
-    true
+    commit_paths(path, &format!("Undo change to {file}"), &[file.to_owned()]).map(|_| ())
+}
+
+/// What `merge_branch` did (PRJ-FBR-7).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum MergeDone {
+    Merged { commit: String, fast_forward: bool },
+    Conflict { files: Vec<String> },
+}
+
+/// PRJ-FBR-7 steps 3 to 6: checks `base` out, then fast-forwards it to `branch` when it has not
+/// moved, else merges with a merge commit; a conflict leaves the merge in progress in the folder,
+/// with conflict markers and a conflicted index, as `git merge` does. The feature branch is deleted
+/// on success. The target tree is checked out before the branch moves: moving the ref first and
+/// checking out after leaves new files out (plan 34 Phase 2).
+// spec: ordin-desktop/components/ProjectService#PRJ-FBR-7
+// spec: ordin-desktop/components/ProjectService#PRJ-FBR-8
+pub(crate) fn merge_branch(
+    path: &Path,
+    base: &str,
+    branch: &str,
+) -> Result<MergeDone, ProjectError> {
+    if !branch_exists(path, base)? {
+        return Err(ProjectError::BaseBranchMissing);
+    }
+    if !branch_exists(path, branch)? {
+        return Err(ProjectError::RunBranchMissing);
+    }
+    switch_branch(path, base)?;
+    let repo = open(path)?;
+    let theirs = repo
+        .find_branch(branch, BranchType::Local)
+        .map_err(failed)?
+        .get()
+        .peel_to_commit()
+        .map_err(failed)?;
+    let annotated = repo.find_annotated_commit(theirs.id()).map_err(failed)?;
+    let (analysis, _) = repo.merge_analysis(&[&annotated]).map_err(failed)?;
+    if analysis.is_up_to_date() {
+        delete_branch(path, branch)?;
+        let head = head_commit(path)?;
+        return Ok(MergeDone::Merged {
+            commit: head,
+            fast_forward: true,
+        });
+    }
+    if analysis.is_fast_forward() {
+        let mut checkout = CheckoutBuilder::new();
+        checkout.safe();
+        repo.checkout_tree(theirs.as_object(), Some(&mut checkout))
+            .map_err(|error| match error.code() {
+                ErrorCode::Conflict | ErrorCode::Uncommitted | ErrorCode::Modified => {
+                    ProjectError::WorkingCopyDirty
+                }
+                _ => failed(error),
+            })?;
+        repo.find_reference(&format!("refs/heads/{base}"))
+            .and_then(|mut r| r.set_target(theirs.id(), "ordin: fast-forward").map(|_| ()))
+            .map_err(failed)?;
+        delete_branch(path, branch)?;
+        return Ok(MergeDone::Merged {
+            commit: theirs.id().to_string(),
+            fast_forward: true,
+        });
+    }
+    let mut checkout = CheckoutBuilder::new();
+    checkout
+        .safe()
+        .allow_conflicts(true)
+        .conflict_style_merge(true);
+    repo.merge(&[&annotated], None, Some(&mut checkout))
+        .map_err(failed)?;
+    let mut index = repo.index().map_err(failed)?;
+    if index.has_conflicts() {
+        let mut files = Vec::new();
+        for conflict in index.conflicts().map_err(failed)? {
+            let conflict = conflict.map_err(failed)?;
+            let entry = conflict.our.or(conflict.their).or(conflict.ancestor);
+            if let Some(entry) = entry {
+                files.push(String::from_utf8_lossy(&entry.path).replace('\\', "/"));
+            }
+        }
+        files.sort();
+        files.dedup();
+        return Ok(MergeDone::Conflict { files });
+    }
+    let tree = repo
+        .find_tree(index.write_tree().map_err(failed)?)
+        .map_err(failed)?;
+    let ours = repo
+        .head()
+        .and_then(|h| h.peel_to_commit())
+        .map_err(failed)?;
+    let signature = repo.signature().map_err(failed)?;
+    let id = repo
+        .commit(
+            Some("HEAD"),
+            &signature,
+            &signature,
+            &format!("Merge {branch} into {base}"),
+            &tree,
+            &[&ours, &theirs],
+        )
+        .map_err(failed)?;
+    repo.cleanup_state().map_err(failed)?;
+    delete_branch(path, branch)?;
+    Ok(MergeDone::Merged {
+        commit: id.to_string(),
+        fast_forward: false,
+    })
+}
+
+/// The commits `MERGE_HEAD` names while a merge is in progress; empty otherwise.
+fn merge_heads(repo: &Repository) -> Vec<Oid> {
+    if repo.state() != git2::RepositoryState::Merge {
+        return Vec::new();
+    }
+    std::fs::read_to_string(repo.path().join("MERGE_HEAD"))
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|line| Oid::from_str(line.trim()).ok())
+        .collect()
+}
+
+/// Whether a merge of `branch` is in progress in the folder (`MERGE_HEAD` names its head).
+pub(crate) fn merge_in_progress(path: &Path) -> Result<bool, ProjectError> {
+    let repo = open(path)?;
+    Ok(repo.state() == git2::RepositoryState::Merge)
+}
+
+/// PRJ-FBR-9: aborts a merge in progress (back to the base branch's head, conflicted files
+/// cleaned), else checks `base` out forcing only the files the feature branch changed, then deletes
+/// `branch` with everything on it.
+// spec: ordin-desktop/components/ProjectService#PRJ-FBR-9
+pub(crate) fn discard_branch(
+    path: &Path,
+    base: &str,
+    branch: &str,
+    changed: &[String],
+) -> Result<(), ProjectError> {
+    if !branch_exists(path, base)? {
+        return Err(ProjectError::BaseBranchMissing);
+    }
+    let repo = open(path)?;
+    if repo.state() == git2::RepositoryState::Merge {
+        let head = repo
+            .head()
+            .and_then(|h| h.peel_to_commit())
+            .map_err(failed)?;
+        repo.reset(head.as_object(), git2::ResetType::Hard, None)
+            .map_err(failed)?;
+        repo.cleanup_state().map_err(failed)?;
+    } else {
+        let target = repo
+            .find_branch(base, BranchType::Local)
+            .map_err(failed)?
+            .get()
+            .peel_to_tree()
+            .map_err(failed)?;
+        let mut checkout = CheckoutBuilder::new();
+        checkout.force().remove_untracked(true);
+        for file in changed {
+            checkout.path(file);
+        }
+        if !changed.is_empty() {
+            repo.checkout_tree(target.as_object(), Some(&mut checkout))
+                .map_err(failed)?;
+        }
+        let mut safe = CheckoutBuilder::new();
+        safe.safe();
+        repo.checkout_tree(target.as_object(), Some(&mut safe))
+            .map_err(|error| match error.code() {
+                ErrorCode::Conflict | ErrorCode::Uncommitted | ErrorCode::Modified => {
+                    ProjectError::WorkingCopyDirty
+                }
+                _ => failed(error),
+            })?;
+        repo.set_head(&format!("refs/heads/{base}"))
+            .map_err(failed)?;
+    }
+    if checked_out_branch(path)?.as_deref() == Some(branch) {
+        repo.set_head(&format!("refs/heads/{base}"))
+            .map_err(failed)?;
+    }
+    delete_branch(path, branch)
+}
+
+/// PRJ-FBR-11: worktrees an earlier version left under `root`. Each one's uncommitted changes are
+/// committed on its own `ordin/` branch first, so nothing the person had not seen is lost; then the
+/// worktree is pruned with its folder. Branches are kept. Returns how many were pruned.
+// spec: ordin-desktop/components/ProjectService#PRJ-FBR-11
+pub(crate) fn prune_old_worktrees(path: &Path, root: &Path) -> Result<usize, ProjectError> {
+    let repo = open(path)?;
+    let names = repo.worktrees().map_err(failed)?;
+    let mut pruned = 0;
+    for at in 0..names.len() {
+        let Ok(Some(name)) = names.get(at) else {
+            continue;
+        };
+        let Ok(found) = repo.find_worktree(name) else {
+            continue;
+        };
+        let folder = found.path().to_path_buf();
+        if !under_root(&folder, root) {
+            continue;
+        }
+        if folder.exists() && !name.starts_with("base-") {
+            if let Err(error) = commit_run(&folder, "ordin: what this run left, kept on its branch")
+            {
+                crate::log::background_failed("prune_old_worktrees", error.code());
+                continue;
+            }
+        }
+        let mut options = WorktreePruneOptions::new();
+        options.valid(true).working_tree(true).locked(true);
+        found.prune(Some(&mut options)).map_err(failed)?;
+        if folder.exists() {
+            let _ = std::fs::remove_dir_all(&folder);
+        }
+        pruned += 1;
+    }
+    Ok(pruned)
 }
 
 /// One file's entries of a change set, as text.
@@ -591,10 +862,10 @@ fn hunk_text(patch: &Patch<'_>, index: usize) -> Result<String, git2::Error> {
     Ok(text)
 }
 
-/// The diff of `base_commit`'s tree to the worktree's working directory, untracked files included
+/// The diff of `base_commit`'s tree to the folder's working directory, untracked files included
 /// (Internal Logic 5.6): one entry per file per hunk; a binary file is one entry; a file with a hunk
 /// over 1 MiB is one entry that can only be taken whole.
-pub(crate) fn worktree_changes(
+pub(crate) fn folder_changes(
     worktree: &Path,
     base_commit: &str,
 ) -> Result<Vec<FileHunk>, ProjectError> {
@@ -879,8 +1150,11 @@ pub(crate) fn commit_all(path: &Path, message: &str) -> Result<CommitSummary, Pr
         Err(error) if error.code() == ErrorCode::UnbornBranch => None,
         Err(error) => return Err(failed(error)),
     };
+    // A merge in progress (a coding run's Merge stopped on a conflict, PRJ-FBR-7): the person's
+    // commit completes it, with the merged branch's head as the second parent.
+    let merged = merge_heads(&repo);
     let unchanged = match &parent {
-        Some(parent) => parent.tree_id() == tree_id,
+        Some(parent) => parent.tree_id() == tree_id && merged.is_empty(),
         None => repo.find_tree(tree_id).map_err(failed)?.is_empty(),
     };
     if unchanged {
@@ -888,7 +1162,12 @@ pub(crate) fn commit_all(path: &Path, message: &str) -> Result<CommitSummary, Pr
     }
     let tree = repo.find_tree(tree_id).map_err(failed)?;
     let signature = repo.signature().map_err(failed)?;
-    let parents: Vec<&git2::Commit<'_>> = parent.iter().collect();
+    let others = merged
+        .iter()
+        .map(|oid| repo.find_commit(*oid))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(failed)?;
+    let parents: Vec<&git2::Commit<'_>> = parent.iter().chain(others.iter()).collect();
     let id = repo
         .commit(
             Some("HEAD"),
@@ -899,6 +1178,9 @@ pub(crate) fn commit_all(path: &Path, message: &str) -> Result<CommitSummary, Pr
             &parents,
         )
         .map_err(failed)?;
+    if !merged.is_empty() {
+        repo.cleanup_state().map_err(failed)?;
+    }
     let created = repo.find_commit(id).map_err(failed)?;
     summary(&created)
 }
@@ -992,8 +1274,11 @@ pub(crate) fn commit_paths(
         }
     }
     let tree_id = chosen_index.write_tree_to(&repo).map_err(failed)?;
+    // A merge in progress (a coding run's Merge stopped on a conflict, PRJ-FBR-7): the person's
+    // commit completes it, with the merged branch's head as the second parent.
+    let merged = merge_heads(&repo);
     let unchanged = match &parent {
-        Some(parent) => parent.tree_id() == tree_id,
+        Some(parent) => parent.tree_id() == tree_id && merged.is_empty(),
         None => repo.find_tree(tree_id).map_err(failed)?.is_empty(),
     };
     if unchanged {
@@ -1001,7 +1286,12 @@ pub(crate) fn commit_paths(
     }
     let tree = repo.find_tree(tree_id).map_err(failed)?;
     let signature = repo.signature().map_err(failed)?;
-    let parents: Vec<&git2::Commit<'_>> = parent.iter().collect();
+    let others = merged
+        .iter()
+        .map(|oid| repo.find_commit(*oid))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(failed)?;
+    let parents: Vec<&git2::Commit<'_>> = parent.iter().chain(others.iter()).collect();
     let id = repo
         .commit(
             Some("HEAD"),
@@ -1012,6 +1302,9 @@ pub(crate) fn commit_paths(
             &parents,
         )
         .map_err(failed)?;
+    if !merged.is_empty() {
+        repo.cleanup_state().map_err(failed)?;
+    }
     let created = repo.find_commit(id).map_err(failed)?;
     summary(&created)
 }
@@ -1135,7 +1428,7 @@ pub(crate) fn push_branch(
     Ok(())
 }
 
-/// The folder of a worktree of this project under `root`, relative parts refused.
+/// Whether `path` lies under `root`, relative parts refused.
 pub(crate) fn under_root(path: &Path, root: &Path) -> bool {
     path.starts_with(root)
         && !path

@@ -73,6 +73,9 @@ pub struct Late {
     pub packages: OnceLock<Arc<ordin_package_catalogue::PackageCatalogue>>,
     /// Row 3.41.
     pub ordin_host: OnceLock<Arc<ordin_host::OrdinHost>>,
+    /// Row 3.41a: for *Needs you*'s expired team sign-ins (HomeAndSearch.md HS-TW-SY-1).
+    #[cfg(feature = "team-knowledge")]
+    pub team_knowledge: OnceLock<Arc<ordin_team_knowledge::TeamKnowledgeService>>,
     /// Row 3.43.
     pub setup: OnceLock<Arc<ordin_setup::SetupAssistant>>,
     /// Row 3.49: the Command Bridge's screen streams.

@@ -58,9 +58,34 @@ pub(crate) struct RepoRow {
     pub clone_path: String,
     pub state: AgentRepositoryState,
     pub added_at: Timestamp,
+    /// Team rows only: the folder whose `agents/<format>/` this row reads (CAT-TA-6).
+    pub team_folder: Option<String>,
 }
 
 impl RepoRow {
+    /// The prefix of every repository path this row reads: `<folder>/agents/<format>/` for a team
+    /// row (CAT-TA-6), empty for any other.
+    // spec: ordin-desktop/components/CatalogueService#CAT-TA-6
+    pub(crate) fn tree_prefix(&self) -> String {
+        match &self.team_folder {
+            Some(folder) if folder.is_empty() => format!("agents/{}/", enum_text(&self.format)),
+            Some(folder) => format!("{folder}/agents/{}/", enum_text(&self.format)),
+            None => String::new(),
+        }
+    }
+
+    /// The team source a team row belongs to.
+    pub(crate) fn team_source(&self) -> Option<crate::types::TeamAgentSource> {
+        self.team_folder
+            .as_ref()
+            .map(|folder| crate::types::TeamAgentSource {
+                host: self.host.clone(),
+                repository: self.repository.clone(),
+                branch: self.protected_branch.clone(),
+                folder: folder.clone(),
+            })
+    }
+
     pub(crate) fn is_bundled(&self) -> bool {
         self.id == BUNDLED_REPOSITORY_ID
     }
@@ -113,7 +138,7 @@ impl RepoRow {
 
 const REPO_COLUMNS: &str = "id, display_name, host, repository, protected_branch, format, \
     format_version, source, signed_merges_required, person_can_publish, person_can_curate, \
-    last_fetched_commit, profile_key, clone_path, state, added_at";
+    last_fetched_commit, profile_key, clone_path, state, added_at, team_folder";
 
 fn repo_from_row(row: &SqliteRow) -> Result<RepoRow, CatalogueError> {
     let id: String = row.try_get("id")?;
@@ -139,6 +164,7 @@ fn repo_from_row(row: &SqliteRow) -> Result<RepoRow, CatalogueError> {
         clone_path: row.try_get("clone_path")?,
         state: enum_from(&state).ok_or_else(|| corrupt("state"))?,
         added_at: parse_timestamp(&added_at)?,
+        team_folder: row.try_get("team_folder")?,
     })
 }
 

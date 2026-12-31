@@ -104,3 +104,13 @@ pub(crate) fn datastore_failed(id: ServerConnectionId, code: &'static str) {
         "conn.datastore_failed"
     );
 }
+
+/// A connected server did not say which teams this desktop belongs to.
+pub(crate) fn teams_unread(id: ServerConnectionId, code: &'static str) {
+    tracing::warn!(
+        component = MODULE,
+        server_connection_id = id.to_string().as_str(),
+        code,
+        "conn.teams_unread"
+    );
+}

@@ -12,6 +12,7 @@
   import { t } from '../../i18n/fluent';
   import type { AdoptItem, ServiceError } from '../../service-api/types.gen';
   import ConfirmDialog from '../ConfirmDialog.svelte';
+  import SaveButtons from '../SaveButtons.svelte';
   import ErrorLine from '../ErrorLine.svelte';
   import MarkdownEditor from '../../editor/MarkdownEditor.svelte';
   import { adoptEdit, type TeamController } from './team.svelte';
@@ -92,8 +93,7 @@
   {/if}
   <p>{t('team-adopt-help')}</p>
   <ErrorLine {error} />
-  <button type="button" onclick={cancel}>{t('confirm-cancel')}</button>
-  <button type="submit" data-default="true" disabled={busy}>{t('team-adopt-verb')}</button>
+  <SaveButtons verb={t('team-adopt-verb')} blocked={busy} oncancel={cancel} />
 </form>
 {#if confirmingDiscard}
   <ConfirmDialog title={t('edit-discard-title')} verb={t('edit-discard-verb')} cancelLabel={t('edit-keep-editing')} onconfirm={onclose} oncancel={() => (confirmingDiscard = false)} />

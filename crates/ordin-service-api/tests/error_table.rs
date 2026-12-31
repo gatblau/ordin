@@ -47,6 +47,8 @@ async fn body_too_large() {
         "localisation.import_language",
         "files.save_export",
         "files.save_exports",
+        // spec: ordin-desktop/components/ServiceApi#SVC-RG-5
+        "register.save_pdf",
     ] {
         let ok = accept_with(&body, routed, CallOrigin::LocalScreens).unwrap_err();
         assert_ne!(ok.code, "SVC_BODY_TOO_LARGE", "{routed}");
@@ -54,6 +56,17 @@ async fn body_too_large() {
         let refusal = accept_with(&big, routed, CallOrigin::LocalScreens).unwrap_err();
         assert_eq!(refusal.code, "SVC_BODY_TOO_LARGE", "{routed}");
     }
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-12
+    let ok = accept_with(
+        &vec![b' '; MAX_TEXT_SAVE_BODY_BYTES + 1],
+        "files.save_picture",
+        CallOrigin::LocalScreens,
+    )
+    .unwrap_err();
+    assert_ne!(ok.code, "SVC_BODY_TOO_LARGE");
+    let big = vec![b' '; ordin_service_api::MAX_PICTURE_BODY_BYTES + 1];
+    let refusal = accept_with(&big, "files.save_picture", CallOrigin::LocalScreens).unwrap_err();
+    assert_eq!(refusal.code, "SVC_BODY_TOO_LARGE");
 }
 
 // Row: body not an envelope, unknown envelope field, input shape or rule fails.

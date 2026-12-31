@@ -1,9 +1,10 @@
 //! The DDL of the SQL storage (MemoryService spec, *Data Model* §B), one step per dialect.
 //!
-//! §B is the SurrealQL schema of `migrations/0001` to `0006` translated one for one, with a `mem_`
-//! prefix so the tables sit apart from the host's own in a shared database file. The steps are handed
-//! to the host's migrator through `SqlStorage::migrations`; the storage itself never runs DDL, so a
-//! later change (M-6 onwards) appends a step here rather than editing this one.
+//! §B is the schema of the former SurrealDB migrations `0001` to `0006` (removed with that store,
+//! memory ADR-023) translated one for one, with a `mem_` prefix so the tables sit apart from the
+//! host's own in a shared database file. The steps are handed to the host's migrator through
+//! `SqlStorage::migrations`; the storage itself never runs DDL, so a later change (M-6 onwards)
+//! appends a step here rather than editing this one.
 
 /// The label of the one step §B defines. The host numbers the steps it applies; this names the step
 /// after the SurrealDB migration it was translated from.

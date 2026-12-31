@@ -195,7 +195,7 @@ pub(crate) async fn start_with_defaults(
 ) -> Result<OrganisationProfileService, crate::ProfileError> {
     OrganisationProfileService::start(
         ProfileMode::Read {
-            pool: pool.clone(),
+            pool: pool.clone().into(),
             data_root: root.to_path_buf(),
             http: reqwest::Client::new(),
             build_defaults,

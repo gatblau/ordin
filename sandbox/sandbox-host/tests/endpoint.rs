@@ -159,6 +159,7 @@ fn test_config(socket: String, token: String) -> Config {
         wasm_max_memory_bytes: 536_870_912,
         wasm_deadline_seconds: 60,
         guest_artifact_digest: "unused".into(),
+        shell_guest_artifact_digest: None,
         otlp_endpoint: None,
         audit_hmac_key: vec![1, 2, 3, 4],
         log_level: "info".into(),

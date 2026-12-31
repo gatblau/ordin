@@ -295,10 +295,10 @@ async fn happy_path_a_plan_is_stated_and_marked() {
         )
         .await;
     assert_eq!(
-        text_of(&answer),
+        words_of(&answer),
         "Plan noted: 3 steps. Mark each step now when you start it and done when it is finished (plan action mark), so the person can follow your progress."
     );
-    assert_eq!(answer["result"]["structuredContent"]["plan_version"], 1);
+    assert_eq!(structured_of(&answer)["plan_version"], 1);
     let steps = env.journal.current_plan(session.run).await.unwrap();
     assert_eq!(steps.len(), 3);
     assert!(steps
@@ -316,7 +316,7 @@ async fn happy_path_a_plan_is_stated_and_marked() {
         )
         .await;
     assert!(!is_error(&first), "{first}");
-    assert_eq!(text_of(&first), "Marked step 1 now.");
+    assert_eq!(words_of(&first), "Marked step 1 now.");
     assert!(!call_codes(session.run).contains(&"MCP_PLAN_ONE_NOW".to_owned()));
     let second = bridge
         .call(
@@ -326,8 +326,57 @@ async fn happy_path_a_plan_is_stated_and_marked() {
         )
         .await;
     assert!(is_error(&second));
-    assert_eq!(text_of(&second), "Mark step 2 done or skipped first.");
+    assert_eq!(
+        text_of(&second),
+        "Step 1 is in progress: mark it done or skipped first."
+    );
     assert!(call_codes(session.run).contains(&"MCP_PLAN_ONE_NOW".to_owned()));
+}
+
+// Scenario: Happy path — steps go straight to done
+// spec: ordin-desktop/components/McpFront#MCP_PLAN_STEP_CLOSED
+#[tokio::test]
+async fn happy_path_steps_go_straight_to_done() {
+    let (env, _s, _m) = started(|_| {}).await;
+    let session = env.open(&[], &[]).await;
+    let mut bridge = session.connect("work").await;
+    let stated = bridge
+        .call(
+            1,
+            "plan",
+            json!({"action": "state", "steps": ["One", "Two", "Three", "Four", "Five", "Six"]}),
+        )
+        .await;
+    assert!(!is_error(&stated), "{stated}");
+    let marks = [(1, "done"), (3, "done"), (5, "done"), (6, "skipped")];
+    for (i, (position, mark)) in marks.iter().enumerate() {
+        let answer = bridge
+            .call(
+                2 + i as i64,
+                "plan",
+                json!({"action": "mark", "position": position, "mark": mark}),
+            )
+            .await;
+        assert!(!is_error(&answer), "step {position}: {answer}");
+    }
+    let steps = env.journal.current_plan(session.run).await.unwrap();
+    assert!(steps
+        .iter()
+        .all(|s| s.mark != ordin_types::wire::run::StepMark::Now));
+    // A done step marked again is refused with its own code.
+    let again = bridge
+        .call(
+            9,
+            "plan",
+            json!({"action": "mark", "position": 3, "mark": "now"}),
+        )
+        .await;
+    assert!(is_error(&again));
+    assert_eq!(
+        text_of(&again),
+        "Step 3 is already done or skipped, or the task has ended; it cannot be marked again."
+    );
+    assert!(call_codes(session.run).contains(&"MCP_PLAN_STEP_CLOSED".to_owned()));
 }
 
 fn rejection_at_part_one() -> BlockRejection {
@@ -356,10 +405,7 @@ async fn edge_a_report_with_one_failing_part_is_shown_without_it() {
     let answer = bridge.call(1, "report", report_block(3)).await;
     assert!(!is_error(&answer), "{answer}");
     assert_eq!(
-        answer["result"]["structuredContent"]["left_out"]
-            .as_array()
-            .unwrap()
-            .len(),
+        structured_of(&answer)["left_out"].as_array().unwrap().len(),
         1
     );
     assert!(text_of(&answer).starts_with("Shown: Quarter."));
@@ -400,18 +446,12 @@ async fn edge_a_report_too_large_for_one_event_is_announced_by_id() {
     let available = env.events("block_available").await;
     assert_eq!(available.len(), 1);
     assert_eq!(available[0]["workspace_id"], session.workspace.to_string());
-    assert_eq!(
-        available[0]["block_id"],
-        answer["result"]["structuredContent"]["block_id"]
-    );
+    assert_eq!(available[0]["block_id"], structured_of(&answer)["block_id"]);
     assert!(env.events("block_shown").await.is_empty());
     let calls = kept.calls();
     assert_eq!(calls.len(), 1, "kept once");
     assert_eq!(calls[0].0, session.workspace);
-    assert_eq!(
-        json!(calls[0].1),
-        answer["result"]["structuredContent"]["block_id"]
-    );
+    assert_eq!(json!(calls[0].1), structured_of(&answer)["block_id"]);
     assert_eq!(
         serde_json::to_value(&calls[0].2).unwrap(),
         serde_json::to_value(Block::Table(table)).unwrap(),
@@ -729,6 +769,60 @@ async fn edge_a_tools_changed_whose_offer_fails_withdraws_the_providers_tools() 
     let answer = bridge.call(5, "email_search", q("x")).await;
     assert!(is_error(&answer));
     assert_eq!(call_codes(session.run), ["MCP_TOOL_NOT_OFFERED"]);
+}
+
+// Scenario: a server launched ahead of its tools
+// spec: ordin-desktop/components/McpFront#MCP-LS-2
+// spec: ordin-desktop/components/McpFront#MCP-LS-3
+#[tokio::test]
+async fn a_server_launched_ahead_has_no_tool_until_one_is_offered() {
+    let mail = mail_provider();
+    mail.set_offer(|_| Ok(vec![]));
+    let name = |raw: &str| ServerName::new(raw).unwrap();
+    *mail.ahead.lock().unwrap() = vec![name("mail")];
+    let other = TestProvider::new("other", vec![server("other", vec![spec("one", true)])]);
+    other.set_offer(|_| Ok(vec![]));
+    let (env, _s, _m) = started_with(|_| {}, vec![mail.clone(), other.clone()]).await;
+    let session = env.open(&[], &[]).await;
+    let names = |of: &Opened| -> Vec<String> {
+        let servers = of.config.servers.iter();
+        servers.map(|s| s.name.as_str().to_owned()).collect()
+    };
+    // The one that names no server is not launched.
+    assert!(names(&session).contains(&"mail".to_owned()));
+    assert!(!names(&session).contains(&"other".to_owned()));
+    let tools = env.front.offered_tools(session.run).unwrap();
+    assert!(!tools.iter().any(|t| t.server.as_str() == "mail"));
+    let mut bridge = session.connect("mail").await;
+    assert!(bridge.list().await.is_empty());
+    let answer = bridge.call(5, "email_search", q("x")).await;
+    assert!(is_error(&answer));
+    assert_eq!(call_codes(session.run), ["MCP_TOOL_NOT_OFFERED"]);
+    assert_eq!(mail.call_count(), 0);
+
+    mail.set_offer(|_| Ok(vec![key("mail", "email_search")]));
+    env.front.tools_changed(&name("mail"));
+    let note = bridge.recv().await;
+    assert_eq!(note["method"], "notifications/tools/list_changed");
+    assert_eq!(bridge.list().await, ["email_search"]);
+    assert!(!is_error(&bridge.call(6, "email_search", q("x")).await));
+}
+
+// spec: ordin-desktop/components/McpFront#MCP-LS-2
+#[tokio::test]
+async fn a_provider_can_only_launch_its_own_servers_ahead() {
+    let mail = mail_provider();
+    mail.set_offer(|_| Ok(vec![]));
+    let name = |raw: &str| ServerName::new(raw).unwrap();
+    *mail.ahead.lock().unwrap() = vec![name("other"), name("nobody_ahead")];
+    let other = TestProvider::new("other", vec![server("other", vec![spec("one", true)])]);
+    other.set_offer(|_| Ok(vec![]));
+    let (env, _s, _m) = started_with(|_| {}, vec![mail, other]).await;
+    let session = env.open(&[], &[]).await;
+    for server in &session.config.servers {
+        assert!(!["other", "nobody_ahead"].contains(&server.name.as_str()));
+    }
+    assert!(!log_lines(&["mcp_front.offer_ignored", "nobody_ahead"]).is_empty());
 }
 
 #[tokio::test]

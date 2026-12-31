@@ -1,0 +1,379 @@
+{
+  "data": [
+    {
+      "createdAt": "2030-01-01T00:00:00Z",
+      "defaultSharingPriority": null,
+      "description": null,
+      "groupKey": "reporting.landscape.example",
+      "i18nKey": null,
+      "id": "00000000-0000-4000-8000-000000000001",
+      "lastUpdateUserId": "00000000-0000-4000-8000-000000000002",
+      "message": null,
+      "name": "Landscape",
+      "oDataEnabled": false,
+      "odataEnabled": false,
+      "permittedReadUserIds": [],
+      "permittedWriteUserIds": [],
+      "predefined": true,
+      "readonly": false,
+      "referencedFactSheetIds": [],
+      "replaySequence": 1,
+      "state": {},
+      "temporary": false,
+      "type": "REPORTING",
+      "updatedAt": "2030-01-01T00:00:00Z",
+      "user": {
+        "displayName": "Sam Demo",
+        "email": "person@example.com",
+        "firstName": "Sam",
+        "id": "00000000-0000-4000-8000-000000000002",
+        "lastName": "Demo",
+        "role": "ADMIN",
+        "status": "ACTIVE",
+        "technicalUser": false,
+        "userName": "person@example.com"
+      },
+      "userId": "00000000-0000-4000-8000-000000000002",
+      "version": 1,
+      "views": 1,
+      "workingCopy": null
+    },
+    {
+      "createdAt": "2030-01-01T00:00:00Z",
+      "defaultSharingPriority": null,
+      "description": "",
+      "groupKey": "reporting.landscape.example",
+      "i18nKey": null,
+      "id": "00000000-0000-4000-8000-000000000003",
+      "lastUpdateUserId": "00000000-0000-4000-8000-000000000004",
+      "message": null,
+      "name": "Business capabilities by lifecycle (example report)",
+      "oDataEnabled": false,
+      "odataEnabled": false,
+      "permittedReadUserIds": [],
+      "permittedWriteUserIds": [],
+      "predefined": true,
+      "readonly": false,
+      "referencedFactSheetIds": [],
+      "replaySequence": 1,
+      "state": {
+        "customDropdownSelections": {},
+        "customState": {
+          "aggregateProperties": {
+            "left": false,
+            "right": false
+          },
+          "depthLevel": 1,
+          "itemLabel": "name-tag",
+          "itemSort": "alphabetic",
+          "layoutMode": "col",
+          "properties": {
+            "left": "lifecycle"
+          },
+          "showChanged": false,
+          "showContextChildren": true,
+          "sidePaneFieldsConfiguration": {
+            "BusinessCapability": {
+              "appliedFields": [
+                "strategicImportanceField",
+                "currentMaturityFieldValue"
+              ],
+              "appliedRelations": []
+            }
+          },
+          "strictDepth": true,
+          "suggestions": {
+            "enabled": false,
+            "options": []
+          },
+          "timeline": {
+            "type": "default",
+            "value": {
+              "dates": [
+                "today"
+              ]
+            }
+          },
+          "view": "lifecycle-example-view-01",
+          "viewAggregationSelection": {
+            "type": "default_from_meta_model"
+          },
+          "viewZoom": 90,
+          "wrapCluster": true,
+          "xAxis": {
+            "hideIfEmpty": true,
+            "label": "none",
+            "resource": "BusinessCapability.example.resource.key"
+          }
+        },
+        "filters": {
+          "reporting.BusinessCapability": {
+            "compositeFilter": {
+              "group": {
+                "elements": [
+                  {
+                    "filter": {
+                      "elements": [
+                        {
+                          "facetKey": "FactSheetTypes",
+                          "keys": [
+                            "BusinessCapability"
+                          ],
+                          "operator": "OR"
+                        }
+                      ],
+                      "operator": "AND"
+                    }
+                  },
+                  {
+                    "filter": {
+                      "elements": [
+                        {
+                          "facetKey": "lxState",
+                          "keys": [
+                            "APPROVED",
+                            "BROKEN_QUALITY_SEAL"
+                          ],
+                          "operator": "OR"
+                        }
+                      ],
+                      "operator": "AND"
+                    }
+                  },
+                  {
+                    "filter": {
+                      "elements": [
+                        {
+                          "facetKey": "hierarchyLevel",
+                          "keys": [
+                            "1",
+                            "2"
+                          ],
+                          "operator": "OR"
+                        }
+                      ],
+                      "operator": "AND"
+                    }
+                  }
+                ],
+                "operator": "AND"
+              }
+            },
+            "facetFilter": [
+              {
+                "facetKey": "FactSheetTypes",
+                "keys": [
+                  "BusinessCapability"
+                ],
+                "operator": "OR"
+              },
+              {
+                "facetKey": "hierarchyLevel",
+                "keys": [
+                  "1",
+                  "2"
+                ],
+                "operator": "OR"
+              }
+            ],
+            "factSheetIds": [
+              "00000000-0000-4000-8000-000000000005",
+              "00000000-0000-4000-8000-000000000006",
+              "00000000-0000-4000-8000-000000000007"
+            ],
+            "fullTextSearchTerm": null,
+            "sorting": []
+          }
+        },
+        "views": {}
+      },
+      "temporary": false,
+      "type": "REPORTING",
+      "updatedAt": "2030-01-01T00:00:00Z",
+      "user": {
+        "displayName": "Alex Example",
+        "email": "person@example.com",
+        "firstName": "Alex",
+        "id": "00000000-0000-4000-8000-000000000004",
+        "lastName": "Example",
+        "role": "MEMBER",
+        "status": "ACTIVE",
+        "technicalUser": false,
+        "userName": "person@example.com"
+      },
+      "userId": "00000000-0000-4000-8000-000000000004",
+      "version": 2,
+      "views": 2,
+      "workingCopy": null
+    },
+    {
+      "createdAt": "2030-01-01T00:00:00Z",
+      "defaultSharingPriority": null,
+      "description": "",
+      "groupKey": "reporting.landscape.example",
+      "i18nKey": null,
+      "id": "00000000-0000-4000-8000-000000000008",
+      "lastUpdateUserId": "00000000-0000-4000-8000-000000000004",
+      "message": null,
+      "name": "Copy of business capabilities by lifecycle (example report)",
+      "oDataEnabled": false,
+      "odataEnabled": false,
+      "permittedReadUserIds": [],
+      "permittedWriteUserIds": [],
+      "predefined": false,
+      "readonly": false,
+      "referencedFactSheetIds": [],
+      "replaySequence": 1,
+      "state": {
+        "customDropdownSelections": {},
+        "customState": {
+          "aggregateProperties": {
+            "left": false,
+            "right": false
+          },
+          "depthLevel": 1,
+          "itemLabel": "name-tag",
+          "itemSort": "alphabetic",
+          "layoutMode": "col",
+          "properties": {
+            "left": "lifecycle"
+          },
+          "showChanged": false,
+          "showContextChildren": true,
+          "sidePaneFieldsConfiguration": {
+            "BusinessCapability": {
+              "appliedFields": [
+                "strategicImportanceField",
+                "currentMaturityFieldValue"
+              ],
+              "appliedRelations": []
+            }
+          },
+          "strictDepth": true,
+          "suggestions": {
+            "enabled": false,
+            "options": []
+          },
+          "timeline": {
+            "type": "default",
+            "value": {
+              "dates": [
+                "today"
+              ]
+            }
+          },
+          "view": "lifecycle-example-view-01",
+          "viewAggregationSelection": {
+            "type": "default_from_meta_model"
+          },
+          "viewZoom": 90,
+          "wrapCluster": true,
+          "xAxis": {
+            "hideIfEmpty": true,
+            "label": "none",
+            "resource": "BusinessCapability.example.resource.key"
+          }
+        },
+        "filters": {
+          "reporting.BusinessCapability": {
+            "compositeFilter": {
+              "group": {
+                "elements": [
+                  {
+                    "filter": {
+                      "elements": [
+                        {
+                          "facetKey": "FactSheetTypes",
+                          "keys": [
+                            "BusinessCapability"
+                          ],
+                          "operator": "OR"
+                        }
+                      ],
+                      "operator": "AND"
+                    }
+                  },
+                  {
+                    "filter": {
+                      "elements": [
+                        {
+                          "facetKey": "lxState",
+                          "keys": [
+                            "APPROVED",
+                            "BROKEN_QUALITY_SEAL"
+                          ],
+                          "operator": "OR"
+                        }
+                      ],
+                      "operator": "AND"
+                    }
+                  },
+                  {
+                    "filter": {
+                      "elements": [
+                        {
+                          "facetKey": "hierarchyLevel",
+                          "keys": [
+                            "1",
+                            "2"
+                          ],
+                          "operator": "OR"
+                        }
+                      ],
+                      "operator": "AND"
+                    }
+                  }
+                ],
+                "operator": "AND"
+              }
+            },
+            "facetFilter": [
+              {
+                "facetKey": "FactSheetTypes",
+                "keys": [
+                  "BusinessCapability"
+                ],
+                "operator": "OR"
+              },
+              {
+                "facetKey": "hierarchyLevel",
+                "keys": [
+                  "1",
+                  "2"
+                ],
+                "operator": "OR"
+              }
+            ],
+            "factSheetIds": [
+              "00000000-0000-4000-8000-000000000009"
+            ],
+            "fullTextSearchTerm": null,
+            "sorting": []
+          }
+        },
+        "views": {}
+      },
+      "temporary": false,
+      "type": "REPORTING",
+      "updatedAt": "2030-01-01T00:00:00Z",
+      "user": {
+        "displayName": "Alex Example",
+        "email": "person@example.com",
+        "firstName": "Alex",
+        "id": "00000000-0000-4000-8000-000000000004",
+        "lastName": "Example",
+        "role": "MEMBER",
+        "status": "ACTIVE",
+        "technicalUser": false,
+        "userName": "person@example.com"
+      },
+      "userId": "00000000-0000-4000-8000-000000000004",
+      "version": 1,
+      "views": 3,
+      "workingCopy": null
+    }
+  ],
+  "status": "OK",
+  "total": 42,
+  "type": "Bookmark"
+}

@@ -3,7 +3,7 @@
 //! fails a call when the test has named that call in [`Fails`].
 #![allow(clippy::unwrap_used, clippy::expect_used, missing_docs)]
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -160,6 +160,10 @@ pub struct FakeSupervisor {
     pub answers: Mutex<std::collections::VecDeque<Result<String, String>>>,
     /// OH-STEER-2: each message told to a running run, in order.
     pub told: Mutex<Vec<(RunId, String)>>,
+    /// SUP-SA-1: the live children `children` answers, by parent run.
+    pub children: Mutex<HashMap<RunId, Vec<RunId>>>,
+    /// SUP-SA-2: each `set_waiting` (n) and `clear_waiting` (0), in order.
+    pub waiting: Mutex<Vec<(RunId, u32)>>,
 }
 
 impl FakeSupervisor {
@@ -181,6 +185,8 @@ impl FakeSupervisor {
             asked: Mutex::new(vec![]),
             answers: Mutex::new(std::collections::VecDeque::new()),
             told: Mutex::new(vec![]),
+            children: Mutex::new(HashMap::new()),
+            waiting: Mutex::new(vec![]),
         }
     }
 
@@ -254,6 +260,21 @@ impl FakeSupervisor {
 
 #[async_trait::async_trait]
 impl SupervisorPort for FakeSupervisor {
+    async fn children(&self, run_id: RunId) -> Result<Vec<RunId>, DepError> {
+        Ok(self
+            .children
+            .lock()
+            .unwrap()
+            .get(&run_id)
+            .cloned()
+            .unwrap_or_default())
+    }
+    fn set_waiting(&self, run_id: RunId, n: u32) {
+        self.waiting.lock().unwrap().push((run_id, n));
+    }
+    fn clear_waiting(&self, run_id: RunId) {
+        self.waiting.lock().unwrap().push((run_id, 0));
+    }
     async fn start_conversation(&self, req: ConversationStart) -> Result<RunId, DepError> {
         self.f.check("supervisor.start_conversation")?;
         let run_id = RunId::new();
@@ -485,6 +506,8 @@ pub struct FakeInspector {
     pub f: Arc<Fails>,
     pub agents: Mutex<Vec<DirectoryAgent>>,
     pub memory: Mutex<HashMap<AgentInstanceId, DeclaredMemory>>,
+    /// OH-DC-1: the agents whose packages declare `conversation: direct`.
+    pub direct: Mutex<Vec<AgentInstanceId>>,
     pub changes: Mutex<Option<futures::channel::mpsc::UnboundedReceiver<WorkspaceId>>>,
     pub changes_tx: futures::channel::mpsc::UnboundedSender<WorkspaceId>,
 }
@@ -496,6 +519,7 @@ impl FakeInspector {
             f,
             agents: Mutex::new(vec![]),
             memory: Mutex::new(HashMap::new()),
+            direct: Mutex::new(vec![]),
             changes: Mutex::new(Some(rx)),
             changes_tx: tx,
         }
@@ -522,6 +546,10 @@ impl InspectorPort for FakeInspector {
         self.f.check("inspector.memory_contract")?;
         Ok(self.memory.lock().unwrap().get(&id).cloned())
     }
+    async fn conversation_direct(&self, id: AgentInstanceId) -> Result<bool, DepError> {
+        self.f.check("inspector.conversation_direct")?;
+        Ok(self.direct.lock().unwrap().contains(&id))
+    }
 }
 
 /// An installed agent of the directory.
@@ -530,6 +558,7 @@ pub fn agent(name: &str) -> DirectoryAgent {
         agent_instance_id: AgentInstanceId::new(),
         display_name: name.to_owned(),
         description: format!("{name} does its work."),
+        use_cases: vec![],
         plugin_name: Some(name.to_lowercase().replace(' ', "-")),
         commands: vec![],
         skills: vec![],
@@ -573,8 +602,18 @@ impl FakeUsage {
 
 #[async_trait::async_trait]
 impl UsagePort for FakeUsage {
-    fn choose_talking(&self, _harness: ordin_types::wire::run::AdapterKind) -> Option<LevelChoice> {
-        None
+    fn choose_ordin(
+        &self,
+        _harness: ordin_types::wire::run::AdapterKind,
+    ) -> Result<LevelChoice, DepError> {
+        self.f.check("usage.choose_ordin")?;
+        Ok(LevelChoice {
+            level: ordin_types::wire::run::ModelLevel::MostCapable,
+            model: None,
+            thinking: ordin_types::wire::run::ThinkingLevel::Automatic,
+            effort: None,
+            stepped_up: false,
+        })
     }
     async fn may_start_ordin_work(&self) -> Result<(), DepError> {
         self.f.check("usage.may_start_ordin_work")
@@ -655,6 +694,14 @@ pub struct FakeWorkspaces {
     pub grants: Mutex<Vec<ordin_types::domain::places::FolderGrant>>,
     /// OH-OUT-4: what `own_folder` answers; None answers `WS_NOT_FOUND`.
     pub own_folder: Mutex<Option<PlaceId>>,
+    /// OH-AU-2: what `principles` answers; None reads as no principle and the switch off.
+    pub principles: Mutex<Option<ordin_workspaces::WorkspacePrinciples>>,
+    /// Whether the person has hidden Minutes in the workspace.
+    pub minutes_hidden: std::sync::atomic::AtomicBool,
+    /// OH-AF-1: every file saved from an agent's own folder: (name, bytes, run).
+    pub agent_files_saved: Mutex<Vec<(String, Vec<u8>, RunId)>>,
+    /// OH-AF-1: the place the files are saved in; None, a new id each time.
+    pub agent_files_place: Mutex<Option<PlaceId>>,
 }
 
 #[async_trait::async_trait]
@@ -690,6 +737,21 @@ impl WorkspacesPort for FakeWorkspaces {
         Ok(self.documents.lock().unwrap().clone())
     }
     /// Records the call and keeps `folders[].granted` in step with it.
+    async fn save_from_agent_folder(
+        &self,
+        _id: WorkspaceId,
+        name: &str,
+        bytes: Vec<u8>,
+        run_id: RunId,
+    ) -> Result<(PlaceId, String), DepError> {
+        self.f.check("workspaces.save_from_agent_folder")?;
+        self.agent_files_saved
+            .lock()
+            .unwrap()
+            .push((name.to_owned(), bytes, run_id));
+        let place = self.agent_files_place.lock().unwrap().unwrap_or_default();
+        Ok((place, format!("Results/{name}")))
+    }
     async fn set_agent_grant(
         &self,
         _id: WorkspaceId,
@@ -709,6 +771,11 @@ impl WorkspacesPort for FakeWorkspaces {
         }
         Ok(())
     }
+    async fn minutes_shown(&self, _id: WorkspaceId) -> bool {
+        !self
+            .minutes_hidden
+            .load(std::sync::atomic::Ordering::SeqCst)
+    }
     async fn results_folder(&self, _id: WorkspaceId) -> Result<Option<PlaceId>, DepError> {
         self.f.check("workspaces.results_folder")?;
         Ok(*self.results_folder.lock().unwrap())
@@ -726,6 +793,21 @@ impl WorkspacesPort for FakeWorkspaces {
             .lock()
             .unwrap()
             .ok_or_else(|| DepError::new("WS_NOT_FOUND", false))
+    }
+    async fn principles(
+        &self,
+        id: WorkspaceId,
+    ) -> Result<ordin_workspaces::WorkspacePrinciples, DepError> {
+        self.f.check("workspaces.principles")?;
+        Ok(self.principles.lock().unwrap().clone().unwrap_or(
+            ordin_workspaces::WorkspacePrinciples {
+                workspace_id: id,
+                principles: Vec::new(),
+                boundaries: Vec::new(),
+                autonomy_on: false,
+                changed_at: None,
+            },
+        ))
     }
 }
 
@@ -748,6 +830,8 @@ pub struct FakeJournal {
     pub unknown_outcome: Mutex<Vec<RunId>>,
     /// What `run_code` answers, by run (OH-DLG-2).
     pub run_codes: Mutex<HashMap<RunId, String>>,
+    /// What `progress_lines` answers, by run, oldest first (OH-TALK-2).
+    pub progress: Mutex<HashMap<RunId, Vec<String>>>,
     /// The minutes `keep_minutes` was asked to keep (OH-MIN-2).
     #[cfg(feature = "minutes")]
     pub minutes: Mutex<Vec<ordin_journal::NewMinutes>>,
@@ -845,6 +929,18 @@ impl JournalPort for FakeJournal {
         self.f.check("journal.run_code")?;
         Ok(self.run_codes.lock().unwrap().get(&run_id).cloned())
     }
+    async fn progress_lines(&self, run_id: RunId, limit: u32) -> Result<Vec<String>, DepError> {
+        self.f.check("journal.progress_lines")?;
+        let all = self
+            .progress
+            .lock()
+            .unwrap()
+            .get(&run_id)
+            .cloned()
+            .unwrap_or_default();
+        let skip = all.len().saturating_sub(limit as usize);
+        Ok(all.into_iter().skip(skip).collect())
+    }
 }
 
 impl FakeJournal {
@@ -860,6 +956,9 @@ impl FakeJournal {
 
 // ---------------------------------------------------------------- Package Catalogue
 
+/// (repository, identifier, version, name) of a library agent.
+pub type LibraryIdentity = (AgentRepositoryRef, String, String, String);
+
 pub struct FakeCatalogue {
     pub f: Arc<Fails>,
     pub pending: Mutex<Vec<PendingChoice>>,
@@ -868,14 +967,36 @@ pub struct FakeCatalogue {
     pub matches: Mutex<HashMap<String, AgentMatch>>,
     pub identities: Mutex<HashMap<AgentInstanceId, (AgentRepositoryRef, String, String, String)>>,
     pub found: Mutex<Vec<AgentFound>>,
+    /// OH-WF-4: offered library agents by (repository, identifier); absent ones are unknown.
+    pub library: Mutex<HashMap<(AgentRepositoryId, String), LibraryIdentity>>,
     pub send_email: Mutex<Vec<AgentInstanceId>>,
     pub trials: Mutex<Vec<TrialInput>>,
+    /// OH-SA-1: each instance's direct sub-agents; absent instances have none.
+    pub sub_agents:
+        Mutex<HashMap<AgentInstanceId, Vec<ordin_package_catalogue::InstalledSubAgent>>>,
+    /// OH-DLG-4: the instances whose update waits for the person's choice.
+    pub update_waits: Mutex<Vec<AgentInstanceId>>,
 }
 
 #[async_trait::async_trait]
 impl CataloguePort for FakeCatalogue {
+    async fn sub_agents(
+        &self,
+        id: AgentInstanceId,
+    ) -> Result<Vec<ordin_package_catalogue::InstalledSubAgent>, DepError> {
+        Ok(self
+            .sub_agents
+            .lock()
+            .unwrap()
+            .get(&id)
+            .cloned()
+            .unwrap_or_default())
+    }
     async fn ensure_ready(&self, _id: AgentInstanceId) -> Result<(), DepError> {
         self.f.check("catalogue.ensure_ready")
+    }
+    async fn update_waits(&self, id: AgentInstanceId) -> bool {
+        self.update_waits.lock().unwrap().contains(&id)
     }
     async fn pending_choices(&self, _id: AgentInstanceId) -> Result<Vec<PendingChoice>, DepError> {
         self.f.check("catalogue.pending_choices")?;
@@ -938,6 +1059,19 @@ impl CataloguePort for FakeCatalogue {
     }
     async fn check_proposal(&self, _repo: AgentRepositoryId, _agent: &str) -> Result<(), DepError> {
         self.f.check("catalogue.check_proposal")
+    }
+    async fn library_agent(
+        &self,
+        repository: AgentRepositoryId,
+        identifier: &str,
+    ) -> Result<(AgentRepositoryRef, String, String, String), DepError> {
+        self.f.check("catalogue.library_agent")?;
+        self.library
+            .lock()
+            .unwrap()
+            .get(&(repository, identifier.to_owned()))
+            .cloned()
+            .ok_or_else(|| DepError::new("PKG_AGENT_UNKNOWN", false))
     }
     async fn can_send_email(&self, id: AgentInstanceId) -> bool {
         self.send_email.lock().unwrap().contains(&id)
@@ -1224,6 +1358,20 @@ pub struct FakeProjects {
     pub files: Mutex<Vec<ordin_projects::RepoFile>>,
     /// By file name: bytes and commit.
     pub contents: Mutex<HashMap<String, (Vec<u8>, String)>>,
+    /// Projects whose repository a run holds: a coding task started there waits (PRJ-FBR-3).
+    pub busy: Mutex<HashSet<ProjectId>>,
+    /// Coding tasks waiting for their repository.
+    pub waiting: Mutex<Vec<CodingTaskId>>,
+    pub started: tokio::sync::Notify,
+}
+
+impl FakeProjects {
+    /// The run ahead ended: every waiting task starts (ProjectService.md PRJ-FBR-3).
+    pub fn release_waiting(&self) {
+        self.busy.lock().unwrap().clear();
+        self.waiting.lock().unwrap().clear();
+        self.started.notify_waiters();
+    }
 }
 
 #[async_trait::async_trait]
@@ -1238,10 +1386,36 @@ impl ProjectsPort for FakeProjects {
     async fn start_coding_task(
         &self,
         req: ordin_projects::StartCodingTask,
-    ) -> Result<CodingTaskId, DepError> {
+    ) -> Result<crate::ports::StartedCoding, DepError> {
         self.f.check("projects.start_coding_task")?;
+        let repository_busy = self
+            .coding
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|c| c.project_id == req.project_id)
+            .map(|c| c.request.clone());
+        let busy = self.busy.lock().unwrap().contains(&req.project_id);
         self.coding.lock().unwrap().push(req);
-        Ok(CodingTaskId::new())
+        let id = CodingTaskId::new();
+        if busy {
+            self.waiting.lock().unwrap().push(id);
+        }
+        Ok(crate::ports::StartedCoding {
+            id,
+            waiting_for: if busy { repository_busy } else { None },
+        })
+    }
+    async fn wait_for_start(&self, task: CodingTaskId) -> Result<(), DepError> {
+        loop {
+            let notified = self.started.notified();
+            tokio::pin!(notified);
+            notified.as_mut().enable();
+            if !self.waiting.lock().unwrap().contains(&task) {
+                return Ok(());
+            }
+            notified.await;
+        }
     }
     async fn is_coding_task(&self, task_id: TaskId) -> Result<bool, DepError> {
         self.f.check("projects.is_coding_task")?;
@@ -1318,6 +1492,19 @@ pub struct FakeFiles {
     pub written_hashes: Mutex<HashMap<RunId, WrittenHashes>>,
     /// OH-SUB-6: each move, as (from, to folder).
     pub moved: Mutex<Vec<(String, String)>>,
+    /// OH-FIND-2: what `search` answers.
+    pub found: Mutex<ordin_files::SearchResults>,
+    /// OH-FIND-2: each search, as (places, query, limit).
+    pub searched: Mutex<Vec<(Vec<PlaceId>, String, u32)>>,
+    /// OH-SAVE-2: a place's kind by id; any other place is a working copy.
+    pub kinds: Mutex<HashMap<PlaceId, ordin_types::domain::places::PlaceKind>>,
+    /// OH-DEST-1: each folder made, as (place, path), in order; a path here already answers
+    /// `FILE_MOVE_NAME_TAKEN`.
+    pub created: Mutex<Vec<(PlaceId, String)>>,
+    /// OH-DEST-3: each folder removed, as (place, path), in order.
+    pub removed: Mutex<Vec<(PlaceId, String)>>,
+    /// OH-DEST-3: folders that are not empty, as paths.
+    pub not_empty: Mutex<Vec<String>>,
 }
 
 #[async_trait::async_trait]
@@ -1358,7 +1545,13 @@ impl FilesPort for FakeFiles {
             id: place_id,
             friendly_name: "Results".to_owned(),
             path,
-            kind: ordin_types::domain::places::PlaceKind::WorkingCopy,
+            kind: self
+                .kinds
+                .lock()
+                .unwrap()
+                .get(&place_id)
+                .copied()
+                .unwrap_or(ordin_types::domain::places::PlaceKind::WorkingCopy),
             added_at: Timestamp::now(),
         })
     }
@@ -1445,6 +1638,49 @@ impl FilesPort for FakeFiles {
         let name = from.rsplit('/').next().unwrap_or(from);
         Ok(format!("{to_folder}{name}"))
     }
+    async fn search(
+        &self,
+        place_ids: &[PlaceId],
+        query: &str,
+        limit: u32,
+    ) -> Result<ordin_files::SearchResults, DepError> {
+        self.searched
+            .lock()
+            .unwrap()
+            .push((place_ids.to_vec(), query.to_owned(), limit));
+        self.f.check("files.search")?;
+        Ok(self.found.lock().unwrap().clone())
+    }
+    async fn create_folder(
+        &self,
+        place_id: PlaceId,
+        parent: &str,
+        name: &str,
+    ) -> Result<(), DepError> {
+        self.f.check("files.create_folder")?;
+        let path = if parent.is_empty() {
+            name.to_owned()
+        } else {
+            format!("{parent}/{name}")
+        };
+        let mut created = self.created.lock().unwrap();
+        if created.iter().any(|(p, c)| *p == place_id && *c == path) {
+            return Err(DepError::new("FILE_MOVE_NAME_TAKEN", false));
+        }
+        created.push((place_id, path));
+        Ok(())
+    }
+    async fn remove_empty_folder(&self, place_id: PlaceId, path: &str) -> Result<(), DepError> {
+        self.f.check("files.remove_empty_folder")?;
+        if self.not_empty.lock().unwrap().iter().any(|p| p == path) {
+            return Err(DepError::new("FILE_FOLDER_NOT_EMPTY", false));
+        }
+        self.removed
+            .lock()
+            .unwrap()
+            .push((place_id, path.to_owned()));
+        Ok(())
+    }
 }
 
 // ---------------------------------------------------------------- Localisation
@@ -1493,9 +1729,25 @@ impl LocalisationPort for FakeLocalisation {
             LocMessage::TurnNoAnswer => {
                 return "I didn't get an answer back this time. Please send your message again. If it keeps happening, choose Save logs for support… in Settings › Diagnostics.".to_owned();
             }
+            LocMessage::TurnNoAnswerStillWorking { agents } => {
+                return format!("I lost track of this reply, but work is still going: {agents}. I'll tell you here when it finishes.");
+            }
             LocMessage::OutputFolderUnsorted => return "Unsorted".to_owned(),
+            LocMessage::DirectStart { agent } => {
+                return format!("You're now talking to {agent}. Press **Back to Ordin** or say \"back to Ordin\" at any time.");
+            }
+            LocMessage::DirectEnd => return "You're back with Ordin.".to_owned(),
+            LocMessage::DirectReturnPhrases => {
+                return "back to ordin|return to ordin|ordin".to_owned();
+            }
             LocMessage::TaskLost { agent } => {
                 return format!("Ordin lost track of {agent}'s task, so its end won't be shown here. Its files are still saved in the workspace's folder.");
+            }
+            LocMessage::LevelUnavailable => {
+                return "Ordin can't start: the model level it needs isn't available here. Check Settings › Usage, or ask whoever looks after your organisation profile.".to_owned();
+            }
+            LocMessage::AskedPerson { reason } => {
+                return crate::testkit::asked_person_sentence(*reason).to_owned();
             }
             _ => {}
         }
@@ -1608,6 +1860,10 @@ impl Fakes {
             results_folder: Mutex::new(None),
             grants: Mutex::new(vec![]),
             own_folder: Mutex::new(None),
+            principles: Mutex::new(None),
+            minutes_hidden: std::sync::atomic::AtomicBool::new(false),
+            agent_files_saved: Mutex::new(vec![]),
+            agent_files_place: Mutex::new(None),
         });
         let journal = Arc::new(FakeJournal {
             f: f.clone(),
@@ -1622,6 +1878,7 @@ impl Fakes {
             artefact_names: Mutex::new(vec![]),
             unknown_outcome: Mutex::new(vec![]),
             run_codes: Mutex::new(HashMap::new()),
+            progress: Mutex::new(HashMap::new()),
             #[cfg(feature = "minutes")]
             minutes: Mutex::new(vec![]),
         });
@@ -1632,8 +1889,11 @@ impl Fakes {
             matches: Mutex::new(HashMap::new()),
             identities: Mutex::new(HashMap::new()),
             found: Mutex::new(vec![]),
+            library: Mutex::new(HashMap::new()),
             send_email: Mutex::new(vec![]),
             trials: Mutex::new(vec![]),
+            sub_agents: Mutex::new(HashMap::new()),
+            update_waits: Mutex::new(vec![]),
         });
         let memory = Arc::new(FakeMemory {
             f: f.clone(),
@@ -1669,6 +1929,9 @@ impl Fakes {
             coding: Mutex::new(vec![]),
             files: Mutex::new(vec![]),
             contents: Mutex::new(HashMap::new()),
+            busy: Mutex::new(HashSet::new()),
+            waiting: Mutex::new(vec![]),
+            started: tokio::sync::Notify::new(),
         });
         let localisation = Arc::new(FakeLocalisation {
             f: f.clone(),
@@ -1695,6 +1958,18 @@ impl Fakes {
             subfolders: Mutex::new(HashMap::new()),
             written_hashes: Mutex::new(HashMap::new()),
             moved: Mutex::new(vec![]),
+            found: Mutex::new(ordin_files::SearchResults {
+                hits: vec![],
+                coverage: ordin_files::IndexCoverage {
+                    indexed: 0,
+                    total: 0,
+                },
+            }),
+            searched: Mutex::new(vec![]),
+            kinds: Mutex::new(HashMap::new()),
+            created: Mutex::new(vec![]),
+            removed: Mutex::new(vec![]),
+            not_empty: Mutex::new(vec![]),
         });
         let ports = Ports {
             supervisor: supervisor.clone(),
@@ -1759,6 +2034,8 @@ pub fn config() -> OrdinHostConfig {
         coordinator_turn_timeout: Duration::from_secs(5),
         repository_check_period: Duration::from_secs(900),
         max_waiting_messages: 5,
+        sandbox_offered: false,
+        agents_dir: None,
     }
 }
 
@@ -1770,5 +2047,26 @@ pub fn policy() -> OrdinHostPolicy {
         crew_defaults: limits(10, 30, 3),
         crew_maxima: limits(20, 60, 4),
         repository_profile_keys: vec!["company".to_owned()],
+    }
+}
+
+/// OH-AU-4, OH-DR-5: the en-GB sentences, as the fake localisation answers them.
+pub fn asked_person_sentence(reason: ordin_crew_orchestrator::AskedPersonReason) -> &'static str {
+    use ordin_crew_orchestrator::AskedPersonReason as R;
+    match reason {
+        R::TooFewOptions => "Ordin did not decide: the agent did not give clear options.",
+        R::NoOptionWithinBoundaries => {
+            "Ordin did not decide: every option breaks one of this workspace's boundaries."
+        }
+        R::Tie => "Ordin did not decide: the principles do not choose between these options.",
+        R::PrinciplesConflict => "Ordin did not decide: the principles point to different options.",
+        R::JudgementUnusable => "Ordin did not decide: it could not judge the options.",
+        R::GuidelinesConflict => "Ordin did not decide: its guidelines point to different options.",
+        R::Destructive => "Ordin did not decide: an option can't be undone, so this is yours.",
+        R::ScopeChange => "Ordin did not decide: the option changes what you asked for.",
+        R::NotCoveredAndMatters => {
+            "Ordin did not decide: nothing it follows covers this, and it changes the result."
+        }
+        R::AnswerLimit => "Ordin has answered five questions for this step, so it's asking you.",
     }
 }

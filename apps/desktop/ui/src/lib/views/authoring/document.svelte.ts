@@ -7,7 +7,7 @@
 // spec: ordin-desktop/components/ScreensModule#FILE_CHANGED_MEANWHILE
 // spec: ordin-desktop/components/ScreensModule#SM-SB-1
 // spec: ordin-desktop/components/ScreensModule#SM-CG-5
-import { exact, wellFormed } from '../../editor/confluence-storage';
+import { exact, hasDiagrams, wellFormed, type DiagramPreview } from '../../editor/confluence-storage';
 import { formatDate } from '../../format/intl';
 import { t } from '../../i18n/fluent';
 import { gitStateChanged } from '../../shell/code-tree.svelte';
@@ -20,6 +20,14 @@ export function originWords(origin: FileVersionOrigin): string {
   if (origin.kind === 'run') return t('doc-origin-agent');
   return t('doc-origin-app', { app: origin.app });
 }
+
+/**
+ * The endings of a document that is text and nothing else, as the File Service knows them (`is_text_kind`,
+ * without the web pages it cleans). Only these are edited as plain text: the preview of a Word file can be
+ * its words too, and saving those would destroy the file.
+ */
+// spec: ordin-desktop/components/ScreensModule#SM-ND-3
+const PLAIN_KINDS: ReadonlySet<string> = new Set(['txt', 'csv', 'json', 'yaml', 'yml', 'toml', 'xml', 'log', 'rs', 'go', 'py', 'js', 'ts', 'tsx', 'jsx', 'java', 'kt', 'swift', 'c', 'h', 'cpp', 'hpp', 'cs', 'rb', 'php', 'sh', 'sql', 'css', 'svelte']);
 
 export type OpenState = 'idle' | 'no_editor';
 
@@ -122,10 +130,26 @@ export class DocumentController {
     if (this.#exact?.source !== source) this.#exact = { source, ok: exact(source) };
     return this.#exact.ok;
   }
+  /** A linked Confluence page holding a Mermaid or draw.io macro: its reading view draws them (SM-CE-DG-7). */
+  // spec: ordin-desktop/components/ScreensModule#SM-CE-DG-7
+  get confluenceDiagrams(): boolean {
+    return this.isConfluencePage && this.preview?.kind === 'page' && hasDiagrams(this.preview.source);
+  }
+  /** One file of the page's place, for a diagram on the page (SM-CE-DG-2): its preview, or null when it cannot be read. */
+  readonly readFile = async (path: string): Promise<DiagramPreview | null> => {
+    const answer = await this.#handle.call('files.preview', { place_id: this.placeId, path });
+    return answer.kind === 'ok' ? answer.result : null;
+  };
   /** **Edit** is offered on a Markdown text preview that is not cut (SM-NS-4.6) and on a linked Confluence page that comes back exactly (SM-CE-1). */
   get canEdit(): boolean {
     if (this.isConfluencePage) return this.confluenceExact;
-    return this.preview?.kind === 'text' && this.preview.markdown && !this.preview.truncated;
+    return this.preview?.kind === 'text' && !this.preview.truncated && (this.preview.markdown || this.isPlainText);
+  }
+  /** SM-ND-3: a text document that is not Markdown, edited in a plain text field. One whose characters could not all be read is not: saving would lose them. */
+  // spec: ordin-desktop/components/ScreensModule#SM-ND-3
+  get isPlainText(): boolean {
+    const p = this.preview;
+    return p?.kind === 'text' && !p.markdown && PLAIN_KINDS.has(/\.([^./]+)$/.exec(this.path)?.[1]?.toLowerCase() ?? '') && !p.text.includes('\ufffd');
   }
   /** `doc-edit-not-exact` is drawn in place of **Edit** (SM-CE-1). */
   get notExact(): boolean {
@@ -241,8 +265,9 @@ export class DocumentController {
     if (!this.canEdit) return;
     const text = this.preview?.kind === 'page' ? this.preview.source : this.preview?.kind === 'text' ? this.preview.text : null;
     if (text === null) return;
-    this.#original = text;
-    this.draft = text;
+    // The text field knows `\n` only; the File Service puts back the line ends the file had (FS-ND-4).
+    this.#original = this.isPlainText ? text.replaceAll('\r\n', '\n') : text;
+    this.draft = this.#original;
     this.saveError = null;
     this.notSavedFormat = false;
     this.savedNotSent = false;

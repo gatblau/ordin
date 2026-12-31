@@ -1,10 +1,12 @@
 //! The event catalogue, its decoding from the Journal's records and its transport form
 //! (ServiceApi.md *Event catalogue*; Internal Logic 6–8).
 
+use ordin_types::domain::register::{TeamFunction, TeamRevision};
 use ordin_types::domain::{
-    ApprovalState, BrandPackSource, CredentialKind, CrewRunState, RunState, RunStep,
+    ApprovalState, BrandPackSource, CredentialKind, CrewRunState, HarnessKind, RunState, RunStep,
     ServerConnectionState,
 };
+use ordin_types::id::TeamId;
 use ordin_types::prelude::*;
 use ordin_types::wire::knowledge_query::UnansweredSource;
 use ordin_types::wire::{ApprovalCard, StartUpReportItem, StartUpSubject};
@@ -158,18 +160,30 @@ pub enum ServiceEvent {
         unanswered: Vec<UnansweredSource>,
     },
     /// Whether Ordin is working on a turn in a workspace, and what it is doing. Emitted by the Ordin
-    /// Host (ServiceApi.md SVC-WK-1, OrdinHost.md OH-WK-1); `doing` 1–80 characters.
+    /// Host (ServiceApi.md SVC-WK-1, OrdinHost.md OH-WK-1); `doing` 1–80 characters; `now` 1–160
+    /// characters, the latest progress line of Ordin's run (SVC-WK-3).
     // spec: ordin-desktop/components/ServiceApi#SVC-WK-1
     OrdinTurnChanged {
         workspace_id: WorkspaceId,
         state: OrdinTurnState,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         doing: Option<String>,
+        /// What Ordin's run is doing now, in the words a helper's run shows (SVC-WK-3).
+        // spec: ordin-desktop/components/ServiceApi#SVC-WK-3
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        now: Option<String>,
         since: Timestamp,
         /// Why the turn ended without an answer; only with `state` `idle` (SVC-WK-2).
         // spec: ordin-desktop/components/ServiceApi#SVC-WK-2
         #[serde(default, skip_serializing_if = "Option::is_none")]
         failure: Option<OrdinTurnFailure>,
+        /// What Ordin's run is waiting for; only with `state` `working` (SVC-WK-4).
+        // spec: ordin-desktop/components/ServiceApi#SVC-WK-4
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        waiting: Option<OrdinTurnWaiting>,
+        /// The harness to sign in to; only with `waiting` `sign_in` (SVC-WK-4).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        harness: Option<HarnessKind>,
     },
     /// The pages of a workspace changed: written, edited, removed or restored. Reload with
     /// `knowledge.list`. Emitted by the Knowledge Service (KnowledgeService.md KS-PC-1).
@@ -185,6 +199,74 @@ pub enum ServiceEvent {
         place_id: PlaceId,
         folders: Vec<String>,
     },
+    /// Who holds a workspace's conversation: the agent's name (1–120 characters) when Ordin has
+    /// handed it to an agent, none when it came back to Ordin. Emitted by the Ordin Host on hand-over
+    /// and return (OrdinHost.md OH-DC-2, OH-DC-5); an older client ignores the kind.
+    // spec: ordin-desktop/components/ServiceApi#SVC-AB-3
+    ConversationHeldChanged {
+        workspace_id: WorkspaceId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        agent_name: Option<String>,
+    },
+    /// Desktop only: Ordin's memory reached the protect level, a session or program was stopped at the
+    /// critical level, or memory fell back. Emitted by the program's memory watchdog (ServiceApi.md
+    /// SVC-MW-1, OrdinDesktop.md DSK-MW-6, DSK-MW-7); an older client ignores the kind.
+    // spec: ordin-desktop/components/ServiceApi#SVC-MW-1
+    MemoryAlert {
+        level: MemoryAlertLevel,
+        total_mb: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        unit: Option<MemoryAlertUnit>,
+    },
+    /// A team server's team has a newer revision; the modules that share with that team pull it. Sent
+    /// by the Remote API of a team-profile server only, never written to a journal: its envelope's
+    /// `seq` is the last journal sequence number received, and moves nothing (RemoteApi.md
+    /// RAPI-TS-2).
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-TS-2
+    // spec: ordin-desktop/components/ServerConnector#SC-TS-3
+    TeamRevision {
+        team_id: TeamId,
+        revision: TeamRevision,
+        function: TeamFunction,
+    },
+}
+
+/// The level `memory_alert` carries (SVC-MW-1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum MemoryAlertLevel {
+    /// The protect level is reached; the banner names the largest unit.
+    High,
+    /// The critical level was reached and Ordin stopped the unit.
+    CriticalStopped,
+    /// Memory fell below the protect level; the banner goes.
+    Clear,
+}
+
+/// What a `memory_alert` unit is (SVC-MW-1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum MemoryUnitKind {
+    /// An agent's session with every process under it.
+    AgentSession,
+    /// Another program Ordin started, with every process under it.
+    Helper,
+    /// Ordin's own process.
+    Ordin,
+}
+
+/// The growing or stopped part of Ordin's memory (SVC-MW-1).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct MemoryAlertUnit {
+    pub kind: MemoryUnitKind,
+    pub mb: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run_id: Option<RunId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
 }
 
 /// The state `ordin_turn_changed` carries (SVC-WK-1).
@@ -211,6 +293,20 @@ pub enum OrdinTurnFailure {
     EmptyReply,
     /// The run of Ordin ended while it was working.
     RunEnded,
+}
+
+/// What Ordin's run is waiting for while its turn is `working` (SVC-WK-4). A closed set: any other
+/// word fails decoding and is refused with `SVC_EVENT_INVALID`.
+// spec: ordin-desktop/components/ServiceApi#SVC-WK-4
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum OrdinTurnWaiting {
+    /// The harness is signed out; the person signs in.
+    SignIn,
+    /// An action waits for the person's approval.
+    Approval,
+    /// The decision is made elsewhere, in Slack.
+    DecisionElsewhere,
 }
 
 impl OrdinTurnFailure {
@@ -276,6 +372,9 @@ impl ServiceEvent {
             ServiceEvent::OrdinTurnChanged { .. } => EventKind::OrdinTurnChanged,
             ServiceEvent::KnowledgePagesChanged { .. } => EventKind::KnowledgePagesChanged,
             ServiceEvent::PlaceChanged { .. } => EventKind::PlaceChanged,
+            ServiceEvent::ConversationHeldChanged { .. } => EventKind::ConversationHeldChanged,
+            ServiceEvent::MemoryAlert { .. } => EventKind::MemoryAlert,
+            ServiceEvent::TeamRevision { .. } => EventKind::TeamRevision,
         }
     }
 
@@ -283,8 +382,9 @@ impl ServiceEvent {
     /// unknown kind string → `SVC_EVENT_INVALID`.
     pub fn from_journal(kind: &str, data: Value) -> Result<ServiceEvent, EventError> {
         let parsed = EventKind::parse(kind).ok_or_else(invalid)?;
-        // Only the Remote API makes `reset`; a Journal record of that kind is a defect.
-        if parsed == EventKind::Reset {
+        // Only the Remote API makes `reset` and `team_revision`; a Journal record of either kind is a
+        // defect.
+        if matches!(parsed, EventKind::Reset | EventKind::TeamRevision) {
             return Err(invalid());
         }
         let Value::Object(mut map) = data else {
@@ -344,22 +444,50 @@ impl ServiceEvent {
             }
             // spec: ordin-desktop/components/ServiceApi#SVC-WK-1
             // spec: ordin-desktop/components/ServiceApi#SVC-WK-2
+            // spec: ordin-desktop/components/ServiceApi#SVC-WK-3
             ServiceEvent::OrdinTurnChanged {
                 doing,
+                now,
                 state,
                 failure,
+                waiting,
+                harness,
                 ..
             } => {
                 doing
                     .as_ref()
                     .is_none_or(|d| (1..=80).contains(&d.chars().count()))
+                    && now
+                        .as_ref()
+                        .is_none_or(|n| (1..=160).contains(&n.chars().count()))
+                    && (now.is_none() || *state == OrdinTurnState::Working)
                     && (failure.is_none() || *state == OrdinTurnState::Idle)
+                    && (waiting.is_none() || *state == OrdinTurnState::Working)
+                    && (harness.is_none() || *waiting == Some(OrdinTurnWaiting::SignIn))
             }
             // SVC-FO-7: at most 50 folders, or `["*"]`.
             ServiceEvent::PlaceChanged { folders, .. } => {
                 (1..=50).contains(&folders.len())
                     && (folders.len() == 1 || !folders.iter().any(|f| f == "*"))
             }
+            // SVC-AB-3: the agent's name as the Ordin Host stores it, 1–120 characters.
+            ServiceEvent::ConversationHeldChanged { agent_name, .. } => agent_name
+                .as_ref()
+                .is_none_or(|n| (1..=120).contains(&n.chars().count())),
+            // spec: ordin-desktop/components/ServiceApi#SVC-MW-1
+            ServiceEvent::MemoryAlert { level, unit, .. } => match unit {
+                None => *level == MemoryAlertLevel::Clear,
+                Some(unit) => {
+                    let words = |w: &Option<String>| {
+                        w.as_ref()
+                            .is_none_or(|w| (1..=120).contains(&w.chars().count()))
+                    };
+                    *level != MemoryAlertLevel::Clear
+                        && words(&unit.agent)
+                        && words(&unit.name)
+                        && (unit.run_id.is_none() || unit.kind == MemoryUnitKind::AgentSession)
+                }
+            },
             _ => true,
         };
         if ok {

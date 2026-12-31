@@ -226,6 +226,8 @@ impl WorkspaceService {
         self.schedule_folder_syncs(&change).await;
         // WS-TW-3: a change on a results folder is recorded with the run that wrote it.
         self.results_place_change(&change).await;
+        // WS-SY-4: a change on a team documents folder is recorded as unsent.
+        self.documents_place_change(&change).await;
         // WS-GR-9 and WS-GR-10: an emptied folder Ordin made goes; a folder renamed or removed in
         // another app takes its groups' rows with it, before WS-LF-4 and WS-LF-5 refile the links.
         self.groups_for_place_change(&change).await;

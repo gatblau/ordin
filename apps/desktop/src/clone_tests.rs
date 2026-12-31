@@ -144,10 +144,15 @@ async fn owner_refusals_pass_through_with_their_sentence() {
     assert_eq!(unknown.code, "PROJ_CLONE_UNKNOWN");
     let unknown = call("projects.cancel_clone", id).await.unwrap_err();
     assert_eq!(unknown.code, "PROJ_CLONE_UNKNOWN");
-    let empty = call("projects.remote_branches", json!({ "address": "" }))
-        .await
-        .unwrap_err();
-    assert_eq!(empty.code, "SVC_INPUT_INVALID");
+    // An empty address is refused by the input check, which runs before the command is dispatched.
+    let mut empty = ordin_service_api::commands::projects::ProjectsRemoteBranchesInput {
+        address: String::new(),
+    };
+    let refused = ordin_service_api::CommandInput::check(&mut empty).unwrap_err();
+    assert_eq!(
+        (refused.code, refused.at.as_str()),
+        ("SVC_INPUT_INVALID", "/input/address")
+    );
 }
 
 // Smoke test 2026-12-06: a repository added to a workspace showed "That project wasn't found" under

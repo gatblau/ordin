@@ -240,6 +240,30 @@ impl OrdinHost {
             store::set_message_from_menu(&mut c, shown, menu.word()).await?;
         }
         self.note_persons_message(workspace_id, &text, &attachments);
+        // OH-DC-3, OH-DC-5: while an agent holds the conversation, the message is the agent's, or a
+        // return phrase that brings the conversation back and is not sent to the agent.
+        // spec: ordin-desktop/components/OrdinHost#OH-DC-3
+        // spec: ordin-desktop/components/OrdinHost#OH-DC-5
+        if let Some(held) = self.held(workspace_id) {
+            if self.is_return_phrase(&text) {
+                match self
+                    .return_conversation(
+                        workspace_id,
+                        crate::types::ReturnReason::PersonPhrase,
+                        true,
+                    )
+                    .await
+                {
+                    Ok(()) | Err(OhError::ConversationNotHeld) => {}
+                    Err(e) => return Err(e),
+                }
+                return Ok(OrdinSendMessageResult {
+                    accepted: true,
+                    position_in_queue: 0,
+                });
+            }
+            return Ok(self.send_to_held(workspace_id, &held, text).await);
+        }
         // Answered without the model: a single waiting question whose choice the text names.
         if self.ports.usage.answer_without_model() {
             let waiting = {
@@ -727,6 +751,27 @@ impl OrdinHost {
                 self.language_offer_answered(workspace_id, &tag, &name, &text)
                     .await
             }
+            // OH-DC-3: a block answer while an agent holds the conversation goes to the held run.
+            // spec: ordin-desktop/components/OrdinHost#OH-DC-3
+            None if to_ordin
+                && self.held(workspace_id).is_some()
+                && !matches!(row.block, Block::Result(ResultBlock::Offer { .. })) =>
+            {
+                if let Some(held) = self.held(workspace_id) {
+                    let text = match (&row.block, &answer) {
+                        (Block::Form(_), BlockAnswer::Form { fields }) => {
+                            self.form_filled(workspace_id, fields);
+                            format!(
+                                "Form sent: {}",
+                                serde_json::to_string(fields).unwrap_or_default()
+                            )
+                        }
+                        _ => text,
+                    };
+                    self.send_to_held(workspace_id, &held, text).await;
+                }
+                Ok(())
+            }
             None => match (&row.block, &answer) {
                 // Save as workflow / Update the workflow open the draft in the editor (ADR-064).
                 (
@@ -932,6 +977,9 @@ impl OrdinHost {
     ) -> Result<OrdinConversationId, OhError> {
         let points = Self::check_points(&kept_points)?;
         self.refuse_while_crew(workspace_id).await?;
+        // OH-DC-7: clearing a held conversation returns it first.
+        // spec: ordin-desktop/components/OrdinHost#OH-DC-7
+        self.return_if_held(workspace_id).await?;
         let conv = self.ensure_conversation(workspace_id).await?;
         self.current_run(workspace_id)
             .ok_or(OhError::ConversationUnknown)?;
@@ -962,6 +1010,9 @@ impl OrdinHost {
             .await
             .map_err(|_| OhError::WorkspaceUnknown)?;
         let points = Self::check_points(&kept_points)?;
+        // OH-DC-7: putting away a held conversation returns it first.
+        // spec: ordin-desktop/components/OrdinHost#OH-DC-7
+        self.return_if_held(workspace_id).await?;
         // spec: ordin-desktop/components/OrdinHost#OH-CC-2
         let (target, current) = {
             let mut c = self.pool.acquire().await?;
@@ -1237,6 +1288,7 @@ impl OrdinHost {
                         at: m.at,
                         kind: None,
                         carried: true,
+                        agent_name: m.agent_name,
                     });
                 }
             }
@@ -1245,6 +1297,10 @@ impl OrdinHost {
             let kind = match m.kind.as_deref() {
                 None => None,
                 Some("slack_turn") => Some(MessageKind::SlackTurn),
+                // spec: ordin-desktop/components/OrdinHost#OH-DC-2
+                Some("direct_start") => Some(MessageKind::DirectStart),
+                // spec: ordin-desktop/components/OrdinHost#OH-DC-5
+                Some("direct_end") => Some(MessageKind::DirectEnd),
                 // Consolidation turns are not shown (ADR-111 amendment, Data Model).
                 Some(_) => continue,
             };
@@ -1256,6 +1312,8 @@ impl OrdinHost {
                 at: m.at,
                 kind,
                 carried: false,
+                // spec: ordin-desktop/components/OrdinHost#OH-DC-3
+                agent_name: m.agent_name,
             });
         }
         page(out, cursor.as_ref())
@@ -1285,10 +1343,11 @@ impl OrdinHost {
             .iter()
             .filter(|m| m.author != MessageAuthor::System)
         {
-            let who = if m.author == MessageAuthor::Person {
-                "Person"
-            } else {
-                "Ordin"
+            let who = match m.author {
+                MessageAuthor::Person => "Person",
+                // spec: ordin-desktop/components/OrdinHost#OH-DC-3
+                MessageAuthor::Agent => m.agent_name.as_deref().unwrap_or("Agent"),
+                _ => "Ordin",
             };
             text.push_str(&format!("{who}: {}\n", m.text));
         }

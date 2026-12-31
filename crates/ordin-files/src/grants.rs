@@ -2,15 +2,17 @@
 
 use ordin_agent_folders::WorkspaceGrant;
 use ordin_rules::GrantedPlace;
-use ordin_types::domain::places::{FolderGrant, Grantee};
+use ordin_types::domain::places::{FileVersionOrigin, FolderAccess, FolderGrant, Grantee};
 use ordin_types::{AgentInstanceId, PlaceId, WorkspaceId};
 
+use crate::attribution::Claim;
 use crate::error::FileError;
 use crate::log;
 use crate::paths::{self, normalise_file};
 use crate::service::{lock, FileService};
-use crate::versions::blocking;
+use crate::versions::{blocking, WriteArgs};
 use crate::READ_LIMIT_BYTES;
+use crate::{FileVersion, WriteVersion};
 
 impl FileService {
     /// Hands the grants of one workspace to the Agent Folder Manager and the Rules Engine (B7
@@ -114,5 +116,76 @@ impl FileService {
             std::fs::read(&abs).map_err(|_| FileError::NotFound)
         })
         .await?
+    }
+
+    /// Writes one file for an agent instance as a new version (Internal Logic 6), only when the
+    /// workspace's last published grants give that instance read and change on `w.place_id`;
+    /// `NotGranted` otherwise. The other refusals are `write_version`'s.
+    // spec: ordin-desktop/components/Sandbox#SBX-SAVE-2
+    pub async fn write_for_agent(
+        &self,
+        agent_instance_id: AgentInstanceId,
+        workspace_id: WorkspaceId,
+        w: WriteVersion,
+    ) -> Result<FileVersion, FileError> {
+        let allowed = lock(&self.granted)
+            .get(&workspace_id)
+            .is_some_and(|grants| {
+                grants.iter().any(|g| {
+                    g.grant.place_id == w.place_id
+                        && g.grant.access == FolderAccess::ReadAndChange
+                        && matches!(
+                            g.grant.grantee,
+                            Grantee::AgentInstance { agent_instance_id: id } if id == agent_instance_id
+                        )
+                })
+            });
+        if !allowed {
+            return Err(FileError::NotGranted);
+        }
+        let claim = match &w.origin {
+            FileVersionOrigin::Run { run_id, tool } => Some(Claim {
+                run_id: *run_id,
+                tool: tool.clone(),
+                wide: false,
+            }),
+            _ => None,
+        };
+        let place_id = w.place_id;
+        let (version, existed) = self
+            .write_inner(WriteArgs {
+                place_id,
+                path: w.path,
+                bytes: w.bytes,
+                origin: w.origin,
+                expected_hash: w.expected_hash,
+                by_ordin: true,
+            })
+            .await?;
+        // The watcher drops the event for Ordin's own write, so the run's change is recorded here,
+        // or Undo of the run would not list the saved file (FS-UR-1).
+        // spec: ordin-desktop/components/Sandbox#SBX-SAVE-2
+        if let Some(claim) = claim {
+            let place = self.place_row(place_id).await?;
+            let before = self
+                .versions(place_id, &version.path)
+                .await?
+                .into_iter()
+                .rfind(|v| v.version < version.version);
+            let mut tx = self.begin_write().await?;
+            self.note_run_change(
+                &mut tx,
+                &claim,
+                place_id,
+                place.kind,
+                &version.path,
+                before.as_ref(),
+                existed,
+                Some(&version.hash.0),
+            )
+            .await?;
+            tx.commit().await?;
+        }
+        Ok(version)
     }
 }

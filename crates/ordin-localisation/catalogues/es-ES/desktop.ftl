@@ -15,3 +15,5 @@ notification-question-title = { $coordinator } tiene una pregunta
 notification-on-server = { $text } · En { $server }
 # OrdinDesktop.md DSK-REC-51: under a conversation found by search.
 goto-conversation-detail = Iniciada el { $date } · { $count } mensajes
+desktop-builder-add-refused = Ordin no ha podido añadirlo: { $reason }
+desktop-builder-add-newer-run = Una ejecución más reciente, { $run }, ha superado las comprobaciones. Abre esa ejecución para añadir el agente.

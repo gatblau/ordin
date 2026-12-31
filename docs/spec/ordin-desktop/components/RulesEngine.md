@@ -1,6 +1,6 @@
 # SPEC: Rules Engine
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (SA-RECON-12 carries `limit_seconds`; approved by the user on 2026-01-10) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended 2026-02-28 (RE-WT-1, a coding task's commands in its own worktree; Approved by the user 2026-02-28)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (SA-RECON-12 carries `limit_seconds`; approved by the user on 2026-01-10) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended 2026-02-28 (RE-WT-1, a coding task's commands in its own worktree; Approved by the user 2026-02-28) · amended 2026-12-08 (ADR-138: a refused command points to the sandbox, RE-RUN-1; Approved by the user 2026-12-08)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-rules` · **Build phase:** 3 · **Programs:** D P A
@@ -889,7 +889,7 @@ The same call with `https://api.example.org/api/public/rates` passes the rule, b
    1. *Server switches* (`app.server.external_off`, source `app_approval_policy`): `ctx.class` is `External { kind }` and `kind` is in the profile's `server.external_actions_off[]` (personal server only) → deny "This kind of action is switched off on this server.".
    1b. *Server Slack switch* (`app.server.slack_off`, source `app_approval_policy`; ADR-102): on the personal server, when `"slack_post"` is in the profile's `server.external_actions_off[]` and the tool, after the `mcp__slack__` prefix is removed, is `slack_draft_post` or `slack_ask_to_post` with origin `OrdinMcpFront { server: "slack" }` → deny "Slack posts are switched off on this server.". `slack_search` and `slack_read` are not denied by this check (reading posts nothing).
    1a. *Crew restriction* (`app.crew.external_not_allowed`, `app_approval_policy`): the run's `RunRestriction` says `external_actions_allowed = false` and the call is classified `External`, its tool is in `set.external`, or its origin is `PackageMcpServer` → deny "This crew member may not act outside ordin.".
-   2. *Folder policy* (`app.folder_grant`, `app_folder_policy`): for a built-in file tool (H.1), every path argument must pass H.2; otherwise deny "the path is outside the places this agent may use".
+   2. *Folder policy* (`app.folder_grant`, `app_folder_policy`): for a built-in file tool (H.1), every path argument must pass H.2; otherwise deny "the path is outside the places this agent may use", except as RE-RO-FOLDER below.
    3. *Shell policy* (`app.shell`, `app_shell_policy`): a shell tool (H.3) when `authority ≠ system_changing` → deny "this agent may not run commands".
    4. *Agent tool policy* (`agent_tool_policy`, rule id = the verb or flag): for a shell tool or a `gh` operation tool, read the command by the one reading of SA-RECON-10, which gives every command the text runs, nested ones included; for each, take `verb = basename(program) + "." + first later token not starting with "-"` (or `basename(program)` alone), where for `git` the value after `-C`, `-c`, `--git-dir`, `--work-tree` or `--namespace` is not that token; deny when a prohibited verb equals the verb or equals its program part, or when any token equals a forbidden flag, starts with `<flag>=`, or is a shortening of a forbidden long flag (Git and GNU tools accept one as the flag). For other tools, deny when a prohibited verb equals the tool name.
    5. *Tool subset* (rule = deciding rule): `subset` set, tool is a bound tool and not in it → deny "the tool is not offered in this run".
@@ -1065,7 +1065,7 @@ No table holds a message, an argument value or a path's content: only digests, c
 | A command from a person that is not a declared check (K.1.3) | `deny` | `RULE_COMMAND_NOT_DECLARED` | rule `app.shell.person_undeclared`, reason "Only the project's declared checks run from here." |
 | A command request with empty or over-long text, or a relative working folder (K.1.1) | `deny` | `RULE_COMMAND_INVALID` | rule `app.input.command`, source `fail_closed` |
 | The Approval Service fails while a caller waits (K.2) | `Err(retryable)` | `RULE_APPROVAL_UNAVAILABLE` | `RulesError::ApprovalUnavailable`; the caller denies the call |
-| A path checked outside a call is protected or outside the grants (K.5) | `deny` | `RULE_PATH_NOT_ALLOWED` | rule `app.folder_grant`, reason "the path is outside the places this agent may use" |
+| A path checked outside a call is protected or outside the grants (K.5) | `deny` | `RULE_PATH_NOT_ALLOWED` | rule `app.folder_grant`, reason "the path is outside the places this agent may use" (a write the agent could read: RE-RO-FOLDER's sentence) |
 | A lock or retained-content statement fails (K.8, K.9) | `Err(retryable)` | `RULE_STATE_UNAVAILABLE` | `RulesError::State` |
 
 The person never sees these codes; deny reasons go to the model and to Diagnostics (07 — Error handling).
@@ -1707,3 +1707,79 @@ None.
 ### Gaps
 
 None.
+
+## Amendment 2026-12-07 — Coding runs no longer have a worktree (RE-FBR-1) (ADR-136; plan 34 Phase 1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed"). Source: ADR-136, which supersedes ADR-053's worktree per coding task (ProjectService.md PRJ-FBR-1 to PRJ-FBR-14).
+
+- **RE-FBR-1** RE-WT-1 is withdrawn for new runs: a coding run's commands run in the linked repository's own folder (ProjectService.md PRJ-FBR-2), which is not under the application data root, so K.1.1 decides them as any command in a person's folder. RE-WT-1's exception stays only so that a folder left under `<app_data_root>/worktrees/` by an earlier version is decided as before until the Project Service prunes it (PRJ-FBR-11).
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-08 — A refused command points to the sandbox (RE-RUN-1) (ADR-138 item 5; Approved 2026-12-08)
+
+> **Status:** Approved by the user 2026-12-08 ("approve"). **derivedFromHld:** 0.96.0. Counterparts: OrdinHost.md OH-RUN-1 to OH-RUN-3; Sandbox.md SBX-SAVE-1 to SBX-SAVE-4. Evidence read: D.5.3 (`app.shell`, deny "this agent may not run commands"); `crates/ordin-rules/src/decide.rs` (`NO_COMMANDS`); the smoke test of 2026-12-08 (the document agent's `bash` denied by `app.shell` with no other route named).
+
+- **RE-RUN-1 The reason names the way that works.** D.5.3's deny reason becomes: "Commands do not run on this computer. Run scripts with the sandbox tools (python_sandbox, shell_sandbox); they read this workspace's folders and save with saveTo." When `shell_sandbox` is not offered (SBX-SAVE-4), the reason names `python_sandbox` only. The decision, its source and its rule id (`app_shell_policy`, `app.shell`) are unchanged: shell access for agents that are not `system_changing` stays refused (ADR-031).
+
+```gherkin
+Feature: A refused command points to the sandbox (RE-RUN-1)
+
+  Scenario: The document agent tries bash
+    When a document_only agent calls bash
+    Then the call is denied by app.shell
+    And the reason names python_sandbox and saveTo
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-09 — a refused write says the folder is read-only
+
+> **Source:** RCA 02 (smoke test, workspace `casino`), approved by the user 2026-12-09. A write refused on a folder the agent may read was told "the path is outside the places this agent may use", which is untrue for that folder and sent the agent looking for another way to save.
+
+- **RE-RO-FOLDER The read-only sentence.** When the folder policy (D.5.2 or K.5) refuses a path for writing and the same path passes H.2 for reading, the deny reason is exactly "You may read this folder but not change it. Tell the person in one sentence that you need to save here, and ask them to allow changes to this folder." Rule, source and code are unchanged (`app.folder_grant`, `app_folder_policy`, `RULE_PATH_NOT_ALLOWED` under K.5). Every other folder refusal keeps "the path is outside the places this agent may use". The reason is agent-facing and not localised.
+
+```gherkin
+Scenario: RE-RO-FOLDER a write to a folder granted for reading names it read-only
+  Given agent A holds a Read grant on /Users/asha/Documents/Quotes
+  When A calls Write on /Users/asha/Documents/Quotes/q3.xlsx
+  Then the verdict is deny with rule "app.folder_grant"
+  And the reason is "You may read this folder but not change it. Tell the person in one sentence that you need to save here, and ask them to allow changes to this folder."
+
+Scenario: RE-RO-FOLDER a write outside every grant keeps the folder sentence
+  When A calls Write on /Users/asha/Documents/Elsewhere/q3.xlsx
+  Then the reason is "the path is outside the places this agent may use"
+```
+
+## Amendment 2026-12-18 — An agent reads its own saved tool answers (RE-TR-1; amends H.2) (user decision 2026-12-18: the agent builder could not read its own run state, which its harness had saved to a file because it was too large; Approved 2026-12-18)
+
+- **RE-TR-1** A harness saves a tool answer too large to show into a file under `<any folder>/projects/<agent folder key>/<session>/tool-results/`, where `<agent folder key>` is the agent's folder path with every character that is not an ASCII letter or digit written as `-`. H.2 allows an agent to **read** (never write) a path in that form when the key is its own folder's key, for the path as written and for the file it opens (SA-RECON-14). Another agent's key, a path with no `tool-results` folder after the session, and any write keep the refusal "the path is outside the places this agent may use".
+
+```gherkin
+Scenario: RE-TR-1 an agent reads its own saved tool answer
+  Given agent A's harness saved a large tool answer under projects/<A's folder key>/s1/tool-results/
+  When A calls Read on that file
+  Then the call is allowed
+  And Write on it, or Read of agent B's saved answer, is refused as outside the places this agent may use
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-18 — Decisions never queue behind screen work (RE-DL-1) (user decision 2026-12-18: three tool-call decisions timed out while screen refreshes held every connection of the shared database pool; Approved 2026-12-18)
+
+- **RE-DL-1** The Rules Engine runs its statements on the Journal's decision lane (JournalAndArtefactStore.md JA-DL-1) whenever the datastore it is given is the Journal's own SQLite file: the run facts, control-state rows and tool-request rows of D.1 and D.10 never wait for a connection of the shared pool. A datastore that is not the Journal's file is used as given. Every verdict, deny reason and fail-closed rule is unchanged; only where the connections come from changes.
+
+```gherkin
+Scenario: RE-DL-1 a decision is made while other work holds every shared connection
+  Given an agent's run has started
+  And other work holds every connection of the shared database pool
+  When the agent calls Read inside its own folder
+  Then the call is allowed within the hook's 1.5 s decision time
+  And its tool request is journalled as decided
+```
+
+**Gaps:** None.

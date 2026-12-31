@@ -399,3 +399,41 @@ pub(crate) fn axis_from_text(text: &str) -> Option<VocabularyAxis> {
         _ => return None,
     })
 }
+
+/// One folder of a team's repository whose `agents/` is an agent source (CAT-TA-2).
+// spec: ordin-desktop/components/CatalogueService#CAT-TA-2
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TeamAgentSource {
+    pub host: String,
+    /// `owner/name`.
+    pub repository: String,
+    pub branch: String,
+    /// The folder inside the repository; `""` is the repository root.
+    pub folder: String,
+}
+
+impl TeamAgentSource {
+    /// `https://<host>/<repository>/tree/<branch>/<folder>/agents`, `<folder>/` left out when the
+    /// folder is empty (CAT-TA-2).
+    pub fn address(&self) -> String {
+        if self.folder.is_empty() {
+            format!(
+                "https://{}/{}/tree/{}/agents",
+                self.host, self.repository, self.branch
+            )
+        } else {
+            format!(
+                "https://{}/{}/tree/{}/{}/agents",
+                self.host, self.repository, self.branch, self.folder
+            )
+        }
+    }
+}
+
+/// An agent's files with those of every part it uses (CAT-TA-4).
+// spec: ordin-desktop/components/CatalogueService#CAT-TA-4
+#[derive(Debug, Clone, PartialEq)]
+pub struct AgentFiles {
+    pub format: AgentFormat,
+    pub files: ordin_agent_model::PartFiles,
+}

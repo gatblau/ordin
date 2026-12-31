@@ -1,0 +1,51 @@
+# The image of deploy/container/Containerfile.team. None is published: build it and push it to a
+# registry your cluster reads, or load it into a local cluster.
+image:
+  repository: ordin-team-server
+  tag: dev
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The first team, created on the first start.
+team: Demo
+
+# Where desktops reach the server; `ordin-team invite` writes both into the pairing line.
+# publicPort empty: the service's port.
+publicHost: ""
+publicPort: ""
+
+service:
+  # ClusterIP, NodePort or LoadBalancer. `kubectl port-forward` does not work: the server listens on the
+  # pod's own address, never on 127.0.0.1.
+  type: ClusterIP
+  port: 8443
+  nodePort: null
+  annotations: {}
+
+# Empty: the chart makes a Secret with a certificate, an encryption key and the database's address, and
+# keeps it across upgrades. Name your own when a tool renders the chart without reading the cluster
+# (such as Argo CD), which would otherwise make new keys each time. Its keys: `tls.crt`, `tls.key`,
+# `secrets.key` (32 random bytes), `database-url`, and `postgres-password` when postgresql.enabled.
+existingSecret: ""
+
+postgresql:
+  # A single PostgreSQL with no replica and no backup: enough for a demo.
+  enabled: true
+  image: postgres:18.6-trixie
+  storage: 5Gi
+  storageClass: ""
+  resources: {}
+# Used when postgresql.enabled is false and existingSecret is empty:
+# postgres://USER:PASSWORD@HOST:5432/DATABASE
+databaseUrl: ""
+
+persistence:
+  size: 5Gi
+  storageClass: ""
+
+logLevel: info
+resources: {}
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

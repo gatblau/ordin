@@ -176,7 +176,7 @@ block-crew-approval-points = Asks you first: { $points }
 block-crew-start = Start
 block-crew-started = Started
 block-crew-not-startable = This plan can't be started.
-block-open-knowledge = Open Knowledge
+block-open-knowledge = Open Wiki
 
 # ---- Progress in three layers (11 §5.4): the same words everywhere progress is shown --------------------
 progress-now = Now: { $sentence } — step { $n } of { $total }
@@ -195,6 +195,7 @@ progress-count-so-far = Actions taken so far: { $done }
 progress-count-percent = Items worked through: { $done } of { $total } · { $percent }%
 progress-running-for-seconds = Running for { $seconds } s
 progress-doing = Doing: { $line }
+progress-member-now = { $agent }: { $sentence }
 progress-stop-note = Stop — files written so far are kept
 progress-every-week = Every week…
 
@@ -227,3 +228,17 @@ run-undone = { $count ->
 }
 run-undone-skipped = { $skipped } left as they were:
 run-undone-skipped-file = { $file }: { $reason }
+
+# SM-AU-5 to SM-AU-7, SM-AU-10 (amendment 2026-02-26; Approved by the user 2026-02-26).
+choice-note-label = Decision Ordin made
+choice-chosen = Ordin chose { $chosen } for { $member }
+choice-question = Question: { $question }
+choice-because = Because: { $principle }
+choice-not-chosen = Not chosen: { $options }
+choice-change = Choose differently
+choice-other = Something else…
+choice-send = Send
+choice-told = Sent to { $member }: { $choice }
+choice-redone = { $member } is doing this step again with your choice
+choice-closed = This step has finished, so the decision can't be changed.
+question-recommended = Recommended

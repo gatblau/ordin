@@ -475,7 +475,7 @@ impl Stack {
         let profile = Arc::new(
             OrganisationProfileService::start(
                 ProfileMode::Read {
-                    pool: pool.clone(),
+                    pool: pool.clone().into(),
                     data_root: data_root.clone(),
                     http: http.clone(),
                     build_defaults: InstallerSettings::default(),

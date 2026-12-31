@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-103) · amended January 2026 (the SharePoint item types are named `SharePointItem`, `SharePointItemRef` and `SharePointVersion`, apart from the Confluence Adapter's `RemoteItem` family, so each has one name in the generated screen types) · amended 2026-01-10 (an approved item is sent only at the version the person approved: §C2, *Error Table*, *Acceptance Criteria*) · amended 2026-01-10 (no automatic update of a linked folder's copies, SA-PUSH-LINKED-01; no **Try again** and no **Update copies** for them, SA-PUSH-LINKED-02 and 03, `PUSH_COPY_LINKED`; approved by the user on 2026-01-10) · amended January 2026 (a team workspace's results and description travel by the existing team-share and published-copy paths, PS-TW-1 and PS-TW-2, ADR-121; Approved by the user January 2026)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.92.0
+> **derivedFromHld:** 0.99.8
 > **Crate:** `ordin-push` · **Build phase:** 6 · **Programs:** D P
 > **Dependencies:** Approval Service, SharePoint Adapter, Confluence Adapter, Project Service, Craft Toolkit, File Service, Journal
 
@@ -855,7 +855,7 @@ Result: an `ApprovalId`; on approval the branch `main` gains commit `3f9a1c0…`
 
 **I. Team knowledge shares.**
 
-1. `propose_team_share(p)`: validate — `title` 1–256 chars, `body` ≤ 65,536 chars, `branch` and `review_branch` valid git refs ≤ 255 bytes, `commit` 40 lowercase hex characters, `card` within the 2C card limits → else `PUSH_REQUEST_INVALID`; a submission with this `share_id` already stored → `PUSH_TEAM_SHARE_STATE`. Open the bare clone at `clone_path` with `git2::Repository::open_bare`; `commit` not found in it → `PUSH_TEAM_COMMIT_MISSING`. Insert `team_share_submissions` (`proposed`). Request the card: `ApprovalRequest { workspace_id, asked_by: Person, question, verb, where_line, affects, changes, content: None, reject_style: Reject, show_details: false, proposal: ActionProposal { action: "Share team knowledge", destination: "<host>/<repository>", affects: card.affects, consequence: card.changes }, asker: None, leaves_company: false }`; store `approval_id`. An `ApprovalError` → delete the row, `PUSH_APPROVAL_FAILED` (retryable). Log `push.team_share { share_id, step: "proposed" }`.
+1. `propose_team_share(p)`: validate — `title` 1–256 chars, `body` ≤ 65,536 chars, `branch` and `review_branch` valid git refs ≤ 255 bytes, `commit` 40 lowercase hex characters, `card` within the 2C card limits → else `PUSH_REQUEST_INVALID`; a submission with this `share_id` already stored → `PUSH_TEAM_SHARE_STATE`. Open the bare clone at `clone_path` with `git2::Repository::open_bare`; `commit` not found in it → `PUSH_TEAM_COMMIT_MISSING`. Insert `team_share_submissions` (`proposed`). Request the card: `ApprovalRequest { workspace_id, asked_by: Person, question, verb, where_line, affects, changes, content: None, reject_style: Reject, show_details: false, proposal: ActionProposal { action: "Share team knowledge", destination: "<host>/<repository>", affects: card.affects, consequence: card.changes }, asker: None, leaves_company: false }`; store `approval_id`. An `ApprovalError` → delete the row, `PUSH_APPROVAL_FAILED` (retryable). Log `push.team_share { share_id, step: "proposed" }`. *(Superseded for a team workspace by PSH-SY-1, 2026-12-12, ADR-141)*
 2. Decision (§B): a decision whose `approval_id` matches a team-share submission — `approved` → state `approved`, then §I3; `rejected` or `expired` → state `rejected`, notice `TeamShareRejected`.
 3. **Send** (state `approved`, or after `resend_team_share`): state `sending`; mint `key` (UUIDv7) and store it in `action_key` before anything leaves.
    - Direct (`review_branch = None`): `journal.begin_external_action(NewExternalAction { action_key: key, run_id: None, kind: OriginPush, destination: "<host>/<repository>#<branch>" })` (`EXT_KEY_DUPLICATE` → `PUSH_OUTCOME_UNKNOWN`, nothing sent); in the bare clone, push refspec `<commit>:refs/heads/<branch>` to `origin` without force, credentials from `github.git_credentials(host)` (username, `token.expose()` inside the callback only). Accepted → `journal.confirm_external_action(key)`, state `sent`, notice `TeamShareSent { share_id, commit, pull_request: None }`.
@@ -1049,7 +1049,7 @@ None.
 
 - **PS-TW-1 Two existing paths carry a team workspace.**
   1. **Results, activity and the workspace description in the team folder** travel in a team share, exactly as facts and pages do: the Team Knowledge Service builds the commit (with `results/`, `activity/` and `ordin-team-workspace.json` paths among its files) and calls `propose_team_share` with the card text it composes; this service shows the card, pushes after approval, resends after a moved branch and reports through the same `TeamShare*` notices. A share's size is bounded by the Team Knowledge Service (each result ≤ 50 MiB, TeamKnowledgeService.md SA-TEAM-TW-10); nothing here changes.
-  2. **Results to a SharePoint folder or a Confluence page** are published copies: the Team Knowledge Service calls `publish_copy` (through `TeamPush::publish_result`, delegated one for one by the program) with `CopyOriginal::PlaceFile` on the workspace's results folder, `CopyFormat::ExactFile`, `keep_up_to_date: false` and the destination of the workspace's results link. §E1 and §E2 apply unchanged: one card per result, the audience shown, nothing sent before approval. *Amended January 2026 (user decision):* the 2C `PublishedCopy` rule takes `exact_file` with `sharepoint_file` as well as with `confluence_attachment`, so §E1's `PUB_*` check accepts both destinations of this item; on approval §E2 sends the bytes unchanged with `sharepoint.create_file` or `confluence.attach`. `exact_file` with `confluence_page` stays refused (`PUB_FORMAT_MAKER_MISMATCH`).
+  2. **Results to a SharePoint folder or a Confluence page** are published copies: the Team Knowledge Service calls `publish_copy` (through `TeamPush::publish_result`, delegated one for one by the program) with `CopyOriginal::PlaceFile` on the workspace's results folder, `CopyFormat::ExactFile`, `keep_up_to_date: false` and the destination of the workspace's results link. §E1 and §E2 apply unchanged: one card per result, the audience shown, nothing sent before approval. *Amended January 2026 (user decision):* the 2C `PublishedCopy` rule takes `exact_file` with `sharepoint_file` as well as with `confluence_attachment`, so §E1's `PUB_*` check accepts both destinations of this item; on approval §E2 sends the bytes unchanged with `sharepoint.create_file` or `confluence.attach`. `exact_file` with `confluence_page` stays refused (`PUB_FORMAT_MAKER_MISMATCH`). *(Superseded for a team workspace by PSH-SY-3, 2026-12-12, ADR-141)*
 - **PS-TW-2 Callers** (addition to *Callers of the public interface*): `publish_copy` — also the Team Knowledge Service, through its `TeamPush::publish_result` (amendment January 2026, ADR-121).
 
 ```gherkin
@@ -1078,3 +1078,194 @@ None.
 ### Gaps
 
 None.
+
+## Amendment 2026-12-11 — A team share that creates its branch (PSH-ER-1) (TeamKnowledgeService.md TW-ER-1 to TW-ER-6; Approved 2026-12-11)
+
+> **Status:** Approved by the user 2026-12-11 ("approve both"). Source: TeamKnowledgeService.md gap G-ER-1 (a team workspace started in an empty repository, user decision 2026-12-11). Evidence read: `crates/ordin-push/src/pulls.rs` (`propose_team_share`, and the send that pushes `<commit>:refs/heads/<target>` from the bare clone with `gitops::push_refspec` and no force, mapping `GitFailure::NonFastForward` to `TeamShareMoved` when there is no review branch) and `crates/ordin-push/src/model.rs` (`TeamShareProposal`). This amendment records behaviour; it needs no change to `TeamShareProposal`.
+
+- **PSH-ER-1 The first commit of a branch.** A `TeamShareProposal` may carry a `commit` with no parent, for a `branch` the remote does not have yet. Then `review_branch` is always `None` (TeamKnowledgeService.md TW-ER-6). The send is the direct push this service already makes: `<commit>:refs/heads/<branch>`, without force. A remote with no such branch creates it, and the send reports `TeamShareSent` as for any share.
+  - If someone else created the branch between the card and the send, the remote refuses the push as not a fast-forward. The service reports `TeamShareMoved` and waits for `resend_team_share`, as for any moved branch (the decision record of the January 2026 amendment). The Team Knowledge Service then fetches the new tip, rebuilds the share on it, and resends under the same approval. When that tip already holds `ordin-team-workspace.json`, the rebuilt share adds nothing to it and changes nothing a colleague wrote.
+  - Nothing is forced, and no new card is raised.
+
+```gherkin
+  Scenario: The first team share creates its branch (PSH-ER-1)
+    Given a remote repository with no branches
+    And a team share proposal whose commit has no parent, for branch "main", with no review branch
+    When the person approves the card
+    Then the remote's "main" is that commit
+    And TeamShareSent is reported
+
+  Scenario: A colleague created the branch first (PSH-ER-1)
+    Given a remote repository with no branches
+    And a team share proposal whose commit has no parent, for branch "main"
+    And a colleague pushes a commit to "main" before the send
+    When the person approves the card
+    Then the remote's "main" is still the colleague's commit
+    And TeamShareMoved is reported
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-12 — A team workspace's standing approval and the review fallback (PSH-SY-1 to PSH-SY-5) (ADR-141; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("yes to all recommendations, then run /breakdown"), after the Phase 6 audit of 2026-12-12 passed; ADR-141 approved 2026-12-12 ("approve, run /spec"). **derivedFromHld:** 0.99.1. Source: ADR-141 items 2 and 4, which amend ADR-029 (every push approved) and ADR-103 item 4 for a team workspace: one card, given once, covers every later share and every results push of that workspace; a review branch is used only when the host refuses a direct push. Counterpart: `TeamKnowledgeService.md` TW-SY-5 and TW-SY-6. Superseded in place: §I step 1's card for a team workspace's later shares (PSH-SY-1) and PS-TW-1 item 2's card per result (PSH-SY-3). Every other rule stays in force.
+>
+> Evidence read: §I1 to §I8 (`propose_team_share`, `resend_team_share`'s check `approvals.get(approval_id)?.state == Approved`, else `PUSH_APPROVAL_MISSING`; the direct and review sends; §I6's failure mapping); §E1 and §E2 (`publish_copy`, its card, the send on approval); PS-TW-1; PSH-ER-1; `ApprovalService` boundary (`request`, `get` → `ApprovalRecord { card, proposal, state, … }`, `ApprovalState::Approved`); `crates/ordin-push/src/gitops.rs` (`push_refspec` captures each ref update's status message in `push_update_reference` and classifies it with `classify_message`, which returns `None` for a protected-branch refusal, so it becomes `GitFailure::Other(<first line>)`, code `PUSH_DESTINATION_REFUSED`); `crates/ordin-push/src/sql/` (`sqlite_v1.sql` to `sqlite_v3.sql`).
+
+- **PSH-SY-1 A share sent under a standing approval.** `TeamShareProposal` gains `pub standing: Option<ApprovalId>` (`#[serde(default)]`; `None` keeps §I1 as it is). With `Some(id)`: §I1's validation, then `approvals.get(id)` — not found, or `state` other than `Approved` → `PUSH_APPROVAL_MISSING` and nothing is stored; its `proposal.action` other than "Keep a team workspace in step" → `PUSH_APPROVAL_MISSING`. No card is requested. The submission is stored with `approval_id = id` in state `approved`, and §I3 runs at once. Every later step (§I3 to §I8: moves, resends, failures, recovery) is unchanged; `resend_team_share`'s approval check reads the same `id`. Log `push.team_share { share_id, step: "standing" }`.
+- **PSH-SY-2 The standing card for an opened team workspace** (`propose_team_sync`). New: `pub async fn propose_team_sync(&self, p: TeamSyncProposal) -> Result<ApprovalId, PushError>`, `pub struct TeamSyncProposal { pub workspace_id: WorkspaceId, pub host: String, pub repository: String, pub card: CardText }`. Validation: `card` within the 2C card limits, `host` and `repository` 1–255 bytes → else `PUSH_REQUEST_INVALID`; a `team_sync_proposals` row for the workspace in state `proposed` → its `approval_id` is returned and no second card is raised. Card: `ApprovalRequest { workspace_id, asked_by: Person, question, verb, where_line, affects, changes, content: None, reject_style: Reject, show_details: false, proposal: ActionProposal { action: "Keep a team workspace in step", destination: "<host>/<repository>", affects: card.affects, consequence: card.changes }, asker: None, leaves_company: false }`; insert `team_sync_proposals { approval_id, workspace_id, state: proposed }`. On its decision (§B): `approved` → state `approved`, notice `TeamSyncDecided { workspace_id, approval_id, approved: true }`; `rejected` or `expired` → state `rejected`, notice with `approved: false`. The first share of **Share as a team workspace…** and **Start team workspace** uses `propose_team_share` with the action "Keep a team workspace in step" in its `ActionProposal` (the Team Knowledge Service passes the card text; §I1 sets `action` from it for a submission whose `card.verb` is "Keep in step"), so its approval passes PSH-SY-1's check later. `PushNotice` gains `TeamSyncDecided { workspace_id: WorkspaceId, approval_id: ApprovalId, approved: bool }`.
+- **PSH-SY-3 A result published under a standing approval** (`publish_copy_standing`). New: `pub async fn publish_copy_standing(&self, req: PublishCopyRequest, standing: ApprovalId) -> Result<PublishedCopyId, PushError>`. §E1 runs without the card: validation, destination checks and the audience read as §E1 (the audience is stored in `copy_audiences` as before; it is not shown, because the standing card named the results place); `approvals.get(standing)` with PSH-SY-1's check → else `PUSH_APPROVAL_MISSING`; `files.record_published_copy(PublishedCopy { state: awaiting_approval, .. })`, then §E2 at once. A name in use at the destination → `PUSH_NAME_EXISTS` (no **Use another name** is offered; the result stays unsent and the Team Knowledge Service records the problem). Callers: the Team Knowledge Service through `TeamPush::publish_result_standing` only.
+- **PSH-SY-4 A direct push the host refuses for review** (§I3 direct and §I6). In the team-share send only, a refused direct push whose ref-update status message or error message contains "protected branch" (compared case-insensitively; GitHub answers "protected branch hook declined", GitLab "You are not allowed to push code to protected branches on this project") → state `failed`, `result_code = "PUSH_REVIEW_REQUIRED"`, notice `TeamShareFailed { share_id, code: "PUSH_REVIEW_REQUIRED" }`. Nothing was sent, so the Journal's external action is marked refused as for a non-fast-forward (§I4: its key goes into `refused_keys`). No `needs_you_changed` event is appended for this code. Every other path of the service keeps `GitFailure`'s mapping (§C6, §F3) unchanged.
+
+### Data Model (additive migration)
+
+Module `push`, the next migration step after the latest in `crates/ordin-push/src/sql/` (step 4 at the time of writing), `(4, "team sync proposals", include_str!("sql/sqlite_v4.sql"))`:
+
+```sql
+CREATE TABLE team_sync_proposals (
+    approval_id   TEXT PRIMARY KEY CHECK (length(approval_id) = 36),
+    workspace_id  TEXT NOT NULL,
+    state         TEXT NOT NULL CHECK (state IN ('proposed','approved','rejected')),
+    created_at    TEXT NOT NULL,
+    decided_at    TEXT
+);
+CREATE INDEX team_sync_proposals_ws ON team_sync_proposals (workspace_id, state);
+-- PSH-SY-5: many shares of one workspace carry its standing approval id.
+DROP INDEX ux_team_share_approval;
+CREATE INDEX ix_team_share_approval ON team_share_submissions (approval_id) WHERE approval_id IS NOT NULL;
+```
+
+- **PSH-SY-5 One approval id on many team shares** *(amended 2026-12-12, user decision during `/apply 42 3`)*. PSH-SY-1 stores every later share with the standing approval's id, so push v2's unique index `ux_team_share_approval` is replaced by the non-unique `ix_team_share_approval` on the same column and condition. The lookup of a share by approval id for a decision (§B) reads the earliest row by `created_at`: the share that raised the card is always stored before any share sent under it, and a share stored under a standing approval is never in state `proposed`, so §I2 ignores it.
+
+Rollback (sql-safety): one new table and one index replaced by a non-unique index on the same column; no table dropped or rebuilt and no data lost. The dropped index was a uniqueness rule only; restoring it after shares have shared an approval id would fail, so the step is forward-only with the pre-migration backup (SA-XC-07).
+
+### Error Table (rows added)
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| A direct team-share push refused because the branch is protected | notice `TeamShareFailed` | `PUSH_REVIEW_REQUIRED` | — (internal; the Team Knowledge Service proposes the same commit for review, TW-SY-6) |
+| A standing approval not found, not approved, or not a team-sync approval | `Err(permanent)` | `PUSH_APPROVAL_MISSING` (existing) | as the existing row |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Push Service — a team workspace's standing approval (ADR-141)
+
+  Scenario: Happy path — a share under an approved standing approval is sent without a card (PSH-SY-1)
+    Given approval A for "Keep a team workspace in step" is approved
+    When propose_team_share is called with standing A
+    Then no card is raised and the commit is pushed to the branch
+    And TeamShareSent is reported
+
+  Scenario: Error — a standing approval that was rejected (PSH-SY-1)
+    Given approval A was rejected
+    When propose_team_share is called with standing A
+    Then it fails with PUSH_APPROVAL_MISSING and nothing is stored
+
+  Scenario: Edge case — the second sync card for one workspace (PSH-SY-2)
+    Given a team sync card for workspace W is waiting
+    When propose_team_sync is called for W again
+    Then the same approval id is returned and no second card is raised
+
+  Scenario: Error — a protected branch (PSH-SY-4)
+    Given the remote answers a direct push with "protected branch hook declined"
+    When a team share is sent directly
+    Then TeamShareFailed is reported with PUSH_REVIEW_REQUIRED and no needs_you_changed event is appended
+
+  Scenario: Happy path — a result published under the standing approval (PSH-SY-3)
+    Given approval A for "Keep a team workspace in step" is approved
+    When publish_copy_standing is called for "comparison.md" to a SharePoint folder with standing A
+    Then no card is raised and the file is created in the folder
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-14 — The consent recorded at once (PSH-SY-6) (decision 113, revision 0.99.7; TeamKnowledgeService.md TW-SY-23; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("remove the separate sync approval"). **derivedFromHld:** 0.99.7. Source: decision 113, ADR-141 item 7. Additive; PSH-SY-2 stays for any caller that still raises a card.
+
+- **PSH-SY-6 `record_team_sync_consent(p: TeamSyncProposal) -> Result<ApprovalId, PushError>`.** For a consent the person gave on ordin's own screens (opening a team workspace, **Turn on syncing**). Steps: (1) a waiting team-sync card of the workspace is withdrawn; (2) the proposal is checked as PSH-SY-2's (`PUSH_REQUEST_INVALID`); (3) the Approval Service is asked for a card of action "Keep a team workspace in step", as PSH-SY-2; (4) the `team_sync_proposals` row is inserted, `proposed`; (5) the card is approved at once with `ApprovalService::decide(approve, PressOrigin::LocalScreen)`; §B then marks the row `approved` and notifies `TeamSyncDecided { approved: true }`. Logs `push.team_sync` with `step = consented`. A refusal from the Approval Service → `PUSH_APPROVAL_FAILED` with its code.
+
+## Amendment 2026-12-14 — Any refusal of a direct team share (PSH-SY-7) (decision 114, revision 0.99.8; TeamKnowledgeService.md TW-SY-25; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("yes, option A": plan 42 Phase 1's check of the hosts' refusal wording is closed as no longer needed). **derivedFromHld:** 0.99.8. Source: decision 114, ADR-141 item 8: every share goes to the branch, and a refused push shows a plain state instead of a review. Replaces PSH-SY-4's text condition; every other rule of PSH-SY-4 stays in force.
+
+- **PSH-SY-7 Any refusal of a direct team share** (replaces PSH-SY-4's condition). In the team-share send only, when the push has no review branch, a failure classified as `GitFailure::Other` (the host's ref-update status message, or any other error Git reports that is not a non-fast-forward, a sign-in refusal, a permission refusal, an unreachable host or a timeout) → state `failed`, `result_code = "PUSH_REVIEW_REQUIRED"`, notice `TeamShareFailed { share_id, code: "PUSH_REVIEW_REQUIRED" }`, with the refused key remembered and no `needs_you_changed` event, exactly as PSH-SY-4 says. The wording of the message is no longer read: GitHub's and GitLab's refusal text for a protected branch was never verified, and the Team Knowledge Service treats the code as "the push was refused" (TW-SY-25), not as "a review is required". The code keeps its name, because it is stored in `team_share_submissions.result_code` and read by TW-SY-11.
+
+### Error Table (row amended)
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| A direct team-share push refused by the host for any reason other than a moved branch, a sign-in or permission refusal, an unreachable host or a timeout | notice `TeamShareFailed` | `PUSH_REVIEW_REQUIRED` | — (internal; the Team Knowledge Service shows `push_refused` and tries again at the next cycle, TW-SY-25) |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Push Service — any refusal of a direct team share (PSH-SY-7)
+
+  Scenario: Error — the host refuses with its own wording
+    Given the remote answers a direct push with "pre-receive hook declined"
+    When a team share is sent directly
+    Then TeamShareFailed is reported with PUSH_REVIEW_REQUIRED and no needs_you_changed event is appended
+```
+
+## Amendment 2026-12-28 — A commit sent directly for the register (PSH-RG-1) (ADR-151; approved by the user 2026-12-28)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. derivedFromHld: 0.99.41 (decision 149, ADR-151 note of 2026-12-28 on sharing through a repository). Additive: no share, copy or push of today changes. Counterparts: RegisterService.md RGS-GS-11 to RGS-GS-13; OrdinDesktop.md DSK-RG-15. Evidence read: `crates/ordin-push/src/gitops.rs` (`push_refspec`, `GitFailure`), `crates/ordin-push/src/documents.rs` (`recover_external_actions` leaves keys held by no row alone), `crates/ordin-push/src/pulls.rs` (the external action of a team share).
+
+### Public interface
+
+```rust
+pub enum CommitAsked { Person, Approval(ApprovalId) }
+pub struct CommitPush { pub clone_path: PathBuf, pub commit: String /* 40 lowercase hex */, pub host: String,
+    pub repository: String, pub branch: String, pub key: ExternalActionKey, pub asked: CommitAsked }
+impl PushService {
+    pub async fn push_commit(&self, p: CommitPush) -> Result<(), PushError>;
+    pub async fn settle_commit(&self, key: ExternalActionKey, arrived: bool) -> Result<(), PushError>;
+}
+```
+
+### Internal logic
+
+- **PSH-RG-1 One commit, one attempt, never forced.**
+  1. Each text is 1–255 bytes and the commit is in `clone_path`; otherwise `PUSH_REQUEST_INVALID` or `PUSH_TEAM_COMMIT_MISSING`.
+  2. `CommitAsked::Approval(id)`: the approval is read; not found, or not approved → `PUSH_APPROVAL_MISSING`. `Person` is the press of **Publish** on ordin's own screen, which is the approval (ADR-029, ADR-151); no card is raised.
+  3. The external action is begun with the caller's `key`, kind `OriginPush`, before anything leaves. Then `<commit>:refs/heads/<branch>` is pushed without force, within 60 s. A branch that is not there is made (PSH-ER-1).
+  4. It arrived → the action is confirmed, `Ok`. The branch moved → `PUSH_ORIGIN_CHANGED`. Refused for the sign-in → `PUSH_SIGN_IN_NEEDED`; for permission → `PUSH_FORBIDDEN`; not reached → `PUSH_ORIGIN_UNREACHABLE`; refused by the host for any other reason → `PUSH_REVIEW_REQUIRED`, whatever its words (PSH-SY-7). In each of these nothing was sent, and the action is marked refused as for a team share (§I4).
+  5. The time ran out → `PUSH_OUTCOME_UNKNOWN`, and the action stays open. The caller finds out and calls `settle_commit`. §G leaves the action alone, because no row of this service holds its key.
+  6. Nothing is tried again here, no other branch or review request is made, and nothing is written to *Needs you*.
+
+  Log: `push.commit { step }`, with `sent`, `moved`, `refused` or `unknown`, and the time taken; never the repository or the message.
+
+### Error table
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| The branch moved | `Err(permanent)` | `PUSH_ORIGIN_CHANGED` (existing) | internal: the Register Service begins again |
+| The host refuses a direct change | `Err(permanent)` | `PUSH_REVIEW_REQUIRED` (existing) | internal: shown as `RGS_SHARED_REFUSED` |
+| It is not known whether it arrived | `Err(retryable)` | `PUSH_OUTCOME_UNKNOWN` (existing) | internal: shown as `RGS_SHARED_UNKNOWN` when it cannot be found out |
+| The approval is missing | `Err(permanent)` | `PUSH_APPROVAL_MISSING` (existing) | as today |
+
+```gherkin
+Feature: A commit sent directly (PSH-RG-1)
+  Scenario: Happy path — the person published
+    When push_commit is called with asked Person
+    Then the branch is that commit, the external action is confirmed and no card was raised
+  Scenario: Edge case — the branch moved
+    Given a colleague pushed first
+    Then PUSH_ORIGIN_CHANGED is returned and the branch is the colleague's commit
+  Scenario: Error path — a protected branch
+    Given the remote answers "pre-receive hook declined"
+    Then PUSH_REVIEW_REQUIRED is returned and the remote has no new branch
+  Scenario: Error path — an approval that was rejected
+    When push_commit is called with its id
+    Then PUSH_APPROVAL_MISSING is returned and nothing is sent
+```
+
+- **Performance:** at most 60 s, the limit of every push. **Security:** the sign-in lives in the callback of the push only.
+
+**Gaps:** None.

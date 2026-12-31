@@ -290,6 +290,45 @@ pub struct TeamShareProposal {
     /// At most 65,536 chars.
     pub body: String,
     pub card: CardText,
+    /// A team workspace's standing approval: `Some` sends at once with no card; `None` keeps §I1.
+    // spec: ordin-desktop/components/PushService#PSH-SY-1
+    #[serde(default)]
+    pub standing: Option<ordin_types::ApprovalId>,
+}
+
+/// Who asked for a commit to be sent (PSH-RG-1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CommitAsked {
+    /// The press of **Publish** on ordin's own screen, which is the approval.
+    Person,
+    Approval(ordin_types::ApprovalId),
+}
+
+/// A commit in a bare copy, and the branch it goes to.
+// spec: ordin-desktop/components/PushService#PSH-RG-1
+#[derive(Debug, Clone)]
+pub struct CommitPush {
+    pub clone_path: PathBuf,
+    /// 40 lowercase hex.
+    pub commit: String,
+    pub host: String,
+    pub repository: String,
+    pub branch: String,
+    pub key: ordin_types::ExternalActionKey,
+    pub asked: CommitAsked,
+}
+
+/// The standing card for an opened team workspace (PSH-SY-2).
+// spec: ordin-desktop/components/PushService#PSH-SY-2
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct TeamSyncProposal {
+    pub workspace_id: WorkspaceId,
+    /// 1–255 bytes.
+    pub host: String,
+    /// 1–255 bytes.
+    pub repository: String,
+    pub card: CardText,
 }
 
 /// What the Push Service tells its subscribers (Ordin Host, Authoring Service, Handover Service,
@@ -343,5 +382,11 @@ pub enum PushNotice {
     },
     TeamShareRejected {
         share_id: TeamShareId,
+    },
+    /// The standing card of a team workspace was decided (PSH-SY-2).
+    TeamSyncDecided {
+        workspace_id: WorkspaceId,
+        approval_id: ordin_types::ApprovalId,
+        approved: bool,
     },
 }

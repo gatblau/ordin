@@ -14,8 +14,8 @@ use crate::error::PackageError;
 use crate::request::{home_of, RepoIndex};
 use crate::store::{self, InstanceRow};
 use crate::types::{
-    AgentFound, AgentMatch, AgentRepositoryRef, InstalledAgent, PendingChoice, PendingChoiceOption,
-    PendingUpdate, TaskForm, WorkspaceAgent,
+    AgentFound, AgentMatch, AgentRepositoryRef, InstalledAgent, InstalledSubAgent, PendingChoice,
+    PendingChoiceOption, PendingUpdate, TaskForm, WorkspaceAgent,
 };
 
 /// The stored form of a `MayDoChange` (`agent_pending_updates.may_do_changes`).
@@ -88,8 +88,13 @@ impl PackageCatalogue {
         };
         let repos = self.repo_index().await.unwrap_or_default();
         let mut out = Vec::with_capacity(rows.len());
+        // PKG-SA-5: a sub-agent is listed under its parent, never on its own.
         // spec: ordin-desktop/components/PackageCatalogue#PKG-REC-3
-        for row in rows.into_iter().filter(|r| !crate::types::is_bundled(r.id)) {
+        // spec: ordin-desktop/components/PackageCatalogue#PKG-SA-5
+        for row in rows
+            .into_iter()
+            .filter(|r| !crate::types::is_bundled(r.id) && r.parent_instance_id.is_none())
+        {
             out.push(self.installed_agent(row, Some(&repos)).await?);
         }
         Ok(out)
@@ -100,13 +105,23 @@ impl PackageCatalogue {
         row: InstanceRow,
         repos: Option<&RepoIndex>,
     ) -> Result<InstalledAgent, PackageError> {
-        let (workspaces, pending) = {
+        let (workspaces, pending, children) = {
             let mut conn = self.conn().await?;
             (
                 store::workspaces_of(&mut conn, row.id).await?,
                 store::pending_of(&mut conn, row.id).await?,
+                store::children_of(&mut conn, row.id).await?,
             )
         };
+        // spec: ordin-desktop/components/PackageCatalogue#PKG-SA-5
+        let sub_agents = children
+            .into_iter()
+            .map(|child| InstalledSubAgent {
+                name: child.sub_agent_name.unwrap_or_default(),
+                display_name: child.display_name,
+                agent_instance_id: child.id,
+            })
+            .collect();
         let update = match pending {
             Some(p) => Some(PendingUpdate {
                 to_commit: p.to_commit,
@@ -163,11 +178,13 @@ impl PackageCatalogue {
         }
         Ok(InstalledAgent {
             instance: row.to_instance(),
+            agent_identifier: row.agent_identifier.clone(),
             workspaces,
             tasks,
             uses,
             update,
             task_forms,
+            sub_agents,
         })
     }
 
@@ -322,7 +339,10 @@ impl PackageCatalogue {
         Ok(page
             .items
             .into_iter()
-            // PKG-OWN-1: ordin's own agents are never offered.
+            // PKG-OWN-1: ordin's own agents are never offered. PKG-SA-1: the library's `search`
+            // leaves out every sub-agent-only agent before paging (CatalogueService.md CAT-SA-1),
+            // so none is among the ten taken here.
+            // spec: ordin-desktop/components/PackageCatalogue#PKG-SA-1
             .filter(|entry| {
                 !crate::types::is_own_agent(
                     entry.part.part.agent_repository_id,
@@ -375,6 +395,47 @@ impl PackageCatalogue {
             return Err(PackageError::deprecated_as_agent());
         }
         Ok(())
+    }
+
+    /// OH-WF-4: a library agent's identity, for a workflow file naming an agent not yet in the
+    /// workspace — (repository, identifier, version, name) of the offered part at that address.
+    // spec: ordin-desktop/components/OrdinHost#OH-WF-4
+    pub async fn library_agent(
+        &self,
+        agent_repository_id: AgentRepositoryId,
+        identifier: &str,
+    ) -> Result<(AgentRepositoryRef, String, String, String), PackageError> {
+        let view = self
+            .inner
+            .ports
+            .catalogue
+            .find_part(
+                agent_repository_id,
+                PartKind::WorkspaceProfile,
+                identifier,
+                None,
+            )
+            .await
+            .map_err(|e| match e.code {
+                "CAT_PART_UNKNOWN" | "CAT_REPOSITORY_UNKNOWN" => PackageError::agent_unknown(),
+                _ => PackageError::library_unavailable(e.retryable, e.code),
+            })?;
+        if !view.offered || view.state_label == PartStateLabel::Withdrawn {
+            return Err(PackageError::agent_not_offered("the agent is not offered"));
+        }
+        let reference = self
+            .inner
+            .ports
+            .catalogue
+            .repository_ref(agent_repository_id)
+            .await
+            .map_err(|e| PackageError::library_unavailable(e.retryable, e.code))?;
+        Ok((
+            reference,
+            view.part.identifier,
+            view.part.version,
+            view.part.name,
+        ))
     }
 
     /// §J6: true when the installed agent may use the Mail Service's tools (`mail` server).

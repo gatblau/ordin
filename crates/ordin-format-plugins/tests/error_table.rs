@@ -174,7 +174,9 @@ fn part_invalid() {
     );
     assert_coded(&error, "FMT_PART_INVALID");
 
-    // A changed part of a kind the Agent Model places no file for cannot be rendered.
+    // A changed part of a kind the Agent Model places no file for cannot be rendered. A working
+    // mode has a file of its own (AgentModel.md AM-FC-1) and is written; the same part taken as a
+    // crew profile, which has none, is refused.
     let outcome = plugins()
         .get(FormatId::Apm)
         .read(&load("apm-roundtrip"), &request("acme", "x"))
@@ -185,6 +187,11 @@ fn part_invalid() {
         .find(|p| p.kind == PartKind::OperatingMode)
         .expect("a mode");
     mode.manifest.metadata.name = "Renamed".to_owned();
+    assert!(plugins()
+        .get(FormatId::Ordin)
+        .write(&write_request(vec![mode.clone()]))
+        .is_ok());
+    mode.kind = PartKind::CrewProfile;
     let error = plugins()
         .get(FormatId::Ordin)
         .write(&write_request(vec![mode]))

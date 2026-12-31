@@ -27,6 +27,15 @@ pub struct CopilotAdapterConfig {
 // spec: ordin-desktop/components/CopilotLocalAdapter#CPA_SERVER_SIGN_IN_UNCONFIRMED
 pub const C48_SERVER_SIGN_IN_CONFIRMED: bool = false;
 
+/// SA-ASK-02 (a Copilot session with every tool refused answers one question in under 10 s and can
+/// be ended with its saved state removed), confirmed on 2026-12-08 against Copilot CLI 1.0.122: the
+/// session's saved state is removed by the adapter itself after the server stops (CPA-ASK-3).
+/// Compiled constant, chosen here.
+// SPEC-GAP-3: CopilotLocalAdapter.md SA-ASK-02 says the adapter keeps `VerbNotOffered` until the
+// spike, but names no setting for the switch; it is a compiled constant here, like C-48's.
+// spec: ordin-desktop/components/CopilotLocalAdapter#SA-ASK-02
+pub const SA_ASK_02_CONFIRMED: bool = true;
+
 /// What `StartRun` does not carry. Implemented by the program over the Session Supervisor, the
 /// Installers, the Usage Planner and the Crew Orchestrator (`crew_charter_id`).
 // spec: ordin-desktop/components/CopilotLocalAdapter#CPA-REC-1

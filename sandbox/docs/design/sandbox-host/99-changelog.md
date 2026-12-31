@@ -64,3 +64,7 @@ One line per HLD revision bump (folder-form requirement, D-HLD-6).
   is already compiled once per process (`src/runtime.rs:116`, `src/main.rs:403`). The LLD spec set under
   `docs/spec/sandbox-host/` is **not** updated and its `derivedFromHld` pins still read 0.6.0; `/spec`
   must run next.
+
+> **Note (December 2026, no revision bump).** The pinned toolchain moved from 1.96.0 to 1.101.0 and both
+> guest digests were re-pinned; no guest source changed and no decision changed (`09-decisions.md`,
+> amendment to OQ-WD-2).

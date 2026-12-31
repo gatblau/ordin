@@ -2,9 +2,9 @@
 # coding tests run against real servers. Ordin itself never installs them.
 #
 # Built on the server, once per base image:
-#   docker build -f scripts/test-image/Dockerfile.lsp --build-arg BASE=ordin-ci:1.96 -t ordin-ci:1.96 .
-#   docker build -f scripts/test-image/Dockerfile.lsp --build-arg BASE=ordin-rust:1.96 -t ordin-rust:1.96 .
-ARG BASE=ordin-ci:1.96
+#   docker build -f scripts/test-image/Dockerfile.lsp --build-arg BASE=ordin-ci:1.101 -t ordin-ci:1.101 .
+#   docker build -f scripts/test-image/Dockerfile.lsp --build-arg BASE=ordin-rust:1.101 -t ordin-rust:1.101 .
+ARG BASE=ordin-ci:1.101
 FROM node:24-bookworm-slim AS node
 FROM ${BASE}
 

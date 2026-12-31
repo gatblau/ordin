@@ -28,6 +28,7 @@ error-push-origin-not-found = Das Originaldokument existiert an seinem Herkunfts
 error-push-origin-unreachable = Das Original war nicht erreichbar. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.
 error-push-outcome-unknown = Ihre Änderung ist möglicherweise angekommen, aber es kam keine Antwort zurück. Prüfen Sie das Ziel, bevor Sie erneut senden.
 error-push-request-invalid = Die Angaben zu dieser Änderung fehlen oder sind zu lang. Prüfen Sie sie und versuchen Sie es erneut.
+error-push-review-required = Der gemeinsame Ordner Ihres Teams verlangt eine Prüfung, bevor Änderungen ankommen.
 error-push-sign-in-needed = Ihre Anmeldung für das Original ist abgelaufen. Melden Sie sich erneut an und versuchen Sie es noch einmal.
 error-push-store-failed = Ihre Änderungen konnten nicht gespeichert werden. Versuchen Sie es gleich noch einmal.
 error-push-summary-invalid = Die Zusammenfassung muss in einer Zeile 1 bis 120 Zeichen lang sein. Ändern Sie sie und versuchen Sie es erneut.

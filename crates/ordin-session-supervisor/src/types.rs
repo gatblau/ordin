@@ -53,6 +53,11 @@ pub struct RunView {
     // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-9
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub coding_task_id: Option<ordin_types::CodingTaskId>,
+    /// SUP-SA-2: the sub-agents the run waits for in an open `wait_for_sub_agents` call; 0 when
+    /// it is not waiting.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-SA-2
+    #[serde(default)]
+    pub waiting_for_sub_agents: u32,
 }
 
 /// ADR-107. Local to this crate; the program maps the Rules Engine's `CheckPoint` and
@@ -210,6 +215,14 @@ pub struct ShutdownReport {
 
 /// Counter sink for the agent profile (Metrics.md: a component without a Telemetry edge declares
 /// its own sink and the server program implements it with `event_from_named` and `record`).
+/// Asked at recovery before a queued coding run is started again: true when its coding task is
+/// still working and is now kept for the run; false ends the run as interrupted (SUP-FBR-1).
+// spec: ordin-desktop/components/SessionSupervisor#SUP-FBR-1
+#[async_trait::async_trait]
+pub trait CodingTaskClaim: Send + Sync {
+    async fn claim(&self, task: ordin_types::CodingTaskId) -> bool;
+}
+
 pub trait MetricsSink: Send + Sync {
     fn add(&self, name: &str, labels: &[(&str, &str)], by: u64);
 }

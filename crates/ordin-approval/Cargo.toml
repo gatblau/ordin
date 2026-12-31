@@ -20,6 +20,8 @@ tokio = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
+# PostgreSQL 18 for the `_pg` suites (AS-PG-4).
+testcontainers = { workspace = true }
 tracing-subscriber = { workspace = true }
 # Unique temporary folder names in tests.
 uuid = { workspace = true }

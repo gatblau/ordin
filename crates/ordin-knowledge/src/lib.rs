@@ -20,6 +20,7 @@ extern crate self as ordin_knowledge;
 mod agent;
 mod agent_pg;
 mod agent_sqlite;
+mod embeds;
 mod error;
 mod fresh;
 mod indexer;

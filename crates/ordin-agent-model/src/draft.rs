@@ -61,7 +61,7 @@ pub trait DraftModel: Send + Sync {
     fn form(&self, kind: PartKind) -> serde_json::Value;
     /// A new part of `kind`: version 1.0.0, status draft, empty body.
     fn scaffold(&self, kind: PartKind, name: &str, identifier: &str) -> Result<ModelPart, AmError>;
-    /// The agent draft as a Markdown write-up with the `role-dossier` section headings.
+    /// The agent draft as a Markdown write-up with the `role-description` section headings.
     fn render_write_up(&self, draft: &AgentDraft) -> String;
 }
 
@@ -332,6 +332,31 @@ fn spec_properties(kind: PartKind) -> Vec<(&'static str, Value)> {
             ("allowedOperatingModes", strings()),
             ("defaultMode", string_schema()),
             ("toolPermissions", object_schema()),
+            // spec: ordin-desktop/components/AgentModel#AM-DC-2
+            (
+                "conversation",
+                json!({ "type": "string", "enum": ["direct", "mediated"] }),
+            ),
+            // spec: ordin-desktop/components/AgentModel#AM-WR-2
+            ("webReading", json!({ "type": "boolean" })),
+            // spec: ordin-desktop/components/AgentModel#AM-WS-2
+            ("webSearch", json!({ "type": "boolean" })),
+            // spec: ordin-desktop/components/AgentModel#AM-SA-4
+            (
+                "subAgents",
+                json!({
+                    "type": "array",
+                    "maxItems": crate::readers::MAX_SUB_AGENTS,
+                    "items": {
+                        "type": "object",
+                        "required": ["id", "as"],
+                        "properties": {
+                            "id": string_schema(),
+                            "as": { "type": "string", "pattern": "^[a-z0-9-]{1,40}$" },
+                        },
+                    },
+                }),
+            ),
         ],
         PartKind::ControlLoop => vec![
             ("strategy", string_schema()),
@@ -448,6 +473,12 @@ fn form_schema(kind: PartKind) -> Value {
         },
         "additionalProperties": true,
     });
+    let mut metadata = metadata;
+    // spec: ordin-desktop/components/AgentModel#AM-SA-4
+    if kind == PartKind::WorkspaceProfile {
+        metadata["properties"]["usage"] =
+            json!({ "type": "string", "enum": ["standalone", "sub-agent-only"] });
+    }
     let spec_props: JsonMap<String, Value> = spec_properties(kind)
         .into_iter()
         .map(|(k, v)| (k.to_owned(), v))
@@ -515,7 +546,14 @@ fn write_up(draft: &AgentDraft) -> String {
 
 // ---- agent parts (step 17) ----
 
-/// The relation key a WorkspaceProfile lists a part of `kind` under, and whether it holds one value.
+/// The relation key a WorkspaceProfile lists a part of `kind` under, and whether it holds one value
+/// (step 17.5); `None` for a kind a profile does not list. Public for the Authoring Service, which
+/// writes a built agent's profile (amendment 2026-12-15).
+// spec: ordin-desktop/components/AgentModel#AM-FC-2
+pub fn profile_relation(kind: PartKind) -> Option<(&'static str, bool)> {
+    composition_key(kind)
+}
+
 fn composition_key(kind: PartKind) -> Option<(&'static str, bool)> {
     Some(match kind {
         PartKind::Rule => ("defaultRules", false),
@@ -759,6 +797,25 @@ impl DraftModel for FieldModel {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // spec: ordin-desktop/components/AgentModel#AM-FC-2
+    #[test]
+    fn profile_relation_keys() {
+        assert_eq!(
+            profile_relation(PartKind::ControlLoop),
+            Some(("controlLoop", true))
+        );
+        assert_eq!(
+            profile_relation(PartKind::OperatingMode),
+            Some(("allowedOperatingModes", false))
+        );
+        assert_eq!(
+            profile_relation(PartKind::ToolBinding),
+            Some(("toolBindings", false))
+        );
+        assert_eq!(profile_relation(PartKind::Evaluation), None);
+        assert_eq!(profile_relation(PartKind::SystemRole), None);
+    }
 
     #[test]
     fn number_conversion() {

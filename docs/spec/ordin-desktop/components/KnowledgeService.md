@@ -1,8 +1,8 @@
 # SPEC: Knowledge Service
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-103) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112; promoted to Approved by the user January 2026) · amended January 2026 (`KnowledgeMemory` carries the workspace and read folder, KNOW-REC-1; Approved by the user January 2026) · amended January 2026 (ADR-118; Approved by the user January 2026) · amended January 2026 (activity lines in a team folder's log, KS-TW-1, ADR-121; withdrawn, Approved by the user January 2026) · amended 2026-12-06 (ADR-133: a new page with no folder filed by subject, KS-SUB-1 to KS-SUB-4; Approved by the user 2026-12-06)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-103) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112; promoted to Approved by the user January 2026) · amended January 2026 (`KnowledgeMemory` carries the workspace and read folder, KNOW-REC-1; Approved by the user January 2026) · amended January 2026 (ADR-118; Approved by the user January 2026) · amended January 2026 (activity lines in a team folder's log, KS-TW-1, ADR-121; withdrawn, Approved by the user January 2026) · amended 2026-12-06 (ADR-133: a new page with no folder filed by subject, KS-SUB-1 to KS-SUB-4; Approved by the user 2026-12-06) · amended 2026-12-14 (ADR-152: embeds shown in place, link targets while typing, a proven round trip with another Markdown app, KS-OB-1 to KS-OB-9; Approved by the user 2026-12-14)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.92.0
+> **derivedFromHld:** 0.99.13
 > **Crate:** `ordin-knowledge` · **Build phase:** 7 · **Programs:** D P A
 > **Dependencies:** MCP Front, File Service, Workspace Service, Memory Service, Rules Engine, Push Service, Journal
 
@@ -3218,7 +3218,7 @@ pub struct WritePage {
 - **KS-FO-3 The agent tool.** `knowledge_write_page` gains an optional `folder` argument with the same meaning and the same refusal, returned to the agent as KS-AW-3 returns other refusals, with the sentence of `KNOW_FOLDER_INVALID`. The `folder` property of the tool's input schema carries the description "Optional folder below the knowledge folder, for example suppliers/rates; leave it out to write at the top." The tool's own description and argument form are unchanged: the desktop profile limits a tool description to 120 characters (MCP Front's tool-spec check) and an argument form to 300, and both are already near their limit (112 and 297).
 - **KS-FO-4 The page's own folder in listings.** `knowledge.list` sets `own_folder` on every page of `this_workspace` to `folder_of(below_knowledge(relative_path))` (`""` for a page at the top), and leaves it `None` for pages of other teams' folders and agents' reference pages.
 - **KS-FO-5 A folder renamed or moved.** A folder under `knowledge/` renamed or moved by the person (FS-FO-6, FS-MV) or by another app reaches this service as one `Renamed { from }` per file (FS-FO-9), so C-1 step 3 updates each page's `relative_path`. A page moved out of `knowledge/` is removed with Undo (C-1 step 3, unchanged). After the batch, one `knowledge_pages_changed` is emitted (KS-PC-1).
-- **KS-FO-6 A folder binned and restored.** Binning a folder under `knowledge/` (FS-FO-7) reaches this service as `Removed` per page file, so each page becomes `removed` (C-1 step 4). When the folder is restored (FS-FO-8), a `Created` page file whose header `page_id` names a page in state `removed` of the same workspace brings that page back: `state` = `state_before_removal`, `relative_path` = the new path, and names, tags, links and memory sections rebuilt as on **Undo** (E-2). A header `page_id` held by a live page at another path is adopted as a new page (§R), as today.
+- **KS-FO-6 A folder binned and restored.** Binning a folder under `knowledge/` (FS-FO-7) reaches this service as `Removed` per page file, so each page becomes `removed` (C-1 step 4). When the folder is restored (FS-FO-8), a `Created` page file whose header `page_id` names a page in state `removed` of the same workspace brings that page back: `state` = `state_before_removal`, `relative_path` = the new path, and names, tags, links and memory sections rebuilt as on **Undo** (E-2). A header `page_id` held by a live page at another path is adopted as a new page (§R), as today, with one exception, at the start-up scan (amended 2026-12-27, approved by the user): when the File Service answers `FILE_NOT_FOUND` for that live page's own file, the page moves to the new path as in C-1 step 3, with its id, tags and links, and nothing is adopted. A file whose text also changed is then read as in C-1 step 1. Of several such files the first in the scan's order is the page; the others are adopted as new pages. A `Renamed` that arrives afterwards finds the page at its new path and changes nothing.
 
 ```gherkin
 Feature: Pages in sub-folders (KS-FO)
@@ -3249,6 +3249,16 @@ Feature: Pages in sub-folders (KS-FO)
     Given pages R and S in "knowledge/vendors/"
     When the folder is binned and then restored
     Then R and S are listed again with their ids, tags and links
+
+  Scenario: Happy path — a folder renamed while ordin was closed (KS-FO-6)
+    Given page R at "knowledge/suppliers/Rates.md", and ordin closed
+    When another app renames "knowledge/suppliers/" to "vendors" and ordin starts
+    Then page R has relative_path "knowledge/vendors/Rates.md", the same id and its links, and there is one page
+
+  Scenario: Edge — a copy made while ordin was closed (KS-FO-6)
+    Given page R at "knowledge/Rates.md", and ordin closed
+    When another app copies it to "knowledge/copy/Rates.md" and ordin starts
+    Then page R stays at "knowledge/Rates.md" and the copy is a new page
 ```
 
 ### Error table additions
@@ -3269,7 +3279,7 @@ None.
 > Evidence read: KS-FO-1 to KS-FO-3 (a new page goes to `knowledge/<folder>/<file name>`; `folder` at most 4 segments; the agent tool `knowledge_write_page` takes `folder`); `WritePage.folder` (KS-FO amendment); `crates/ordin-knowledge/src/pages.rs:370-390` (`free_file_name`).
 
 - **KS-SUB-1 When it applies.** `write_page` for a new page (`page_id` None) with `folder` None or empty, by the person or by an agent's `knowledge_write_page`. A folder the caller gives is used as before (KS-FO-1); the caller's choice always wins.
-- **KS-SUB-2 The question.** `SessionSupervisor::ask_once(workspace_id, …, 10 s)` with OH-SUB-2's instructions, asking for the category and sub-category only, and as `input`: the title, the first 4 000 characters of `body_markdown`, the folders below `knowledge/` to two levels (names only, at most 200, leaving out `Unsorted`). The answer passes OH-SUB-4's name rules; `folder` becomes `<category>/<sub_category>` or `<category>`, then KS-FO-1 and KS-FO-2 apply unchanged. The page's file name stays its title (`free_file_name`, " (2)" on a clash).
+- **KS-SUB-2 The question.** `SessionSupervisor::ask_once(workspace_id, …, 10 s)` with OH-SUB-2's instructions, asking for the category and sub-category only (a listed folder is chosen only for the same subject, never because it is the only one listed; amended 2026-12-17), and as `input`: the title, the first 4 000 characters of `body_markdown`, the folders below `knowledge/` to two levels (names only, at most 200, leaving out `Unsorted`). The answer passes OH-SUB-4's name rules; `folder` becomes `<category>/<sub_category>` or `<category>`, then KS-FO-1 and KS-FO-2 apply unchanged. The page's file name stays its title (`free_file_name`, " (2)" on a clash).
 - **KS-SUB-3 No answer.** As OH-SUB-5: `folder` = `Unsorted` and `warn` `knowledge.subject_unread` {workspace_id, reason}. The page is written either way; the question never stops a write.
 - **KS-SUB-4 Logging.** `info` `knowledge.subject_filed` {workspace_id, outcome, new_category: bool, ms}; never the title, body or names.
 
@@ -3751,3 +3761,244 @@ SELECT COUNT(*) FROM knowledge_items WHERE scope_id IS ?1
 
 - **KS-135-G1** No built-in `question_type` keyword list exists in the code. Keywords and patterns come only from each source's `ranking.favour-links-and-steps` in the agent configuration (`crates/ordin-knowledge/src/model.rs:425-460`); a source that declares none never boosts. Closed by the user 2026-12-07: ordin ships no default question types; question types and their keyword lists are set by configuration only.
 - **KS-135-G2** `KNOW_UNKNOWN_KIND` is produced only by `kind_from_text` (`crates/ordin-knowledge/src/agent.rs:852-857`), which is marked dead code outside tests: no operator command in this crate calls it yet. The string-input path that step 6 describes is therefore not wired.
+
+## Amendment 2026-12-14 — A shared page keeps its folder (KS-TP-1) (decision 119, revision 0.99.13; TeamKnowledgeService.md TW-SY-31; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("yes, add items 1 to 4 and minutes"). **derivedFromHld:** 0.99.13. Source: decision 119, ADR-141 item 11. Additive to M (team pages, `export_team_pages` and `import_team_page`); every other rule stays in force.
+
+- **KS-TP-1 A shared page carries the folder it is filed under.**
+  1. `export_team_pages` adds one header line, `filed_under: "<folder>"`, directly after `ordin_knowledge_page: 1`, when the page's file sits in a folder below `knowledge/` (its category and sub-category, KS-SUB-1); the folder is the path between `knowledge/` and the file name, written as a JSON string. A page directly in `knowledge/` gets no line. The page's own file on this computer is unchanged.
+  2. `import_team_page` removes that line from the bytes before every other step, so the bytes compared, written and kept are the page as its author's computer holds it. A folder that breaks KS-FO-2 (more than 4 segments, or a segment FileService.md FS-FO-2 refuses) is ignored.
+  3. A new page (M-3) is filed under that folder below `knowledge/`, made when missing; with no line, or one ignored by item 2, it is filed directly in `knowledge/` as before. A page already on this computer keeps its own folder.
+  4. A build from before this amendment keeps the line as an extra header entry; nothing is lost.
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Knowledge Service — a shared page keeps its folder (KS-TP-1)
+
+  Scenario: Happy path — the folder travels with the page
+    Given a page filed under knowledge/Sales/Proposals
+    When the workspace's team pages are exported
+    Then the page's bytes carry filed_under: "Sales/Proposals"
+    When a colleague's computer takes the page as new
+    Then it is filed under knowledge/Sales/Proposals there
+
+  Scenario: Edge case — a page directly in knowledge/
+    Given a page directly in knowledge/
+    When the workspace's team pages are exported
+    Then the page's bytes carry no filed_under line
+
+  Scenario: Edge case — an unusable folder
+    Given a colleague's page whose filed_under has 6 segments
+    When it is taken as new
+    Then it is filed directly in knowledge/
+```
+
+## Amendment 2026-12-14 — Embeds shown in place, link targets while typing, a proven round trip (KS-OB-1 to KS-OB-9) (ADR-152; decision 130, revision 0.99.27; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("approve, run /breakdown"). **Mode:** greenfield. **derivedFromHld:** 0.99.27. Source: RFC 33, HLD ADR-152 (amends ADR-104's K7 exclusion of embeds shown in place). Additive to the amendment *Page links and editing in other apps* (ADR-104): every rule there stays in force, including SA-KLINK-01's byte-identical keeping of header entries this service does not own. Counterparts: ServiceApi.md SVC-KOB-1; ScreensModule.md SM-KN-OB-1 to SM-KN-OB-7.
+
+### Purpose (addition)
+
+A page that embeds another page (`![[Page]]`, `![[Page#Heading]]`) is returned with the embedded content so the screen can draw it in place. While the person writes a link, the service answers which pages and headings it could point at. A committed vault of the shape a Markdown note app writes proves that reading, renaming and saving leave every byte this service does not own unchanged.
+
+### Shared Context (additions)
+
+`KnowledgePageId`, `WorkspaceId`, `PageRef`, `PageLinkView`, `PageView` and `KnowledgeError` as defined above. *Name key* is SA-KLINK-02's. The Markdown reader is the one §P uses to find links (`crates/ordin-knowledge/src/markdown.rs`); headings are its ATX headings (`#` to `######`) outside fenced code. Constants:
+
+| Constant | Value | Meaning |
+|---|---|---|
+| `MAX_EMBED_DEPTH` | 3 | Embeds inside embeds are followed to this depth; an embed in the viewed page's body is depth 1 |
+| `MAX_EMBEDS_PER_VIEW` | 50 | Embeds returned with content in one `PageView`, counted across every depth |
+| `MAX_EMBED_BYTES` | 65,536 | UTF-8 bytes of one embed's `body_markdown` |
+| `MAX_LINK_TARGETS` | 20 | Rows `link_targets` returns |
+| `MAX_LINK_QUERY_CHARS` | 200 | Characters of a `link_targets` query |
+| `MAX_HEADINGS` | 200 | Rows `page_headings` returns |
+
+### Public Interface (additions)
+
+```rust
+// PageLinkView gains:
+    /// True when the link was written as an embed (`![[…]]`, form `embed` in `knowledge_links`).
+    pub embed: bool,
+
+// PageView gains:
+    /// One entry per embed link of the body, in body order (KS-OB-1).
+    pub embeds: Vec<EmbedView>,
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)] #[serde(rename_all = "snake_case")]
+pub enum EmbedState { Shown, Missing, SectionMissing, Repeated, TooDeep, TooMany }
+
+#[derive(Debug, Clone, Serialize)] #[serde(rename_all = "snake_case")]
+pub struct EmbedView {
+    /// Index of this embed's link in the containing body's `links_out`.
+    pub link_index: u32,
+    pub state: EmbedState,
+    #[serde(skip_serializing_if = "Option::is_none")] pub target: Option<PageRef>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub section: Option<String>,
+    /// `Shown` only: the embedded page's body, or the named section of it, without its header.
+    #[serde(skip_serializing_if = "Option::is_none")] pub body_markdown: Option<String>,
+    /// `Shown` only: the links of `body_markdown`, in body order, as `PageView.links_out`.
+    pub links_out: Vec<PageLinkView>,
+    /// `Shown` only: the embeds of `body_markdown`, by the same rules one level deeper.
+    pub embeds: Vec<EmbedView>,
+    /// True when `body_markdown` was cut at `MAX_EMBED_BYTES`.
+    pub truncated: bool,
+}
+
+#[derive(Debug, Clone, Serialize)] #[serde(rename_all = "snake_case")]
+pub struct LinkTarget {
+    pub page_id: KnowledgePageId,
+    pub title: String,
+    /// The name that matched, as written: the title, or one of the page's other names.
+    pub shown: String,
+    /// The link target SA-KLINK-05 writes for this page (`<folder>/<stem>` when another page shares the stem).
+    pub stem: String,
+}
+
+#[derive(Debug, Clone, Serialize)] #[serde(rename_all = "snake_case")]
+pub struct HeadingView { pub level: u8, pub text: String }
+
+impl KnowledgeService {
+    /// KS-OB-5. The pages a link being written could point at, in one workspace; read-only.
+    pub async fn link_targets(&self, workspace_id: WorkspaceId, query: String, limit: Option<u32>)
+        -> Result<Vec<LinkTarget>, KnowledgeError>;
+    /// KS-OB-6. A page's headings in body order; read-only.
+    pub async fn page_headings(&self, page_id: KnowledgePageId) -> Result<Vec<HeadingView>, KnowledgeError>;
+}
+```
+
+**Called by (additions):** `link_targets` and `page_headings` are called by the program's Service API implementation, for `knowledge.link_targets` and `knowledge.page_headings` (ServiceApi.md SVC-KOB-1). `get_page` now also assembles `embeds` (KS-OB-1); its callers are unchanged. The MCP tool `knowledge_read_page` does **not** return `embeds` or `embed` (KS-OB-4).
+
+#### Service API commands (added; the Service API catalogue adopts these rows)
+
+| Command | Input | Result | Method |
+|---|---|---|---|
+| `knowledge.link_targets` (new) | `{workspace_id, query, limit?}` | `{targets: Vec<LinkTarget>}` | `link_targets` |
+| `knowledge.page_headings` (new) | `{page_id}` | `{headings: Vec<HeadingView>}` | `page_headings` |
+
+### Internal Logic (additions)
+
+- **KS-OB-1 Embeds in a page view.** After `get_page` builds `links_out` (§T step 1), it walks the page's links of form `embed` in body order and builds one `EmbedView` for each, with `link_index` set to its position in `links_out`. `PageLinkView.embed` is true for exactly these links. For each embed:
+  1. No resolved target → `Missing`, with `section` as written.
+  2. The target is the page being viewed, or a page already on the path from the viewed page to this embed → `Repeated`, no body.
+  3. The embed sits at a depth greater than `MAX_EMBED_DEPTH` → `TooDeep`, no body.
+  4. `MAX_EMBEDS_PER_VIEW` embeds of this view already have state `Shown` → `TooMany`, no body.
+  5. Read the target page's current body from its file, as `get_page` reads a page; a read that fails → `Missing`.
+  6. With a `section`, KS-OB-2 picks the part; if no heading matches → `SectionMissing`, no body.
+  7. Otherwise `Shown`, with `body_markdown` set to the part. Over `MAX_EMBED_BYTES`, the part is cut at the last line break at or before the limit (at the limit itself, on a character boundary, when the first line is longer), and `truncated` is true. Then the part's `links_out` and `embeds` are built by the same rules one level deeper, with the target added to the path. Embeds count towards item 4 depth-first, in body order.
+- **KS-OB-2 A section of a page.** The section is the first ATX heading outside fenced code whose text has the same name key as the link's `section`. It runs from that heading's line, which is included, up to but not including the next heading of the same or a higher level (fewer or equal `#`), or to the end of the body. A `section` beginning with `^` is never matched; §P already keeps no such section.
+- **KS-OB-3 Embeds of a file that is not a page.** A target naming another file type (`![[Pic.png]]`) is not a page link (§P.2) and gets no `EmbedView`. It stays in the body as text, exactly as written.
+- **KS-OB-4 Assembling embeds only reads.** Building `embeds` writes no file, changes no page's freshness, state or version, records nothing in the journal and calls no model. Embedded content is always read from the target's current file and is never stored. Only pages of the viewed page's workspace are embedded, because links resolve within the workspace (§P), and a removed page is never embedded because its links are unresolved (§V). Agents get no embeds: `knowledge_read_page` is unchanged, and an agent reads a linked page by calling `knowledge_read_page` with its id.
+- **KS-OB-5 Link targets.** `link_targets(workspace_id, query, limit)`:
+  1. The workspace must exist and not be in the bin (§A step 2), else `KNOW_WORKSPACE_NOT_FOUND`.
+  2. The Service API's schema refuses a `query` longer than `MAX_LINK_QUERY_CHARS` characters, or a `limit` outside 1–20, before the call (`SVC_INPUT_INVALID`). An absent `limit` means 20.
+  3. The candidates are the titles and registered aliases of the workspace's pages that are not `removed`, taken from the names table that §P step 6 keeps.
+  4. Let `q` be the query's name key. An empty `q` returns the `limit` most recently changed pages, each with `shown` set to its title.
+  5. Otherwise a name matches when its name key starts with `q` (a *prefix match*) or contains `q` (a *contained match*). Prefix matches come first, then contained matches; within each group, rows are ordered by name key, then by title. Each page gets one row: its first match in that order, and where its title and an alias match in the same group, the title.
+  6. `stem` is SA-KLINK-05's link target for the page. The first `limit` rows are returned.
+  7. Performance: `link_targets` p95 ≤ 50 ms over 500 pages (A-28), measured in the service without the Service API round trip. `knowledge.get` with embeds: p95 ≤ 150 ms with `MAX_EMBEDS_PER_VIEW` embeds shown, each at `MAX_EMBED_BYTES`, when every source answers from local state.
+- **KS-OB-6 A page's headings.** `page_headings(page_id)` returns `KNOW_PAGE_NOT_FOUND` for an unknown page and `KNOW_PAGE_REMOVED` for a `removed` one. Otherwise it returns the ATX headings outside fenced code in body order, at most `MAX_HEADINGS`, each with its level (1–6) and its text without the `#` marks and the spaces around them.
+- **KS-OB-7 A proven round trip with another Markdown app.** A committed vault, `testdata/conformance/knowledge-obsidian-vault/`, is written by hand for this project and copies no third party's files. It holds at least:
+  - a `.obsidian/` folder with an `app.json`;
+  - pages whose headers carry keys this service does not own: `cssclasses` (a list), `publish` (a boolean) and a nested map two levels deep;
+  - `aliases` and `tags`, each written as a list on one page and as a single string on another;
+  - each link form `[[t]]`, `[[t|shown]]`, `[[t#h]]`, `![[t]]`, `![[t#h]]` and `[[t#^block]]`;
+  - an image embed `![[diagram.png]]` together with its image file;
+  - a page with a non-ASCII title (`Café réunions`).
+
+  The vault serves as the knowledge folder of a test workspace in the crate's test rig, and the scenarios below run against it.
+- **KS-OB-8 What the round trip keeps.**
+  - After the vault is adopted and a page that at least two others link to and embed is renamed, every vault file the rename did not need to change is byte-identical to the committed vault.
+  - Each linking file differs from the committed one only in the byte ranges of its rewritten link targets; `!`, `#h` and `|shown` are kept as SA-KLINK-05 states.
+  - Every header entry this service does not own is byte-identical (SA-KLINK-01).
+  - No file under `.obsidian/` is adopted as a page or written.
+  - After a `save_edit` that changes only a vault page's body text, the file's extra header entries, every `^block` text and every image embed text are byte-identical.
+- **KS-OB-9 What does not change.** No table, column or index is added: embeds use the `form` and `section` columns of `knowledge_links` (§P step 5), and link targets use the names table. No error code is added.
+
+### Error Table (rows added)
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| `link_targets` for a workspace that does not exist or is in the bin | `Err(permanent)` | `KNOW_WORKSPACE_NOT_FOUND` | the existing row's body |
+| `page_headings` for an unknown page | `Err(permanent)` | `KNOW_PAGE_NOT_FOUND` | the existing row's body |
+| `page_headings` for a removed page | `Err(permanent)` | `KNOW_PAGE_REMOVED` | the existing row's body |
+| An embed's target file cannot be read while a page view is built | the embed is `Missing`; the view is returned | — | log `knowledge_embed_read_failed` `{page_id, target_page_id}` at warn |
+
+### Example
+
+Take a page *Q3 review* whose body is `Intro\n\n![[Supplier rates#Review cycle]]\n`, and a page *Supplier rates* holding `## Review cycle\nQuarterly, see [[Rate rules]].\n## Owners\n…`. Opening *Q3 review* returns:
+
+```json
+{"links_out":[{"target":{"page_id":"0192…a1","title":"Supplier rates"},"name":"Supplier rates","section":"Review cycle","embed":true}],
+ "embeds":[{"link_index":0,"state":"shown","target":{"page_id":"0192…a1","title":"Supplier rates"},"section":"Review cycle",
+   "body_markdown":"## Review cycle\nQuarterly, see [[Rate rules]].\n",
+   "links_out":[{"target":{"page_id":"0192…a1","title":"Supplier rates"},"name":"Rate rules","embed":false}],
+   "embeds":[],"truncated":false}]}
+```
+
+With pages *Supplier rates* and *Kestrel* (other name *Supplier Kestrel*), `knowledge.link_targets {workspace_id, query: "sup"}` returns `{"targets":[{"title":"Kestrel","shown":"Supplier Kestrel","stem":"Kestrel",…},{"title":"Supplier rates","shown":"Supplier rates","stem":"Supplier rates",…}]}`. Both are prefix matches, so they are ordered by name key: "supplier kestrel" sorts before "supplier rates".
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Knowledge Service — embeds, link targets and the round trip (KS-OB)
+
+  Background:
+    Given a desktop KnowledgeService with in-memory fakes of the File, Workspace, Rules, Memory and Push dependencies
+    And workspace W whose knowledge folder is the committed vault testdata/conformance/knowledge-obsidian-vault
+
+  Scenario: Happy path — a section embed is returned with its content
+    Given page "Q3 review" embeds "![[Supplier rates#Review cycle]]"
+    When the person opens "Q3 review"
+    Then embeds holds one entry with state shown
+    And its body_markdown runs from "## Review cycle" up to but not including "## Owners"
+
+  Scenario: Edge case — two pages that embed each other
+    Given page A embeds "![[B]]" and page B embeds "![[A]]"
+    When the person opens A
+    Then A's embed of B is shown and B's embed of A has state repeated with no body
+
+  Scenario: Edge case — embeds nested deeper than three levels
+    Given pages P1 to P5 where each embeds the next
+    When the person opens P1
+    Then the embeds of P2, P3 and P4 are shown and the embed of P5 has state too_deep
+
+  Scenario: Error case — an embed of a page that does not exist
+    Given page A embeds "![[Nowhere]]"
+    When the person opens A
+    Then the embed has state missing and the page view is returned
+
+  Scenario: Error case — a section that is not there
+    Given page A embeds "![[Supplier rates#Holidays]]"
+    When the person opens A
+    Then the embed has state section_missing
+
+  Scenario: Happy path — prefix matches come before contained matches
+    When link_targets is called for W with query "sup"
+    Then prefix matches come before contained matches, with one row per page and at most 20 rows
+
+  Scenario: Edge case — removed pages are never link targets
+    Given page "Supplier archive" is removed
+    When link_targets is called for W with query "supplier"
+    Then no row names "Supplier archive"
+
+  Scenario: Error case — headings of a removed page
+    When page_headings is called for a removed page
+    Then the result is KNOW_PAGE_REMOVED
+
+  Scenario: Happy path — a rename leaves the rest of the vault byte-identical
+    When the page that two others link to and embed is renamed
+    Then every file the rename did not need to change is byte-identical to the committed vault
+    And each linking file differs only in its rewritten link targets, keeping "!", "#h" and "|shown"
+    And nothing under .obsidian/ is a page or is written
+
+  Scenario: Happy path — a save keeps what ordin does not own
+    When a vault page's body text is changed through save_edit
+    Then its cssclasses, publish and nested entries, its ^block text and its image embed are byte-identical
+```
+
+### Gaps
+
+None.

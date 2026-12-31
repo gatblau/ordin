@@ -3,6 +3,8 @@
 
 mod acceptance;
 mod acceptance_amendments;
+mod autonomy;
+mod direct;
 mod error_table;
 mod facts_as_triples;
 mod memory_settings;
@@ -11,5 +13,7 @@ mod minutes;
 #[cfg(feature = "minutes")]
 mod minutes_tools;
 mod smoke;
-mod support;
+pub(crate) mod support;
+mod task_autonomy;
 mod task_forms;
+mod triage;

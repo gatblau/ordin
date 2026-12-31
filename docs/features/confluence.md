@@ -2,7 +2,7 @@
 
 **Read Confluence pages, give them to agents, and publish your documents as pages.**
 
-Category: [Documents](README.md#documents) · Status: Built, not yet released
+Category: [Documents](README.md#documents) · Status: In ordin 0.2.1
 
 ## What you get
 
@@ -12,7 +12,7 @@ Category: [Documents](README.md#documents) · Status: Built, not yet released
 
 ## How it works
 
-1. Sign in with your own Confluence account. Your company's profile names the site.
+1. Connect with your own Atlassian account: give your site's address and an API token.
 2. Link a Confluence location to a workspace or folder and approve the link once.
 3. Updates to files already published are sent automatically. New or removed files wait in a list for a quick check.
 

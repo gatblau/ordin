@@ -220,6 +220,7 @@ fn req(caps: &[&str], dry_run: bool, code: &str) -> RunRequest {
         workspace_id: "ws".into(),
         run_id: Some("r-1".into()),
         files: None,
+        guest: Default::default(),
     }
 }
 

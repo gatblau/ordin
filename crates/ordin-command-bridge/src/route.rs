@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use ordin_server_connector::ConnectorError;
 use ordin_service_api::{
     handle, Budget, CallOrigin, CommandMeta, Incoming, Scope, ServiceError, MAX_BODY_BYTES,
-    MAX_TEXT_SAVE_BODY_BYTES,
+    MAX_PICTURE_BODY_BYTES, MAX_TEXT_SAVE_BODY_BYTES,
 };
 use ordin_types::{BackendId, CodedError, CommandRequestId, RepairAction};
 use serde::Deserialize;
@@ -74,6 +74,9 @@ fn budget(meta: Option<&CommandMeta>) -> Duration {
 fn body_limit(name: &str) -> usize {
     if TEXT_SAVE_COMMANDS.contains(&name) {
         MAX_TEXT_SAVE_BODY_BYTES
+    } else if name == "files.save_picture" {
+        // spec: ordin-desktop/components/ServiceApi#SVC-RG-12
+        MAX_PICTURE_BODY_BYTES
     } else {
         MAX_BODY_BYTES
     }
@@ -218,6 +221,12 @@ impl Inner {
             action: self.sentences.action(code).or(fallback),
             reference: None,
             held_by_run: None,
+            can_start: None,
+            oldest: None,
+            moved_to: None,
+            sha256: None,
+            conflicts: None,
+            items: None,
         };
         let id = request_id.map_or(serde_json::Value::Null, |id| {
             serde_json::Value::String(id.to_string())

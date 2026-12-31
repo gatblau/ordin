@@ -132,6 +132,19 @@ impl MemoryService {
             .recall_as(who, input, &new_correlation_id())
             .await
     }
+
+    /// The tool sentence for a `MEM_FOLDER_UNKNOWN` refusal of `recall` with these `folders`
+    /// (Error Table), for a caller that answers the model itself.
+    // spec: ordin-desktop/components/MemoryService#MEM-RCF-2
+    pub async fn folder_unknown_sentence(
+        &self,
+        workspace_id: WorkspaceId,
+        folders: &[String],
+    ) -> String {
+        self.inner
+            .folder_unknown_sentence(workspace_id, folders)
+            .await
+    }
 }
 
 impl Inner {
@@ -193,19 +206,25 @@ impl Inner {
 
         let context = self.caller_context(&who, None);
         let guard = self.auth.mint(context.clone()).await?;
-        let outcome = as_recall_query(self.service.recall(guard.cx(correlation_id, None), &body))
-            .await
-            .map_err(map_call_error)?
-            .data;
+        // spec: ordin-desktop/components/MemoryService#MS-TS-1
+        let (local, team) = tokio::join!(
+            as_recall_query(self.service.recall(guard.cx(correlation_id, None), &body)),
+            self.team_search(&who, &input)
+        );
+        let outcome = local.map_err(map_call_error)?.data;
         drop(guard);
 
-        let abstained = outcome.abstained;
+        let mut abstained = outcome.abstained;
         let only = match place {
             MemoryPlace::Workspace(w) if !self.settings().use_everywhere => Some(w),
             _ => None,
         };
         let (mut facts, links) = self.map_outcome(outcome, &context, only).await?;
         suppress_deprecated(&mut facts, false);
+        let team = self
+            .team_step(team, &mut facts, usize::from(input.result_cap))
+            .await?;
+        abstained = abstained && team.ids.is_empty();
 
         let recall_id = if matches!(who, MemoryCaller::KnowledgeAgent { .. }) {
             MemoryRecallId(Uuid::nil())
@@ -240,7 +259,12 @@ impl Inner {
                 agent_instance_id: agent_of(&who),
                 recalled_at: Timestamp::now(),
                 wider: log_json,
-                facts: facts.iter().map(|f| f.id).collect(),
+                // The log refers to this computer's facts; a team fact has no row here.
+                facts: facts
+                    .iter()
+                    .map(|f| f.id)
+                    .filter(|id| !team.ids.contains(id))
+                    .collect(),
                 links: links_for_log(&links, &facts),
                 outside: outside_rows,
             };
@@ -268,6 +292,8 @@ impl Inner {
             searches = input.searches.as_ref().map_or(0, Vec::len),
             folders_named = input.folders.as_ref().map_or(0, Vec::len),
             links = links.len(),
+            team_facts = team.ids.len(),
+            team_unavailable = team.unavailable,
             correlation_id,
             "memory.recalled"
         );
@@ -279,7 +305,25 @@ impl Inner {
             wider,
             order,
             wider_status: status,
+            team_unavailable: team.unavailable,
         })
+    }
+
+    /// The `MEM_FOLDER_UNKNOWN` sentence of the Error Table, naming the folder that is not known.
+    // spec: ordin-desktop/components/MemoryService#MEM-RCF-2
+    pub(crate) async fn folder_unknown_sentence(
+        &self,
+        workspace_id: WorkspaceId,
+        folders: &[String],
+    ) -> String {
+        let named = match self.folders() {
+            Some(known) => known.collections_for(workspace_id, folders).await.err(),
+            None => folders.iter().find(|n| *n != "own").cloned(),
+        };
+        let name = named
+            .or_else(|| folders.first().cloned())
+            .unwrap_or_default();
+        format!("No folder named \"{name}\" here; use a folder name recall returned, or \"own\".")
     }
 
     /// §5 step 2 (ADR-110).
@@ -292,8 +336,18 @@ impl Inner {
             return Ok(None);
         };
         let unknown = || MemoryError::invalid("MEM_FOLDER_UNKNOWN", "folders");
-        let (Some(folders), Some(workspace_id)) = (self.folders(), workspace_of(who)) else {
+        let Some(workspace_id) = workspace_of(who) else {
             return Err(unknown());
+        };
+        // spec: ordin-desktop/components/MemoryService#MEM-RCF-1
+        // With no `MemoryFolders` (no Team Knowledge in this build) the workspace has only its own
+        // facts, kept in collection "" — so "own" still restricts the recall to them.
+        let Some(folders) = self.folders() else {
+            return if names.iter().all(|n| n == "own") {
+                Ok(Some(vec![String::new()]))
+            } else {
+                Err(unknown())
+            };
         };
         folders
             .collections_for(workspace_id, names)

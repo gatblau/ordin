@@ -18,16 +18,18 @@ mod views;
 
 pub use error::{InspectError, ALL_CODES};
 pub use inspector::PackageInspector;
-pub use may_do::{compare_may_do, may_do};
+pub use may_do::{compare_may_do, may_do, WEB_PAGES, WEB_SEARCH};
 pub use model::{
-    AgentDirectoryEntry, AuthoritySource, ConnectionEntry, Detail, InspectOutcome, InspectRequest,
-    InstallFacts, InstalledFileEntry, InstalledFileText, InstalledFilesInput, InstalledMadeOf,
-    KindGroup, MadeOfInput, MayDo, MayDoChange, MayDoChangeKind, ModelSource, NotCarried,
-    NotCarriedReason, PackageModel, PartLine, PartPage, PartPageInput, PartState,
-    RuleSetReloadFailure, TaskEntry, ToolEntry, ToolKind, MODEL_SCHEMA,
+    AgentDirectoryEntry, AuthoritySource, ConnectionEntry, Detail, DirectoryUseCase,
+    InspectOutcome, InspectRequest, InstallFacts, InstalledFileEntry, InstalledFileText,
+    InstalledFilesInput, InstalledMadeOf, KindGroup, MadeOfInput, MayDo, MayDoChange,
+    MayDoChangeKind, ModelSource, NotCarried, NotCarriedReason, PackageModel, PartLine, PartPage,
+    PartPageInput, PartState, RuleSetReloadFailure, TaskEntry, ToolEntry, ToolKind, MODEL_SCHEMA,
 };
 /// The Agent Model's task input types, carried by `TaskEntry.inputs` (PKI-TF-1), for the crates the
 /// allowed graph keeps from the Agent Model.
+/// The WorkspaceProfile's `conversation` (AM-DC-1), carried by `PackageModel.conversation`.
+pub use ordin_agent_model::ConversationStyle;
 pub use ordin_agent_model::{
     is_task_date, is_task_number, is_task_whole_number, TaskInput, TaskInputKind, DOCUMENTS_MIN,
     LONG_TEXT_MAX, SHORT_TEXT_MAX,

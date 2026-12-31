@@ -14,4 +14,5 @@ mod jira_scenarios;
 mod link_filing;
 mod read_paths;
 mod rules;
+mod team_documents;
 mod team_workspace;

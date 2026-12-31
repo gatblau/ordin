@@ -56,6 +56,8 @@ pub struct WorkspaceService {
     /// WS-GR-11: workspaces whose listing for agents is being written; `true` when another change
     /// arrived within the 2 s and the listing is written once more.
     pub(crate) listing_due: Mutex<HashMap<WorkspaceId, bool>>,
+    /// WS-TW-10: workspaces whose results-folder burst is waiting to send its one `workspace_changed`.
+    pub(crate) results_due: Mutex<HashSet<WorkspaceId>>,
 }
 
 impl WorkspaceService {
@@ -97,6 +99,7 @@ impl WorkspaceService {
             sync_changes: Mutex::new(HashMap::new()),
             results_not_shared: Mutex::new(HashSet::new()),
             listing_due: Mutex::new(HashMap::new()),
+            results_due: Mutex::new(HashSet::new()),
         }))
     }
 
@@ -843,6 +846,9 @@ impl WorkspaceService {
             "DELETE FROM team_results_folders WHERE workspace_id = ?1",
             "DELETE FROM team_result_files WHERE workspace_id = ?1",
             "DELETE FROM team_pending_grants WHERE workspace_id = ?1",
+            // WS-SY-6: the team documents rows go in the same transaction.
+            "DELETE FROM team_document_files WHERE workspace_id = ?1",
+            "DELETE FROM team_documents_folders WHERE workspace_id = ?1",
             // WS-GR-12: the workspace's groups go with it.
             "DELETE FROM document_groups WHERE workspace_id = ?1",
             "DELETE FROM workspace_places WHERE workspace_id = ?1",

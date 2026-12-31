@@ -71,5 +71,6 @@ error-ws-source-access-denied = You don't have access to that. Ask its owner for
 error-ws-source-not-found = That can't be found. It may have been moved or deleted.
 error-ws-source-unavailable = That can't be reached just now. Try again in a moment.
 error-ws-link-not-found = That link is no longer in this workspace.
+error-ws-function-in-use = This is still being used in this workspace. End it or disconnect it first.
 error-ws-not-active = This workspace is in the Bin. Restore it first.
 error-ws-confluence-unavailable = Confluence couldn't be added to this workspace. Try again in a moment.

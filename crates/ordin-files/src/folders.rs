@@ -2,19 +2,22 @@
 //! FS-FO-8). Rename is the person's move (`moving_entry`) with a new name in the same folder, so
 //! the in-use rule, the name clash and the history carry are the move's.
 
-use ordin_types::domain::places::PlaceKind;
+use ordin_types::domain::places::{FileVersionOrigin, PlaceKind};
 use ordin_types::time::Timestamp;
 use ordin_types::PlaceId;
 
 use crate::error::FileError;
 use crate::moving_entry::walk;
-use crate::paths::{self, name_of, normalise_relative, parent_of, LISTING_FOLDER, TEMP_PREFIX};
+use crate::paths::{
+    self, is_text_kind, kind_of, name_of, normalise_relative, parent_of, LISTING_FOLDER,
+    TEMP_PREFIX,
+};
 use crate::service::{FileService, PlaceRow};
 use crate::types::{BinTicket, FileEntry, FolderBinTicket, MoveEntry, Moved, OnClash};
 use crate::types::{PlaceChange, PlaceChangeKind};
-use crate::versions::blocking;
+use crate::versions::{author_of, blocking, hash_of, WriteArgs};
 use crate::watch::folder_change;
-use crate::{FOLDER_BIN_MAX_FILES, MAX_FOLDER_DEPTH, NAME_MAX_BYTES};
+use crate::{FOLDER_BIN_MAX_FILES, MAX_FOLDER_DEPTH};
 
 /// The folder the Knowledge Service keeps a workspace's pages in (FS-FO-4).
 const KNOWLEDGE_FOLDER: &str = "knowledge";
@@ -25,48 +28,15 @@ const LISTING_FILE: &str = "groups.md";
 /// The largest listing `write_listing` takes, 1 MiB (FS-GR-3).
 const LISTING_MAX_BYTES: usize = 1024 * 1024;
 
-/// Windows' reserved device names, compared ignoring case and extension (FS-FO-2).
-const RESERVED: [&str; 4] = ["CON", "PRN", "AUX", "NUL"];
-
-/// FS-FO-2: a name a folder or file may take on macOS and Windows alike.
+/// FS-FO-2: a name a folder or file may take on macOS and Windows alike. The rule itself is
+/// `ordin_types::paths::is_portable_name`, which the Sandbox also applies to a `saveTo` path.
 // spec: ordin-desktop/components/FileService#FS-FO-2
 pub fn check_name(name: &str) -> Result<(), FileError> {
-    let invalid = name.trim().is_empty()
-        || name.len() > NAME_MAX_BYTES
-        || name.chars().any(|c| {
-            c.is_control() || matches!(c, '/' | '\\' | '<' | '>' | ':' | '"' | '|' | '?' | '*')
-        })
-        || name == "."
-        || name == ".."
-        || name.ends_with(' ')
-        || name.ends_with('.')
-        || name.starts_with('.')
-        || is_reserved(name);
-    if invalid {
-        Err(FileError::NameInvalid)
-    } else {
+    if ordin_types::paths::is_portable_name(name) {
         Ok(())
+    } else {
+        Err(FileError::NameInvalid)
     }
-}
-
-fn is_reserved(name: &str) -> bool {
-    let stem = name
-        .split('.')
-        .next()
-        .unwrap_or(name)
-        .trim_end()
-        .to_uppercase();
-    if RESERVED.contains(&stem.as_str()) {
-        return true;
-    }
-    for prefix in ["COM", "LPT"] {
-        if let Some(n) = stem.strip_prefix(prefix) {
-            if n.len() == 1 && matches!(n.as_bytes()[0], b'1'..=b'9') {
-                return true;
-            }
-        }
-    }
-    false
 }
 
 /// `a` joined with `b` for normalised relative paths ("" is the root).
@@ -76,6 +46,20 @@ fn joined(folder: &str, name: &str) -> String {
     } else {
         format!("{folder}/{name}")
     }
+}
+
+/// FS-ND-2: whether a typed name has an ending: letters and digits after its last dot, with at least
+/// one letter among them, so "Plan 1.2" has none.
+fn has_ending(name: &str) -> bool {
+    name.rsplit_once('.').is_some_and(|(_, end)| {
+        end.chars().all(|c| c.is_ascii_alphanumeric())
+            && end.chars().any(|c| c.is_ascii_alphabetic())
+    })
+}
+
+/// FS-ND-2: the kinds an empty document can be made of.
+fn is_new_document_kind(kind: &str) -> bool {
+    is_text_kind(kind) && !matches!(kind, "html" | "htm" | "xhtml")
 }
 
 impl FileService {
@@ -94,6 +78,112 @@ impl FileService {
             return Err(FileError::FolderPlaceRefused);
         }
         Ok(place)
+    }
+
+    /// Makes one empty text document (FS-ND-1 to FS-ND-3). Called by: Service API
+    /// `files.create_document`.
+    // spec: ordin-desktop/components/FileService#FS-ND-1
+    pub async fn create_document(
+        &self,
+        place_id: PlaceId,
+        folder: &str,
+        name: &str,
+    ) -> Result<FileEntry, FileError> {
+        let place = self.folder_place(place_id).await?;
+        let folder = normalise_relative(folder)?;
+        // FS-ND-2
+        // spec: ordin-desktop/components/FileService#FS-ND-2
+        let first = folder.split('/').next().unwrap_or_default();
+        if place.kind == PlaceKind::WorkspaceFolder && first.eq_ignore_ascii_case(KNOWLEDGE_FOLDER)
+        {
+            return Err(FileError::FolderKept);
+        }
+        check_name(name)?;
+        let name = if has_ending(name) {
+            name.to_owned()
+        } else {
+            format!("{name}.md")
+        };
+        check_name(&name)?;
+        let kind = kind_of(&name);
+        if !is_new_document_kind(&kind) {
+            return Err(FileError::NewKindUnsupported);
+        }
+        if folder.split('/').count() > MAX_FOLDER_DEPTH {
+            return Err(FileError::FolderTooDeep);
+        }
+        // FS-ND-3
+        // spec: ordin-desktop/components/FileService#FS-ND-3
+        let path = joined(&folder, &name);
+        let abs = paths::confine(&place.root, &path)?;
+        let (beside, wanted) = (paths::confine(&place.root, &folder)?, name.to_lowercase());
+        let taken = blocking(move || {
+            std::fs::read_dir(beside).map(|entries| {
+                entries
+                    .flatten()
+                    .any(|e| e.file_name().to_string_lossy().to_lowercase() == wanted)
+            })
+        })
+        .await?
+        .map_err(|_| FileError::WriteFailed)?;
+        if taken {
+            return Err(FileError::MoveNameTaken { name });
+        }
+        let hash = hash_of(&[]);
+        self.store_copy(&hash, Vec::new()).await?;
+        self.note_recent(place_id, &path, &hash);
+        let target = abs.clone();
+        let made = blocking(move || {
+            std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(target)
+        })
+        .await?;
+        if let Err(e) = made {
+            if e.kind() == std::io::ErrorKind::AlreadyExists {
+                return Err(FileError::MoveNameTaken { name });
+            }
+            self.forget_recent(place_id, &path);
+            return Err(FileError::WriteFailed);
+        }
+        let origin = FileVersionOrigin::Person;
+        let by = author_of(&origin).to_owned();
+        let written = self
+            .record_write(
+                WriteArgs {
+                    place_id,
+                    path: path.clone(),
+                    bytes: Vec::new(),
+                    origin,
+                    expected_hash: None,
+                    by_ordin: false,
+                },
+                path.clone(),
+                &abs,
+                &hash,
+                false,
+            )
+            .await;
+        let version = match written {
+            Ok(version) => version,
+            Err(e) => {
+                let _ = blocking(move || std::fs::remove_file(abs)).await;
+                self.forget_recent(place_id, &path);
+                return Err(e);
+            }
+        };
+        Ok(FileEntry {
+            place_id,
+            path,
+            name,
+            is_folder: false,
+            kind,
+            size_bytes: 0,
+            changed_at: version.created_at,
+            changed_by: Some(by),
+            has_versions: true,
+        })
     }
 
     /// Creates one folder, and any missing folders above it. Called by: Service API
@@ -497,6 +587,7 @@ impl FileService {
 #[cfg(test)]
 mod unit {
     use super::*;
+    use crate::NAME_MAX_BYTES;
 
     #[test]
     fn names() {

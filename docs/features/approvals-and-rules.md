@@ -2,7 +2,7 @@
 
 **Every action that reaches other people or can't be undone waits for you. Rules are enforced by fixed code, not by an AI model.**
 
-Category: [Trust and safety](README.md#trust-and-safety) · Status: Built, not yet released
+Category: [Trust and safety](README.md#trust-and-safety) · Status: In ordin 0.2.1
 
 ## What you get
 
@@ -20,6 +20,8 @@ Category: [Trust and safety](README.md#trust-and-safety) · Status: Built, not y
 
 - Agents reach only the folders and links you have given them.
 - Nothing is dropped silently.
+- A [team workspace](team-knowledge.md) is agreed once, when you start, share or open it. ordin then keeps it in step without asking again.
+- Ordin can decide routine questions for you, guided by a workspace's principles. You can turn this off under **Principles…**.
 
 ## See also
 

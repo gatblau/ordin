@@ -36,6 +36,41 @@ pub struct DesktopPreferences {
     /// January 2026; user decision; Approved by the user January 2026). Absent → none chosen.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub github_ssh_key: Option<PathBuf>,
+    /// Settings › Autonomous decisions (DSK-AU-1). Absent in a file written before → off.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-AU-1
+    #[serde(default)]
+    pub autonomy: AutonomyPreferences,
+    /// The register's switch of before, for the whole computer: read for the first value of each workspace
+    /// and never changed.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-FN-1
+    #[serde(default)]
+    pub register: RegisterPreferences,
+}
+
+/// Whether the architecture register was used on this computer; `None` when nothing was said.
+// spec: ordin-desktop/components/OrdinDesktop#DSK-FN-1
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct RegisterPreferences {
+    pub enabled: Option<bool>,
+}
+
+/// Whether Ordin may decide agents' questions from a workspace's principles (DSK-AU-1). On by
+/// default: a new install, an upgrade and a file without the `autonomy` key read `enabled: true`;
+/// a file holding `enabled: false` keeps it (DSK-DR-1).
+// spec: ordin-desktop/components/OrdinDesktop#DSK-AU-1
+// spec: ordin-desktop/components/OrdinDesktop#DSK-DR-1
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct AutonomyPreferences {
+    pub enabled: bool,
+}
+
+// spec: ordin-desktop/components/OrdinDesktop#DSK-DR-1
+impl Default for AutonomyPreferences {
+    fn default() -> Self {
+        AutonomyPreferences { enabled: true }
+    }
 }
 
 fn is_default_agents(agents: &crate::agent_settings::AgentPreferences) -> bool {
@@ -125,6 +160,8 @@ impl Default for DesktopPreferences {
             memory: MemoryPreferences::default(),
             agents: crate::agent_settings::AgentPreferences::default(),
             github_ssh_key: None,
+            autonomy: AutonomyPreferences::default(),
+            register: RegisterPreferences::default(),
         }
     }
 }
@@ -138,6 +175,10 @@ const NOTIFICATION_KEYS: [&str; 5] = [
     "notifications.handovers",
 ];
 pub const APPEARANCE_KEY: &str = "display.appearance";
+/// Settings › Autonomous decisions' one key (DSK-AU-2).
+// spec: ordin-desktop/components/OrdinDesktop#DSK-AU-2
+pub const AUTONOMY_KEY: &str = "autonomy.enabled";
+
 /// The Settings › Memory keys, in the order `settings.get` lists them (DSK-MEM-1).
 pub const MEMORY_KEYS: [&str; 6] = [
     "memory.keep_mode",
@@ -176,6 +217,8 @@ pub struct Changed {
     pub appearance: Option<Appearance>,
     /// `Some` when a Settings › Memory key changed: the settings to give the Memory Service.
     pub memory: Option<MemoryPreferences>,
+    /// `Some` when `autonomy.enabled` changed: the value to give Ordin Host (DSK-AU-2).
+    pub autonomy: Option<bool>,
 }
 
 /// `preferences.json`: read on each `settings.get`, replaced atomically on each change.
@@ -204,17 +247,21 @@ impl Preferences {
     /// `format` other than 1, an unknown field) → defaults, the file left in place, and
     /// `DSK_PREFERENCES_UNREADABLE` logged once.
     pub fn read(&self) -> DesktopPreferences {
+        self.stored().unwrap_or_else(|| self.unreadable())
+    }
+
+    /// The file's preferences, the defaults for an absent file, and `None` for one that cannot be read.
+    fn stored(&self) -> Option<DesktopPreferences> {
         let bytes = match std::fs::read(&self.path) {
             Ok(bytes) => bytes,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                return DesktopPreferences::default()
+                return Some(DesktopPreferences::default())
             }
-            Err(_) => return self.unreadable(),
+            Err(_) => return None,
         };
-        match serde_json::from_slice::<DesktopPreferences>(&bytes) {
-            Ok(prefs) if prefs.format == FORMAT => prefs,
-            _ => self.unreadable(),
-        }
+        serde_json::from_slice::<DesktopPreferences>(&bytes)
+            .ok()
+            .filter(|prefs| prefs.format == FORMAT)
     }
 
     fn unreadable(&self) -> DesktopPreferences {
@@ -276,6 +323,11 @@ impl Preferences {
                     .map(|(key, value)| view(key, value))
                     .collect()
             }
+            // spec: ordin-desktop/components/OrdinDesktop#DSK-AU-2
+            SettingsSection::AutonomousDecisions => vec![view(
+                AUTONOMY_KEY,
+                serde_json::Value::Bool(self.read().autonomy.enabled),
+            )],
             // DSK-REC-37: the screens read every other section through its owner's commands.
             // spec: ordin-desktop/components/OrdinDesktop#DSK-REC-37
             _ => Vec::new(),
@@ -285,7 +337,10 @@ impl Preferences {
 
     /// Whether `key` is one of this file's keys.
     pub fn owns(key: &str) -> bool {
-        key == APPEARANCE_KEY || NOTIFICATION_KEYS.contains(&key) || MEMORY_KEYS.contains(&key)
+        key == APPEARANCE_KEY
+            || key == AUTONOMY_KEY
+            || NOTIFICATION_KEYS.contains(&key)
+            || MEMORY_KEYS.contains(&key)
     }
 
     /// `settings.change` of one of this file's keys: the value checked, then the whole file written
@@ -295,7 +350,13 @@ impl Preferences {
         let mut prefs = self.read();
         let mut appearance = None;
         let mut memory = None;
-        if MEMORY_KEYS.contains(&key) {
+        let mut autonomy = None;
+        if key == AUTONOMY_KEY {
+            // spec: ordin-desktop/components/OrdinDesktop#DSK-AU-2
+            let on = value.as_bool().ok_or(PreferenceError::ValueInvalid)?;
+            prefs.autonomy.enabled = on;
+            autonomy = Some(on);
+        } else if MEMORY_KEYS.contains(&key) {
             change_memory(&mut prefs.memory, key, value)?;
             memory = Some(prefs.memory);
         } else if key == APPEARANCE_KEY {
@@ -322,6 +383,7 @@ impl Preferences {
             view: view(key, value.clone()),
             appearance,
             memory,
+            autonomy,
         })
     }
 
@@ -413,7 +475,7 @@ fn appearance_value(appearance: Appearance) -> serde_json::Value {
     serde_json::to_value(appearance).unwrap_or(serde_json::Value::Null)
 }
 
-fn view(key: &str, value: serde_json::Value) -> SettingView {
+pub(crate) fn view(key: &str, value: serde_json::Value) -> SettingView {
     SettingView {
         key: key.to_owned(),
         value,

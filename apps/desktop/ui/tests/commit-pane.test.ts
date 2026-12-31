@@ -44,7 +44,7 @@ const THREE = [
   { path: 'b.rs', status: 'new' },
   { path: 'c.rs', status: 'modified' },
 ];
-const pendingOn = (file: string) => [{ task: { id: uid('task'), request: 'Fix', branch: 'ordin/x', new_problems: 0, state: 'ready_for_review' }, new_problems: [], change_set: { entries: [{ id: uid('e'), file, hunk: '@@', state: 'pending' }] } }];
+const pendingOn = (file: string) => [{ task: { id: uid('task'), request: 'Fix', branch: 'ordin/x', new_problems: 0, state: 'ready_for_review' }, new_problems: [], files: [{ path: file, status: 'modified', diff: '@@' }] }];
 
 async function flush(): Promise<void> {
   for (let i = 0; i < 8; i++) {

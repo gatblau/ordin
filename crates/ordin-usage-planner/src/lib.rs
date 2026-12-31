@@ -23,7 +23,7 @@ pub use error::{UsageError, ALL_CODES};
 /// One owner: the Organisation Profile's `WorkKind`, re-exported so the Session Supervisor and the
 /// Crew Orchestrator keep writing `ordin_usage_planner::WorkKind`.
 pub use ordin_organisation_profile::WorkKind;
-pub use planner::UsagePlanner;
+pub use planner::{UsagePlanner, ORDIN_LEVEL};
 pub use types::{
     AnswerToIndex, EstimateBand, EstimateBasis, EstimateRequest, LevelChoice, PersonalModelChoices,
     ReuseQuery, RunUsage, Today, UsageEstimate, UsageSettingsChange, WorkShape,

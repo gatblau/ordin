@@ -139,3 +139,75 @@ describe('SM-MM-2 a knowledge page draws its diagram when read and in Edit', () 
     expect(node.querySelector('textarea')?.value).toBe('flowchart TD; A-->B');
   });
 });
+
+// ADR-152: embedded pages drawn in place, and the embeds that are not (SM-KN-OB-1 to SM-KN-OB-3).
+describe('SM-KN-OB embedded pages in a knowledge page', () => {
+  const RATES = uid('page-supplier-rates');
+  const ratesRef = { page_id: RATES, title: 'Supplier rates' };
+  const shownEmbed = (over: Record<string, unknown> = {}) => ({ link_index: 0, state: 'shown', target: ratesRef, section: 'Review cycle', body_markdown: 'Rates are reviewed **every quarter**.\n', links_out: [], embeds: [], truncated: false, ...over });
+  const withEmbeds = (body: string, linksOut: unknown[], embeds: unknown[]) => ({ ...view(body, linksOut), embeds });
+  const embedLink = { name: 'Supplier rates', section: 'Review cycle', target: ratesRef, embed: true };
+  const opened = (transport: { sentOf: (c: 'knowledge.get') => Array<{ input: unknown }> }) => transport.sentOf('knowledge.get').map((e) => e.input);
+
+  // spec: ordin-desktop/components/ScreensModule#SM-KN-OB-1
+  it('Happy path — an embedded section is drawn in place as a labelled group with Open the page', async () => {
+    const { body, transport } = await draw(withEmbeds('Before ![[Supplier rates#Review cycle]] after.\n', [embedLink], [shownEmbed()]));
+    const group = body.querySelector('[role="group"]') as HTMLElement;
+    expect(clean(group.getAttribute('aria-label'))).toBe('From Supplier rates › Review cycle');
+    expect(clean(group.querySelector('strong')?.textContent)).toBe('every quarter');
+    // The paragraph ends before the block and a new one starts after it.
+    const paras = [...body.children].filter((el) => el.tagName === 'P').map((p) => clean(p.textContent));
+    expect(paras).toEqual(['Before', 'after.']);
+    expect(group.parentElement).toBe(body);
+    transport.sent.length = 0;
+    (group.querySelector('button[aria-label="Open the page"]') as HTMLButtonElement).click();
+    await settle();
+    expect(opened(transport)).toEqual([{ page_id: RATES }]);
+  });
+
+  it('a nested embed is drawn one level in, and a cut embed says so with Open the page', async () => {
+    const inner = shownEmbed({ section: null, target: { page_id: OTHER, title: 'Day rates' }, body_markdown: 'Inner text.\n' });
+    const outer = shownEmbed({ body_markdown: 'Outer text.\n\n![[Day rates]]\n', links_out: [{ name: 'Day rates', target: { page_id: OTHER, title: 'Day rates' }, embed: true }], embeds: [inner], truncated: true });
+    const { body } = await draw(withEmbeds('![[Supplier rates#Review cycle]]\n', [embedLink], [outer]));
+    const groups = body.querySelectorAll('[role="group"]');
+    expect(groups).toHaveLength(2);
+    expect(clean(groups[1]?.getAttribute('aria-label'))).toBe('From Day rates');
+    expect(groups[0]?.contains(groups[1] as Node)).toBe(true);
+    expect(clean(groups[0]?.textContent)).toContain('This part is too long to show here. Open the page to read the rest.');
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-KN-OB-2
+  it('Edge case — a repeated embed is a muted link with its tooltip, and opens the page', async () => {
+    const { body, transport } = await draw(withEmbeds('See ![[Supplier rates]] here.\n', [{ name: 'Supplier rates', target: ratesRef, embed: true }], [{ link_index: 0, state: 'repeated', target: ratesRef, links_out: [], embeds: [], truncated: false }]));
+    expect(body.querySelector('[role="group"]')).toBeNull();
+    const link = body.querySelector('.muted-link') as HTMLButtonElement;
+    expect(clean(link.getAttribute('title'))).toBe('Supplier rates is already shown above');
+    transport.sent.length = 0;
+    link.click();
+    await settle();
+    expect(opened(transport)).toEqual([{ page_id: RATES }]);
+  });
+
+  it.each([
+    ['section_missing', 'Owners', 'Supplier rates has no heading called Owners'],
+    ['too_deep', null, "Supplier rates isn't shown here. Open it to read it."],
+    ['too_many', null, "Supplier rates isn't shown here. Open it to read it."],
+  ])('an embed with state %s is a muted link with its tooltip', async (state, section, tip) => {
+    const { body } = await draw(withEmbeds('![[Supplier rates]]\n', [{ name: 'Supplier rates', section, target: ratesRef, embed: true }], [{ link_index: 0, state, section, target: ratesRef, links_out: [], embeds: [], truncated: false }]));
+    expect(clean(body.querySelector('.muted-link')?.getAttribute('title'))).toBe(tip);
+  });
+
+  it('Error case — an embed of a missing page is an unresolved link', async () => {
+    const { body } = await draw(withEmbeds('![[Nowhere]]\n', [{ name: 'Nowhere', embed: true }], [{ link_index: 0, state: 'missing', links_out: [], embeds: [], truncated: false }]));
+    const missing = body.querySelector('.muted-link') as HTMLElement;
+    expect(missing.tagName).toBe('SPAN');
+    expect(clean(missing.getAttribute('title'))).toBe('No page called Nowhere');
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-KN-OB-3
+  it('an image embed stays as its text', async () => {
+    const { body } = await draw(withEmbeds('A picture: ![[diagram.png]]\n', [], []));
+    expect(clean(body.textContent)).toBe('A picture: ![[diagram.png]]');
+    expect(body.querySelector('[role="group"], button')).toBeNull();
+  });
+});

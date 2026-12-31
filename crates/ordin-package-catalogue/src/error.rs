@@ -39,6 +39,8 @@ pub const ALL_CODES: &[&str] = &[
     "PKG_NO_UPDATE",
     "PKG_PACK_MISSING",
     "PKG_STORE_FAILED",
+    "PKG_SUB_AGENT_OWNED",
+    "PKG_SUB_AGENT_UNAVAILABLE",
     "PKG_TRIAL_NEEDS_TRUST",
     "PKG_TRIAL_NOT_NAMEABLE",
     "PKG_TRIAL_NO_SCOPE",
@@ -194,6 +196,24 @@ impl PackageError {
     }
 
     /// A catalogue read failed; the flag is the Catalogue Service's own.
+    /// A sub-agent missing from the parent's library, a loop, or more than three levels (PKG-SA-2).
+    // spec: ordin-desktop/components/PackageCatalogue#PKG-SA-2
+    pub(crate) fn sub_agent_unavailable(name: &str) -> Self {
+        Self::permanent(
+            "PKG_SUB_AGENT_UNAVAILABLE",
+            format!("This agent needs {name}, which its library doesn't have."),
+        )
+    }
+
+    /// A sub-agent removed on its own (PKG-SA-3).
+    // spec: ordin-desktop/components/PackageCatalogue#PKG-SA-3
+    pub(crate) fn sub_agent_owned(parent: &str) -> Self {
+        Self::permanent(
+            "PKG_SUB_AGENT_OWNED",
+            format!("This agent comes with {parent}; remove that instead."),
+        )
+    }
+
     pub(crate) fn library_unavailable(retryable: bool, detail: impl Into<String>) -> Self {
         Self::new("PKG_LIBRARY_UNAVAILABLE", retryable, None, detail)
     }

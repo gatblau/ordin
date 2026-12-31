@@ -71,5 +71,6 @@ error-ws-source-access-denied = Sie haben keinen Zugriff darauf. Bitten Sie den 
 error-ws-source-not-found = Das kann nicht gefunden werden. Es wurde möglicherweise verschoben oder gelöscht.
 error-ws-source-unavailable = Das ist im Moment nicht erreichbar. Versuchen Sie es in einem Moment erneut.
 error-ws-link-not-found = Diese Verknüpfung befindet sich nicht mehr in diesem Arbeitsbereich.
+error-ws-function-in-use = Das wird in diesem Arbeitsbereich noch verwendet. Beenden oder trennen Sie es zuerst.
 error-ws-not-active = Dieser Arbeitsbereich ist im Papierkorb. Stellen Sie ihn zuerst wieder her.
 error-ws-confluence-unavailable = Confluence konnte diesem Arbeitsbereich nicht hinzugefügt werden. Versuchen Sie es in einem Moment erneut.

@@ -190,7 +190,7 @@
   const targetOf = (folder: OwnFolder | null): FolderTarget => ({
     placeId: ownPlace?.id ?? '',
     folder: inKnowledge(folder?.path ?? ''),
-    name: folder === null ? t('tree-knowledge') : folder.name,
+    name: folder === null ? t('tree-wiki') : folder.name,
   });
 
   function act(run: () => void): void {
@@ -230,7 +230,7 @@
   // spec: ordin-desktop/components/ScreensModule#SM-DND-2
   const pageSource = (page: PageSummary): MoveSource => ({ placeId: ownPlace?.id ?? '', path: `${inKnowledge(page.own_folder ?? '')}/${page.id}`, name: page.title, isFolder: false, knowledge: true, pageId: page.id });
   const folderSource = (folder: OwnFolder): MoveSource => ({ placeId: ownPlace?.id ?? '', path: inKnowledge(folder.path), name: folder.name, isFolder: true, knowledge: true });
-  const dropTarget = (folder: OwnFolder | null): MoveTarget => ({ placeId: ownPlace?.id ?? '', folder: inKnowledge(folder?.path ?? ''), name: folder === null ? t('tree-knowledge') : folder.name });
+  const dropTarget = (folder: OwnFolder | null): MoveTarget => ({ placeId: ownPlace?.id ?? '', folder: inKnowledge(folder?.path ?? ''), name: folder === null ? t('tree-wiki') : folder.name });
 
   function onDragOver(event: DragEvent, folder: OwnFolder | null): void {
     if (dragging.source?.knowledge !== true || !canDrag) return;
@@ -331,13 +331,13 @@
       ondrop={(e) => void onDrop(e, null)}
       onclick={openKnowledge}
       oncontextmenu={(e) => { if (!rootMenu) return; e.preventDefault(); menuFor = '\u0000root'; }}
-    ><span class="icon-tile" data-tint="memory"><Icon name="know" /></span>{t('tree-knowledge')}</button>
+    ><span class="icon-tile" data-tint="memory"><Icon name="know" /></span>{t('tree-wiki')}</button>
     {#if rootMenu}
       <span class="tree-actions" class:shown={menuFor === '\u0000root'}>
-        <button type="button" class="tree-action" aria-haspopup="menu" aria-expanded={menuFor === '\u0000root'} aria-label={t('more-actions-for', { name: t('tree-knowledge') })} title={t('more-actions-tip')} onclick={() => (menuFor = menuFor === '\u0000root' ? null : '\u0000root')}><Icon name="more" /></button>
+        <button type="button" class="tree-action" aria-haspopup="menu" aria-expanded={menuFor === '\u0000root'} aria-label={t('more-actions-for', { name: t('tree-wiki') })} title={t('more-actions-tip')} onclick={() => (menuFor = menuFor === '\u0000root' ? null : '\u0000root')}><Icon name="more" /></button>
       </span>
       {#if menuFor === '\u0000root'}
-        <div role="menu" tabindex="-1" class="tree-menu-list" aria-label={t('tree-node-menu', { name: t('tree-knowledge') })} onkeydown={menuKey} use:focusFirst>
+        <div role="menu" tabindex="-1" class="tree-menu-list" aria-label={t('tree-node-menu', { name: t('tree-wiki') })} onkeydown={menuKey} use:focusFirst>
           {#if canNewPage}<button type="button" role="menuitem" onclick={() => act(() => (newPageIn = ''))}><Icon name="page" />{t('knowledge-new-page')}</button>{/if}
           {#if folders.canCreate}<button type="button" role="menuitem" onclick={() => act(() => folders.startNew(targetOf(null)))}><Icon name="folder" />{t('folder-new')}</button>{/if}
         </div>

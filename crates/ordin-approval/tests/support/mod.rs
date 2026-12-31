@@ -1,6 +1,9 @@
-//! Shared test helpers: a temporary SQLite journal with the approval tables, request builders and
-//! recording sinks. A missing fixture fails the test; nothing here skips.
+//! Shared test helpers: a journal with the approval tables on a temporary SQLite file, or on an empty
+//! `postgres:18.6` database for a suite's `_pg` binary (AS-PG-4), request builders and recording
+//! sinks. A missing fixture fails the test; nothing here skips.
 #![allow(dead_code)]
+
+pub mod pg;
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -19,6 +22,22 @@ use ordin_types::wire::approval::{
 };
 use ordin_types::wire::rules::ActionProposal;
 use ordin_types::{ApprovalId, BackendId, RunId, WorkspaceId};
+
+/// The engine a suite runs on: a suite's `_pg` binary (`tests/<suite>_pg.rs`, which includes
+/// `tests/<suite>.rs`) runs every test body on PostgreSQL, the suite's own binary on SQLite.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Engine {
+    Sqlite,
+    Postgres,
+}
+
+pub fn engine() -> Engine {
+    if env!("CARGO_CRATE_NAME").ends_with("_pg") {
+        Engine::Postgres
+    } else {
+        Engine::Sqlite
+    }
+}
 
 /// A folder removed when dropped.
 pub struct TempDir(pub PathBuf);
@@ -54,19 +73,27 @@ pub fn config(journal: &Journal, approvers: Option<ApproverPolicy>) -> ApprovalC
     }
 }
 
-/// A migrated journal and approval service on a fresh SQLite file (desktop profile).
+/// A migrated journal and approval service on a fresh store of this binary's engine.
 pub async fn fixture() -> Fixture {
     fixture_with(None).await
 }
 
 pub async fn fixture_with(approvers: Option<ApproverPolicy>) -> Fixture {
     let dir = TempDir::new();
-    let store = Datastore::open(DatastoreConfig::Sqlite {
-        path: dir.0.join("data").join("journal.db"),
-        backup_dir: dir.0.join("data").join("backups"),
-    })
-    .await
-    .expect("open the SQLite datastore");
+    let store = match engine() {
+        Engine::Sqlite => Datastore::open(DatastoreConfig::Sqlite {
+            path: dir.0.join("data").join("journal.db"),
+            backup_dir: dir.0.join("data").join("backups"),
+        })
+        .await
+        .expect("open the SQLite datastore"),
+        Engine::Postgres => Datastore::open(DatastoreConfig::Postgres {
+            url: ordin_journal::DatabaseUrl::new(pg::empty_database().await),
+            max_connections: 10,
+        })
+        .await
+        .expect("open the PostgreSQL datastore"),
+    };
     let mut registry = MigrationRegistry::new();
     registry.register(MIGRATIONS).expect("register the journal");
     registry
@@ -100,7 +127,7 @@ pub async fn fixture_with(approvers: Option<ApproverPolicy>) -> Fixture {
 }
 
 impl Fixture {
-    /// A second service over the same file, as after an application restart.
+    /// A second service over the same store, as after an application restart.
     pub async fn restart(&self) -> Arc<ApprovalService> {
         ApprovalService::new(
             self.store.clone(),
@@ -111,8 +138,22 @@ impl Fixture {
         .expect("restart the approval service")
     }
 
-    pub fn pool(&self) -> &sqlx::SqlitePool {
-        self.store.sqlite().expect("a SQLite datastore")
+    /// Runs one statement that reads the same on both engines.
+    pub async fn execute(&self, sql: &'static str) {
+        let done = match &self.store {
+            Datastore::Sqlite(pool) => sqlx::query(sql).execute(pool).await.map(|_| ()),
+            Datastore::Postgres(pool) => sqlx::query(sql).execute(pool).await.map(|_| ()),
+        };
+        done.unwrap_or_else(|error| panic!("{sql}: {error}"));
+    }
+
+    /// Reads one count with a statement that reads the same on both engines.
+    pub async fn count(&self, sql: &'static str) -> i64 {
+        match &self.store {
+            Datastore::Sqlite(pool) => sqlx::query_scalar(sql).fetch_one(pool).await,
+            Datastore::Postgres(pool) => sqlx::query_scalar(sql).fetch_one(pool).await,
+        }
+        .unwrap_or_else(|error| panic!("{sql}: {error}"))
     }
 
     pub async fn events(&self) -> Vec<JournalEvent> {

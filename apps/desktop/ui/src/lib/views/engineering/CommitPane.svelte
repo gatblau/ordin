@@ -25,7 +25,7 @@
   import ErrorLine from '../ErrorLine.svelte';
   import { focusChangesOn } from './changes-focus';
   import { CommitPaneModel } from './commit-pane.svelte';
-  import { ensureProject } from './projects';
+  import { ensureProject, rememberProject } from './projects';
   import { ENGINEERING_SCREENS } from './screen-ids';
 
   interface Props {
@@ -57,6 +57,26 @@
     void model.load();
   });
 
+  // SM-FBR-1: a change on disk in the repository's place (a coding run writing) reads the list and the
+  // project again, so the heading names the branch now checked out (SM-FBR-8).
+  // spec: ordin-desktop/components/ScreensModule#SM-FBR-1
+  let seenPlace: number | null = null;
+  $effect(() => {
+    const placeId = project?.place_id;
+    if (placeId === undefined) return;
+    const rev = backend.placeChanges.get(placeId)?.rev ?? 0;
+    const first = seenPlace === null;
+    if (rev === seenPlace) return;
+    seenPlace = rev;
+    if (first) return;
+    void model.load();
+    void backend.handle.call('projects.get', { project_id: projectId }).then((out) => {
+      if (out.kind !== 'ok') return;
+      rememberProject(backend.handle.id, out.result);
+      project = out.result;
+    });
+  });
+
   const total = $derived(model.files.length);
   const nameOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
 
@@ -73,7 +93,10 @@
 
 <section class="commit-pane" aria-labelledby="commit-pane-heading" data-testid="commit-pane">
   <div class="commit-head">
-    <h2 id="commit-pane-heading">{t('commit-pane-title')}</h2>
+    <!-- SM-FBR-8: the heading names the branch the commit goes on. -->
+    <!-- spec: ordin-desktop/components/ScreensModule#SM-FBR-8
+    -->
+    <h2 id="commit-pane-heading" data-testid="commit-pane-heading">{project?.current_branch ? t('commit-pane-title-branch', { branch: project.current_branch }) : t('commit-pane-title')}</h2>
     <button type="button" class="icon-btn" aria-label={t('commit-pane-close')} title={t('commit-pane-close')} onclick={onclose}><Icon name="remove" size="close" /></button>
   </div>
   {#if project !== null}

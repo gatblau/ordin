@@ -22,6 +22,7 @@
   import FirstStart from './lib/views/setup/FirstStart.svelte';
   import MoveToApplications from './lib/views/setup/MoveToApplications.svelte';
   import RecordingIndicator from './lib/views/minutes/RecordingIndicator.svelte';
+  import MemoryBanner from './lib/views/memory/MemoryBanner.svelte';
 
   interface Props {
     app: AppContext;
@@ -335,6 +336,8 @@
   <main class="region centre" data-region="screen">
     <!-- SM-MIN-7: a running recording is shown above every screen; nothing is drawn while there is none. -->
     <RecordingIndicator />
+    <!-- SM-MW-1: Ordin's memory is high, or a session was stopped to protect the computer. -->
+    <MemoryBanner />
     {#if shell.narrow}
       <header class="narrow-header">
         <button type="button" aria-expanded={shell.conversationOverlayOpen} onclick={() => { shell.conversationOverlayOpen = !shell.conversationOverlayOpen; shell.conversationMark = false; }}>

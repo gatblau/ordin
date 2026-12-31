@@ -100,6 +100,27 @@ fn grew(stored: &AudienceRow, now: &AudienceRow) -> bool {
     more_people || stored.principals_digest != now.principals_digest
 }
 
+/// The copy as recorded before it is sent (E.1).
+fn copy_record(copy_id: PublishedCopyId, req: &PublishCopyRequest, line: &str) -> PublishedCopy {
+    PublishedCopy {
+        id: copy_id,
+        original: req.original.clone(),
+        destination: req.destination.clone(),
+        destination_item_id: None,
+        format: req.format,
+        maker: maker_for(req.format),
+        published_via: PublishedVia::PublishACopy,
+        followed_branch: req.followed_branch.clone(),
+        keep_up_to_date: req.keep_up_to_date,
+        audience: text::cut(line, 500),
+        original_version_published: None,
+        destination_version_pushed: None,
+        last_updated_at: None,
+        state: PublishedCopyState::AwaitingApproval,
+        failure_reason: None,
+    }
+}
+
 impl PushService {
     /// E.1: raises the card for a first publish.
     pub async fn publish_copy(
@@ -107,48 +128,7 @@ impl PushService {
         req: PublishCopyRequest,
     ) -> Result<PublishedCopyId, PushError> {
         let pool = self.pool()?;
-        // The 2C `PUB_*` format rules, before anything is recorded: `exact_file` only with
-        // `confluence_attachment` or `sharepoint_file` (amended January 2026 by the user's decision).
-        // spec: ordin-desktop/components/PushService#PS-TW-1
-        if req.format == CopyFormat::ExactFile
-            && !matches!(
-                req.destination,
-                CopyDestination::ConfluenceAttachment { .. }
-                    | CopyDestination::SharepointFile { .. }
-            )
-        {
-            return Err(PushError::new(
-                "PUSH_REQUEST_INVALID",
-                "PUB_FORMAT_MAKER_MISMATCH",
-            ));
-        }
-        if req.format == CopyFormat::Page
-            && !matches!(req.destination, CopyDestination::ConfluencePage { .. })
-        {
-            return Err(PushError::new(
-                "PUSH_REQUEST_INVALID",
-                "PUB_FORMAT_DESTINATION_MISMATCH",
-            ));
-        }
-        if matches!(
-            req.format,
-            CopyFormat::Word | CopyFormat::Pdf | CopyFormat::Slides
-        ) && !self.deps.craft.conversion_available(req.format)
-        {
-            return Err(PushError::new(
-                "PUSH_FORMAT_NOT_READY",
-                "conversion not confirmed",
-            ));
-        }
-        if matches!(req.original, CopyOriginal::KnowledgePage { .. }) && req.page_file.is_none() {
-            return Err(PushError::new(
-                "PUSH_REQUEST_INVALID",
-                "knowledge page without its file",
-            ));
-        }
-        if req.file_name.trim().is_empty() || req.original_name.trim().is_empty() {
-            return Err(PushError::new("PUSH_REQUEST_INVALID", "name"));
-        }
+        self.check_request(&req)?;
         // Destination checks and the audience.
         let (audience, replaces) = self.check_destination(&req).await?;
         let line = if audience.everyone_who_can_open {
@@ -157,23 +137,7 @@ impl PushService {
             audience.line.clone()
         };
         let copy_id = PublishedCopyId::new();
-        let copy = PublishedCopy {
-            id: copy_id,
-            original: req.original.clone(),
-            destination: req.destination.clone(),
-            destination_item_id: None,
-            format: req.format,
-            maker: maker_for(req.format),
-            published_via: PublishedVia::PublishACopy,
-            followed_branch: req.followed_branch.clone(),
-            keep_up_to_date: req.keep_up_to_date,
-            audience: text::cut(&line, 500),
-            original_version_published: None,
-            destination_version_pushed: None,
-            last_updated_at: None,
-            state: PublishedCopyState::AwaitingApproval,
-            failure_reason: None,
-        };
+        let copy = copy_record(copy_id, &req, &line);
         self.deps
             .files
             .record_published_copy(copy)
@@ -254,6 +218,71 @@ impl PushService {
             "awaiting_approval",
         )
         .await?;
+        self.store_request_facts(copy_id, &req).await?;
+        tracing::info!(
+            component = "push",
+            published_copy_id = copy_id.to_string().as_str(),
+            operation = "first_publish",
+            result = "proposed",
+            "push.copy"
+        );
+        Ok(copy_id)
+    }
+
+    /// E.1's request checks: the 2C `PUB_*` format rules and the names, before anything is recorded.
+    fn check_request(&self, req: &PublishCopyRequest) -> Result<(), PushError> {
+        // The 2C `PUB_*` format rules, before anything is recorded: `exact_file` only with
+        // `confluence_attachment` or `sharepoint_file` (amended January 2026 by the user's decision).
+        // spec: ordin-desktop/components/PushService#PS-TW-1
+        if req.format == CopyFormat::ExactFile
+            && !matches!(
+                req.destination,
+                CopyDestination::ConfluenceAttachment { .. }
+                    | CopyDestination::SharepointFile { .. }
+            )
+        {
+            return Err(PushError::new(
+                "PUSH_REQUEST_INVALID",
+                "PUB_FORMAT_MAKER_MISMATCH",
+            ));
+        }
+        if req.format == CopyFormat::Page
+            && !matches!(req.destination, CopyDestination::ConfluencePage { .. })
+        {
+            return Err(PushError::new(
+                "PUSH_REQUEST_INVALID",
+                "PUB_FORMAT_DESTINATION_MISMATCH",
+            ));
+        }
+        if matches!(
+            req.format,
+            CopyFormat::Word | CopyFormat::Pdf | CopyFormat::Slides
+        ) && !self.deps.craft.conversion_available(req.format)
+        {
+            return Err(PushError::new(
+                "PUSH_FORMAT_NOT_READY",
+                "conversion not confirmed",
+            ));
+        }
+        if matches!(req.original, CopyOriginal::KnowledgePage { .. }) && req.page_file.is_none() {
+            return Err(PushError::new(
+                "PUSH_REQUEST_INVALID",
+                "knowledge page without its file",
+            ));
+        }
+        if req.file_name.trim().is_empty() || req.original_name.trim().is_empty() {
+            return Err(PushError::new("PUSH_REQUEST_INVALID", "name"));
+        }
+        Ok(())
+    }
+
+    /// The facts a first publish keeps: the knowledge page's file and the copy's names.
+    async fn store_request_facts(
+        &self,
+        copy_id: PublishedCopyId,
+        req: &PublishCopyRequest,
+    ) -> Result<(), PushError> {
+        let pool = self.pool()?;
         if let CopyOriginal::KnowledgePage { knowledge_page_id } = &req.original {
             if let Some((place, path)) = &req.page_file {
                 // spec: ordin-desktop/components/PushService#SA-CLOSE-01
@@ -270,13 +299,63 @@ impl PushService {
             },
         )
         .await?;
+        Ok(())
+    }
+
+    /// PSH-SY-3: E.1 without the card under a team workspace's standing approval, then E.2 at once.
+    // spec: ordin-desktop/components/PushService#PSH-SY-3
+    pub async fn publish_copy_standing(
+        &self,
+        req: PublishCopyRequest,
+        standing: ApprovalId,
+    ) -> Result<PublishedCopyId, PushError> {
+        let pool = self.pool()?;
+        self.check_request(&req)?;
+        let (audience, taken) = self.check_destination(&req).await?;
+        if taken {
+            return Err(PushError::new("PUSH_NAME_EXISTS", "name in use"));
+        }
+        if !self.standing_approved(standing).await {
+            return Err(PushError::new(
+                "PUSH_APPROVAL_MISSING",
+                "no approved team-sync card",
+            ));
+        }
+        let line = if audience.everyone_who_can_open {
+            text::audience_unknown(&self.deps.localisation, &destination_line(&req.destination))
+        } else {
+            audience.line.clone()
+        };
+        let copy_id = PublishedCopyId::new();
+        self.deps
+            .files
+            .record_published_copy(copy_record(copy_id, &req, &line))
+            .await
+            .map_err(|e| PushError::new("PUSH_REQUEST_INVALID", e.code()))?;
+        store::put_audience(pool, copy_id, &audience).await?;
+        let op_id = store::insert_copy_op(
+            pool,
+            copy_id,
+            "first_publish",
+            Some(standing),
+            &req.original_version,
+            "awaiting_approval",
+        )
+        .await?;
+        self.store_request_facts(copy_id, &req).await?;
         tracing::info!(
             component = "push",
             published_copy_id = copy_id.to_string().as_str(),
             operation = "first_publish",
-            result = "proposed",
+            result = "standing",
             "push.copy"
         );
+        let ops = store::copy_ops_by_approval(pool, standing)
+            .await?
+            .into_iter()
+            .filter(|op| op.id == op_id)
+            .collect();
+        self.decide_copies(ops, "approved").await?;
         Ok(copy_id)
     }
 

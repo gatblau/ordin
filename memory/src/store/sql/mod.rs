@@ -26,6 +26,8 @@ mod ddl;
 mod exec;
 mod graph;
 mod queue;
+#[cfg(test)]
+pub(crate) mod test_support;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, RwLock};

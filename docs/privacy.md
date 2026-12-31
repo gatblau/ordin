@@ -6,16 +6,18 @@
 ## What ordin keeps on your computer
 
 ordin keeps its working data in one folder on your computer (on macOS,
-`~/Library/Application Support/org.ordin.desktop`). It holds the journal of what happened
+`~/Library/Application Support/org.ordin.desktop`; on Windows, `%LOCALAPPDATA%\org.ordin.desktop`). It holds the journal of what happened
 (`journal.db`), the program's log files (`logs/`), and the folders `agents/`, `brand/`, `bundles/`,
 `inspections/`, `run/` and `versions/`.
 
 ## What ordin sends
 
-- **No telemetry.** The first release sends no usage data of its own, exports no metrics and sends no
+- **No telemetry.** ordin 0.2.1 sends no usage data of its own, exports no metrics and sends no
   traces (design assumption A-10).
 - **Update check.** To look for a new version, ordin asks the update feed address it was built with for a
   small description of the latest version.
+- **One-time downloads.** ordin downloads what memory and meeting minutes need after you agree, and installs a
+  code language helper when you choose **Install**.
 
 ## What leaves your computer because you asked
 
@@ -24,8 +26,13 @@ ordin keeps its working data in one folder on your computer (on macOS,
   for your subscription.
 - Files you publish to Confluence or SharePoint are visible to everyone those locations allow. The approval
   card names that audience before the first push.
-- Email is only read from messages matching the links you set on a workspace, and nothing is sent without
-  your approval on a card.
+- A [team workspace](features/team-knowledge.md) is kept in step with its repository. Once you start, share or
+  open one, ordin sends its changes there without asking each time. Everyone who can open the repository can
+  read them. Your conversations are not sent.
+- A shared [architecture register](features/architecture-register.md) goes to the repository you choose.
+- When you [connect LeanIX](features/leanix.md), you sign in in a window ordin opens. That window keeps the
+  sign-in on your computer until you disconnect.
+- Email isn't part of ordin 0.2.1.
 
 ## Still to write
 

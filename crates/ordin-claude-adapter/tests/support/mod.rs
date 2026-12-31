@@ -75,8 +75,10 @@ pub fn hook_binary() -> &'static PathBuf {
     BIN.get_or_init(|| {
         let exe = std::env::current_exe().expect("this test's path");
         let profile_dir = exe
-            .parent()
-            .and_then(|deps| deps.parent())
+            .ancestors()
+            // Cargo keeps tests under `build` since 1.101 and under `deps` before.
+            .skip_while(|d| !d.ends_with("build") && !d.ends_with("deps"))
+            .nth(1)
             .expect("target/<profile>")
             .to_path_buf();
         let target_dir = profile_dir
@@ -347,6 +349,8 @@ pub fn setup_of(folder: &Path) -> SessionSetup {
         attachment_paths: vec![],
         extra_dirs: vec![],
         shell_allowed: false,
+        web_reading: false,
+        web_search: false,
         package_servers: vec![],
         resume_session_id: None,
         crew_charter_id: None,

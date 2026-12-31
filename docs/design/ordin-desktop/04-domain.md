@@ -38,7 +38,7 @@ Key fields are named without types; `/spec` fixes types and shapes.
   - **Relationships:** offers many package versions.
   - **Lifecycle:** registered by the Setup Assistant from the organisation profile → refreshed in the background → replaced when the profile names a different one. The person never registers or removes it.
 
-- **Package version.** One version of an AgentWright package, as the marketplace lists it. *From revision 0.25.0 an agent version is a WorkspaceProfile at a commit of an agent repository; an imported APM package becomes an agent draft (ADR-082).*
+- **Package version.** One version of an agent package, as the marketplace lists it. *From revision 0.25.0 an agent version is a WorkspaceProfile at a commit of an agent repository; an imported APM package becomes an agent draft (ADR-082).*
   - **Fields:** package name, version, description, kind (agent package or standalone skill package).
   - **Relationships:** installed as zero or more agent instances.
   - **Lifecycle:** read-only to the application.
@@ -349,7 +349,7 @@ Key fields are named without types; `/spec` fixes types and shapes.
 - **Slack draft and post record** (revision 0.50.0). A draft by an agent or Ordin (channel, thread, text, drafted by); a post record for every Slack post (destination — a channel or one person's direct message — text, what caused it — a handover notice or a draft — what allowed it — a card or a rule — external-action key, state, Slack's time stamp and the message's link).
 - **Slack rule** (revision 0.50.0). A rule the person set once: kind (handover notices of one stage, or Ordin's answers in one linked channel), channel, daily cap of 1 to 20, on or off, when set and when turned off.
 
-- **Team knowledge binding** (revision 0.51.0; ADR-103). A workspace in Team Knowledge mode and the repository folder it shares through.
+- **Team knowledge binding** (revision 0.51.0; ADR-103). A workspace in Team Knowledge mode and the repository folder it shares through. *Amended in revision 0.99.1 (ADR-141): a team workspace's binding also holds its standing approval, whether syncing is paused, and when it last synced; its team documents folders, its workflows and (revision 0.99.2) its dashboards each carry a key shared by every computer of the team; a dashboard got from the team holds its newest report and who refreshed it, beside the refreshes made on this computer.*
   - **Fields:** workspace, the repository folder link, host, repository, branch, folder, access (read and write, or read only), turned on at, last checked, last got, last shared, what is new from the team and what waits to be shared (counts), facts held for the person's check, and, per shared file, its version as last seen on the branch and the digest of the local item it matched.
   - **Relationships:** one per workspace; several people's workspaces may bind the same folder. *Amended in revision 0.59.0 (ADR-110): now called a **Team folder** — a workspace has at most one with the role *own* and up to 20 with the role *read*; a read folder records whether the person added it, the company named it, or both, and may be part of another team's folder.*
   - **Lifecycle:** turned on with **Share knowledge with a team…** → checked, got and shared → turned off with **Stop sharing with the team**, or when its link is removed or its workspace deleted; turning off deletes the binding and its records and leaves every local item and every shared file.
@@ -470,6 +470,10 @@ Key fields are named without types; `/spec` fixes types and shapes.
 - **Schedule firing, Job record, Setting value, Knowledge entry, Note** (revision 0.43.0; ADR-098). Owned by the Duty Timer, the Job Runner, the Settings Store and the Knowledge Service respectively. *Amended in revision 0.48.0: five entities have four owners; the Knowledge Service owns both the Knowledge entry and the Note.*
 
 - **Problem, Lesson, LessonResult, Suggestion, Trial** (revision 0.77.0; ADR-127). owned by Self Improvement; global per person's ordin; carry workspace, model, harness and kind of work as labels only.
+- **Gap, RunCount** (revision 0.99.42; ADR-153). Owned by Self Improvement. A Gap belongs to one Problem once a second gap like it exists; it carries a cause, a signal and the agent, the skill where known, and no content of the work. A RunCount is the number of runs of one agent on one kind of work on one day.
+- **Ticket, TestRun** (revision 0.99.42; ADR-153). Owned by the Authoring Service. A Ticket is this computer's record of an issue in an agent repository, or of a change record in *My agents*: its state, its fingerprint and the change it led to.
+- **PartGrouping** (revision 0.99.42; ADR-153). Optional metadata of a Skill or a Command: whose work it judges, and which kinds of sensitive information it uses.
+- **Last imported value** (revision 0.99.46; ADR-154). Part of the link between a register item and its counterpart in another tool: the values that tool had at the last import. Kept on this computer, never shared, deleted with the link. An item made by an import has an id worked out from the tool, its workspace and the counterpart's id, so two people who import the same source make the same item.
 
 ## Data Lifecycle
 

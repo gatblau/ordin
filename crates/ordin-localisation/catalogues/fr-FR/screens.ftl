@@ -59,6 +59,10 @@ tree-telegram = Telegram
 tree-slack = Slack
 tree-running = En cours d'exécution
 tree-knowledge = Connaissances
+tree-wiki = Wiki
+tree-knowledge-group-show = Afficher Wiki et Mémoire
+tree-knowledge-group-hide = Masquer Wiki et Mémoire
+tree-knowledge-old = Une page n'est peut-être plus à jour
 # SM-KT-2 : la ligne Connaissances dépliée.
 tree-knowledge-show = Afficher les pages
 tree-knowledge-hide = Masquer les pages
@@ -72,7 +76,7 @@ tree-team-activity = Activité de l'équipe
 tree-share = Partager avec votre équipe…
 tree-shared = Partagé avec votre équipe
 # Menu ⋯ d'un document ou d'un dossier (amendé en janvier 2026, décision de l'utilisateur) : chaque entrée demande à Ordin dans la conversation.
-tree-add-to-knowledge = Ajouter aux connaissances
+tree-add-to-knowledge = Ajouter au wiki
 tree-add-to-memory = Ajouter à la mémoire
 tree-ask-text-knowledge = Rédiger une page de connaissances à partir de « { $title } ».
 tree-ask-text-memory = Ajouter les faits de « { $title } » à la mémoire.
@@ -83,6 +87,7 @@ screen-approval = Validation
 screen-document = Document
 screen-run = Progression
 run-screen-asked = Demandé : { $brief }
+run-screen-waiting-sub-agents = Attend que { $n } de ses propres agents aient terminé.
 run-screen-show-all = Tout afficher
 run-screen-show-less = Afficher moins
 run-screen-show-request = Afficher la demande complète
@@ -139,6 +144,7 @@ screen-unknown = Page
 needs-you-team-grant = { $person } a ajouté { $agent } — l'autoriser ?
 needs-you-team-grant-unconfirmed = Quelqu'un a ajouté { $agent } — l'autoriser ? (indique que c'était { $person })
 needs-you-team-grant-gone = Cette demande a déjà reçu une réponse.
+needs-you-team-sync-sign-in = Reconnectez-vous pour que { $workspace } reste à jour avec votre équipe
 
 conv-needs-you = Attend votre réponse
 # Un tour qui s'est terminé sans réponse (ScreensModule.md SM-RF-1).
@@ -146,6 +152,61 @@ conv-turn-failed = Ordin n'a pas pu obtenir de réponse cette fois-ci. Réessaye
 conv-header-conversation = Conversation
 conv-resize = Redimensionner la conversation
 conv-send = Envoyer
+conv-message-too-long = Ce message compte { NUMBER($count) } caractères. Le maximum est de { NUMBER($max) }. Raccourcissez-le ou envoyez-le en plusieurs parties.
+# SM-AB-1 : au-dessus du message d'un agent dont le nom n'est pas connu.
+conv-agent-speaker = Agent
+# SM-AB-2 : la barre au-dessus de la zone de message quand un agent tient la conversation.
+conv-talking-to = Vous parlez avec { $agent }
+conv-back-to-ordin = Revenir à { $coordinator }
+# SM-AB-3 : la zone de message quand un agent tient la conversation.
+conv-answer-agent = Répondre à { $agent }…
+# SM-AB-5 : une construction d'agent.
+builder-run-title = Construction d'un agent
+builder-run-round = Tour { $round } sur { $cap }
+builder-run-status-drafting = En rédaction
+builder-run-status-reviewing = En vérification
+builder-run-status-passed = Réussi
+builder-run-status-stopped = Arrêté
+builder-run-status-abandoned = Abandonné
+builder-stop-round-cap = Tous les tours sont utilisés et des vérifications échouent encore.
+builder-stop-repeated-failure = La même vérification a échoué deux fois de suite.
+builder-stop-missing-fact = Il manque une information que vous seul pouvez donner.
+builder-stop-reviewer-unavailable = Le relecteur n'a pas répondu à temps.
+builder-stop-person-refused = Vous avez choisi de ne pas continuer.
+builder-stop-incomplete-description = La description n'est pas encore terminée.
+builder-stop-authority-conflict = La description dit deux choses différentes sur ce que l'agent peut faire.
+builder-run-verdicts = Vérifications
+builder-verdict-pass = Réussie
+builder-verdict-fail = Échouée
+builder-run-failing = Échouent encore
+builder-run-waived = Dispensée
+builder-waive = Dispenser
+builder-waive-title = Dispenser de cette vérification ?
+builder-waive-body = L'agent sera accepté sans elle.
+builder-run-read-report = Lire le rapport
+builder-run-report = Rapport
+# SM-AB-6 : la proposition d'une amélioration.
+builder-proposals = Modifications proposées
+builder-proposal-applied = Appliquée
+builder-proposal-cannot = Impossible : { $reason }
+builder-apply-ticked = Appliquer les modifications cochées
+# SM-AB-11: a passed build or fix is added to My agents.
+builder-add-to-my-agents = Ajouter à « Mes agents »
+builder-run-newer = Une exécution plus récente, { $run }, a réussi. Ajoutez l'agent depuis cette exécution.
+builder-adding = Ajout à « Mes agents »…
+builder-added = { $agent } est dans « Mes agents » et dans cet espace de travail.
+builder-added-finish = { $agent } est dans « Mes agents ». Terminez l'ajout sur sa page.
+# SM-AB-14: Show in folder on a run whose folder is not on disk yet.
+builder-run-folder-missing = Le dossier de cette construction n'existe pas encore. Il apparaît dès que le constructeur écrit les premiers fichiers de l'agent.
+# SM-AB-5: the agent builder's runs under its node in the tree, each opening its run screen.
+builder-runs = Constructions d'agents
+builder-operation-build = Construire un agent
+builder-operation-build-skill = Construire une capacité
+builder-operation-review = Relire un agent
+builder-operation-fix = Réparer un agent
+builder-operation-import = Importer un agent
+builder-operation-improve = Améliorer un agent
+builder-operation-add-skill = Ajouter une capacité
 # SM-CV-1 : lu avant le message de la personne dans la conversation (lecteurs d'écran).
 conv-you-said = Vous avez dit
 conv-summarise = Résumer
@@ -159,6 +220,11 @@ ordin-working = Ordin travaille…
 ordin-working-for = Ordin travaille… { $seconds } s
 # $doing est l'une des expressions ordin-doing-* (OrdinHost.md OH-WK-1).
 ordin-working-doing = Ordin est { $doing }… { $seconds } s
+# SM-WK-4: what Ordin's run waits for, in place of the working line.
+ordin-waiting-sign-in = En attente de votre connexion à { $harness }
+ordin-waiting-sign-in-action = Se connecter
+ordin-waiting-approval = En attente de votre accord dans « Attend votre réponse »
+ordin-waiting-elsewhere = En attente de la décision dans Slack
 # Affiché quand de nouveaux éléments arrivent alors que la personne a fait défiler vers le haut pour lire (SM-SCR-1).
 conv-jump-newest = Nouveaux messages ↓
 conv-tab-close = Fermer l'onglet · la conversation est conservée
@@ -185,7 +251,9 @@ home-new = nouveau
 
 confirm-cancel = Annuler
 confirm-clear-title = Effacer cette conversation ?
-confirm-clear-body = Ordin oublie ce qui a été dit ici et démarre une nouvelle conversation. Celle-ci reste lisible dans Conversations précédentes. Résumer poursuit au contraire cette conversation.
+confirm-clear-body = Ordin oublie ce qui a été dit ici et démarre une nouvelle conversation. Celle-ci reste lisible dans Conversations précédentes. Résumer poursuit au contraire cette conversation. Ce que vous avez saisi dans la zone de message est supprimé.
+confirm-clear-box-title = Effacer votre saisie ?
+confirm-clear-box-body = Il n’y a aucun message à effacer ici. Ce que vous avez saisi dans la zone de message est supprimé.
 
 quit-title = Quitter { $product } ?
 quit-body = { $count } agents travaillent encore. Ils s'arrêtent maintenant ; ce qu'ils ont écrit jusqu'ici est conservé.
@@ -303,6 +371,10 @@ move-keep-both = Garder les deux
 move-done = { $name } déplacé vers { $folder }.
 # Dossiers dans l'arborescence (ScreensModule.md SM-FO-13)
 folder-open = Ouvrir
+# A new document in the tree (SM-ND-1, SM-ND-2)
+doc-new = Nouveau document…
+doc-new-name = Nom du nouveau document dans { $folder }
+doc-new-creates = Crée { $name }
 folder-new = Nouveau dossier…
 folder-new-title = Nouveau dossier dans { $folder }
 folder-create = Créer
@@ -330,7 +402,7 @@ files-add-here = Ajouter ici
 files-added = { $count } fichiers ajoutés à { $folder }.
 add-copy-files = Copier des fichiers depuis cet ordinateur…
 knowledge-new-page = Nouvelle page…
-knowledge-new-title = Nouvelle page de connaissances
+knowledge-new-title = Nouvelle page du wiki
 knowledge-folder = Dossier
 knowledge-folder-top = Niveau supérieur
 knowledge-folder-change = Modifier…
@@ -366,6 +438,13 @@ ws-rename = Renommer…
 ws-rename-field = Nouveau nom de l'espace de travail
 ws-rename-verb = Renommer
 ws-renamed = L'espace de travail a été renommé « { $name } ».
+ws-show-heading = Afficher dans cet espace de travail
+ws-show-here = Seulement sur cet ordinateur
+ws-show-minutes-busy = Un enregistrement ou un fichier est en cours de traitement
+ws-show-connected = Connecté. Déconnectez-le d'abord.
+ws-show-knowledge-hidden = Ordin continue de mémoriser et d'utiliser ce qui s'y trouve.
+function-not-shown = { $name } n'est pas affiché dans cet espace de travail.
+function-show = Afficher
 ws-archive = Archiver
 ws-archived = « { $name } » archivé. Il se trouve sous Archivés, sous vos espaces de travail.
 ws-restore = Restaurer
@@ -481,9 +560,6 @@ code-check-question = Le code correspond-il aux documents de cet espace de trava
 
 ## Exécutions de code et workflows qui font des commits (ScreensModule.md SM-CG-7 à SM-CG-9)
 run-group-heading = { $request }
-changes-also-changed-by = Aussi modifié par { $run }
-changes-keep-accepted = Garder celle qui a été acceptée
-changes-use-this = Utiliser celle-ci
 code-settings = Paramètres de code…
 code-settings-commit = Les workflows peuvent faire des commits sur leur propre branche dans { $repository }
 code-settings-commit-title = Autoriser les workflows à faire des commits dans { $repository } ?
@@ -505,3 +581,28 @@ changes-remove-branch = Retirer la branche…
 changes-remove-branch-title = Retirer la branche { $branch } ?
 changes-remove-branch-body = Ses commits sont retirés de cet ordinateur. Rien ne change sur GitHub ou GitLab.
 changes-remove-branch-verb = Retirer la branche
+# SM-FBR-1 to SM-FBR-8: a coding run on a feature branch, watched live and finished from Changes waiting (ADR-136).
+editor-changed-on-disk = Ce fichier a changé sur le disque.
+editor-reload = Recharger
+editor-reload-confirm = Recharger le fichier ? Vos modifications non enregistrées seront perdues.
+changes-run-branch = Sur { $branch }, à partir de { $base }
+changes-run-interrupted = Interrompue — ce qui a été fait jusqu'ici est conservé.
+changes-undo = Annuler cette modification
+changes-merge = Fusionner dans { $base }
+changes-discard = Abandonner
+changes-discard-confirm = Abandonner tout ce qui est sur { $branch } ? Impossible de revenir en arrière.
+changes-discard-yours = Vos modifications de { $files } seront perdues aussi.
+changes-merge-conflict = Ces fichiers ont changé des deux côtés. Résolvez-les, puis validez depuis le volet Valider.
+changes-wait-for-run = Attend la fin de { $run }.
+code-tree-changed-both = Modifié par vous et par l'agent
+agent-runs-waiting = Démarre quand { $run } sera terminé
+approval-place-branch = { $repository } (branche { $branch })
+commit-pane-title-branch = Valider sur { $branch }
+# L'avertissement de mémoire (ScreensModule.md SM-MW-1 ; ADR-147).
+memory-high-agent = Ordin utilise beaucoup de mémoire ({ $total } Mo). La plus grande partie revient à l'agent { $agent } ({ $mb } Mo).
+memory-high-helper = Ordin utilise beaucoup de mémoire ({ $total } Mo). La plus grande partie revient à un programme lancé par Ordin, { $name } ({ $mb } Mo). S'il continue de grossir, Ordin l'arrête avant que votre ordinateur ne manque de mémoire.
+memory-high-ordin = Ordin utilise beaucoup de mémoire ({ $total } Mo). Quitter Ordin puis le rouvrir la libère.
+memory-stopped-agent = Votre ordinateur manquait de mémoire, Ordin a donc arrêté l'agent { $agent } ({ $mb } Mo).
+memory-stopped-helper = Votre ordinateur manquait de mémoire, Ordin a donc arrêté { $name } ({ $mb } Mo).
+memory-stop-agent = Arrêter l'agent
+memory-hide = Masquer

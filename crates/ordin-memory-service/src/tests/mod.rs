@@ -18,5 +18,6 @@ mod settings;
 mod stances;
 mod support;
 mod team;
+mod team_recall;
 mod topics;
 mod triples;

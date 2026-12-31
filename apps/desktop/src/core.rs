@@ -11,6 +11,7 @@ use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
 
+use ordin_mcp_front::ToolRegistry;
 use ordin_session_supervisor::ShutdownReason;
 use ordin_setup::UpdateFinish;
 use ordin_types::CodedError;
@@ -165,7 +166,50 @@ impl Core {
                     code: error.code().to_owned(),
                 })?;
         }
+        // The Register Service's start (DSK-RG-1): retention runs until step 10.3 cancels the core's
+        // shutdown token, which is how it stops with the other modules.
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-1
+        #[cfg(feature = "register")]
+        if let Some(register) = &m.register {
+            // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-17
+            if let Some(workspaces) = &m.workspaces {
+                register.set_first_names(Arc::new(crate::functions::FirstRegister {
+                    workspaces: workspaces.clone(),
+                    #[cfg(feature = "team-knowledge")]
+                    team: m.team_knowledge.clone(),
+                }));
+            }
+            if let Err(error) = register.start(self.shutdown_token.clone()).await {
+                tracing::warn!(target: "ordin::desktop", code = error.code(), "register.start_failed");
+            }
+            // The register of before gets its name and workspaces, which say where Architecture is shown.
+            adopt_register(register, m.localisation.as_deref(), m.workspaces.as_deref()).await;
+        }
+        // Before a session resumes: which workspaces show what, and so have which tools.
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-FN-1
+        if let Some(workspaces) = &m.workspaces {
+            let functions = crate::functions::Functions {
+                workspaces: workspaces.clone(),
+                tools: m
+                    .mcp_front
+                    .clone()
+                    .map(|front| front as Arc<dyn ToolRegistry>),
+                #[cfg(feature = "register")]
+                register: m.register.clone(),
+                #[cfg(feature = "minutes")]
+                minutes: m.minutes.clone(),
+                #[cfg(feature = "minutes")]
+                journal: m.journal.clone(),
+            };
+            let preferences = crate::prefs::Preferences::new(self.paths.preferences.clone());
+            functions.start(preferences.read().register.enabled).await;
+        }
         if let Some(supervisor) = &m.supervisor {
+            // SUP-FBR-1: a queued coding run starts again only while its task is still working.
+            // spec: ordin-desktop/components/SessionSupervisor#SUP-FBR-1
+            if let Some(projects) = &m.projects {
+                supervisor.set_coding_task_claim(Arc::new(ProjectsClaim(projects.clone())));
+            }
             step_logged(Row::SessionSupervisor, supervisor.recover().await);
         }
         if let Some(orchestrator) = &m.orchestrator {
@@ -186,6 +230,29 @@ impl Core {
                         tracing::warn!(component = "desktop", code = e.code, "packages.run_failed");
                     }
                 });
+            }
+            // The screens read a workspace's agents again when one joins it, whoever added it.
+            // spec: ordin-desktop/components/OrdinDesktop#DSK-DOC-1
+            if let (Some(packages), Some(journal)) = (&m.packages, m.journal.clone()) {
+                let tell = move |workspace_id| {
+                    let journal = journal.clone();
+                    async move {
+                        let kind = ordin_types::wire::events::EventKind::WorkspaceChanged.as_str();
+                        let data = serde_json::json!({ "workspace_id": workspace_id });
+                        if let Err(e) = journal.append_event(kind, data).await {
+                            tracing::warn!(
+                                component = "desktop",
+                                code = e.code(),
+                                "agents.event_failed"
+                            );
+                        }
+                    }
+                };
+                tokio::spawn(crate::bundled::follow_added(
+                    packages.subscribe(),
+                    tell,
+                    self.shutdown_token.clone(),
+                ));
             }
             // spec: ordin-desktop/components/OrdinDesktop#DSK-REC-24
             if let (true, Some(packages), Some(localisation)) =
@@ -284,6 +351,12 @@ impl Core {
         if let Some(team) = m.team_knowledge.clone() {
             tokio::spawn(team.run(self.shutdown_token.clone()));
         }
+        // The architecture of a team workspace is shared with it.
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-18
+        #[cfg(all(feature = "register", feature = "team-knowledge"))]
+        if let Some(api) = m.service_api.clone() {
+            tokio::spawn(api.keep_architectures_shared(self.shutdown_token.clone()));
+        }
         // The Minutes Service's job loop (MinutesService.md A2); it stops when step 10.3 cancels the
         // core's shutdown token.
         // spec: ordin-desktop/components/OrdinDesktop#DSK-MIN-1
@@ -291,6 +364,25 @@ impl Core {
         if let Some(minutes) = m.minutes.clone() {
             let shutdown = self.shutdown_token.clone();
             tokio::spawn(async move { minutes.run(shutdown).await });
+        }
+        #[cfg(feature = "register")]
+        if let Some(register) = m.register.clone() {
+            // Every newer register revision a paired server announces reaches the service, which shows
+            // it in its status until the next pull; the open register view reads that and pulls.
+            if let Some(bridge) = &m.bridge {
+                let shutdown = self.shutdown_token.clone();
+                tokio::spawn(register_revisions(
+                    register,
+                    bridge.subscribe_all(),
+                    shutdown,
+                ));
+            }
+        }
+        // The team servers' feed is followed before the connector starts, so no event is missed.
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-1
+        #[cfg(feature = "team-workspace")]
+        if let (Some(servers), Some(bridge)) = (m.team_servers.clone(), m.bridge.clone()) {
+            servers.follow(&bridge);
         }
         if let (Some(connector), Some(sender)) = (m.connector.clone(), m.server_events.clone()) {
             let cancel = self.connector_cancel.clone();
@@ -406,6 +498,25 @@ impl Core {
                 }
             });
         }
+        // The memory watchdog (ADR-147): silent while memory is normal; it stops when step 10.3
+        // cancels the core's shutdown token.
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-MW-1
+        if let (Some(supervisor), Some(journal)) = (m.supervisor.clone(), m.journal.clone()) {
+            use crate::memory_watch as mw;
+            let watch = mw::Watch::new(
+                mw::Rules::default(),
+                Box::new(mw::SystemSampler),
+                Arc::new(mw::CoreCounters {
+                    supervisor: Some(supervisor.clone()),
+                }),
+                Arc::new(mw::CoreStopper {
+                    supervisor: Some(supervisor),
+                }),
+                Arc::new(mw::JournalAlerts::new(journal, self.shutdown_token.clone())),
+                Some(self.paths.logs.clone()),
+            );
+            tokio::spawn(watch.run(self.shutdown_token.clone()));
+        }
         self.paths.log_missing_sidecars();
         Ok(())
     }
@@ -426,6 +537,26 @@ impl Core {
             sessions_interrupted: 0,
             journal_shut_down: false,
         };
+        // DSK-TW-SY-2: a team workspace's waiting change is shared first, at most 10 s; not while
+        // the operating system ends the session (step 10.5), where the next start's cycle shares it.
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-TW-SY-2
+        #[cfg(feature = "team-knowledge")]
+        if reason != QuitReason::OperatingSystemEnding {
+            if let Some(team) = &m.team_knowledge {
+                // The architecture goes at the same time, so that both keep to the 10 s.
+                // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-19
+                #[cfg(feature = "register")]
+                let architecture = async {
+                    if let Some(api) = &m.service_api {
+                        let sent = api.send_architectures_before_quit();
+                        let _ = tokio::time::timeout(QUIT_SHARE_BOUND, sent).await;
+                    }
+                };
+                #[cfg(not(feature = "register"))]
+                let architecture = async {};
+                tokio::join!(team.share_before_quit(QUIT_SHARE_BOUND), architecture);
+            }
+        }
         if let Some(bridge) = &m.bridge {
             bounded("command_bridge.close", STEP_BOUND, bridge.close()).await;
         }
@@ -473,6 +604,18 @@ impl Core {
         if let Some(minutes) = &m.minutes {
             bounded("minutes.shutdown", STEP_BOUND, minutes.shutdown()).await;
         }
+        // A read from LeanIX that is under way ends; it has written nothing.
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-CI-1
+        #[cfg(all(feature = "leanix", feature = "register"))]
+        if let Some(import) = &m.leanix_import {
+            import.stop();
+        }
+        // DSK-LX-1 step 6: the LeanIX Service's approval task stops before the Journal closes.
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-LX-1
+        #[cfg(feature = "leanix")]
+        if let Some(leanix) = &m.leanix {
+            bounded("leanix.shutdown", STEP_BOUND, leanix.shutdown()).await;
+        }
         self.shutdown_token.cancel();
         if let Some(relay) = &m.hook_relay {
             bounded("hook_relay.shutdown", STEP_BOUND, relay.shutdown()).await;
@@ -483,6 +626,7 @@ impl Core {
                 .is_some();
             bounded("datastore.close", STEP_BOUND, journal.datastore().close()).await;
         }
+        #[cfg(not(feature = "team-knowledge"))]
         let _ = reason;
         summary
     }
@@ -522,6 +666,7 @@ impl Core {
             journal_shut_down = summary.journal_shut_down,
             "shutdown"
         );
+        crate::flight::shutdown(reason.log_name());
         after
     }
 
@@ -564,6 +709,9 @@ impl Core {
 
 /// One step of step 10.3 within `bound`; an overrun is logged `DSK_SHUTDOWN_STEP_TIMEOUT` and
 /// `None` is returned.
+/// DSK-TW-SY-2: the longest the quit-time share of the team workspaces may take.
+pub const QUIT_SHARE_BOUND: Duration = Duration::from_secs(10);
+
 pub async fn bounded<T>(
     step: &'static str,
     bound: Duration,
@@ -680,6 +828,84 @@ pub fn log_start_failed(error: &StartError) {
         module_code,
         "start_failed"
     );
+}
+
+/// SUP-FBR-1: the Project Service keeps a re-queued run's coding task.
+struct ProjectsClaim(Arc<ordin_projects::ProjectService>);
+
+#[async_trait::async_trait]
+impl ordin_session_supervisor::CodingTaskClaim for ProjectsClaim {
+    async fn claim(&self, task: ordin_types::CodingTaskId) -> bool {
+        self.0.claim_requeued_run(task).await
+    }
+}
+
+/// Gives the register of before its name and its workspaces, those in the bin included. A failure is
+/// logged and the start goes on; the next one tries again.
+// spec: ordin-desktop/components/OrdinDesktop#DSK-RG-7
+#[cfg(feature = "register")]
+pub(crate) async fn adopt_register(
+    register: &ordin_register::RegisterService,
+    localisation: Option<&ordin_localisation::Localisation>,
+    workspaces: Option<&ordin_workspaces::WorkspaceService>,
+) {
+    let (Some(localisation), Some(workspaces)) = (localisation, workspaces) else {
+        return;
+    };
+    let name = localisation.message(
+        ordin_localisation::id::REGISTER_FIRST_NAME,
+        &ordin_localisation::MessageArgs::new(),
+    );
+    let mut ids = Vec::new();
+    for filter in [
+        ordin_workspaces::WorkspaceListFilter::NotInBin,
+        ordin_workspaces::WorkspaceListFilter::InBin,
+    ] {
+        match workspaces.list(filter).await {
+            Ok(listed) => ids.extend(listed.into_iter().map(|w| w.id)),
+            Err(error) => {
+                let code = ordin_types::CodedError::code(&error);
+                tracing::warn!(target: "ordin::desktop", code, "register.adopt_failed");
+                return;
+            }
+        }
+    }
+    if let Err(error) = register.adopt(name, ids).await {
+        tracing::warn!(target: "ordin::desktop", code = error.code(), "register.adopt_failed");
+    }
+}
+
+/// Hands every `team_revision` event about a register to the Register Service (DSK-RG-1), until
+/// `shutdown` is cancelled or the bridge closes.
+// spec: ordin-desktop/components/OrdinDesktop#DSK-RG-1
+#[cfg(feature = "register")]
+pub(crate) async fn register_revisions(
+    register: ordin_register::RegisterService,
+    mut events: tokio::sync::broadcast::Receiver<Arc<ordin_service_api::EventEnvelope>>,
+    shutdown: CancellationToken,
+) {
+    use tokio::sync::broadcast::error::RecvError;
+    loop {
+        let envelope = tokio::select! {
+            () = shutdown.cancelled() => return,
+            received = events.recv() => match received {
+                Ok(envelope) => envelope,
+                // A missed revision comes with the next one, and the next pull reads them all.
+                Err(RecvError::Lagged(_)) => continue,
+                Err(RecvError::Closed) => return,
+            },
+        };
+        if let ordin_service_api::ServiceEvent::TeamRevision {
+            team_id,
+            revision,
+            function: ordin_types::domain::register::TeamFunction::Register,
+        } = &envelope.event
+        {
+            register
+                .team_revision(envelope.backend, *team_id, revision.0)
+                .await;
+        }
+    }
 }
 
 #[cfg(test)]

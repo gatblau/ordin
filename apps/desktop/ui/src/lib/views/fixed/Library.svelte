@@ -1,13 +1,16 @@
 <script lang="ts">
   // The agent library (SM-AL-1 to SM-AL-4): the agents the catalogue offers, with a search box; the agent
-  // Ordin proposed (the screen's instance) first and chosen; the chosen agent's detail from
-  // `agents.preview_add`, with its one action, **Add it**, beside its name. No IT action is offered.
+  // Ordin proposed (the screen's instance) first and chosen; the chosen agent's row (SM-AL-8) carries what
+  // `agents.preview_add` adds, with its one action, **Add it**, at its trailing edge. No IT action is offered.
   //
   // spec: ordin-desktop/components/ScreensModule#SM-AL-1
   // spec: ordin-desktop/components/ScreensModule#SM-AL-2
   // spec: ordin-desktop/components/ScreensModule#SM-AL-3
   // spec: ordin-desktop/components/ScreensModule#SM-AL-4
   // spec: ordin-desktop/components/ScreensModule#SM-AL-6
+  // spec: ordin-desktop/components/ScreensModule#SM-AL-7
+  // spec: ordin-desktop/components/ScreensModule#SM-AL-9
+  import { answers } from '../../backend/groups';
   import AskButton from '../../blocks/AskButton.svelte';
   import { i18n, t } from '../../i18n/fluent';
   import Icon from '../../icons/Icon.svelte';
@@ -17,11 +20,13 @@
 
   let { backend, workspaceId, instance }: ScreenProps = $props();
 
-  /** SM-AL-6: ordin's own agents (Ordin and the agent maker, PackageCatalogue.md PKG-OWN-1), in the bundled
-   *  catalogue, are never offered to add. */
+  /** SM-AL-6, SM-AL-9: in the bundled catalogue, Ordin is never offered to add, and the agent builder only by a
+   *  backend that holds its tools (PackageCatalogue.md PKG-OWN-1, PKG-AB-2). */
   const BUNDLED_REPOSITORY_ID = '01900000-0000-7000-8000-000000000001';
-  const OWN_AGENTS = ['urn:ordin:default:workspaces:coordinator', 'urn:ordin:default:workspaces:advisor'];
-  const isOwnAgent = (e: LibraryEntry): boolean => e.part.part.agent_repository_id === BUNDLED_REPOSITORY_ID && OWN_AGENTS.includes(e.part.part.identifier);
+  const ORDIN = 'urn:ordin:default:workspaces:coordinator';
+  const AGENT_BUILDER = 'urn:ordin:default:workspaces:agent-builder';
+  const isOwnAgent = ({ part: { part } }: LibraryEntry): boolean =>
+    part.agent_repository_id === BUNDLED_REPOSITORY_ID && (part.identifier === ORDIN || (part.identifier === AGENT_BUILDER && !answers(backend, 'authoring.descriptions')));
 
   // svelte-ignore state_referenced_locally
   const suggested: string | null = instance;
@@ -38,6 +43,19 @@
   let adding = $state<'idle' | 'adding' | 'done'>('idle');
   let outcomeId = $state<string | null>(null);
   let addError = $state<ServiceError | null>(null);
+
+  /** SM-AL-7: the identifiers of the agents already in this workspace, read with `agents.list`. */
+  let inWorkspace = $state<ReadonlySet<string>>(new Set());
+  const isAdded = (e: LibraryEntry): boolean => inWorkspace.has(e.part.part.identifier);
+
+  async function readAdded(): Promise<void> {
+    if (workspaceId === null) return;
+    const out = await backend.handle.call('agents.list', { workspace_id: workspaceId });
+    if (out.kind === 'ok') inWorkspace = new Set(out.result.filter((a) => a.instance.status !== 'removed').map((a) => a.agent_identifier ?? ''));
+  }
+  $effect(() => {
+    void readAdded();
+  });
 
   /** The suggested agent first; the others in the catalogue's order. */
   const ordered = $derived(
@@ -108,6 +126,7 @@
     }
     adding = 'done';
     outcomeId = out.result.kind === 'ready' ? 'library-added' : unavailableId(out.result);
+    void readAdded();
   }
 </script>
 
@@ -125,7 +144,7 @@
   {#if loaded && ordered.length === 0 && listError === null}<p>{t('block-agent-none')}</p>{/if}
   <ul class="list-rows">
     {#each ordered as entry (entry.part.part.id)}
-      <li class="list-row" class:chosen={chosen === entry}>
+      <li class="list-row" class:chosen={chosen === entry} class:added={isAdded(entry)}>
         <button type="button" class="row" aria-pressed={chosen === entry} onclick={() => void choose(entry)}>
           <span class="icon-tile" data-tint="accent-ink"><Icon name="agent" /></span>
           <span class="grow">
@@ -133,40 +152,37 @@
             {#if entry.part.part.identifier === suggested}<small class="suggested">{t('library-suggested')}</small>{/if}
             <small>{entry.part.summary}</small>
             <small>{t('library-from', { from: entry.from })}</small>
+            {#if isAdded(entry)}<small class="added-mark"><Icon name="check" />{t('library-in-workspace')}</small>{/if}
           </span>
         </button>
+        {#if chosen === entry}
+          <!-- spec: ordin-desktop/components/ScreensModule#SM-AL-8
+          -->
+          {#if !isAdded(entry) && preview !== null && adding !== 'done' && unavailableId(preview.available) === null}
+            <button type="button" class="primary add" disabled={adding === 'adding'} onclick={() => void add(entry)}>
+              {adding === 'adding' ? t('library-adding', { agent: entry.part.part.name }) : t('library-add')}
+            </button>
+          {/if}
+          <div class="extra">
+            {#if preview !== null && preview.uses.length > 0}
+              <small>{t('library-uses', { uses: preview.uses.map((u) => u.label).join(', ') })}</small>
+            {/if}
+            {#if alreadyAdded && !isAdded(entry)}<p role="status">{t('library-already-added')}</p>{/if}
+            {#if preview !== null && adding !== 'done' && unavailableId(preview.available) !== null}
+              <p role="status">{t(unavailableId(preview.available) as string)}</p>
+            {/if}
+            {#if outcomeId !== null}<p role="status">{t(outcomeId, { agent: entry.part.part.name })}</p>{/if}
+            <ErrorLine error={previewError} onretry={() => void choose(entry)} />
+            <ErrorLine error={addError} />
+            {#if workspaceId !== null}
+              <AskButton {backend} {workspaceId} labelId="block-ask-about-agent" text={t('block-ask-text-agent', { agent: entry.part.part.name })} />
+            {/if}
+          </div>
+        {/if}
       </li>
     {/each}
   </ul>
 
-  {#if chosen !== null}
-    {@const entry = chosen}
-    <section class="detail" aria-labelledby="library-chosen-heading">
-      <div class="head">
-        <h3 id="library-chosen-heading">{entry.part.part.name}</h3>
-        {#if preview !== null && adding !== 'done' && unavailableId(preview.available) === null}
-          <button type="button" class="primary" disabled={adding === 'adding'} onclick={() => void add(entry)}>
-            {adding === 'adding' ? t('library-adding', { agent: entry.part.part.name }) : t('library-add')}
-          </button>
-        {/if}
-      </div>
-      <p>{entry.part.summary}</p>
-      <p>{t('library-from', { from: entry.from })}</p>
-      {#if preview !== null && preview.uses.length > 0}
-        <p>{t('library-uses', { uses: preview.uses.map((u) => u.label).join(', ') })}</p>
-      {/if}
-      {#if alreadyAdded}<p role="status">{t('library-already-added')}</p>{/if}
-      {#if preview !== null && adding !== 'done' && unavailableId(preview.available) !== null}
-        <p role="status">{t(unavailableId(preview.available) as string)}</p>
-      {/if}
-      {#if outcomeId !== null}<p role="status">{t(outcomeId, { agent: entry.part.part.name })}</p>{/if}
-      <ErrorLine error={previewError} onretry={() => void choose(entry)} />
-      <ErrorLine error={addError} />
-      {#if workspaceId !== null}
-        <AskButton {backend} {workspaceId} labelId="block-ask-about-agent" text={t('block-ask-text-agent', { agent: entry.part.part.name })} />
-      {/if}
-    </section>
-  {/if}
 </div>
 
 <style>
@@ -196,14 +212,39 @@
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
+  /* SM-AL-7: an agent already in the workspace has a green edge, and always the tick and the words too. */
+  .list-row.added {
+    box-shadow: inset 3px 0 0 var(--color-done);
+  }
+  .added-mark {
+    display: inline-flex;
+    gap: var(--space-04);
+    align-items: center;
+    color: var(--color-done-text);
+    font-weight: 600;
+  }
   .suggested {
     font-weight: 600;
   }
-  .detail .head {
-    display: flex;
-    gap: var(--space-sm);
-    align-items: center;
-    justify-content: space-between;
+  /* SM-AL-8: the chosen row wraps, Add it at its trailing edge and the extra lines on a full-width line below. */
+  .list-row.chosen {
     flex-wrap: wrap;
+  }
+  .list-row .row {
+    flex: 1;
+    min-width: 0;
+  }
+  .add {
+    flex: none;
+  }
+  .extra {
+    flex-basis: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-06);
+    align-items: flex-start;
+  }
+  .extra:empty {
+    display: none;
   }
 </style>

@@ -1,6 +1,6 @@
 # SPEC: Sandbox
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended 2026-12-08 (ADR-138: a script's results saved in the task's folder, SBX-SAVE-1 to SBX-SAVE-4; Approved by the user 2026-12-08)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-sandbox` · **Build phase:** 5 · **Programs:** D P
@@ -566,7 +566,7 @@ Every failure below is returned as `ToolFailure { code, message: <the Error Tabl
 5. **Capability check before any input is read.** Every `requestedCapabilities` name must be in the agent's manifest, else `Refused { SBX_CAPABILITY_UNKNOWN }` naming it (the controller would return `CAP_UNKNOWN`, `controller.rs:161`–`164`; checking first avoids reading files for a refused call). If the requested set holds `PersonToken` capabilities with two different `credential_id`s → `Refused { SBX_MIXED_CREDENTIALS }` (the crate installs one access token per run, `controller.rs:242`–`243`).
 6. **Inputs.** Build the `WorkFile` list:
    a. work session existing: every file of `<data_root>/sandbox/sessions/<run_id>/` as `WorkFile`s (symbolic links skipped);
-   b. each `inputs[i]`: `place_files.read_for_agent(agent, workspace, placeId, path, 16 MiB)`; `NotGranted` → `Refused { SBX_INPUT_NOT_GRANTED }`; `NotFound` → `InvalidArguments { SBX_INPUT_NOT_FOUND }`; `TooLarge` → `InvalidArguments { SBX_INPUTS_TOO_LARGE }`; `Unreadable` → `Unavailable { SBX_INPUT_UNREADABLE, retryable: true }`. Target path is `as` or the last component of `path`;
+   b. each `inputs[i]`: `place_files.read_for_agent(agent, workspace, placeId, path, 16 MiB)`; `NotGranted` → `Refused { SBX_INPUT_NOT_GRANTED }`; `NotFound` → `InvalidArguments { SBX_INPUT_NOT_FOUND }`; `IsFolder` (the path names a folder, SBX-IN-FOLDER) → `InvalidArguments { SBX_INPUT_NOT_FOUND }` with the folder sentence; `TooLarge` → `InvalidArguments { SBX_INPUTS_TOO_LARGE }`; `Unreadable` → `Unavailable { SBX_INPUT_UNREADABLE, retryable: true }`. Target path is `as` or the last component of `path`;
    c. each `files[i]` as given.
    Later sources override earlier ones for the same target path in the order a, b, c; two entries of the same source naming one path → `InvalidArguments { SBX_FILE_INVALID }`. Total bytes over 64 MiB or over 1,000 files → `InvalidArguments { SBX_INPUTS_TOO_LARGE }`. If no source gave a file and `workSession` is false, `files` stays `None` (no `/work`).
 7. **Module prelude.** If the guest is Python or JavaScript: `dispatch.session_tools(run_id)` (only sandbox-callable tools, so none of the `sandbox` server's own); an `Err` → no module (logged `sandbox.module_tool_skipped` with reason `session_unknown`). Drop any name failing the regex (log `sandbox.module_tool_skipped`), and on a duplicate name keep the first server's tool. If at least one tool remains, prepend the prelude and add `ordin_tools` to the capabilities passed to the controller. Record the prelude's line count `L`.
@@ -600,7 +600,7 @@ Every failure below is returned as `ToolFailure { code, message: <the Error Tabl
 2. Increment `module_calls`; above 50 → `is_error: true` with `SBX_RUN_BUDGET_EXHAUSTED` (the crate's per-run call budget, applied to module calls too).
 3. Find the tool's server from the run's `session_tools` list; parse `arguments` as JSON (failure → `is_error` with `SBX_ARGS_INVALID`).
 4. `dispatch.dispatch(run_id, ToolKey { server, tool }, arguments, context.cancel.child_token())` — the Rules Engine decides as for a harness call (ADR-062 "go through the same Rules Engine decision").
-5. `Ok(ToolCallResult { is_error: false, text, structured, .. })` → `UntrustedMcpResult { untrusted: true, is_error: false, parts: [UntrustedPart::Json { body: serde_json::to_vec(&(structured or {"text": text})) }], truncated: body > 1 MiB }` (body cut to 1 MiB when truncated). `Ok(ToolCallResult { is_error: true, text, code, .. })` → `is_error: true`, `Json { body: {"code": code, "reason": text} }`. `Err(McpError)` (session unknown) → `is_error: true`, `Json { body: {"code": e.code()} }`.
+5. `Ok(ToolCallResult { is_error: false, text, structured, .. })` → `UntrustedMcpResult { untrusted: true, is_error: false, parts: [UntrustedPart::Json { body: serde_json::to_vec(&<the script value>) }], truncated: body > 1 MiB }` (body cut to 1 MiB when truncated). `Ok(ToolCallResult { is_error: true, text, code, .. })` → `is_error: true`, `Json { body: {"code": code, "reason": text} }`. `Err(McpError)` (session unknown) → `is_error: true`, `Json { body: {"code": e.code()} }`. **SBX-RESULT-TEXT** — the script value: `{"text": text}` when there is no `structured`; `structured` as it is when `text` equals its compact JSON; otherwise the words (`text` with the MCP Front's trailing blank line and compact JSON taken off, McpFront.md MCP-WIRE-TEXT) go in as `"text"` on a `structured` object that has no `text` key, and any other `structured` becomes `{"text": <words>, "structured": structured}`. *(Amended 2026-12-12, user decision: a script read only `structured`, so a document's words, a Git command's output and every other text beside a structured part were lost.)*
 
 ### F. Work-session end and idle sweep
 
@@ -631,6 +631,7 @@ N/A — the Sandbox owns no table (02:383 "Owns: nothing durable"). Work-session
 | Agent key not entered | `ToolFailure` (`retryable: false`) | `SBX_KEY_MISSING` | "The key `<key_name>` for this agent has not been entered." |
 | Input place not granted | `ToolFailure` (`retryable: false`) | `SBX_INPUT_NOT_GRANTED` | "The agent may not read that place in this workspace; ask the person to grant it, or pass the file's content in files." |
 | Input file not found | `ToolFailure` (`retryable: false`) | `SBX_INPUT_NOT_FOUND` | "`<path>` was not found in that place." |
+| Input path is a folder (SBX-IN-FOLDER) | `ToolFailure` (`retryable: false`) | `SBX_INPUT_NOT_FOUND` | "`<path>` is a folder; inputs take files. Pass each file you need, and save results with saveTo." |
 | Inputs over 1,000 files, 64 MiB, or one file over 16 MiB | `ToolFailure` (`retryable: false`) | `SBX_INPUTS_TOO_LARGE` | "Inputs exceed the sandbox limits (1,000 files, 64 MiB, 16 MiB per file)." |
 | Input file unreadable | `ToolFailure` (`retryable: true`) | `SBX_INPUT_UNREADABLE` | "`<path>` could not be read; try again." |
 | Bad, duplicate or undecodable `files` path (`VAL_ERR` from `WorkDir`) | `ToolFailure` (`retryable: false`) | `SBX_FILE_INVALID` | "`<path>` is not a valid file entry: relative path, no `..`, base64 content." |
@@ -775,3 +776,60 @@ Feature: Sandbox
 ## Gaps
 
 None.
+
+## Amendment 2026-12-08 — A script's results are saved in the task's folder (SBX-SAVE-1 to SBX-SAVE-4) (ADR-138 item 5; Approved 2026-12-08)
+
+> **Catch-up 2026-12-08 (plan 35 Phase 12, user 2026-12-08 "do everything"):** amended to what was built — `run_id` in `write_for_agent`, `SBX_ARGS_INVALID` for a bad `saveTo` shape, `saveTo` in the argument form (SBX-SAVE-1a), and a saved file recorded as the run's change so Undo lists it.
+
+> **Status:** Approved by the user 2026-12-08 ("approve"). User decision 2026-12-08: scripts run in the sandbox, without asking, on the workspace's documents (option A: "there should be a similar principle for executing scripts"; "A"). **derivedFromHld:** 0.96.0. Counterparts: OrdinHost.md OH-RUN-1 to OH-RUN-3; RulesEngine.md RE-RUN-1. Evidence read: this spec's `PlaceFiles` (`write_agent_output` writes only into the agent's own folder), the tool schema's `inputs`, SH-3 (`shell_sandbox` only under feature `extra-guests`, `sandboxd` ADR-043 not implemented); the smoke test of 2026-12-08 (`sandbox.started guests: [Python]`, the `sandbox` provider offering 1 tool).
+
+- **SBX-SAVE-1 The argument.** Every guest tool's input schema gains `saveTo`: an array of at most 100 objects `{ "from": string, "placeId": uuid, "path": string }`, `additionalProperties: false`. `from` is a file under `/work` after the run; `path` is '/'-separated, relative, with no `..`, each segment passing FileService.md FS-FO-2's name rule.
+- **SBX-SAVE-1a The argument form.** `python_sandbox`'s `argument_form` (§ MCP tools above) gains `saveTo`: `python_sandbox(code: string, requestedCapabilities?: [name], dryRun?: bool, files?: [{path, contentBase64}], inputs?: [{placeId, path, as?}], workSession?: bool, saveTo?: [{from, placeId, path}])`. A run with `saveTo` and no `files` is given an empty `/work`, so the script has somewhere to write.
+- **SBX-SAVE-2 The write.** After a run that ends with exit code 0, each entry is written with a new `PlaceFiles` method `write_for_agent(agent_instance_id, workspace_id, run_id, place_id, relative_path, bytes) -> Result<Sha256Hex, PlaceFileError>`, which the program implements over the File Service's grant-checked write: the agent must hold `ReadAndChange` on the place (else `NotGranted`), the path must lie inside it (else `NotFound`), and the write is a file version with origin `run { run_id, tool: "python_sandbox" }` (FS-UR-1). The File Service records the write as one of the run's changes (a `run_file_changes` row, FS-UR-1) in the same call, because the watcher drops the event of Ordin's own write; Undo of the run (FS-UR-5, FS-UR-6) therefore lists and puts back a saved file. A run that ends non-zero writes nothing. Each entry's outcome is added to the result as `saved: [{ "path", "placeId", "sha256" } | { "path", "placeId", "error": "not_granted" | "not_found" | "too_large" | "unreadable" }]`; one failure does not stop the others.
+- **SBX-SAVE-3 Limits.** Each file at most 50 MiB and all `saveTo` files at most 200 MiB per run, else `too_large` for that entry.
+- **SBX-SAVE-4 The shell guest is offered.** The shell guest (SH-3, ADR-040 F3) is built and `shell_sandbox` offered in the default build, not only under `extra-guests`. Until `sandboxd`'s shell guest exists, SH-3 stays as it is and only `python_sandbox` is offered; OH-RUN-2's sentence then names Python only.
+
+### Error Table (additions)
+
+| Condition | Result | Code |
+|---|---|---|
+| `saveTo` entry fails SBX-SAVE-1's shape | `ArgumentProblem` from `check_arguments` naming the field, like every argument check (the model sees `MCP_ARGUMENTS_INVALID`) | `SBX_ARGS_INVALID` |
+| `from` is not a file under `/work` after the run | That entry `not_found` | — |
+| The agent does not hold read and change on the place | That entry `not_granted` | — |
+| Over SBX-SAVE-3's limits | That entry `too_large` | — |
+
+```gherkin
+Feature: A script's results are saved in the task's folder (SBX-SAVE)
+
+  Scenario: Happy path — a chart saved beside the page
+    Given the agent holds read and change on "documents"
+    When python_sandbox runs with saveTo [{from: "/work/chart.png", placeId: <documents>, path: "casino/docs/chart.png"}]
+    And the run exits 0
+    Then "casino/docs/chart.png" is a new version made by the run
+
+  Scenario: Error — a folder the agent may only read
+    When saveTo names a place the agent only reads
+    Then that entry is "not_granted" and the others are still written
+
+  Scenario: Edge — a failed run saves nothing
+    When the run exits 1
+    Then no saveTo file is written
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-09 — a folder named as an input
+
+> **Source:** RCA 02 (smoke test, workspace `casino`), approved by the user 2026-12-09. An agent passed the folder `docs` as an input and was told it "was not found", although the folder exists.
+
+- **SBX-IN-FOLDER A folder is named as one.** `PlaceFileError` gains `IsFolder`. The program's `PlaceFiles::read_for_agent` returns it when the File Service answers not-found and the path, joined to the place's folder as plain names, is an existing folder. Step 6b maps it to `SBX_INPUT_NOT_FOUND` with the sentence "`<path>` is a folder; inputs take files. Pass each file you need, and save results with saveTo."; a `saveTo` failure reports it as `not_found`. The code is unchanged, so no registry row is added.
+
+```gherkin
+Scenario: SBX-IN-FOLDER an input that names a folder
+  Given place P holds docs/a.md
+  When the agent calls the sandbox with inputs [{placeId: P, path: "docs"}]
+  Then the call fails with SBX_INPUT_NOT_FOUND
+  And the message is "`docs` is a folder; inputs take files. Pass each file you need, and save results with saveTo."
+```

@@ -15,6 +15,7 @@ registerScreen({
   id: MINUTES_PAGE_SCREEN,
   titleId: 'minutes-heading',
   component: MinutesPage,
+  function: 'minutes',
   commands: ['minutes.get', 'minutes.save_edit', 'minutes.export', 'minutes.transcript', 'minutes.remove'],
 });
 registerNeedsYouSlot({ id: 'minutes-questions', component: MinutesNeedsYou });

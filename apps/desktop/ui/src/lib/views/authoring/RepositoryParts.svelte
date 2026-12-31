@@ -7,6 +7,7 @@
 
   import { answers } from '../../backend/groups';
   import AskButton from '../../blocks/AskButton.svelte';
+  import SaveButtons from '../SaveButtons.svelte';
   import { formatDate, formatNumber } from '../../format/intl';
   import { t } from '../../i18n/fluent';
   import type { ScreenProps } from '../../shell/screens';
@@ -91,8 +92,7 @@
               </select>
             </label>
             <input type="text" aria-label={t('repo-new-part')} bind:value={c.newName} />
-            <button type="button" data-default="true" disabled={c.newName.trim() === ''} onclick={() => void c.newPart(false)}>{t('repo-new-part')}</button>
-            <button type="button" onclick={() => (c.newPartOpen = false)}>{t('confirm-cancel')}</button>
+            <SaveButtons verb={t('repo-new-part')} doing="" blocked={c.newName.trim() === ''} onsave={() => c.newPart(false)} oncancel={() => (c.newPartOpen = false)} />
           </div>
         {/if}
       {/if}

@@ -30,13 +30,12 @@ use crate::types::{StreamId, StreamPayload, StreamSink};
 /// A frame over this size is malformed.
 const MAX_FRAME_BYTES: usize = 64 * 1024 * 1024;
 
-/// Which instance: one per (project, language) for the editor, one per (coding task, language), and
-/// the transient base instance.
+/// Which instance: one per (project, language) for the editor, one per (coding task, language) on the
+/// project folder (PRJ-FBR-13), and the health check's.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(crate) enum InstanceKey {
     Editor(ProjectId, String),
     Task(CodingTaskId, String),
-    Base(CodingTaskId, String),
     /// Settings › Code's health check: started on an empty folder of Ordin's own, stopped at once
     /// (PRJ-LHC-1).
     Check(String),
@@ -47,7 +46,6 @@ impl InstanceKey {
         match self {
             InstanceKey::Editor(_, language)
             | InstanceKey::Task(_, language)
-            | InstanceKey::Base(_, language)
             | InstanceKey::Check(language) => language,
         }
     }
@@ -656,9 +654,7 @@ impl ProjectService {
     async fn require_language_server_answer(&self, key: &InstanceKey) -> Result<(), ProjectError> {
         let project = match key {
             InstanceKey::Editor(project, _) => *project,
-            InstanceKey::Task(task, _) | InstanceKey::Base(task, _) => {
-                self.task_row(*task).await?.task.project_id
-            }
+            InstanceKey::Task(task, _) => self.task_row(*task).await?.task.project_id,
             // spec: ordin-desktop/components/ProjectService#PRJ-LHC-2
             // The check runs on an empty folder of Ordin's own, never a repository's code.
             InstanceKey::Check(_) => return Ok(()),
@@ -726,7 +722,7 @@ impl ProjectService {
             self.stop_project_instances(project_id).await;
             let running = self.keys_where(|key| !matches!(key, InstanceKey::Editor(..)));
             for (key, _) in running {
-                if let InstanceKey::Task(task, _) | InstanceKey::Base(task, _) = key {
+                if let InstanceKey::Task(task, _) = key {
                     // A server whose task row is gone belongs to no project that can answer for it.
                     let other = self
                         .task_row(task)
@@ -817,9 +813,7 @@ impl ProjectService {
     }
 
     pub(crate) async fn stop_task_instances(&self, task: CodingTaskId) {
-        let keys = self.keys_where(
-            |key| matches!(key, InstanceKey::Task(t, _) | InstanceKey::Base(t, _) if *t == task),
-        );
+        let keys = self.keys_where(|key| matches!(key, InstanceKey::Task(t, _) if *t == task));
         for (key, _) in keys {
             self.stop_instance(&key).await;
         }
@@ -845,75 +839,6 @@ impl ProjectService {
                 json!({ "settings": settings }),
             );
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn a_frame_survives_the_trip() {
-        let mut bytes = Vec::new();
-        write_frame(&mut bytes, &json!({"a": 1})).await.unwrap();
-        assert!(bytes.starts_with(b"Content-Length: 7\r\n\r\n"));
-        let mut reader = BufReader::new(bytes.as_slice());
-        assert_eq!(
-            read_frame(&mut reader).await.unwrap(),
-            Some(json!({"a": 1}))
-        );
-        assert_eq!(read_frame(&mut reader).await.unwrap(), None);
-    }
-
-    #[tokio::test]
-    async fn a_malformed_frame_is_refused() {
-        for bytes in [
-            &b"no colon here\r\n\r\n"[..],
-            b"Content-Length: x\r\n\r\n",
-            b"Other: 1\r\n\r\n",
-            b"Content-Length: 99999999999\r\n\r\n",
-            b"Content-Length: 3\r\n\r\nnot",
-            b"Content-Length: 30\r\n\r\nshort",
-            b"Content-Length: 3\r\n",
-        ] {
-            let mut reader = BufReader::new(bytes);
-            assert!(read_frame(&mut reader).await.is_err());
-        }
-    }
-
-    // spec: ordin-desktop/components/ProjectService#PROJ-PATH-1
-    #[test]
-    fn a_document_has_one_key_whatever_form_its_uri_takes() {
-        for uri in [
-            "file:///C:/x/main.go",
-            "file:///c:/x/main.go",
-            "file:///c%3A/x/main.go",
-            "file:///C%3a/x/main.go",
-        ] {
-            assert_eq!(
-                document_key(uri),
-                document_key("file:///C:/x/main.go"),
-                "{uri}"
-            );
-        }
-        assert_eq!(
-            document_key("file:///tmp/a%20b/c.rs"),
-            "file:///tmp/a%20b/c.rs"
-        );
-        assert_ne!(
-            document_key("file:///C:/x/a.go"),
-            document_key("file:///D:/x/a.go")
-        );
-        assert_eq!(document_key("untitled:1"), "untitled:1");
-    }
-
-    #[test]
-    fn uris_and_paths_are_inverses() {
-        let uri = uri_of(Path::new("/tmp/a b/c.rs"));
-        assert_eq!(uri, "file:///tmp/a%20b/c.rs");
-        assert_eq!(path_of(&uri).unwrap(), Path::new("/tmp/a b/c.rs"));
-        assert!(path_of("http://x").is_none());
-        assert!(path_of("file:///a%zz").is_none());
     }
 }
 
@@ -1014,4 +939,73 @@ pub(crate) async fn toolchain_lacks_helper(
     output.is_ok_and(|out| {
         !out.status.success() && String::from_utf8_lossy(&out.stderr).contains(RUSTUP_NO_COMPONENT)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_frame_survives_the_trip() {
+        let mut bytes = Vec::new();
+        write_frame(&mut bytes, &json!({"a": 1})).await.unwrap();
+        assert!(bytes.starts_with(b"Content-Length: 7\r\n\r\n"));
+        let mut reader = BufReader::new(bytes.as_slice());
+        assert_eq!(
+            read_frame(&mut reader).await.unwrap(),
+            Some(json!({"a": 1}))
+        );
+        assert_eq!(read_frame(&mut reader).await.unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn a_malformed_frame_is_refused() {
+        for bytes in [
+            &b"no colon here\r\n\r\n"[..],
+            b"Content-Length: x\r\n\r\n",
+            b"Other: 1\r\n\r\n",
+            b"Content-Length: 99999999999\r\n\r\n",
+            b"Content-Length: 3\r\n\r\nnot",
+            b"Content-Length: 30\r\n\r\nshort",
+            b"Content-Length: 3\r\n",
+        ] {
+            let mut reader = BufReader::new(bytes);
+            assert!(read_frame(&mut reader).await.is_err());
+        }
+    }
+
+    // spec: ordin-desktop/components/ProjectService#PROJ-PATH-1
+    #[test]
+    fn a_document_has_one_key_whatever_form_its_uri_takes() {
+        for uri in [
+            "file:///C:/x/main.go",
+            "file:///c:/x/main.go",
+            "file:///c%3A/x/main.go",
+            "file:///C%3a/x/main.go",
+        ] {
+            assert_eq!(
+                document_key(uri),
+                document_key("file:///C:/x/main.go"),
+                "{uri}"
+            );
+        }
+        assert_eq!(
+            document_key("file:///tmp/a%20b/c.rs"),
+            "file:///tmp/a%20b/c.rs"
+        );
+        assert_ne!(
+            document_key("file:///C:/x/a.go"),
+            document_key("file:///D:/x/a.go")
+        );
+        assert_eq!(document_key("untitled:1"), "untitled:1");
+    }
+
+    #[test]
+    fn uris_and_paths_are_inverses() {
+        let uri = uri_of(Path::new("/tmp/a b/c.rs"));
+        assert_eq!(uri, "file:///tmp/a%20b/c.rs");
+        assert_eq!(path_of(&uri).unwrap(), Path::new("/tmp/a b/c.rs"));
+        assert!(path_of("http://x").is_none());
+        assert!(path_of("file:///a%zz").is_none());
+    }
 }

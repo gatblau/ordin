@@ -233,6 +233,10 @@ impl CatalogueService {
             binds.push(Bind::Text(BUNDLED_REPOSITORY_ID.to_string()));
             binds.push(Bind::Text(BUNDLED_COORDINATOR_IDENTIFIER.to_owned()));
         }
+        if hide_coordinator {
+            // spec: ordin-desktop/components/CatalogueService#CAT-SA-1
+            sql.push_str(" AND i.sub_agent_only = 0");
+        }
         sql.push(')');
         if let Some(Key(rank, name, id)) = after {
             sql.push_str(" WHERE (rank, name, id) > (?, ?, ?)");
@@ -712,14 +716,22 @@ impl CatalogueService {
         let sql = format!(
             "{PART_SELECT} WHERE p.agent_repository_id = ?1 AND p.kind = ?2 AND p.identifier = ?3 AND i.at_head = 1"
         );
-        let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
-            .bind(row.id.to_string())
-            .bind(enum_text(&kind))
-            .bind(identifier)
-            .fetch_all(self.pool()?)
-            .await?;
+        // spec: ordin-desktop/components/CatalogueService#CAT-TA-6
+        // A team row is one format folder of one source: the lookup reads every row of the source.
+        let source_rows = self.source_rows(&row).await?;
+        let mut all: Vec<PartRecord> = Vec::new();
+        for source_row in &source_rows {
+            let rows = sqlx::query(sqlx::AssertSqlSafe(sql.clone()))
+                .bind(source_row.id.to_string())
+                .bind(enum_text(&kind))
+                .bind(identifier)
+                .fetch_all(self.pool()?)
+                .await?;
+            for r in &rows {
+                all.push(part_from_row(r)?);
+            }
+        }
         let _ = versions;
-        let mut all: Vec<PartRecord> = rows.iter().map(part_from_row).collect::<Result<_, _>>()?;
         let chosen = match version {
             Some(version) => all.drain(..).find(|r| r.part.version == version),
             None => all
@@ -729,7 +741,10 @@ impl CatalogueService {
         let mut record = chosen.ok_or_else(CatalogueError::part_unknown)?;
         record.part.uses = uses_of(self.pool()?, record.part.id).await?;
         let mut repos = HashMap::new();
-        repos.insert(row.id, row);
+        for source_row in source_rows {
+            repos.insert(source_row.id, source_row);
+        }
+        repos.entry(row.id).or_insert(row);
         Ok(self.view_of(&record, &repos))
     }
 }

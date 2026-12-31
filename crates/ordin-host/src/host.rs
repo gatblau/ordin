@@ -38,7 +38,8 @@ pub(crate) const SEED_MAX_CHARS: usize = 16_384;
 const ORDIN_WALL_CLOCK_SECS: u32 = 28_800;
 const ORDIN_IDLE_SECS: u32 = 3_600;
 /// A message block's text (2C wire §7).
-pub(crate) const MESSAGE_MAX_CHARS: usize = 8_000;
+// spec: ordin-desktop/components/OrdinHost#OH-ANS-4
+pub(crate) const MESSAGE_MAX_CHARS: usize = 16_384;
 /// `waiting_blocks()`: at most 500.
 const WAITING_MAX: i64 = 500;
 pub(crate) const COMPONENT: &str = "ordin_host";
@@ -91,15 +92,37 @@ impl Turn {
 pub(crate) enum Expect {
     Round,
     Check,
-    Condition { paths: Vec<String> },
+    Condition {
+        paths: Vec<String>,
+    },
     Question,
+    /// OH-AU-3: one verdict per option and per principle. The spec also names the number of
+    /// boundaries here; nothing in the host reads it, since the boundaries a verdict names are the
+    /// Crew Orchestrator's check (CO-AU-5).
+    // spec: ordin-desktop/components/OrdinHost#OH-AU-3
+    Options {
+        options: usize,
+        principles: usize,
+        /// OH-DR-4: one verdict per guideline.
+        // spec: ordin-desktop/components/OrdinHost#OH-DR-4
+        guidelines: usize,
+    },
+}
+
+/// OH-AU-8: Ordin's escalation of a member's question, with the choices it offered.
+// spec: ordin-desktop/components/OrdinHost#OH-AU-8
+#[derive(Debug, Clone)]
+pub(crate) struct Escalated {
+    pub question: String,
+    pub recommendation: Option<String>,
+    pub choices: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct PendingCalls {
     pub calls: Vec<ordin_crew_orchestrator::CrewToolCall>,
     pub decision: Option<crate::types::DecideArgs>,
-    pub escalated: Option<(String, Option<String>)>,
+    pub escalated: Option<Escalated>,
 }
 
 #[derive(Debug, Clone)]
@@ -130,8 +153,6 @@ pub(crate) struct Conv {
     pub quiet_turn: bool,
     /// OH-BRK-1: the summary after a break runs in the background until its message is delivered.
     pub breaking: bool,
-    /// OH-ACC-1: the agents already asked about folder access in this conversation.
-    pub access_asked: std::collections::HashSet<ordin_types::AgentInstanceId>,
     /// OH-TF-5: the person's latest message in this conversation, as they typed it; empty before any.
     pub persons_text: String,
     /// OH-ACC-2: the folders of the files the person's latest message attached, in attachment order.
@@ -148,10 +169,15 @@ pub(crate) struct Conv {
     pub directory_changed: bool,
     /// OH-WC-1: the changed linked documents the last line named, sorted; empty, none named.
     pub changed_named: Vec<ordin_types::WorkingCopyItemId>,
+    /// OH-CODE-2: the linked repositories Ordin was last told about, sorted (first, those its seed
+    /// named); `None` only when the seed's list was not kept, and then the first turn just remembers.
+    pub repos_named: Option<Vec<String>>,
     /// OH-RC-2: the answers of tasks that completed since the last turn, `(agent name, answer)`, oldest first.
     pub finished_tasks: Vec<(String, String)>,
     /// OH-UR-1 step 3: the undo lines for Ordin's next turn, oldest first.
     pub undone_lines: Vec<String>,
+    /// OH-RST-2: the conversation so far, sent with the first turn after a restart.
+    pub restart_history: Option<seed::ContinuedHistory>,
     pub voice_changed: bool,
     /// A voice change Ordin made itself in the running turn sends no prefix (step 52.2).
     pub voice_changed_by_ordin: bool,
@@ -198,9 +224,25 @@ pub(crate) enum Kept {
 #[derive(Default)]
 pub(crate) struct State {
     pub convs: HashMap<WorkspaceId, Conv>,
+    /// OH-CODE-2: the linked repositories the newest seed of each workspace named, sorted; taken by
+    /// the conversation it opens.
+    pub seed_repos: HashMap<WorkspaceId, Vec<String>>,
     pub kept: HashMap<BlockId, (WorkspaceId, Kept)>,
+    /// OH-AU-5: each choice note still offering **Choose differently**, by decision.
+    pub choices: HashMap<ordin_types::DecisionId, BlockId>,
     /// OH-SUB-6: a task filed to `Unsorted/`, asked about once more when it ends.
     pub unsorted: HashMap<RunId, crate::subject::Unsorted>,
+    /// OH-SAVE-4, OH-DEST-3: what a run's end puts back, with its workspace and agent.
+    pub finish: HashMap<
+        RunId,
+        (
+            WorkspaceId,
+            ordin_types::AgentInstanceId,
+            crate::subject::Finish,
+        ),
+    >,
+    /// OH-SAVE-7: the `save_in` of a task form Ordin opened, until the person starts it.
+    pub form_save_in: HashMap<BlockId, crate::tools::SaveIn>,
     pub draft: Option<crate::language::DraftJob>,
     pub shares: HashMap<String, ordin_types::WorkflowId>,
     pub counts: HashMap<RunId, crate::memory::RunCounts>,
@@ -214,9 +256,31 @@ pub(crate) struct State {
     pub crew_starts: HashMap<WorkspaceId, Arc<tokio::sync::Mutex<()>>>,
     /// OH-CLS-1: the workspaces already told what happened while ordin was closed.
     pub closed_told: std::collections::HashSet<WorkspaceId>,
+    /// OH-SIL-5: the delegated runs `follow_task` is following, by workspace, in the order they
+    /// started, with their agents.
+    pub following: HashMap<WorkspaceId, Vec<(RunId, ordin_types::AgentInstanceId)>>,
+    /// OH-DR-6: the choices Ordin made for each followed delegated run; dropped when following
+    /// stops.
+    // spec: ordin-desktop/components/OrdinHost#OH-DR-6
+    pub answers: HashMap<RunId, u8>,
     /// OH-MIN-1: the minutes runs in progress, by run.
     #[cfg(feature = "minutes")]
     pub minutes_runs: HashMap<RunId, crate::minutes::MinutesRun>,
+    /// OH-DC-2: the agent holding each workspace's conversation; the mirror of `ordin_held`.
+    // spec: ordin-desktop/components/OrdinHost#OH-DC-2
+    pub held: HashMap<WorkspaceId, crate::types::HeldConversation>,
+    /// OH-DC-6: the held runs whose current turn began with the person's message or block answer.
+    // spec: ordin-desktop/components/OrdinHost#OH-DC-6
+    pub person_turns: std::collections::HashSet<RunId>,
+    /// OH-SA-2: the name each sub-agent instance has in its parent's file, noted when a parent
+    /// delegates to it.
+    // spec: ordin-desktop/components/OrdinHost#OH-SA-2
+    pub sub_agent_names: HashMap<ordin_types::AgentInstanceId, String>,
+    /// OH-SA-6: the sub-agent runs each parent run delegated, oldest first.
+    // spec: ordin-desktop/components/OrdinHost#OH-SA-6
+    pub sub_agent_runs: HashMap<RunId, Vec<RunId>>,
+    /// OH-SA-6: each ended sub-agent run's report, until its parent's `wait_for_sub_agents` takes it.
+    pub sub_agent_ends: HashMap<RunId, crate::sub_agents::SubAgentEnd>,
 }
 
 pub struct OrdinHost {
@@ -233,9 +297,54 @@ pub struct OrdinHost {
     pub(crate) background: CancellationToken,
     /// OH-CLS-1: when this host was built, before the program's recovery at start.
     pub(crate) started_at: Timestamp,
+    /// OH-AU-1: the app's autonomy switch, set by the desktop program at start and after every
+    /// change. `true` at construction on the desktop, `false` on a server (OH-DR-1).
+    // spec: ordin-desktop/components/OrdinHost#OH-AU-1
+    // spec: ordin-desktop/components/OrdinHost#OH-DR-1
+    pub(crate) autonomy_enabled: std::sync::atomic::AtomicBool,
 }
 
 impl OrdinHost {
+    /// OH-AU-1: the app's autonomy switch. The desktop program calls it at start and after every
+    /// change of `autonomy.enabled`; the server program never does, so autonomy stays off there.
+    // spec: ordin-desktop/components/OrdinHost#OH-AU-1
+    pub fn set_autonomy_enabled(&self, on: bool) {
+        self.autonomy_enabled
+            .store(on, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// OH-AU-1: whether the app's autonomy switch is on.
+    // spec: ordin-desktop/components/OrdinHost#OH-AU-1
+    pub fn autonomy_enabled(&self) -> bool {
+        self.autonomy_enabled
+            .load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// OH-DR-3: what Ordin decides from for a workspace. No model call. The app's switch off, or
+    /// the workspace's off → `None`; otherwise its principles and boundaries with Ordin's
+    /// guidelines, whether or not it has principles. A failure to read them → `Unavailable`.
+    // spec: ordin-desktop/components/OrdinHost#OH-DR-3
+    pub(crate) async fn decision_sources(
+        &self,
+        workspace_id: WorkspaceId,
+    ) -> Result<
+        Option<ordin_crew_orchestrator::DecisionSources>,
+        ordin_crew_orchestrator::CoordinatorError,
+    > {
+        if !self.autonomy_enabled() {
+            return Ok(None);
+        }
+        match self.ports.workspaces.principles(workspace_id).await {
+            Ok(p) if p.autonomy_on => Ok(Some(ordin_crew_orchestrator::DecisionSources {
+                principles: p.principles,
+                boundaries: p.boundaries,
+                guidelines: crate::decision_guidelines::guidelines().to_vec(),
+            })),
+            Ok(_) => Ok(None),
+            Err(_) => Err(ordin_crew_orchestrator::CoordinatorError::Unavailable),
+        }
+    }
+
     /// OH-CL-1: the lock that orders a crew's start (step 17) before its end (step 16.2).
     // spec: ordin-desktop/components/OrdinHost#OH-CL-1
     pub(crate) fn crew_start_lock(&self, workspace_id: WorkspaceId) -> Arc<tokio::sync::Mutex<()>> {
@@ -265,14 +374,15 @@ pub(crate) const FINISHED_TASKS_MAX: usize = 2;
 // spec: ordin-desktop/components/OrdinHost#OH-ANS-2
 pub(crate) const ATTACHED_NAME_MAX_CHARS: usize = 255;
 /// OH-ATT-1: the longest part of an "Attached:" line after "Attached: ", in characters. Twenty such
-/// lines, an 8,000-character message and three 1,001-character prefix lines stay within the
-/// runtime's 16,384-character turn (OH-ANS-2's bound).
+/// lines and a 16,384-character message stay within the runtime's 32,768-character turn (OH-ANS-5).
 // spec: ordin-desktop/components/OrdinHost#OH-ATT-1
 pub(crate) const ATTACHED_LINE_MAX_CHARS: usize = 255;
 /// OH-KP-1: the longest path for which an "Attached:" line also gives the file as a page's source, in characters.
 pub(crate) const ATTACHED_SOURCE_PATH_MAX_CHARS: usize = 120;
 /// OH-WK-1 / SVC-WK-1: `ordin_turn_changed`'s `doing` is 1–80 characters.
 pub(crate) const DOING_MAX_CHARS: usize = 80;
+/// OH-WK-3 / SVC-WK-3: `ordin_turn_changed`'s `now` is 1–160 characters.
+pub(crate) const NOW_MAX_CHARS: usize = 160;
 
 pub(crate) fn cut_chars(text: &str, max: usize) -> String {
     text.chars().take(max).collect()
@@ -295,7 +405,7 @@ impl OrdinHost {
 
     /// `ModuleMigrations { module: "ordin_host", sqlite: [(1, "ordin_host_init", …), (2, "ordin_host_continue", …),
     /// (3, "ordin_host_menu_reads", …) (OH-MENU-1, OH-MENU-2), (4, "ordin_host_knowledge_reads", …)
-    /// (OH-AK-6)],
+    /// (OH-AK-6), (5, "ordin_host_direct_conversation", …) (OH-DC-2, OH-DC-3)],
     /// postgres: [] }`, registered by the program with the Journal's `MigrationRegistry` (X-14).
     // spec: ordin-desktop/components/OrdinHost#SA-RECON-07
     pub fn migrations() -> ordin_journal::ModuleMigrations {
@@ -313,6 +423,18 @@ impl OrdinHost {
                     4,
                     "ordin_host_knowledge_reads",
                     include_str!("sql/sqlite_v4.sql"),
+                ),
+                // spec: ordin-desktop/components/OrdinHost#OH-DC-2
+                (
+                    5,
+                    "ordin_host_direct_conversation",
+                    include_str!("sql/sqlite_v5.sql"),
+                ),
+                // spec: ordin-desktop/components/OrdinHost#OH-ANS-4
+                (
+                    6,
+                    "ordin_host_longer_messages",
+                    include_str!("sql/sqlite_v6.sql"),
                 ),
             ],
             postgres: &[],
@@ -369,6 +491,8 @@ impl OrdinHost {
         ports: Ports,
         pool: SqlitePool,
     ) -> Arc<Self> {
+        // OH-DR-1: on at construction on the desktop, off on a server.
+        let autonomy_on = config.profile == crate::types::ProgramProfile::Desktop;
         Arc::new_cyclic(|me| OrdinHost {
             me: me.clone(),
             config,
@@ -381,6 +505,7 @@ impl OrdinHost {
             minutes_port: RwLock::new(None),
             background: CancellationToken::new(),
             started_at: Timestamp::now(),
+            autonomy_enabled: std::sync::atomic::AtomicBool::new(autonomy_on),
         })
     }
 
@@ -443,12 +568,18 @@ impl OrdinHost {
     /// Starts background tasks (repository re-check, agent-directory change listener, share outcomes).
     pub async fn start(self: &Arc<Self>, shutdown: CancellationToken) -> Result<(), OhError> {
         let mut c = self.pool.acquire().await?;
+        // OH-AU-7: no decision survives a restart, so no stored choice note offers a change. No
+        // event: no screen is drawing yet.
+        // spec: ordin-desktop/components/OrdinHost#OH-AU-7
+        store::close_open_choices(&mut c).await?;
         let waiting = store::waiting_blocks(&mut c, None, i64::MAX).await?;
         drop(c);
         for row in &waiting {
             self.mirror_waiting(row);
         }
         self.voice_settings().await?;
+        // spec: ordin-desktop/components/OrdinHost#OH-DC-7
+        self.restore_held().await?;
         let me = Arc::downgrade(self);
         let stop = shutdown.clone();
         let mut changes = self.ports.inspector.changes();
@@ -575,6 +706,21 @@ impl OrdinHost {
         block: Block,
         waiting: bool,
     ) -> Result<BlockId, OhError> {
+        self.show_block_as(conv, workspace_id, author, None, block, waiting)
+            .await
+    }
+
+    /// [`Self::show_block_in`] with the agent's display name of a block by `Agent` (OH-DC-3).
+    // spec: ordin-desktop/components/OrdinHost#OH-DC-3
+    pub(crate) async fn show_block_as(
+        &self,
+        conv: ConversationId,
+        workspace_id: WorkspaceId,
+        author: MessageAuthor,
+        agent_name: Option<&str>,
+        block: Block,
+        waiting: bool,
+    ) -> Result<BlockId, OhError> {
         let block_id = BlockId::new();
         let now = Timestamp::now();
         let (_, title) = block_title(&block);
@@ -593,9 +739,36 @@ impl OrdinHost {
         };
         let mut tx = self.pool.begin().await?;
         store::insert_block(&mut tx, &row).await?;
-        store::insert_message(&mut tx, conv, author, None, &text, Some(block_id), now).await?;
+        store::insert_message_by(
+            &mut tx,
+            conv,
+            author,
+            agent_name,
+            None,
+            &text,
+            Some(block_id),
+            now,
+        )
+        .await?;
         tx.commit().await?;
         self.mirror_waiting(&row);
+        self.emit_block_shown(workspace_id, block_id, block, author)
+            .await;
+        if waiting {
+            self.needs_you_changed(workspace_id).await;
+        }
+        Ok(block_id)
+    }
+
+    /// `block_shown` for a block just stored or rewritten; a block too large for an event is
+    /// announced as `block_available` instead.
+    pub(crate) async fn emit_block_shown(
+        &self,
+        workspace_id: WorkspaceId,
+        block_id: BlockId,
+        block: Block,
+        author: MessageAuthor,
+    ) {
         let shown = ordin_service_api::ServiceEvent::BlockShown {
             workspace_id,
             block_id,
@@ -615,10 +788,6 @@ impl OrdinHost {
         } else {
             self.emit(EventKind::BlockShown, data).await;
         }
-        if waiting {
-            self.needs_you_changed(workspace_id).await;
-        }
-        Ok(block_id)
     }
 
     /// A fixed message block (no model turn).
@@ -652,6 +821,7 @@ impl OrdinHost {
             question: question.to_owned(),
             choices,
             allow_other: false,
+            recommended: None,
         });
         let id = self
             .show_block(workspace_id, MessageAuthor::Ordin, block, true)
@@ -798,9 +968,11 @@ impl OrdinHost {
         // before the restart can be tried again. The summary it began with is kept in the
         // history's opening, and a conversation that continues another quotes that one too.
         // spec: ordin-desktop/components/OrdinHost#OH-RST-1
+        // OH-RST-2: the history goes with the run's first turn, not the seed: Ordin's own seed
+        // leaves it too little room, and a restart was found to quote no message at all.
+        // spec: ordin-desktop/components/OrdinHost#OH-RST-2
         let (history, _) = self.continued_history(row.id).await?;
-        carry.continued =
-            Some(history.with_opening(seed::RESTART_OPENING, carry.summary.take().as_deref()));
+        let history = history.with_opening(seed::RESTART_OPENING, carry.summary.take().as_deref());
         let (seed, _) = self.build_seed(workspace_id, &carry).await?;
         let run_id = self.start_ordin_run(workspace_id, seed, None).await?;
         let events =
@@ -817,6 +989,9 @@ impl OrdinHost {
         updated.run_id = run_id;
         // A run started after a restart has no stated locale: the next turn names it once.
         self.register(&updated, events, true, None);
+        if let Some(conv) = lock(&self.state).convs.get_mut(&workspace_id) {
+            conv.restart_history = Some(history);
+        }
         Ok(run_id)
     }
 
@@ -827,10 +1002,30 @@ impl OrdinHost {
         seed: String,
         only_servers: Option<Vec<String>>,
     ) -> Result<RunId, OhError> {
-        let model = self
+        // OH-FIND-1 (a): Ordin's session reads every folder of the workspace from its start.
+        self.ordin_reads_workspace(workspace_id).await;
+        // OH-DR-9: Ordin's own level, never lowered; no session starts on another level.
+        // spec: ordin-desktop/components/OrdinHost#OH-DR-9
+        let model = match self
             .ports
             .usage
-            .choose_talking(adapter_kind(self.config.harness));
+            .choose_ordin(adapter_kind(self.config.harness))
+        {
+            Ok(choice) => Some(choice),
+            Err(e) => {
+                tracing::warn!(
+                    component = COMPONENT,
+                    workspace_id = workspace_id.to_string().as_str(),
+                    code = e.code.as_str(),
+                    "ordin_host.level_unavailable"
+                );
+                self.show_level_unavailable(workspace_id).await;
+                return Err(OhError::SessionStartFailed {
+                    cause: e.code,
+                    retryable: false,
+                });
+            }
+        };
         self.ports
             .supervisor
             .start_conversation(ConversationStart {
@@ -852,6 +1047,48 @@ impl OrdinHost {
                 cause: e.code.clone(),
                 retryable: e.retryable,
             })
+    }
+
+    /// OH-DR-9: the message saying Ordin can't start, in the workspace's current conversation.
+    // With no conversation yet there is nowhere to show it, and only the `OH_SESSION_START_FAILED`
+    // refusal reaches the person (OH-DR-14).
+    // spec: ordin-desktop/components/OrdinHost#OH-DR-14
+    async fn show_level_unavailable(&self, workspace_id: WorkspaceId) {
+        let current = lock(&self.state).convs.get(&workspace_id).map(|c| c.id);
+        let conv = match current {
+            Some(conv) => Some(conv),
+            None => match self.pool.acquire().await {
+                Ok(mut c) => store::current_conversation(&mut c, workspace_id)
+                    .await
+                    .ok()
+                    .flatten()
+                    .map(|row| row.id),
+                Err(_) => None,
+            },
+        };
+        let Some(conv) = conv else {
+            return;
+        };
+        let text = self
+            .ports
+            .localisation
+            .message(&LocMessage::LevelUnavailable);
+        let block = Block::Message(MessageBlock {
+            text: cut_chars(&text, MESSAGE_MAX_CHARS),
+            attachments: vec![],
+            memory_used: vec![],
+        });
+        if let Err(e) = self
+            .show_block_in(conv, workspace_id, MessageAuthor::Ordin, block, false)
+            .await
+        {
+            tracing::warn!(
+                component = COMPONENT,
+                workspace_id = workspace_id.to_string().as_str(),
+                code = e.code().as_str(),
+                "ordin_host.level_unavailable_not_shown"
+            );
+        }
     }
 
     /// Step 3.1: the workspace, the plan and Ordin's package.
@@ -945,6 +1182,7 @@ impl OrdinHost {
         busy: bool,
         stated_locale: Option<String>,
     ) {
+        let seed_repos = lock(&self.state).seed_repos.remove(&row.workspace_id);
         let conv = Conv {
             id: row.id,
             run_id: row.run_id,
@@ -958,7 +1196,6 @@ impl OrdinHost {
             persons_turn: false,
             seed_turn: busy,
             quiet_turn: false,
-            access_asked: std::collections::HashSet::new(),
             persons_text: String::new(),
             attached_places: Vec::new(),
             attached_files: Vec::new(),
@@ -968,8 +1205,10 @@ impl OrdinHost {
             breaking: false,
             directory_changed: false,
             changed_named: vec![],
+            repos_named: seed_repos,
             finished_tasks: Vec::new(),
             undone_lines: Vec::new(),
+            restart_history: None,
             voice_changed: false,
             voice_changed_by_ordin: false,
             pending: None,
@@ -1060,14 +1299,38 @@ impl OrdinHost {
         since: Timestamp,
         failure: Option<OrdinTurnFailure>,
     ) {
+        self.turn_event(workspace_id, state, (doing, None), since, failure, None)
+            .await;
+    }
+
+    /// [`Self::turn_changed`] with Ordin's run's latest progress line as `now` (OH-WK-3); `lines` is
+    /// `(doing, now)`.
+    async fn turn_event(
+        &self,
+        workspace_id: WorkspaceId,
+        state: OrdinTurnState,
+        lines: (Option<String>, Option<String>),
+        since: Timestamp,
+        failure: Option<OrdinTurnFailure>,
+        waiting: Option<ordin_service_api::OrdinTurnWaiting>,
+    ) {
+        // spec: ordin-desktop/components/OrdinHost#OH-WK-4
+        let harness = (waiting == Some(ordin_service_api::OrdinTurnWaiting::SignIn))
+            .then_some(self.config.harness);
+        let (doing, now) = lines;
         let event = ordin_service_api::ServiceEvent::OrdinTurnChanged {
             workspace_id,
             state,
             doing: doing
                 .map(|d| cut_chars(d.trim(), DOING_MAX_CHARS))
                 .filter(|d| !d.is_empty()),
+            now: now
+                .map(|n| cut_chars(n.trim(), NOW_MAX_CHARS))
+                .filter(|n| !n.is_empty()),
             since,
             failure,
+            waiting,
+            harness,
         };
         if let Err(e) = self
             .ports
@@ -1098,6 +1361,51 @@ impl OrdinHost {
         let doing = doing.map(|m| self.ports.localisation.message(&m));
         self.turn_changed(workspace_id, OrdinTurnState::Working, doing, since, None)
             .await;
+    }
+
+    /// OH-WK-3: a progress line of Ordin's run during a turn — `working` again with that line as
+    /// `now`, keeping the turn's first `since`. Outside a turn the line is not shown.
+    // spec: ordin-desktop/components/OrdinHost#OH-WK-3
+    pub(crate) async fn working_now(&self, workspace_id: WorkspaceId, line: String) {
+        let since = lock(&self.state)
+            .convs
+            .get(&workspace_id)
+            .and_then(|c| c.working_since);
+        let Some(since) = since else { return };
+        self.turn_event(
+            workspace_id,
+            OrdinTurnState::Working,
+            (None, Some(line)),
+            since,
+            None,
+            None,
+        )
+        .await;
+    }
+
+    /// OH-WK-4: Ordin's run paused for something other than its answer (`Some`), or went on again
+    /// (`None`) — `working` again with what it waits for, keeping the turn's first `since`. Outside a
+    /// turn nothing is emitted.
+    // spec: ordin-desktop/components/OrdinHost#OH-WK-4
+    pub(crate) async fn working_waiting(
+        &self,
+        workspace_id: WorkspaceId,
+        waiting: Option<ordin_service_api::OrdinTurnWaiting>,
+    ) {
+        let since = lock(&self.state)
+            .convs
+            .get(&workspace_id)
+            .and_then(|c| c.working_since);
+        let Some(since) = since else { return };
+        self.turn_event(
+            workspace_id,
+            OrdinTurnState::Working,
+            (None, None),
+            since,
+            None,
+            waiting,
+        )
+        .await;
     }
 
     /// OH-WK-1: `idle` when the turn the screens were told of has ended. OH-WK-2: `failure` is the
@@ -1138,7 +1446,10 @@ impl OrdinHost {
         let (Some(_), Some(conv)) = (failure, conv) else {
             return;
         };
-        let text = self.ports.localisation.message(&LocMessage::TurnNoAnswer);
+        let text = self
+            .ports
+            .localisation
+            .message(&self.no_answer_message(workspace_id).await);
         let block = Block::Message(MessageBlock {
             text: cut_chars(&text, MESSAGE_MAX_CHARS),
             attachments: vec![],
@@ -1154,6 +1465,65 @@ impl OrdinHost {
                 code = e.code().as_str(),
                 "ordin_host.turn_failure_not_shown"
             );
+        }
+    }
+
+    /// OH-SIL-5: OH-SIL-1's message, or the one naming the delegated work still running in the
+    /// workspace — each agent once, in the order its runs started.
+    // spec: ordin-desktop/components/OrdinHost#OH-SIL-5
+    async fn no_answer_message(&self, workspace_id: WorkspaceId) -> LocMessage {
+        let agents: Vec<ordin_types::AgentInstanceId> = {
+            let state = lock(&self.state);
+            let mut seen = Vec::new();
+            for (_, agent) in state.following.get(&workspace_id).into_iter().flatten() {
+                if !seen.contains(agent) {
+                    seen.push(*agent);
+                }
+            }
+            seen
+        };
+        if agents.is_empty() {
+            return LocMessage::TurnNoAnswer;
+        }
+        let mut names = Vec::with_capacity(agents.len());
+        for agent in agents {
+            let name = match self.directory_hit(workspace_id, &agent.to_string()).await {
+                Ok(Some(a)) => a.display_name,
+                _ => "The agent".to_owned(),
+            };
+            if !names.contains(&name) {
+                names.push(name);
+            }
+        }
+        LocMessage::TurnNoAnswerStillWorking {
+            agents: names.join(", "),
+        }
+    }
+
+    /// OH-SIL-5: the delegated run `run_id` is followed from now on.
+    pub(crate) fn start_following(
+        &self,
+        workspace_id: WorkspaceId,
+        run_id: RunId,
+        agent: ordin_types::AgentInstanceId,
+    ) {
+        lock(&self.state)
+            .following
+            .entry(workspace_id)
+            .or_default()
+            .push((run_id, agent));
+    }
+
+    /// OH-SIL-5: the following of the delegated run `run_id` has ended.
+    pub(crate) fn stop_following(&self, workspace_id: WorkspaceId, run_id: RunId) {
+        let mut state = lock(&self.state);
+        // spec: ordin-desktop/components/OrdinHost#OH-DR-6
+        state.answers.remove(&run_id);
+        if let Some(runs) = state.following.get_mut(&workspace_id) {
+            runs.retain(|(r, _)| *r != run_id);
+            if runs.is_empty() {
+                state.following.remove(&workspace_id);
+            }
         }
     }
 
@@ -1182,6 +1552,9 @@ impl OrdinHost {
             None
         };
         let changed_line = self.changed_documents_line(workspace_id).await;
+        let repos_line = self.linked_repositories_line(workspace_id).await;
+        // OH-FIND-1 (b): a link added during the conversation is read by Ordin too.
+        self.ordin_reads_workspace(workspace_id).await;
         // OH-RC-2: what a task that completed since the last turn said, once.
         // spec: ordin-desktop/components/OrdinHost#OH-RC-2
         let finished_line = {
@@ -1230,9 +1603,14 @@ impl OrdinHost {
                 c.stated_locale = Some(active);
             }
         }
+        let restart_history = lock(&self.state)
+            .convs
+            .get_mut(&workspace_id)
+            .and_then(|c| c.restart_history.take());
         let lines: Vec<String> = directory_line
             .into_iter()
             .chain(changed_line)
+            .chain(repos_line)
             .chain(finished_line)
             .chain(undone_lines)
             .chain(
@@ -1241,11 +1619,17 @@ impl OrdinHost {
                     .map(|line| cut_chars(line, PREFIX_LINE_MAX_CHARS)),
             )
             .collect();
-        let composed = if lines.is_empty() {
-            text.to_owned()
-        } else {
-            format!("{}\n{text}", lines.join("\n"))
-        };
+        let mut composed = with_prefix_lines(&lines, text);
+        // OH-RST-2: the history first, in the room the turn leaves, so the person's text is kept.
+        // spec: ordin-desktop/components/OrdinHost#OH-RST-2
+        if let Some(history) = restart_history {
+            let room = ordin_runtime_adapter::MAX_ANSWER_CHARS
+                .saturating_sub(composed.chars().count() + 2);
+            let block = history.text_within(room);
+            if !block.is_empty() {
+                composed = format!("{block}\n{composed}");
+            }
+        }
         // OH-ANS-3: a turn over the answer's bound is cut, never refused; a person's turn fits.
         // spec: ordin-desktop/components/OrdinHost#OH-ANS-3
         cut_chars(&composed, ordin_runtime_adapter::MAX_ANSWER_CHARS)
@@ -1316,6 +1700,71 @@ impl OrdinHost {
             &format!(
                 "Linked documents changed, not sent back (propose_push takes the item):\n{}",
                 entries.join("\n")
+            ),
+            DIRECTORY_PREFIX_MAX_CHARS,
+        ))
+    }
+
+    /// OH-FIND-1: Ordin's own session holds read and change on the workspace's own folder and read (and change, for a local folder) on the place of
+    /// every active link — set at each session start and before each turn, so a link added during
+    /// the conversation is read too. A failure is logged and the session goes on without it.
+    // spec: ordin-desktop/components/OrdinHost#OH-FIND-1
+    pub(crate) async fn ordin_reads_workspace(&self, workspace_id: WorkspaceId) {
+        if let Err(e) = self
+            .grant_workspace_read(workspace_id, self.config.ordin_agent_instance_id)
+            .await
+        {
+            tracing::warn!(
+                component = COMPONENT,
+                workspace_id = workspace_id.to_string().as_str(),
+                code = e.code.as_str(),
+                "ordin_host.ordin_read_not_granted"
+            );
+        }
+    }
+
+    /// OH-CODE-2: when the linked repositories differ from the set Ordin was last told about, the
+    /// line naming them now, with OH-CODE-1's rule when any is linked. The first turn after the seed
+    /// only remembers the set, which the seed named.
+    // spec: ordin-desktop/components/OrdinHost#OH-CODE-2
+    async fn linked_repositories_line(&self, workspace_id: WorkspaceId) -> Option<String> {
+        let mut names: Vec<String> = match self
+            .ports
+            .workspaces
+            .linked_repositories(workspace_id)
+            .await
+        {
+            Ok(repos) => repos.into_iter().map(|r| r.repository).collect(),
+            Err(e) => {
+                tracing::warn!(
+                    component = COMPONENT,
+                    code = e.code.as_str(),
+                    "ordin_host.linked_repositories_not_read"
+                );
+                return None;
+            }
+        };
+        names.sort();
+        {
+            let mut state = lock(&self.state);
+            let conv = state.convs.get_mut(&workspace_id)?;
+            let first = conv.repos_named.is_none();
+            if conv.repos_named.as_ref() == Some(&names) {
+                return None;
+            }
+            conv.repos_named = Some(names.clone());
+            if first {
+                return None;
+            }
+        }
+        if names.is_empty() {
+            return Some("Linked repositories changed: none are linked now.".to_owned());
+        }
+        Some(cut_at_line(
+            &format!(
+                "Linked repositories changed: {}\n{}",
+                names.join(", "),
+                seed::CODE_IN_RULE.trim_end()
             ),
             DIRECTORY_PREFIX_MAX_CHARS,
         ))
@@ -1486,7 +1935,18 @@ impl OrdinHost {
                 "ordin_host.quiet_reply_not_shown"
             );
         }
-        if !seed && !quiet && !text.trim().is_empty() {
+        // OH-DC-2: the turn that handed the conversation over has ended; while an agent holds the
+        // conversation, nothing Ordin says is shown in it.
+        // spec: ordin-desktop/components/OrdinHost#OH-DC-2
+        let held = lock(&self.state).held.contains_key(&workspace_id);
+        if held && !text.trim().is_empty() {
+            tracing::debug!(
+                component = COMPONENT,
+                workspace_id = workspace_id.to_string().as_str(),
+                "ordin_host.reply_while_held_not_shown"
+            );
+        }
+        if !seed && !quiet && !held && !text.trim().is_empty() {
             let dropped = recalls.len().saturating_sub(20);
             let memory_used: Vec<MemoryRecallId> = recalls.into_iter().take(20).collect();
             if !memory_used.is_empty() {
@@ -1801,11 +2261,32 @@ async fn read_run(
             Ok(RunEvent::Paused {
                 reason: PauseReason::Person { question },
             }) => host.turn_ended(workspace_id, run_id, question).await,
+            // spec: ordin-desktop/components/OrdinHost#OH-WK-4
+            Ok(RunEvent::Paused { reason }) => {
+                let waiting = match reason {
+                    PauseReason::SignIn => Some(ordin_service_api::OrdinTurnWaiting::SignIn),
+                    PauseReason::Approval { .. } => {
+                        Some(ordin_service_api::OrdinTurnWaiting::Approval)
+                    }
+                    PauseReason::DecisionElsewhere { .. } => {
+                        Some(ordin_service_api::OrdinTurnWaiting::DecisionElsewhere)
+                    }
+                    PauseReason::Person { .. } | PauseReason::RemoteApprovers => None,
+                };
+                if waiting.is_some() {
+                    host.working_waiting(workspace_id, waiting).await;
+                }
+            }
+            Ok(RunEvent::Resumed) => host.working_waiting(workspace_id, None).await,
             Ok(RunEvent::Ended { end }) => {
                 let RunEnd { reason, .. } = end;
                 host.run_ended(workspace_id, run_id, end_reason_code(reason))
                     .await;
                 return;
+            }
+            // spec: ordin-desktop/components/OrdinHost#OH-WK-3
+            Ok(RunEvent::Progress { progress }) => {
+                host.working_now(workspace_id, progress.line).await;
             }
             Ok(_) => {}
             // Events were dropped, possibly the pause carrying Ordin's answer.
@@ -1964,6 +2445,19 @@ pub(crate) async fn within<T>(
     f: impl std::future::Future<Output = T>,
 ) -> Option<T> {
     tokio::time::timeout(within, f).await.ok()
+}
+
+/// OH-ANS-5: the lines the host adds, then the turn's text. Lines that do not fit beside the text are
+/// cut at a whole line; the text, which holds the person's words, is not.
+// spec: ordin-desktop/components/OrdinHost#OH-ANS-5
+pub(crate) fn with_prefix_lines(lines: &[String], text: &str) -> String {
+    let room = ordin_runtime_adapter::MAX_ANSWER_CHARS.saturating_sub(text.chars().count() + 1);
+    let prefix = cut_at_line(&lines.join("\n"), room);
+    if prefix.is_empty() {
+        text.to_owned()
+    } else {
+        format!("{prefix}\n{text}")
+    }
 }
 
 /// `text` cut to at most `max` characters at the end of a whole line (OH-DIR-1).

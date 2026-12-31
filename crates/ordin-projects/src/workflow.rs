@@ -129,14 +129,14 @@ impl ProjectService {
                 });
             }
         }
-        // (5) Commit in the task's worktree, then a new branch at that commit.
-        let tree = PathBuf::from(&task.task.worktree_path);
+        // (5) Commit on the run's feature branch, then a new branch at that commit; the run is then
+        // discarded, so the workflow's work stays on its own branch only (PRJ-FBR-14).
+        // spec: ordin-desktop/components/ProjectService#PRJ-FBR-14
+        let (tree, feature) = (folder.clone(), task.task.branch.clone());
         let message = format!("ordin: {}", req.workflow_name);
         let commit = git::blocking(move || {
-            match git::commit_all(&tree, &message) {
-                Ok(_) | Err(ProjectError::NothingToCommit) => {}
-                Err(error) => return Err(error),
-            }
+            git::ensure_on(&tree, &feature)?;
+            git::commit_run(&tree, &message)?;
             git::head_commit(&tree)
         })
         .await?;
@@ -231,13 +231,11 @@ impl ProjectService {
         )
         .await;
         let task = self.task_row(row.branch.coding_task_id).await?;
-        let change_set = store::change_set_of(&self.pool, task.task.id).await?;
-        Ok(ReviewTask {
-            task: task.task,
-            change_set,
-            new_problems: task.problems,
-            overlaps: Vec::new(),
-        })
+        self.review(project.project.id)
+            .await?
+            .into_iter()
+            .find(|r| r.task.id == task.task.id)
+            .ok_or(ProjectError::TaskStateInvalid)
     }
 
     /// PRJ-CG-6: asks with the approval card and returns its id; the push itself waits for the
@@ -441,14 +439,8 @@ impl ProjectService {
         )
         .await?;
         if let Ok(task) = self.task_row(row.branch.coding_task_id).await {
-            if !matches!(
-                task.task.state,
-                CodingTaskState::Settled | CodingTaskState::SetAside
-            ) {
-                store::set_task_state(&self.pool, task.task.id, CodingTaskState::SetAside).await?;
-            }
-            if let Err(error) = self.clean_up(&task).await {
-                crate::log::background_failed("workflow_branch_cleanup", error.code());
+            if task.task.state != CodingTaskState::Settled {
+                store::set_task_state(&self.pool, task.task.id, CodingTaskState::Settled).await?;
             }
         }
         self.record(

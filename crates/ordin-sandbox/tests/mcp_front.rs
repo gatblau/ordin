@@ -519,7 +519,8 @@ async fn the_sandbox_is_offered_answers_an_allowed_call_and_is_refused_a_denied_
         .len();
     assert_eq!(before, after, "no sandbox run for the denied call");
 
-    // `shell_sandbox` is not offered (no `extra-guests`).
-    assert!(!offered.iter().any(|t| t.tool == "shell_sandbox"));
+    // SBX-SAVE-4: `shell_sandbox` is offered in the default build; JavaScript is not.
+    assert!(offered.iter().any(|t| t.tool == "shell_sandbox"));
+    assert!(!offered.iter().any(|t| t.tool == "javascript_sandbox"));
     env.sandbox.shutdown().await;
 }

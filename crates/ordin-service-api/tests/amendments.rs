@@ -18,7 +18,27 @@ use support::*;
 // files.restore_folder_from_bin and app.pick_files (SVC-FO-1 to SVC-FO-3, DSK-FO-1).
 // 492 with files.save_exports (DSK-EXA-1); 493 with workspaces.file_link (SVC-LF-1).
 // 498 with the five group commands (SVC-GR-1 to SVC-GR-5).
-const ROWS: usize = if cfg!(feature = "minutes") { 516 } else { 496 };
+// +3 −1 after ADR-136 (SVC-FBR-1, SVC-FBR-2).
+// +1 after team_knowledge.start_workspace (SVC-TW-ER-1).
+// +5 after the five team workspace sync commands (SVC-TW-SY-1).
+// +1 after dashboards.newest_report (SVC-TW-SY-5).
+// +3 after workspaces.principles, set_principles and set_autonomy (SVC-AU-1).
+// +1 after crews.choose_differently (SVC-AU-2).
+// +1 after team_knowledge.open_review (SVC-TW-SY-6), -1 when it was retired (SVC-TW-SY-7).
+// Two more with team_knowledge.minutes_shared and share_minutes (SVC-TW-SY-9).
+// Eight more with `authoring` (the six builder rows, ordin.return_to_ordin and ordin.held_conversation,
+// SVC-AB-1, SVC-AB-2, SVC-AB-5).
+// Nine with `authoring`: eight (SVC-AB-1, SVC-AB-2, SVC-AB-5) and authoring.save_description (SVC-AB-7).
+// Ten with authoring.add_to_my_agents (SVC-AB-8); eleven with authoring.show_run_folder (SVC-AB-10).
+// +1 after app.open_link (OrdinDesktop.md DSK-OL-1).
+// +8 with the LeanIX group (SVC-LX-1, SVC-LX-2).
+// +2 with knowledge.link_targets and knowledge.page_headings (SVC-KOB-1).
+// +2 with workspaces.functions and workspaces.set_function (SVC-FN-1, SVC-FN-2).
+const ROWS: usize = (if cfg!(feature = "minutes") { 546 } else { 526 })
+    + if cfg!(feature = "authoring") { 11 } else { 0 }
+    // The register rows (SVC-RG-1) and the remote team modules' rows (SVC-TS-1).
+    + if cfg!(feature = "register") { 51 } else { 0 }
+    + if cfg!(feature = "team-workspace") { 24 } else { 0 };
 
 const WS: &str = "0192a0f1-1111-7222-8333-444455556666";
 const OTHER: &str = "0192a0f1-2222-7333-8444-555566667777";
@@ -213,6 +233,69 @@ fn error_path_an_unknown_issue_selection_kind() {
     assert_eq!(
         refused("handover.update_draft", input).code,
         "SVC_INPUT_INVALID"
+    );
+}
+
+// ---- ADR-148, ADR-149 (SVC-LX-1, SVC-LX-2) ----
+
+// The LeanIX group: eight Local commands; connect and sign_in_again wait for the person.
+// spec: ordin-desktop/components/ServiceApi#SVC-LX-1
+#[test]
+fn happy_path_the_leanix_group_is_in_the_catalogue() {
+    let names = [
+        "leanix.status",
+        "leanix.connect",
+        "leanix.sign_in_again",
+        "leanix.disconnect",
+        "leanix.set_access",
+        "leanix.access",
+        "leanix.changes",
+        "leanix.try_again",
+    ];
+    assert_in_catalogue(&names);
+    let rows: Vec<_> = CATALOGUE.iter().filter(|m| m.module == "leanix").collect();
+    assert_eq!(rows.len(), names.len());
+    for meta in rows {
+        assert_eq!(meta.scope, Scope::Local, "{}", meta.name);
+    }
+    for waits in ["leanix.connect", "leanix.sign_in_again"] {
+        assert_eq!(
+            command(waits).unwrap().budget,
+            Budget::WaitsForPerson,
+            "{waits}"
+        );
+    }
+}
+
+// Scenario: Error path — an old token-shaped input is refused
+// spec: ordin-desktop/components/ServiceApi#SVC-LX-2
+#[tokio::test]
+async fn error_path_an_old_token_shaped_leanix_input_is_refused() {
+    let api = Mock::answering(json!({}));
+    let input = json!({"region_host": "a", "tenant_host": "b", "token": "c"});
+    let (reply, json) = handle_local(&api, "leanix.connect", input).await;
+    assert_eq!(json["error"]["code"], "SVC_INPUT_INVALID");
+    assert!(!reply.json.contains("\"c\""));
+    assert!(api.calls().is_empty(), "no window opens");
+}
+
+// Scenario: Edge case — sign in again needs no input
+#[test]
+fn edge_case_leanix_sign_in_again_takes_only_an_empty_input() {
+    assert_eq!(
+        refused("leanix.sign_in_again", json!({"address": "x"})).code,
+        "SVC_INPUT_INVALID"
+    );
+}
+
+#[test]
+fn error_path_a_leanix_command_over_the_remote_api() {
+    let body = envelope("leanix.status", json!({}));
+    assert_eq!(
+        accept_with(&body, "leanix.status", paired())
+            .unwrap_err()
+            .code,
+        "SVC_COMMAND_LOCAL_ONLY"
     );
 }
 
@@ -553,11 +636,16 @@ fn happy_path_the_update_commands_are_in_the_catalogue() {
         "setup.update_server",
     ]);
     // "39 groups" counts the catalogue's sections; the `CommandMeta.module` names are 48, and 49
-    // with the `minutes` rows (SVC-MIN-3).
-    assert_eq!(
-        every_group().len(),
-        if cfg!(feature = "minutes") { 49 } else { 48 }
-    );
+    // with the `minutes` rows (SVC-MIN-3); one more with `leanix` (SVC-LX-1), one with `register` (SVC-RG-1) and four with
+    // `team-workspace` (SVC-TS-1).
+    let switched = usize::from(cfg!(feature = "minutes"))
+        + usize::from(cfg!(feature = "register"))
+        + if cfg!(feature = "team-workspace") {
+            4
+        } else {
+            0
+        };
+    assert_eq!(every_group().len(), 49 + switched);
 }
 
 fn no_switch_desktop(answer: Value) -> Mock {
@@ -937,6 +1025,46 @@ fn happy_path_ordin_turn_changed_is_checked_and_decoded() {
             )
             .unwrap_err()
             .code,
+            "SVC_EVENT_INVALID"
+        );
+    }
+}
+
+// Scenario: Happy path — a working event says what Ordin's run waits for (SVC-WK-4)
+// spec: ordin-desktop/components/ServiceApi#SVC-WK-4
+#[test]
+fn happy_path_a_working_event_says_what_it_waits_for() {
+    let w = "0192a1c5-0000-7000-8000-000000000001";
+    let at = "2026-12-13T12:00:00.000Z";
+    let event = ServiceEvent::from_journal(
+        "ordin_turn_changed",
+        json!({ "workspace_id": w, "state": "working", "since": at, "waiting": "sign_in", "harness": "claude_code" }),
+    )
+    .expect("decoded");
+    let ServiceEvent::OrdinTurnChanged { waiting, .. } = &event else {
+        panic!("ordin_turn_changed");
+    };
+    assert_eq!(*waiting, Some(ordin_service_api::OrdinTurnWaiting::SignIn));
+    assert_eq!(event.to_journal_data()["harness"], json!("claude_code"));
+    for word in ["approval", "decision_elsewhere"] {
+        let event = ServiceEvent::from_journal(
+            "ordin_turn_changed",
+            json!({ "workspace_id": w, "state": "working", "since": at, "waiting": word }),
+        )
+        .expect("decoded");
+        assert_eq!(event.to_journal_data()["waiting"], json!(word));
+    }
+    // Refused: a wait on an idle turn, a harness without a sign-in wait, an unknown word.
+    for data in [
+        json!({ "workspace_id": w, "state": "idle", "since": at, "waiting": "approval" }),
+        json!({ "workspace_id": w, "state": "working", "since": at, "waiting": "approval", "harness": "claude_code" }),
+        json!({ "workspace_id": w, "state": "working", "since": at, "harness": "claude_code" }),
+        json!({ "workspace_id": w, "state": "working", "since": at, "waiting": "coffee" }),
+    ] {
+        assert_eq!(
+            ServiceEvent::from_journal("ordin_turn_changed", data)
+                .unwrap_err()
+                .code,
             "SVC_EVENT_INVALID"
         );
     }
@@ -2217,4 +2345,435 @@ fn svc_cg_catalogue_lists_runs_steer() {
     assert!(ordin_service_api::PERSON_ONLY_COMMANDS.contains(&"runs.steer"));
     let told = serde_json::to_value(ordin_service_api::commands::runs::SteerOutcome::Told).unwrap();
     assert_eq!(told, json!("told"));
+}
+
+// ---- a team workspace stays in step by itself (SVC-TW-SY-1 to SVC-TW-SY-4, ADR-141) ----
+
+const TEAM_SYNC_COMMANDS: [&str; 5] = [
+    "team_knowledge.sync_now",
+    "team_knowledge.pause_sync",
+    "team_knowledge.resume_sync",
+    "team_knowledge.keep_in_step",
+    "team_knowledge.copy_folder",
+];
+
+// Scenario: Contract — the five commands are in the catalogue (SVC-TW-SY-1)
+// spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-1
+#[test]
+fn contract_the_five_sync_commands_are_in_the_catalogue() {
+    assert_in_catalogue(&TEAM_SYNC_COMMANDS);
+    for name in TEAM_SYNC_COMMANDS {
+        let meta = command(name).expect("the row");
+        assert_eq!(meta.module, "team_knowledge", "{name}");
+        assert_eq!(meta.scope, Scope::Local, "{name}");
+        assert_eq!(meta.budget, Budget::Interactive, "{name}");
+        assert_eq!(meta.effect, Effect::Change, "{name}");
+    }
+}
+
+// Scenario: Security — copying a folder is the person's alone (SVC-TW-SY-3)
+// spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-3
+#[test]
+fn security_copying_a_folder_is_the_persons_alone() {
+    assert_person_only(&[
+        "team_knowledge.resume_sync",
+        "team_knowledge.keep_in_step",
+        "team_knowledge.copy_folder",
+    ]);
+    // sync_now sends only under the standing approval; pause_sync sends nothing.
+    for name in ["team_knowledge.sync_now", "team_knowledge.pause_sync"] {
+        assert!(!PERSON_ONLY_COMMANDS.contains(&name), "{name}");
+    }
+}
+
+// Scenario: Edge — not offered over the Remote API (SVC-TW-SY-1)
+// spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-1
+#[tokio::test]
+async fn edge_sync_now_is_not_offered_over_the_remote_api() {
+    let api = Mock::answering(json!({}));
+    let body = envelope("team_knowledge.sync_now", json!({"ws": WS}));
+    let (_, json) = handle_with(&api, &body, "team_knowledge.sync_now", paired(), 10).await;
+    assert_eq!(json["error"]["code"], "SVC_COMMAND_LOCAL_ONLY");
+    assert!(api.calls().is_empty());
+    for name in TEAM_SYNC_COMMANDS {
+        let input = json!({"ws": WS, "source_link_id": OTHER, "copy": true});
+        let refusal = accept_with(&envelope(name, input), name, paired()).expect_err("refused");
+        assert_eq!(refusal.code, "SVC_COMMAND_LOCAL_ONLY", "{name}");
+    }
+}
+
+// Scenario: Error — an unknown field (SVC-TW-SY-2)
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-1
+#[tokio::test]
+async fn error_an_unknown_field_in_copy_folder() {
+    let api = Mock::answering(json!({}));
+    let input = json!({"ws": WS, "source_link_id": OTHER, "copy": true, "force": true});
+    let (_, json) = handle_local(&api, "team_knowledge.copy_folder", input).await;
+    assert_eq!(json["error"]["code"], "SVC_INPUT_INVALID");
+    assert!(api.calls().is_empty());
+}
+
+// SVC-TW-SY-2: `copy_folders` defaults to empty and holds at most 100 ids.
+// spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-2
+#[test]
+fn share_workspace_copy_folders_default_and_bound() {
+    let base = json!({"ws": WS, "choice": {"kind": "link", "source_link_id": OTHER},
+        "results": {"kind": "team_folder"}});
+    assert!(accept_local("team_knowledge.share_workspace", base.clone()).is_ok());
+    let mut hundred = base.clone();
+    hundred["copy_folders"] = json!(vec![OTHER; 100]);
+    assert!(accept_local("team_knowledge.share_workspace", hundred).is_ok());
+    let mut over = base;
+    over["copy_folders"] = json!(vec![OTHER; 101]);
+    let refusal = accept_local("team_knowledge.share_workspace", over).expect_err("refused");
+    assert_eq!(
+        (refusal.code, refusal.at.as_deref()),
+        ("SVC_INPUT_INVALID", Some("/input/copy_folders"))
+    );
+}
+
+// ---- a dashboard's newest report (SVC-TW-SY-5, W-SY-3, ADR-141 revision 0.99.2) ----
+
+const DASHBOARD: &str = "0192a0f1-3333-7444-8555-666677778888";
+
+// Scenario: Contract — the command is in the catalogue (SVC-TW-SY-5)
+// spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-5
+#[test]
+fn contract_newest_report_is_in_the_catalogue() {
+    assert_in_catalogue(&["dashboards.newest_report"]);
+    let meta = command("dashboards.newest_report").expect("the row");
+    assert_eq!(meta.module, "dashboards");
+    assert_eq!(meta.scope, Scope::Any);
+    assert_eq!(meta.effect, Effect::Read);
+    assert_eq!(meta.budget, Budget::Interactive);
+    assert!(!PERSON_ONLY_COMMANDS.contains(&"dashboards.newest_report"));
+}
+
+// Scenario: Happy path — a got dashboard says who refreshed it (SVC-TW-SY-5)
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-3
+#[tokio::test]
+async fn happy_path_a_got_dashboard_says_who_refreshed_it() {
+    let answer = json!({"report": {"title": "Supplier spend", "as_of": "2026-12-12T14:05:00.000Z",
+        "parts": [], "refreshed_by": "asha-patel"}});
+    let api = Mock::answering(answer.clone());
+    let (_, json) = handle_local(
+        &api,
+        "dashboards.newest_report",
+        json!({"dashboard_id": DASHBOARD}),
+    )
+    .await;
+    assert_eq!(json["result"], answer);
+    let typed: ordin_service_api::commands::dashboards::DashboardNewestReport =
+        serde_json::from_value(answer).unwrap();
+    assert_eq!(
+        typed.report.unwrap().refreshed_by.as_deref(),
+        Some("asha-patel")
+    );
+}
+
+// Scenario: Happy path — a report made here has no refreshed_by (SVC-TW-SY-5)
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-3
+#[test]
+fn happy_path_a_report_made_here_has_no_refreshed_by() {
+    let here: ordin_service_api::commands::dashboards::DashboardNewestReport =
+        serde_json::from_value(json!({"report": {"title": "Supplier spend",
+            "as_of": "2026-12-12T14:05:00.000Z", "parts": [], "refreshed_by": null}}))
+        .unwrap();
+    assert!(here.report.unwrap().refreshed_by.is_none());
+    let none: ordin_service_api::commands::dashboards::DashboardNewestReport =
+        serde_json::from_value(json!({"report": null})).unwrap();
+    assert!(none.report.is_none());
+}
+
+// Scenario: Error — an unknown dashboard (SVC-TW-SY-5); and an unknown input field is invalid input.
+// spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-5
+#[tokio::test]
+async fn error_an_unknown_field_in_newest_report() {
+    let api = Mock::answering(json!({}));
+    let input = json!({"dashboard_id": DASHBOARD, "workspace_id": WS});
+    let (_, json) = handle_local(&api, "dashboards.newest_report", input).await;
+    assert_eq!(json["error"]["code"], "SVC_INPUT_INVALID");
+    assert!(api.calls().is_empty());
+}
+
+// Scenario: Error case — 21 principles (SVC-AU-1)
+// spec: ordin-desktop/components/ServiceApi#SVC-AU-1
+#[test]
+fn error_case_21_principles() {
+    let too_many: Vec<String> = (0..21).map(|i| format!("Principle {i}")).collect();
+    let refusal = refused(
+        "workspaces.set_principles",
+        json!({"workspace_id": WS, "principles": too_many, "boundaries": []}),
+    );
+    assert_eq!(refusal.code, "SVC_INPUT_INVALID");
+    assert_eq!(refusal.at.as_deref(), Some("/input/principles"));
+    // A text over 300 characters, or empty after trimming, is refused at its place.
+    let refusal = refused(
+        "workspaces.set_principles",
+        json!({"workspace_id": WS, "principles": ["ok"], "boundaries": ["   "]}),
+    );
+    assert_eq!(refusal.at.as_deref(), Some("/input/boundaries/0"));
+    let refusal = refused(
+        "workspaces.set_principles",
+        json!({"workspace_id": WS, "principles": ["x".repeat(301)], "boundaries": []}),
+    );
+    assert_eq!(refusal.at.as_deref(), Some("/input/principles/0"));
+    // Twenty of each, 300 characters each, are accepted.
+    let twenty: Vec<String> = (0..20).map(|_| "y".repeat(300)).collect();
+    assert!(accept_local(
+        "workspaces.set_principles",
+        json!({"workspace_id": WS, "principles": twenty, "boundaries": twenty}),
+    )
+    .is_ok());
+    assert_in_catalogue(&[
+        "workspaces.principles",
+        "workspaces.set_principles",
+        "workspaces.set_autonomy",
+    ]);
+}
+
+// ---- principles and the autonomy switch are the person's alone (SVC-AU-PO-1) ----
+
+// Scenario: Security — an agent cannot change the principles or the switch
+// spec: ordin-desktop/components/ServiceApi#SVC-AU-PO-1
+#[test]
+fn security_an_agent_cannot_change_the_principles_or_the_switch() {
+    assert_person_only(&["workspaces.set_principles", "workspaces.set_autonomy"]);
+}
+
+// Scenario: Edge — reading the principles stays open
+// spec: ordin-desktop/components/ServiceApi#SVC-AU-PO-1
+#[test]
+fn edge_reading_the_principles_stays_open() {
+    assert!(!PERSON_ONLY_COMMANDS.contains(&"workspaces.principles"));
+}
+
+// SVC-MW-1: `memory_alert` decodes with its unit; `high` without a unit and a run id on a helper are
+// refused; `clear` carries none.
+// spec: ordin-desktop/components/ServiceApi#SVC-MW-1
+#[test]
+fn memory_alert_is_checked_and_decoded() {
+    use ordin_service_api::{MemoryAlertLevel, MemoryUnitKind};
+    let run = "0192a1c5-0000-7000-8000-000000000001";
+    let event = ServiceEvent::from_journal(
+        "memory_alert",
+        json!({"level": "high", "total_mb": 6200,
+               "unit": {"kind": "agent_session", "mb": 5100, "run_id": run, "agent": "researcher"}}),
+    )
+    .expect("decodes");
+    assert_eq!(event.kind().as_str(), "memory_alert");
+    match event {
+        ServiceEvent::MemoryAlert { level, unit, .. } => {
+            assert_eq!(level, MemoryAlertLevel::High);
+            let unit = unit.expect("unit");
+            assert_eq!(unit.kind, MemoryUnitKind::AgentSession);
+            assert_eq!(unit.run_id.map(|r| r.to_string()).as_deref(), Some(run));
+        }
+        other => panic!("{other:?}"),
+    }
+    let no_unit =
+        ServiceEvent::from_journal("memory_alert", json!({"level": "high", "total_mb": 1}))
+            .unwrap_err();
+    assert_eq!(no_unit.code, "SVC_EVENT_INVALID");
+    let helper_run = ServiceEvent::from_journal(
+        "memory_alert",
+        json!({"level": "high", "total_mb": 1, "unit": {"kind": "helper", "mb": 1, "run_id": run}}),
+    )
+    .unwrap_err();
+    assert_eq!(helper_run.code, "SVC_EVENT_INVALID");
+    assert!(
+        ServiceEvent::from_journal("memory_alert", json!({"level": "clear", "total_mb": 900}))
+            .is_ok()
+    );
+}
+
+// Scenario: Error path — an agent cannot give itself LeanIX permission (SVC-LX-3)
+// spec: ordin-desktop/components/ServiceApi#SVC-LX-3
+#[test]
+fn svc_lx_3_the_leanix_commands_that_change_are_person_only() {
+    for name in [
+        "leanix.connect",
+        "leanix.sign_in_again",
+        "leanix.disconnect",
+        "leanix.set_access",
+        "leanix.try_again",
+    ] {
+        assert!(PERSON_ONLY_COMMANDS.contains(&name), "{name}");
+    }
+    // Scenario: Edge case — reading LeanIX state is open to callers other than the person
+    for name in ["leanix.status", "leanix.access", "leanix.changes"] {
+        assert!(!PERSON_ONLY_COMMANDS.contains(&name), "{name}");
+    }
+}
+
+// ---- ADR-152: link targets and a page's headings (SVC-KOB-1) ----
+
+// Scenario: Happy path — both commands are listed
+// spec: ordin-desktop/components/ServiceApi#SVC-KOB-1
+#[test]
+fn happy_path_link_targets_and_page_headings_are_listed() {
+    assert_in_catalogue(&["knowledge.link_targets", "knowledge.page_headings"]);
+    for name in ["knowledge.link_targets", "knowledge.page_headings"] {
+        let meta = command(name).expect("in the catalogue");
+        assert_eq!(meta.module, "knowledge", "{name}");
+        assert_eq!(meta.scope, Scope::Any, "{name}");
+        assert_eq!(meta.effect, Effect::Read, "{name}");
+        assert_eq!(meta.budget, Budget::Interactive, "{name}");
+        assert!(!PERSON_ONLY_COMMANDS.contains(&name), "{name}");
+    }
+    assert!(accept_local(
+        "knowledge.link_targets",
+        json!({ "workspace_id": WS, "query": "", "limit": 20 })
+    )
+    .is_ok());
+    assert!(accept_local("knowledge.page_headings", json!({ "page_id": OTHER })).is_ok());
+}
+
+// Scenario: Error — a query over 200 characters
+// spec: ordin-desktop/components/ServiceApi#SVC-KOB-1
+#[test]
+fn error_a_link_query_over_200_characters_is_refused_before_the_owner() {
+    // `accept_local` is the schema step that runs before dispatch: a refusal here means the
+    // Knowledge Service is never called.
+    let long = "é".repeat(201);
+    let at_limit = "é".repeat(200);
+    assert_eq!(
+        refused(
+            "knowledge.link_targets",
+            json!({ "workspace_id": WS, "query": long })
+        )
+        .code,
+        "SVC_INPUT_INVALID"
+    );
+    assert!(accept_local(
+        "knowledge.link_targets",
+        json!({ "workspace_id": WS, "query": at_limit })
+    )
+    .is_ok());
+    for limit in [0, 21] {
+        assert_eq!(
+            refused(
+                "knowledge.link_targets",
+                json!({ "workspace_id": WS, "query": "sup", "limit": limit })
+            )
+            .code,
+            "SVC_INPUT_INVALID",
+            "limit {limit}"
+        );
+    }
+}
+
+// Scenario: Edge — an older client
+// spec: ordin-desktop/components/ServiceApi#SVC-KOB-1
+#[test]
+fn edge_embeds_are_additive_fields_of_the_page_view() {
+    use ordin_service_api::commands::knowledge::{PageLinkView, PageView};
+    // An answer without the new fields still reads, and the new fields are not required.
+    let link: PageLinkView = serde_json::from_value(json!({ "name": "Supplier rates" })).unwrap();
+    assert!(!link.embed);
+    let schema = serde_json::to_value(schemars::schema_for!(PageView)).unwrap();
+    let required = schema["required"].as_array().cloned().unwrap_or_default();
+    assert!(!required.contains(&json!("embeds")), "embeds is optional");
+    assert!(schema["properties"]["embeds"].is_object());
+}
+
+// ---- Architecture principles ----
+
+// Scenario: Edge case — a build without the switch
+// spec: ordin-desktop/components/ServiceApi#SVC-RG-9
+#[tokio::test]
+async fn edge_case_a_principle_check_in_a_build_without_the_register() {
+    let api = no_switch_desktop(json!({}));
+    let input = json!({ "at": { "in": "main", "workspace_id": WS }, "tier": "local", "key": "principle_check" });
+    let (_, json) = handle_local(&api, "register.report", input).await;
+    assert_eq!(json["error"]["code"], "SVC_NOT_IN_THIS_VERSION");
+    assert!(api.calls().is_empty());
+}
+
+// Scenario: Error path — an incomplete deletion
+// spec: ordin-desktop/components/ServiceApi#SVC-RG-9
+#[cfg(feature = "register")]
+#[test]
+fn error_path_an_incomplete_deletion() {
+    let input = |what: Value| json!({ "at": { "in": "main", "workspace_id": WS }, "what": what });
+    let mut what = json!({ "scope": "kinds", "types": [], "targets": false, "patterns": false });
+    let incomplete = refused("register.count_deletion", input(what.clone()));
+    assert_eq!(incomplete.code, "SVC_INPUT_INVALID");
+    what["principles"] = json!(true);
+    assert!(accept_local("register.count_deletion", input(what)).is_ok());
+}
+
+// The screens take the types offered for each area from here.
+// spec: ordin-desktop/components/ServiceApi#SVC-RG-9
+#[cfg(feature = "register")]
+#[test]
+fn the_types_of_each_area_are_generated() {
+    let files = ordin_service_api::typescript::generate();
+    let (_, text) = files.iter().find(|(n, _)| *n == "register.gen.ts").unwrap();
+    for line in [
+        "  \"general\": [\"application\", \"platform\"],\n",
+        "  \"governance\": [\"initiative\"],\n",
+        "export interface PrincipleAssessment ",
+        "export interface ClashedBy ",
+        "\"principle_check\"",
+    ] {
+        assert!(text.contains(line), "{line}");
+    }
+}
+
+// ---- The import from LeanIX ----
+
+// Scenario: Error path — a list that is too long, or an empty `these`
+// spec: ordin-desktop/components/ServiceApi#SVC-CI-1
+#[cfg(feature = "register")]
+#[test]
+fn the_lists_of_the_import_from_leanix_have_limits() {
+    let at = json!({ "in": "main", "workspace_id": WS });
+    let read = |n: usize| json!({ "at": at, "types": vec!["application"; n] });
+    assert!(accept_local("register.leanix_read", read(12)).is_ok());
+    let long = refused("register.leanix_read", read(13));
+    assert_eq!(long.code, "SVC_INPUT_INVALID");
+
+    let apply = |list: &str, these: Value| {
+        let mut picks =
+            json!({ "take_theirs": "none", "delete_gone": "all", "bring_back": "none" });
+        picks[list] = json!({ "these": these });
+        json!({ "at": at, "import_id": OTHER, "picks": picks })
+    };
+    for list in ["take_theirs", "delete_gone", "bring_back"] {
+        let one = match list {
+            "take_theirs" => json!([WS, "name"]),
+            _ => json!(WS),
+        };
+        let name = "register.leanix_apply";
+        assert!(
+            accept_local(name, apply(list, json!(vec![&one; 500]))).is_ok(),
+            "{list}"
+        );
+        for wrong in [json!([]), json!(vec![&one; 501])] {
+            let refusal = refused(name, apply(list, wrong));
+            assert_eq!(refusal.code, "SVC_INPUT_INVALID", "{list}");
+        }
+    }
+}
+
+// Scenario: Edge case — an agent asks
+// Scenario: Error path — a build without leanix
+// spec: ordin-desktop/components/ServiceApi#SVC-CI-1
+#[tokio::test]
+async fn only_the_person_imports_from_leanix() {
+    for name in [
+        "register.leanix_choices",
+        "register.leanix_read",
+        "register.leanix_progress",
+        "register.leanix_stop",
+        "register.leanix_apply",
+    ] {
+        let there = cfg!(feature = "register");
+        assert_eq!(PERSON_ONLY_COMMANDS.contains(&name), there, "{name}");
+        let api = no_switch_desktop(json!({}));
+        let (_, json) = handle_local(&api, name, json!({})).await;
+        assert_eq!(json["error"]["code"], "SVC_NOT_IN_THIS_VERSION", "{name}");
+        assert!(api.calls().is_empty());
+    }
 }

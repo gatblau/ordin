@@ -6,4 +6,5 @@ mod error_table;
 mod follow;
 mod registry;
 mod starter;
+mod sub_agents;
 mod support;

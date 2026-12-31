@@ -78,8 +78,13 @@ fn table_rows_per_phase_match_phase_2b3() {
     // Phase 2B-3 as amended up to ADR-114: `ordin-jira` and `ordin-knowledge-query-client` in phase 2,
     // `ordin-knowledge-query-server` in 6, `ordin-slack-service` in 7, `ordin-team-knowledge` and
     // `ordin-knowledge-reader` in 8. `ordin-hook` is in phase 2; `ordin-server`, `ordin-desktop` and
-    // `ordin-arch-test` are in phase 12. Meeting minutes add `ordin-obs` in phase 3 and `ordin-minutes` in phase 4.
-    let expected: [usize; 13] = [1, 8, 18, 10, 6, 8, 5, 5, 6, 5, 3, 1, 3];
+    // `ordin-arch-test` are in phase 12. Meeting minutes add `ordin-obs` in phase 3 and `ordin-minutes` in phase 4. The register
+    // adds `ordin-register` in phase 5 and the team server `ordin-team-server` in phase 6, with its register
+    // function `ordin-register-runtime` in phase 7 and its knowledge function
+    // `ordin-team-knowledge-server` in phase 8 (ARCH-RG-1).
+    // LeanIX adds `ordin-leanix` in phase 2 and `ordin-leanix-service` in phase 5 (ARCH-LX-1), and
+    // `ordin-leanix-import` in phase 6 (ARCH-CI-1).
+    let expected: [usize; 13] = [1, 8, 19, 10, 6, 10, 7, 6, 7, 5, 3, 1, 3];
     for (phase, count) in expected.iter().enumerate() {
         let actual = ALLOWED
             .iter()
@@ -87,7 +92,7 @@ fn table_rows_per_phase_match_phase_2b3() {
             .count();
         assert_eq!(actual, *count, "rows in phase {phase}");
     }
-    assert_eq!(ALLOWED.len(), 79);
+    assert_eq!(ALLOWED.len(), 86);
 }
 
 #[test]
@@ -362,6 +367,26 @@ fn edge_case_the_embedded_package_used_by_its_wrapper() {
     ];
     let meta = graph(&members, &["memory", "sandboxd", "sandboxd-ipc"], &edges);
     assert!(check(&meta, ALLOWED).is_ok());
+}
+
+// spec: ordin-desktop/components/ArchitectureTest#ARCH-FE-1
+#[test]
+fn happy_path_the_memory_service_uses_the_patched_fastembed() {
+    let members = all_members();
+    let edges = [("ordin-memory-service", "fastembed", None)];
+    assert!(check(&graph(&members, &["fastembed"], &edges), ALLOWED).is_ok());
+}
+
+// spec: ordin-desktop/components/ArchitectureTest#ARCH-FE-1
+#[test]
+fn error_path_the_patched_fastembed_used_outside_the_memory_service() {
+    let members = all_members();
+    let edges = [("ordin-knowledge", "fastembed", None)];
+    let report = check(&graph(&members, &["fastembed"], &edges), ALLOWED);
+    assert_eq!(
+        lines(&report),
+        ["ARCH_EMBEDDED_EDGE ordin-knowledge -> fastembed"]
+    );
 }
 
 #[test]
@@ -782,6 +807,22 @@ fn error_path_a_tool_names_an_adopt_command() {
         scan(&files, &[]),
         ["ARCH_PERSON_ONLY_NAMED ordin-host ordin-host/src/tools.rs:2 names team_knowledge.adopt, which only a person may send"]
     );
+}
+
+// spec: ordin-desktop/components/ArchitectureTest#ARCH-RG-1
+#[test]
+fn the_register_s_own_adopt_is_no_call_of_the_guarded_one() {
+    let at = |relative: &str, method: &str| {
+        let text = format!("fn f(r: &R) {{ r.{method}(1); }}\n");
+        scan(
+            &[file("ordin-desktop", relative, &text)],
+            &["ordin-desktop"],
+        )
+        .is_empty()
+    };
+    assert!(at("src/core.rs", "adopt"));
+    assert!(!at("src/hosts_team.rs", "adopt"));
+    assert!(!at("src/core.rs", "adopt_again"));
 }
 
 #[test]

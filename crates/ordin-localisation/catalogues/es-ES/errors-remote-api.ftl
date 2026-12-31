@@ -1,0 +1,19 @@
+# ordin-remote-api, Remote API: pairing desktops, desktop keys and listening
+error-desk-address-locked = Llegaron demasiadas claves incorrectas desde este ordenador. Vuelve a intentarlo dentro de 10 minutos.
+error-desk-code-expired = Ese código no ha funcionado. Pide uno nuevo a quien gestiona tu ordin.
+error-desk-code-invalid = Ese código no ha funcionado. Pide uno nuevo a quien gestiona tu ordin.
+error-desk-key-stored = La clave de un ordenador nunca se guarda de forma legible.
+error-desk-name-invalid = El nombre del ordenador debe tener entre 1 y 63 caracteres.
+error-desk-pairing-stopped = Ese código no ha funcionado. Pide uno nuevo a quien gestiona tu ordin.
+error-desk-too-many = Ya hay demasiados ordenadores conectados. Desconecta uno primero.
+error-desk-unknown = Ese ordenador no está conectado.
+error-rapi-address-not-private = Esa dirección es accesible desde fuera de tu propia red. Elige una dirección de tu propia red.
+error-rapi-bind-failed = Ordin no puede escuchar en ese puerto. Puede que otro programa lo esté usando. Vuelve a intentarlo o elige otro puerto.
+error-rapi-datastore = Ordin no ha podido guardarlo. Vuelve a intentarlo.
+error-rapi-listening-forbidden = La configuración de tu organización no permite que otros ordenadores se conecten.
+error-rapi-port-invalid = Elige un puerto entre 1025 y 65535.
+error-rapi-secret-store = Ordin no ha podido llegar al lugar donde guarda los secretos. Vuelve a intentarlo.
+error-rapi-tls-material-invalid = Ordin no puede leer ese certificado o su clave.
+error-svc-rate-limited = Ha sido demasiado a la vez. Espera un momento y vuelve a intentarlo.
+error-svc-resume-too-old = Ordin está cargando todo de nuevo para ponerse al día.
+error-svc-unauthenticated = Este ordenador ya no está conectado. Vuelve a conectarlo.

@@ -45,6 +45,10 @@ minutes-stop = Detener
 minutes-ready = El acta de { $title } está lista.
 
 minutes-kept-on = Hecha a partir de { $source } el { $date }
+minutes-share-with-team = Compartir con el equipo
+minutes-share-with-team-hint = Tu equipo recibe esta acta. La grabación se queda en este ordenador.
+minutes-shared-with-team = Compartida con tu equipo.
+minutes-not-shared-with-team = Ya no se comparte con tu equipo.
 minutes-save = Guardar
 minutes-saved = Acta guardada.
 minutes-reopen = Reabrir

@@ -1,5 +1,5 @@
-//! The GitHub and GitLab stand-ins: a `wiremock` server on loopback and a small program in place of
-//! `gh` and `glab`. The program turns `api <path> --method M --include -f k=v …` into one `curl`
+//! The GitHub and GitLab stand-ins: a `wiremock` server on loopback, which Ordin's own requests
+//! reach direct (PRJ-DH-8), and a small program in place of `gh` and `glab` for the agents' tools. The program turns `api <path> --method M --include -f k=v …` into one `curl`
 //! request, whose output has the shape of `--include`, so the real path through `run_tool` and
 //! the status reading runs. Any other arguments are echoed, for the MCP tools.
 
@@ -48,10 +48,15 @@ impl Hosts {
     }
 }
 
-/// `tools` named `gh` and `glab` that talk to `server`.
+/// `server` in place of GitHub and GitLab: Ordin's own requests reach it direct (PRJ-DH-8), and
+/// the agents' tools named `gh` and `glab` talk to it.
 pub(crate) async fn hosts_with(signed_in: SignedIn) -> Hosts {
     let fixture = fixture_with(signed_in).await;
     let server = MockServer::start().await;
+    fixture
+        .service
+        .use_test_host(&server.uri(), "unused")
+        .expect("loopback stand-in");
     point_tools(&fixture, &server.uri());
     Hosts { fixture, server }
 }

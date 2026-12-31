@@ -47,6 +47,13 @@ fn person_shell() -> String {
     }
 }
 
+/// True when `shell` starts as a login shell (`-l`): zsh, bash, fish, sh or ksh, on macOS and Linux.
+// spec: ordin-desktop/components/ProjectService#PRJ-TERM-2
+fn login_shell(shell: &str) -> bool {
+    let name = shell.rsplit('/').next().unwrap_or(shell);
+    !cfg!(windows) && matches!(name, "zsh" | "bash" | "fish" | "sh" | "ksh")
+}
+
 fn relay(mut reader: Box<dyn Read + Send>, stream: StreamId, sink: Arc<dyn StreamSink>) {
     let mut buffer = [0u8; 8192];
     loop {
@@ -89,7 +96,16 @@ impl ProjectService {
             let pair = native_pty_system()
                 .openpty(size(cols, rows))
                 .map_err(failed)?;
+            let login = login_shell(&shell);
             let mut command = CommandBuilder::new(shell);
+            if login {
+                command.arg("-l");
+            }
+            // spec: ordin-desktop/components/ProjectService#PRJ-TERM-1
+            if !cfg!(windows) {
+                command.env("TERM", "xterm-256color");
+                command.env("COLORTERM", "truecolor");
+            }
             command.cwd(folder);
             for variable in crate::CREDENTIAL_VARIABLES {
                 command.env_remove(variable);
@@ -164,6 +180,27 @@ impl ProjectService {
         let open: Vec<_> = lock(&self.terminals.open).drain().collect();
         for (_, terminal) in open {
             let _ = lock(&terminal).killer.kill();
+        }
+    }
+}
+
+#[cfg(test)]
+mod login_tests {
+    use super::login_shell;
+
+    #[test]
+    fn known_shells_start_as_login_shells_and_others_do_not() {
+        let unix = !cfg!(windows);
+        for (shell, login) in [
+            ("/bin/zsh", unix),
+            ("/bin/bash", unix),
+            ("/opt/homebrew/bin/fish", unix),
+            ("/bin/sh", unix),
+            ("ksh", unix),
+            ("/usr/local/bin/nu", false),
+            ("/bin/zsh-wrapper", false),
+        ] {
+            assert_eq!(login_shell(shell), login, "{shell}");
         }
     }
 }

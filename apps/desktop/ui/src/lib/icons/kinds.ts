@@ -33,6 +33,7 @@ const SCREEN_ICON: Readonly<Record<string, IconName>> = {
   agents: 'agent',
   'earlier-conversation': 'chat',
   'agent-draft': 'agent',
+  'builder-run': 'agent',
   'add-to-workspace': 'plus',
   approval: 'info',
 };

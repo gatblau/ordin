@@ -22,6 +22,13 @@ function firstLine(text: string): string {
   return line.length > FIRST_LINE ? `${line.slice(0, FIRST_LINE - 1)}…` : line;
 }
 
+/** True when the block's body opens with the words of its title (a title cut from the text's first line), so a
+ * screen that draws both shows the title to assistive technology only and the first sentence is seen once. */
+export function titleRepeatsBody(block: Block): boolean {
+  if (block.kind === 'message') return true;
+  return block.kind === 'result' && block.of === 'produced';
+}
+
 export function blockTitle(block: Block): string {
   switch (block.kind) {
     case 'message':
@@ -62,8 +69,11 @@ export function blockTitle(block: Block): string {
     case 'memory':
       return t('tree-memory');
     case 'knowledge':
-      return t('tree-knowledge');
+      return t('tree-wiki');
     case 'access':
       return firstLine(block.text);
+    // spec: ordin-desktop/components/ServiceApi#SVC-AU-3
+    case 'choice':
+      return firstLine(block.question);
   }
 }

@@ -13,7 +13,7 @@ use sandboxd::downstream::DownstreamClient;
 use sandboxd::mcp_upstream::McpUpstreamClient;
 use sandboxd::obo::OboClient;
 use sandboxd::policy::PolicyEngine;
-use sandboxd::types::{AuditEntry, Principal};
+use sandboxd::types::{AuditEntry, GuestKind, Principal};
 use testcontainers::{core::IntoContainerPort, core::WaitFor, runners::AsyncRunner, GenericImage};
 
 const MOCKSERVER_PORT: u16 = 1080;
@@ -203,8 +203,75 @@ async fn c11_routes_exchange_and_direct_expiry_and_stepup() {
                 e.client_label, "cli-test",
                 "audit entry carries the client label"
             );
+            assert_eq!(
+                e.guest_kind,
+                GuestKind::Python,
+                "mint_caps audits as Python"
+            );
         }
     }
+
+    // spec: shell-guest/phase-3-components#SG-C11-2
+    // A handle minted for the shell guest audits its calls with that guest kind (ADR-043).
+    let shell_cap = lookup.resolve("gh.repos").unwrap().clone();
+    let shell_handles = b.mint_caps_for(
+        &principal(),
+        "run-shell",
+        "cli-test",
+        GuestKind::Shell,
+        &[shell_cap],
+    );
+    b.call(
+        &shell_handles[0].cap_id,
+        "GET",
+        "/api/v3/repos",
+        &vec![],
+        b"",
+    )
+    .await
+    .expect("shell-minted call");
+    {
+        let entries = captured.lock().unwrap();
+        let last = entries.last().unwrap();
+        assert_eq!(
+            (last.run_id.as_str(), last.guest_kind),
+            ("run-shell", GuestKind::Shell)
+        );
+    }
+
+    // spec: shell-guest/phase-3-components#SG-C11-3
+    // A guest's allowlisted header reaches the service; its Authorization never replaces the
+    // broker's credential, and other headers are dropped.
+    put_expectation(
+        &admin,
+        &base,
+        serde_json::json!({
+            "httpRequest": {"method": "GET", "path": "/api/v3/repos/h",
+                "headers": {"Authorization": ["Bearer direct-token"], "Accept": ["text/plain"]}},
+            "httpResponse": {"statusCode": 200, "body": "with-accept"}
+        }),
+    )
+    .await;
+    let headers = vec![
+        ("Accept".to_string(), "text/plain".to_string()),
+        ("Authorization".to_string(), "Bearer from-guest".to_string()),
+        ("X-Other".to_string(), "1".to_string()),
+    ];
+    let r = b
+        .call_with_headers(
+            &shell_handles[0].cap_id,
+            "GET",
+            "/api/v3/repos/h",
+            &vec![],
+            &headers,
+            b"",
+        )
+        .await
+        .expect("call with headers");
+    assert_eq!(
+        (r.status, r.body.as_slice()),
+        (200, b"with-accept".as_slice())
+    );
 
     // 3) Step-up surfaced from OBO (not auto-asserted).
     reset(&admin, &base).await;

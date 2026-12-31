@@ -90,6 +90,11 @@ pub(crate) struct InstanceRow {
     pub workspace_languages: Vec<String>,
     /// The locale the instance was added with.
     pub interface_locale: String,
+    /// The instance that named this one as a sub-agent (PKG-SA-2); None for an agent added itself.
+    // spec: ordin-desktop/components/PackageCatalogue#PKG-SA-2
+    pub parent_instance_id: Option<AgentInstanceId>,
+    /// The name the parent uses for this sub-agent (its `as`); set exactly when the parent is.
+    pub sub_agent_name: Option<String>,
 }
 
 impl InstanceRow {
@@ -122,7 +127,7 @@ macro_rules! columns {
          agent_folder_path, lock_file_path, audit_result, authority, parsed_declaration_ref, \
          is_trial_of_own_draft, status, updated_between_runs_at, installed_at, agent_identifier, \
          agent_draft_id, stopped_reason, stopped_by, may_do, plan_hash, pending_choices, harness, \
-         workspace_languages, interface_locale"
+         workspace_languages, interface_locale, parent_instance_id, sub_agent_name"
     };
 }
 
@@ -140,6 +145,9 @@ fn row_from(row: &SqliteRow) -> Result<InstanceRow, PackageError> {
         .transpose()?;
     let audit = opt("audit_result")?
         .map(|t| enum_from::<AuditResult>(&t).ok_or_else(|| corrupt("audit result")))
+        .transpose()?;
+    let parent = opt("parent_instance_id")?
+        .map(|t| AgentInstanceId::parse(&t).map_err(|_| corrupt("parent instance id")))
         .transpose()?;
     let stopped_by = opt("stopped_by")?
         .map(|t| enum_from::<StoppedBy>(&t).ok_or_else(|| corrupt("stopped by")))
@@ -170,6 +178,8 @@ fn row_from(row: &SqliteRow) -> Result<InstanceRow, PackageError> {
         harness: enum_from(&text("harness")?).ok_or_else(|| corrupt("harness"))?,
         workspace_languages: json_list(&text("workspace_languages")?)?,
         interface_locale: text("interface_locale")?,
+        parent_instance_id: parent,
+        sub_agent_name: opt("sub_agent_name")?,
     })
 }
 
@@ -186,9 +196,10 @@ pub(crate) async fn insert_instance(
          agent_repository_id, \"commit\", agent_folder_path, lock_file_path, audit_result, authority, \
          parsed_declaration_ref, is_trial_of_own_draft, status, updated_between_runs_at, installed_at, \
          agent_identifier, agent_draft_id, stopped_reason, stopped_by, may_do, plan_hash, \
-         pending_choices, harness, workspace_languages, interface_locale) \
+         pending_choices, harness, workspace_languages, interface_locale, parent_instance_id, \
+         sub_agent_name) \
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, \
-         ?19, ?20, ?21, ?22, ?23, ?24, ?25)",
+         ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27)",
     )
     .bind(row.id.to_string())
     .bind(&row.display_name)
@@ -215,6 +226,45 @@ pub(crate) async fn insert_instance(
     .bind(enum_text(&row.harness))
     .bind(serde_json::to_string(&row.workspace_languages).unwrap_or_else(|_| "[]".to_owned()))
     .bind(&row.interface_locale)
+    .bind(row.parent_instance_id.map(|i| i.to_string()))
+    .bind(&row.sub_agent_name)
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
+/// The direct sub-agents of an instance that are not `removed`, by name (PKG-SA-5).
+// spec: ordin-desktop/components/PackageCatalogue#PKG-SA-5
+pub(crate) async fn children_of(
+    conn: &mut SqliteConnection,
+    parent: AgentInstanceId,
+) -> Result<Vec<InstanceRow>, PackageError> {
+    let rows = sqlx::query(concat!(
+        "SELECT ",
+        columns!(),
+        " FROM agent_instances WHERE parent_instance_id = ?1 AND status <> 'removed' \
+         ORDER BY sub_agent_name, id"
+    ))
+    .bind(parent.to_string())
+    .fetch_all(conn)
+    .await?;
+    rows_from(&rows)
+}
+
+/// Points a sub-agent at the instance that names it (PKG-SA-4).
+// spec: ordin-desktop/components/PackageCatalogue#PKG-SA-4
+pub(crate) async fn set_parent(
+    conn: &mut SqliteConnection,
+    id: AgentInstanceId,
+    parent: AgentInstanceId,
+    name: &str,
+) -> Result<(), PackageError> {
+    sqlx::query(
+        "UPDATE agent_instances SET parent_instance_id = ?2, sub_agent_name = ?3 WHERE id = ?1",
+    )
+    .bind(id.to_string())
+    .bind(parent.to_string())
+    .bind(name)
     .execute(conn)
     .await?;
     Ok(())
@@ -338,8 +388,9 @@ pub(crate) async fn updatable_instances(
     let rows = sqlx::query(concat!(
         "SELECT ",
         columns!(),
-        " FROM agent_instances WHERE agent_repository_id = ?1 AND (status = 'ready' OR \
-         (status = 'refused' AND stopped_by = 'withdrawal')) ORDER BY display_name, id"
+        " FROM agent_instances WHERE agent_repository_id = ?1 AND parent_instance_id IS NULL \
+         AND (status = 'ready' OR (status = 'refused' AND stopped_by = 'withdrawal')) \
+         ORDER BY display_name, id"
     ))
     .bind(repository.to_string())
     .fetch_all(conn)

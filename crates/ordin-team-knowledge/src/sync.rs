@@ -46,6 +46,38 @@ pub(crate) struct Plan {
     pub activity: usize,
     /// TW-G step 2: the results' file names, in path order.
     pub results: Vec<String>,
+    /// TW-SY-1: workflow files written or deleted.
+    pub workflows: usize,
+    /// TW-SY-1: copied documents written or deleted.
+    pub documents: usize,
+    /// TW-SY-1: copied folders' name files written.
+    pub document_folders: usize,
+    /// TW-SY-16: dashboard files written or deleted.
+    pub dashboards: usize,
+    /// TW-SY-15: agent files written or deleted.
+    pub agents: usize,
+    /// TW-SY-31: minutes files written or deleted.
+    pub minutes: usize,
+    /// TW-RG-3: the register's file written or deleted.
+    pub register: bool,
+}
+
+impl Plan {
+    /// §E: a share needs at least one item, team workspace file, workflow or document.
+    pub(crate) fn nothing_to_share(&self) -> bool {
+        self.changes.is_empty()
+            || (self.counted == 0
+                && self.activity == 0
+                && self.results.is_empty()
+                && !self.description_changed
+                && self.workflows == 0
+                && self.documents == 0
+                && self.document_folders == 0
+                && self.dashboards == 0
+                && self.agents == 0
+                && !self.register
+                && self.minutes == 0)
+    }
 }
 
 /// The counted kinds of §D step 4 and §E step 5.
@@ -70,6 +102,13 @@ enum Change {
 
 fn oid_text(oid: Oid) -> String {
     oid.to_string()
+}
+
+/// A tip as stored text; "" for a repository with no branch yet (TW-ER-4: the share row's column is
+/// NOT NULL, so `T = None` is stored as the empty string).
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-ER-4
+fn tip_text(tip: Option<Oid>) -> String {
+    tip.map(oid_text).unwrap_or_default()
 }
 
 /// The item paths of a tip (terms excluded: they have no record, TK-TR-1).
@@ -108,7 +147,7 @@ impl TeamKnowledgeService {
         let tip = self.fetch_folder(&b).await?;
         self.recheck_access(&mut b).await;
         self.settle_shares(ws, &b, &tip).await?;
-        let tip_text = oid_text(tip.commit);
+        let tip_text = tip_text(tip.commit);
         if b.last_checked_commit.as_deref() == Some(tip_text.as_str()) {
             store::touch_checked(&pool, ws).await?;
             return Ok(());
@@ -194,7 +233,9 @@ impl TeamKnowledgeService {
         let (to_share, held) = if b.access == TeamAccess::ReadWrite {
             let name = self.person_name().await;
             match self.export_local(ws, &name).await {
-                Ok(local) => {
+                Ok(mut local) => {
+                    let mut records = records.clone();
+                    self.keep_shared_kinds(&b, &mut local, &mut records).await?;
                     let plan = self.item_plan(&local, &tip, &records);
                     (Some(plan.counts), local.held_for_check)
                 }
@@ -332,7 +373,7 @@ impl TeamKnowledgeService {
             counts: TeamCounts::default(),
             not_taken: 0,
             skipped_files: 0,
-            commit: oid_text(tip.commit),
+            commit: tip_text(tip.commit),
         };
         let problem = |p: &str, oid: Oid| (p.to_owned(), oid_text(oid));
         let mut unreadable: Vec<(String, String)> = Vec::new();
@@ -613,6 +654,7 @@ impl TeamKnowledgeService {
         }
 
         // Step 6: pages.
+        let synced = self.synced_team(ws).await?.is_some();
         for (p, page_id, bytes, take, is_new) in pages {
             let imported = self
                 .deps
@@ -633,6 +675,16 @@ impl TeamKnowledgeService {
                     | TeamPageImported::KeptLocal { .. }
                     | TeamPageImported::Unchanged,
                 ) => {
+                    // TW-SY-7: in a team workspace the later share wins and the earlier is listed.
+                    if take == Take::BothChanged && synced {
+                        let title = local
+                            .files
+                            .get(&p)
+                            .and_then(|l| l.title.clone())
+                            .unwrap_or_default();
+                        self.record_replaced(ws, &b, &tip, &p, "page_changed", &title)
+                            .await?;
+                    }
                     self.record_taken(&pool, ws, &p, oid, &local).await?;
                     store::clear_problem(&pool, ws, &p).await?;
                     recorded.push(p.clone());
@@ -713,7 +765,14 @@ impl TeamKnowledgeService {
 
         // The team workspace's description, activity and results (TW-D, TW-F step 4, TW-G step 5).
         if self.team_row(ws).await?.is_some() {
+            // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-15
+            // Step 3: the agent source is fetched before TW-D applies the description.
+            self.refresh_agent_source(&b).await;
             self.get_team_parts(ws, &b, &tip).await?;
+        }
+        // TW-SY-2: copied folders, copied documents and workflows.
+        if synced {
+            self.get_sync_parts(ws, &b, &tip).await?;
         }
 
         // Step 7.
@@ -880,14 +939,13 @@ impl TeamKnowledgeService {
         // Step 2: get first.
         let (_, tip) = self.get_now(ws).await?;
         let b = self.bound(ws).await?;
+        // A team folder that moved takes nothing more: the workspace switches, then shares there.
+        if b.server().is_none() && self.follow_marker(&b, &tip).await? {
+            return Box::pin(self.share_now(ws, scope)).await;
+        }
         let name = self.person_name().await;
         let (plan, ()) = self.plan_share(ws, &b, &tip, scope, &name, None).await?;
-        if plan.changes.is_empty()
-            || (plan.counted == 0
-                && plan.activity == 0
-                && plan.results.is_empty()
-                && !plan.description_changed)
-        {
+        if plan.nothing_to_share() {
             if scope == ShareScope::Results {
                 return Ok(None);
             }
@@ -897,15 +955,21 @@ impl TeamKnowledgeService {
         let (commit, planned) = self
             .build_commit(ws, &b, &tip, &plan, &name, login.as_deref())
             .await?;
-        // Step 7: review.
-        let rules = self
-            .deps
-            .repos
-            .branch_review_rules(&b.host, &b.repository, &b.branch)
-            .await
-            .map_err(|_| TeamError::of("TEAM_REMOTE_UNREACHABLE"))?;
+        // Step 7: review. TW-ER-6: with no tip the branch does not exist yet, so it has no review
+        // rule; the first share is a direct push that creates it (PushService.md PSH-ER-1).
+        // spec: ordin-desktop/components/TeamKnowledgeService#TW-ER-6
+        // TW-SY-5 step 5: every later share of a team workspace carries its standing approval, and
+        // TW-SY-6: it goes straight to the branch.
+        // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-5
+        let standing = if scope == ShareScope::All {
+            self.synced_team(ws).await?.and_then(|r| r.approval)
+        } else {
+            None
+        };
+        // TW-SY-25: every share goes straight to the branch; no review branch is ever made.
+        // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-25
         let share_id = TeamShareId::new();
-        let review_branch = rules.review_required.then(|| text::review_branch(share_id));
+        let review_branch: Option<String> = None;
         // Step 8: the card.
         let workspace_name = self
             .active_workspace(ws)
@@ -915,16 +979,14 @@ impl TeamKnowledgeService {
         let card = match scope {
             ShareScope::All => text::share_card(&b, &plan),
             ShareScope::Results => text::results_card(&b, &plan, &workspace_name),
-            ShareScope::Workspace => {
-                let preview = self.share_preview_lines(ws, &b).await?;
-                text::workspace_card(&b, &plan, &workspace_name, &preview)
-            }
+            // TW-SY-5 step 2: the first share asks for the standing approval.
+            ShareScope::Workspace => text::sync_card(&workspace_name, &b, Some(&plan)),
         };
         let share = store::Share {
             id: share_id,
             workspace_id: ws,
             state: "proposed".to_owned(),
-            base_commit: oid_text(tip.commit),
+            base_commit: tip_text(tip.commit),
             commit_id: commit.clone(),
             pull_request: None,
             counts: plan.counts,
@@ -933,6 +995,22 @@ impl TeamKnowledgeService {
             scope,
         };
         store::insert_share(&pool, &share).await?;
+        if b.server().is_some() {
+            let standing = match standing {
+                Some(a) => Some(a),
+                None if scope == ShareScope::Results => {
+                    self.synced_team(ws).await?.and_then(|r| r.approval)
+                }
+                None => None,
+            };
+            let approval = self
+                .propose_server_share(&b, &share, card, standing)
+                .await?;
+            return self
+                .share_was_proposed(ws, share_id, approval, &plan)
+                .await
+                .map(Some);
+        }
         let (title, body) = text::request_text(&name, &plan);
         let proposal = TeamShareProposal {
             share_id,
@@ -946,15 +1024,35 @@ impl TeamKnowledgeService {
             title,
             body,
             card,
+            standing,
         };
         let approval = match self.deps.push.propose_team_share(proposal).await {
             Ok(a) => a,
+            Err(e) if standing.is_some() && e.code == "PUSH_APPROVAL_MISSING" => {
+                // TW-SY-5 step 5: the approval is gone; nothing is sent until it is given again.
+                store::set_share_state(&pool, share_id, "failed", Some("TEAM_PUSH_FAILED")).await?;
+                self.set_sync_approval(ws, None).await?;
+                self.changed(ws).await;
+                return Err(TeamError::permanent("PUSH_APPROVAL_MISSING"));
+            }
             Err(e) => {
                 store::set_share_state(&pool, share_id, "failed", Some("TEAM_PUSH_FAILED")).await?;
                 return Err(TeamError::per_cause("TEAM_PUSH_FAILED", e.retryable));
             }
         };
         store::set_share_approval(&pool, share_id, approval).await?;
+        self.share_was_proposed(ws, share_id, approval, &plan)
+            .await
+            .map(Some)
+    }
+
+    async fn share_was_proposed(
+        &self,
+        ws: WorkspaceId,
+        share_id: TeamShareId,
+        approval: ordin_types::ApprovalId,
+        plan: &Plan,
+    ) -> Result<ShareProposed, TeamError> {
         let proposed = ShareProposed {
             share_id,
             approval_id: approval,
@@ -969,8 +1067,8 @@ impl TeamKnowledgeService {
         )
         .await;
         tracing::info!(target: "ordin::team_knowledge", workspace_id = ws.to_string().as_str(), share_id = share_id.to_string().as_str(), items = plan.changes.len(), "team.share_proposed");
-        store::set_last_share(&pool, ws, &proposed).await?;
-        Ok(Some(proposed))
+        store::set_last_share(self.pool()?, ws, &proposed).await?;
+        Ok(proposed)
     }
 
     /// The change set of a share of `scope` against `tip`. `only`: the paths an approved card
@@ -985,11 +1083,12 @@ impl TeamKnowledgeService {
         only: Option<&BTreeSet<String>>,
     ) -> Result<(Plan, ()), TeamError> {
         let pool = self.pool()?.clone();
-        let records = store::records(&pool, ws).await?;
+        let mut records = store::records(&pool, ws).await?;
         let mut plan = if scope == ShareScope::Results {
             Plan::default()
         } else {
-            let local = self.export_local(ws, name).await?;
+            let mut local = self.export_local(ws, name).await?;
+            self.keep_shared_kinds(b, &mut local, &mut records).await?;
             self.item_plan(&local, tip, &records)
         };
         if self.team_row(ws).await?.is_some() {
@@ -999,6 +1098,26 @@ impl TeamKnowledgeService {
             plan.changes.retain(|p, _| only.contains(p));
         }
         Ok((plan, ()))
+    }
+
+    /// Where the team server does not share memory, facts and what they refer to stay here: they are
+    /// neither offered nor taken for removed.
+    async fn keep_shared_kinds(
+        &self,
+        b: &Binding,
+        local: &mut crate::service::Local,
+        records: &mut HashMap<String, store::Record>,
+    ) -> Result<(), TeamError> {
+        let Some(server) = b.server() else {
+            return Ok(());
+        };
+        if self.server_shares_memory(&server).await? {
+            return Ok(());
+        }
+        local.files.retain(|_, f| f.kind == ItemKind::Page);
+        local.facts.clear();
+        records.retain(|_, r| r.kind == ItemKind::Page.as_str());
+        Ok(())
     }
 
     /// The login of SA-TEAM-TW-02 for a share from a team workspace; None otherwise.
@@ -1035,15 +1154,7 @@ impl TeamKnowledgeService {
         let parent = tip.commit;
         let built = tokio::task::spawn_blocking(move || {
             let repo = git2::Repository::open_bare(&path).map_err(|_| git::GitFailure::Disk)?;
-            // SA-TEAM-03: the person's email, else the clone's user.email, else a reserved name.
-            let email = email
-                .or_else(|| {
-                    repo.config()
-                        .ok()
-                        .and_then(|c| c.get_string("user.email").ok())
-                        .filter(|e| !e.trim().is_empty())
-                })
-                .unwrap_or_else(|| "team-knowledge@ordin.invalid".to_owned());
+            let email = git::author_email(&repo, email);
             let signature =
                 git2::Signature::now(&author, &email).map_err(|_| git::GitFailure::Disk)?;
             let mut blobs = Vec::with_capacity(changes.len());
@@ -1071,6 +1182,16 @@ impl TeamKnowledgeService {
     // ---- §G ----
 
     pub(crate) async fn on_notice(&self, notice: PushNotice) {
+        if let PushNotice::TeamSyncDecided {
+            workspace_id,
+            approval_id,
+            approved,
+        } = &notice
+        {
+            self.sync_decided(*workspace_id, *approval_id, *approved)
+                .await;
+            return;
+        }
         let share_id = match &notice {
             PushNotice::TeamShareSent { share_id, .. }
             | PushNotice::TeamShareMoved { share_id }
@@ -1105,6 +1226,21 @@ impl TeamKnowledgeService {
                 .await
             }
             PushNotice::TeamShareMoved { .. } => self.share_moved(&share).await,
+            // TW-SY-25: the host refused a push to a protected branch. Nothing else is tried; the
+            // next cycle tries the branch again.
+            // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-25
+            PushNotice::TeamShareFailed {
+                code: "PUSH_REVIEW_REQUIRED",
+                ..
+            } => {
+                let r =
+                    store::set_share_state(&pool, share_id, "failed", Some("PUSH_REVIEW_REQUIRED"))
+                        .await;
+                tracing::info!(target: "ordin::team_knowledge", share_id = share_id.to_string().as_str(), "team.share_refused");
+                self.set_dirty(ws, true);
+                self.changed(ws).await;
+                r
+            }
             PushNotice::TeamShareFailed { code, .. } => {
                 let mapped = match code {
                     "PUSH_SIGN_IN_NEEDED" => "TEAM_SIGN_IN_NEEDED",
@@ -1120,7 +1256,19 @@ impl TeamKnowledgeService {
                         let _ = store::set_access(&pool, ws, access).await;
                     }
                 }
-                let _ = store::set_last_error(&pool, ws, Some(mapped)).await;
+                // TW-SY-12: a background share that cannot reach the host or sign in is noted, not
+                // drawn as an error line; what it carried is shared again at the next cycle.
+                let standing = self.is_standing_share(&share).await;
+                if standing {
+                    self.set_dirty(ws, true);
+                }
+                if standing
+                    && (mapped == "TEAM_REMOTE_UNREACHABLE" || mapped == "TEAM_SIGN_IN_NEEDED")
+                {
+                    self.note_attempt(ws, Some(mapped));
+                } else {
+                    let _ = store::set_last_error(&pool, ws, Some(mapped)).await;
+                }
                 self.team_share_failed(&share, mapped).await;
                 self.changed(ws).await;
                 r
@@ -1244,7 +1392,7 @@ impl TeamKnowledgeService {
         store::set_share_rebuilt(
             &pool,
             share.id,
-            &oid_text(tip.commit),
+            &tip_text(tip.commit),
             &commit,
             &planned,
             moves,
@@ -1273,11 +1421,17 @@ impl TeamKnowledgeService {
                 let remote = tip.files.get(&p.path).map(|o| o.to_string());
                 remote == p.blob
             });
+            // The mirror has no commit of this share's own; its files say whether it arrived.
+            if b.server().is_some() {
+                self.settle_server_share(&share, holds).await?;
+                continue;
+            }
             let contains = {
                 let path = self.clone_path(ws);
                 let commit = share.commit_id.clone();
                 let tip_oid = tip.commit;
                 tokio::task::spawn_blocking(move || {
+                    let tip_oid = tip_oid?;
                     let repo = git2::Repository::open_bare(&path).ok()?;
                     let commit = Oid::from_str(&commit).ok()?;
                     Some(git::contains(&repo, tip_oid, commit))
@@ -1287,17 +1441,59 @@ impl TeamKnowledgeService {
                 .flatten()
                 .unwrap_or(false)
             };
+            if share.state == "waiting_review" {
+                self.release_review(ws, b, &share, holds).await?;
+                continue;
+            }
             let settle = match share.state.as_str() {
-                "waiting_review" => holds,
                 "approved" | "sending" => contains,
                 "failed" => contains && share_unknown(&pool, share.id).await,
                 _ => false,
             };
             if settle {
-                let _ = b;
                 self.share_sent(&share).await?;
             }
         }
+        Ok(())
+    }
+}
+
+impl TeamKnowledgeService {
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-26
+    /// A leftover review is settled at once: `done` when the branch already holds its files (a
+    /// merged request), otherwise `rejected` and shared again at the next cycle. Then its request is
+    /// closed and its branch deleted when ordin named it; a cleanup failure is logged only.
+    async fn release_review(
+        &self,
+        ws: WorkspaceId,
+        b: &Binding,
+        share: &store::Share,
+        holds: bool,
+    ) -> Result<(), TeamError> {
+        let pool = self.pool()?.clone();
+        let settled = if holds {
+            self.share_sent(share).await?;
+            "done"
+        } else {
+            store::set_share_state(&pool, share.id, "rejected", None).await?;
+            self.set_dirty(ws, true);
+            self.changed(ws).await;
+            "rejected"
+        };
+        if let Some(pr) = share.pull_request.as_ref() {
+            let repos = &self.deps.repos;
+            let head = repos.review_head(&b.host, &b.repository, pr.number).await;
+            if let Err(e) = repos.close_review(&b.host, &b.repository, pr.number).await {
+                tracing::info!(target: "ordin::team_knowledge", share_id = share.id.to_string().as_str(), code = e.code(), "team.review_cleanup_failed");
+            }
+            let branch = head.unwrap_or_else(|_| text::review_branch(share.id));
+            if branch.starts_with("ordin/team-knowledge/") {
+                if let Err(e) = repos.delete_branch(&b.host, &b.repository, &branch).await {
+                    tracing::info!(target: "ordin::team_knowledge", share_id = share.id.to_string().as_str(), code = e.code(), "team.review_cleanup_failed");
+                }
+            }
+        }
+        tracing::info!(target: "ordin::team_knowledge", share_id = share.id.to_string().as_str(), settled, "team.review_released");
         Ok(())
     }
 }

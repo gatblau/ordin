@@ -5,6 +5,12 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# The program's `authoring` switch (OrdinDesktop.md DSK-SA-3): the bundled agent builder is offered like
+# any agent, because the build holds the tools it works with.
+# spec: ordin-desktop/components/PackageCatalogue#PKG-AB-2
+authoring = []
+
 [dependencies]
 ordin-types = { workspace = true }
 ordin-catalogue = { workspace = true }

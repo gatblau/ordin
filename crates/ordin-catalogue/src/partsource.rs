@@ -170,7 +170,9 @@ impl CatalogueService {
             };
         }
         let clone = PathBuf::from(&row.clone_path);
-        let (commit, file) = (commit.to_owned(), file.to_owned());
+        // spec: ordin-desktop/components/CatalogueService#CAT-TA-6
+        // A team row's paths are below its `<folder>/agents/<format>/`.
+        let (commit, file) = (commit.to_owned(), format!("{}{file}", row.tree_prefix()));
         tokio::task::spawn_blocking(move || git::read_blob_at(&clone, &commit, &file))
             .await
             .map_err(|e| e.to_string())?

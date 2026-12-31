@@ -31,6 +31,8 @@ use sandboxd::types::AuditEntry;
 
 /// The bundled, digest-verified RustPython guest (ADR-018).
 const GUEST: &[u8] = include_bytes!("../guest/pysandbox-guest.wasm");
+/// The bundled, digest-verified shell guest (ADR-043, SG-BLD-4).
+const SHELL_GUEST: &[u8] = include_bytes!("../shell-guest/shsandbox-guest.wasm");
 
 fn now_ts() -> i64 {
     std::time::SystemTime::now()
@@ -54,6 +56,7 @@ impl AuditSink for StderrAuditSink {
         fields.insert("status_code".into(), e.status_code.into());
         fields.insert("response_bytes".into(), e.response_bytes.into());
         fields.insert("duration_ms".into(), e.duration_ms.into());
+        fields.insert("guest_kind".into(), e.guest_kind.as_str().into());
         println!(
             "{}",
             sandboxd::log::log_line(
@@ -408,6 +411,17 @@ async fn main() {
         Ok(r) => Arc::new(r),
         Err(e) => die("guest artefact verification failed", e),
     };
+    // SG-AS-10 / SG-BLD-4: the shell guest is offered only when its digest is configured,
+    // and is verified before it is compiled, fail-closed like the Python guest.
+    let shell_runtime = match &config.shell_guest_artifact_digest {
+        Some(digest) => {
+            match SandboxRuntime::new(digest, SHELL_GUEST, broker.clone() as Arc<dyn BrokerCall>) {
+                Ok(r) => Some(Arc::new(r)),
+                Err(e) => die("shell guest artefact verification failed", e),
+            }
+        }
+        None => None,
+    };
 
     let consent = match ConsentUI::new(
         config.oidc_issuer.clone().unwrap_or_default(),
@@ -427,7 +441,7 @@ async fn main() {
         max_memory_bytes: config.wasm_max_memory_bytes as usize,
         max_output_bytes: config.response_max_bytes as usize,
     };
-    let controller = Arc::new(SandboxController::new(
+    let mut controller = SandboxController::new(
         policy,
         consent as Arc<dyn Interactor>,
         broker as Arc<dyn CapabilityMinter>,
@@ -436,13 +450,23 @@ async fn main() {
         creds as Arc<dyn IdTokenSink>,
         config.oidc_issuer.clone().unwrap_or_default(),
         limits,
-    ));
+    );
+    if let Some(r) = shell_runtime {
+        controller = controller.with_shell_runtime(r);
+    }
+    let controller = Arc::new(controller);
     let health = Arc::new(HealthCheck::new(
         config.oidc_issuer.clone().unwrap_or_default(),
         config.obo_endpoint.clone(),
     ));
 
     let token_path = config.token_path.clone();
+    // Phase 4C of the shell-guest spec: the start-up line names the verified guests.
+    let guests = if config.shell_guest_artifact_digest.is_some() {
+        "python,shell"
+    } else {
+        "python"
+    };
     let daemon = match Daemon::bind(config, controller, health) {
         Ok(d) => d,
         Err(e) => die("bind error", e),
@@ -457,7 +481,11 @@ async fn main() {
             "-",
             "endpoint",
             None,
-            &serde_json::Map::new(),
+            &{
+                let mut m = serde_json::Map::new();
+                m.insert("guests".into(), guests.into());
+                m
+            },
         )
     );
 

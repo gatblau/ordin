@@ -15,7 +15,8 @@
   // spec: ordin-desktop/components/ScreensModule#SM-CT-3
   // spec: ordin-desktop/components/ScreensModule#SM-TM-1
   // spec: ordin-desktop/components/ScreensModule#SM-RST-5
-  import { onMount, tick } from 'svelte';
+  // spec: ordin-desktop/components/ScreensModule#SM-FBR-1
+  import { onMount, tick, untrack } from 'svelte';
 
   import { answers } from '../backend/groups';
   import { askOrdin, canAsk } from '../blocks/ask';
@@ -83,6 +84,22 @@
     if (now === seenGit) return;
     seenGit = now;
     void model.refreshStatus();
+  });
+  // SM-FBR-1: a change on disk in a repository's place (a coding run writing, a save) reads the repository
+  // again: the folders shown, the branch on its row, its marks.
+  // spec: ordin-desktop/components/ScreensModule#SM-FBR-1
+  const seenPlace = new Map<string, number>();
+  $effect(() => {
+    for (const repo of model.repositories) {
+      const placeId = repo.link.place_id ?? '';
+      if (placeId === '') continue;
+      const rev = backend.placeChanges.get(placeId)?.rev ?? 0;
+      const seen = seenPlace.get(placeId);
+      seenPlace.set(placeId, rev);
+      if (seen === undefined || seen === rev) continue;
+      const folders = backend.placeChanges.get(placeId)?.folders ?? [];
+      void untrack(() => model.placeChanged(placeId, folders));
+    }
   });
   // SM-TB-2: Show in Code unfolds the group, the repository and each folder above the file, then selects its row.
   let selected = $state<string | null>(null);
@@ -332,7 +349,10 @@
             {#if offersTask}<button type="button" role="menuitem" data-testid="code-new-task" onclick={() => { menuFor = null; startingTask = true; }}><Icon name="plus" />{t('code-task-new')}</button>{/if}
             {#if offersCheck}<button type="button" role="menuitem" onclick={() => void checkAgainstDocuments()}><Icon name="check" />{t('code-check-documents')}</button>{/if}
           {/if}
-          {#if offersRemove && model.repositories[0] !== undefined}
+          <!-- SM-CG-RM-1: the group's Remove only when it holds one repository; with more, each row has its own. -->
+          <!-- spec: ordin-desktop/components/ScreensModule#SM-CG-RM-1
+          -->
+          {#if offersRemove && model.repositories.length === 1 && model.repositories[0] !== undefined}
             {@const link = model.repositories[0].link}
             <span class="menu-sep" role="separator"></span>
             <button type="button" role="menuitem" onclick={() => askRemove(link)}><Icon name="remove" />{t('tree-remove-link')}</button>
@@ -366,6 +386,10 @@
                   <button type="button" role="menuitem" onclick={() => show(terminalOf(project.id))}><Icon name="term" />{t('code-open-terminal')}</button>
                   <button type="button" role="menuitem" onclick={() => show(settingsOf(project.id))}><Icon name="info" />{t('code-open-settings')}</button>
                   <button type="button" role="menuitem" onclick={() => void copyPath(repo.link.origin_location)}><Icon name="copy" />{t('code-copy-path')}</button>
+                  {#if offersRemove}
+                    <span class="menu-sep" role="separator"></span>
+                    <button type="button" role="menuitem" data-testid="code-repo-remove" onclick={() => askRemove(repo.link)}><Icon name="remove" />{t('tree-remove-link')}</button>
+                  {/if}
                 </div>
               {/if}
             </div>

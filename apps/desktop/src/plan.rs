@@ -45,6 +45,9 @@ pub enum Row {
     CraftToolkit,
     Confluence,
     Jira,
+    /// The LeanIX Adapter and the LeanIX Service, behind `leanix` (DSK-LX-1).
+    #[cfg(feature = "leanix")]
+    Leanix,
     Projects,
     ClaudeAdapter,
     #[cfg(feature = "copilot")]
@@ -63,6 +66,8 @@ pub enum Row {
     TeamKnowledge,
     #[cfg(feature = "minutes")]
     Minutes,
+    #[cfg(feature = "register")]
+    Register,
     HomeSearch,
     Setup,
     #[cfg(feature = "authoring")]
@@ -120,6 +125,9 @@ impl Row {
             Row::CraftToolkit => "3.29",
             Row::Confluence => "3.30",
             Row::Jira => "3.30a",
+            // Row 3.30b of OrdinDesktop.md step 3 (DSK-LX-1): after Jira, before the MCP Front.
+            #[cfg(feature = "leanix")]
+            Row::Leanix => "3.30b",
             Row::Projects => "3.31",
             Row::ClaudeAdapter => "3.32",
             #[cfg(feature = "copilot")]
@@ -140,6 +148,10 @@ impl Row {
             // Team Knowledge Service.
             #[cfg(feature = "minutes")]
             Row::Minutes => "3.41a",
+            // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-1
+            // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-2
+            #[cfg(feature = "register")]
+            Row::Register => "3.41b",
             Row::HomeSearch => "3.42",
             Row::Setup => "3.43",
             #[cfg(feature = "authoring")]
@@ -197,6 +209,8 @@ impl Row {
             Row::CraftToolkit => "ordin-craft-toolkit",
             Row::Confluence => "ordin-confluence",
             Row::Jira => "ordin-jira",
+            #[cfg(feature = "leanix")]
+            Row::Leanix => "ordin-leanix-service",
             Row::Projects => "ordin-projects",
             Row::ClaudeAdapter => "ordin-claude-adapter",
             #[cfg(feature = "copilot")]
@@ -215,6 +229,8 @@ impl Row {
             Row::TeamKnowledge => "ordin-team-knowledge",
             #[cfg(feature = "minutes")]
             Row::Minutes => "ordin-minutes",
+            #[cfg(feature = "register")]
+            Row::Register => "ordin-register",
             Row::HomeSearch => "ordin-home-search",
             Row::Setup => "ordin-setup",
             #[cfg(feature = "authoring")]
@@ -249,8 +265,13 @@ pub enum Provider {
     OrdinHost,
     #[cfg(feature = "authoring")]
     Authoring,
+    #[cfg(feature = "register")]
+    Register,
     #[cfg(feature = "telegram")]
     TelegramService,
+    /// The LeanIX Service's `leanix` server (DSK-LX-1).
+    #[cfg(feature = "leanix")]
+    Leanix,
 }
 
 /// A runtime adapter registered with the Session Supervisor (DSK-UP-5, rows 3.32–3.34).
@@ -341,6 +362,9 @@ fn push_row(steps: &mut Vec<Step>, row: Row) {
         Row::MemoryService => steps.push(RegisterProvider(Provider::MemoryService)),
         Row::CraftToolkit => steps.push(RegisterProvider(Provider::CraftToolkit)),
         Row::Projects => steps.push(RegisterProvider(Provider::Projects)),
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-LX-1
+        #[cfg(feature = "leanix")]
+        Row::Leanix => steps.push(RegisterProvider(Provider::Leanix)),
         Row::ClaudeAdapter => {
             steps.push(RegisterAdapter(Adapter::Claude));
             // `copilot` off: called after row 3.32 with the Claude Local Adapter only.
@@ -374,6 +398,9 @@ fn push_row(steps: &mut Vec<Step>, row: Row) {
         }
         #[cfg(feature = "authoring")]
         Row::Authoring => steps.push(RegisterProvider(Provider::Authoring)),
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-1
+        #[cfg(feature = "register")]
+        Row::Register => steps.push(RegisterProvider(Provider::Register)),
         #[cfg(feature = "telegram")]
         Row::TelegramService => steps.push(RegisterProvider(Provider::TelegramService)),
         _ => {}
@@ -431,14 +458,11 @@ pub fn rows() -> Vec<Row> {
     ]);
     #[cfg(feature = "sandbox")]
     rows.push(Sandbox);
-    rows.extend([
-        MemoryService,
-        CraftToolkit,
-        Confluence,
-        Jira,
-        Projects,
-        ClaudeAdapter,
-    ]);
+    rows.extend([MemoryService, CraftToolkit, Confluence, Jira]);
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-LX-1
+    #[cfg(feature = "leanix")]
+    rows.push(Leanix);
+    rows.extend([Projects, ClaudeAdapter]);
     #[cfg(feature = "copilot")]
     rows.push(CopilotAdapter);
     rows.extend([Workspaces, Catalogue, Push, Knowledge]);
@@ -451,6 +475,9 @@ pub fn rows() -> Vec<Row> {
     rows.push(TeamKnowledge);
     #[cfg(feature = "minutes")]
     rows.push(Minutes);
+    // DSK-RG-1: after the MCP Front, the Approval Service, the Journal and the Server Connector.
+    #[cfg(feature = "register")]
+    rows.push(Register);
     rows.extend([HomeSearch, Setup]);
     #[cfg(feature = "authoring")]
     rows.push(Authoring);
@@ -479,11 +506,15 @@ pub fn features() -> Vec<&'static str> {
         ("handover", cfg!(feature = "handover")),
         ("hosted-agents", cfg!(feature = "hosted-agents")),
         ("knowledge-agents", cfg!(feature = "knowledge-agents")),
+        ("leanix", cfg!(feature = "leanix")),
         ("mail", cfg!(feature = "mail")),
         ("minutes", cfg!(feature = "minutes")),
+        ("register", cfg!(feature = "register")),
         ("sandbox", cfg!(feature = "sandbox")),
         ("slack", cfg!(feature = "slack")),
         ("team-knowledge", cfg!(feature = "team-knowledge")),
+        ("team-memory", cfg!(feature = "team-memory")),
+        ("team-workspace", cfg!(feature = "team-workspace")),
         ("telegram", cfg!(feature = "telegram")),
     ] {
         if enabled {

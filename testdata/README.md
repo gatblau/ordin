@@ -12,6 +12,8 @@ Fixtures written for ordin's own tests. Each set is committed here and written f
 
 Each set is filled in by the step that uses it.
 
+`builder/deep-research/` holds the `models/` folder of a passed builder run of 2026-12-17 exactly as it was written: every part has `metadata.status: draft`, and the loop names its mode by identifier. *Add to my agents* refused it with `BROKEN_BORROWED_REFERENCE` because a draft could not use a draft of the same commit; the catalogue, Checker and Authoring tests read it to prove a passed run of this shape is offered (CatalogueService.md CAT-MY-6, AuthoringService.md AB-MY-6).
+
 `parity/format-plugins/ordin-task/` holds one task with a title and three inputs, a copy of the bundled document agent's *Compare documents* command (CatalogueService.md CAT-TF-1), which the ordin plug-in must read and write back byte for byte (FormatPlugins.md FP-TF-1).
 
 `parity/agent-model/` holds `tree/` (a parts tree: every kind a manifest can author, in every file format, with a vocabulary for the second read), `refusals/` (manifests each refused for one reason), `formats/` (`withdrawn.yaml`, `ordin.lock`, `bundle.manifest.json` with their expected values) and `expected/` (the expected reading of `tree/` and `refusals/`, content digests included).

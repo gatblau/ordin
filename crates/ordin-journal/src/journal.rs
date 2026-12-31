@@ -24,6 +24,8 @@ const MAX_EVENT_BYTES: usize = 262_144;
 const SINK_QUEUE: usize = 1_024;
 /// `events_since` returns 1 to 1,000 events per call (Internal Logic 5.6).
 const MAX_EVENTS_PER_READ: u32 = 1_000;
+/// `PROGRESS_LINES_KEPT` in the window store (JA-PG-1).
+const MAX_PROGRESS_LINES: u32 = 200;
 /// Event sequencing across PostgreSQL instances (Internal Logic 4.2; constant chosen there).
 const EVENT_LOCK_KEY: i64 = 7_243_100_002;
 /// The scaled shape's cross-instance poll (Internal Logic 5.5).
@@ -87,6 +89,12 @@ struct SinkShared {
 
 pub(crate) struct Inner {
     pub(crate) store: Datastore,
+    /// JA-DL-1: the decision lane (the store itself when no lane could be kept apart).
+    pub(crate) lane: Datastore,
+    /// Whether `lane` is a pool of its own, closed at `shutdown`.
+    lane_own: bool,
+    /// JA-DL-1: one tool-request write at a time on the lane; never waits for `write_lock`.
+    pub(crate) lane_lock: tokio::sync::Mutex<()>,
     pub(crate) engine: Engine,
     backend: uuid::Uuid,
     last_seq: AtomicU64,
@@ -144,9 +152,16 @@ impl Journal {
         let backend = codec::uuid(&row.text(0)?)?;
         let last_seq = codec::u64_of(row.int(1)?)?;
         let (stop, _) = watch::channel(false);
+        let (lane, lane_own) = match store.open_decision_lane().await {
+            Some(lane) => (lane, true),
+            None => (store.clone(), false),
+        };
         let journal = Journal {
             inner: Arc::new(Inner {
                 store,
+                lane,
+                lane_own,
+                lane_lock: tokio::sync::Mutex::new(()),
                 engine,
                 backend,
                 last_seq: AtomicU64::new(last_seq),
@@ -198,6 +213,13 @@ impl Journal {
 
     pub fn datastore(&self) -> &Datastore {
         &self.inner.store
+    }
+
+    /// JA-DL-1: the datastore of the decision lane, for the Rules Engine. It is the same database
+    /// as `datastore()`, reached through connections no other module uses.
+    // spec: ordin-desktop/components/JournalAndArtefactStore#JA-DL-1
+    pub fn decision_datastore(&self) -> &Datastore {
+        &self.inner.lane
     }
 
     /// The installation's backend identifier, minted once (UUIDv7). The program wraps it as
@@ -261,6 +283,12 @@ impl Journal {
             undelivered_by_sink = undelivered_by_sink.as_str(),
             "journal.shutdown"
         );
+        // JA-DL-1: the lane's connections close with the Journal; `Datastore::close` closes the rest.
+        if self.inner.lane_own {
+            if let Some(pool) = self.inner.lane.sqlite() {
+                pool.close().await;
+            }
+        }
     }
 
     /// `true` when one `SELECT 1` on the datastore answers within `within`; never an error
@@ -568,6 +596,38 @@ impl Journal {
             .collect()
     }
 
+    /// The newest `limit` `run_progress` events of one run, oldest first (1..=200).
+    // spec: ordin-desktop/components/JournalAndArtefactStore#JA-PG-1
+    pub async fn progress_of(
+        &self,
+        run_id: ordin_types::RunId,
+        limit: u32,
+    ) -> Result<Vec<JournalEvent>, JournalError> {
+        let limit = i64::from(limit.clamp(1, MAX_PROGRESS_LINES));
+        let rows = db::fetch_all(
+            &self.inner.store,
+            "SELECT seq, {t:at}, kind, {s:data} FROM journal_events \
+             WHERE run_id = $1{uuid} AND kind = 'run_progress' ORDER BY seq DESC LIMIT $2",
+            &[Arg::Text(run_id.to_string()), Arg::Int(limit)],
+        )
+        .await
+        .map_err(|_| JournalError::Unavailable)?;
+        let mut events = rows
+            .iter()
+            .map(|row| {
+                Ok(JournalEvent {
+                    backend: self.inner.backend,
+                    seq: codec::u64_of(row.int(0)?)?,
+                    at: codec::ts(&row.text(1)?)?,
+                    kind: row.text(2)?,
+                    data: codec::from_json(&row.text(3)?)?,
+                })
+            })
+            .collect::<Result<Vec<_>, JournalError>>()?;
+        events.reverse();
+        Ok(events)
+    }
+
     /// The highest sequence number appended so far (0 before the first event).
     pub fn last_seq(&self) -> u64 {
         self.inner.last_seq.load(Ordering::SeqCst)
@@ -709,6 +769,8 @@ pub(crate) fn transition_allowed(from: StepMark, to: StepMark) -> bool {
         (from, to),
         (StepMark::Next, StepMark::Now)
             | (StepMark::Now, StepMark::Done)
+            // spec: ordin-desktop/components/JournalAndArtefactStore#mark_step
+            | (StepMark::Next, StepMark::Done)
             | (StepMark::Next, StepMark::Skipped)
             | (StepMark::Now, StepMark::Skipped)
     )

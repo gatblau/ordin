@@ -1,6 +1,9 @@
 <script lang="ts">
   // `question`: the question, 2 to 4 choice buttons and, when `allow_other`, a box for an answer in words.
-  // The answer goes to `ordin.answer_block`; the item then stops waiting.
+  // The answer goes to `ordin.answer_block`; the item then stops waiting. When `recommended` is set, that
+  // choice keeps its place and carries the words "Recommended" beside it; nothing is preselected (SM-AU-7).
+  //
+  // spec: ordin-desktop/components/ScreensModule#SM-AU-7
   import { t } from '../../i18n/fluent';
   import type { ServiceError } from '../../service-api/types.gen';
   import ErrorLine from '../../views/ErrorLine.svelte';
@@ -56,7 +59,14 @@
   <p id={headingId} class="question">{block.question}</p>
   <div class="choices" class:row={inRow}>
     {#each block.choices as choice, i (choice)}
-      <button type="button" class={styles[i]} {disabled} onclick={() => void answer({ kind: 'choice', choice })}>{choice}</button>
+      {#if block.recommended === i + 1}
+        <span class="recommended-choice">
+          <button type="button" class={styles[i]} {disabled} aria-describedby={`${headingId}-recommended`} onclick={() => void answer({ kind: 'choice', choice })}>{choice}</button>
+          <span id={`${headingId}-recommended`} class="recommended">{t('question-recommended')}</span>
+        </span>
+      {:else}
+        <button type="button" class={styles[i]} {disabled} onclick={() => void answer({ kind: 'choice', choice })}>{choice}</button>
+      {/if}
     {/each}
   </div>
   {#if block.allow_other}
@@ -116,5 +126,14 @@
   }
   .skip {
     align-self: flex-start;
+  }
+  .recommended-choice {
+    display: inline-flex;
+    gap: var(--space-sm);
+    align-items: center;
+  }
+  .recommended {
+    color: var(--color-text-muted);
+    font-size: 0.9em;
   }
 </style>

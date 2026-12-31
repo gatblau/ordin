@@ -31,7 +31,14 @@ use crate::error::OhError;
 // spec: ordin-desktop/components/OrdinHost#OH-TF-6
 // spec: ordin-desktop/components/OrdinHost#OH-TOP-2
 // spec: ordin-desktop/components/OrdinHost#OH-ST-3
-pub const FIXED_INSTRUCTIONS_VERSION: &str = "1.5.0";
+// spec: ordin-desktop/components/OrdinHost#OH-CMD-3
+// spec: ordin-desktop/components/OrdinHost#OH-TALK-6
+// spec: ordin-desktop/components/OrdinHost#OH-DR-10
+// spec: ordin-desktop/components/OrdinHost#OH-TRI-5
+// spec: ordin-desktop/components/OrdinHost#OH-ENH-3
+// spec: ordin-desktop/components/OrdinHost#OH-INP-3
+// spec: ordin-desktop/components/OrdinHost#OH-HND-3
+pub const FIXED_INSTRUCTIONS_VERSION: &str = "2.5.0";
 
 #[derive(Debug, Clone)]
 pub struct OrdinHostConfig {
@@ -55,6 +62,14 @@ pub struct OrdinHostConfig {
     pub repository_check_period: Duration,
     /// Default 5: person's messages queued while Ordin's turn runs.
     pub max_waiting_messages: usize,
+    /// Whether the agents Ordin hands work to are offered the sandbox's tools (OH-RUN-1); when
+    /// false, OH-RUN-2's sentence is left out.
+    // spec: ordin-desktop/components/OrdinHost#OH-RUN-1
+    pub sandbox_offered: bool,
+    /// OH-AF-1: the folder holding each agent instance's own folder (`<data>/agents`); None copies
+    /// nothing from an agent's folder when a task ends.
+    // spec: ordin-desktop/components/OrdinHost#OH-AF-1
+    pub agents_dir: Option<std::path::PathBuf>,
 }
 
 #[derive(Debug, Clone)]
@@ -312,6 +327,35 @@ pub trait AuthoringHost: Send + Sync {
     async fn add_trial(&self, req: TrialRequest) -> Result<AgentInstanceId, OhError>;
 }
 
+/// Implemented by this crate, called by the Authoring Service (AB-6, AB-9).
+// spec: ordin-desktop/components/OrdinHost#OH-DC-6
+pub trait PersonTurnSource: Send + Sync {
+    /// True when `run_id` holds a conversation and its current turn began with a person's message
+    /// or block answer.
+    fn person_turn(&self, run_id: RunId) -> bool;
+}
+
+/// The agent holding a workspace's conversation (OH-DC-2).
+// spec: ordin-desktop/components/OrdinHost#OH-DC-2
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HeldConversation {
+    pub agent_instance_id: AgentInstanceId,
+    pub agent_name: String,
+    pub run_id: RunId,
+    pub since: Timestamp,
+}
+
+/// Why a held conversation came back to Ordin (OH-DC-5).
+// spec: ordin-desktop/components/OrdinHost#OH-DC-5
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReturnReason {
+    PersonAction,
+    PersonPhrase,
+    AgentFinished,
+    AgentRunEnded,
+}
+
 /// Handover Service (types `NoteSection`, `HandoverNote`, `StageChoice` from 2C domain).
 #[async_trait::async_trait]
 pub trait HandoverHost: Send + Sync {
@@ -372,6 +416,12 @@ pub enum ChangeSettingArgs {
     },
 }
 
+/// `wait_for_sub_agents` takes no arguments (OH-SA-6).
+// spec: ordin-desktop/components/OrdinHost#OH-SA-6
+#[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WaitForSubAgentsArgs {}
+
 #[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct DelegateArgs {
@@ -392,10 +442,10 @@ pub struct DelegateArgs {
     #[serde(default)]
     pub code_in: Option<String>,
     /// OH-TF-3: a task's named inputs, at most 8 keys; each text 1–4,000 characters, a list at most
-    /// 20 items. A document is "<link name>: <relative path>". Only when the person's latest message
-    /// names the task (OH-TF-5); for a request in their own words, give a brief and no inputs.
+    /// 20 items. A document is "<link name>: <relative path>". A task's named inputs, filled from the
+    /// request. The form opens only when the person's latest message names the task (OH-TF-5).
     // spec: ordin-desktop/components/OrdinHost#OH-TF-3
-    // spec: ordin-desktop/components/OrdinHost#OH-TF-5
+    // spec: ordin-desktop/components/OrdinHost#OH-CMD-4
     #[serde(default)]
     pub inputs: Option<std::collections::BTreeMap<String, TaskInputText>>,
     /// OH-ACC-3: the work changes a linked document (SharePoint or Confluence); the person is asked for
@@ -409,6 +459,12 @@ pub struct DelegateArgs {
     #[serde(default)]
     #[schemars(schema_with = "crate::output_folder::kind_schema")]
     pub kind: Option<String>,
+    /// OH-SAVE-1: where the person said the result goes, 1–1,000 characters, as
+    /// `<place name>/<folder path>` (the form `find_files` shows) or `<place name>` alone for the
+    /// place's top. Only when the person's message names it.
+    // spec: ordin-desktop/components/OrdinHost#OH-SAVE-1
+    #[serde(default)]
+    pub save_in: Option<String>,
 }
 
 /// One value of `delegate`'s `inputs`: a text, or a list of texts for a documents input (OH-TF-3).
@@ -434,6 +490,11 @@ pub struct EscalateArgs {
     /// 0–500.
     #[serde(default)]
     pub recommendation: Option<String>,
+    /// OH-AU-8: none, or 2–4 distinct choices of 1–200 characters each; with choices, a
+    /// `recommendation` must be one of them.
+    // spec: ordin-desktop/components/OrdinHost#OH-AU-8
+    #[serde(default)]
+    pub choices: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
@@ -448,6 +509,58 @@ pub enum DecideArgs {
     Condition { path: String, reason: String },
     /// 1–4,000.
     Question { answer: String },
+    /// OH-AU-3, OH-DR-4: one verdict per option, one per principle and one per guideline, in the
+    /// order asked, and whether the choice changes the result in a way the person would notice.
+    // spec: ordin-desktop/components/OrdinHost#OH-AU-3
+    // spec: ordin-desktop/components/OrdinHost#OH-DR-4
+    Options {
+        options: Vec<OptionVerdictArg>,
+        principles: Vec<PrincipleVerdictArg>,
+        guidelines: Vec<GuidelineVerdictArg>,
+        matters: bool,
+    },
+}
+
+/// OH-AU-3: which boundary an option breaks, if any (1-based positions).
+#[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OptionVerdictArg {
+    pub option: u8,
+    #[serde(default)]
+    pub breaks_boundary: Option<u8>,
+    /// OH-DR-4: deletes, overwrites or sends something that cannot be taken back.
+    // spec: ordin-desktop/components/OrdinHost#OH-DR-4
+    pub destructive: bool,
+    /// OH-DR-4: does more than, or other than, what the person asked for.
+    pub widens_scope: bool,
+}
+
+/// OH-AU-3: which option a principle favours; `reason` 1–300.
+#[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PrincipleVerdictArg {
+    pub principle: u8,
+    pub favours: FavoursArg,
+    pub reason: String,
+}
+
+/// OH-DR-4: which option a guideline favours; `reason` 1–300.
+// spec: ordin-desktop/components/OrdinHost#OH-DR-4
+#[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GuidelineVerdictArg {
+    pub guideline: u8,
+    pub favours: FavoursArg,
+    pub reason: String,
+}
+
+/// OH-AU-3: `{ "option": k }`, `"tie"` or `"not_relevant"`.
+#[derive(Debug, Clone, Copy, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FavoursArg {
+    Option(u8),
+    Tie,
+    NotRelevant,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize, schemars::JsonSchema)]
@@ -455,6 +568,33 @@ pub enum DecideArgs {
 pub enum CheckVerdictArg {
     CarryOn,
     Shortfall,
+}
+
+/// OH-TRI-3: the two shapes `estimate_work` compares; ranges are checked by the call.
+// spec: ordin-desktop/components/OrdinHost#OH-TRI-3
+#[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EstimateWorkArgs {
+    pub crew: EstimateCrewShape,
+    pub workflow: EstimateWorkflowShape,
+}
+
+#[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EstimateCrewShape {
+    /// 1–8.
+    pub members: u32,
+    /// 1–50.
+    pub max_rounds: u32,
+}
+
+#[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EstimateWorkflowShape {
+    /// 1–50.
+    pub agent_steps: u32,
+    /// 0–50.
+    pub ordin_turns: u32,
 }
 
 #[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
@@ -650,6 +790,52 @@ pub struct WritePageArgs {
 pub struct FindAgentArgs {
     /// 1–500.
     pub need: String,
+}
+
+/// OH-TALK-1: `task_progress(run_id?, lines?)`.
+// spec: ordin-desktop/components/OrdinHost#OH-TALK-1
+#[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TaskProgressArgs {
+    /// The task's run; without it, every task still running in the workspace.
+    #[serde(default)]
+    pub run_id: Option<RunId>,
+    /// 1–20, default 5.
+    #[serde(default)]
+    pub lines: Option<u32>,
+}
+
+/// OH-TALK-1: `tell_task(run_id, note)`.
+// spec: ordin-desktop/components/OrdinHost#OH-TALK-1
+#[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TellTaskArgs {
+    pub run_id: RunId,
+    /// 1–4,000 characters.
+    pub note: String,
+}
+
+/// OH-FIND-2: `find_files(name, limit?)`.
+// spec: ordin-desktop/components/OrdinHost#OH-FIND-2
+#[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FindFilesArgs {
+    /// 1–200 characters, trimmed.
+    pub name: String,
+    /// 1–50, default 20.
+    #[serde(default)]
+    pub limit: Option<u32>,
+}
+
+/// `hand_to_agent` (OH-DC-1): the agent instance that takes the conversation, and its brief.
+// spec: ordin-desktop/components/OrdinHost#OH-DC-1
+#[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct HandToAgentArgs {
+    /// A key from the agent directory.
+    pub agent: AgentInstanceId,
+    /// 1–8,000 characters, with "The person's words:" (OH-DR-8).
+    pub brief: String,
 }
 
 #[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]

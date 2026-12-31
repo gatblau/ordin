@@ -31,6 +31,11 @@
   // SM-GR-2: the Documents row's **New folder…** makes a group (`workspaces.create_group`); a This computer
   // folder's root row keeps `files.create_folder`.
   // spec: ordin-desktop/components/ScreensModule#SM-GR-2
+  //
+  // SM-TW-SY-16: a team workspace's documents folders are rows after the top-level links, opened and
+  // browsed as a This computer folder's link is; a line under Documents says when a linked local folder
+  // became part of the team workspace, until the person dismisses it.
+  // spec: ordin-desktop/components/ScreensModule#SM-TW-SY-16
   import { askOrdin, isWaitingForServer, menuOf, type MenuText } from '../blocks/ask';
   import { answers } from '../backend/groups';
   import { t } from '../i18n/fluent';
@@ -50,10 +55,13 @@
   import { FolderActions } from './folder-actions.svelte';
   import FolderDialogs from './FolderDialogs.svelte';
   import FolderLine from './FolderLine.svelte';
-  import { openFolder, setUnfolded, type FolderTarget } from './folders.svelte';
+  import { focusKey, openFolder, setUnfolded, type FolderTarget } from './folders.svelte';
   import { SvelteMap } from 'svelte/reactivity';
   import { endLinkDrag, fileLink, filedLinks, linkDrag, linkDragOver, linksIn, startLinkDrag } from './filing.svelte';
   import FolderPicker from './FolderPicker.svelte';
+  import { joinedLine, TeamDocuments } from './team-documents.svelte';
+  import { offersTeamWorkspace } from '../views/fixed/team-workspace.svelte';
+  import type { TeamDocumentsFolderView } from '../service-api/types.gen';
 
   interface Props {
     backend: BackendState;
@@ -131,6 +139,8 @@
     if (placeId === ownFolder?.id) open = true;
     const link = model.links.find((l) => l.place_id === placeId);
     if (link !== undefined && !itemsOpen.includes(link.id)) itemsOpen = [...itemsOpen, link.id];
+    const team = teamDocs?.folders.find((f) => f.place_id === placeId);
+    if (team !== undefined && !teamOpen.includes(team.key)) teamOpen = [...teamOpen, team.key];
   });
   const canShow = $derived(answers(backend, 'files.show_in_folder'));
   /** A root row that may be moved into: the own folder, or a This computer folder that is not a code repository. */
@@ -258,6 +268,21 @@
     if (open && listsLinks) void model.load();
   });
 
+  // SM-TW-SY-16: read on first drawing and on workspace_changed.
+  // svelte-ignore state_referenced_locally
+  const teamDocs = offersTeamWorkspace(backend, 'team_knowledge.status') ? new TeamDocuments(backend.handle, workspaceId) : null;
+  $effect(() => {
+    void revision;
+    if (teamDocs !== null) void teamDocs.load();
+  });
+  /** The team documents folders opened in the tree, by key. */
+  let teamOpen = $state<string[]>([]);
+  function openTeamFolder(folder: TeamDocumentsFolderView): void {
+    menuFor = null;
+    if (app !== null) openScreen(app, backend.id, workspaceId, makeKey(SCREEN_IDS.documents, folder.place_id), { title: folder.name });
+    teamOpen = teamOpen.includes(folder.key) ? teamOpen.filter((k) => k !== folder.key) : [...teamOpen, folder.key];
+  }
+
   function openDocuments(): void {
     open = !open;
     if (app !== null) openScreen(app, backend.id, workspaceId, SCREEN_IDS.documents);
@@ -322,7 +347,7 @@
 
 <div role="treeitem" aria-selected="false" aria-expanded={listsLinks ? open : undefined} tabindex="-1" class="tree-leaf">
   <div class="tree-line">
-    <button type="button" class="tree-row" class:drop-target={dropOn === 'documents'} ondragover={documentsDragOver} ondragleave={() => (dropOn = null)} ondrop={(e) => void documentsDrop(e)} onclick={openDocuments} oncontextmenu={(e) => { if (ownFolder === null) return; e.preventDefault(); menuFor = 'own'; }}><span class="icon-tile"><Icon name="docs" /></span>{t('tree-documents')}</button>
+    <button type="button" class="tree-row" data-row-key={ownFolder === null ? undefined : focusKey(ownFolder.id, '')} class:drop-target={dropOn === 'documents'} ondragover={documentsDragOver} ondragleave={() => (dropOn = null)} ondrop={(e) => void documentsDrop(e)} onclick={openDocuments} oncontextmenu={(e) => { if (ownFolder === null) return; e.preventDefault(); menuFor = 'own'; }}><span class="icon-tile"><Icon name="docs" /></span>{t('tree-documents')}</button>
     {#if canAdd || ownFolder !== null}
       <span class="tree-actions" class:shown={menuFor === 'own'}>
         {#if canAdd}<button type="button" class="tree-action" aria-label={t('tree-add-documents')} title={t('tree-add-documents')} onclick={addDocuments}><Icon name="plus" /></button>{/if}
@@ -336,6 +361,13 @@
     {/if}
   </div>
   <ErrorLine error={linkDropError} />
+  {#if teamDocs !== null && teamDocs.lines.length > 0}
+    <div class="team-docs-lines" role="status" aria-live="polite">
+      {#each teamDocs.lines as line (line.key)}
+        <p class="team-docs-line"><span>{joinedLine(line)}</span><button type="button" onclick={() => teamDocs.dismiss(line.key)}>{t('team-docs-folder-dismiss')}</button></p>
+      {/each}
+    </div>
+  {/if}
   {#if ownFolder !== null}{@render dropLines(ownFolder.id)}<FolderLine actions={folders} placeId={ownFolder.id} folder="" />{/if}
   {#if open && listsLinks}
     <ErrorLine error={model.error} onretry={() => void model.load()} />
@@ -359,8 +391,36 @@
         {#each docLinks as link (link.id)}{@render linkRow(link, 0)}{/each}
       </div>
     {/if}
+    {#if teamDocs !== null && teamDocs.folders.length > 0}
+      <div role="group" class="tree-group">
+        {#each teamDocs.folders as folder (folder.key)}{@render teamFolderRow(folder)}{/each}
+      </div>
+    {/if}
   {/if}
 </div>
+
+{#snippet teamFolderRow(folder: TeamDocumentsFolderView)}
+  {@const target = { placeId: folder.place_id, folder: '', name: folder.name }}
+  {@const menuKeyOf = `team:${folder.key}`}
+  <div role="treeitem" aria-selected="false" tabindex="-1" class="tree-leaf" aria-expanded={teamOpen.includes(folder.key)}>
+    <div class="tree-line">
+      <button type="button" class="tree-row leaf tree-link" data-row-key={focusKey(folder.place_id, '')} class:drop-target={dropOn === folder.place_id} ondragover={(e) => rowDragOver(e, target)} ondragleave={() => (dropOn = null)} ondrop={(e) => void rowDrop(e, target)} onclick={() => openTeamFolder(folder)} oncontextmenu={(e) => { e.preventDefault(); e.stopPropagation(); menuFor = menuKeyOf; }}><span class="icon-tile"><Icon name="folder" /></span><span class="tree-link-name">{folder.name}</span></button>
+      <span class="tree-actions" class:shown={menuFor === menuKeyOf}>
+        <button type="button" class="tree-action" aria-haspopup="menu" aria-expanded={menuFor === menuKeyOf} aria-label={t('more-actions-for', { name: folder.name })} title={t('more-actions-tip')} onclick={() => (menuFor = menuFor === menuKeyOf ? null : menuKeyOf)}><Icon name="more" /></button>
+      </span>
+      {#if menuFor === menuKeyOf}
+        <div role="menu" tabindex="-1" class="tree-menu-list" aria-label={t('tree-node-menu', { name: folder.name })} onkeydown={menuKey} use:focusFirst>
+          {@render rootItems(rootOf(folder.place_id, folder.name))}
+        </div>
+      {/if}
+    </div>
+    {@render dropLines(folder.place_id)}
+    <FolderLine actions={folders} placeId={folder.place_id} folder="" />
+    {#if teamOpen.includes(folder.key)}
+      <TreeFolder {backend} {workspaceId} placeId={folder.place_id} depth={1} movable />
+    {/if}
+  </div>
+{/snippet}
 
 {#snippet linksHere(folder: string, depth: number)}
   {#each linksAt(folder) as link (link.id)}{@render linkRow(link, depth)}{/each}
@@ -373,7 +433,7 @@
   -->
   <div role="treeitem" aria-selected="false" tabindex="-1" class="tree-leaf" aria-expanded={pages[link.id] != null && !pages[link.id]?.hasChildren ? undefined : itemsOpen.includes(link.id)} draggable={canFile && link.state === 'active'} ondragstart={(e) => { e.stopPropagation(); if (canFile && link.state === 'active') startLinkDrag(e, link); }} ondragend={(e) => { e.stopPropagation(); endLinkDrag(); }}>
     <div class="tree-line">
-      <button type="button" class="tree-row leaf tree-link" style={indent} class:drop-target={dropOn === link.place_id && hasPlace(link)} ondragover={(e) => { if (linkMovable(link.kind) && hasPlace(link)) rowDragOver(e, linkTarget); }} ondragleave={() => (dropOn = null)} ondrop={(e) => { if (linkMovable(link.kind) && hasPlace(link)) void rowDrop(e, linkTarget); }} onclick={() => openLink(link)} oncontextmenu={(e) => { if (!hasMenu(link)) return; e.preventDefault(); e.stopPropagation(); menuFor = link.id; }}><span class="icon-tile" data-tint={LINK_KIND_ICON[link.kind]?.tint}><Icon name={LINK_KIND_ICON[link.kind]?.icon ?? 'docs'} /></span><span class="tree-link-name">{link.display_name}</span></button>
+      <button type="button" class="tree-row leaf tree-link" data-row-key={hasPlace(link) ? focusKey(link.place_id ?? '', '') : undefined} style={indent} class:drop-target={dropOn === link.place_id && hasPlace(link)} ondragover={(e) => { if (linkMovable(link.kind) && hasPlace(link)) rowDragOver(e, linkTarget); }} ondragleave={() => (dropOn = null)} ondrop={(e) => { if (linkMovable(link.kind) && hasPlace(link)) void rowDrop(e, linkTarget); }} onclick={() => openLink(link)} oncontextmenu={(e) => { if (!hasMenu(link)) return; e.preventDefault(); e.stopPropagation(); menuFor = link.id; }}><span class="icon-tile" data-tint={LINK_KIND_ICON[link.kind]?.tint}><Icon name={LINK_KIND_ICON[link.kind]?.icon ?? 'docs'} /></span><span class="tree-link-name">{link.display_name}</span></button>
       {#if hasMenu(link)}
         <span class="tree-actions" class:shown={menuFor === link.id}>
           <button type="button" class="tree-action" aria-haspopup="menu" aria-expanded={menuFor === link.id} aria-label={t('more-actions-for', { name: link.display_name })} title={t('more-actions-tip')} onclick={() => (menuFor = menuFor === link.id ? null : link.id)}><Icon name="more" /></button>
@@ -422,6 +482,7 @@
 
 {#snippet rootItems(target: FolderTarget)}
   <button type="button" role="menuitem" onclick={() => openRoot(target)}><Icon name="open" />{t('folder-open')}</button>
+  {#if folders.canCreateDocumentIn(target.placeId, target.folder)}<button type="button" role="menuitem" onclick={() => { menuFor = null; folders.startDocument(target); }}><Icon name="page" />{t('doc-new')}</button>{/if}
   {#if folders.canCreateIn(target.placeId, target.folder)}<button type="button" role="menuitem" onclick={() => { menuFor = null; folders.startNew(target); }}><Icon name="folder" />{t('folder-new')}</button>{/if}
   {#if folders.canAdd}<button type="button" role="menuitem" onclick={() => { menuFor = null; void folders.startAdd(target); }}><Icon name="plus" />{t('files-add')}</button>{/if}
   {#if canShow}<button type="button" role="menuitem" onclick={() => void showRoot(target.placeId)}><Icon name="folder" />{showInFolderText()}</button>{/if}
@@ -497,6 +558,17 @@
   .drop-target {
     outline: 2px solid var(--color-focus, currentColor);
     outline-offset: -2px;
+  }
+  .team-docs-lines {
+    padding-inline-start: calc(2px + 28px + 23px);
+    margin: 0;
+  }
+  .team-docs-line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-06);
+    align-items: baseline;
+    margin: 0;
   }
   .tree-link-name {
     flex: 1;

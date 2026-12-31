@@ -107,6 +107,17 @@ pub trait SupervisorPort: Send + Sync {
     ) -> Result<ordin_runtime_adapter::AskAnswer, DepError> {
         Err(DepError::new("RA_VERB_NOT_OFFERED", false))
     }
+    /// SUP-SA-1: the runs of tasks `run_id` delegated that are not yet in a final state. A
+    /// stand-in with no Supervisor knows none.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-SA-1
+    async fn children(&self, _run_id: RunId) -> Result<Vec<RunId>, DepError> {
+        Ok(Vec::new())
+    }
+    /// SUP-SA-2: the run waits for `n` sub-agents in an open `wait_for_sub_agents` call.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-SA-2
+    fn set_waiting(&self, _run_id: RunId, _n: u32) {}
+    /// SUP-SA-2: the run's `wait_for_sub_agents` call returned.
+    fn clear_waiting(&self, _run_id: RunId) {}
 }
 
 pub struct RealSupervisor(pub Arc<ordin_session_supervisor::SessionSupervisor>);
@@ -180,6 +191,15 @@ impl SupervisorPort for RealSupervisor {
             .tell(run_id, text)
             .await
             .map_err(|e| DepError::of(&e))
+    }
+    async fn children(&self, run_id: RunId) -> Result<Vec<RunId>, DepError> {
+        self.0.children(run_id).await.map_err(|e| DepError::of(&e))
+    }
+    fn set_waiting(&self, run_id: RunId, n: u32) {
+        self.0.set_waiting(run_id, n);
+    }
+    fn clear_waiting(&self, run_id: RunId) {
+        self.0.clear_waiting(run_id);
     }
 }
 
@@ -293,6 +313,8 @@ pub struct DirectoryAgent {
     pub agent_instance_id: AgentInstanceId,
     pub display_name: String,
     pub description: String,
+    /// What the agent is for (PackageInspector.md PI-DIR-1), at most 8.
+    pub use_cases: Vec<ordin_package_inspector::DirectoryUseCase>,
     pub plugin_name: Option<String>,
     pub commands: Vec<DirectoryCommand>,
     pub skills: Vec<String>,
@@ -320,6 +342,11 @@ pub trait InspectorPort: Send + Sync {
         &self,
         id: AgentInstanceId,
     ) -> Result<Option<DeclaredMemory>, DepError>;
+    /// OH-DC-1: whether the agent's package declares `conversation: direct` (AM-DC-1), read from
+    /// its parsed package model.
+    // spec: ordin-desktop/components/OrdinHost#OH-DC-1
+    #[cfg_attr(not(feature = "authoring"), allow(dead_code))]
+    async fn conversation_direct(&self, id: AgentInstanceId) -> Result<bool, DepError>;
 }
 
 pub struct RealInspector(pub Arc<ordin_package_inspector::PackageInspector>);
@@ -338,6 +365,7 @@ impl InspectorPort for RealInspector {
                 agent_instance_id: e.agent_instance_id,
                 display_name: e.display_name,
                 description: e.description,
+                use_cases: e.use_cases,
                 plugin_name: e.plugin_name,
                 commands: e
                     .tasks
@@ -382,13 +410,26 @@ impl InspectorPort for RealInspector {
             store_location: c.store_location,
         }))
     }
+    // spec: ordin-desktop/components/OrdinHost#OH-DC-1
+    async fn conversation_direct(&self, id: AgentInstanceId) -> Result<bool, DepError> {
+        self.0
+            .model(id)
+            .await
+            .map(|m| m.conversation == ordin_package_inspector::ConversationStyle::Direct)
+            .map_err(|e| DepError::of(&e))
+    }
 }
 
 // ---------------------------------------------------------------- X-6 Usage Planner
 
 #[async_trait::async_trait]
 pub trait UsagePort: Send + Sync {
-    fn choose_talking(&self, harness: ordin_types::wire::run::AdapterKind) -> Option<LevelChoice>;
+    /// OH-DR-9: the level of Ordin's own conversation session (UsagePlanner.md UP-OR-1); an `Err`
+    /// carries the Usage Planner's code.
+    fn choose_ordin(
+        &self,
+        harness: ordin_types::wire::run::AdapterKind,
+    ) -> Result<LevelChoice, DepError>;
     async fn may_start_ordin_work(&self) -> Result<(), DepError>;
     fn should_summarise(
         &self,
@@ -409,8 +450,11 @@ pub struct RealUsage(pub Arc<ordin_usage_planner::UsagePlanner>);
 
 #[async_trait::async_trait]
 impl UsagePort for RealUsage {
-    fn choose_talking(&self, harness: ordin_types::wire::run::AdapterKind) -> Option<LevelChoice> {
-        Some(self.0.choose(WorkKind::Talking, harness))
+    fn choose_ordin(
+        &self,
+        harness: ordin_types::wire::run::AdapterKind,
+    ) -> Result<LevelChoice, DepError> {
+        self.0.choose_ordin(harness).map_err(|e| DepError::of(&e))
     }
     async fn may_start_ordin_work(&self) -> Result<(), DepError> {
         self.0
@@ -547,6 +591,27 @@ pub trait WorkspacesPort: Send + Sync {
     /// OH-OUT-4 (X-7 `get`): the workspace's own folder, `own_folder_place_id`.
     // spec: ordin-desktop/components/OrdinHost#OH-OUT-4
     async fn own_folder(&self, id: WorkspaceId) -> Result<PlaceId, DepError>;
+    /// OH-AU-2 (WorkspaceService.md WS-PR-3): the workspace's principles, boundaries and switch.
+    // spec: ordin-desktop/components/OrdinHost#OH-AU-2
+    async fn principles(
+        &self,
+        id: WorkspaceId,
+    ) -> Result<ordin_workspaces::WorkspacePrinciples, DepError>;
+    /// Whether the person has Minutes shown in the workspace; a workspace whose choice cannot be read has.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-FN-2
+    async fn minutes_shown(&self, _id: WorkspaceId) -> bool {
+        true
+    }
+    /// OH-AF-1 (WorkspaceService.md WS-AF-1): saves a file a handed task left in its agent's own
+    /// folder with the workspace's results, as written by `run_id`; answers (place, path).
+    // spec: ordin-desktop/components/OrdinHost#OH-AF-1
+    async fn save_from_agent_folder(
+        &self,
+        id: WorkspaceId,
+        name: &str,
+        bytes: Vec<u8>,
+        run_id: RunId,
+    ) -> Result<(PlaceId, String), DepError>;
 }
 
 /// OH-WC-1: whether a link's changed items are named to Ordin — the links whose changes the Push
@@ -701,6 +766,19 @@ impl WorkspacesPort for RealWorkspaces {
             .map(|_| ())
             .map_err(|e| DepError::of(&e))
     }
+    async fn save_from_agent_folder(
+        &self,
+        id: WorkspaceId,
+        name: &str,
+        bytes: Vec<u8>,
+        run_id: RunId,
+    ) -> Result<(PlaceId, String), DepError> {
+        self.0
+            .save_from_agent_folder(id, name, bytes::Bytes::from(bytes), run_id)
+            .await
+            .map(|r| (r.place_id, r.relative_path))
+            .map_err(|e| DepError::of(&e))
+    }
     async fn results_folder(&self, id: WorkspaceId) -> Result<Option<PlaceId>, DepError> {
         self.0
             .results_folder(id)
@@ -719,6 +797,20 @@ impl WorkspacesPort for RealWorkspaces {
             .await
             .map(|w| w.own_folder_place_id)
             .map_err(|e| DepError::of(&e))
+    }
+    // spec: ordin-desktop/components/OrdinHost#OH-AU-2
+    async fn principles(
+        &self,
+        id: WorkspaceId,
+    ) -> Result<ordin_workspaces::WorkspacePrinciples, DepError> {
+        self.0.principles(id).await.map_err(|e| DepError::of(&e))
+    }
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-FN-2
+    async fn minutes_shown(&self, id: WorkspaceId) -> bool {
+        let shown = self.0.functions(id).await;
+        shown.map_or(true, |f| {
+            f.contains(&ordin_workspaces::WorkspaceFunction::Minutes)
+        })
     }
 }
 
@@ -754,6 +846,8 @@ pub trait JournalPort: Send + Sync {
     /// OH-DLG-2: the code a run ended with — the newest `run_code` entry's `data.code`
     /// (SessionSupervisor.md SA-SUP-END-1); None when the run journalled none.
     async fn run_code(&self, run_id: RunId) -> Result<Option<String>, DepError>;
+    /// OH-TALK-2: the newest `limit` progress lines of a run, oldest first (JA-PG-1).
+    async fn progress_lines(&self, run_id: RunId, limit: u32) -> Result<Vec<String>, DepError>;
 }
 
 /// OH-CLS-1: the most `unknown_outcome` actions read at one start.
@@ -860,6 +954,20 @@ impl JournalPort for RealJournal {
             })
             .map_err(|e| DepError::of(&e))
     }
+    // spec: ordin-desktop/components/JournalAndArtefactStore#JA-PG-1
+    async fn progress_lines(&self, run_id: RunId, limit: u32) -> Result<Vec<String>, DepError> {
+        self.0
+            .progress_of(run_id, limit)
+            .await
+            .map(|events| {
+                events
+                    .iter()
+                    .filter_map(|e| e.data.get("progress")?.get("line")?.as_str())
+                    .map(str::to_owned)
+                    .collect()
+            })
+            .map_err(|e| DepError::of(&e))
+    }
     async fn unknown_outcome_runs(&self) -> Result<Vec<RunId>, DepError> {
         let mut runs = Vec::new();
         let mut read = 0usize;
@@ -893,6 +1001,11 @@ impl JournalPort for RealJournal {
 #[async_trait::async_trait]
 pub trait CataloguePort: Send + Sync {
     async fn ensure_ready(&self, id: AgentInstanceId) -> Result<(), DepError>;
+    /// OH-DLG-4: whether the instance's update waits for the person's choice; false when unread.
+    // spec: ordin-desktop/components/OrdinHost#OH-DLG-4
+    async fn update_waits(&self, _id: AgentInstanceId) -> bool {
+        false
+    }
     async fn pending_choices(&self, id: AgentInstanceId) -> Result<Vec<PendingChoice>, DepError>;
     async fn record_answer(&self, input: ChangeChoiceInput) -> Result<(), DepError>;
     async fn match_workflow_agent(
@@ -918,20 +1031,51 @@ pub trait CataloguePort: Send + Sync {
         need: &str,
     ) -> Result<Vec<AgentFound>, DepError>;
     async fn check_proposal(&self, repo: AgentRepositoryId, agent: &str) -> Result<(), DepError>;
+    /// OH-WF-4: (repository, identifier, version, name) of the offered library agent at that address.
+    async fn library_agent(
+        &self,
+        repository: AgentRepositoryId,
+        identifier: &str,
+    ) -> Result<(AgentRepositoryRef, String, String, String), DepError>;
     async fn can_send_email(&self, id: AgentInstanceId) -> bool;
     async fn add_trial(&self, input: TrialInput) -> Result<AgentInstanceId, DepError>;
+    /// OH-SA-1 (PackageCatalogue.md PKG-SA-5): the instance's direct sub-agents; empty for an
+    /// instance with none.
+    // spec: ordin-desktop/components/OrdinHost#OH-SA-1
+    async fn sub_agents(
+        &self,
+        _id: AgentInstanceId,
+    ) -> Result<Vec<ordin_package_catalogue::InstalledSubAgent>, DepError> {
+        Ok(Vec::new())
+    }
 }
 
 pub struct RealCatalogue(pub Arc<ordin_package_catalogue::PackageCatalogue>);
 
 #[async_trait::async_trait]
 impl CataloguePort for RealCatalogue {
+    async fn sub_agents(
+        &self,
+        id: AgentInstanceId,
+    ) -> Result<Vec<ordin_package_catalogue::InstalledSubAgent>, DepError> {
+        self.0
+            .get(id)
+            .await
+            .map(|agent| agent.sub_agents)
+            .map_err(|e| DepError::of(&e))
+    }
     async fn ensure_ready(&self, id: AgentInstanceId) -> Result<(), DepError> {
         self.0
             .ensure_ready(id)
             .await
             .map(|_| ())
             .map_err(|e| DepError::of(&e))
+    }
+    async fn update_waits(&self, id: AgentInstanceId) -> bool {
+        self.0.get(id).await.is_ok_and(|agent| {
+            agent.instance.status
+                == ordin_types::domain::agents::AgentInstanceStatus::UpdateAwaitingChoice
+        })
     }
     async fn pending_choices(&self, id: AgentInstanceId) -> Result<Vec<PendingChoice>, DepError> {
         self.0
@@ -990,6 +1134,17 @@ impl CataloguePort for RealCatalogue {
     async fn check_proposal(&self, repo: AgentRepositoryId, agent: &str) -> Result<(), DepError> {
         self.0
             .check_proposal(repo, agent)
+            .await
+            .map_err(|e| DepError::of(&e))
+    }
+    // spec: ordin-desktop/components/OrdinHost#OH-WF-4
+    async fn library_agent(
+        &self,
+        repository: AgentRepositoryId,
+        identifier: &str,
+    ) -> Result<(AgentRepositoryRef, String, String, String), DepError> {
+        self.0
+            .library_agent(repository, identifier)
             .await
             .map_err(|e| DepError::of(&e))
     }
@@ -1086,10 +1241,24 @@ impl MemoryPort for RealMemory {
         who: MemoryCaller,
         input: RecallInput,
     ) -> Result<RecallResult, DepError> {
-        self.0
-            .recall(who, input)
-            .await
-            .map_err(|e| DepError::of(&e))
+        let folders = input.folders.clone().unwrap_or_default();
+        let workspace_id = match &who {
+            MemoryCaller::Ordin { workspace_id, .. } => Some(*workspace_id),
+            _ => None,
+        };
+        match self.0.recall(who, input).await {
+            Ok(result) => Ok(result),
+            // spec: ordin-desktop/components/OrdinHost#OH-RCF-1
+            // The model gets the Memory Service's sentence naming the folder, not the bare code.
+            Err(e) if e.code() == "MEM_FOLDER_UNKNOWN" => {
+                let mut dep = DepError::of(&e);
+                if let Some(ws) = workspace_id {
+                    dep.message = self.0.folder_unknown_sentence(ws, &folders).await;
+                }
+                Err(dep)
+            }
+            Err(e) => Err(DepError::of(&e)),
+        }
     }
     fn set_agent_rules(
         &self,
@@ -1288,7 +1457,10 @@ pub trait ProjectsPort: Send + Sync {
     async fn start_coding_task(
         &self,
         req: ordin_projects::StartCodingTask,
-    ) -> Result<CodingTaskId, DepError>;
+    ) -> Result<StartedCoding, DepError>;
+    /// Returns once the waiting coding task has started on its branch (ProjectService.md PRJ-FBR-3).
+    // spec: ordin-desktop/components/OrdinHost#OH-FBR-2
+    async fn wait_for_start(&self, task: CodingTaskId) -> Result<(), DepError>;
     /// True when a coding task was started for the task (ProjectService.md PROJ-ORIG-1, OH-TA-1).
     async fn is_coding_task(&self, task_id: TaskId) -> Result<bool, DepError>;
     async fn list_files(
@@ -1309,6 +1481,14 @@ pub trait ProjectsPort: Send + Sync {
     async fn default_branch(&self, host: &str, repository: &str) -> Result<String, DepError>;
 }
 
+/// A coding task as `start_coding_task` left it: started, or waiting behind the run whose request
+/// `waiting_for` holds (ProjectService.md PRJ-FBR-3; OH-FBR-2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StartedCoding {
+    pub id: CodingTaskId,
+    pub waiting_for: Option<String>,
+}
+
 pub struct RealProjects(pub Arc<ordin_projects::ProjectService>);
 
 #[async_trait::async_trait]
@@ -1326,12 +1506,51 @@ impl ProjectsPort for RealProjects {
     async fn start_coding_task(
         &self,
         req: ordin_projects::StartCodingTask,
-    ) -> Result<CodingTaskId, DepError> {
-        self.0
+    ) -> Result<StartedCoding, DepError> {
+        let started = self
+            .0
             .start_coding_task(req)
             .await
-            .map(|s| s.task.id)
-            .map_err(|e| DepError::of(&e))
+            .map_err(|e| DepError::of(&e))?;
+        let waiting_for = match started.task.queued_behind {
+            Some(ahead) if started.task.state == ordin_types::domain::CodingTaskState::Waiting => {
+                Some(
+                    self.0
+                        .coding_task(ahead)
+                        .await
+                        .map(|t| t.request.lines().next().unwrap_or_default().to_owned())
+                        .unwrap_or_default(),
+                )
+            }
+            _ => None,
+        };
+        Ok(StartedCoding {
+            id: started.task.id,
+            waiting_for,
+        })
+    }
+    async fn wait_for_start(&self, task: CodingTaskId) -> Result<(), DepError> {
+        let mut starts = self.0.subscribe_task_starts();
+        loop {
+            let state = self
+                .0
+                .coding_task(task)
+                .await
+                .map_err(|e| DepError::of(&e))?
+                .state;
+            if state != ordin_types::domain::CodingTaskState::Waiting {
+                return Ok(());
+            }
+            match starts.recv().await {
+                Ok(id) if id == task => return Ok(()),
+                Ok(_) | Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
+                Err(tokio::sync::broadcast::error::RecvError::Closed) => {
+                    return Err(DepError::of(
+                        &ordin_projects::ProjectError::TaskStateInvalid,
+                    ))
+                }
+            }
+        }
     }
     async fn is_coding_task(&self, task_id: TaskId) -> Result<bool, DepError> {
         self.0
@@ -1440,6 +1659,28 @@ pub trait FilesPort: Send + Sync {
         from: &str,
         to_folder: &str,
     ) -> Result<String, DepError>;
+    /// OH-FIND-2 (FileService.md `search`): name matches first, newest change first, then text
+    /// matches, with the index's coverage of `place_ids`.
+    // spec: ordin-desktop/components/OrdinHost#OH-FIND-2
+    async fn search(
+        &self,
+        place_ids: &[PlaceId],
+        query: &str,
+        limit: u32,
+    ) -> Result<ordin_files::SearchResults, DepError>;
+    /// OH-DEST-1 (X-27 `create_folder`, FileService.md FS-FO-5): one folder `name` in `parent` of
+    /// the place; an existing folder answers `FILE_MOVE_NAME_TAKEN`.
+    // spec: ordin-desktop/components/OrdinHost#OH-DEST-1
+    async fn create_folder(
+        &self,
+        place_id: PlaceId,
+        parent: &str,
+        name: &str,
+    ) -> Result<(), DepError>;
+    /// OH-DEST-3 (FileService.md FS-GR-1): removes a folder of a workspace's own folder that holds
+    /// nothing; a folder that holds anything answers `FILE_FOLDER_NOT_EMPTY`.
+    // spec: ordin-desktop/components/OrdinHost#OH-DEST-3
+    async fn remove_empty_folder(&self, place_id: PlaceId, path: &str) -> Result<(), DepError>;
 }
 
 pub struct RealFiles(pub Arc<ordin_files::FileService>);
@@ -1531,6 +1772,35 @@ impl FilesPort for RealFiles {
             .map(|m| m.path)
             .map_err(|e| DepError::of(&e))
     }
+    async fn search(
+        &self,
+        place_ids: &[PlaceId],
+        query: &str,
+        limit: u32,
+    ) -> Result<ordin_files::SearchResults, DepError> {
+        self.0
+            .search(place_ids, query, limit)
+            .await
+            .map_err(|e| DepError::of(&e))
+    }
+    async fn create_folder(
+        &self,
+        place_id: PlaceId,
+        parent: &str,
+        name: &str,
+    ) -> Result<(), DepError> {
+        self.0
+            .create_folder(place_id, parent, name)
+            .await
+            .map(|_| ())
+            .map_err(|e| DepError::of(&e))
+    }
+    async fn remove_empty_folder(&self, place_id: PlaceId, path: &str) -> Result<(), DepError> {
+        self.0
+            .remove_empty_folder(place_id, path)
+            .await
+            .map_err(|e| DepError::of(&e))
+    }
 }
 
 // ---------------------------------------------------------------- X-30 Localisation
@@ -1569,14 +1839,38 @@ pub enum LocMessage {
     DoingRemember,
     DoingWritePage,
     DoingShow,
+    DoingFindFiles,
+    /// OH-WK-5: Ordin compares the cost of a crew and a workflow.
+    DoingEstimateWork,
     /// OH-SIL-1: a turn of Ordin's that ended without an answer.
     TurnNoAnswer,
+    /// OH-SIL-5: a turn without an answer while delegated tasks are still running; `agents` is
+    /// their agents' names, joined with ", ".
+    TurnNoAnswerStillWorking {
+        agents: String,
+    },
     /// OH-SIL-2: a delegated task Ordin can no longer follow.
     TaskLost {
         agent: String,
     },
+    /// OH-DR-9: Ordin's own model level is not available, so no session starts.
+    LevelUnavailable,
+    /// OH-AU-4, OH-DR-5: the sentence after a member's question, for why Ordin did not decide.
+    AskedPerson {
+        reason: ordin_crew_orchestrator::AskedPersonReason,
+    },
     /// OH-SUB-5: the name of the folder of a task with no subject, in the person's language.
     OutputFolderUnsorted,
+    /// OH-DC-2: the `System` message of a hand-over.
+    // spec: ordin-desktop/components/OrdinHost#OH-DC-2
+    DirectStart {
+        agent: String,
+    },
+    /// OH-DC-5: the `System` message of a return.
+    // spec: ordin-desktop/components/OrdinHost#OH-DC-5
+    DirectEnd,
+    /// OH-DC-5: the phrases that return the conversation, separated by `|`.
+    DirectReturnPhrases,
     /// OH-MIN-11: the working line while Ordin uses a minutes tool.
     #[cfg(feature = "minutes")]
     DoingTranscribeRecording,
@@ -1712,14 +2006,52 @@ impl LocalisationPort for RealLocalisation {
             LocMessage::DoingRemember => (id::ORDIN_DOING_REMEMBER, MessageArgs::new()),
             LocMessage::DoingWritePage => (id::ORDIN_DOING_WRITE_PAGE, MessageArgs::new()),
             LocMessage::DoingShow => (id::ORDIN_DOING_SHOW, MessageArgs::new()),
+            // spec: ordin-desktop/components/OrdinHost#OH-FIND-2
+            LocMessage::DoingFindFiles => (id::ORDIN_DOING_FIND_FILES, MessageArgs::new()),
+            // spec: ordin-desktop/components/OrdinHost#OH-WK-5
+            LocMessage::DoingEstimateWork => (id::ORDIN_DOING_ESTIMATE_WORK, MessageArgs::new()),
             // spec: ordin-desktop/components/OrdinHost#OH-SIL-4
             LocMessage::TurnNoAnswer => (id::ORDIN_TURN_NO_ANSWER, MessageArgs::new()),
+            // spec: ordin-desktop/components/OrdinHost#OH-SIL-5
+            LocMessage::TurnNoAnswerStillWorking { agents } => (
+                id::ORDIN_TURN_NO_ANSWER_STILL_WORKING,
+                MessageArgs::new().with("agents", ArgValue::Text(agents.clone())),
+            ),
             LocMessage::TaskLost { agent } => (
                 id::ORDIN_TASK_LOST,
                 MessageArgs::new().with("agent", ArgValue::Text(agent.clone())),
             ),
+            // spec: ordin-desktop/components/OrdinHost#OH-DR-9
+            LocMessage::LevelUnavailable => (id::ORDIN_HOST_LEVEL_UNAVAILABLE, MessageArgs::new()),
+            // spec: ordin-desktop/components/OrdinHost#OH-DR-5
+            LocMessage::AskedPerson { reason } => {
+                use ordin_crew_orchestrator::AskedPersonReason as R;
+                let id = match reason {
+                    R::TooFewOptions => id::ORDIN_HOST_ASKED_TOO_FEW_OPTIONS,
+                    R::NoOptionWithinBoundaries => id::ORDIN_HOST_ASKED_NO_OPTION_WITHIN_BOUNDARIES,
+                    R::Tie => id::ORDIN_HOST_ASKED_TIE,
+                    R::PrinciplesConflict => id::ORDIN_HOST_ASKED_PRINCIPLES_CONFLICT,
+                    R::JudgementUnusable => id::ORDIN_HOST_ASKED_JUDGEMENT_UNUSABLE,
+                    R::GuidelinesConflict => id::ORDIN_HOST_ASKED_GUIDELINES_CONFLICT,
+                    R::Destructive => id::ORDIN_HOST_ASKED_DESTRUCTIVE,
+                    R::ScopeChange => id::ORDIN_HOST_ASKED_SCOPE_CHANGE,
+                    R::NotCoveredAndMatters => id::ORDIN_HOST_ASKED_NOT_COVERED_AND_MATTERS,
+                    R::AnswerLimit => id::ORDIN_HOST_ASKED_ANSWER_LIMIT,
+                };
+                (id, MessageArgs::new())
+            }
             // spec: ordin-desktop/components/OrdinHost#OH-SUB-5
             LocMessage::OutputFolderUnsorted => (id::OUTPUT_FOLDER_UNSORTED, MessageArgs::new()),
+            // spec: ordin-desktop/components/OrdinHost#OH-DC-2
+            LocMessage::DirectStart { agent } => (
+                id::ORDIN_HOST_DIRECT_START,
+                MessageArgs::new().with("agent", ArgValue::Text(agent.clone())),
+            ),
+            // spec: ordin-desktop/components/OrdinHost#OH-DC-5
+            LocMessage::DirectEnd => (id::ORDIN_HOST_DIRECT_END, MessageArgs::new()),
+            LocMessage::DirectReturnPhrases => {
+                (id::ORDIN_HOST_DIRECT_RETURN_PHRASES, MessageArgs::new())
+            }
             // spec: ordin-desktop/components/OrdinHost#OH-MIN-11
             #[cfg(feature = "minutes")]
             LocMessage::DoingTranscribeRecording => {

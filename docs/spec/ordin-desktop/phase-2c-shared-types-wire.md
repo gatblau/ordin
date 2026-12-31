@@ -488,7 +488,7 @@ pub struct StartRun {
     /// The hosted agent's scope (agent profile only).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scope_id: Option<ScopeId>,
-    /// The coding task whose worktree the session works in (engineering mode only).
+    /// The coding task whose feature branch the session works on, in the project folder (engineering mode only; ADR-136).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub coding_task_id: Option<CodingTaskId>,
     /// True only for a task the person started themselves (origin `Task`, the Session Supervisor's
@@ -713,7 +713,7 @@ pub enum ResumeDecision {
 }
 ```
 - **JSON example:** `{"kind":"reject","approval_id":"0192a1c3-9a8b-7c6d-8e5f-4a3b2c1d0e9f","reason":"The person chose Not now."}`
-- **Validation:** `reason` 0–500 characters (assumed) → `RA_INPUT_TOO_LARGE`; `approval_id` must be the one the run paused on → `RA_RESUME_MISMATCH`; `Answer.text` 1–16,384 characters (amended January 2026, WIRE-ANS-1; was 1–4,000, assumed).
+- **Validation:** `reason` 0–500 characters (assumed) → `RA_INPUT_TOO_LARGE`; `approval_id` must be the one the run paused on → `RA_RESUME_MISMATCH`; `Answer.text` 1–32,768 characters (amended 2026-12-30, WIRE-ANS-2; was 1–16,384).
 
 ### RunSnapshot
 - **Crosses:** adapter → Session Supervisor (`read`), used by *Recovery after restart*.
@@ -1371,7 +1371,7 @@ pub struct MessageBlock {
 }
 ```
 - **JSON example:** `{"kind":"message","text":"Supplier analyst will compare the three quotes.","attachments":[]}`
-- **Validation:** `text` 1–8,000 characters (assumed) → `BLOCK_TEXT_INVALID`; `attachments` at most 20 (assumed) → `BLOCK_TOO_MANY_ITEMS`; `memory_used` at most 20 distinct ids → `BLOCK_TOO_MANY_ITEMS` (*amended January 2026, ADR-111*).
+- **Validation:** `text` 1–16,384 characters (amended 2026-12-30, WIRE-MSG-1; was 1–8,000) → `BLOCK_TEXT_INVALID`; `attachments` at most 20 (assumed) → `BLOCK_TOO_MANY_ITEMS`; `memory_used` at most 20 distinct ids → `BLOCK_TOO_MANY_ITEMS` (*amended January 2026, ADR-111*).
 
 ### QuestionBlock
 - **HLD trace:** `11-ux-guidelines.md:568` ("One question, two to four choices, an 'other' answer in words"); `09-decisions.md:1420` (Ask me: path names are the choices).
@@ -2489,7 +2489,7 @@ Every value below is chosen here, not given by the HLD, and needs confirmation:
 | LW-11 | Attachments per task | 50 |
 | LW-12 | Single-run wall-clock ceiling | 8 hours (crew maximum applied to single runs) |
 | LW-13 | Idle timeout range | 30–3,600 s |
-| LW-14 | Person question / answer | 0–16,000 / 1–16,384 characters (question amended January 2026, WIRE-PQ-1; answer amended January 2026, WIRE-ANS-1) |
+| LW-14 | Person question / answer | 0–16,000 / 1–32,768 characters (question amended January 2026, WIRE-PQ-1; answer amended 2026-12-30, WIRE-ANS-2) |
 | LW-15 | Final message | 32,768 characters |
 | LW-16 | Deny / reject reason | 500 characters |
 | LW-17 | Tool name | 128 characters |
@@ -2505,7 +2505,7 @@ Every value below is chosen here, not given by the HLD, and needs confirmation:
 | LW-27 | Approval message / command / files | 100,000 characters / 8,000 characters / 100 files |
 | LW-28 | Start-up report items / plain sentence | 200 / 200 characters |
 | LW-29 | Any block | 2 MiB (A-34's report figure extended to every kind) |
-| LW-30 | Message text / attachments | 8,000 characters / 20 |
+| LW-30 | Message text / attachments | 16,384 characters (amended 2026-12-30, WIRE-MSG-1; was 8,000) / 20 |
 | LW-31 | Question text / choice | 300 / 60 characters |
 | LW-32 | Form fields / label / choice options | 20 / 80 characters / 2–20 |
 | LW-33 | Documents block items | 500 |
@@ -2648,7 +2648,7 @@ Types of the `minutes` group (ServiceApi.md SVC-MIN-1), defined once here and co
 - **WIRE-MIN-3 Jobs.** `MinutesJobState` tagged by `state`: `queued`, `waiting_for_model`, `downloading_model { received_mb, total_mb }`, `reading`, `transcribing { done_ms, total_ms }`, `waiting_for_notice`, `writing`, `done { minutes_id }`, `failed { code, message }`, `cancelled`; `MinutesJob { id, workspace_id, source_name, source, state, created_at }`. Used by: Minutes Service, screens.
 - **WIRE-MIN-4 Status and settings.** `MinutesSettings { speech_model: "larger" | "smaller", delete_recordings_after_save: bool, obs_port: 1024–65535 }`; `MinutesSettingsChange` (each field optional, at least one); `SpeechModelInfo { choice, file_name, size_mb, folder, present }`; `ObsState` tagged by `state` (`not_installed`, `not_reachable`, `password_needed`, `password_refused`, `version_unsupported { obs_version }`, `ready { obs_version, others_heard }`, `recording { started_at, others_heard }`); `RecordingView { id, workspace_id, started_at, others_heard }`; `MinutesStatus { settings, model, model_consent_given, writer_notice_seen, writer_name, recorder, recording? }`. `SpeechModelInfo.folder` is the one path that crosses the boundary, read-only, for the consent prompt. Used by: Minutes Service, Transcription Service, OBS Recorder Adapter, screens.
 - **WIRE-MIN-5 Transcript.** `Transcript { format: 1, source_kind, source_name, language?, duration_ms, utterances: [Utterance { start_ms, end_ms, speaker?, text }] }` (TranscriptionService.md). Used by: Transcription Service (owner), Minutes Service, screens.
-- **WIRE-MIN-6 Inputs.** `MinutesExportInput { minutes_id, format: "pdf" | "docx" }`; `MinutesSaveEditInput { minutes_id, body, base_revision }`; `ObsPasswordInput { password (1–256) }` with a `Debug` that hides `password`; the one-field inputs of SVC-MIN-1.
+- **WIRE-MIN-6 Inputs.** `MinutesExportInput { minutes_id, format: "pdf" | "docx" }`; `MinutesSaveEditInput { minutes_id, body, base_revision }`; `ObsPasswordInput { password (1–256) }` with a `Debug` that hides `password`; the one-field inputs of SVC-MIN-1. *Amended 2026-12-26 (SVC-MIN-ST-1):* `MinutesStatusInput { workspace_id: Option<WorkspaceId> }` for `minutes.status`.
 - **WIRE-MIN-7 Jobs for Ordin** *(Approved by the user, 2026-01-31 ("approve as written"))*. `MinutesJobPurpose` (`minutes` | `transcript`); `MinutesJob` gains `purpose` (`#[serde(default)]` → `minutes`, so a job written without it reads as minutes); `MinutesJobState` gains `transcript_ready`. Used by: Minutes Service, Ordin Host (`MinutesPort`), screens (MinutesService.md MIN-TR-5).
 - **WIRE-MIN-8 The speech model setting** *(Approved by the user, 2026-02-01 ("approve as written"))*. `SpeechModelSetting` (`recommended` | `larger` | `smaller`, `#[serde(rename_all = "snake_case")]`); `MinutesSettings.speech_model` and `MinutesSettingsChange.speech_model` become `SpeechModelSetting`; `MinutesStatus` gains `recommended_model: SpeechModelChoice`. `SpeechModelChoice` (`larger` | `smaller`) is unchanged and stays the type of `SpeechModelInfo.choice`. Used by: Minutes Service, screens (MinutesService.md MIN-MACH-1, MIN-MACH-3).
 - **WIRE-RUN-SRV-1 Named tool servers** *(Approved by the user, 2026-01-31 ("approve as written"))*. `StartRun` gains `only_servers: Option<Vec<ServerName>>` (`#[serde(default, skip_serializing_if = "Option::is_none")]`): the only MCP servers whose tools the run's session is offered; absent offers every server as before. Set only for a minutes run (OrdinHost.md OH-MIN-10); copied into the MCP Front's `SessionGrant` (McpFront.md SA-MCP-SRV-01).
@@ -2767,3 +2767,55 @@ Gaps: none.
 |---|---|---|
 | A reply without `held_by_run` | — | Read as `None`; the screen draws the error's own sentence |
 | `held_by_run` with a code other than `FILE_MOVE_IN_USE` | — | Not produced; a screen ignores it |
+
+## Amendment 2026-12-11 — A refusal says whether a team workspace can be started (W-ER-1) (TeamKnowledgeService.md TW-ER-2; ServiceApi.md SVC-TW-ER-1; plan 38 Phase 7; Approved by the user 2026-12-11)
+
+- **W-ER-1** `ServiceError` gains, after `held_by_run`, `#[serde(default, skip_serializing_if = "Option::is_none")] pub can_start: Option<bool>`. It is set only with `TEAM_WS_NOT_A_TEAM_WORKSPACE` from `team_knowledge.workspace_open_preview` (TW-ER-2); every other code leaves it `None`, and a reply without the key reads as `None`. It carries a flag only, never a path or internal state, so §1's rule for `reference` still holds. Additive: no version bump.
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-12 — A team workspace's sync on the wire (W-SY-1, W-SY-2) (TeamKnowledgeService.md TW-SY-1 to TW-SY-15; ServiceApi.md SVC-TW-SY-1 to SVC-TW-SY-4; ADR-141; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("yes to all recommendations, then run /breakdown"), after the Phase 6 audit of 2026-12-12 passed; ADR-141 approved 2026-12-12 ("approve, run /spec"). derivedFromHld: 0.99.1. Additive: no version bump.
+
+- **W-SY-1 Command inputs** (`deny_unknown_fields`): `team_knowledge.sync_now { ws }`, `team_knowledge.pause_sync { ws }`, `team_knowledge.resume_sync { ws }`, `team_knowledge.keep_in_step { ws }`, `team_knowledge.copy_folder { ws, source_link_id: SourceLinkId, copy: bool }`; `team_knowledge.share_workspace` gains `copy_folders: SourceLinkId[]` (0–100, default empty).
+- **W-SY-2 Result types.** `TeamSyncStatus { state: TeamSyncState, last_synced_at: Timestamp | null }`; `TeamSyncState` = `"in_step" | "syncing" | "waiting_for_network" | "paused" | "push_refused" | "read_only" | "needs_approval" | "sign_in_needed"`; `TeamFolderOffer { source_link_id, display_name (1–200), files: u32, total_bytes: u64, too_large_files: string[] (0–20), too_large_count: u32, folder_too_large: bool }`. `TeamWorkspaceStatus` (WIRE-TW-3) gains `sync: TeamSyncStatus` and `folders_offered: TeamFolderOffer[]` (0–100); `TeamWorkspaceSharePreview` gains `local_folders: TeamFolderOffer[]` (0–100); `TeamBusy` gains `"syncing"`. *(Amended 2026-12-14, decision 114: `"waiting_for_review"` is replaced by `"push_refused"`; ServiceApi.md SVC-TW-SY-7.)* A reader built before this amendment ignores none of these: the screens and the program are built together (W-ER-1's rule for additive fields).
+
+## Amendment 2026-12-12 — A dashboard's newest report on the wire (W-SY-3) (ServiceApi.md SVC-TW-SY-5; ADR-141 revision 0.99.2; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("yes to all three", closing SPEC-GAP-46 and SPEC-GAP-47 found by plan 42 Phase 10). **derivedFromHld:** 0.99.2. Source: ADR-141 as amended in revision 0.99.2 (decision 105): a colleague sees a dashboard's numbers with who refreshed them, and the later share wins with the earlier change listed. Additive; every other rule stays in force.
+
+- **W-SY-3 A dashboard's newest report.** `DashboardNewestReport { report: NewestReport | null }`; `NewestReport { title: string, as_of: Timestamp, parts: ReportSection[], refreshed_by: string | null }` (`title` and `parts` within `Report`'s limits; `refreshed_by` 1–39 characters, a login, present only for a team report). Additive: no version bump.
+
+## Amendment 2026-12-14 — The team documents folders on the wire (W-SY-4) (TeamKnowledgeService.md TW-SY-28; ServiceApi.md SVC-TW-SY-8; decision 117, revision 0.99.11; Approved)
+
+- **W-SY-4** `TeamDocumentsFolderView { key: string (36), place_id: PlaceId, name: string (1–120) }`; `TeamFolderCopied { key: string (36), name: string (1–120), copied_at: Timestamp, left_here: u32 }`. `TeamWorkspaceStatus` (WIRE-TW-3, W-SY-2) gains `documents_folders: TeamDocumentsFolderView[]` (0–100) and `folders_copied: TeamFolderCopied[]` (0–100). Additive, under W-ER-1's rule.
+
+## Amendment 2026-12-24 — The team server on the wire (W-TS-1 to W-TS-3) (TeamServer.md, RemoteApi.md RAPI-TS-2; ADR-151)
+
+> Written 2026-12-24 with the code of the team profile, in the direction code to spec; **approved by the user 2026-12-24**. derivedFromHld: 0.99.24. The Team Server's refusals carried details that `ServiceError` had no field for, and the event list had no `team_revision` row.
+
+- **W-TS-1 Refusal details.** `ServiceError` gains three optional fields, left out of the JSON when not set and read as not set when absent: `oldest: TeamRevision`, set only with `TSRV_PULL_TOO_OLD`; `moved_to: string`, set only with `TSRV_WORKSPACE_MOVED`, the place the workspace's owner stated in `team_sync.mark_moved`; `sha256: Sha256Hex`, set only with `TSRV_FILE_MISSING`. An older desktop ignores them.
+- **W-TS-2 The `team_revision` event.** `ServiceEvent` gains `team_revision { team_id: TeamId, revision: TeamRevision, function: TeamFunction }`. Only the Remote API of a team-profile server sends it. It is never written to a journal, so it has no journal sequence: its frame's `id:` is `<team_id>:<revision>`, and in the envelope the Server Connector passes on, `seq` holds the last journal sequence number received from that server. It moves no resume point and is never counted as a gap.
+- **W-TS-3 The greeting.** `BackendProfile` gains `team`, the profile a team server names in its greeting.
+
+**Gaps:** None.
+
+## Amendment 2026-12-24 (2) — The shared register's refusals on the wire (W-TS-4) (RegisterRuntime.md; ADR-151)
+
+> **Status: Approved by the user 2026-12-25.** derivedFromHld: 0.99.26. These assertions state what was built where the text above was silent; none changes what it says.
+
+- **W-TS-4 Refusal details.** `ServiceError` gains two more optional fields, under W-TS-1's rule: `conflicts: RegisterItemId[]`, set only with `RRT_STALE_BASE`; and the refused items with the reason for each, set only with `RRT_INVALID` and `RRT_RELATION_END_MISSING`.
+
+**Gaps:** None.
+
+## Amendment 2026-12-30 — A longer message (WIRE-MSG-1, WIRE-ANS-2) (Approved 2026-12-30)
+
+> **Status:** Approved by the user 2026-12-30 ("raise the message limit and fix clear too"). Source: decision 156. **Mode:** greenfield. **derivedFromHld:** 0.99.48. Amends LW-14, LW-30 and WIRE-ANS-1. Counterparts: OrdinHost.md OH-ANS-4 and OH-ANS-5, ServiceApi.md SVC-MSG-1, RuntimeAdapterInterface.md RA-ANS-2.
+
+- **WIRE-MSG-1** A message's text (`ordin.send_message.text` and the `message` block's `text`) is 1–16,384 characters. Over it → the refusals of LW-30, as before.
+- **WIRE-ANS-2** `ResumeDecision::Answer.text` is 1–32,768 characters for every adapter. Over it → `RA_INPUT_TOO_LARGE`, as before. The bound of a start's free text (LW-10) stays 16,384 characters.
+
+**Gaps:** None.

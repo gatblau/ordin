@@ -36,8 +36,7 @@ const docLink = (): SourceLink =>
 const project = { id: PROJECT, display_name: 'supplier-portal', current_branch: 'main', place_id: PLACE, check_commands: [], is_git_repository: true, language_servers_in_use: [], opened_at: '2026-12-06T10:00:00Z', state: 'open' };
 const entry = (name: string, path: string, is_folder: boolean) =>
   ({ name, path, is_folder, kind: is_folder ? '' : 'go', place_id: PLACE, size_bytes: 1, changed_at: '2026-12-06T10:00:00Z', has_versions: false });
-const pending = (file: string) => ({ id: uid('entry'), file, hunk: '@@', state: 'pending' });
-const review = (files: string[]) => [{ new_problems: [], task: { id: uid('task') }, change_set: { id: uid('cs'), coding_task_id: uid('ct'), created_at: '2026-12-06T10:00:00Z', project_id: PROJECT, run_id: uid('run'), state: 'open', entries: files.map(pending) } }];
+const review = (files: string[]) => [{ new_problems: [], task: { id: uid('task'), state: 'ready_for_review' }, files: files.map((path) => ({ path, status: 'modified', diff: '@@' })) }];
 const IDEA = { id: 'intellij-idea', name: 'IntelliJ IDEA', enabled: true };
 
 async function flush(): Promise<void> {
@@ -125,7 +124,7 @@ describe('The Code group (SM-CG-1 to SM-CG-4)', () => {
     await openMenu(target, 'supplier-portal');
     // SM-CP-9: Commit… after Review changes.
     // spec: ordin-desktop/components/ScreensModule#SM-CP-9
-    expect(items()).toEqual(['Review changes', 'Commit…', 'Open in IntelliJ IDEA', 'Open terminal', 'Project settings', 'Copy path']);
+    expect(items()).toEqual(['Review changes', 'Commit…', 'Open in IntelliJ IDEA', 'Open terminal', 'Project settings', 'Copy path', 'Remove from this workspace…']);
     await pick('Project settings');
     expect(front(app)).toBe(`project-settings:${PROJECT}`);
   });
@@ -249,9 +248,11 @@ describe('The Code group (SM-CG-1 to SM-CG-4)', () => {
     expect(takeChangesFocus(PROJECT)).toBeNull();
   });
 
-  // SM-CG-3: the engineer's and an agent's change to the same file is marked code-row-both-changed.
+  // SM-CG-3: the engineer's and an agent's change to the same file is marked code-row-both-changed; the run
+  // names the file in `both_changed` (SM-FBR-3).
   it('marks a file both the engineer and an agent changed', async () => {
-    const { target } = await draw({ replies: { 'projects.status': ok([{ path: 'internal/invoice.go', status: 'modified' }]) } });
+    const both = [{ ...review(['internal/invoice.go', 'go.mod'])[0], both_changed: ['internal/invoice.go'] }];
+    const { target } = await draw({ replies: { 'projects.status': ok([{ path: 'internal/invoice.go', status: 'modified' }]), 'projects.review': ok(both) } });
     await unfoldToFile(target);
     expect(clean(row(target, 'invoice.go').querySelector('.count')?.getAttribute('aria-label'))).toBe('1 change waiting — you and the agent both changed this file');
   });
@@ -285,7 +286,7 @@ describe('The Code tree as an IDE (SM-CT-1 to SM-CT-5)', () => {
     expect(clean(src.querySelector('.tree-name')?.textContent)).toBe('src');
     // The leaf style draws a name with no change of case (tokens.css `.tree-row.leaf`).
     expect(src.classList.contains('leaf')).toBe(true);
-    expect(readFileSync(join(UI, 'src/styles/tokens.css'), 'utf8')).toMatch(/\.tree-row\.leaf \{[^}]*text-transform: none;/);
+    expect(readFileSync(join(UI, 'src/styles/tokens.css'), 'utf8')).not.toMatch(/\.tree-row[^{]*\{[^}]*text-transform/);
     const rs = iconOf(row(target, 'edge.rs'));
     expect(String(rs.name)).toContain('i-lang-rust');
     expect(rs.tint).toBe('lang-rust');
@@ -331,11 +332,12 @@ describe('The Code tree as an IDE (SM-CT-1 to SM-CT-5)', () => {
     expect(clean(repo.querySelector('.branch')?.textContent)).toBe('main');
   });
 
-  // RISK-001: the group heading keeps its capitals.
-  it("keeps the group heading's capitals", async () => {
+  // SM-RG-15: a group's row is written like every other row of the tree.
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-15
+  it('writes a group in the same letter case as the other rows', async () => {
     const { target } = await draw({ replies: { 'files.list_folder': ideTree } });
     expect(row(target, 'Code').classList.contains('leaf')).toBe(false);
-    expect(readFileSync(join(UI, 'src/styles/tokens.css'), 'utf8')).toMatch(/\.tree-row \{[^}]*text-transform: uppercase;/);
+    expect(readFileSync(join(UI, 'src/styles/tokens.css'), 'utf8')).not.toMatch(/\.tree-row[^{]*\{[^}]*text-transform/);
   });
 
   // Scenario: Happy path — Git state colours (SM-CT-3)
@@ -384,5 +386,32 @@ describe('The Code tree as an IDE (SM-CT-1 to SM-CT-5)', () => {
     const rail = readFileSync(join(UI, 'src/lib/shell/SideRail.svelte'), 'utf8');
     expect(rail).toMatch(/<div class="find-row">/);
     expect(rail).toMatch(/\.find-row \{[^}]*position: sticky;[^}]*inset-block-start: 0;/);
+  });
+});
+
+// spec: ordin-desktop/components/ScreensModule#SM-CG-RM-1
+describe('SM-CG-RM-1 — removing one of several repositories', () => {
+  const PLACE_B = uid('place-b');
+  const PROJECT_B = uid('project-b');
+  const linkB = (): SourceLink => ({ ...repoLink(), id: uid('link-b'), origin_location: '/code/billing', display_name: 'billing', place_id: PLACE_B }) as SourceLink;
+  const projectB = { ...project, id: PROJECT_B, display_name: 'billing', place_id: PLACE_B };
+  const two = () => draw({ links: [repoLink(), linkB()], replies: { 'projects.for_place': (input) => ok((input as { place_id: string }).place_id === PLACE_B ? projectB : project) } });
+
+  it('with two repositories the Code menu offers no Remove', async () => {
+    const { target } = await two();
+    await openMenu(target, 'Code');
+    expect(items()).not.toContain('Remove from this workspace…');
+  });
+
+  it('each repository row offers Remove, and it removes that repository', async () => {
+    const { transport, target } = await two();
+    await click(row(target, 'Code'));
+    await openMenu(target, 'billing');
+    await pick('Remove from this workspace…');
+    expect(clean(document.body.textContent)).toContain('Remove “billing” from this workspace?');
+    const confirm = [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => clean(b.textContent) === 'Remove') as HTMLButtonElement;
+    await click(confirm);
+    const sent = transport.sent.find((s) => s.command === 'workspaces.remove_link');
+    expect((sent?.input as { source_link_id: string }).source_link_id).toBe(uid('link-b'));
   });
 });

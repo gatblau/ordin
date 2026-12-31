@@ -22,8 +22,20 @@ const FILE_WRITERS: [(&str, &str); 6] = [
 ];
 
 /// Built-in tools that write nothing themselves. A sub-agent's own calls come through the hook.
-const NOT_WRITERS: [&str; 8] = [
-    "Read", "Grep", "Glob", "LS", "view", "Task", "task", "Agent",
+/// `WebFetch` reads a web page (HR-WR-1); `WebSearch` searches the web (HR-WS-1).
+// spec: ordin-desktop/components/HookRelay#HR-WR-1
+// spec: ordin-desktop/components/HookRelay#HR-WS-1
+const NOT_WRITERS: [&str; 10] = [
+    "Read",
+    "Grep",
+    "Glob",
+    "LS",
+    "view",
+    "Task",
+    "task",
+    "Agent",
+    "WebFetch",
+    "WebSearch",
 ];
 
 /// What a tool call may write.
@@ -156,6 +168,20 @@ mod tests {
             file(abs!("/p/a"))
         );
         assert_eq!(target_of("Read", &built_in, &json!({})), None);
+        // spec: ordin-desktop/components/HookRelay#HR-WR-1
+        assert_eq!(
+            target_of(
+                "WebFetch",
+                &built_in,
+                &json!({"url": "https://example.org"})
+            ),
+            None
+        );
+        // spec: ordin-desktop/components/HookRelay#HR-WS-1
+        assert_eq!(
+            target_of("WebSearch", &built_in, &json!({"query": "rust async"})),
+            None
+        );
         let wide = Some(WriteTarget::Anywhere);
         assert_eq!(
             target_of("Bash", &built_in, &json!({"command": "ls"})),

@@ -9,6 +9,7 @@
   import { t } from '../../i18n/fluent';
   import type { BackendState } from '../../store/backend-state.svelte';
   import ConfirmDialog from '../ConfirmDialog.svelte';
+  import IconButton from '../IconButton.svelte';
   import ErrorLine from '../ErrorLine.svelte';
   import { JiraModel, reloadOnSignIn } from './signins-model.svelte';
   import { WebPageOpener } from './web-page.svelte';
@@ -99,7 +100,7 @@
       <p class="token-page">
         <code>{TOKEN_PAGE}</code>
         <button type="button" class="small" onclick={() => void pages.open('atlassian_api_tokens')}>{t('settings-jira-open-token-page')}</button>
-        <button type="button" class="small" onclick={() => void copyTokenPage()}>{t('settings-jira-copy-token-page')}</button>
+        <IconButton icon="copy" label={t('settings-jira-copy-token-page')} onclick={copyTokenPage} />
         <span class="hint" role="status" aria-live="polite">{copied ? t('settings-jira-token-page-copied') : ''}</span>
       </p>
       <ErrorLine error={pages.error} onretry={() => void pages.retry()} />

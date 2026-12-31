@@ -69,6 +69,8 @@ pub enum AllowedDeps {
 pub const EMBEDDED: &[(&str, &str)] = &[
     ("memory", "ordin-memory-service"),
     ("sandboxd", "ordin-sandbox"),
+    // spec: ordin-desktop/components/ArchitectureTest#ARCH-FE-1
+    ("fastembed", "ordin-memory-service"),
     ("sandboxd-ipc", "sandboxd"),
 ];
 

@@ -7,6 +7,10 @@
   // opens. Pressing sends `approval.decide { card_ref, decision }` to the card's backend.
   //
   // spec: ordin-desktop/components/ScreensModule#SM-SF-1
+  //
+  // A coding run's command names its repository and branch instead of the folder it runs in (SM-FBR-6).
+  //
+  // spec: ordin-desktop/components/ScreensModule#SM-FBR-6
   import { onMount, tick, untrack } from 'svelte';
 
   import { formatTime } from '../format/intl';
@@ -17,6 +21,7 @@
   import { isWaitingForServer } from '../blocks/ask';
   import { resolveRef } from '../blocks/refs';
   import ContentView from './ContentView.svelte';
+  import { codingPlaceOf, type CodingPlace } from './command-place';
   import { decide } from './decide';
   import { foldMessage } from './message-fold';
 
@@ -90,6 +95,20 @@
   });
   const approveHeld = $derived(boundRefs.length > 0 && boundShown !== true);
 
+  // SM-FBR-6: the repository and branch of a coding run's command, once read; the folder until then.
+  let codingPlace = $state.raw<CodingPlace | null>(null);
+  $effect(() => {
+    const shown = card;
+    if (shown === null || shown.content?.kind !== 'command') return;
+    let current = true;
+    void untrack(() => codingPlaceOf(backend.handle, shown)).then((place) => {
+      if (current) codingPlace = place;
+    });
+    return () => {
+      current = false;
+    };
+  });
+
   onMount(() => {
     // Focus goes to the heading, never to a button (UX-A2).
     heading?.focus();
@@ -159,7 +178,7 @@
         </div>
       {:else if card.content.kind === 'command'}
         <div class="inline-content">
-          <p class="note">{card.content.runs_in}</p>
+          <p class="note" data-testid="approval-runs-in">{codingPlace !== null ? t('approval-place-branch', { repository: codingPlace.repository, branch: codingPlace.branch }) : card.content.runs_in}</p>
           <pre><code>{card.content.command}</code></pre>
         </div>
       {:else if contentOpen}

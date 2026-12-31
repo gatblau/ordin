@@ -1,0 +1,25 @@
+# shsandbox-guest — the shell guest compiled to `wasm32-wasip1` (ADR-043; spec
+# docs/spec/shell-guest/). Written for this repository with no third-party dependencies
+# (SG-AS-2). Its sha256 is pinned in ../CHECKSUMS.txt and verified by the SandboxRuntime
+# before instantiation (ADR-018). `[workspace]` makes this its own root.
+[workspace]
+
+[package]
+name = "shsandbox-guest"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "shsandbox-guest"
+path = "src/main.rs"
+
+[dependencies]
+
+[profile.release]
+opt-level = "s"
+strip = true

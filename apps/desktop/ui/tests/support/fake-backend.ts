@@ -33,7 +33,7 @@ export const EN_GB_FTL = Object.values(ftl).join('\n');
 export type Reply = CommandOutcome<unknown> | ((input: unknown, envelope: CommandEnvelope<unknown>) => CommandOutcome<unknown> | Promise<CommandOutcome<unknown>>);
 
 export const ok = <T>(result: T): CommandOutcome<T> => ({ kind: 'ok', result });
-export const err = (code: string, message: string, extra: { action?: 'try_again' | 'sign_in_again'; reference?: string } = {}): CommandOutcome<never> => ({
+export const err = (code: string, message: string, extra: { action?: 'try_again' | 'sign_in_again'; reference?: string; can_start?: boolean } = {}): CommandOutcome<never> => ({
   kind: 'error',
   error: { code, message, ...extra },
 });
@@ -124,6 +124,8 @@ export class FakeTransport implements Transport {
     this.on('servers.list', ok([]));
     this.on('workspaces.list', ok([]));
     this.on('workspaces.tree', ok({}));
+    // A workspace that shows everything its backend answers, unless a test says otherwise.
+    this.on('workspaces.functions', ok(['agents', 'architecture', 'dashboards', 'minutes', 'email', 'telegram', 'slack', 'knowledge'].map((name) => ({ function: name, shown: true, in_use: false }))));
     // SM-GR-1: a level of the own folder also reads its groups with no folder; none unless a test says otherwise.
     this.on('workspaces.groups', ok([]));
     this.on('home.needs_you', ok([]));

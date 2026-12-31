@@ -219,7 +219,7 @@ impl Env {
                     http: reqwest::Client::new(),
                     browser: None,
                 },
-                Some(store.sqlite().expect("sqlite").clone()),
+                Some(store.sqlite().expect("sqlite").clone().into()),
             )
             .await
             .expect("identity"),
@@ -451,7 +451,9 @@ async fn edge_consent_before_the_first_audio() {
     assert_eq!(audio.source, MinutesSource::AudioFile);
     env.until(&audio, 20, |s| *s == MinutesJobState::WaitingForModel)
         .await;
-    let status = env.service.status(env.ws).await.expect("status");
+    let status = env.service.status(Some(env.ws)).await.expect("status");
+    // spec: ordin-desktop/components/MinutesService#MIN-ST-1
+    assert_eq!(env.service.status(None).await.expect("status"), status);
     assert!(!status.model_consent_given);
     assert!(!status.model.present);
     assert_eq!(status.model.size_mb, 1533);
@@ -482,7 +484,7 @@ async fn edge_the_one_time_notice() {
     env.until(&first, 20, |s| *s == MinutesJobState::WaitingForNotice)
         .await;
     assert_eq!(env.calls(), 0);
-    let status = env.service.status(env.ws).await.expect("status");
+    let status = env.service.status(Some(env.ws)).await.expect("status");
     assert!(!status.writer_notice_seen);
     assert_eq!(status.writer_name, "the AI service");
     env.service
@@ -679,7 +681,7 @@ async fn record_then_stop_moves_the_file_and_queues_the_job() {
         trace["record_folder"],
         env.dir.0.join("obs").to_string_lossy().as_ref()
     );
-    let status = env.service.status(env.ws).await.expect("status");
+    let status = env.service.status(Some(env.ws)).await.expect("status");
     assert_eq!(status.recording.as_ref(), Some(&recording));
     let job = env.service.stop(recording.id).await.expect("stop");
     assert_eq!(job.source, MinutesSource::Recording);
@@ -694,7 +696,7 @@ async fn record_then_stop_moves_the_file_and_queues_the_job() {
         .await;
     assert!(env
         .service
-        .status(env.ws)
+        .status(Some(env.ws))
         .await
         .expect("status")
         .recording
@@ -753,7 +755,7 @@ async fn obs_closed_with_no_recording_is_output_missing() {
     assert_eq!(error.code(), "OBS_OUTPUT_MISSING");
     assert!(env
         .service
-        .status(env.ws)
+        .status(Some(env.ws))
         .await
         .expect("status")
         .recording
@@ -860,7 +862,7 @@ async fn second_identity(data: &Path) -> Arc<IdentityService> {
                 http: reqwest::Client::new(),
                 browser: None,
             },
-            Some(store.sqlite().expect("sqlite").clone()),
+            Some(store.sqlite().expect("sqlite").clone().into()),
         )
         .await
         .expect("identity"),
@@ -1141,7 +1143,7 @@ async fn an_unreadable_settings_file_is_reset() {
     .expect("service");
     assert!(folder.join("settings.json.bad").is_file());
     assert!(!folder.join("left.json.part").exists());
-    let status = service.status(env.ws).await.expect("status");
+    let status = service.status(Some(env.ws)).await.expect("status");
     assert_eq!(status.settings.obs_port, 4455);
     assert!(!status.writer_notice_seen);
 }
@@ -1165,7 +1167,7 @@ async fn consent_is_kept_and_a_failed_download_fails_the_waiting_jobs() {
     assert!(failed_code(&job).starts_with("TRX_"));
     assert!(
         env.service
-            .status(env.ws)
+            .status(Some(env.ws))
             .await
             .expect("status")
             .model_consent_given
@@ -1334,7 +1336,7 @@ async fn edge_text_for_ordin_waits_for_the_persons_consent() {
     assert!(files_in(&env.models).is_empty(), "nothing was downloaded");
     assert!(
         !env.service
-            .status(env.ws)
+            .status(Some(env.ws))
             .await
             .expect("status")
             .model_consent_given
@@ -1415,7 +1417,7 @@ async fn scenario_a_new_person_gets_the_model_the_machine_suits() {
     })
     .await;
     env.service.set_recommended(SpeechModelChoice::Smaller);
-    let status = env.service.status(env.ws).await.expect("status");
+    let status = env.service.status(Some(env.ws)).await.expect("status");
     assert_eq!(
         status.settings.speech_model,
         SpeechModelSetting::Recommended
@@ -1458,7 +1460,7 @@ async fn scenario_the_persons_choice_wins() {
         .expect("import");
     env.until(&audio, 20, |s| *s == MinutesJobState::WaitingForModel)
         .await;
-    let status = env.service.status(env.ws).await.expect("status");
+    let status = env.service.status(Some(env.ws)).await.expect("status");
     assert_eq!(status.model.choice, SpeechModelChoice::Larger);
     assert_eq!(status.model.size_mb, 1533);
     // The smaller model, present, is not used.
@@ -1522,7 +1524,7 @@ async fn scenario_back_to_the_recommendation() {
     assert!(failed_code(&job).starts_with("TRX_"));
     assert!(
         env.service
-            .status(env.ws)
+            .status(Some(env.ws))
             .await
             .expect("status")
             .model
@@ -1537,7 +1539,7 @@ async fn scenario_an_older_settings_file_keeps_its_choice() {
     // `Env::start` writes the file as it was before MIN-MACH-1, with `"speech_model": "larger"`.
     let env = Env::start(Setup::default()).await;
     env.service.set_recommended(SpeechModelChoice::Smaller);
-    let status = env.service.status(env.ws).await.expect("status");
+    let status = env.service.status(Some(env.ws)).await.expect("status");
     assert_eq!(status.settings.speech_model, SpeechModelSetting::Larger);
     assert_eq!(status.model.choice, SpeechModelChoice::Larger);
     assert!(!env.minutes_folder().join("settings.json.bad").exists());
@@ -1576,7 +1578,7 @@ async fn error_a_speech_model_outside_the_three_values_resets_the_file() {
     )
     .expect("service");
     assert!(folder.join("settings.json.bad").is_file());
-    let status = service.status(env.ws).await.expect("status");
+    let status = service.status(Some(env.ws)).await.expect("status");
     assert_eq!(
         status.settings.speech_model,
         SpeechModelSetting::Recommended

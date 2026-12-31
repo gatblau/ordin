@@ -1,26 +1,14 @@
 //! C3 — Auth & Scope: the single security boundary of `memory`.
 //!
-//! Validates the OIDC bearer JWT presented on a request and derives an authenticated
-//! [`ScopeContext`] — the only trusted source of caller identity (tenant, user, teams) and
-//! per-operation permission. Identity is read from the token's verified claims; the request body is
-//! never trusted (ADR-001, ADR-011). The module owns OIDC discovery, the in-memory JWKS cache and
-//! its background + rate-limited on-demand refresh, signature and claim validation, the claims ->
-//! `ScopeContext` mapping, the per-operation [`Authenticator::authorise`] check, and the reusable
-//! [`can_read`] read-filter predicate (re-exported from the shared types).
-//!
-//! Security invariants (C3 spec §Security): an alg allowlist (RS256/RS384/RS512/ES256/ES384) blocks
-//! the `alg=none` downgrade and HS/RS key-confusion; `iss`/`aud`/`exp`/`nbf` are checked with a 60 s
-//! skew leeway; the subject, tenant, and `jti` claims must be present and non-empty. The raw token,
-//! its signature, and claim values are never stored or logged — only the `jti` is retained, for the
-//! audit trail (SA-AUDIT-01). The warm-cache validation path performs zero network I/O.
+//! The host authenticates each call through a [`CallerAuthenticator`] it supplies, which yields the
+//! authenticated [`ScopeContext`] — the only trusted source of caller identity (tenant, user, teams)
+//! and per-operation permission; the request body is never trusted (ADR-001, ADR-011). This module
+//! owns the per-operation authorisation check and re-exports the [`can_read`] read-filter predicate
+//! from the shared types.
 
 mod caller;
-#[cfg(feature = "http")]
-mod oidc;
 
 pub use caller::CallerAuthenticator;
-#[cfg(feature = "http")]
-pub use oidc::{AuthConfig, AuthStartupError, Authenticator};
 
 use crate::types::scope::ScopeContext;
 
@@ -57,7 +45,7 @@ pub enum AuthError {
 
 /// Pure authorisation check. `Ok(())` if the context permits `op`, else
 /// `Err(AuthError::InsufficientScope(op))`. No I/O, no logging side effects. The Service applies it to
-/// whatever context its `CallerAuthenticator` returned; `Authenticator::authorise` is the same check.
+/// whatever context its `CallerAuthenticator` returned.
 pub(crate) fn authorise(ctx: &ScopeContext, op: Op) -> Result<(), AuthError> {
     let permitted = match op {
         Op::Read => ctx.allowed_ops.read,

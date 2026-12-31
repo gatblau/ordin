@@ -43,6 +43,11 @@ const POSTGRES_MIGRATIONS: &[MigrationStep] = &[(
     include_str!("sql/postgres_v1.sql"),
 )];
 
+/// UP-OR-2: the level of Ordin's own conversation session, fixed (UP-OR-G1, user decision
+/// 2026-12-11). Not read from the person's settings, the plan mode or the level table.
+// spec: ordin-desktop/components/UsagePlanner#UP-OR-2
+pub const ORDIN_LEVEL: ModelLevel = ModelLevel::MostCapable;
+
 /// Reused answer lifetime (Fixed constants: 7 days).
 const REUSE_DAYS: i64 = 7;
 /// A task over more than this many documents is estimated (Fixed constants).
@@ -546,6 +551,39 @@ impl UsagePlanner {
                 .or_else(|| thinking_effort(harness, policy.settings.thinking.value)),
             stepped_up: false,
         }
+    }
+
+    /// UP-OR-1: the level, model and thinking for Ordin's own conversation session. Never clamped,
+    /// never lowered and never stepped up: a profile without `ORDIN_LEVEL` or a harness with no model
+    /// for it refuses (UP-OR-3).
+    // spec: ordin-desktop/components/UsagePlanner#UP-OR-1
+    // spec: ordin-desktop/components/UsagePlanner#UP-OR-3
+    pub fn choose_ordin(&self, harness: AdapterKind) -> Result<LevelChoice, UsageError> {
+        let policy = self.policy();
+        if !policy.allowed(WorkKind::Talking).contains(&ORDIN_LEVEL) {
+            let error = UsageError::OrdinLevelNotAllowed;
+            log::ordin_level_refused(error.code());
+            return Err(error);
+        }
+        let model = self.model_for(&policy, harness, ORDIN_LEVEL);
+        // A harness this crate chooses no model for (a hosted agent, a Slack thread) picks its own,
+        // as `choose` leaves it; only a local harness with no model for the level refuses.
+        if model.is_none() && harness_of(harness).is_some() {
+            let error = UsageError::OrdinModelUnknown;
+            log::ordin_level_refused(error.code());
+            return Err(error);
+        }
+        // spec: ordin-desktop/components/UsagePlanner#UP-OR-4
+        log::ordin_level(adapter_text(harness), level_text(ORDIN_LEVEL));
+        Ok(LevelChoice {
+            level: ORDIN_LEVEL,
+            model,
+            thinking: policy.settings.thinking.value,
+            effort: self
+                .effort_for(harness, WorkKind::Talking)
+                .or_else(|| thinking_effort(harness, policy.settings.thinking.value)),
+            stepped_up: false,
+        })
     }
 
     /// C.4: the person's own model for the harness and level (SA-AGM-01), else the profile's, else

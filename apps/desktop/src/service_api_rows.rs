@@ -144,6 +144,10 @@ macro_rules! delegate {
         let _ = out;
         // spec: ordin-desktop/components/OrdinDesktop#DSK-MIN-1
         $api.minutes_workspace_removed(removed).await;
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-LX-1
+        $api.leanix_workspace_removed(removed).await;
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-8
+        $api.register_workspace_removed(removed).await;
         Ok(::ordin_service_api::Done {})
     }};
     ($api:expr, $ctx:expr, $input:expr, workspaces_empty_bin) => {{
@@ -160,6 +164,10 @@ macro_rules! delegate {
         // spec: ordin-desktop/components/OrdinDesktop#DSK-MIN-1
         for workspace in binned {
             $api.minutes_workspace_removed(workspace.id).await;
+            // spec: ordin-desktop/components/OrdinDesktop#DSK-LX-1
+            $api.leanix_workspace_removed(workspace.id).await;
+            // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-8
+            $api.register_workspace_removed(workspace.id).await;
         }
         let mut obj = ::serde_json::Map::new();
         obj.insert("deleted".to_owned(), $api.value(out)?);
@@ -242,6 +250,53 @@ macro_rules! delegate {
             .await
             .map_err(|e| $api.module_error(e))?;
         $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, workspaces_principles) => {{
+        // workspaces.principles: ordin-workspaces `principles` (SVC-AU-1, DSK-AU-3)
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-AU-3
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.workspaces)?;
+        let out = m
+            .principles($input.workspace_id)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, workspaces_set_principles) => {{
+        // workspaces.set_principles: ordin-workspaces `set_principles` (SVC-AU-1, DSK-AU-3)
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-AU-3
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.workspaces)?;
+        let input = $input;
+        let out = m
+            .set_principles(input.workspace_id, input.principles, input.boundaries)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, workspaces_set_autonomy) => {{
+        // workspaces.set_autonomy: ordin-workspaces `set_autonomy` (SVC-AU-1); turning a workspace's
+        // switch on while the app's `autonomy.enabled` is off is refused (DSK-AU-3).
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-AU-3
+        let _ = $ctx;
+        let input = $input;
+        if input.on && !$api.handle(&$api.modules.preferences)?.read().autonomy.enabled {
+            return Err($api.refuse(INPUT_INVALID, None));
+        }
+        let m = $api.handle(&$api.modules.workspaces)?;
+        let out = m
+            .set_autonomy(input.workspace_id, input.on)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, workspaces_functions) => {{
+        let _ = $ctx;
+        $api.workspace_functions($input.workspace_id).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, workspaces_set_function) => {{
+        let _ = $ctx;
+        $api.set_workspace_function($input).await
     }};
     ($api:expr, $ctx:expr, $input:expr, workspaces_rename_group) => {{
         // workspaces.rename_group: ordin-workspaces `rename_group` (SVC-GR-3)
@@ -843,7 +898,10 @@ macro_rules! delegate {
         let input = $input;
         let p0 = $api.restate(input.run_id)?;
         let out = m.get(p0).await.map_err(|e| $api.module_error(e))?;
-        $api.restate(out)
+        // spec: ordin-desktop/components/ServiceApi#SVC-PG-1
+        let mut view: ::ordin_service_api::commands::runs::RunView = $api.restate(out)?;
+        view.progress = $api.run_progress_so_far(input.run_id).await;
+        Ok(view)
     }};
     ($api:expr, $ctx:expr, $input:expr, runs_try_again) => {{
         // runs.try_again: ordin-host `try_again_run` (OrdinHost.md OH-TA-1; ServiceApi.md SVC-TA-1)
@@ -2116,15 +2174,35 @@ macro_rules! delegate {
             .map_err(|e| $api.module_error(e))?;
         Ok(::ordin_service_api::Done {})
     }};
-    ($api:expr, $ctx:expr, $input:expr, projects_keep_attempt) => {{
-        // projects.keep_attempt: ordin-projects `keep_attempt`
+    ($api:expr, $ctx:expr, $input:expr, projects_undo_change) => {{
+        // projects.undo_change: ordin-projects `undo_change` (PRJ-FBR-6, SVC-FBR-1)
         let _ = $ctx;
         let m = $api.handle(&$api.modules.projects)?;
         let input = $input;
         let p0 = $api.restate(input.task)?;
-        let out = m.keep_attempt(p0).await.map_err(|e| $api.module_error(e))?;
-        let _ = out;
-        Ok(::ordin_service_api::Done {})
+        let out = m
+            .undo_change(p0, &input.path)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, projects_merge_run) => {{
+        // projects.merge_run: ordin-projects `merge_run` (PRJ-FBR-7, SVC-FBR-1)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.projects)?;
+        let input = $input;
+        let p0 = $api.restate(input.task)?;
+        let out = m.merge_run(p0).await.map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
+    }};
+    ($api:expr, $ctx:expr, $input:expr, projects_discard_run) => {{
+        // projects.discard_run: ordin-projects `discard_run` (PRJ-FBR-9, SVC-FBR-1)
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.projects)?;
+        let input = $input;
+        let p0 = $api.restate(input.task)?;
+        let out = m.discard_run(p0).await.map_err(|e| $api.module_error(e))?;
+        $api.restate(out)
     }};
     ($api:expr, $ctx:expr, $input:expr, projects_run_check) => {{
         // projects.run_check: ordin-projects `run_check`
@@ -2604,6 +2682,31 @@ macro_rules! delegate {
         let out = m.list_read_pages(p0, p1).await.map_err(|e| $api.module_error(e))?;
         let mut obj = ::serde_json::Map::new();
         obj.insert("items".to_owned(), $api.value(out)?);
+        $api.restate(::serde_json::Value::Object(obj))
+    }};
+    ($api:expr, $ctx:expr, $input:expr, knowledge_link_targets) => {{
+        // knowledge.link_targets: ordin-knowledge `link_targets`
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.knowledge)?;
+        let input = $input;
+        let p0 = $api.restate(input.workspace_id)?;
+        let out = m
+            .link_targets(p0, input.query, input.limit)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        let mut obj = ::serde_json::Map::new();
+        obj.insert("targets".to_owned(), $api.value(out)?);
+        $api.restate(::serde_json::Value::Object(obj))
+    }};
+    ($api:expr, $ctx:expr, $input:expr, knowledge_page_headings) => {{
+        // knowledge.page_headings: ordin-knowledge `page_headings`
+        let _ = $ctx;
+        let m = $api.handle(&$api.modules.knowledge)?;
+        let input = $input;
+        let p0 = $api.restate(input.page_id)?;
+        let out = m.page_headings(p0).await.map_err(|e| $api.module_error(e))?;
+        let mut obj = ::serde_json::Map::new();
+        obj.insert("headings".to_owned(), $api.value(out)?);
         $api.restate(::serde_json::Value::Object(obj))
     }};
     ($api:expr, $ctx:expr, $input:expr, memory_fact_history) => {{

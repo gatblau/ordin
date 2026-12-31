@@ -15,6 +15,7 @@ use crate::subject::KnowledgeAsk;
 struct Asker {
     answers: Mutex<VecDeque<Result<String, String>>>,
     inputs: Mutex<Vec<String>>,
+    instructions: Mutex<Vec<String>>,
 }
 
 #[async_trait::async_trait]
@@ -22,12 +23,13 @@ impl KnowledgeAsk for Asker {
     async fn ask_once(
         &self,
         _workspace_id: WorkspaceId,
-        _instructions: String,
+        instructions: String,
         input: String,
         _max_answer_chars: u32,
         _within: Duration,
     ) -> Result<String, String> {
         self.inputs.lock().unwrap().push(input);
+        self.instructions.lock().unwrap().push(instructions);
         self.answers
             .lock()
             .unwrap()
@@ -133,4 +135,44 @@ async fn edge_a_replaced_page_is_not_asked_about() {
         .unwrap();
     assert!(asker.inputs.lock().unwrap().is_empty());
     assert_eq!(rig.row(id).await.relative_path, "knowledge/Glossary.md");
+}
+
+// Regression (2026-12-17): a page on technology radars was filed under the only folder listed,
+// about an unrelated customer, because the instructions said to choose a listed folder "when one
+// fits". A listed folder is used only for the same subject, even when it is the only one.
+// spec: ordin-desktop/components/KnowledgeService#KS-SUB-2
+#[tokio::test]
+async fn edge_an_unrelated_only_folder_is_not_offered_as_a_fit() {
+    let rig = Rig::desktop().await;
+    let mut req = rig.req("Proposal", "Body.", Vec::new());
+    req.folder = Some("NeuralX Vision".to_owned());
+    rig.svc
+        .write_page(KnowledgeAuthor::Person, req)
+        .await
+        .unwrap();
+    let asker = asking(
+        &rig,
+        &[Ok(
+            r#"{"category":"Technology radars","sub_category":null}"#,
+        )],
+    );
+    let id = rig
+        .write("Technology radars: theory and methods", "What radars are.")
+        .await;
+    let said = asker.instructions.lock().unwrap()[0].clone();
+    assert!(!said.contains("when one fits"), "{said}");
+    assert!(
+        said.contains("only when the page is about that same subject"),
+        "{said}"
+    );
+    assert!(
+        said.contains("even when it is the only one listed"),
+        "{said}"
+    );
+    assert!(asker.inputs.lock().unwrap()[0].contains("FOLDERS:\nNeuralX Vision\n"));
+    assert!(rig
+        .row(id)
+        .await
+        .relative_path
+        .starts_with("knowledge/Technology radars/"));
 }

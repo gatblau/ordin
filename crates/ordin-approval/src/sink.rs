@@ -125,15 +125,8 @@ impl PruneParticipant for ApprovalPruneParticipant {
         let failed = || PruneFailure {
             code: "APPR_STORE_UNAVAILABLE",
         };
-        let Datastore::Sqlite(pool) = datastore else {
-            return Err(failed());
-        };
-        let runs: Vec<String> = request
-            .runs_in_progress
-            .iter()
-            .map(|run| run.to_string())
-            .collect();
-        store::prune(pool, request.cutoff, &runs)
+        store::open(datastore)
+            .prune(request.cutoff, &request.runs_in_progress)
             .await
             .map_err(|_| failed())
     }

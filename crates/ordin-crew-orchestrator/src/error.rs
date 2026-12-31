@@ -9,7 +9,8 @@ use ordin_types::CodedError;
 ///
 /// Returned as an error: `CREW_NOT_STARTED_BY_PERSON`, `CREW_CHARTER_INVALID` (with the 2C code in
 /// [`CrewError::CharterInvalid`]), `CREW_NOT_FOUND`, `CREW_ENDED`, `CREW_NOT_PAUSED`,
-/// `CREW_TAKE_OVER_REFUSED` and `CREW_STORE_UNAVAILABLE`. Carried as a [`crate::PlanProblem`]:
+/// `CREW_TAKE_OVER_REFUSED`, `CREW_STORE_UNAVAILABLE`, `CREW_DECISION_CLOSED` and
+/// `CREW_CHOICE_INVALID`. Carried as a [`crate::PlanProblem`]:
 /// `CREW_TOO_MANY_MEMBERS` and the `STEP_` codes. Recorded with a crew run, never returned:
 /// `CREW_GUARDRAIL_REFUSED`, `CREW_LIMIT_REACHED`, `CREW_MEMBER_FAILED_TWICE`,
 /// `CREW_COORDINATOR_UNAVAILABLE` and `CREW_COORDINATOR_UNUSABLE`. Checked before a write by the
@@ -23,8 +24,10 @@ pub const ALL_CODES: &[&str] = &[
     "CHRT_CODE_STEP_INVALID",
     "CREW_BUDGET_EXCEEDED",
     "CREW_CHARTER_INVALID",
+    "CREW_CHOICE_INVALID",
     "CREW_COORDINATOR_UNAVAILABLE",
     "CREW_COORDINATOR_UNUSABLE",
+    "CREW_DECISION_CLOSED",
     "CREW_ENDED",
     "CREW_END_REASON_TOO_LONG",
     "CREW_GUARDRAIL_REFUSED",
@@ -79,6 +82,13 @@ pub enum CrewError {
     Store(#[source] sqlx::Error),
     #[error("journal unavailable")]
     Journal(#[source] JournalError),
+    /// CO-AU-13: no open decision with that id (the step finished, or it was already changed).
+    // spec: ordin-desktop/components/CrewOrchestrator#CO-AU-13
+    #[error("the decision is closed")]
+    DecisionClosed,
+    /// CO-AU-13: the same option, a position out of range, or text outside 1–500 characters.
+    #[error("the choice is not valid")]
+    ChoiceInvalid,
 }
 
 impl CrewError {
@@ -96,6 +106,8 @@ impl CrewError {
             CrewError::Busy => "CREW_LIMIT_REACHED",
             CrewError::TakeOverRefused { .. } => "CREW_TAKE_OVER_REFUSED",
             CrewError::Store(_) | CrewError::Journal(_) => "CREW_STORE_UNAVAILABLE",
+            CrewError::DecisionClosed => "CREW_DECISION_CLOSED",
+            CrewError::ChoiceInvalid => "CREW_CHOICE_INVALID",
         }
     }
 

@@ -318,6 +318,8 @@ impl Fake {
             attachment_paths: vec![],
             extra_dirs: vec![],
             shell_allowed: false,
+            web_reading: false,
+            web_search: false,
             package_servers: vec![],
             resume_session_id: None,
             crew_charter_id: None,
@@ -740,6 +742,7 @@ pub fn command_request() -> StartRun {
         coding_task_id: None,
         started_by_person: false,
         only_servers: None,
+        conversation: false,
     }
 }
 

@@ -14,6 +14,7 @@
 //! `TeamKnowledgeService.md` (*Public Interface (additions)*) with 2C wire §18's shapes.
 //! `open_workspace`, `allow_grant` and `decline_grant` are person-only (SVC-TW-2).
 
+use ordin_types::domain::register::FolderPlace;
 use ordin_types::prelude::*;
 use ordin_types::wire::ContentRef;
 use serde::{Deserialize, Serialize};
@@ -39,6 +40,9 @@ pub enum TeamBusy {
     /// **Open a team workspace…** is running (amended January 2026, ADR-121).
     // spec: ordin-desktop/phase-2c-shared-types-wire#WIRE-TW-3
     Opening,
+    /// A team workspace's background sync is running (ADR-141).
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-2
+    Syncing,
 }
 
 /// **Share knowledge with a team…** / **Read another team's knowledge…**: an existing link or a new
@@ -53,6 +57,12 @@ pub enum TeamFolderChoice {
         url: String,
         branch: String,
         path: String,
+    },
+    /// A team of a connected team server.
+    // spec: ordin-desktop/components/ScreensModule#SM-TSV-1
+    TeamServer {
+        backend: BackendId,
+        team_id: TeamId,
     },
 }
 
@@ -291,6 +301,9 @@ pub struct TeamWorkspaceSharePreview {
     pub knowledge: TeamCounts,
     /// `TeamFolder` first, then each suitable link.
     pub results_choices: Vec<TeamResultsOption>,
+    /// Local folders that can be copied into the team folder; 0–100.
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-2
+    pub local_folders: Vec<TeamFolderOffer>,
 }
 
 /// What **Open a team workspace…** will add; the preview stores nothing.
@@ -307,6 +320,10 @@ pub struct TeamWorkspaceOpenPreview {
     pub knowledge: TeamCounts,
     /// "acme/supplier-team › knowledge › results" or the link's display name.
     pub results: String,
+    /// The name of the register the workspace names.
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-RG-3
+    #[serde(default)]
+    pub register: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -382,6 +399,48 @@ pub struct TeamWorkspaceOpened {
     pub status: TeamKnowledgeStatus,
 }
 
+/// Where a team workspace's background sync stands (ADR-141).
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-2
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum TeamSyncState {
+    InStep,
+    Syncing,
+    WaitingForNetwork,
+    Paused,
+    /// The host refused the push to the branch (SVC-TW-SY-7).
+    PushRefused,
+    ReadOnly,
+    NeedsApproval,
+    SignInNeeded,
+}
+
+/// A team workspace's sync: its state and when it last finished in step.
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-2
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct TeamSyncStatus {
+    pub state: TeamSyncState,
+    pub last_synced_at: Option<Timestamp>,
+}
+
+/// A local folder offered for copying into the team folder, with what would stay on this computer.
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-2
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct TeamFolderOffer {
+    pub source_link_id: SourceLinkId,
+    /// 1–200 characters.
+    pub display_name: String,
+    pub files: u32,
+    pub total_bytes: u64,
+    /// The first 20 files over 50 MiB, by path.
+    pub too_large_files: Vec<String>,
+    pub too_large_count: u32,
+    /// More than 500 MiB to copy: the folder stays on this computer.
+    pub folder_too_large: bool,
+}
+
 /// `TeamKnowledgeStatus.team_workspace`.
 // spec: ordin-desktop/phase-2c-shared-types-wire#WIRE-TW-3
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -400,6 +459,66 @@ pub struct TeamWorkspaceStatus {
     pub unsent_results: u32,
     /// Entries of this computer not yet shared.
     pub activity_waiting: u32,
+    /// Where the background sync stands (ADR-141).
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-2
+    pub sync: TeamSyncStatus,
+    /// Local folders linked to the workspace the person has not yet answered; 0–100.
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-2
+    pub folders_offered: Vec<TeamFolderOffer>,
+    /// The live team documents folders of the workspace; 0–100.
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-4
+    #[serde(default)]
+    pub documents_folders: Vec<TeamDocumentsFolderView>,
+    /// Linked local folders copied into the team workspace in the last 14 days; 0–100.
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-4
+    #[serde(default)]
+    pub folders_copied: Vec<TeamFolderCopied>,
+    /// The register the workspace names; null when it names none.
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-RG-5
+    #[serde(default)]
+    pub register: Option<TeamRegister>,
+    /// It is not used here and has not been declined on this computer.
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-RG-5
+    #[serde(default)]
+    pub register_offered: bool,
+    /// Ordin is connecting this workspace's own register to its repository.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-18
+    #[serde(default)]
+    pub register_waits: bool,
+}
+
+/// The register the team of a workspace uses, by its address.
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-RG-3
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct TeamRegister {
+    pub place: FolderPlace,
+    /// 1–80 characters.
+    pub name: String,
+    pub changed_by: String,
+    pub changed_at: Timestamp,
+}
+
+/// One live team documents folder (W-SY-4).
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-4
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct TeamDocumentsFolderView {
+    pub key: String,
+    pub place_id: PlaceId,
+    pub name: String,
+}
+
+/// A linked local folder copied into the team workspace (W-SY-4).
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-4
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct TeamFolderCopied {
+    pub key: String,
+    pub name: String,
+    pub copied_at: Timestamp,
+    /// Files left on this computer, system files not counted.
+    pub left_here: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -618,7 +737,8 @@ shape_only!(
 
 /// `url`: 1–2,048 bytes.
 const URL_MAX_BYTES: usize = 2048;
-/// `branch`: 1–255 bytes.
+/// `branch`: 1–255 bytes; 0–255 when a team workspace is opened or shared, where empty means the
+/// default branch (SVC-TW-RA-1, SVC-TW-RA-2).
 const BRANCH_MAX_BYTES: usize = 255;
 /// `path`: at most 1,024 bytes, no `..`.
 const PATH_MAX_BYTES: usize = 1024;
@@ -626,11 +746,18 @@ const PATH_MAX_BYTES: usize = 1024;
 const NAME_MAX_CHARS: usize = 80;
 
 /// The repository folder of a team workspace, checked as SVC-TW-1 states; `at` is the pointer of the
-/// object that holds the three fields. Everything that depends on the folder is the owner's.
+/// object that holds the three fields. An empty `branch` is the default branch (SVC-TW-RA-1).
+/// Everything that depends on the folder is the owner's.
 // spec: ordin-desktop/components/ServiceApi#SVC-TW-1
-fn check_folder(url: &str, branch: &str, path: &str, at: &str) -> Result<(), InputRejection> {
+// spec: ordin-desktop/components/ServiceApi#SVC-TW-RA-1
+pub(crate) fn check_open_folder(
+    url: &str,
+    branch: &str,
+    path: &str,
+    at: &str,
+) -> Result<(), InputRejection> {
     rules::bytes(url, 1, URL_MAX_BYTES, &format!("{at}/url"))?;
-    rules::bytes(branch, 1, BRANCH_MAX_BYTES, &format!("{at}/branch"))?;
+    rules::bytes(branch, 0, BRANCH_MAX_BYTES, &format!("{at}/branch"))?;
     rules::bytes(path, 0, PATH_MAX_BYTES, &format!("{at}/path"))?;
     if path.split(['/', '\\']).any(|segment| segment == "..") {
         return Err(rules::reject(&format!("{at}/path")));
@@ -638,12 +765,14 @@ fn check_folder(url: &str, branch: &str, path: &str, at: &str) -> Result<(), Inp
     Ok(())
 }
 
-/// A new folder named by a share's `TeamFolderChoice` is checked as the open inputs are.
+/// A new folder named by a share's `TeamFolderChoice` is checked as the open inputs are, an empty
+/// `branch` among them.
+// spec: ordin-desktop/components/ServiceApi#SVC-TW-RA-2
 fn check_choice(choice: &TeamFolderChoice) -> Result<(), InputRejection> {
     match choice {
-        TeamFolderChoice::Link { .. } => Ok(()),
+        TeamFolderChoice::Link { .. } | TeamFolderChoice::TeamServer { .. } => Ok(()),
         TeamFolderChoice::NewFolder { url, branch, path } => {
-            check_folder(url, branch, path, "/choice")
+            check_open_folder(url, branch, path, "/choice")
         }
     }
 }
@@ -667,6 +796,10 @@ pub struct TeamKnowledgeShareWorkspaceInput {
     pub ws: WorkspaceId,
     pub choice: TeamFolderChoice,
     pub results: TeamResultsChoice,
+    /// Local folders to copy into the team folder; 0–100, empty when the key is absent.
+    // spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-2
+    #[serde(default)]
+    pub copy_folders: Vec<SourceLinkId>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -680,6 +813,18 @@ pub struct TeamKnowledgeWorkspaceOpenPreviewInput {
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct TeamKnowledgeOpenWorkspaceInput {
+    pub url: String,
+    pub branch: String,
+    pub path: String,
+    /// The new workspace's name.
+    pub name: String,
+}
+
+/// `team_knowledge.start_workspace` (SVC-TW-ER-1): the same fields as `open_workspace`.
+// spec: ordin-desktop/components/ServiceApi#SVC-TW-ER-1
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct TeamKnowledgeStartWorkspaceInput {
     pub url: String,
     pub branch: String,
     pub path: String,
@@ -732,21 +877,88 @@ impl CommandInput for TeamKnowledgeWorkspaceSharePreviewInput {
     }
 }
 
+/// `copy_folders`: at most 100 ids (SVC-TW-SY-2).
+const COPY_FOLDERS_MAX: usize = 100;
+
 impl CommandInput for TeamKnowledgeShareWorkspaceInput {
     fn check(&mut self) -> Result<(), InputRejection> {
-        check_choice(&self.choice)
+        check_choice(&self.choice)?;
+        rules::count(&self.copy_folders, 0, COPY_FOLDERS_MAX, "/copy_folders")
     }
 }
 
+// ---- a team workspace stays in step by itself (ADR-141, SVC-TW-SY-1) ----
+
+// spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-1
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-1
+ws_only!(
+    TeamKnowledgeSyncNowInput,
+    TeamKnowledgePauseSyncInput,
+    TeamKnowledgeResumeSyncInput,
+    TeamKnowledgeKeepInStepInput,
+);
+
+/// `team_knowledge.copy_folder`: copy a linked local folder into the team folder, or keep it here.
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-SY-1
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct TeamKnowledgeCopyFolderInput {
+    pub ws: WorkspaceId,
+    pub source_link_id: SourceLinkId,
+    /// True: **Copy to the team folder**; false: **Keep on this computer**.
+    pub copy: bool,
+}
+
+// `team_knowledge.minutes_shared` (SVC-TW-SY-9).
+// spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-9
+ws_only!(TeamKnowledgeMinutesSharedInput);
+
+/// `team_knowledge.share_minutes`: share one meeting's minutes with the team, or stop (SVC-TW-SY-9).
+// spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-9
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct TeamKnowledgeShareMinutesInput {
+    pub ws: WorkspaceId,
+    pub minutes_id: ordin_types::MinutesId,
+    pub shared: bool,
+}
+
+/// The minutes of a team workspace the person chose to share (SVC-TW-SY-9).
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct TeamMinutesShared {
+    pub minutes_ids: Vec<ordin_types::MinutesId>,
+}
+
+shape_only!(
+    TeamKnowledgeMinutesSharedInput,
+    TeamKnowledgeShareMinutesInput,
+);
+
+shape_only!(
+    TeamKnowledgeSyncNowInput,
+    TeamKnowledgePauseSyncInput,
+    TeamKnowledgeResumeSyncInput,
+    TeamKnowledgeKeepInStepInput,
+    TeamKnowledgeCopyFolderInput,
+);
+
 impl CommandInput for TeamKnowledgeWorkspaceOpenPreviewInput {
     fn check(&mut self) -> Result<(), InputRejection> {
-        check_folder(&self.url, &self.branch, &self.path, "")
+        check_open_folder(&self.url, &self.branch, &self.path, "")
     }
 }
 
 impl CommandInput for TeamKnowledgeOpenWorkspaceInput {
     fn check(&mut self) -> Result<(), InputRejection> {
-        check_folder(&self.url, &self.branch, &self.path, "")?;
+        check_open_folder(&self.url, &self.branch, &self.path, "")?;
+        rules::text(self.name.trim(), 1, NAME_MAX_CHARS, "/name")
+    }
+}
+
+impl CommandInput for TeamKnowledgeStartWorkspaceInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        check_open_folder(&self.url, &self.branch, &self.path, "")?;
         rules::text(self.name.trim(), 1, NAME_MAX_CHARS, "/name")
     }
 }
@@ -857,6 +1069,15 @@ mod tests {
             "knowledge",
             "Q3"
         )));
+        assert!(passes::<TeamKnowledgeStartWorkspaceInput>(
+            json!({ "url": URL, "branch": "", "path": "", "name": "Team space" })
+        ));
+        assert!(
+            serde_json::from_value::<TeamKnowledgeStartWorkspaceInput>(json!({
+                "url": URL, "branch": "", "path": "", "name": "Q3", "token": "x"
+            }))
+            .is_err()
+        );
         assert!(passes::<TeamKnowledgePendingGrantsInput>(
             json!({ "ws": WS })
         ));
@@ -890,11 +1111,14 @@ mod tests {
         assert!(passes::<TeamKnowledgeOpenWorkspaceInput>(open(
             &long_url, "main", "", "Q3"
         )));
+        // SVC-TW-RA-1: an empty branch is the repository's default branch.
+        assert!(passes::<TeamKnowledgeOpenWorkspaceInput>(open(
+            URL, "", "", "Q3"
+        )));
         let too_long_url = format!("{long_url}a");
         let cases = [
             (open("", "main", "k", "Q3"), "/input/url"),
             (open(&too_long_url, "main", "k", "Q3"), "/input/url"),
-            (open(URL, "", "k", "Q3"), "/input/branch"),
             (open(URL, &"b".repeat(256), "k", "Q3"), "/input/branch"),
             (open(URL, "main", &"p".repeat(1025), "Q3"), "/input/path"),
             (open(URL, "main", "knowledge/../x", "Q3"), "/input/path"),
@@ -923,13 +1147,14 @@ mod tests {
             "notes..old",
             "Q3"
         )));
-        assert_eq!(
-            refusal::<TeamKnowledgeWorkspaceOpenPreviewInput>(
-                json!({ "url": URL, "branch": "", "path": "" })
-            )
-            .as_deref(),
-            Some("/input/branch")
-        );
+        assert!(passes::<TeamKnowledgeWorkspaceOpenPreviewInput>(
+            json!({ "url": URL, "branch": "", "path": "" })
+        ));
+        // SVC-TW-RA-2: so it is in a share's new folder.
+        assert!(passes::<TeamKnowledgeWorkspaceSharePreviewInput>(
+            json!({ "ws": WS,
+                "choice": { "kind": "new_folder", "url": URL, "branch": "", "path": "" } })
+        ));
         let bad_choice = json!({ "ws": WS,
             "choice": { "kind": "new_folder", "url": URL, "branch": "main", "path": "../x" },
             "results": { "kind": "team_folder" } });
@@ -995,7 +1220,9 @@ mod tests {
             "agents_not_here": [{ "key": "a1", "name": "Supplier analyst",
                 "access": [{ "place_name": "Contracts", "access": "read" }], "found": "not_in_your_repositories" }],
             "results": "acme/supplier-team › knowledge › results", "results_here_only": false,
-            "pending_grants": 1, "unsent_results": 0, "activity_waiting": 2
+            "pending_grants": 1, "unsent_results": 0, "activity_waiting": 2,
+            "sync": { "state": "in_step", "last_synced_at": "2026-12-12T10:00:00.000Z" },
+            "folders_offered": []
         }))
         .expect("team workspace status");
         assert_eq!(team.state, TeamWorkspaceState::Team);

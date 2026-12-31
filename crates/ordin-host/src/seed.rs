@@ -8,6 +8,8 @@ use ordin_types::domain::runs::RunState;
 use ordin_types::domain::{VoiceSettings, WorkflowState};
 use ordin_types::WorkspaceId;
 
+use crate::host::lock;
+
 use crate::error::OhError;
 use crate::host::{block_title, cut_chars, Carry, OrdinHost, COMPONENT, SEED_MAX_CHARS};
 use crate::ids::ConversationId;
@@ -74,7 +76,7 @@ pub(crate) fn listed_command_name(
 
 /// OH-TF-4 (amended January 2026, user decision): the line after the Commands line of an agent with
 /// a task that takes inputs.
-pub(crate) const NAMED_TASKS_LINE: &str = "Tasks with inputs: pass command and inputs only when the person names the task; otherwise give a brief, with no command or inputs.";
+pub(crate) const NAMED_TASKS_LINE: &str = "Tasks with inputs: pass the command and fill its inputs from the request; the form opens only when the person named the task.";
 
 /// OH-TF-4: after a command, ` — "<title>"` when the task has a title, and `; inputs: <name> (<kind>),
 /// …` when it has inputs, each optional input marked `, optional` and each choice followed by its
@@ -120,6 +122,15 @@ pub(crate) fn directory_text(agents: &[DirectoryAgent], claude_code: bool) -> St
             "- {} (key {}): {}\n",
             a.display_name, a.agent_instance_id, a.description
         ));
+        // spec: ordin-desktop/components/PackageInspector#PI-DIR-2
+        if !a.use_cases.is_empty() {
+            let cases: Vec<String> = a
+                .use_cases
+                .iter()
+                .map(|u| format!("{} — {}", u.title, u.summary))
+                .collect();
+            out.push_str(&format!("  Use cases: {}\n", cases.join("; ")));
+        }
         // spec: ordin-desktop/components/OrdinHost#OH-DIR-2
         if a.commands.is_empty() {
             out.push_str("  Commands: none. Give it a brief; never pass a command.\n");
@@ -138,8 +149,9 @@ pub(crate) fn directory_text(agents: &[DirectoryAgent], claude_code: bool) -> St
                 })
                 .collect();
             out.push_str(&format!("  Commands: {}\n", commands.join("; ")));
-            // OH-TF-4 (amended): a task with inputs is passed by name only when the person names it.
+            // OH-TF-4 as OH-CMD-2 words it: Ordin fills a task's inputs; the form only for a named task.
             // spec: ordin-desktop/components/OrdinHost#OH-TF-4
+            // spec: ordin-desktop/components/OrdinHost#OH-CMD-2
             if a.commands.iter().any(|c| c.inputs.is_some()) {
                 out.push_str(&format!("  {NAMED_TASKS_LINE}\n"));
             }
@@ -271,6 +283,12 @@ impl OrdinHost {
             let mut c = self.pool.acquire().await?;
             store::workflows_of(&mut c, workspace_id).await?
         };
+        // OH-CODE-2: the list this seed names, for the conversation's later turns to compare with.
+        {
+            let mut named: Vec<String> = repos.iter().map(|r| r.repository.clone()).collect();
+            named.sort();
+            lock(&self.state).seed_repos.insert(workspace_id, named);
+        }
         let mut workspace = format!("## Workspace\nName: {}\n", facts.name);
         if !facts.places.is_empty() {
             workspace.push_str(&format!("Places: {}\n", facts.places.join(", ")));
@@ -279,6 +297,9 @@ impl OrdinHost {
             let mut names: Vec<String> = repos.iter().map(|r| r.repository.clone()).collect();
             names.sort();
             workspace.push_str(&format!("Linked repositories: {}\n", names.join(", ")));
+            // OH-CODE-1: code work in a linked repository goes to an agent, in that repository.
+            // spec: ordin-desktop/components/OrdinHost#OH-CODE-1
+            workspace.push_str(CODE_IN_RULE);
         }
         if !workflows.is_empty() {
             // A draft is named as one, so Ordin never calls it saved (step 2 (3), amended 2026-02-28).
@@ -456,6 +477,8 @@ impl OrdinHost {
                     MessageAuthor::Person => "Person",
                     MessageAuthor::Ordin => "Ordin",
                     MessageAuthor::System => continue,
+                    // spec: ordin-desktop/components/OrdinHost#OH-DC-3
+                    MessageAuthor::Agent => m.agent_name.as_deref().unwrap_or("Agent"),
                 };
                 let line = format!("[{}] {who}: {}\n", local_time(&m.at), m.text);
                 let n = line.chars().count();
@@ -520,6 +543,30 @@ impl ContinuedHistory {
         cut_chars(&history, HISTORY_MAX_CHARS)
     }
 
+    /// OH-RST-2: the history within `max` characters, its oldest messages dropped first; when not
+    /// even the newest fits, the newest's last characters. Empty when `max` cannot hold the opening.
+    // spec: ordin-desktop/components/OrdinHost#OH-RST-2
+    pub(crate) fn text_within(&self, max: usize) -> String {
+        let opening = self.opening.chars().count();
+        if max <= opening + 40 {
+            return String::new();
+        }
+        let mut lines: &[String] = &self.lines;
+        let size =
+            |lines: &[String]| opening + lines.iter().map(|l| l.chars().count()).sum::<usize>();
+        while lines.len() > 1 && size(lines) > max {
+            lines = &lines[1..];
+        }
+        if size(lines) <= max {
+            return self.text_of(lines);
+        }
+        let newest = lines.last().map(String::as_str).unwrap_or("");
+        let chars: Vec<char> = newest.chars().collect();
+        let room = max - opening - 4;
+        let tail: String = chars[chars.len().saturating_sub(room)..].iter().collect();
+        format!("{}[…]{tail}", self.opening)
+    }
+
     /// The whole history as built, at most 32,000 characters (step 48.5).
     pub(crate) fn text(&self) -> String {
         self.text_of(&self.lines)
@@ -535,3 +582,12 @@ fn local_time(t: &ordin_types::time::Timestamp) -> String {
     let local: chrono::DateTime<chrono::Local> = t.0.into();
     local.format("%Y-%m-%d %H:%M").to_string()
 }
+
+/// OH-CODE-1: the line after "Linked repositories", so code work lands in the repository, never in
+/// Ordin's own folder.
+// spec: ordin-desktop/components/OrdinHost#OH-FBR-2
+pub(crate) const CODE_IN_RULE: &str = "Code changes in a linked repository: never write the code \
+yourself and never create a folder for it. Delegate to an agent with code_in set to that repository's \
+owner/name; the agent works on its own branch in the repository, the person watches and merges it at \
+the end, and when the repository is busy the task starts by itself once the run ahead finishes: tell \
+the person.\n";

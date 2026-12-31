@@ -122,6 +122,22 @@ fn main() {
                 );
                 continue;
             }
+            // A whole-text change, as the change review sends (PRJ-FBR-13).
+            "textDocument/didChange" => {
+                let text = message["params"]["contentChanges"][0]["text"]
+                    .as_str()
+                    .unwrap_or_default();
+                texts.insert(uri.clone(), text.to_owned());
+                send(
+                    &mut out,
+                    &json!({
+                        "jsonrpc": "2.0",
+                        "method": "textDocument/publishDiagnostics",
+                        "params": {"uri": uri, "diagnostics": diagnostics(text)},
+                    }),
+                );
+                continue;
+            }
             "textDocument/didSave" => {
                 send(
                     &mut out,

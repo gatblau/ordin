@@ -9,6 +9,7 @@ pub mod minutes;
 pub mod rules;
 pub mod run;
 pub mod startup;
+pub mod team_knowledge;
 pub mod workflow_file;
 
 pub use approval::*;

@@ -22,6 +22,7 @@
   import type { BackendState } from '../store/backend-state.svelte';
   import ConfirmDialog from '../views/ConfirmDialog.svelte';
   import ErrorLine from '../views/ErrorLine.svelte';
+  import SaveButtons from '../views/SaveButtons.svelte';
   import { appOrNull } from '../views/fixed/util';
   import { focusableIn, trapIndex } from './focus';
   import { canMoveInto, linkMovable, MoveAttempt, type MoveSource, type MoveTarget } from './move.svelte';
@@ -155,8 +156,7 @@
     </ul>
     <ErrorLine error={attempt.error} />
     <div class="dialog-buttons">
-      <button type="button" class="go" data-default="true" disabled={chosen === null} onclick={() => void moveHere()}>{t('move-verb')}</button>
-      <button type="button" onclick={() => onclose(null)}>{t('confirm-cancel')}</button>
+      <SaveButtons verb={t('move-verb')} doing="" blocked={chosen === null} onsave={moveHere} oncancel={() => onclose(null)} />
     </div>
   </div>
 </div>

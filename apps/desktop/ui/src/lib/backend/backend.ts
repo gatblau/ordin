@@ -4,15 +4,24 @@
 // spec: ordin-desktop/components/ScreensModule#SA-UI-01
 import { API_VERSION, IPC_NAMES as BASE_IPC_NAMES, type Commands as BaseCommands } from '../service-api/commands.gen';
 import { MINUTES_IPC_NAMES, type MinutesCommands } from '../service-api/minutes.gen';
+import { AUTHORING_IPC_NAMES, type AuthoringCommands } from '../service-api/authoring.gen';
+// spec: ordin-desktop/components/ServiceApi#SVC-RG-1
+import { REGISTER_IPC_NAMES, type RegisterCommands } from '../service-api/register.gen';
+// spec: ordin-desktop/components/ServiceApi#SVC-TS-1
+import { TEAM_SERVER_IPC_NAMES, type TeamServerCommands } from '../service-api/team-server.gen';
 import type { ServiceError, ServiceEvent, ServiceApiVersion } from '../service-api/types.gen';
 
 // The rows of every build and the `minutes` rows a build with that switch adds (ServiceApi.md SVC-MIN-3).
 // The screens are written against both; a backend without the switch does not name the `minutes` group in
 // `service.hello`, so nothing that sends a `minutes.*` command is drawn for it (SM-UP-1).
 //
+// The agent builder's rows and `ordin.return_to_ordin` come the same way with the `authoring` switch
+// (SVC-AB-1, SVC-AB-2).
+//
 // spec: ordin-desktop/components/ServiceApi#SVC-MIN-3
-export type Commands = BaseCommands & MinutesCommands;
-export const IPC_NAMES: Record<keyof Commands, string> = { ...BASE_IPC_NAMES, ...MINUTES_IPC_NAMES };
+// spec: ordin-desktop/components/ServiceApi#SVC-AB-1
+export type Commands = BaseCommands & MinutesCommands & AuthoringCommands & RegisterCommands & TeamServerCommands;
+export const IPC_NAMES: Record<keyof Commands, string> = { ...BASE_IPC_NAMES, ...MINUTES_IPC_NAMES, ...AUTHORING_IPC_NAMES, ...REGISTER_IPC_NAMES, ...TEAM_SERVER_IPC_NAMES };
 
 export type BackendId = string;
 export type CommandName = keyof Commands;
@@ -121,6 +130,8 @@ export const WAITS_FOR_PERSON: ReadonlySet<string> = new Set([
   'files.save_export',
   // spec: ordin-desktop/components/OrdinDesktop#DSK-EXA-1
   'files.save_exports',
+  // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-12
+  'files.save_picture',
   'identity.import_client_certificate',
   // spec: ordin-desktop/components/ServiceApi#SVC-R1-10
   'files.save_copy',
@@ -130,10 +141,38 @@ export const WAITS_FOR_PERSON: ReadonlySet<string> = new Set([
   'dashboards.add_to_presentation',
   // spec: ordin-desktop/components/ServiceApi#SVC-KEX-1
   'knowledge.export',
+  // spec: ordin-desktop/components/ServiceApi#SVC-AB-7
+  // Answered only by a build with the authoring switch.
+  'authoring.save_description',
   // spec: ordin-desktop/components/ServiceApi#SVC-MIN-1
   // Answered only by a build with the minutes switch.
   'minutes.import',
   'minutes.export',
+  // spec: ordin-desktop/components/ServiceApi#SVC-LX-2
+  // The LeanIX sign-in window answers within 10 minutes; a build without leanix refuses them.
+  'leanix.connect',
+  'leanix.sign_in_again',
+  // SVC-RG-5: the register file and the PDF, and the two large writes.
+  'register.export',
+  'register.read_import',
+  'register.apply_import',
+  // spec: ordin-desktop/components/ServiceApi#SVC-CI-1
+  'register.leanix_read',
+  'register.leanix_apply',
+  'register.delete_many',
+  'register.save_pdf',
+  // spec: ordin-desktop/components/ServiceApi#SVC-RG-8
+  'register.delete_register',
+  // spec: ordin-desktop/components/ServiceApi#SVC-RG-13
+  // A first copy of a large repository may take minutes.
+  'register.publish',
+  'register.pull',
+  'register.look_at_folder',
+  'register.connect_folder',
+  'register.stop_sharing',
+  'register.check_shared',
+  'register.open_shared',
+  'team_knowledge.accept_register',
 ]);
 
 function failure(code: string): CommandOutcome<never> {
@@ -142,8 +181,13 @@ function failure(code: string): CommandOutcome<never> {
 }
 
 // spec: ordin-desktop/components/ScreensModule#SM-FE-2
-/** Commands given a longer deadline than `COMMAND_TIMEOUT_MS`: forgetting every workspace erases each in turn. */
-export const LONG_DEADLINES_MS: ReadonlyMap<string, number> = new Map([['memory.forget_everything', 60_000]]);
+/**
+ * Commands given a longer deadline than `COMMAND_TIMEOUT_MS`: forgetting every workspace erases each in
+ * turn.
+ */
+export const LONG_DEADLINES_MS: ReadonlyMap<string, number> = new Map([
+  ['memory.forget_everything', 60_000],
+]);
 
 export function createHandle(options: HandleOptions): BackendHandle {
   const timeoutMs = options.timeoutMs ?? COMMAND_TIMEOUT_MS;

@@ -151,7 +151,11 @@ impl MinutesService {
         }
     }
 
-    pub async fn status(&self, workspace_id: WorkspaceId) -> Result<MinutesStatus, MinutesError> {
+    // spec: ordin-desktop/components/MinutesService#MIN-ST-1
+    pub async fn status(
+        &self,
+        workspace_id: Option<WorkspaceId>,
+    ) -> Result<MinutesStatus, MinutesError> {
         // SPEC-GAP-1: MinutesService.md checks the workspace against the Journal, which has no
         // workspace lookup (the workspaces are the Workspace Service's); `MIN_WORKSPACE_UNKNOWN`
         // is left to the desktop program, which checks before calling (plan 07 FU-011).
@@ -343,6 +347,26 @@ impl MinutesService {
             .filter(|j| j.view.workspace_id == workspace_id)
             .map(|j| j.view.clone())
             .collect())
+    }
+
+    /// Whether a recording is being made in the workspace.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-FN-2
+    pub fn records_in(&self, workspace_id: WorkspaceId) -> bool {
+        let state = self.lock();
+        state
+            .recording
+            .as_ref()
+            .is_some_and(|r| r.view().workspace_id == workspace_id)
+    }
+
+    /// Whether a recording of the workspace is on disk; its job is made only once `run` has started.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-FN-1
+    pub fn has_recordings(&self, workspace_id: WorkspaceId) -> bool {
+        self.workspace_folders().into_iter().any(|(id, root)| {
+            id == workspace_id
+                && std::fs::read_dir(WorkspaceFolders { root }.recordings())
+                    .is_ok_and(|mut entries| entries.next().is_some())
+        })
     }
 
     /// B2, B6: a job not finished is cancelled; one waiting for the notice loses its transcript

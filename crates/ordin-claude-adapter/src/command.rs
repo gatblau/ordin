@@ -42,6 +42,14 @@ fn tool_list(input: &CommandInput<'_>) -> String {
         if input.setup.shell_allowed {
             tools.push("Bash");
         }
+        // spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-WR-1
+        if input.setup.web_reading {
+            tools.push("WebFetch");
+        }
+        // spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-WS-1
+        if input.setup.web_search {
+            tools.push("WebSearch");
+        }
         tools
     };
     if let Some(subset) = input.tool_subset {

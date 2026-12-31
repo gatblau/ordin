@@ -66,6 +66,8 @@ pub fn migrations() -> ModuleMigrations {
                 include_str!("sql/sqlite_v1.sql"),
             ),
             (2, "starter agent offers", include_str!("sql/sqlite_v2.sql")),
+            // spec: ordin-desktop/components/PackageCatalogue#PKG-SA-2
+            (3, "sub-agents", include_str!("sql/sqlite_v3.sql")),
         ],
         postgres: &[],
     }

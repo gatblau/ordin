@@ -121,7 +121,7 @@ async function pick(label: string): Promise<void> {
   await flush();
 }
 const inDialog = (label: string): HTMLButtonElement =>
-  [...document.querySelectorAll<HTMLButtonElement>('[role=dialog] button')].find((b) => clean(b.textContent) === label) as HTMLButtonElement;
+  [...document.querySelectorAll<HTMLButtonElement>('[role=dialog] button')].find((b) => (clean(b.textContent) || clean(b.getAttribute('aria-label'))) === label) as HTMLButtonElement;
 async function press(target: HTMLElement, name: string): Promise<void> {
   (rowOf(target, name).querySelector('.tree-row') as HTMLButtonElement).click();
   await flush();

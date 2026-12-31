@@ -37,7 +37,8 @@
       "binaries/ordin-hook"
     ],
     "macOS": {
-      "minimumSystemVersion": "13.7.1"
+      "minimumSystemVersion": "13.7.1",
+      "entitlements": "Entitlements.plist"
     },
     "windows": {
       "nsis": {

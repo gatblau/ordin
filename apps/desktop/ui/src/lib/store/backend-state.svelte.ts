@@ -8,15 +8,20 @@ import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import type { BackendHandle, BackendId, DiagnosticSink, EventEnvelope, ServiceEvent } from '../backend/backend';
 import type { HasGroups } from '../backend/groups';
 import type {
+  HarnessKind,
+  OrdinTurnWaiting,
   ApprovalCard,
   ApprovalState,
   Block,
   CrewRunState,
   HomeRow,
+  MemoryAlertLevel,
+  MemoryAlertUnit,
   MessageAuthor,
   ProgressCount,
   RunState,
   RunStep,
+  RunView as ApiRunView,
   ServerConnectionState,
   StartUpReportItem,
   StepMark,
@@ -26,11 +31,19 @@ import type {
 } from '../service-api/types.gen';
 
 export const PROGRESS_LINES_KEPT = 200;
+
+/** SM-MW-1: what the memory banner draws, from a `memory_alert` that is not `clear`. */
+export interface MemoryAlertView {
+  level: Exclude<MemoryAlertLevel, 'clear'>;
+  total_mb: number;
+  unit: MemoryAlertUnit;
+}
 /** The run states that end a run: its elapsed time stops there (SM-PG-4). */
 const RUN_ENDED: ReadonlySet<string> = new Set(['completed', 'failed', 'stopped_at_limit', 'cancelled', 'interrupted', 'abandoned', 'no_reply']);
 const SUPPORTED_MAJOR = 1;
 
-export type ProgressLine = { kind: 'line'; line: string } | { kind: 'plan_changed'; plan_version: number };
+/** `seq` is the live event's journal sequence number; a seeded line has none (SM-PG-6). */
+export type ProgressLine = ({ kind: 'line'; line: string } | { kind: 'plan_changed'; plan_version: number }) & { seq?: number };
 
 export interface RunView {
   state: RunState;
@@ -44,6 +57,10 @@ export interface RunView {
   startedAt?: string;
   /** When the run reached a state that ends it (SM-PG-4). */
   endedAt?: string;
+  /** Whether the run's progress so far was read with `runs.get` (SM-PG-6); absent is `false`. */
+  seeded?: boolean;
+  /** The highest journal sequence number the seeding covered; absent is `0` (SM-PG-6). */
+  seededTo?: number;
 }
 export interface CrewView {
   round: number;
@@ -70,13 +87,20 @@ export interface ConversationItem {
   conversation_id?: string;
   /** Who the item is from; absent means Ordin. The person's own message is drawn as theirs (SM-CV-1). */
   from?: MessageAuthor;
+  /** SM-AB-1: the name of the agent that wrote an item `from` `agent`. */
+  agentName?: string;
   /** A waiting item moved into this conversation from the one it replaced (SM-CC-7); drawn at the top. */
   carried?: boolean;
 }
-/** SM-WK-1: Ordin is working on a turn in a workspace, since `since`, doing `doing` when it said. */
+/** SM-WK-1: Ordin is working on a turn in a workspace, since `since`, doing `doing` when it said.
+ *  SM-WK-3: `now` is the latest progress line of Ordin's run. */
 export interface OrdinWorking {
   since: string;
   doing?: string;
+  now?: string;
+  /** SM-WK-4: what Ordin's run waits for; the harness to sign in to with `sign_in`. */
+  waiting?: OrdinTurnWaiting;
+  harness?: HarnessKind;
 }
 export interface NeedsYouGroup {
   workspace_id: string | null;
@@ -134,6 +158,10 @@ export class BackendState implements HasGroups {
   conversation = new SvelteMap<string, ConversationItem[]>();
   /** SM-WK-1: per workspace, whether Ordin is working (`ordin_turn_changed`); never stored. */
   ordinWorking = new SvelteMap<string, OrdinWorking>();
+  /** SM-AB-2: per workspace, the agent Ordin handed the conversation to (`conversation_held_changed`). */
+  heldBy = new SvelteMap<string, string>();
+  /** SM-MW-1: the last `memory_alert` of this backend, `null` once it is `clear` or hidden; never stored. */
+  memoryAlert = $state.raw<MemoryAlertView | null>(null);
   /** SM-RF-2: per workspace, the `failure` word of the last `idle` (SVC-WK-2); read when a turn fails. */
   ordinTurnFailure = new Map<string, string>();
   /** SM-RF-3: per workspace, the shown blocks still being fetched; never stored. */
@@ -280,20 +308,24 @@ export class BackendState implements HasGroups {
         this.#patchRun(e.run_id, (r) => ({ ...r, state: e.state, endedAt: RUN_ENDED.has(e.state) ? (r.endedAt ?? env.at) : undefined }), env.at);
         return true;
       case 'run_progress':
+        // spec: ordin-desktop/components/ScreensModule#SM-PG-6
+        if (this.#seededPast(e.run_id, env.seq)) return true;
         this.#patchRun(e.run_id, (r) => {
-          const lines: ProgressLine[] = [...r.progressLines, { kind: 'line', line: e.progress.line }];
+          const lines: ProgressLine[] = [...r.progressLines, { kind: 'line', line: e.progress.line, seq: env.seq }];
           const over = Math.max(0, lines.length - PROGRESS_LINES_KEPT);
           return { ...r, progressLines: lines.slice(over), folded: r.folded + over, count: e.progress.count ?? null };
         }, env.at);
         return true;
       case 'plan_changed':
+        if (this.#seededPast(e.run_id, env.seq)) return true;
         this.#patchRun(e.run_id, (r) => ({
           ...r,
           plan: { plan_version: e.plan_version, steps: e.steps },
-          progressLines: [...r.progressLines, { kind: 'plan_changed', plan_version: e.plan_version }],
+          progressLines: [...r.progressLines, { kind: 'plan_changed', plan_version: e.plan_version, seq: env.seq }],
         }), env.at);
         return true;
       case 'step_marked':
+        if (this.#seededPast(e.run_id, env.seq)) return true;
         this.#patchRun(e.run_id, (r) =>
           r.plan !== null && r.plan.plan_version === e.plan_version
             ? {
@@ -327,6 +359,10 @@ export class BackendState implements HasGroups {
       case 'block_shown':
         // SM-WK-1: Ordin's reply ends the working line.
         if (e.author == null || e.author === 'ordin') this.ordinWorking.delete(e.workspace_id);
+        // SM-AU-8: a block id already drawn is drawn again in place, keeping its place in the conversation
+        // and whether it waits; the scroll position does not move.
+        // spec: ordin-desktop/components/ScreensModule#SM-AU-8
+        if (this.#replaceItem(e.workspace_id, e.block_id, e.block)) return true;
         this.#addItem({
           block_id: e.block_id,
           workspace_id: e.workspace_id,
@@ -334,7 +370,18 @@ export class BackendState implements HasGroups {
           seq: env.seq,
           at: env.at,
           ...(e.author != null ? { from: e.author } : {}),
+          // SM-AB-1: an agent's message names the agent holding the conversation.
+          ...(e.author === 'agent' ? { agentName: this.heldBy.get(e.workspace_id) ?? '' } : {}),
         });
+        return true;
+      // spec: ordin-desktop/components/ScreensModule#SM-AB-2
+      case 'conversation_held_changed':
+        if (e.agent_name != null) this.heldBy.set(e.workspace_id, e.agent_name);
+        else this.heldBy.delete(e.workspace_id);
+        return true;
+      // spec: ordin-desktop/components/ScreensModule#SM-MW-1
+      case 'memory_alert':
+        this.memoryAlert = e.level === 'clear' || e.unit == null ? null : { level: e.level, total_mb: Number(e.total_mb), unit: e.unit };
         return true;
       case 'block_available':
         void this.#fetchBlock(e.workspace_id, e.block_id, env.seq, env.at);
@@ -358,7 +405,15 @@ export class BackendState implements HasGroups {
         // spec: ordin-desktop/components/ScreensModule#SM-RF-2
         if (e.state === 'idle' && e.failure != null) this.ordinTurnFailure.set(e.workspace_id, e.failure);
         else this.ordinTurnFailure.delete(e.workspace_id);
-        if (e.state === 'working') this.ordinWorking.set(e.workspace_id, { since: e.since, ...(e.doing != null ? { doing: e.doing } : {}) });
+        if (e.state === 'working') this.ordinWorking.set(e.workspace_id, {
+            since: e.since,
+            ...(e.doing != null ? { doing: e.doing } : {}),
+            // spec: ordin-desktop/components/ScreensModule#SM-WK-3
+            ...(e.now != null ? { now: e.now } : {}),
+            // spec: ordin-desktop/components/ScreensModule#SM-WK-4
+            ...(e.waiting != null ? { waiting: e.waiting } : {}),
+            ...(e.harness != null ? { harness: e.harness } : {}),
+          });
         else this.ordinWorking.delete(e.workspace_id);
         return true;
       case 'place_changed': // ScreensModule.md SM-FO-11
@@ -382,6 +437,59 @@ export class BackendState implements HasGroups {
     }
   }
 
+  /** A live event the run's seeding already covered (SM-PG-6). */
+  #seededPast(runId: string, seq: number): boolean {
+    return seq <= (this.runs.get(runId)?.seededTo ?? 0);
+  }
+
+  #seeding = new Set<string>();
+
+  /**
+   * SM-PG-6: reads run `runId`'s progress so far with `runs.get` once, so a card opened mid-run shows
+   * what happened before this window saw the run. Live lines received meanwhile are kept after the
+   * seeded ones; a refused `runs.get`, or one with no `progress`, just marks the run seeded.
+   */
+  // spec: ordin-desktop/components/ScreensModule#SM-PG-6
+  async seedRun(runId: string): Promise<void> {
+    if (this.runs.get(runId)?.seeded === true || this.#seeding.has(runId)) return;
+    this.#seeding.add(runId);
+    try {
+      const out = await this.handle.call('runs.get', { run_id: runId });
+      this.seedRunFrom(runId, out.kind === 'ok' ? out.result : null);
+    } finally {
+      this.#seeding.delete(runId);
+    }
+  }
+
+  /** SM-PG-6 with a `runs.get` reply already read (`null` when refused); a seeded run is left as it is. */
+  seedRunFrom(runId: string, view: ApiRunView | null): void {
+    if (this.runs.get(runId)?.seeded === true) return;
+    const so = view?.progress ?? null;
+    this.#patchRun(runId, (r) => {
+      if (view === null || so === null) return { ...r, seeded: true };
+      const live = r.progressLines.filter((l) => l.seq === undefined || l.seq > so.last_seq);
+      const lines: ProgressLine[] = [...so.lines.map((line): ProgressLine => ({ kind: 'line', line })), ...live];
+      const over = Math.max(0, lines.length - PROGRESS_LINES_KEPT);
+      const seededPlan = so.plan_version != null ? { plan_version: so.plan_version, steps: so.steps } : null;
+      // A plan the window saw live is at least as new as the seeded one.
+      const plan = r.plan !== null && (seededPlan === null || r.plan.plan_version >= seededPlan.plan_version) ? r.plan : seededPlan;
+      // A live end state is newer than the reply.
+      const ended = RUN_ENDED.has(r.state);
+      return {
+        ...r,
+        progressLines: lines.slice(over),
+        folded: r.folded + over,
+        count: live.some((l) => l.kind === 'line') ? r.count : (so.count ?? null),
+        plan,
+        state: ended ? r.state : view.run.state,
+        startedAt: view.run.started_at ?? r.startedAt,
+        endedAt: ended ? r.endedAt : (view.run.ended_at ?? undefined),
+        seeded: true,
+        seededTo: so.last_seq,
+      };
+    });
+  }
+
   // Views are replaced, never mutated: a `SvelteMap` tracks `set`, not changes inside its values.
   #patchRun(id: string, change: (run: RunView) => RunView, at?: string): void {
     const current = this.runs.get(id) ?? { state: 'queued', progressLines: [], folded: 0, count: null, plan: null, startUp: [] };
@@ -390,6 +498,17 @@ export class BackendState implements HasGroups {
   }
   #patchCrew(id: string, change: (crew: CrewView) => CrewView): void {
     this.crews.set(id, change(this.crews.get(id) ?? { round: 0, state: 'starting', startUp: [] }));
+  }
+
+  /** Replaces the block of an item already drawn; `false` when no item has that id. */
+  #replaceItem(workspaceId: string, blockId: string, block: Block): boolean {
+    const list = this.conversation.get(workspaceId) ?? [];
+    const at = list.findIndex((i) => i.block_id === blockId);
+    if (at < 0) return false;
+    const next = [...list];
+    next[at] = { ...(list[at] as ConversationItem), block };
+    this.conversation.set(workspaceId, next);
+    return true;
   }
 
   #addItem(base: Omit<ConversationItem, 'waiting'> & Partial<Pick<ConversationItem, 'waiting'>>): void {
@@ -404,10 +523,26 @@ export class BackendState implements HasGroups {
   }
 
   /**
+   * SM-AB-7: who holds the workspace's conversation now (`ordin.held_conversation`, SVC-AB-5), read when
+   * the conversation is drawn, so the held bar shows after a reload and not only after the next
+   * `conversation_held_changed`. A backend that does not answer the command leaves the bar as it is.
+   *
+   * spec: ordin-desktop/components/ScreensModule#SM-AB-7
+   * spec: ordin-desktop/components/ServiceApi#SVC-AB-5
+   */
+  async readHeld(workspaceId: string): Promise<void> {
+    const out = await this.handle.call('ordin.held_conversation', { workspace_id: workspaceId });
+    if (out.kind !== 'ok') return;
+    if (out.result.agent_name != null) this.heldBy.set(workspaceId, out.result.agent_name);
+    else this.heldBy.delete(workspaceId);
+  }
+
+  /**
    * SM-CC-4: after Continue, the workspace's conversation reads `ordin.read_conversation` of the live
    * conversation and draws its blocks; entries with `carried: true` come first (SM-CC-7).
    */
   async reloadConversation(workspaceId: string): Promise<void> {
+    void this.readHeld(workspaceId);
     const list = await this.handle.call('ordin.list_conversations', { workspace_id: workspaceId });
     if (list.kind !== 'ok') return;
     const live = list.result.items.find((c) => c.state === 'current');
@@ -431,6 +566,7 @@ export class BackendState implements HasGroups {
         waiting: out.result.waiting,
         conversation_id: out.result.conversation_id,
         from: out.result.from,
+        ...(m.agent_name != null ? { agentName: m.agent_name } : {}),
         ...(m.carried === true ? { carried: true } : {}),
       });
     }

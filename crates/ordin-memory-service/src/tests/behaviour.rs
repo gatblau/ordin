@@ -97,7 +97,6 @@ fn the_component_configuration_follows_shared_context_5() {
     assert_eq!(config.recall_time_limit_secs, 10);
     assert_eq!(config.trust_admit, 0.7);
     assert_eq!(config.embed_model_version, "m@abc");
-    assert!(config.store_path.is_empty());
     assert_eq!(config.graph_hops, 1);
     assert_eq!(config.graph_cap, 200);
     for level in [

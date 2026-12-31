@@ -147,7 +147,9 @@ describe('SM-IC-3 — actions', () => {
     const { state } = await backendWith({ groups: TEAM_GROUPS });
     const status = { workspace_id: WS, folders: [], descriptions: [], folder_large: false, held_for_check: 0, problems: [], workspace_facts: 0, workspace_large: false };
     const bound = plain(html(TeamPanel, { backend: state, workspaceId: WS, initialStatus: { ...status, binding: { folder: 'k', access: 'read_write' }, header_line: 'k' } as never }));
-    expect(bound).toMatch(iconButton('stop', 'Stop sharing with the team'));
+    // SM-TK-4: Stop sharing with the team is an item of the panel's ⋯ menu.
+    expect(source('TeamPanel.svelte')).toMatch(/<Icon name="stop" \/>\{t\('team-stop'\)\}/);
+    expect(bound).toContain('<use href="#i-more">');
     expect(bound).toMatch(iconButton('publish', 'Share Ordin'));
     expect(bound).toMatch(iconButton('publish', 'Share the whole workspace'));
     const unbound = plain(html(TeamPanel, { backend: state, workspaceId: WS, initialStatus: status as never }));

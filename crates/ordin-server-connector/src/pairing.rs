@@ -13,7 +13,7 @@ use reqwest::header::{AUTHORIZATION, CONTENT_TYPE};
 use zeroize::Zeroizing;
 
 use crate::address::{authority, split_address};
-use crate::command::{bearer, read_body};
+use crate::command::{bearer, read_body, MAX_REPLY_BYTES};
 use crate::conn::Conn;
 use crate::error::ConnectorError;
 use crate::store::{self, StoredServer};
@@ -196,7 +196,7 @@ impl Inner {
             })?;
         let status = response.status().as_u16();
         let header = response.headers().get(version::HEADER).cloned();
-        let bytes = read_body(response)
+        let bytes = read_body(response, MAX_REPLY_BYTES)
             .await
             .map_err(|_| ConnectorError::BadAnswer)?;
         let shape = read_reply(&bytes);

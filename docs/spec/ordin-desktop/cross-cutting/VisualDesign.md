@@ -564,3 +564,9 @@ Tests (vitest, in `apps/desktop/ui/tests/`): one per scenario above. Computed va
 ## Gaps
 
 None.
+
+## Amendment 2026-12-12 — The sync icon (VD-SY-1) (ScreensModule.md SM-TW-SY-1; ADR-141; Approved)
+
+> Approved by the user 2026-12-12 ("yes to all recommendations, then run /breakdown"), after the Phase 6 audit of 2026-12-12 passed; ADR-141 approved 2026-12-12 ("approve, run /spec"). derivedFromHld: 0.99.1.
+
+- **VD-SY-1 `i-sync`.** ADR-141 item 5: a new icon, two arrows turning in a circle, ordin's own drawing in V8's style (16 × 16 `viewBox`, fill none, stroke `currentColor`, stroke width 1.6, round caps and joins, `path` elements only): two arcs of one circle of radius 5.5 centred at (8, 8), each about 150° long, leaving two gaps, each arc ending in a two-stroke arrowhead pointing clockwise. It is added after `i-lang-svelte`, the last name of `ICON_NAMES` (`apps/desktop/ui/src/lib/icons/sprite.ts`), and drawn in `apps/desktop/ui/src/assets/icons/ordin-icons.svg`. A brand pack may replace it as any icon (V8 *Replacement by a brand pack*). Where it is drawn: the Knowledge pane's **Sync with the team now** icon button (ScreensModule.md SM-TW-SY-1). None of the existing names means sync, so none is reused. The sprite's count in V8 rises by one.

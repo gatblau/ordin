@@ -13,6 +13,7 @@
   import ScreenPlaceholder from './ScreenPlaceholder.svelte';
   import ScreenTabs from './ScreenTabs.svelte';
   import { ScreenAreaState, type Tab } from './screen-area.svelte';
+  import FunctionGate from './FunctionGate.svelte';
   import { getScreen, parseKey, SCREEN_IDS, titleIdOf } from './screens';
 
   /** Drawn at the end of the screen tabs row (SM-WL-4's Focus on this screen). */
@@ -77,13 +78,19 @@
     {#if front === null}
       <EmptyCentre />
     {/if}
-    {#key front}
+    <!-- Two workspaces can have a tab of one key in front. A screen reads its workspace once, so it is drawn
+         afresh for each workspace too: kept, it would show and change what belongs to the one before. -->
+    {#key `${scope} ${front}`}
       {#if parsed !== null}
         {#if def !== undefined}
           {@const Screen = def.component}
           <!-- `parsed?.`: when the front tab closes with none after it, the closing screen still reads its props, and
                `parsed` is already null (plan 04: it threw, and main.ts replaced the window with its failure page). -->
-          <Screen {backend} workspaceId={app.shell.openWorkspace} instance={parsed?.instance ?? null} />
+          {#if def.function !== undefined}
+            <FunctionGate screen={def} of={def.function} props={{ backend, workspaceId: app.shell.openWorkspace, instance: parsed?.instance ?? null }} />
+          {:else}
+            <Screen {backend} workspaceId={app.shell.openWorkspace} instance={parsed?.instance ?? null} />
+          {/if}
         {:else}
           <ScreenPlaceholder titleId={titleIdOf(parsed.id) ?? 'screen-unknown'} />
         {/if}

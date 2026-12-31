@@ -75,7 +75,7 @@ describe('Sign-in waits (SM-NS-2.2)', () => {
     const out = text(markup);
     expect(out).toContain('Open https://github.com/login/device and enter this code:');
     expect(out).toContain('WDJB-MJHT');
-    expect(out).toContain('Copy the code');
+    expect(markup).toContain('aria-label="Copy the code"');
     // The address is text, never a link (an icon's `<use href>` is not one); the code is monospaced.
     expect(markup).not.toMatch(/<a\b[^>]*href=/);
     expect(markup).toMatch(/<code[^>]*>\s*WDJB-MJHT/);
@@ -113,7 +113,7 @@ describe('Sign-in waits (SM-NS-2.2)', () => {
       model.challengeKind = 'github';
       const markup = clean(html(SignIns, { backend: t.state, model }));
       expect(text(markup)).toContain('Finish signing in in your browser.');
-      expect(text(markup)).toContain('Cancel');
+      expect(markup).toContain('aria-label="Cancel"');
       expect(markup).not.toMatch(/<a\b[^>]*href=/);
     }
     await model.cancelSignIn();
@@ -305,7 +305,7 @@ describe('GitHub personal access token (SM-NS-2.6)', () => {
     const out = text(clean(row(html(SignIns, { backend: t.state, model }))));
     expect(out).toContain('With a token');
     expect(out).toContain('Paste a GitHub personal access token');
-    expect(out).toContain('Contents to Read and write');
+    expect(out).toContain('set both of these to Read and write: Contents, and Pull requests');
     expect(out).toContain("Open GitHub's token page");
     expect(out).not.toContain('With one click');
     expect(out).not.toContain('Sign in');

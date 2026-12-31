@@ -79,7 +79,6 @@ uuid_id!(
     GithubOperationSettingId,
     LanguagePluginId,
     CodingTaskId,
-    AttemptGroupId,
     ChangeSetId,
     ChangeSetEntryId,
     CraftInstallationId,
@@ -94,6 +93,8 @@ uuid_id!(
     ArtefactId,
     CrewCharterId,
     CrewRunId,
+    // spec: ordin-desktop/phase-2c-shared-types-wire#W-AU-1
+    DecisionId,
     WorkflowId,
     ReportId,
     DashboardId,
@@ -135,8 +136,19 @@ uuid_id!(
     SlackDraftId,
     SlackRuleId,
     SlackPostId,
-    SlackGrantId,   // amended January 2026 (ADR-102)
-    TeamShareId,    // amended January 2026 (ADR-103)
+    SlackGrantId, // amended January 2026 (ADR-102)
+    TeamShareId,  // amended January 2026 (ADR-103)
+    // spec: ordin-desktop/components/SharedTypes#ST-TS-1
+    RegisterItemId,
+    RegisterChangeId,
+    // spec: ordin-desktop/components/SharedTypes#ST-RG-1
+    RegisterId,
+    TeamId,
+    TeamItemId,
+    TeamChangeSetId,
+    TeamInvitationId,
+    KnowledgeSourceId,
+    ProposedDeletionId,
     TeamFolderId,   // amended January 2026 (ADR-110)
     TeamActivityId, // amended January 2026 (ADR-121)
     TeamGrantId,    // amended January 2026 (ADR-121)

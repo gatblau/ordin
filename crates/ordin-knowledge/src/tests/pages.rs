@@ -752,6 +752,49 @@ async fn happy_path_a_folder_renamed_keeps_its_pages() {
     assert_eq!(own_folder_of(&rig, id).await.as_deref(), Some("vendors"));
 }
 
+// The desktop's modules share one database file: a rename that arrives while another module writes waits
+// for it. It was refused as "database is locked", and the page kept the path its file had left.
+// spec: ordin-desktop/components/KnowledgeService#KS-FO-5
+#[tokio::test]
+async fn a_rename_while_another_module_writes_is_kept() {
+    let rig = Rig::desktop().await;
+    let mut req = rig.req("Rates", "Body.", Vec::new());
+    req.folder = Some("suppliers".to_owned());
+    let id = rig
+        .svc
+        .write_page(KnowledgeAuthor::Person, req)
+        .await
+        .unwrap();
+    rig.f.files.external_rename(
+        rig.place,
+        "knowledge/suppliers/Rates.md",
+        "knowledge/vendors/Rates.md",
+    );
+    // A connection's first use of the search index reads its settings, so on a new one the transaction
+    // has read before it writes.
+    let pool = rig.svc.pool().unwrap();
+    while let Some(used) = pool.try_acquire() {
+        used.close().await.unwrap();
+    }
+    let writing = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+    let release = async {
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        writing.commit().await.unwrap();
+    };
+    let renamed = rig.report(
+        "knowledge/vendors/Rates.md",
+        PlaceChangeKind::Renamed {
+            from: "knowledge/suppliers/Rates.md".to_owned(),
+        },
+        None,
+    );
+    tokio::join!(release, renamed);
+    assert_eq!(
+        rig.row(id).await.relative_path,
+        "knowledge/vendors/Rates.md"
+    );
+}
+
 #[tokio::test]
 async fn happy_path_bin_and_restore_a_folder_of_pages() {
     let rig = Rig::desktop().await;
@@ -810,6 +853,91 @@ async fn a_restored_file_whose_page_is_live_elsewhere_is_adopted_as_new() {
         Some(v.version),
     )
     .await;
+    assert_eq!(rig.row(id).await.relative_path, "knowledge/Rates.md");
+    let listed = rig.svc.list_pages(rig.w, None).await.unwrap();
+    assert_eq!(listed.this_workspace.len(), 2);
+}
+
+// Scenario: Happy path — a folder renamed while ordin was closed
+// spec: ordin-desktop/components/KnowledgeService#KS-FO-6
+#[tokio::test]
+async fn a_page_moved_while_ordin_was_closed_follows_its_file() {
+    let rig = Rig::desktop().await;
+    let (old, new) = ("knowledge/suppliers/Rates.md", "knowledge/vendors/Rates.md");
+    let mut req = rig.req("Rates", "Body.", Vec::new());
+    req.folder = Some("suppliers".to_owned());
+    req.tags = Some(vec!["money".to_owned()]);
+    let written = rig.svc.write_page(KnowledgeAuthor::Person, req).await;
+    let id = written.unwrap();
+    // The file is at its new path, and its history is not.
+    let text = rig.text(old);
+    rig.f.files.external_remove(rig.place, old);
+    rig.f.files.external_write(rig.place, new, &text);
+    rig.svc.startup_scan().await.unwrap();
+    let row = rig.row(id).await;
+    assert_eq!(
+        (row.relative_path.as_str(), row.title.as_str()),
+        (new, "Rates")
+    );
+    assert_eq!(row.tags, vec!["money".to_owned()]);
+    let listed = rig.svc.list_pages(rig.w, None).await.unwrap();
+    assert_eq!(listed.this_workspace.len(), 1, "no second page");
+
+    // The rename that arrives late, and a second scan, change nothing.
+    let from = old.to_owned();
+    rig.report(new, PlaceChangeKind::Renamed { from }, None)
+        .await;
+    rig.svc.startup_scan().await.unwrap();
+    let after = rig.row(id).await;
+    assert_eq!(after.relative_path, new);
+    assert_eq!(after.file_version, row.file_version);
+    let listed = rig.svc.list_pages(rig.w, None).await.unwrap();
+    assert_eq!(listed.this_workspace.len(), 1);
+
+    // A later edit in another app and a deletion reach the page.
+    let edited = text.replace("Body.", "Another body.");
+    let v = rig.f.files.external_write(rig.place, new, &edited);
+    rig.report(new, PlaceChangeKind::Modified, Some(v.version))
+        .await;
+    assert!(rig.row(id).await.body.contains("Another body."));
+    rig.f.files.external_remove(rig.place, new);
+    rig.report(new, PlaceChangeKind::Removed, None).await;
+    assert_eq!(rig.row(id).await.state, KnowledgePageState::Removed);
+}
+
+// spec: ordin-desktop/components/KnowledgeService#KS-FO-6
+#[tokio::test]
+async fn a_page_moved_and_edited_while_ordin_was_closed_has_the_new_text() {
+    let rig = Rig::desktop().await;
+    let id = rig.write("Rates", "Body.").await;
+    let edited = rig
+        .text("knowledge/Rates.md")
+        .replace("Body.", "Another body.");
+    rig.f.files.external_remove(rig.place, "knowledge/Rates.md");
+    for path in ["knowledge/a/Rates.md", "knowledge/b/Rates.md"] {
+        rig.f.files.external_write(rig.place, path, &edited);
+    }
+    rig.svc.startup_scan().await.unwrap();
+    // One of the two files is the page, and the other is a new one.
+    let row = rig.row(id).await;
+    assert!(row.relative_path.ends_with("/Rates.md"));
+    assert_ne!(row.relative_path, "knowledge/Rates.md");
+    assert!(row.body.contains("Another body."));
+    let listed = rig.svc.list_pages(rig.w, None).await.unwrap();
+    assert_eq!(listed.this_workspace.len(), 2);
+}
+
+// Scenario: Edge — a copy made while ordin was closed
+// spec: ordin-desktop/components/KnowledgeService#KS-FO-6
+#[tokio::test]
+async fn a_copy_made_while_ordin_was_closed_is_a_new_page() {
+    let rig = Rig::desktop().await;
+    let id = rig.write("Rates", "Body.").await;
+    let text = rig.text("knowledge/Rates.md");
+    rig.f
+        .files
+        .external_write(rig.place, "knowledge/copy/Rates.md", &text);
+    rig.svc.startup_scan().await.unwrap();
     assert_eq!(rig.row(id).await.relative_path, "knowledge/Rates.md");
     let listed = rig.svc.list_pages(rig.w, None).await.unwrap();
     assert_eq!(listed.this_workspace.len(), 2);

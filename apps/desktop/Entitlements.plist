@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The macOS hardened runtime forbids running code made while the program runs. The sandbox's
+  WebAssembly engine compiles each guest to machine code at run time, so without these two
+  permissions macOS kills ordin the moment a Python or shell run starts (no signal, no report).
+  Everything else the hardened runtime guards stays guarded.
+-->
+<plist version="1.0">
+<dict>
+    <key>com.apple.security.cs.allow-jit</key>
+    <true/>
+    <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+    <true/>
+</dict>
+</plist>

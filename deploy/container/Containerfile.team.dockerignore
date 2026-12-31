@@ -1,0 +1,18 @@
+# Only what the Cargo workspace needs. apps/desktop is a workspace member, so its sources must be there.
+*
+!Cargo.toml
+!Cargo.lock
+!rust-toolchain.toml
+!apps
+!crates
+!memory
+!sandbox
+!third_party
+!deploy/container/ordin-team.sh
+**/target
+**/node_modules
+**/*.key
+apps/desktop/ui
+apps/desktop/gen
+apps/desktop/binaries
+apps/desktop/catalogue

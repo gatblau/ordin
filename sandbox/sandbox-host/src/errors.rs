@@ -70,7 +70,7 @@ pub fn status_for(code: &str) -> u16 {
         | "DOWNSTREAM_UNAVAILABLE"
         | "MCP_UPSTREAM_UNAVAILABLE"
         | "MCP_PROTOCOL_ERROR" => 502,
-        "IDP_UNAVAILABLE" => 503,
+        "IDP_UNAVAILABLE" | "GUEST_UNAVAILABLE" => 503,
         "DOWNSTREAM_TIMEOUT" | "MCP_UPSTREAM_TIMEOUT" => 504,
         _ => 500, // registry miss → INTERNAL (XC2)
     }

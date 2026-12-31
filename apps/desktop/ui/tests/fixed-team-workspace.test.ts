@@ -9,11 +9,13 @@ import TeamActivityTreeRow from '../src/lib/shell/TeamActivityTreeRow.svelte';
 import { teamErrorMessage, TeamController } from '../src/lib/views/fixed/team.svelte';
 import {
   accessPhrase,
+  activityBy,
   activityLine,
   grantLine,
   nameAllowed,
   notSharedYet,
   offersTeamWorkspace,
+  OUTCOME_MESSAGE,
   TeamActivityList,
   TeamGrants,
   teamWorkspaceProblem,
@@ -56,17 +58,29 @@ describe('the access card\'s sentence (SM-TW-6)', () => {
 });
 
 describe('Team activity lines (SM-TW-8)', () => {
-  it('Edge — an entry with no title: "sam ran a task with Supplier analyst"', () => {
-    expect(plain(activityLine(entry({ task: null })))).toBe('sam ran a task with Supplier analyst');
+  it('Edge — an entry with no title leads with "A task"', () => {
+    expect(plain(activityLine(entry({ task: null })))).toBe('A task');
+  });
+
+  it('a run leads with what was asked; who and which agent follow apart', () => {
+    expect(plain(activityLine(entry()))).toBe('Compare documents');
+    expect(plain(activityBy(entry()) ?? '')).toBe('sam · Supplier analyst');
+    expect(activityBy(entry({ kind: 'replaced', by: 'sam', replaced_by: 'priya', subject: 'Contracts' }))).toBeNull();
+  });
+
+  it('only a run that did not finish carries a tag', () => {
+    expect(OUTCOME_MESSAGE.completed).toBeNull();
+    expect(OUTCOME_MESSAGE.failed).toBe('team-ws-outcome-failed');
+    expect(OUTCOME_MESSAGE.stopped).toBe('team-ws-outcome-stopped');
   });
 
   it('Security — a name the history does not record says so', () => {
-    expect(plain(activityLine(entry({ by: 'priya', by_confirmed: false })))).toBe('Someone ran Compare documents with Supplier analyst (says it was priya)');
+    expect(plain(activityBy(entry({ by: 'priya', by_confirmed: false })) ?? '')).toBe('Someone · Supplier analyst (says it was priya)');
   });
 
   it('this computer\'s entry not yet shared reads "You" and carries Not shared yet', () => {
     const mine = entry({ by: null, mine: true });
-    expect(plain(activityLine(mine))).toBe('You ran Compare documents with Supplier analyst');
+    expect(plain(activityBy(mine) ?? '')).toBe('You · Supplier analyst');
     expect(notSharedYet(mine)).toBe(true);
     expect(notSharedYet(entry())).toBe(false);
   });
@@ -180,7 +194,8 @@ describe('the panel of a team workspace (SM-TW-4, SM-TW-5, SM-TW-11)', () => {
     expect(out).toContain('2 results wait to be shared');
     expect(out).toContain('1 change by your team waits for you');
     expect(out).toContain('Review');
-    expect(out).toContain('Leave the team workspace');
+    // SM-TK-4: Leave the team workspace (in place of Stop sharing) is in the panel's ⋯ menu, closed here.
+    expect(out).not.toContain('Leave the team workspace');
     expect(out).not.toContain('Stop sharing with the team');
     expect(out).not.toContain('Share as a team workspace…');
   });
@@ -211,7 +226,7 @@ describe('the panel of a team workspace (SM-TW-4, SM-TW-5, SM-TW-11)', () => {
   it('SM-TW-11 — last_error TEAM_WS_FOLDER_TAKEN draws its sentence, never the code', async () => {
     expect(teamErrorMessage('TEAM_WS_FOLDER_TAKEN')).toEqual({ id: 'team-ws-error-folder-taken', action: null });
     const out = await draw({ last_error: 'TEAM_WS_FOLDER_TAKEN' });
-    expect(text(out)).toContain('This folder already holds a team workspace. Open it with Open a team workspace… instead.');
+    expect(text(out)).toContain('This repository already holds a team workspace. Open it with Open a team workspace… instead.');
     expect(out).not.toContain('TEAM_WS_FOLDER_TAKEN');
   });
 
@@ -295,12 +310,15 @@ describe('Needs you opens the access card (HomeAndSearch.md HS-TW-2)', () => {
 });
 
 describe('the words of a team workspace', () => {
-  it('Edge — no Git words: no team-ws-* message names branch, commit, push, pull, merge, rebase, conflict or clone', () => {
+  // SM-TW-SY strings: the test covers every team-sync-* id and the new team-ws-* ids.
+  // spec: ordin-desktop/components/ScreensModule#SM-TW-SY-2
+  it('Edge — no Git words: no team-ws-* or team-sync-* message names branch, commit, push, pull, merge, rebase, conflict or clone', () => {
     const banned = /\b(branch|commit|push|pull|merge|rebase|conflict|clone)\b/i;
     const all = Object.values(ftl).join('\n');
-    const ids = [...all.matchAll(/^(team-ws-[a-z0-9-]+)\s*=/gm)].map((m) => m[1] as string);
-    expect(ids.length).toBeGreaterThanOrEqual(75);
-    const rendered = ids.map((id) => [id, t(id, { workspace: 'W', folder: 'F', places: 'P', names: 'N', agent: 'A', access: 'X', facts: 2, pages: 2, place: 'P', count: 2, person: 'Q', first: 'F', second: 'S', task: 'T', subject: 'S', other: 'O', file: 'F' })] as const);
+    const ids = [...all.matchAll(/^(team-(?:ws|sync)-[a-z0-9-]+)\s*=/gm)].map((m) => m[1] as string);
+    expect(ids.length).toBeGreaterThanOrEqual(75 + 14 + 14);
+    expect(ids).toContain('team-sync-now');
+    const rendered = ids.map((id) => [id, t(id, { workspace: 'W', folder: 'F', places: 'P', names: 'N', agent: 'A', access: 'X', facts: 2, pages: 2, place: 'P', count: 2, person: 'Q', first: 'F', second: 'S', task: 'T', subject: 'S', other: 'O', file: 'F', ago: '2 min ago', files: 3, size: '2 MB', name: 'N' })] as const);
     expect(rendered.filter(([, text]) => banned.test(text)).map(([id]) => id)).toEqual([]);
   });
 

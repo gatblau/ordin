@@ -244,6 +244,8 @@ fn valid_row() -> InstanceRow {
         harness: ordin_types::domain::HarnessKind::ClaudeCode,
         workspace_languages: Vec::new(),
         interface_locale: "en-GB".to_owned(),
+        parent_instance_id: None,
+        sub_agent_name: None,
     }
 }
 

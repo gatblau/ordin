@@ -42,7 +42,7 @@ const SUPPLIER = ws(WS, 'Supplier review', 'active');
 const clean = (s: string): string => s.replace(/[⁨⁩]/g, '').replace(/\s+/g, ' ');
 const text = (el: Element): string => clean(el.textContent ?? '');
 const button = (root: ParentNode, words: string): HTMLButtonElement => {
-  const found = [...root.querySelectorAll('button')].find((b) => text(b).trim() === words);
+  const found = [...root.querySelectorAll('button')].find((b) => (text(b).trim() || clean(b.getAttribute('aria-label') ?? '')) === words);
   if (found === undefined) throw new Error(`no button "${words}" in ${text(document.body)}`);
   return found as HTMLButtonElement;
 };

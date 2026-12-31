@@ -69,7 +69,7 @@ describe('Knowledge pages in the tree (SM-KT-1 to SM-KT-3)', () => {
   // spec: ordin-desktop/components/ScreensModule#SM-KT-1
   it('Choosing Knowledge still opens the screen, and the row is not unfolded', async () => {
     const { app, target, transport } = await draw([listing([page('Budget')])]);
-    rowNamed(target, 'Knowledge').click();
+    rowNamed(target, 'Wiki').click();
     await flush();
     expect(app.screens.front(ScreenAreaState.scope(LOCAL, WS))).toBe('knowledge');
     expect(target.querySelector('[data-testid="knowledge-tree"]')?.getAttribute('aria-expanded')).toBe('false');

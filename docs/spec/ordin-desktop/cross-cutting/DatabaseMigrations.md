@@ -132,7 +132,7 @@ Copied in substance from the Journal spec (*Internal Logic*, migration steps 1�
 10. **Numbering rule (this spec).** A step's version is the next integer in its module, never reused and never edited after release; a released step's SQL changing is detected by step 3 (`JRNL_MIGRATION_CHANGED`). File-style names that appear in component specs (for example `0001_server_profiles`) are the step's description, not its version.
 11. **Engine rule (this spec).** A module that runs in the agent profile's scaled shape (2B-3 *Programs* column includes A) supplies a `postgres` slice with the same versions as its `sqlite` slice, so one version means one schema on both engines. A module that runs only on D or P, or whose data the scaled shape does not share (Catalogue Service, SA-RECON-06), passes an empty `postgres` slice.
 12. **Destructive-change rule (this spec; sql-safety layer).** Within one minor line a step only adds (tables, nullable columns, columns with a default, indexes, triggers). A step that drops or narrows anything, or adds `NOT NULL` without a default to a populated table, is allowed only at a minor or major version change of ordin, and its component spec states the rollback consideration (restore the backup copy with the previous program; on PostgreSQL, the operator's backup). No step in version 1 of any module drops or narrows anything.
-12a. **Widening rebuild (this spec; amended January 2026, ADR-106).** SQLite cannot change a `CHECK` list in place. A step that only adds values to a `CHECK` list (optionally with nullable columns) may build a copy of the table under a new name, copy every row, drop the old table and rename the copy, inside the transaction of step 8. Such a step is not a drop under rule 12, and may ship within a minor line, when all four hold: (a) every column of the old table is copied unchanged and no value is narrowed; (b) a table that refers to the rebuilt one with `ON DELETE CASCADE` is either rebuilt in the same step, copied and dropped before its parent, or copied to a temporary table and restored, so the drop deletes no child row; a reference without `ON DELETE` is checked at commit with `PRAGMA defer_foreign_keys = ON`; (c) indexes of the rebuilt tables are recreated in the step; (d) the component spec carries a migration test that starts from a database at the previous step, holding rows in the rebuilt table and in every table that refers to it, and proves after the step that every row count is unchanged and `PRAGMA foreign_key_check` returns nothing. Rollback stays the backup copy of step 7, restored with the previous program, which refuses the migrated file with `JRNL_SCHEMA_NEWER`. Steps of this form: Identity and Credentials step 2, Workspace Service step 3, Catalogue Service step 2, Handover Service step 3 (each in its component spec's ADR-106 amendment); Ordin Host step 2 (its ADR-108 amendment); Confluence Adapter step 2 (its amendment 2026-01-10, approved by the user on 2026-01-10).
+12a. **Widening rebuild (this spec; amended January 2026, ADR-106).** SQLite cannot change a `CHECK` list in place. A step that only adds values to a `CHECK` list (optionally with nullable columns) may build a copy of the table under a new name, copy every row, drop the old table and rename the copy, inside the transaction of step 8. Such a step is not a drop under rule 12, and may ship within a minor line, when all four hold: (a) every column of the old table is copied unchanged and no value is narrowed; (b) a table that refers to the rebuilt one with `ON DELETE CASCADE` is either rebuilt in the same step, copied and dropped before its parent, or copied to a temporary table and restored, so the drop deletes no child row; a reference without `ON DELETE` is checked at commit with `PRAGMA defer_foreign_keys = ON`; (c) indexes of the rebuilt tables are recreated in the step; (d) the component spec carries a migration test that starts from a database at the previous step, holding rows in the rebuilt table and in every table that refers to it, and proves after the step that every row count is unchanged and `PRAGMA foreign_key_check` returns nothing. Rollback stays the backup copy of step 7, restored with the previous program, which refuses the migrated file with `JRNL_SCHEMA_NEWER`. Steps of this form: Identity and Credentials step 2, Workspace Service step 3, Catalogue Service step 2, Catalogue Service step 4 (its amendment 2026-12-12, CAT-TA-7), Handover Service step 3 (each in its component spec's ADR-106 amendment); Ordin Host step 2 (its ADR-108 amendment); Confluence Adapter step 2 (its amendment 2026-01-10, approved by the user on 2026-01-10).
 13. **Separate datastore exception.** In the agent profile only, the Catalogue Service's index is a rebuildable cache held in its own SQLite file `<ORDIN_DATA_DIR>/catalogue/index.sqlite` (backups in `<ORDIN_DATA_DIR>/catalogue/backups`) with its own `MigrationRegistry` and the same steps 1–9; a failure stops the server's start with `CAT_STORE_FAILED`.
 
 ## Data Model
@@ -262,8 +262,8 @@ Enumerated from `components/*.md` (every spec holding `CREATE TABLE`, `migration
 | Craft Toolkit | `ordin-craft-toolkit` | `craft` | `migrations()` | `craft_installations`, `file_type_map_entries`, `file_type_extensions` | D P |
 | Confluence Adapter | `ordin-confluence` | `confluence` | `migrations()` | `confluence_items`, `confluence_link_state`, `confluence_origin_changes`, `confluence_folder_pages`, `confluence_publish_requests`, `confluence_ready_items`; step 2 (amended 2026-01-10, approved by the user on 2026-01-10; ConfluenceAdapter.md SA-CONF-AUTO-03): widening rebuild (rule 12a) of `confluence_ready_items` (`kind` gains `changed`) | D |
 | Project Service | `ordin-projects` | `projects` | `migrations()` | `projects`, `coding_tasks`, `change_sets`, `change_set_entries`, `followed_originals`, `github_operation_settings`, `ide_choices`, `language_plugins`, `repository_fetch_state` | D P |
-| Workspace Service | `ordin-workspaces` | `workspaces` | `migrations()` | `workspaces`, `workspace_places`, `source_links`, `folder_grants`, `email_links`, `email_grants`, `confluence_links`, `telegram_grants`, `slack_grants` (step 2, amended January 2026, ADR-102), `working_copy_items`, `working_copy_unread`; step 3 (amended January 2026, ADR-106): widening rebuild (rule 12a) of `source_links`, `working_copy_items` and `working_copy_unread` to add kind `jira_issue` and the nullable column `working_copy_items.origin_newer_at` | D P |
-| Catalogue Service | `ordin-catalogue` | `catalogue` | `migrations()` (A: own SQLite file, Internal Logic 13) | `agent_repositories`, `repository_fetches`, `parts`, `part_index`, `part_dependencies`, `vocabulary_terms`, `withdrawn_list_entries`, `lifecycles`, `lifecycle_places`, `part_search` (FTS5); step 2 (amended January 2026, ADR-106): widening rebuild of `lifecycle_places` (rule 12a) to add place type `jira` | D P A |
+| Workspace Service | `ordin-workspaces` | `workspaces` | `migrations()` | `workspaces`, `workspace_places`, `source_links`, `folder_grants`, `email_links`, `email_grants`, `confluence_links`, `telegram_grants`, `slack_grants` (step 2, amended January 2026, ADR-102), `working_copy_items`, `working_copy_unread`; step 3 (amended January 2026, ADR-106): widening rebuild (rule 12a) of `source_links`, `working_copy_items` and `working_copy_unread` to add kind `jira_issue` and the nullable column `working_copy_items.origin_newer_at`; step 9 (WorkspaceService.md WS-PR-2, amended 2026-12-12): `workspace_principles`, `workspace_autonomy` (additive) | D P |
+| Catalogue Service | `ordin-catalogue` | `catalogue` | `migrations()` (A: own SQLite file, Internal Logic 13) | `agent_repositories`, `repository_fetches`, `parts`, `part_index`, `part_dependencies`, `vocabulary_terms`, `withdrawn_list_entries`, `lifecycles`, `lifecycle_places`, `part_search` (FTS5); step 2 (amended January 2026, ADR-106): widening rebuild of `lifecycle_places` (rule 12a) to add place type `jira`; step 3: `bundled_digest`; step 4 (amended 2026-12-12, ADR-141; CatalogueService.md CAT-TA-7): widening rebuild (rule 12a) of `agent_repositories` (`source` gains `team`, nullable `team_folder`), cascading children copied and restored | D P A |
 | Push Service | `ordin-push` | `push` | `migrations()` | `pending_pushes`, `pending_push_items`, `pull_request_submissions`, `copy_operations`, `copy_audiences` *Amended January 2026 (ADR-103): a second, additive migration step of its team-knowledge amendment (see the component spec's amendment *Data Model*).* | D P |
 | Knowledge Query Server | `ordin-knowledge-query-server` | `knowledge_query_server` | `migrations()` | `kq_cache`, `kq_cache_commits`, `kq_contents`, `kq_reader_status`, `kq_proxy_asks`, `kq_changes`, `kq_answer_sources`, `kq_answer_source_items`; indexes `kq_cache_used`, `kq_cache_commits_repo`, `kq_changes_at`, `kq_answer_sources_at`, unique `kq_contents_self` (*added January 2026, ADR-113*; version 1 on SQLite and PostgreSQL; registered only when the agent configuration has a `knowledge-agent` section); *amended January 2026, ADR-115:* version 2 adds `kq_linked_accounts` with index `kq_linked_accounts_used`, and purges `kq_cache` once (its rows change shape); additive, the purge loses only cached results | A |
 | Source Access | `ordin-source-access` | `source_access` | `migrations()` | `src_notice_seen` (webhook replay guard, rows kept 24 hours) (*added January 2026, ADR-115*; version 1 on SQLite and PostgreSQL; registered only when the agent configuration has a `knowledge-agent` section) | A |
@@ -272,7 +272,7 @@ Enumerated from `components/*.md` (every spec holding `CREATE TABLE`, `migration
 | Slack Service | `ordin-slack-service` | `slack_service` | `migrations()` | `slack_links`, `slack_connection`, `kept_slack_messages`, `kept_slack_messages_fts` (FTS5), `slack_member_names`, `slack_link_views`, `slack_drafts`, `slack_draft_runs`, `slack_posts`, `slack_rules`, `slack_rule_daily_counts`, `slack_reactions`, `slack_reaction_days` | D P |
 | Team Knowledge Service | `ordin-team-knowledge` | `team_knowledge` | `migrations()` | `team_knowledge_bindings`, `team_knowledge_items`, `team_knowledge_problems`, `team_knowledge_shares` (*added January 2026, ADR-103*); step 2 (*added January 2026, ADR-110*, additive only): `team_knowledge_read_folders`, `team_knowledge_read_items`, `team_knowledge_read_problems`, `team_knowledge_extra_files`, `team_knowledge_adoptions`, `team_knowledge_descriptions`, `team_knowledge_stopped`, `team_knowledge_workspaces`, and five nullable columns on `team_knowledge_bindings` step 3 (*added January 2026, ADR-112*, additive only, SQLite): `team_knowledge_read_folders.bundle_kind` and table `team_knowledge_bundle_files`. | D P |
 | Package Catalogue | `ordin-package-catalogue` | `package_catalogue` | `migrations()` | `agent_instances`, `agent_instance_choices`, `agent_instance_workspaces`, `agent_pending_updates`, `starter_agent_offers` (step 2, additive, amended January 2026, PackageCatalogue.md PKG-DOC-2) | D P |
-| Ordin Host | `ordin-host` | `ordin_host` | `migrations()` | `ordin_conversations`, `ordin_messages`, `ordin_blocks`, `workflows`, `workflow_versions`, `workflow_drafts`, `crew_charters`, `voice_settings`; step 2 (amended January 2026, ADR-108): widening rebuild (rule 12a) of `ordin_conversations` (`ended_by` `put_away`, nullable `end_summary` and `continues_id`) and `ordin_messages` (`author` `system`, nullable `kind`), `ordin_blocks` copied and restored | D P |
+| Ordin Host | `ordin-host` | `ordin_host` | `migrations()` | `ordin_conversations`, `ordin_messages`, `ordin_blocks`, `workflows`, `workflow_versions`, `workflow_drafts`, `crew_charters`, `voice_settings`; step 2 (amended January 2026, ADR-108): widening rebuild (rule 12a) of `ordin_conversations` (`ended_by` `put_away`, nullable `end_summary` and `continues_id`) and `ordin_messages` (`author` `system`, nullable `kind`), `ordin_blocks` copied and restored; step 6 (amended 2026-12-30, OrdinHost.md OH-ANS-4): widening rebuild (rule 12a) of `ordin_messages` (`text` up to 16,384 characters) | D P |
 | Home and Search | `ordin-home-search` | `home_search` | `migrations()` | `home_marks`, `changed_marks`, `remote_mark_poll`, `workspace_last_seen` | D P |
 | Setup Assistant | `ordin-setup` | `setup` | `migrations()` | `setup_state`, `setup_checks`, `harness_attachments`, `setup_whats_new`, `setup_server_update` (*amended January 2026, ADR-114*) | D P |
 | Retention and Erasure | `ordin-retention` | `retention` | `migrations()` | `scopes`, `erasure_records` | A |
@@ -332,3 +332,319 @@ None.
 ### Gaps
 
 None.
+
+## Amendment 2026-12-07 — The Project Service's step 7 rebuilds `coding_tasks` (MIG-FBR-1) (ADR-136; plan 34 Phase 1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed"). Evidence read: *Modules that register migrations* (Project Service row); `crates/ordin-projects/src/service.rs` (SQLite steps 1 to 6, `postgres: &[]`); ProjectService.md PRJ-FBR-1 *Data Model (rows changed)*.
+
+- **MIG-FBR-1** The Project Service registers SQLite step 7, `crates/ordin-projects/src/sql/sqlite_v7.sql`, which rebuilds `coding_tasks` as ProjectService.md's 2026-12-07 amendment states (a new table, rows copied in `rowid` order, the old table dropped, the new one renamed, index `coding_tasks_group` dropped and `coding_tasks_project_state` created). It drops columns of a populated table, so the SA-XC-07 backup taken before migrating is its rollback. The module has no PostgreSQL steps, so none is added. The *Modules that register migrations* row is unchanged: the table keeps its name.
+
+```gherkin
+  Scenario: Step 7 migrates a version-6 database (MIG-FBR-1)
+    Given a version-6 projects database with a working task and a set_aside task
+    When the migrations run
+    Then coding_tasks has no worktree_path, worktree_place_id or attempt_group_id column
+    And the working task is settled with interrupted 1 and the set_aside task is settled
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-18 — rows (DM-LX-1) (ADR-148; Approved)
+
+> Approved by the user 2026-12-18. derivedFromHld: 0.99.18.
+- Journal v7: `external_actions` kind list widened by `leanix_change` (adding, rebuild on SQLite; JR-LX-1).
+- Module `leanix_service` v1: `leanix_grants`, `leanix_changes` and their indexes (new tables).
+
+## Amendment 2026-12-22 — Register and team server migrations (DM-RG-1) (ADR-151; Approved)
+
+> Approved by the user 2026-12-22. derivedFromHld: 0.99.23. ADR-151 (decision 128). The `team_knowledge_server` module was approved 2026-12-24, when G-TKN-1 closed.
+
+- **DM-RG-1** New modules: `register` (SQLite, desktop), `team_server`, `register_runtime`, `team_knowledge_server` (PostgreSQL, team profile only), and one new migration of `team_knowledge` (SQLite, `team_carriers` with its backfill). All forward-only, each in its owner's `ModuleMigrations`; the team profile refuses SQLite. Every team-server table carries `team_id`. *DR-8 (same date):* `register` migration 1 gives `register_items` the nullable columns `criticality`, `radar_ring`, `radar_quadrant`, `maturity_current` (0 to 5; NULL is not assessed), `maturity_target`, `maturity_assessed_on`, `start_date` and `end_date` (checked `end_date >= start_date`; all NULL on relation and field-declaration rows), and the partial indexes `register_items_radar` and `register_items_maturity`; `register_runtime` migration 1 gives `register_runtime.item_versions` the column `recorded_at`. Both are part of the first migration of a new module, so no existing table changes and no backfill is needed (RegisterService.md and RegisterRuntime.md *Data Model*).
+
+**Gaps:** None.
+
+## Amendment 2026-12-23 — One schema per engine for the team server's own parts (DM-PG-1) (ADR-151 note of 2026-12-23; Approved)
+
+> Approved by the user 2026-12-23 (plan 48, option b; a removal ends the pairing only at its last team). derivedFromHld: 0.99.24. DM-RG-1's "the team profile refuses SQLite" stands.
+
+- **DM-PG-1** The modules `remote_api`, `organisation_profile` and `identity` each gain a PostgreSQL step 1 beside their SQLite steps, in their own `ModuleMigrations` (`postgres:` no longer empty), each in a schema named after the module (RemoteApi.md RAPI-PG-3, OrganisationProfile.md OP-PG-3, IdentityAndCredentials.md ID-PG-3). `team_server` gains migration 2, its foreign keys to `remote_api.desktop_pairings` (TeamServer.md TS-PG-1); the team-profile program registers `remote_api` before `team_server`. Rules for every part that ships both engines: (1) one store interface per part with one implementation per engine; the part's callers never name the engine; (2) each engine's steps are numbered independently and a step on one engine need not exist on the other; (3) the same test suite runs against a SQLite file and against `postgres:18.6` in testcontainers; (4) sqlx's any-database driver is not used. No data is migrated from SQLite to PostgreSQL: nothing has been deployed, so each PostgreSQL schema is version 1. Rollback: every step only creates schemas, tables, indexes or constraints; forward-only.
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — Planning records of the register (DM-RG-2) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.30 (decision 133).
+
+- **DM-RG-2** `register` gains migration 3 (SQLite): the tables `register_planning`, `register_planning_versions` and `register_planning_conflicts`, their indexes, and the column `register_settings.last_planning_pull_revision` with default 0 (RegisterService.md, amendment of 2026-12-26). `register_runtime` gains migration 2 (PostgreSQL): `register_runtime.planning` and `register_runtime.planning_versions` with their indexes (RegisterRuntime.md, amendment of 2026-12-26). Both are additive and forward-only. No existing table is rebuilt, so the widening rebuild of rule 12a is not used, and the checksums of earlier steps do not change. Rollback restores the copy of step 7 on SQLite and the operator's database backup on PostgreSQL.
+
+```gherkin
+Feature: Planning record migrations (DM-RG-2)
+  Scenario: Happy path — both steps apply to a register in use
+    Given a register at the earlier version holding rows in every table
+    When the pending step runs
+    Then the new tables exist and every earlier row is unchanged
+  Scenario: Edge case — an empty register
+    When every step runs on a new database
+    Then the register is at version 3 on SQLite and 2 on PostgreSQL
+  Scenario: Error path — the step fails part-way
+    When a statement of the step fails
+    Then the transaction rolls back and the register stays at its earlier version
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — One more kind of planning record (DM-RG-3) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.31 (decision 134, ADR-151 note of 2026-12-26 on pictures, files and order).
+
+- **DM-RG-3** `register` migration 3 and `register_runtime` migration 2 (DM-RG-2) list `pattern_link` among the values of `record_kind`. Neither step has been released or committed, so its text is corrected in place and no further migration is added. From the commit that holds them on, their checksums are fixed as those of every other step. A database that ran the earlier text, which only a test build can have, is made again.
+
+```gherkin
+Feature: The kind pattern_link in the planning tables (DM-RG-3)
+  Scenario: Happy path — a connection is stored
+    Given a register migrated from version 2
+    Then a row of kind pattern_link with a parent is accepted
+  Scenario: Edge case — a connection without a pattern
+    Then a row of kind pattern_link without a parent is refused by the table
+  Scenario: Error path — a test build's register
+    Given a register that ran the earlier text of the step
+    When the desktop starts
+    Then JRNL_MIGRATION_CHANGED is reported and the register is left as it was
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — Named registers, and a wider key (DM-RG-4) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.33 (decision 138, ADR-151 note of 2026-12-26 on named registers).
+
+- **DM-RG-4** `register` migration 4, SQLite only; its text is in RegisterService.md, *Named registers*, Data model. `register_runtime` has no new step.
+- **Rule 12b, widening a key.** SQLite cannot change a primary key in place. A step that adds a column to the front of a table's key, with one value for every present row, may build the table again under rule 12a's conditions (a) to (d), and may ship within a minor line. In the same step it may move the columns of a table to another one and drop the first, when every value is in the new one. The key becomes wider, so no row that was accepted before is refused.
+- The tables `register_items`, `register_versions`, `register_links`, `register_conflicts`, `register_publish_requests`, `register_proposed_deletions`, `register_planning`, `register_planning_versions` and `register_planning_conflicts` are built again; `register_settings` moves into `register_registers`; `register_access` is not touched. Child tables are dropped before their parents. The search index is made again from the rows.
+
+```gherkin
+Feature: The key of the register tables (DM-RG-4)
+  Scenario: Happy path — every row is kept
+    Given a database at step 3 with rows in all eleven tables
+    When step 4 runs
+    Then each table has the rows it had, foreign_key_check and integrity_check find nothing, and a search finds what it found
+  Scenario: Edge case — an empty register
+    Given a database at step 3 with no row in a register table
+    Then after step 4 there is no register
+  Scenario: Error path — the step fails half way
+    Given a step 4 that is made to fail at its last statement
+    When the desktop starts
+    Then JRNL_MIGRATION_FAILED is reported and the file is as it was
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-27 — Three more kinds of planning record (DM-RG-5) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.37 (decision 139).
+
+- **DM-RG-5** Both steps add `principle`, `principle_assessment` and `principle_exception` to the values of `record_kind`, and let a `principle` stand without a parent. No earlier step's text changes.
+  - `register` migration 5 (SQLite; text in RegisterService.md, *Architecture principles*, Data model) is a widening rebuild under rule 12a of `register_planning`, with its children `register_planning_versions` and `register_planning_conflicts`, which are copied and dropped before it. Every column is copied, no value is narrowed, and the three indexes are made again.
+  - `register_runtime` migration 3 (PostgreSQL; text in RegisterRuntime.md, *Architecture principles on the shared tier*) replaces two checks of `register_runtime.planning` in place.
+- Rollback restores the copy of step 7 on SQLite and the operator's database backup on PostgreSQL.
+
+```gherkin
+Feature: Three more kinds in the planning tables (DM-RG-5)
+  Scenario: Happy path — every row is kept
+    Given a database at the step before, with rows of each of the seven kinds, versions and conflicts
+    When the step runs
+    Then each table has the rows it had, and on SQLite foreign_key_check and integrity_check find nothing
+  Scenario: Edge case — an empty register
+    When every step runs on a new database
+    Then the register is at version 5 on SQLite and 3 on PostgreSQL
+  Scenario: Error path — the step fails at its last statement
+    When the desktop starts
+    Then JRNL_MIGRATION_FAILED is reported and the file is as it was
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — The functions of a workspace (DM-WS-1) (decision 145; Approved)
+
+> **Status:** Approved by the user 2026-12-28. derivedFromHld: 0.99.39. Owner: `ordin-workspaces`, module `workspaces`, step 10 (SQLite). Additive; no row of another table changes.
+
+- **DM-WS-1**
+
+```sql
+CREATE TABLE workspace_functions (
+    workspace_id  TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    function      TEXT NOT NULL CHECK (function IN ('architecture','minutes','email','telegram','slack')),
+    shown         INTEGER NOT NULL CHECK (shown IN (0, 1)),
+    changed_at    TEXT NOT NULL,
+    PRIMARY KEY (workspace_id, function)
+);
+CREATE TABLE workspace_functions_undecided (
+    workspace_id  TEXT PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE
+);
+INSERT INTO workspace_functions_undecided (workspace_id) SELECT id FROM workspaces;
+```
+
+The second table names the workspaces of WS-FN-4; `decide_functions` deletes the workspace's row in the same transaction. Going back: both tables can be dropped, and every function is then drawn as before step 10.
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — Three more functions of a workspace (DM-WS-2) (decisions 146, 148)
+
+> **Status:** Built at the user's request of 2026-12-28; for the user's approval with the test app. derivedFromHld: 0.99.40. Owner: `ordin-workspaces`, module `workspaces`, step 11 (SQLite). The table is made again because its rule on the names cannot be changed in place; every row is kept.
+
+- **DM-WS-2**
+
+```sql
+CREATE TABLE workspace_functions_new (
+    workspace_id  TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    function      TEXT NOT NULL CHECK (function IN ('agents','architecture','dashboards','minutes','email','telegram','slack','knowledge')),
+    shown         INTEGER NOT NULL CHECK (shown IN (0, 1)),
+    changed_at    TEXT NOT NULL,
+    PRIMARY KEY (workspace_id, function)
+);
+INSERT INTO workspace_functions_new (workspace_id, function, shown, changed_at)
+    SELECT workspace_id, function, shown, changed_at FROM workspace_functions;
+DROP TABLE workspace_functions;
+ALTER TABLE workspace_functions_new RENAME TO workspace_functions;
+```
+
+Going back: delete the rows of `agents`, `dashboards` and `knowledge` and make the table of DM-WS-1 again; the three functions are then always shown. Nothing refers to this table.
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — The register shared through a repository (DM-RG-6) (ADR-151; approved by the user 2026-12-28)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. derivedFromHld: 0.99.41 (decision 149). Owner: `ordin-register`, module `register`, step 6 (SQLite), after the principles of DM-RG-5. No table is dropped or made again. Counterpart: RegisterService.md RGS-GS-3 and RGS-GS-6.
+
+- **DM-RG-6**
+
+```sql
+CREATE TABLE register_folders (
+  register_id TEXT PRIMARY KEY REFERENCES register_registers(id),
+  host TEXT NOT NULL COLLATE NOCASE, repository TEXT NOT NULL COLLATE NOCASE, branch TEXT NOT NULL, folder TEXT NOT NULL,
+  shared_id TEXT,                      -- from ordin-register.json; NULL until there is one
+  commit_id TEXT, tree_id TEXT,        -- the state last taken in
+  access TEXT NOT NULL CHECK (access IN ('read_write','read_only')),
+  newer INTEGER NOT NULL DEFAULT 0 CHECK (newer IN (0,1)),
+  checked_at TEXT, trouble TEXT,
+  connected_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX register_folders_place ON register_folders(host, repository, branch, folder);
+CREATE TABLE register_shared (
+  register_id TEXT NOT NULL REFERENCES register_registers(id),
+  id TEXT NOT NULL,                    -- RegisterItemId
+  item_kind TEXT NOT NULL,             -- element, relation, field_decl or a record_kind
+  path TEXT NOT NULL, file_id TEXT NOT NULL,
+  body TEXT NOT NULL,                  -- the item as RGS-GS-2 writes it
+  number INTEGER NOT NULL CHECK (number >= 1),
+  PRIMARY KEY (register_id, id),
+  UNIQUE (register_id, path)
+);
+CREATE TABLE register_shared_states (
+  register_id TEXT NOT NULL REFERENCES register_registers(id),
+  number INTEGER NOT NULL CHECK (number >= 1),
+  commit_id TEXT NOT NULL, taken_at TEXT NOT NULL,
+  PRIMARY KEY (register_id, number)
+);
+CREATE TABLE register_left_out (
+  register_id TEXT NOT NULL REFERENCES register_registers(id),
+  path TEXT NOT NULL, file_id TEXT NOT NULL,
+  item_id TEXT, code TEXT NOT NULL,
+  PRIMARY KEY (register_id, path)
+);
+CREATE TABLE register_sends (
+  register_id TEXT PRIMARY KEY REFERENCES register_registers(id),
+  action_key TEXT NOT NULL, commit_id TEXT NOT NULL, approval_id TEXT,
+  items TEXT NOT NULL,                 -- JSON: id and version of each item sent
+  started_at TEXT NOT NULL
+);
+
+-- A register that was connected to a team server keeps every item and edit and is no longer connected.
+DELETE FROM register_conflicts WHERE register_id IN (SELECT id FROM register_registers WHERE team_id IS NOT NULL);
+DELETE FROM register_planning_conflicts WHERE register_id IN (SELECT id FROM register_registers WHERE team_id IS NOT NULL);
+UPDATE register_items SET state = CASE state WHEN 'deleted' THEN 'removed' WHEN 'removed' THEN 'removed' ELSE 'new' END, base_revision = NULL
+  WHERE register_id IN (SELECT id FROM register_registers WHERE team_id IS NOT NULL);
+UPDATE register_planning SET state = CASE state WHEN 'deleted' THEN 'removed' WHEN 'removed' THEN 'removed' ELSE 'new' END, base_revision = NULL
+  WHERE register_id IN (SELECT id FROM register_registers WHERE team_id IS NOT NULL);
+UPDATE register_publish_requests SET state = 'withdrawn'
+  WHERE state = 'pending' AND register_id IN (SELECT id FROM register_registers WHERE team_id IS NOT NULL);
+UPDATE register_registers SET backend_id = NULL, team_id = NULL, last_pull_revision = 0, last_pull_at = NULL, last_planning_pull_revision = 0
+  WHERE team_id IS NOT NULL;
+```
+
+`last_pull_revision` and `last_pull_at` hold the state number and the time of the last pull or publish of a register shared through a repository.
+
+**What is lost, and going back.** In a register that was connected to a team server the other side of an open conflict is deleted; the person's own side stays, and the other is on the server. An item deleted here and not published stays deleted here. No other content changes. The way back is the copy of the database made before the step, because the bases and the connection cannot be worked out again.
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| The step fails at any statement | the start stops; the file is as it was | `JRNL_MIGRATION_FAILED` (existing) | as today |
+| A build from before this step opens the database | the start stops | `JRNL_SCHEMA_NEWER` (existing) | as today |
+
+```gherkin
+Feature: The register shared through a repository, in the database (DM-RG-6)
+  Scenario: Happy path — a register that was never connected
+    When the step runs
+    Then every row of every table is as it was and the five tables are empty
+  Scenario: Edge case — a register that was connected to a team server
+    Given items in each of the six states, planning records in each, and conflicts
+    When the step runs
+    Then clean, edited and conflicting ones are new with their local content, deleted ones are removed, and the register is not connected
+  Scenario: Edge case — an empty database
+    When every step runs
+    Then the register is at step 6
+  Scenario: Error path — the step fails at its last statement
+    Then JRNL_MIGRATION_FAILED is reported and the file is as it was
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — Tables for tickets and gaps (DM-GR-1) (ADR-153)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. **derivedFromHld:** 0.99.42 (ADR-153, decision 150).
+- **DM-GR-1** Three modules, each with its next forward step: the Authoring Service (`tickets`, `regroup_workflows`, two columns of `builder_runs`; AuthoringService.md), the Package Catalogue (step 4, two columns of `agent_instance_workspaces`; PKG-GR-4), and Self Improvement (its first step, with the tables of SelfImprovement.md as amended by SI-GR; nothing earlier exists). Every change adds; nothing is dropped, narrowed or filled in. Self Improvement and the Authoring Service have the same step for the personal server's database.
+
+```gherkin
+Feature: Tables for tickets and gaps (DM-GR-1)
+  Scenario: Happy path — a database in use
+    Then builder runs and agent instances have the content they had, and the new columns their defaults
+  Scenario: Edge case — an empty database
+    Then every step runs
+  Scenario: Error path — the step fails at its last statement
+    Then JRNL_MIGRATION_FAILED is reported and the file is as it was
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-30 — What another tool last said (DM-CI-1) (ADR-154)
+
+> **Status:** Approved by the user 2026-12-30. **derivedFromHld:** 0.99.46 (ADR-154, decision 154). Owner: `ordin-register`, module `register`, its next forward step (SQLite): step 7 when DM-RG-6 is built first, step 6 otherwise; the later of the two takes the higher number. The two touch no common table in a way that depends on their order. Counterpart: RegisterService.md RGS-CI-3, RGS-CI-8.
+
+- **DM-CI-1**
+
+```sql
+ALTER TABLE register_links ADD COLUMN supplied TEXT;   -- JSON object: the values of the last import; NULL = none known
+```
+
+Nothing is dropped, narrowed or filled in. The column is only read by RGS-CI-3 and RGS-CI-9, so going back means leaving it unread.
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| The step fails | the start stops; the file is as it was | `JRNL_MIGRATION_FAILED` (existing) | as today |
+| A build from before this step opens the database | the start stops | `JRNL_SCHEMA_NEWER` (existing) | as today |
+
+```gherkin
+Feature: What another tool last said (DM-CI-1)
+  Scenario: Happy path — a register in use
+    Given links without the column
+    When the step runs
+    Then every link is as it was and supplied is NULL
+  Scenario: Edge case — an empty database
+    Then every step runs
+  Scenario: Error path — the step fails
+    Then JRNL_MIGRATION_FAILED is reported and the file is as it was
+```
+
+**Gaps:** None.

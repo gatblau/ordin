@@ -1,0 +1,66 @@
+# A team server and its database on this computer, for demos and trying ordin's team features.
+#
+#   docker compose -f deploy/compose/compose.yaml up -d --build --wait
+#   docker compose -f deploy/compose/compose.yaml exec team-server ordin-team invite
+#
+# Paste the `ordin-pair:…` line into Ordin: Settings › Servers › Connect to a server. See deploy/README.md.
+name: ordin-team
+
+services:
+  database:
+    image: postgres:18.6-trixie
+    environment:
+      POSTGRES_USER: ordin
+      POSTGRES_DB: ordin
+      # Reached only from the network below; no port is published.
+      POSTGRES_PASSWORD: ${ORDIN_DEMO_DB_PASSWORD:-ordin-demo}
+    volumes:
+      - database:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "ordin", "-d", "ordin"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  team-server:
+    image: ${ORDIN_TEAM_IMAGE:-ordin-team-server:dev}
+    build:
+      context: ../..
+      dockerfile: deploy/container/Containerfile.team
+    # The name Ordin shows for this server.
+    hostname: ordin-team
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      ORDIN_TEAM_DATABASE_URL: postgres://ordin:${ORDIN_DEMO_DB_PASSWORD:-ordin-demo}@database:5432/ordin
+      ORDIN_TEAM_KEYS_DIR: /var/lib/ordin-keys
+      ORDIN_TEAM_NAME: ${ORDIN_TEAM_NAME:-Demo}
+      # What desktops connect to. For other computers, set both ORDIN_PUBLIC_HOST (this computer's
+      # address) and ORDIN_BIND=0.0.0.0.
+      ORDIN_TEAM_PUBLIC_HOST: ${ORDIN_PUBLIC_HOST:-127.0.0.1}
+      ORDIN_TEAM_PUBLIC_PORT: ${ORDIN_PORT:-8443}
+      ORDIN_LOG_LEVEL: ${ORDIN_LOG_LEVEL:-info}
+    ports:
+      - "${ORDIN_BIND:-127.0.0.1}:${ORDIN_PORT:-8443}:8443"
+    volumes:
+      - data:/var/lib/ordin
+      - keys:/var/lib/ordin-keys
+    healthcheck:
+      test: ["CMD", "ordin-server", "health"]
+      interval: 5s
+      timeout: 10s
+      start_period: 90s
+      retries: 3
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 60s
+    restart: unless-stopped
+
+volumes:
+  database:
+  data:
+  keys:

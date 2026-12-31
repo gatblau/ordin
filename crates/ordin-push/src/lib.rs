@@ -10,6 +10,7 @@
 //! [`ordin_journal::EventSink`].
 #![forbid(unsafe_code)]
 
+mod commits;
 mod copies;
 mod documents;
 mod error;
@@ -23,9 +24,10 @@ mod text;
 
 pub use error::{PushError, ALL_CODES};
 pub use model::{
-    ApprovedPullRequest, CardText, ChooseVersionInput, CopyAction, CopyActionInput, HeldChoice,
-    ProposedItem, PublishCopyRequest, PullRequestContent, PullRequestProposal, PushDeps,
-    PushNotice, PushProposal, StoreFailure, SubmissionId, SubmissionOrigin, TeamShareProposal,
-    TryAgainInput, WorkingCopyEntry, WorkingCopyStore,
+    ApprovedPullRequest, CardText, ChooseVersionInput, CommitAsked, CommitPush, CopyAction,
+    CopyActionInput, HeldChoice, ProposedItem, PublishCopyRequest, PullRequestContent,
+    PullRequestProposal, PushDeps, PushNotice, PushProposal, StoreFailure, SubmissionId,
+    SubmissionOrigin, TeamShareProposal, TeamSyncProposal, TryAgainInput, WorkingCopyEntry,
+    WorkingCopyStore,
 };
 pub use service::PushService;

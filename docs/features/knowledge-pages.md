@@ -2,7 +2,7 @@
 
 **Each workspace keeps pages of explanations, with their sources, written by Ordin when work finishes.**
 
-Category: [Context](README.md#context) · Status: Designed
+Category: [Context](README.md#context) · Status: In ordin 0.2.1
 
 ## What you get
 
@@ -12,6 +12,7 @@ Category: [Context](README.md#context) · Status: Designed
 - Pages that link to each other. Each page shows the pages it links to and the pages that link to it.
 - Other names and tags on a page, and search that filters by tag, author and state.
 - When Ordin recalls a fact from a page, it names the section it came from.
+- A page can show another page inside it, and links are offered as you type.
 
 ## How it works
 

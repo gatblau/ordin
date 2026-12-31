@@ -247,6 +247,17 @@ pub struct JiraAccess {
     pub token: AccessToken,
 }
 
+/// The person's LeanIX workspace address (ID-LX-6). No secret: the LeanIX Adapter keeps the passes.
+// spec: ordin-desktop/components/IdentityAndCredentials#ID-LX-6
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LeanixAccess {
+    pub credential_id: CredentialId,
+    /// e.g. `xx-1.leanix.net`
+    pub host: String,
+    /// e.g. `AcmeWs`
+    pub workspace: String,
+}
+
 /// The Remote API's TLS private key on the server (secret name `remote-api/tls-key`).
 #[async_trait::async_trait]
 pub trait ServerSecrets: Send + Sync {

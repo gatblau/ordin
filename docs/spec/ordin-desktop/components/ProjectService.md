@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-103) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (`FetchOutcome` and `CheckResult` are named `ProjectFetchOutcome` and `ProjectCheckResult`, apart from the Catalogue Service's and the Setup Assistant's types) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended 2026-01-29 (the push host a test may override, PROJ-SEAM-1 to PROJ-SEAM-3; Approved by the user 2026-01-29) · amended 2026-02-28 (a GitHub repository downloaded to this computer, PRJ-CL-1 to PRJ-CL-9; Approved) · amended 2026-12-06 (ADR-131: language servers the person installed, PRJ-LSF-1 to PRJ-LSF-6; default check commands, PRJ-CHK-1 to PRJ-CHK-5; Approved by the user 2026-12-06) · amended 2026-12-06 (several coding runs and workflows that change code, PRJ-MR-1 to PRJ-MR-3, PRJ-WFC-1 to PRJ-WFC-6; the commands the coding screens need, PRJ-CG-1 to PRJ-CG-9; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-134: a language helper's health check and install, PRJ-LHC-1 to PRJ-LHC-8; Approved by the user 2026-12-06) · amended 2026-12-06 (TypeScript for the TypeScript helper, PRJ-LHC-9; approved by the user 2026-12-06 (smoke-test fix)) · amended 2026-12-06 (every linked repository open as a project, PRJ-CG-10 to PRJ-CG-11; Approved by the user 2026-12-06) · amended 2026-12-07 (every language's start failure keeps a message id, PRJ-LSF-11; Approved by the user 2026-12-07)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.92.0
+> **derivedFromHld:** 0.99.8
 > **Crate:** `ordin-projects` · **Build phase:** 5 · **Programs:** D P
 > **Dependencies:** MCP Front, File Service, Rules Engine, Identity, Journal
 
@@ -303,7 +303,7 @@ pub enum StreamPayload { TerminalBytes(Vec<u8>), Lsp(serde_json::Value), Closed 
 | `DIAGNOSTICS_SETTLE` | 3 s without a new `publishDiagnostics` before diagnostics are read | *chosen here* |
 | `MAX_LANGUAGE_INSTANCES` | 12 server processes at once | *chosen here*; R-37 |
 | `EDITOR_LSP_METHODS` | client → server: `initialize`-free; `textDocument/didOpen`, `didChange`, `didClose`, `didSave`, `completion`, `completionItem/resolve`, `signatureHelp`, `hover`, `definition`, `semanticTokens/full` | ADR-056 (completion, signature, resolve) |
-| `GH_TIMEOUT` | 120 s per `gh` or `glab` call | *chosen here* |
+| `GH_TIMEOUT` | 120 s per `gh` or `glab` call, and per direct host request (PRJ-DH-6) | *chosen here* |
 
 ### Confirmation items bound here
 
@@ -760,7 +760,7 @@ let outcome = projects.decide_entry(cs.entries[0].id, EntryDecision::Accept).awa
 
 ### 14. Repository hosts in process (`GithubAccess`)
 
-1. Host: `github.com` → GitHub (`gh api`, `GH_TOKEN`); `settings.gitlab_host` or `gitlab.com` → GitLab (`glab api`, `GITLAB_TOKEN`, `GITLAB_HOST`); any other host → `GH_HOST_NOT_SUPPORTED`. Every method except `git_credentials`, `list_files`, `read_file` and `file_last_commit` is GitHub-only and returns `GH_HOST_NOT_SUPPORTED` for GitLab. Tokens come from `identity.access_token(kind, None)` per call (step 3.2); `CRED_SIGN_IN_REQUIRED` → `GH_SIGN_IN_NEEDED`. Each call has `GH_TIMEOUT`, `GH_PROMPT_DISABLED=1`, `NO_COLOR=1`, argument lists only; exit status with an HTTP 404 or 403 without a rate-limit header → `GH_NOT_FOUND`; 403 or 429 with a rate-limit header → `GH_RATE_LIMITED { retry_after_s }`; no connection → `GH_UNREACHABLE`; other failures → `GH_FAILED` with the tool's first error line (never the token).
+1. *Amended 2026-12-09 (PRJ-DH-1 to PRJ-DH-9, ADR-139; Approved 2026-12-09): these calls go direct over HTTPS, without `gh` or `glab`.* Host: `github.com` → GitHub (`gh api`, `GH_TOKEN`); `settings.gitlab_host` or `gitlab.com` → GitLab (`glab api`, `GITLAB_TOKEN`, `GITLAB_HOST`); any other host → `GH_HOST_NOT_SUPPORTED`. Every method except `git_credentials`, `list_files`, `read_file` and `file_last_commit` is GitHub-only and returns `GH_HOST_NOT_SUPPORTED` for GitLab. Tokens come from `identity.access_token(kind, None)` per call (step 3.2); `CRED_SIGN_IN_REQUIRED` → `GH_SIGN_IN_NEEDED`. Each call has `GH_TIMEOUT`, `GH_PROMPT_DISABLED=1`, `NO_COLOR=1`, argument lists only; exit status with an HTTP 404 or 403 without a rate-limit header → `GH_NOT_FOUND`; 403 or 429 with a rate-limit header → `GH_RATE_LIMITED { retry_after_s }`; no connection → `GH_UNREACHABLE`; other failures → `GH_FAILED` with the tool's first error line (never the token).
 2. `git_credentials(host)`: `GitCredential { username: "x-access-token" (GitHub) or "oauth2" (GitLab), token }`; no call to the host.
 3. GitHub REST requests (`gh api <path>` with `--method` and `-f`/`-F` fields): `repository_permission` — `GET repos/{repository}` → highest true flag of `permissions` (`admin`, `maintain`, `push` → `Write`, `triage`, `pull` → `Read`), no `permissions` → `None`; `default_branch` — the same response's `default_branch`; `commit_verified` — `GET repos/{repository}/commits/{sha}` → `commit.verification.verified`; `branch_review_rules` — `GET repos/{repository}/branches/{branch}/protection` → `required_pull_request_reviews` (`required_approving_review_count`, `require_code_owner_reviews`), a 404 → all false and 0; `pull_request` — `GET repos/{repository}/pulls/{number}` (`state`, `merged`, `merge_commit_sha`, `head.ref`, `base.ref`, `html_url`) and `GET repos/{repository}/pulls/{number}/reviews` (latest review per reviewer: any `CHANGES_REQUESTED` → `ChangesRequested`, else any `APPROVED` → `Approved`, else `Pending`; `change_requests` = the `CHANGES_REQUESTED` bodies); `open_pull_request` — `POST repos/{repository}/pulls` (`title`, `head`, `base`, `body`), then `POST repos/{repository}/issues/{number}/labels` when labels are given and `POST repos/{repository}/pulls/{number}/requested_reviewers` when reviewers are given; `create_branch_with_files` (each file's text travels as a `-f` field of one `gh api` argument list, so one file is limited to what one process argument holds, 128 KiB on Linux; the method has no other route for a larger file, and a file that is not UTF-8 text is refused with `GH_FAILED`) — `GET repos/{repository}/git/ref/heads/{base}` for the base commit, `POST repos/{repository}/git/trees` with `base_tree` and one entry per file (`mode` `100644`, `content`), `POST repos/{repository}/git/commits` with that tree and the base commit as parent, `POST repos/{repository}/git/refs` with `refs/heads/{branch}` (an existing branch → `GH_CONFLICT`); `review_requests(label)` — `GET search/issues?q=is:pr is:open review-requested:@me label:"{label}"`; `review` — `POST repos/{repository}/pulls/{number}/reviews` with `event` `APPROVE` or `REQUEST_CHANGES` and `body`; `merge` — `PUT repos/{repository}/pulls/{number}/merge` → `merged`, a 405 → `false`; `pull_request_for_branch` — `GET repos/{repository}/pulls?head={owner}:{head}&state=all&per_page=1&sort=created&direction=desc` → the first item's `number`, `html_url` and state (`merged_at` set → `Merged`), or `None`; `close` — `PATCH repos/{repository}/pulls/{number}` with `state=closed`; `reviewers(query)` — `GET repos/{repository}/collaborators?per_page=100`, logins containing `query` case-insensitively, at most 10, each completed with `GET users/{login}` (`name`, `email`); `file_at` — `GET repos/{repository}/contents/{path}?ref={git_ref}` → decoded `content` and `sha`; `update_file` — `PUT repos/{repository}/contents/{path}` with `message`, base64 `content`, `sha = expected_sha`, `branch`; a 409 or 422 naming the sha → `GH_CONFLICT { current_sha }` read again with `file_at`.
 4. Repository folders (GitHub and GitLab): `list_files(folder, glob)` — GitHub `GET repos/{repository}/contents/{folder}`, GitLab `GET projects/{url-encoded repository}/repository/tree?path={folder}`; keep files whose name matches `glob` (`*` and `?` only, *chosen here*); for each, the last commit touching it — GitHub `GET repos/{repository}/commits?path={folder}/{name}&per_page=1`, GitLab `GET projects/{id}/repository/commits?path=…&per_page=1` — gives `last_changed_by` (author name), `last_changed_at`, `commit`; at most 200 files. `read_file` — GitHub `file_at` on the default branch, GitLab `GET projects/{id}/repository/files/{path}/raw?ref={default branch}`, with the commit from `file_last_commit`. Missing → `GH_NOT_FOUND`.
@@ -2200,3 +2200,256 @@ Feature: A TypeScript project with no TypeScript to use (PRJ-LSF-11)
     When commit is called with paths ["a.rs"]
     Then a.rs is committed
 ```
+
+## Amendment 2026-12-07 — The terminal's shell starts as a login shell with a terminal type (PRJ-TERM-1, PRJ-TERM-2) (ScreensModule.md SM-TFIT-1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("approve"). Source: user smoke test 2026-12-07: in ordin's terminal `echo $TERM` printed an empty line, `[[ -o login ]]` answered not-login, Tab completed no file name, and a long pasted line ran off to the right with neither wrapping nor scrolling. Evidence read: `crates/ordin-projects/src/terminal.rs` (`CommandBuilder::new(shell)`, no `TERM`), `portable-pty` 0.9.0 `src/cmdbuilder.rs` (only its default program runs as a login shell). Amends Internal Logic 13 step 1; every other rule stays in force.
+
+- **PRJ-TERM-1 Terminal type.** On macOS and Linux, `terminal_open` sets `TERM=xterm-256color` and `COLORTERM=truecolor` in the shell's environment, replacing any value the program inherited. On Windows nothing is set (ConPTY).
+- **PRJ-TERM-2 Login shell.** On macOS and Linux, when the shell's file name (after the last `/`) is `zsh`, `bash`, `fish`, `sh` or `ksh`, it is started with the single argument `-l`, so it reads the person's login files (`~/.zprofile`, `~/.bash_profile`) as a terminal app's shell does. Any other shell, and every shell on Windows, starts with no argument, as before.
+
+### Acceptance Criteria (Gherkin) — added scenarios
+
+```gherkin
+  Scenario: The terminal's shell knows its terminal type and is a login shell (PRJ-TERM-1, PRJ-TERM-2)
+    Given the person's shell is /bin/zsh on macOS
+    When terminal_open is called
+    And the line "echo $TERM; [[ -o login ]] && echo login" is sent
+    Then the output holds "xterm-256color" and "login"
+
+  Scenario: Edge — an unknown shell gets no argument (PRJ-TERM-2)
+    Given the configured shell is /usr/local/bin/nu
+    When terminal_open is called
+    Then the shell is started with no argument
+```
+
+## Amendment 2026-12-07 — A coding run works on a feature branch in the repository's own folder (PRJ-FBR-1 to PRJ-FBR-14) (ADR-136; plan 34 Phase 1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed"). Source: ADR-136 (approved by the user 2026-12-07, "approve proceed"; OQ-136-1 attempts withdrawn from release 3, OQ-136-2 uncommitted edits carried onto the feature branch). ADR-136 supersedes ADR-053 except its two items on which tasks are coding tasks.
+>
+> Evidence read: Shared Context (`CodingTask`, `WORKTREE_ROOT`, `BASE_WORKTREE_ROOT`, SA-RECON-04, SA-RECON-08); Public Interface (`StartCodingTask`, `StartedTask`, `ReviewTask`, `start_coding_task`, `end_coding_run`, `review`, `decide_entry`, `keep_attempt`, `start`); Internal Logic 5, 6, 7, 10, 11; Data Model `coding_tasks`; Error Table; Amendment 2026-12-06 (PRJ-MR-1 to PRJ-MR-3, PRJ-WFC-1 to PRJ-WFC-6); `crates/ordin-projects/src/tasks.rs` (`start_coding_task`, `end_coding_run`, `clean_up`, `recover_worktrees`, `review`, `keep_attempt`); `crates/ordin-projects/src/sql/sqlite_v1.sql:47-48`.
+>
+> **Withdrawn by this amendment** (kept above as history only): the constants `WORKTREE_ROOT` and `BASE_WORKTREE_ROOT`; `StartCodingTask.attempt_group_id`, `StartedTask.worktree_place_id`, `CodingTask.worktree_path`, `CodingTask.attempt_group_id` and `AttemptGroupId`; the settings field `max_attempts`; Internal Logic 5.2, 5.4, 5.5, 5.8, 11.1 to 11.5 for coding tasks; `keep_attempt`; the codes `PROJ_TOO_MANY_ATTEMPTS`, `PROJ_WORKTREE_FAILED`, `CODE_WORKTREE_OUTSIDE_ROOT`, `CODE_GROUP_TOO_SMALL`; the state `set_aside`; the Gherkin scenarios that name a worktree or an attempt; PRJ-MR-1 to PRJ-MR-3 (two runs never change one repository at once, PRJ-FBR-3); SA-RECON-04's "inside coding-task worktrees" (read: "on a coding run's feature branch, PRJ-FBR-6"). Every other section stays in force except where an item below names what it changes. The change-review step 6 (new problems) runs its task instance on the project folder and its base instance is withdrawn: a diagnostic is new when the file's diagnostics at the run's end name it and the run's end commit's parent did not (PRJ-FBR-13).
+
+- **PRJ-FBR-1 Types.** `CodingTask` loses `worktree_path` and `attempt_group_id`; it keeps `branch` (`ordin/<task name>`), `base_branch` and `base_commit`, and gains `queued_behind: Option<CodingTaskId>` (omitted when absent) and `interrupted: bool` (default false). `CodingTaskState` is `Waiting, Working, ReadyForReview, Merging, Settled`. `StartCodingTask` loses `attempt_group_id`. `StartedTask` is `{ task: CodingTask, place_id: PlaceId }`, where `place_id` is the project's own place. `ReviewTask` is `{ task: CodingTask, files: Vec<BranchFile>, new_problems: Vec<Problem>, both_changed: Vec<String> }` with `BranchFile { path: String, status: String /* "modified", "new", "deleted", "renamed" */, diff: String /* unified, ≤ 1 MiB, else "too large to show here" */ }`.
+- **PRJ-FBR-2 Start.** `start_coding_task(req)`: the checks of 5.1 and 5.3 hold (repository, request length, slug, free branch name). Then, when no other task of the project is `working` or `merging` and none is `waiting` ahead of it (PRJ-FBR-3): record `base_branch` (the checked-out branch's short name; a detached `HEAD` → `PROJ_DETACHED_HEAD`) and `base_commit` (its `HEAD`); create `ordin/<slug>` at `base_commit` and check it out with git2's safe checkout, so uncommitted edits in the folder stay as they are and come onto the branch, as `git switch -c` does. Failure → `PROJ_BRANCH_SWITCH_FAILED`, the branch is deleted again and the folder is left on the base branch. Insert the task `working`; journal `coding_task_started {task_id, project_id, branch, base_branch}`. No place is added: the session whose `StartRun.coding_task_id` is this task is granted the project's own place, read and change (SA-RECON-08 as amended by McpFront.md MCP-FBR-1).
+- **PRJ-FBR-3 One run per repository.** When a task of the same project is `working` or `merging`, or `waiting` ahead of it, the new task is inserted `waiting` with `queued_behind` set to the newest such task, no branch is made, and `start_coding_task` returns it. When the task ahead ends (PRJ-FBR-4), the first `waiting` task of the project, oldest first (lowest `rowid`), starts by PRJ-FBR-2 from what is then checked out: its `base_branch` is the base branch of the task it queued behind, and its `base_commit` is that task's end commit, so it builds on the earlier run's work. `ProjectService::subscribe_task_starts() -> tokio::sync::broadcast::Receiver<CodingTaskId>` sends the task's id at that moment; the Ordin Host then starts its run (OrdinHost.md OH-FBR-2). Tasks of different projects never wait on each other.
+- **PRJ-FBR-4 End of the run.** `end_coding_run(task, run_id)`: when the folder differs from `base_commit` (working directory, untracked files included, ignored files excluded), stage every change and commit on the feature branch with the request as the message's first line (cut at 72 characters, the full request below a blank line), author and committer the repository's `user.name`/`user.email`, and a last line `Co-authored-by: <agent instance's identifier> <ordin-agent@localhost>`; the task becomes `ready_for_review`. A folder with no difference → the feature branch is switched off and deleted as PRJ-FBR-9 does, and the task is `settled`. Then the test outcome (5.7, run in the project folder) and new problems (PRJ-FBR-13). `end_coding_run` returns the `ChangeSet` it returned before, built from PRJ-FBR-5's files with one entry per file; it is no longer stored, and `change_sets` rows are written only for tasks that started before this amendment.
+- **PRJ-FBR-5 Review.** `review(project_id)` returns, per task in `waiting`, `working`, `ready_for_review` or `merging`, its `ReviewTask`: `files` is the `git2` tree-to-tree diff from `base_commit` to the feature branch's head (for `working`, to the working directory), with renames detected; `both_changed` lists the files among `files` the person saved through Ordin's editor (`save_file`) since the project's latest run started; the list is kept in memory and is empty after a restart.
+- **PRJ-FBR-6 Undo this change.** `undo_change(task, path) -> Result<CodingTask, ProjectError>`: the task is `ready_for_review` and its branch is checked out, else `PROJ_TASK_STATE_INVALID`; `path` is in the task's `files`, else `PROJ_PATH_NOT_CHANGED`. The file is put back to `base_commit`'s version (removed when new there) in the folder and committed on the feature branch with the message `Undo change to <path>`, author as PRJ-FBR-4 without the `Co-authored-by` line. Journal `coding_change_undone {task_id, path}`.
+- **PRJ-FBR-7 Merge into the base branch.** `merge_run(task) -> Result<MergeOutcome, ProjectError>`, `MergeOutcome = Merged { commit: String, fast_forward: bool } | Conflict { files: Vec<String> }`: the task is `ready_for_review`, else `PROJ_TASK_STATE_INVALID`. (1) Uncommitted edits in the folder are committed on the feature branch first, as PRJ-FBR-4 does with no `Co-authored-by` line and the message `Your edits during <branch>`. (2) The base branch must still exist, else `PROJ_BASE_BRANCH_MISSING`; the feature branch must exist, else `PROJ_RUN_BRANCH_MISSING`. (3) Check out the base branch (safe). (4) When the base branch's head is the merge base: fast-forward it to the feature branch's head → `Merged { fast_forward: true }`. Else merge with a merge commit `Merge <branch> into <base>` (author as PRJ-FBR-4) → `Merged { fast_forward: false }`. (5) Delete the feature branch; task `settled`; journal `coding_run_merged {task_id, commit, fast_forward}`. (6) A conflict leaves the merge in progress in the folder with the conflict markers written and the index marking each conflicted file, as `git merge` does; the task becomes `merging` and the result is `Conflict { files }`. The person resolves the files and commits from the Commit pane; that commit (10.2, which accepts a merge in progress once no file is conflicted) completes it, then step (5) runs. **Discard** on a `merging` task aborts the merge first (`git merge --abort` equivalent: reset the base branch to its head and clean the conflicted files).
+- **PRJ-FBR-8 The base moved.** The merge of PRJ-FBR-7 step (4) is the only treatment of a base branch that moved during the run (the person committed on it from elsewhere, or a waiting run merged first): it never rebases.
+- **PRJ-FBR-9 Discard.** `discard_run(task) -> Result<CodingTask, ProjectError>`: the task is `ready_for_review` or `merging`, else `PROJ_TASK_STATE_INVALID`. Check out the base branch with a forced checkout of the files the feature branch changed (every other file untouched), delete the feature branch with everything on it, task `settled`, journal `coding_run_discarded {task_id}`. The screens name the person's own edits that go with it (`both_changed`) before asking (ScreensModule.md SM-FBR-4). A base branch that no longer exists → `PROJ_BASE_BRANCH_MISSING` and nothing changes.
+- **PRJ-FBR-10 Merging or discarding releases the queue.** After `settled`, the first waiting task of the project starts (PRJ-FBR-3). A waiting task whose `queued_behind` was discarded starts from the base branch instead, with `base_commit` its head.
+- **PRJ-FBR-11 Restart.** `start()` replaces the worktree crash recovery: a task left `working` whose run is not live when the program starts is ended as PRJ-FBR-4 does, with `interrupted = true` (the screens say "Interrupted — what it did so far is kept"); a task left `merging` stays `merging`; a `waiting` task stays waiting. Old rows migrated by PRJ-FBR-14 need no recovery. Worktree folders under `<app data root>/worktrees/` left by earlier versions are pruned with `git worktree prune` once and their `ordin/*` branches kept for the person.
+- **PRJ-FBR-12 Branches only at the start and at Merge or Discard.** The service switches the folder's branch only in PRJ-FBR-2, PRJ-FBR-7 and PRJ-FBR-9; it never pushes an `ordin/` branch. A person who switches branch during a run or a review is not stopped: the next `merge_run`, `undo_change` or `discard_run` checks out the feature branch first when it is not checked out, as a safe checkout, and refuses with `PROJ_WORKING_COPY_DIRTY` when that would overwrite the person's edits. `undo_change`, `merge_run` and `discard_run` refuse with `PROJ_TASK_STATE_INVALID` while another task of the project is `working` or `merging`, since that run's branch is then the one checked out.
+- **PRJ-FBR-13 New problems.** The task's language-server instance is the project's own instance on the project folder. At the run's end each changed file is opened in that instance under its own URI with its text at `base_commit` (a file new on the branch is opened with its text now and has no base reading); after `DIAGNOSTICS_SETTLE` the base diagnostics are read; then each file still present is changed (`didChange`) to its text now, and after `DIAGNOSTICS_SETTLE` the run's diagnostics are read. The comparison of 6.2 is unchanged. C-33 no longer applies to coding runs.
+- **PRJ-FBR-14 Workflows.** PRJ-WFC-1's `based_on: Some(t)`: the new task does not start a new branch; it continues on `t`'s feature branch (its `branch`, `base_branch` and `base_commit` are `t`'s), and `t` becomes `settled` when it starts; `t` not `ready_for_review` → `PROJ_TASK_STATE_INVALID`. PRJ-WFC-2's `commit_workflow_run` commits on the feature branch and creates `workflow/<slug>/<YYYY-MM-DD>` at its head (after PRJ-WFC-4's checks); the run stays `ready_for_review`, held back from `review` until brought in (PRJ-CG-4). PRJ-WFC-3 to PRJ-WFC-6 are unchanged.
+
+### Data Model (rows changed) — migration step 7
+
+```sql
+-- Rebuilds coding_tasks without worktree_path, worktree_place_id, attempt_group_id.
+CREATE TABLE coding_tasks_v7 (
+    id                 TEXT PRIMARY KEY,
+    origin             TEXT NOT NULL,
+    project_id         TEXT NOT NULL REFERENCES projects(id),
+    agent_instance_id  TEXT NOT NULL,
+    request            TEXT NOT NULL CHECK (length(request) BETWEEN 1 AND 4000),
+    branch             TEXT NOT NULL,
+    base_branch        TEXT NOT NULL,
+    base_commit        TEXT NOT NULL CHECK (length(base_commit) = 40),
+    queued_behind      TEXT,
+    interrupted        INTEGER NOT NULL DEFAULT 0,
+    test_outcome       TEXT CHECK (test_outcome IN ('passed','failed')),
+    new_problems       INTEGER NOT NULL DEFAULT 0,
+    problems_unchecked INTEGER NOT NULL DEFAULT 0,
+    new_problem_list   TEXT NOT NULL DEFAULT '[]',
+    state              TEXT NOT NULL CHECK (state IN ('waiting','working','ready_for_review','merging','settled'))
+);
+```
+
+Copy every row; `set_aside` becomes `settled`; a `working` or `ready_for_review` row becomes `settled` with `interrupted = 1` (its worktree is not merged — its `ordin/` branch stays in the repository for the person, PRJ-FBR-11); rows are copied in `rowid` order, which PRJ-FBR-3's "oldest first" reads. Drop `coding_tasks`, rename `coding_tasks_v7`, drop the index `coding_tasks_group`, create `coding_tasks_project_state ON coding_tasks (project_id, state)`. The module registers no PostgreSQL steps (`crates/ordin-projects/src/service.rs`, `postgres: &[]`), so there is no twin (DatabaseMigrations.md MIG-FBR-1). Rollback: the SA-XC-07 backup taken before migrating.
+
+### Error Table (rows added)
+
+| Condition | Result | Code | Wire |
+|---|---|---|---|
+| The repository has no branch checked out | `Err(permanent)` | `PROJ_DETACHED_HEAD` | `{"error":"Check out a branch in this repository before an agent works in it.","code":"PROJ_DETACHED_HEAD","action":null}` |
+| The feature branch could not be made or checked out | `Err(retryable)` | `PROJ_BRANCH_SWITCH_FAILED` | `{"error":"ordin couldn't start a branch for this run. Your files are unchanged.","code":"PROJ_BRANCH_SWITCH_FAILED","action":"try_again"}` |
+| The base branch was deleted or renamed | `Err(permanent)` | `PROJ_BASE_BRANCH_MISSING` | `{"error":"The branch this run started from is gone. Merge it by hand from the terminal.","code":"PROJ_BASE_BRANCH_MISSING","action":null}` |
+| The run's branch was deleted or renamed | `Err(permanent)` | `PROJ_RUN_BRANCH_MISSING` | `{"error":"This run's branch is gone, so there is nothing to merge.","code":"PROJ_RUN_BRANCH_MISSING","action":null}` |
+
+A merge conflict is not an error: it is `MergeOutcome::Conflict`.
+
+### Acceptance Criteria (Gherkin) — added scenarios
+
+```gherkin
+  Scenario: A run starts on a feature branch in the repository's own folder, with the person's edit (PRJ-FBR-2)
+    Given a repository on branch "main" with an uncommitted edit to "notes.md"
+    When start_coding_task is called with task_name "rates retry"
+    Then the folder has branch "ordin/rates-retry" checked out
+    And "notes.md" still holds the person's edit
+    And the task records base_branch "main" and base_commit main's HEAD
+
+  Scenario: The run's end leaves one commit on the branch (PRJ-FBR-4)
+    Given a working task on "ordin/rates-retry" and the agent changed "src/rates.rs"
+    When end_coding_run is called
+    Then "ordin/rates-retry" has one commit above base_commit whose message starts with the request
+    And its last line names the agent in "Co-authored-by"
+    And the task is ready_for_review
+
+  Scenario: A second run in a busy repository waits (PRJ-FBR-3)
+    Given a working task T1 in project P
+    When start_coding_task is called for project P
+    Then the new task is waiting with queued_behind T1 and no branch is made
+    When T1's run ends
+    Then the waiting task starts on its own branch from T1's end commit
+
+  Scenario: Merge fast-forwards when the base has not moved (PRJ-FBR-7)
+    Given a task ready_for_review and main unchanged since the run began
+    When merge_run is called
+    Then main's head is the feature branch's head, the branch is deleted and the task is settled
+
+  Scenario: Merge makes a merge commit when the base moved (PRJ-FBR-8)
+    Given main gained a commit touching another file during the run
+    When merge_run is called
+    Then main's head is a merge commit with two parents and the task is settled
+
+  Scenario: A conflict stops with both sides (PRJ-FBR-7)
+    Given main and the run both changed line 3 of "a.rs"
+    When merge_run is called
+    Then the result is Conflict with files ["a.rs"] and the task is merging
+    And "a.rs" in the folder holds both sides between conflict markers
+
+  Scenario: Undo this change puts one file back (PRJ-FBR-6)
+    Given a task ready_for_review that changed "a.rs" and "b.rs"
+    When undo_change is called with "a.rs"
+    Then review lists only "b.rs" for the task
+
+  Scenario: Discard returns to the base branch (PRJ-FBR-9)
+    Given a task ready_for_review on "ordin/x"
+    When discard_run is called
+    Then the folder is on the base branch, "ordin/x" no longer exists and the task is settled
+
+  Scenario: A run interrupted by a restart is offered for review (PRJ-FBR-11)
+    Given a working task whose run was not live when the program started
+    When start is called
+    Then the task is ready_for_review with interrupted true and its changes committed on its branch
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-09 — `gh` and `glab` found outside the short `PATH` (PRJ-GHP-1) (smoke-test fix; Approved by the user 2026-12-09)
+
+- **PRJ-GHP-1 Finding the host tools.** Before starting `gh` or `glab` (Internal Logic 8.3, step 1 of the GitHub and GitLab access), a program given as a bare name is looked up in the process's `PATH` entries, then, on macOS, in `/opt/homebrew/bin` and `/usr/local/bin`, in that order; the first executable file found is started by its full path. A program given with a folder, or found nowhere, is started unchanged, and its failure to start keeps its existing outcome (`GH_FAILED`). A program opened from Finder or the Dock gets only the system's short `PATH`, which leaves the Homebrew folders out. SetupAssistant.md SET-UP-28 counts a tool found in these folders as present.
+
+## Amendment 2026-12-09 — Ordin's own host calls go direct over HTTPS (PRJ-DH-1 to PRJ-DH-9) (ADR-139; RFC 29; Approved by the user 2026-12-09)
+
+> **Status:** Approved by the user 2026-12-09 ("approve"). **derivedFromHld:** 0.97.0 (ADR-139). Source: the smoke test of 2026-12-09 (ADR-139: Ordin opened from Finder could not start `/opt/homebrew/bin/gh`, so opening a team workspace failed). Supersedes, for the `GithubAccess` methods only, the words "`gh api`", "`glab api`", "`GH_PROMPT_DISABLED=1`, `NO_COLOR=1`, argument lists only" and "the tool's first error line" in §14 steps 1 and 3; the `github.gh` and `gitlab.glab` tools agents use (Internal Logic step 8.3) are unchanged and keep PRJ-GHP-1.
+
+- **PRJ-DH-1 No child process.** Every `GithubAccess` method of §14 that calls a host sends its request with the program's shared outbound client (`CoreInputs.http`: connect timeout 10 s, at most 3 redirects and only to `https`, `User-Agent: ordin/<version>`). No `GithubAccess` method starts `gh`, `glab` or any other program. `git_credentials` stays a call-free answer (§14 step 2).
+- **PRJ-DH-2 Address.** GitHub: `https://api.github.com/<path>`. GitLab: `https://<settings.gitlab_host>/api/v4/<path>`, with `gitlab.com` when no host is set. `<path>` is the path §14 steps 3 and 4 already name (for example `repos/{repository}`, `projects/{url-encoded repository}/repository/tree`), unchanged.
+- **PRJ-DH-3 Headers.** Every request carries `Authorization: Bearer <token>`, where the token comes from `identity.access_token(kind, None)` per call as before (`CRED_SIGN_IN_REQUIRED` → `GH_SIGN_IN_NEEDED`). A GitHub request also carries `Accept: application/vnd.github+json` and `X-GitHub-Api-Version: 2022-11-28`. The token appears in no address, log line or error text.
+- **PRJ-DH-4 Fields.** A call's fields are sent as `gh api -f` sent them. For `GET` they become query parameters, percent-encoded, in their order. For `POST`, `PUT` and `PATCH` they become one JSON object body with `Content-Type: application/json`. In it, a key `k` sets the string `k`; a key `k[]` appends the string to the array `k`; a key `k[][f]` sets `f` on the last object of the array `k`, starting a new object when that object already has `f`. Every value is a JSON string. A call with no fields sends no body. This lifts §14 step 3's 128 KiB limit on one file of `create_branch_with_files`; its other rules stand.
+- **PRJ-DH-5 Reply.** The reply's status, headers (names lower-cased) and body are read into the same form the tool's `--include` output gave, and everything after that point is unchanged: the rate-limit reading (429, or 403 with `x-ratelimit-remaining: 0`, `ratelimit-remaining: 0` or `retry-after` → `GH_RATE_LIMITED { retry_after_s }`, `retry-after` or 60 s), `failure_of` (403 or 404 → `GH_NOT_FOUND`; other non-2xx → `GH_FAILED` with the body's `message`, else "The host answered <status>."), and each method's reading of a 2xx body.
+- **PRJ-DH-6 No reply.** A request that gets no reply within `GH_TIMEOUT` (120 s per request), cannot connect, or cannot resolve the host → `GH_UNREACHABLE` (retryable). A refused redirect, or any other client failure → `GH_FAILED` with the sentence "The request could not be sent." (never the client's own text, which may hold the address).
+- **PRJ-DH-7 Log.** Each request logs `git_host_api {operation, host_kind, status, elapsed_ms}` as before, with `status` 0 when there was no reply.
+- **PRJ-DH-8 Test seam.** The test build alone may send every host request to a loopback base address in place of `https://api.github.com/` and `https://<gitlab_host>/api/v4/`, as PROJ-SEAM-1 does for the push host. No release build reads it.
+- **PRJ-DH-9 Start-up check.** SetupAssistant.md SET-UP-28 is unchanged by this amendment: `gh` and `glab` remain needed for the agents' `github.gh` and `gitlab.glab` tools.
+
+### Error Table (amendment)
+
+No new code. `GH_SIGN_IN_NEEDED`, `GH_NOT_FOUND`, `GH_RATE_LIMITED`, `GH_UNREACHABLE`, `GH_CONFLICT`, `GH_HOST_NOT_SUPPORTED` and `GH_FAILED` keep their rows; `GH_FAILED`'s condition reads "any other host or client failure" in place of "any other tool failure".
+
+### Scenarios
+
+```gherkin
+Scenario: PRJ-DH an access check needs no installed tool
+  Given gh_program and glab_program name a file that does not exist
+  And the GitHub stand-in answers GET /repos/acme/team with permissions.push true
+  When repository_permission("github.com", "acme/team") is called
+  Then it answers Write
+  And the request carried "Authorization: Bearer <token>", "Accept: application/vnd.github+json" and a User-Agent starting "ordin/"
+
+Scenario Outline: PRJ-DH replies map to the same codes
+  Given the GitHub stand-in answers GET /repos/acme/x with <status> and <headers>
+  When repository_permission("github.com", "acme/x") is called
+  Then it fails with <code>
+  Examples:
+    | status | headers                     | code             |
+    | 404    | none                        | GH_NOT_FOUND     |
+    | 403    | none                        | GH_NOT_FOUND     |
+    | 403    | x-ratelimit-remaining: 0    | GH_RATE_LIMITED  |
+    | 429    | retry-after: 30             | GH_RATE_LIMITED  |
+    | 500    | body {"message":"boom"}     | GH_FAILED        |
+
+Scenario: PRJ-DH no reply is unreachable
+  Given nothing listens at the stand-in's address
+  When repository_permission is called
+  Then it fails with GH_UNREACHABLE, retryable
+
+Scenario: PRJ-DH nested fields become JSON
+  When create_branch_with_files sends two files
+  Then the tree request's body is {"base_tree":"<sha>","tree":[{"path":"a","mode":"100644","type":"blob","content":"…"},{"path":"b","mode":"100644","type":"blob","content":"…"}]}
+
+Scenario: PRJ-DH GitLab goes to api/v4
+  Given settings.gitlab_host is "git.example"
+  When list_files is called for a GitLab repository
+  Then the request goes to https://git.example/api/v4/projects/<encoded>/repository/tree with "Authorization: Bearer <token>"
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-14 — Deleting a branch Ordin made (PRJ-DH-10) (decision 114, revision 0.99.8; TeamKnowledgeService.md TW-SY-26; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("I do not want PRs created by ordin, all changes should go into the main branch"). **derivedFromHld:** 0.99.8. Source: decision 114, ADR-141 item 8.
+
+- **PRJ-DH-10 `GithubAccess::delete_branch(host, repository, branch) -> Result<(), GithubError>`.** GitHub only (GitLab → `GH_HOST_NOT_SUPPORTED`). One call `DELETE repos/{repository}/git/refs/heads/{branch}`, operation `delete_branch`, with PRJ-DH-1's token, timeout and error mapping; a reply of 422 (the branch does not exist) → `GH_NOT_FOUND`. The caller decides which branch may be deleted; this method opens no approval (as every `GithubAccess` method).
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-28 — Tickets in an agent repository (PRJ-TK-1 to PRJ-TK-4) (ADR-153; extends PRJ-SI-1)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. **derivedFromHld:** 0.99.42 (ADR-153, decision 150). Counterpart: AuthoringService.md AB-TK-1 to AB-TK-7, which becomes the only caller of PRJ-SI-1's methods in place of Self Improvement. GitHub only, through `gh api`, with PRJ-SI-1's timeouts, retry and error rows.
+
+- **PRJ-TK-1 Methods added.**
+  - `find_tickets(repo, fingerprint: String) -> Result<Vec<IssueSummary>, ProjectError>`: as `find_issue`, returning at most 5 open issues, newest first. `IssueSummary { number: u64, url: String, title: String, opened_at: Timestamp, comments: u32 }`. The marker line stays `ordin-fingerprint: <hex>` (*corrects SelfImprovement.md step 12, which wrote `ordin-improvement:`*).
+  - `repository_is_public(repo) -> Result<bool, ProjectError>`: `GET repos/{owner}/{name}`, the negation of `private`.
+  - `ticket_state(repo, number) -> Result<TicketState, ProjectError>` (PRJ-TK-2).
+  - `open_tickets(repo) -> Result<Vec<IssueSummary>, ProjectError>`: open issues whose body holds the marker line, up to 5 pages of 100.
+  - `accept_ticket(repo, number)`: `POST repos/{owner}/{name}/labels` with name `ordin-accepted` (an answer that it exists already is success), then `POST …/issues/{number}/labels`.
+  - `reopen_ticket(repo, number, body)` and `close_ticket(repo, number)`: `PATCH …/issues/{number}` with `state`, and for reopening one comment of 1–4,000 characters.
+- **PRJ-TK-2 `ticket_state`.** Reads the issue, its events (`GET …/issues/{number}/events`, up to 5 pages) and, for an actor, `GET …/collaborators/{login}/permission`. `TicketState { state: Open | Accepted { by: String } | Declined { reason: Option<String> } | Done, checked_at }`, first match:
+  1. closed with `state_reason` `not_planned` → `Declined`, `reason` = the last comment of the person who closed it, cut at 500 characters;
+  2. closed otherwise → `Done`;
+  3. the label `ordin-accepted` is on the issue, and the actor of its latest `labeled` event has permission `write`, `maintain` or `admin` → `Accepted`;
+  4. else `Open`. When the permission cannot be read (403 or 404), the state is `Open` and `projects.ticket_acceptance_unverified { repo_host }` is logged at `warn`.
+- **PRJ-TK-3 Text of others is data.** Titles, bodies, comments and logins are returned as text to show. No part of them reaches a model through this service.
+- **PRJ-TK-4 Limits.** `ticket_state` is asked at most once in 15 minutes for each ticket, and at once when its screen opens or work starts from it. GitHub's rate limit answers with the existing `PROJ_RATE_LIMITED`.
+
+```gherkin
+Feature: Tickets (PRJ-TK)
+  Scenario: Happy path — accepted by an owner
+    Given the label set by a login with permission write
+    Then ticket_state is Accepted by that login
+  Scenario: Edge case — accepted by someone who may only read
+    Given the label set by a login with permission read
+    Then ticket_state is Open
+  Scenario: Error path — the permission cannot be read
+    Given GitHub answers 403 for the permission
+    Then ticket_state is Open and the warning is logged
+  Scenario: Edge case — declined with a reason
+    Given the issue closed as not planned after the comment "covered by the length option"
+    Then ticket_state is Declined with that reason
+  Scenario: Error path — issues turned off
+    Then find_tickets answers PROJ_ISSUES_DISABLED and nothing is sent
+```
+
+**Gaps:** None. That a person with write access can read another login's permission, and the exact answers of the label calls, are proven in the first phase (phase-5-playbook.md §7.39 step 1).

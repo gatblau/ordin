@@ -467,7 +467,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `AUTHR_CHECKS_FAILING` | Authoring Service | Service API | 200 (`kind: error`) | no | Rehearse with failing checks | ET |
 | `AUTHR_CHECK_FAILED` | Authoring Service | Service API | 200 (`kind: error`) | no | Checker refuses the request (`CHK_INPUT_INVALID`, `CHK_TOO_MANY_FINDINGS`, `CHK_RUN_NOT_FOUND`, `CHK_CONTRACT_INVALID`, `CHK_SOURCE_ALREADY_BOUND`) | ET |
 | `AUTHR_CHECK_UNAVAILABLE` | Authoring Service | Service API | 200 (`kind: error`) | yes | Checker unavailable | ET |
-| `AUTHR_CONTRACT_EMPTY` | Authoring Service | Service API | 200 (`kind: error`) | no | Role-dossier contract has no requirement sections | ET |
+| `AUTHR_CONTRACT_EMPTY` | Authoring Service | Service API | 200 (`kind: error`) | no | Role-description contract has no requirement sections | ET |
 | `AUTHR_DRAFT_NOT_EDITABLE` | Authoring Service | Service API | 200 (`kind: error`) | no | Draft not editable in its state | ET |
 | `AUTHR_DRAFT_UNKNOWN` | Authoring Service | Service API | 200 (`kind: error`) | no | Unknown draft | ET |
 | `AUTHR_FIELDS_INVALID` | Authoring Service | Service API | 200 (`kind: error`) | no | Part fields refused by the Agent Model (`AM_DRAFT_FIELDS_INVALID`, not size) | ET |
@@ -530,9 +530,9 @@ Each prefix with the component specs that raise codes under it and the number of
 | `BLOCK_TABLE_INVALID` | Service API | Service API | 200 (`kind: error`) | no | `title` / `name`: 1–120 / 1–60 characters (assumed); column names unique | 2C |
 | `BLOCK_TABLE_TOO_LONG` | Service API | Service API | 200 (`kind: error`) | no | table: `columns` 1–30 / `rows` 0–10,000 | 2C |
 | `BLOCK_TABLE_TOO_WIDE` | Service API | Service API | 200 (`kind: error`) | no | table: `columns` 1–30 / `rows` 0–10,000 | 2C |
-| `BLOCK_TEXT_INVALID` | Service API | Service API | 200 (`kind: error`) | no | message: `text` 1–8,000; `attachments` ≤ 20 | 2C |
+| `BLOCK_TEXT_INVALID` | Service API | Service API | 200 (`kind: error`) | no | message: `text` 1–16,384; `attachments` ≤ 20 | 2C |
 | `BLOCK_TOO_LARGE` | Service API | MCP tool | — | no | Block over 2 MiB | ET |
-| `BLOCK_TOO_MANY_ITEMS` | Service API | Service API | 200 (`kind: error`) | no | message: `text` 1–8,000; `attachments` ≤ 20 | 2C |
+| `BLOCK_TOO_MANY_ITEMS` | Service API | Service API | 200 (`kind: error`) | no | message: `text` 1–16,384; `attachments` ≤ 20 | 2C |
 | `BRAND_ASSET_FETCH_FAILED` | Brand | Service API | 200 (`kind: error`) | yes | Asset download fails after 3 attempts (network, 5xx, 429) | ET |
 | `BRAND_ASSET_HASH_MISMATCH` | Brand | internal | — | no | Asset body's SHA-256 differs from the section | ET |
 | `BRAND_ASSET_INVALID` | Brand | internal | — | no | Asset too large, wrong media type, SVG with active content or external reference, HTTP 4xx | ET |
@@ -663,7 +663,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `CHAT_RUN_FAILED` | Channel Gateway | MCP tool | — | no | Agent profile: run not queued, or run ended without a reply | ET |
 | `CHAT_SETTINGS_UNAVAILABLE` | Channel Gateway | MCP tool | — | no | Agent profile: settings store unavailable | ET |
 | `CHAT_UNKNOWN_COMMAND` | Channel Gateway | Service API | 200 (`kind: error`) | no | Agent profile: unknown chat command | ET |
-| `CHK_CONTRACT_INVALID` | Checker | Service API | 200 (`kind: error`) | no | `read_dossier` given a part that is not an OutputContract, has no sections, or has a section without a name | ET |
+| `CHK_CONTRACT_INVALID` | Checker | Service API | 200 (`kind: error`) | no | `read_role_description` given a part that is not an OutputContract, has no sections, or has a section without a name | ET |
 | `CHK_DATASTORE_FAILED` | Checker | Service API | 200 (`kind: error`) | yes / no (per row) | Datastore busy or locked | ET |
 | `CHK_INPUT_INVALID` | Checker | Service API | 200 (`kind: error`) | no | Request malformed (job index outside `draft.jobs`, empty `entry.reason` with no list, unknown axis) | ET |
 | `CHK_INSTANCE_UNKNOWN` | Checker | Service API | 200 (`kind: error`) | no | `executable_parts` for an instance with no install check stored | ET |
@@ -721,9 +721,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `CODE_BASE_INVALID` | Project Service | Service API | 200 (`kind: error`) | no | `based_on` names a task of another project (ProjectService.md PRJ-WFC-1; added 2026-12-06) | 2C |
 | `CODE_BRANCH_INVALID` | Project Service | Service API | 200 (`kind: error`) | no | branch: `ordin/` + 1–100 chars `[a-z0-9-]` (assumed), valid git ref | 2C |
 | `CODE_COMMIT_INVALID` | Project Service | Service API | 200 (`kind: error`) | no | base_commit: 40 lowercase hex chars | 2C |
-| `CODE_GROUP_TOO_SMALL` | Project Service | Service API | 200 (`kind: error`) | no | attempt_group_id: a group holds 2 or more tasks on the same request (04:147) | 2C |
 | `CODE_REQUEST_INVALID` | Project Service | Service API | 200 (`kind: error`) | no | request: 1–4000 chars (assumed) | 2C |
-| `CODE_WORKTREE_OUTSIDE_ROOT` | Project Service | Service API | 200 (`kind: error`) | no | worktree_path: under the application data root (02:760) | 2C |
 | `CONF_ACCESS_DENIED` | Confluence Adapter | Service API | 200 (`kind: error`) | no | 403 | ET |
 | `CONF_ACTION_KEY_USED` | Confluence Adapter | Service API | 200 (`kind: error`) | no | External-action key already used | ET |
 | `CONF_APPROVAL_FAILED` | Confluence Adapter | Service API | 200 (`kind: error`) | yes | Approval Service refused the request | ET |
@@ -825,7 +823,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `CRAFT_UNVERIFIED_INSTALL` | Craft Toolkit | Service API | 200 (`kind: error`) | no | Duplicate app row; installed without verification; bad file-type map entry | ET |
 | `CRED_ADMIN_CONSENT_REQUIRED` | Identity And Credentials | Service API | 200 (`kind: error`) | no | The person's organisation must approve the Microsoft app (ID-MS-BUILT-4) | ET |
 | `CRED_AMBIGUOUS` | Identity And Credentials | Service API | 200 (`kind: error`) | no | Several active credentials, none named | ET |
-| `CRED_BROWSER_FAILED` | Identity And Credentials | Service API | 200 (`kind: error`) | yes | System browser could not be opened; also answered by the desktop program for `app.open_slack_link` (OrdinDesktop.md DSK-REC-38) and `app.open_web_page` (OrdinDesktop.md DSK-WEB-1; amended January 2026 (user decision; Approved by the user January 2026)) | ET |
+| `CRED_BROWSER_FAILED` | Identity And Credentials | Service API | 200 (`kind: error`) | yes | System browser could not be opened; also answered by the desktop program for `app.open_slack_link` (OrdinDesktop.md DSK-REC-38) and `app.open_web_page` (OrdinDesktop.md DSK-WEB-1; amended January 2026 (user decision; Approved by the user January 2026)) and `app.open_link` (OrdinDesktop.md DSK-OL-2; amended 2026-12-18) | ET |
 | `CRED_CERTIFICATE_EXPIRED` | Identity And Credentials | Service API | 200 (`kind: error`) | no | Imported client certificate already expired | ET |
 | `CRED_CERTIFICATE_INVALID` | Identity And Credentials | Service API | 200 (`kind: error`) | no | Imported client certificate or key unreadable, missing, unloadable or not a pair | ET |
 | `CRED_CHALLENGE_UNKNOWN` | Identity And Credentials | Service API | 200 (`kind: error`) | no | Unknown challenge id | ET |
@@ -865,8 +863,10 @@ Each prefix with the component specs that raise codes under it and the number of
 | `CRED_URL_INVALID` | Identity And Credentials | Service API | 200 (`kind: error`) | no | Issuer or site not `https` / too long | ET |
 | `CREW_BUDGET_EXCEEDED` | Crew Orchestrator | Service API | 200 (`kind: error`) | no | budget.requests_used: ≤ charter `request_budget` | 2C |
 | `CREW_CHARTER_INVALID` | Crew Orchestrator | Service API | 200 (`kind: error`) | no | Charter breaks a 2C rule or the plan does not fit (B.2) | ET |
+| `CREW_CHOICE_INVALID` | Crew Orchestrator | Service API | 200 (`kind: error`) | no | Choose differently with the same option, a position out of range, or text outside 1–500 characters (CrewOrchestrator.md CO-AU-13) | ET |
 | `CREW_COORDINATOR_UNAVAILABLE` | Crew Orchestrator | Service API | 200 (`kind: error`) | no | Ordin unavailable twice (C.2) | ET |
 | `CREW_COORDINATOR_UNUSABLE` | Crew Orchestrator | Service API | 200 (`kind: error`) | no | Ordin's answer unusable (D.2) | ET |
+| `CREW_DECISION_CLOSED` | Crew Orchestrator | Service API | 200 (`kind: error`) | no | Choose differently on a closed or unknown decision (CrewOrchestrator.md CO-AU-13) | ET |
 | `CREW_ENDED` | Crew Orchestrator | Service API | 200 (`kind: error`) | no | Kill of an ended crew run (I) | ET |
 | `CREW_END_REASON_TOO_LONG` | Crew Orchestrator | Service API | 200 (`kind: error`) | no | end_reason: ≤ 500 chars (assumed) | 2C-only |
 | `CREW_GUARDRAIL_REFUSED` | Crew Orchestrator | Service API | 200 (`kind: error`) | no | Delegate refused by a guardrail (F.2) | ET |
@@ -932,7 +932,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `DSK_DATA_ROOT_UNWRITABLE` | Ordin Desktop | Service API | 200 (`kind: error`) | no | `<data root>` cannot be created or written | ET |
 | `DSK_DIALOG_CANCELLED` | Ordin Desktop | Service API | 200 (`kind: error`) | no | The person cancels the save dialog of `files.save_copy` or `files.save_export` (amended January 2026, ADR-109) | ET |
 | `DSK_DRAFT_LIST_FAILED` | Ordin Desktop | internal | — | no | `authoring.list` fails while the Notifier compares draft states | ET |
-| `DSK_LINK_REFUSED` | Ordin Desktop | Service API, internal | 200 (`kind: error`) | no | An `ordin:` URL that is not a handover link, or a URL `app.open_slack_link` refuses | ET |
+| `DSK_LINK_REFUSED` | Ordin Desktop | Service API, internal | 200 (`kind: error`) | no | An `ordin:` URL that is not a handover link, or a URL `app.open_slack_link` or `app.open_link` (OrdinDesktop.md DSK-OL-1; amended 2026-12-18) refuses | ET |
 | `DSK_LINK_REGISTER_FAILED` | Ordin Desktop | internal | — | no | The 'ordin' link scheme could not be registered for this user | ET |
 | `DSK_LOGS_CLEAR_FAILED` | Ordin Desktop | Service API | 200 (`kind: error`) | yes | **Clear logs** (`diagnostics.clear_logs`) cannot delete a past log file, cannot empty the current one, cannot read the log folder, or no log is open; every file that could go has gone and logging carries on (OrdinDesktop.md DSK-LOG-4; amended January 2026 (user decision; Approved by the user January 2026)) | ET |
 | `DSK_LOG_FILE_NOT_DELETED` | Ordin Desktop | internal | — | no | A log file the 14-file or 100 MB limit would delete cannot be deleted; it stays and is tried again at the next new file, logged `warn` (OrdinDesktop.md DSK-LOG-2; amended January 2026 (user decision; Approved by the user January 2026)) | ET |
@@ -1408,6 +1408,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `MCP_OUTPUT_TRUNCATED` | MCP Front | Service API | 200 (`kind: error`) | no | Output above 4 MiB | ET |
 | `MCP_PLAN_NOT_STATED` | MCP Front | MCP tool | — | no | `plan` mark with no plan | ET |
 | `MCP_PLAN_ONE_NOW` | MCP Front | MCP tool | — | no | `plan` marks a second step `now` | ET |
+| `MCP_PLAN_STEP_CLOSED` | MCP Front | MCP tool | — | no | `plan` marks a step that is done or skipped, or its run has ended *(added 2026-12-09)* | ET |
 | `MCP_PROVIDER_DUPLICATE` | MCP Front | Service API | 200 (`kind: error`) | no | Same `provider_id` registered twice | ET |
 | `MCP_PROVIDER_FAILED` | MCP Front | MCP tool, Service API | 200 (`kind: error`) | yes / no (per row) | `tools_changed`: the provider's `offer` fails or exceeds 2 s for an open session | ET |
 | `MCP_PROVIDER_PANICKED` | MCP Front | MCP tool | — | no | Provider panics | ET |
@@ -1578,11 +1579,12 @@ Each prefix with the component specs that raise codes under it and the number of
 | `OH_DECISION_KIND_MISMATCH` | Ordin Host | MCP tool | — | no | `decide` kind differs from the request | ET |
 | `OH_DEPENDENCY_FAILED` | Ordin Host | MCP tool | — | yes / no (per row) | Agent instance not ready before its session starts (`ensure_ready`, steps 3.1, 8.3) | ET |
 | `OH_DRAFT_RUNNING` | Ordin Host | Service API | 200 (`kind: error`) | no | `ordin.draft_language` while a draft runs on this installation (ADR-109) | ET |
+| `OH_ESTIMATE_UNAVAILABLE` | Ordin Host | MCP tool | — | no | `estimate_work` when the Usage Planner answers an error for either estimate (OrdinHost.md OH-TRI-3); added 2026-12-13 | ET |
 | `OH_FOLDER_NOT_LINKED` | Ordin Host | Service API | 200 (`kind: error`) | no | Share to a folder not linked | ET |
-| `OH_INPUT_INVALID` | Ordin Host | Service API, MCP tool | 200 (`kind: error`) | no | Import file name empty, over 255 characters or holding a path separator; answer kind not fitting the block; `delegate` with a task's inputs when the person's latest message does not name the task (OrdinHost.md OH-TF-5; *amended January 2026 (user decision; Approved by the user January 2026)*) | ET |
+| `OH_INPUT_INVALID` | Ordin Host | Service API, MCP tool | 200 (`kind: error`) | no | Import file name empty, over 255 characters or holding a path separator; answer kind not fitting the block; `delegate` with a command Ordin chose whose required input is missing or invalid (OrdinHost.md OH-CMD-1, ADR-137, which withdrew OH-TF-5's refusal of an unnamed task; amended 2026-12-07) | ET |
 | `OH_INPUT_MISSING` | Ordin Host | Service API | 200 (`kind: error`) | no | Immediate start without a required input | ET |
 | `OH_INPUT_UNREADABLE` | Ordin Host | Service API | 200 (`kind: error`) | no | Immediate start: a place-file input cannot be read | ET |
-| `OH_MESSAGE_INVALID` | Ordin Host | Service API | 200 (`kind: error`) | no | Message empty or over 8,000 characters | ET |
+| `OH_MESSAGE_INVALID` | Ordin Host | Service API | 200 (`kind: error`) | no | Message empty or over 16,384 characters | ET |
 | `OH_MINUTES_INPUT_INVALID` | Ordin Host | internal | — | no | Minutes transcript text empty or over 400,000 characters (OrdinHost.md OH-MIN-1) (amended January 2026; user decision; Approved by the user January 2026) | ET |
 | `OH_MINUTES_INVALID` | Ordin Host | MCP tool | — | no | `keep_minutes` arguments outside their rules, or a second call (OH-MIN-2) (amended January 2026; user decision; Approved by the user January 2026) | ET |
 | `OH_MINUTES_EXPORT_EXISTS` | Ordin Host | MCP tool | — | no | Export target and `(2)` to `(99)` all exist (OH-MIN-8) (Approved by the user, 2026-01-31 ("approve as written")) | ET |
@@ -1659,6 +1661,8 @@ Each prefix with the component specs that raise codes under it and the number of
 | `PKG_NO_UPDATE` | Package Catalogue | Service API | 200 (`kind: error`) | no | No update waiting | ET |
 | `PKG_PACK_MISSING` | Package Catalogue | internal | — | no | Workspace cannot settle a required pack | ET |
 | `PKG_STORE_FAILED` | Package Catalogue *(also: Ordin Host)* | Service API | 200 (`kind: error`) | yes / no (per row) | Stored `pending_choices` value unreadable (§N.2) | ET |
+| `PKG_SUB_AGENT_OWNED` | Package Catalogue | Service API | 200 (`kind: error`) | no | `remove` names a sub-agent on its own (amendment 2026-12-15, PackageCatalogue.md PKG-SA-3) | ET |
+| `PKG_SUB_AGENT_UNAVAILABLE` | Package Catalogue | Service API | 200 (`kind: error`) | no | A sub-agent is missing from the parent's library, the sub-agents loop, or they go more than three levels deep (amendment 2026-12-15, PackageCatalogue.md PKG-SA-2, PKG-SA-4) | ET |
 | `PKG_TRIAL_NEEDS_TRUST` | Package Catalogue | Service API | 200 (`kind: error`) | no | Trial not allowed by the organisation's trust rules (*amended January 2026 (user decision; Approved by the user January 2026)*) | ET |
 | `PKG_TRIAL_NOT_NAMEABLE` | Package Catalogue | Service API | 200 (`kind: error`) | no | Identity asked for a trial of an own draft | ET |
 | `PKG_TRIAL_NO_SCOPE` | Package Catalogue | Service API | 200 (`kind: error`) | no | `source_scope` asked for a trial of an own draft | ET |
@@ -1711,14 +1715,17 @@ Each prefix with the component specs that raise codes under it and the number of
 | `PROF_UNREACHABLE` | Organisation Profile | Service API | 200 (`kind: error`) | yes | The address cannot be reached (DNS, TLS, proxy, timeout) | ET |
 | `PROF_UNVERIFIED_ACTIVATION` | Organisation Profile | Service API | 200 (`kind: error`) | no | Activation of a row that is not `verified` | ET |
 | `PROF_VERSION_NOT_NEWER` | Organisation Profile | Service API | 200 (`kind: error`) | no | Version not newer than the active one | ET |
+| `PROJ_BASE_BRANCH_MISSING` | Project Service | Service API | 200 (`kind: error`) | no | The branch a coding run started from was deleted or renamed (ProjectService.md PRJ-FBR-7, PRJ-FBR-9; added 2026-12-07, EH-FBR-1) | ET |
 | `PROJ_BRANCH_EXISTS` | Project Service | Service API | 200 (`kind: error`) | no | Branch name taken | ET |
 | `PROJ_BRANCH_IN_USE` | Project Service | Service API | 200 (`kind: error`) | no | The engineer's working copy has the workflow branch checked out (ProjectService.md PRJ-CG-7; added 2026-12-06) | 2C |
 | `PROJ_BRANCH_MISMATCH` | Project Service | Service API | 200 (`kind: error`) | no | 2C rule broken | ET |
+| `PROJ_BRANCH_SWITCH_FAILED` | Project Service | Service API | 200 (`kind: error`) | yes | A coding run's feature branch could not be made or checked out (ProjectService.md PRJ-FBR-2; added 2026-12-07, EH-FBR-1) | ET |
 | `PROJ_CHECKS_INVALID` | Project Service | Service API | 200 (`kind: error`) | no | 2C rule broken | ET |
 | `PROJ_CHECK_DENIED` | Project Service | Service API | 200 (`kind: error`) | no | Check command denied by the rules or the person | ET |
 | `PROJ_CHECK_TIMEOUT` | Project Service | Service API | 200 (`kind: error`) | no | Check command over 30 minutes | ET |
 | `PROJ_DATASTORE_UNAVAILABLE` | Project Service | Service API | 200 (`kind: error`) | yes | Own tables unreachable | ET |
 | `PROJ_DECISION_INVALID` | Project Service | Service API | 200 (`kind: error`) | no | Entry id unknown / hunk no longer applies | ET |
+| `PROJ_DETACHED_HEAD` | Project Service | Service API | 200 (`kind: error`) | no | The repository has no branch checked out (ProjectService.md PRJ-FBR-2; added 2026-12-07, EH-FBR-1) | ET |
 | `PROJ_ENTRY_NOT_FOUND` | Project Service | Service API | 200 (`kind: error`) | no | Entry id unknown / hunk no longer applies | ET |
 | `PROJ_FILES_FAILED` | Project Service | Service API | 200 (`kind: error`) | yes | File Service write refused | ET |
 | `PROJ_GIT_FAILED` | Project Service | Service API | 200 (`kind: error`) | no | Other git2 error | ET |
@@ -1737,6 +1744,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `PROJ_RATE_LIMITED` | Project Service | Service API | 200 (`kind: error`) | yes | Host rate limit | ET |
 | `PROJ_REMOTE_UNREACHABLE` | Project Service | Service API | 200 (`kind: error`) | yes | Remote unreachable, unsupported host, SSH remote | ET |
 | `PROJ_REMOVE_NOT_CONFIRMED` | Project Service | Service API | 200 (`kind: error`) | no | Remove branch sent without confirmation (ProjectService.md PRJ-CG-7; added 2026-12-06) | 2C |
+| `PROJ_RUN_BRANCH_MISSING` | Project Service | Service API | 200 (`kind: error`) | no | A coding run's own branch was deleted or renamed (ProjectService.md PRJ-FBR-7; added 2026-12-07, EH-FBR-1) | ET |
 | `PROJ_SERVER_CHECK_FAILED` | Project Service | Service API | 200 (`kind: error`) | yes | Language server's version unreadable (retryable) or untested (returned permanent) (PRJ-LSF-3) | ET |
 | `PROJ_SERVER_INSTALL_FAILED` | Project Service | Service API | 200 (`kind: error`) | yes | Language server could not be installed | ET |
 | `PROJ_SERVER_NOT_FOUND` | Project Service | Service API | 200 (`kind: error`) | no | The language's server is not on this computer (PRJ-LSF-3) | ET |
@@ -1745,14 +1753,12 @@ Each prefix with the component specs that raise codes under it and the number of
 | `PROJ_TASK_NOT_FOUND` | Project Service | Service API | 200 (`kind: error`) | no | Task id unknown / wrong state for the call | ET |
 | `PROJ_TASK_STATE_INVALID` | Project Service | Service API | 200 (`kind: error`) | no | Task id unknown / wrong state for the call | ET |
 | `PROJ_TERMINAL_FAILED` | Project Service | Service API | 200 (`kind: error`) | yes | Terminal could not start | ET |
-| `PROJ_TOO_MANY_ATTEMPTS` | Project Service | Service API | 200 (`kind: error`) | no | Attempts above the company's cap | ET |
 | `PROJ_TOO_MANY_FOLLOWED` | Project Service | Service API | 200 (`kind: error`) | no | More than 20 followed repositories | ET |
 | `PROJ_UNDECIDED_CHANGES` | Project Service | Service API | 200 (`kind: error`) | no | Commit while changes wait for a decision | ET |
 | `PROJ_WORKFLOW_BRANCH_NOT_FOUND` | Project Service | Service API | 200 (`kind: error`) | no | No such workflow branch, or it was brought in or removed (ProjectService.md PRJ-CG-5 to PRJ-CG-7; added 2026-12-06) | 2C |
 | `PROJ_WORKFLOW_CHECKS_FAILED` | Project Service | Service API | 200 (`kind: error`) | no | A check command failed before a workflow commit (ProjectService.md PRJ-WFC-4; added 2026-12-06) | 2C |
 | `PROJ_WORKFLOW_COMMIT_OFF` | Project Service | Service API | 200 (`kind: error`) | no | The workflow's or the workspace's commit switch is off (ProjectService.md PRJ-WFC-3, PRJ-CG-8; added 2026-12-06) | 2C |
 | `PROJ_WORKING_COPY_DIRTY` | Project Service | Service API | 200 (`kind: error`) | no | Switch would overwrite uncommitted changes | ET |
-| `PROJ_WORKTREE_FAILED` | Project Service | Service API | 200 (`kind: error`) | yes | Worktree or branch could not be created or removed | ET |
 | `PUB_AUDIENCE_INVALID` | File Service | Service API | 200 (`kind: error`) | no | Published copy `audience` outside 1–500 characters | 2C |
 | `PUB_BRANCH_UNEXPECTED` | File Service | Service API | 200 (`kind: error`) | no | Published copy fields break a 2C rule | ET |
 | `PUB_FAILURE_REASON_MISMATCH` | File Service | Service API | 200 (`kind: error`) | no | Published copy fields break a 2C rule | ET |
@@ -2487,6 +2493,8 @@ Each prefix with the component specs that raise codes under it and the number of
 | `USAGE_JOURNAL_UNAVAILABLE` | Usage Planner | Service API | 200 (`kind: error`) | yes | Journal unavailable while recording | ET |
 | `USAGE_LEVEL_UNKNOWN` | Usage Planner | Service API | 200 (`kind: error`) | no | Unknown kind or level (B.2) | ET |
 | `USAGE_NOT_ANSWER_ONLY` | Usage Planner | Service API | 200 (`kind: error`) | no | Indexing a run that acted, changed or was approved (G.3) | ET |
+| `USAGE_ORDIN_LEVEL_NOT_ALLOWED` | Usage Planner | internal | — | no | The profile's allowed Talking levels exclude Ordin's level; carried as the cause of `OH_SESSION_START_FAILED` (UP-OR-3) | ET |
+| `USAGE_ORDIN_MODEL_UNKNOWN` | Usage Planner | internal | — | no | No model is known for Ordin's level on this harness; carried as the cause of `OH_SESSION_START_FAILED` (UP-OR-3) | ET |
 | `USAGE_STORE_UNAVAILABLE` | Usage Planner | Service API | 200 (`kind: error`) | yes | Store unavailable | ET |
 | `VOCAB_CODE_INVALID` | Catalogue Service *(also: Checker)* | Service API | 200 (`kind: error`) | no | code: 1–64 chars `[a-z0-9-]` (assumed); unique per (agent_repository_id, axis) | 2C |
 | `VOCAB_DESCRIPTION_TOO_LONG` | Catalogue Service | Service API | 200 (`kind: error`) | no | description: ≤ 1000 chars (assumed) | 2C |
@@ -2552,6 +2560,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `WF_NOT_FOUND` | File Service *(also: Caller API)* | Caller API | 404 | no | Work folder: no file (operator) | ET |
 | `WF_STORE_UNAVAILABLE` | File Service *(also: Caller API)* | Caller API | 503 | yes | Work folder: store unreachable (operator) | ET |
 | `WF_TOO_LARGE` | File Service *(also: Caller API)* | Caller API | 413 | no | Work folder: above 10,485,760 bytes (operator) | ET |
+| `WS_AUTONOMY_NEEDS_PRINCIPLE` | Workspace Service | Service API | 200 (`kind: error`) | no | Turning a workspace's autonomy switch on with no principle (WorkspaceService.md WS-PR-5, WS-PR-7; added 2026-12-12; withdrawn by WS-DR-2 when plan 41 Phase 9 is built) | ET |
 | `WS_BIN_MISMATCH` | Workspace Service | Service API | 200 (`kind: error`) | no | moved_to_bin_at: present if and only if `state = in_bin` | 2C |
 | `WS_COMMIT_NOT_CONFIRMED` | Workspace Service | Service API | 200 (`kind: error`) | no | Turning workflow commits on without confirmation (WorkspaceService.md WS-CC-4; added 2026-12-06) | 2C |
 | `WS_CONFLUENCE_UNAVAILABLE` | Workspace Service | Service API | 200 (`kind: error`) | yes | Confluence asked for on the personal server, or its approval could not be requested | ET |
@@ -2580,6 +2589,7 @@ Each prefix with the component specs that raise codes under it and the number of
 | `WS_ORIGIN_INVALID` | Workspace Service | Service API | 200 (`kind: error`) | no | A team workspace description's place is not one of the canonical origin forms (ADR-121) | ET |
 | `WS_OWN_FOLDER_FAILED` | Workspace Service | Service API | 200 (`kind: error`) | yes | Own folder cannot be created | ET |
 | `WS_PLACE_REFUSED` | Workspace Service | Service API | 200 (`kind: error`) | no | Folder protected, unreadable, or a hidden place | ET |
+| `WS_PRINCIPLES_INVALID` | Workspace Service | Service API | 200 (`kind: error`) | no | A principle or boundary empty after trimming, over 300 characters, or a list over 20 (WorkspaceService.md WS-PR-4, WS-PR-7; added 2026-12-12) | ET |
 | `WS_RESULT_PATH_INVALID` | Workspace Service | internal | — | no | A result path breaks the result path rule (WorkspaceService.md WS-TW-9; ADR-121) | ET |
 | `WS_RESULT_PATH_TAKEN` | Workspace Service | internal | — | no | `keep_both_results` with a new name already used (ADR-121) | ET |
 | `WS_SOURCE_ACCESS_DENIED` | Workspace Service | Service API | 200 (`kind: error`) | no | No access at the origin | ET |
@@ -2707,3 +2717,488 @@ None.
 > Approved by the user 2026-12-06 ("yes, add the task to the busy message").
 
 - **EH-HOLD-1** `CodedError` gains `fn held_by_run(&self) -> Option<RunId> { None }`: the run that holds what the call was refused on. Only `FileError::MoveInUse { by_run }` answers `Some(by_run)` (FileService.md FS-LIVE-5). The Service API's error mapping (`module_error`) copies it into `ServiceError.held_by_run` (2C wire W-HOLD-1); every `ServiceError` built for a code of the Service API itself, or by the Command Bridge, carries `None`.
+
+## Amendment 2026-12-07 — Coding runs no longer have a worktree (EH-FBR-1) (ADR-136; plan 34 Phase 1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed"). Source: ADR-136, which supersedes ADR-053's worktree per coding task (ProjectService.md PRJ-FBR-1 to PRJ-FBR-14).
+
+- **EH-FBR-1** The rows for `CODE_WORKTREE_OUTSIDE_ROOT`, `CODE_GROUP_TOO_SMALL`, `PROJ_WORKTREE_FAILED` and `PROJ_TOO_MANY_ATTEMPTS` are withdrawn from the registry. Rows added: `PROJ_DETACHED_HEAD`, `PROJ_BRANCH_SWITCH_FAILED`, `PROJ_BASE_BRANCH_MISSING`, `PROJ_RUN_BRANCH_MISSING`, owner Project Service, surfaced through the Service API, wire bodies as ProjectService.md's 2026-12-07 Error Table rows.
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-12 — Codes for a team workspace that stays in step (EH-SY-1) (ADR-141; Approved)
+
+> Approved by the user 2026-12-12 ("yes to all recommendations, then run /breakdown"). derivedFromHld: 0.99.1. **EH-SY-1** adds these rows to the *Error-code registry* (each with its en-GB sentence, EH-SEN-1).
+
+| Code | Owner | Surfaces | HTTP | Retry | When | Source |
+|---|---|---|---|---|---|---|
+| `TEAM_WS_SYNC_PAUSED` | Team Knowledge Service | Service API | 200 (`kind: error`) | no | **Sync with the team now** while syncing is paused (TeamKnowledgeService.md TW-SY-8) | ET |
+| `TEAM_WS_FOLDER_TOO_LARGE` | Team Knowledge Service | Service API | 200 (`kind: error`) | no | A local folder chosen for copying holds more than 500 MiB to copy (TW-SY-9) | ET |
+| `TEAM_WS_DOCUMENT_TOO_LARGE` | Team Knowledge Service | status problem | — | no | A copied document over 50 MiB, or one that would take its folder over 500 MiB (TW-SY-1) | ET |
+| `TEAM_WS_WORKFLOW_NOT_TAKEN` | Team Knowledge Service | status problem | — | no | A workflow file not taken in or not exported (TW-SY-1, TW-SY-2) | ET |
+| `PUSH_REVIEW_REQUIRED` | Push Service | internal | — | no | A direct team-share push refused by the host (PushService.md PSH-SY-4, condition amended by PSH-SY-7) | ET |
+| `WS_FOLDER_TOO_LARGE` | Workspace Service | internal | — | no | A local folder holds more than 500 MiB to copy (WorkspaceService.md WS-SY-3) | ET |
+| `WS_DOCUMENTS_FOLDER_NOT_FOUND` | Workspace Service | internal | — | no | No team documents folder with that key (WS-SY-4) | ET |
+| `TEAM_WS_AGENT_NOT_SHARED` | Team Knowledge Service | status problem | — | no | An agent's files cannot be written to the team folder (TeamKnowledgeService.md TW-SY-15) | ET |
+| `CAT_PART_UNREADABLE` | Catalogue Service | internal | — | no | A part's file cannot be read from its clone (CatalogueService.md CAT-TA-4) | ET |
+| `CAT_AGENT_TOO_LARGE` | Catalogue Service | internal | — | no | An agent's files exceed 500 files or 20 MiB (CAT-TA-4) | ET |
+
+## Amendment 2026-12-12 — A dashboard that cannot travel (EH-SY-2) (ADR-141 revision 0.99.2; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("option 3, amend the design and spec"). **derivedFromHld:** 0.99.2. Source: ADR-141 as amended in revision 0.99.2 (decision 105): a team workspace's dashboards travel in the team folder with what makes them and their newest report, a colleague sees the numbers with their sources and who refreshed them, and the one sync card says the numbers are shared. **EH-SY-2** adds this row to the *Error-code registry*, with its en-GB sentence (EH-SEN-1) in the four catalogues.
+
+| Code | Owner | Surfaces | HTTP | Retry | When | Source |
+|---|---|---|---|---|---|---|
+| `TEAM_WS_DASHBOARD_NOT_TAKEN` | ordin-team-knowledge | status `problems[]` | — | no | A dashboard could not be shared or brought here | TeamKnowledgeService.md TW-SY-16, TW-SY-17 |
+
+en-GB sentence: "The dashboard couldn't be brought here; it's unchanged on this computer."
+
+## Amendment 2026-12-14 — Minutes shared one meeting at a time (EH-SY-3) (decision 119, revision 0.99.13; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("yes, add items 1 to 4 and minutes"). **derivedFromHld:** 0.99.13. Source: TeamKnowledgeService.md TW-SY-31, TW-SY-32.
+
+| Code | Owner | Surfaces | HTTP | Retry | When | Source |
+|---|---|---|---|---|---|---|
+| `TEAM_WS_MINUTES_NOT_TAKEN` | ordin-team-knowledge | status `problems[]` | — | no | Minutes could not be shared or brought here | TeamKnowledgeService.md TW-SY-31, TW-SY-32 |
+| `TEAM_WS_MINUTES_NOT_FOUND` | ordin-team-knowledge | command error | 200 | no | `team_knowledge.share_minutes` names minutes the workspace does not hold | TeamKnowledgeService.md TW-SY-31 |
+
+en-GB sentences: "Those minutes couldn't be shared or brought here; they're unchanged on this computer." · "Those minutes aren't in this workspace any more."
+
+## Amendment 2026-12-14 — Codes for the agent builder and the direct conversation (EH-AB-1) (ADR-142; Approved)
+
+> Draft, 2026-12-14; Approved by the user 2026-12-14. derivedFromHld: 0.99.15. **EH-AB-1** adds these rows to the *Error-code registry*, each with its en-GB sentence (EH-SEN-1).
+
+| Code | Owner | Retryable | Sentence |
+|---|---|---|---|
+| `AUTHR_DESCRIPTION_EXISTS` | Authoring Service | no | "A description with this title already exists in this workspace. Open it to carry on." |
+| `AUTHR_DESCRIPTION_NOT_FOUND` | Authoring Service | no | "That description can't be found." |
+| `AUTHR_NOT_CONFIRMED_BY_PERSON` | Authoring Service | no | "Only you can confirm this, so the agent builder will ask you." |
+| `AUTHR_DESCRIPTION_TOO_LARGE` | Authoring Service | no | "The description has reached its size limit. It is saved, and you can build from it or shorten it." |
+| `AUTHR_UNKNOWN_CRITERION` | Authoring Service | no | "The reviewer named a check that doesn't exist, so its verdict was not used." |
+| `AUTHR_RUN_NOT_SETTLED` | Authoring Service | no | "This run is still working. Try again when it stops." |
+| `AUTHR_TOOL_NOT_OFFERED` | Authoring Service | no | "That tool isn't available to this agent." |
+| `OH_AGENT_NOT_DIRECT` | Ordin Host | no | "That agent works through Ordin, so Ordin will pass it the request." |
+| `OH_CONVERSATION_HELD` | Ordin Host | no | "Another agent is already talking with you here." |
+| `OH_CONVERSATION_NOT_HELD` | Ordin Host | no | "You're already talking to Ordin." |
+
+## Amendment 2026-12-15 — The sentence of `OH_AGENT_NOT_DIRECT` (EH-AB-2) (ADR-142; Approved)
+
+> Approved, 2026-12-15. derivedFromHld: 0.99.15. **EH-AB-2** replaces one sentence of EH-AB-1. EH-SEN-2's list of words no `en-GB` `error-` message may use includes "request", which the sentence of EH-AB-1 used.
+
+| Code | Owner | Retryable | Sentence |
+|---|---|---|---|
+| `OH_AGENT_NOT_DIRECT` | Ordin Host | no | "That agent works through Ordin, so Ordin will pass your words to it." |
+
+## Amendment 2026-12-18 — Codes for LeanIX (EH-LX-1) (ADR-148; Approved; amended by EH-LX-2, ADR-149)
+
+> Approved by the user 2026-12-18. derivedFromHld: 0.99.18.
+Prefixes: `LEANIX_`, owned by the LeanIX Adapter (`ordin-leanix`), with 15 codes; `LXS_`, owned by the LeanIX Service (`ordin-leanix-service`), with 14 codes.
+
+| Code | Owner | Retryable | Sentence |
+|---|---|---|---|
+| `LEANIX_NOT_CONNECTED` | LeanIX Adapter | no | "LeanIX isn't connected. Connect it in Settings › LeanIX." |
+| `LEANIX_SIGN_IN_NEEDED` | LeanIX Adapter | no | *sentence replaced by EH-LX-2* |
+| `LEANIX_ADDRESS_INVALID` | LeanIX Adapter | no | *sentence replaced by EH-LX-2* |
+| `LEANIX_TOKEN_REFUSED` | LeanIX Adapter | — | *withdrawn by EH-LX-2 (ADR-149)* |
+| `LEANIX_ALREADY_CONNECTED` | LeanIX Adapter | no | "Another LeanIX workspace is connected. Disconnect it first." |
+| `LEANIX_ACCESS_DENIED` | LeanIX Adapter | no | *sentence replaced by EH-LX-2* |
+| `LEANIX_NOT_FOUND` | LeanIX Adapter | no | "That can't be found in LeanIX." |
+| `LEANIX_THROTTLED` | LeanIX Adapter | yes | "LeanIX is busy. Try again in a minute." |
+| `LEANIX_UNAVAILABLE` | LeanIX Adapter | yes | "LeanIX can't be reached just now." |
+| `LEANIX_REQUEST_REFUSED` | LeanIX Adapter | no | "LeanIX refused the change." |
+| `LEANIX_GRAPHQL_ERROR` | LeanIX Adapter | no | "LeanIX refused this." (a tool result adds LeanIX's own words after it, outside the registry sentence) |
+| `LEANIX_TOO_LARGE` | LeanIX Adapter | no | "LeanIX's answer is too large to use." |
+| `LEANIX_RESPONSE_INVALID` | LeanIX Adapter | no | "LeanIX answered in a way Ordin doesn't understand." |
+| `LEANIX_ARGUMENT_INVALID` | LeanIX Adapter | no | "That change isn't in a form LeanIX takes." |
+| `LEANIX_UNKNOWN_OUTCOME` | LeanIX Adapter | no | "Ordin can't tell whether LeanIX made this change. Check it in LeanIX before asking again." |
+| `LXS_PROGRAM_UNSUPPORTED` | LeanIX Service | no | "LeanIX is available on the desktop only." |
+| `LXS_NOT_GRANTED` | LeanIX Service | no | "This agent isn't allowed to use LeanIX in this workspace." |
+| `LXS_ARGS_INVALID` | LeanIX Service | no | "The LeanIX tool was called with the wrong details." |
+| `LXS_CHANGE_INVALID` | LeanIX Service | no | "That change can't be asked in one go. Split it into smaller changes." |
+| `LXS_LIFECYCLE_INVALID` | LeanIX Service | no | "A lifecycle can name each phase once." |
+| `LXS_CHANGE_EMPTY` | LeanIX Service | no | "There's nothing to change." |
+| `LXS_TARGET_NOT_FOUND` | LeanIX Service | no | "A Fact Sheet to link to can't be found in LeanIX." |
+| `LXS_CURRENT_UNREADABLE` | LeanIX Service | yes | "The Fact Sheet couldn't be read, so nothing was asked. Try again." |
+| `LXS_STATE_PATH_NOT_FOUND` | LeanIX Service | no | "That setting isn't in the report being copied." |
+| `LXS_RESULT_TOO_LARGE` | LeanIX Service | no | "The answer is too large; ask for fewer fields or a smaller page." |
+| `LXS_APPROVAL_UNAVAILABLE` | LeanIX Service | yes | "The approval couldn't be opened. Try again." |
+| `LXS_STORE_UNAVAILABLE` | LeanIX Service | yes | "Ordin couldn't save the change. Try again." |
+| `LXS_CHANGE_NOT_FOUND` | LeanIX Service | no | "That change can't be found in this workspace." |
+| `LXS_CHANGE_NOT_RETRYABLE` | LeanIX Service | no | "This change can't be tried again." |
+
+No sentence uses a word of EH-SEN-2's list. Retryability column and *Error-code prefixes and owners* gain the two prefixes. The `CRED_` rows of ID-LX-1 are existing codes.
+
+## Amendment 2026-12-18 — LeanIX sign-in window and check-only codes (EH-LX-2) (ADR-149; Approved)
+
+> Approved by the user 2026-12-19. derivedFromHld: 0.99.19. ADR-149. Amends EH-LX-1.
+
+- **EH-LX-2** `LEANIX_TOKEN_REFUSED` is withdrawn: no LeanIX token exists. Three `LEANIX_` codes and one `LXS_` code are added, and three sentences change. The `LEANIX_` prefix now has 17 codes and `LXS_` 15.
+
+| Code | Owner | Retryable | Sentence |
+|---|---|---|---|
+| `LEANIX_SIGN_IN_NEEDED` (sentence changed) | LeanIX Adapter | no | "Your LeanIX sign-in has ended. Sign in again in Settings › LeanIX." |
+| `LEANIX_ADDRESS_INVALID` (sentence changed) | LeanIX Adapter | no | "That isn't a LeanIX address. Copy the address of a LeanIX page from your browser." |
+| `LEANIX_ACCESS_DENIED` (sentence changed) | LeanIX Adapter | no | "Your LeanIX account isn't allowed to do this." |
+| `LEANIX_SIGN_IN_CANCELLED` | LeanIX Adapter | no | "The LeanIX window was closed before you signed in." |
+| `LEANIX_SIGN_IN_FAILED` | LeanIX Adapter | no | "Ordin couldn't finish signing in to LeanIX. Try again." |
+| `LEANIX_WINDOW_UNAVAILABLE` | LeanIX Adapter | yes | "The LeanIX window couldn't be opened. Try again." |
+| `LXS_CHECK_REFUSED` | LeanIX Service | no | "LeanIX refused this change, so nothing was asked." (a tool result adds LeanIX's own words after it, outside the registry sentence) |
+
+No sentence uses a word of EH-SEN-2's list or the word "company".
+
+**Gaps:** None.
+
+## Amendment 2026-12-22 — Codes for the register and the team server (EH-RG-1) (ADR-151; Approved)
+
+> Approved by the user 2026-12-22. The Team Knowledge Server parts were approved 2026-12-24, when G-TKN-1 closed. derivedFromHld: 0.99.23. ADR-151 (decision 128).
+
+| Code | Status | Retryable | Owner |
+|---|---|---|---|
+| `RGS_FILTER_FIELD_UNKNOWN` | 400 | no | Register Service |
+| `RGS_FILTER_OPERATOR` | 400 | no | Register Service |
+| `RGS_UNKNOWN_TYPE` | 400 | no | Register Service |
+| `RGS_UNKNOWN_FIELD` | 400 | no | Register Service |
+| `RGS_FIELD_KIND` | 400 | no | Register Service |
+| `RGS_RELATION_NOT_ALLOWED` | 400 | no | Register Service |
+| `RGS_CORE_FIELD_VALUE` | 400 | no | Register Service |
+| `RGS_CORE_FIELD_NOT_FOR_TYPE` | 400 | no | Register Service |
+| `RGS_DATE_RANGE` | 400 | no | Register Service |
+| `RGS_REPORT_PARAM` | 400 | no | Register Service |
+| `RGS_VALIDITY` | 400 | no | Register Service |
+| `RGS_RELATION_CARDINALITY` | 400 | no | Register Service |
+| `RGS_PARENT_NOT_ALLOWED` | 400 | no | Register Service |
+| `RGS_PARENT_LOOP` | 400 | no | Register Service |
+| `RGS_NOT_FOUND` | 404 | no | Register Service |
+| `RGS_VERSION_STALE` | 409 | no | Register Service |
+| `RGS_STATE_TRANSITION` | 409 | no | Register Service |
+| `RGS_CONFLICTS_UNRESOLVED` | 409 | no | Register Service |
+| `RGS_RESOLVE_INCOMPLETE` | 400 | no | Register Service |
+| `RGS_NOT_CONNECTED` | 409 | no | Register Service |
+| `RGS_ROLE_REFUSED` | 403 | no | Register Service |
+| `RGS_PERMISSION` | 403 | no | Register Service |
+| `RGS_STORE` | 500 | yes | Register Service |
+| `RRT_STALE_BASE` | 409 | no | Register Runtime |
+| `RRT_INVALID` | 400 | no | Register Runtime |
+| `RRT_RELATION_END_MISSING` | 400 | no | Register Runtime |
+| `RRT_NOT_FOUND` | 404 | no | Register Runtime |
+| `TSRV_DATABASE_NOT_SET` | start refused | no | Team Server |
+| `TSRV_NOT_A_MEMBER` | 403 | no | Team Server |
+| `TSRV_ROLE_REFUSED` | 403 | no | Team Server |
+| `TSRV_FUNCTION_OFF` | 409 | no | Team Server |
+| `TSRV_LAST_OWNER` | 409 | no | Team Server |
+| `TSRV_CHANGE_SET_TOO_LARGE` | 413 | no | Team Server |
+| `TSRV_FILE_MISSING` | 409 | yes (after upload) | Team Server |
+| `TSRV_FILE_HASH` | 400 | no | Team Server |
+| `TSRV_FILE_TOO_LARGE` | 413 | no | Team Server |
+| `TSRV_WORKSPACE_MOVED` | 409 | no | Team Server |
+| `TSRV_PULL_TOO_OLD` | 410 | no (pull from 0) | Team Server |
+| `TSRV_INVITATION_LAPSED` | 410 | no | Team Server |
+| `TSRV_STORE` | 503 | yes | Team Server |
+| `TCAR_NOT_TEAM` | 409 | no | Team Carrier |
+| `TCAR_UNREACHABLE` | 503 | yes | Team Carrier |
+| `TCAR_READ_ONLY` | 403 | no | Team Carrier |
+| `TCAR_MOVED` | 409 | no | Team Carrier |
+| `TCAR_NOT_OWNER` | 403 | no | Team Carrier |
+| `TCAR_SAME_CARRIER` | 400 | no | Team Carrier |
+| `TKN_SOURCE_NEEDS_PER_PERSON` | 409 | no | Team Knowledge Server |
+| `TKN_SOURCE_INVALID` | 400 | no | Team Knowledge Server |
+| `TKN_SOURCE_UNKNOWN` | 404 | no | Team Knowledge Server |
+| `TKN_SOURCES_TOO_MANY` | 409 | no | Team Knowledge Server (TKN-BD-21) |
+| `TKN_SOURCE_UNREACHABLE` | (in `done`) | yes | Team Knowledge Server |
+
+Person-facing sentences follow 11 §6: no code, no "server error"; for example `RRT_STALE_BASE` → "Someone published newer changes to N items. Pull them, choose what to keep, then publish again." The four codes added for the planning fields and reports have these sentences: `RGS_CORE_FIELD_VALUE` is "That value is not one of the choices for this field."; `RGS_CORE_FIELD_NOT_FOR_TYPE` is "This kind of item does not have that field."; `RGS_DATE_RANGE` is "The end date cannot be before the start date."; `RGS_REPORT_PARAM` is "That report cannot be run with those settings."; `RGS_RELATION_CARDINALITY` (added with the full relation catalogue, 22 Dec 2026) is "That link already exists, or that item cannot have another one of this kind."
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — Codes for targets and patterns (EH-RG-2) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26, with the sentence of `RGS_SERVER_TOO_OLD` as reworded and approved the same day. derivedFromHld: 0.99.30 (decision 133). Owner of the conditions: RegisterService.md RGS-TP-3 to RGS-TP-14. The registry rises by 9.
+
+| Code | Status | Retryable | Owner | Person-facing sentence |
+|---|---|---|---|---|
+| `RGS_PLANNING_REFERENCE` | 400 | no | Register Service | "Something this names isn't in the register, or isn't the right kind of item." |
+| `RGS_PLANNING_OUTCOME` | 400 | no | Register Service | "These details don't fit the outcome chosen for this line." |
+| `RGS_PLANNING_DUPLICATE` | 409 | no | Register Service | "This is already there. Change the existing one instead." |
+| `RGS_PLANNING_LIMIT` | 409 | no | Register Service | "This has reached the most it can hold. Remove something first." |
+| `RGS_STAGE_DATE` | 400 | no | Register Service | "A stage has to be dated before the target it leads to." |
+| `RGS_STAGE_LOOP` | 400 | no | Register Service | "These stages lead back to themselves. Choose another target to lead to." |
+| `RGS_TARGET_AGREED` | 409 | no | Register Service | "This target is agreed. Change it back to draft to edit it." |
+| `RGS_PERSON_ONLY` | 403 | no | Register Service | "Only you can do this. An agent can't do it for you." |
+| `RGS_SERVER_TOO_OLD` | 409 | no | Register Service | "Your team's shared register needs updating before it can hold targets and patterns. Your draft is safe." |
+
+`RRT_INVALID` carries the first seven as reasons (RegisterRuntime.md RRT-TP-2, RRT-TP-3).
+
+```gherkin
+Feature: Codes for targets and patterns (EH-RG-2)
+  Scenario: Happy path — every code has a sentence in every language
+    Then each of the nine codes has a registry row and a sentence in en-GB, de-DE, es-ES and fr-FR
+  Scenario: Edge case — a reason from the team server
+    When RRT_INVALID arrives with reason RGS_TARGET_AGREED
+    Then the sentence of RGS_TARGET_AGREED is shown for that item
+  Scenario: Error path — not retried
+    When RGS_SERVER_TOO_OLD is returned
+    Then no retry is made
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — Codes for order, the register file and extra fields (EH-RG-3) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.31 (decision 134, ADR-151 note of 2026-12-26 on pictures, files and order). Owner of the conditions: RegisterService.md RGS-TP-16, RGS-IO-2, RGS-IO-3 and RGS-IO-6. The registry rises by 5.
+
+| Code | Status | Retryable | Owner | Person-facing sentence |
+|---|---|---|---|---|
+| `RGS_WAITS_LOOP` | 400 | no | Register Service | "These initiatives would wait for each other in a circle. Remove one of the links first." |
+| `RGS_IMPORT_UNREADABLE` | 400 | no | Register Service | "That file isn't an architecture register, or it is damaged. Nothing was changed." |
+| `RGS_IMPORT_TOO_NEW` | 400 | no | Register Service | "That file was made by a newer version of ordin. Update ordin, then try again." |
+| `RGS_IMPORT_STALE` | 409 | no | Register Service | "Your register changed since you opened the file. Open the file again to see what it would change now." *(sentence replaced by EH-CI-1)* |
+| `RGS_FIELD_IN_USE` | 409 | no | Register Service | "Some items still use this field. Clear it on those items first." |
+
+`RRT_INVALID` carries the first as a reason (RegisterRuntime.md RRT-TP-7).
+
+```gherkin
+Feature: Codes for order, the register file and extra fields (EH-RG-3)
+  Scenario: Happy path — every code has a sentence in every language
+    Then each of the five codes has a registry row and a sentence in en-GB, de-DE, es-ES and fr-FR
+  Scenario: Edge case — a circle found by the team server
+    When RRT_INVALID arrives with reason RGS_WAITS_LOOP
+    Then the sentence of RGS_WAITS_LOOP is shown for that link
+  Scenario: Error path — not retried
+    When RGS_IMPORT_STALE is returned
+    Then no retry is made
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — Codes for named registers (EH-RG-4) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.33 (decision 138, ADR-151 note of 2026-12-26 on named registers). Owner of the conditions: RegisterService.md RGS-NR-1 to RGS-NR-7. The registry rises by 6.
+
+| Code | Status | Retryable | Owner | Person-facing sentence |
+|---|---|---|---|---|
+| `RGS_NO_REGISTER` | 409 | no | Register Service | "This workspace has no architecture register yet. Open Architecture to choose one." |
+| `RGS_REGISTER_UNKNOWN` | 404 | no | Register Service | "This workspace doesn't use that register." |
+| `RGS_REGISTER_NAME` | 409 | no | Register Service | "You already have a register with that name. Choose another name." |
+| `RGS_REGISTER_LIMIT` | 409 | no | Register Service | "That is more registers than ordin can keep or show here. Remove one first." |
+| `RGS_OTHER_REGISTER` | 409 | no | Register Service | "That belongs to another register, which can only be read here. Copy it to this register to work on it." |
+| `RGS_TEAM_TAKEN` | 409 | no | Register Service | "Another of your registers is already connected to this team. A team has one register on each computer." |
+
+```gherkin
+Feature: Codes for named registers (EH-RG-4)
+  Scenario: Happy path — every code has a sentence in every language
+    Then each of the six codes has a registry row and a sentence in en-GB, de-DE, es-ES and fr-FR
+  Scenario: Edge case — two reasons, one answer
+    When a register that does not exist and one the workspace does not show are asked for
+    Then both answers are equal, their sentence included
+  Scenario: Error path — not retried
+    When RGS_TEAM_TAKEN is returned
+    Then no retry is made
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-27 — Sentences for one register in each workspace (EH-RG-6) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.36 (decision 141, ADR-151 note of 2026-12-27 on one register for each workspace, UX-A121). Amends EH-RG-4. Owner of the conditions: RegisterService.md RGS-OR-1 to RGS-OR-5. No code is added or removed.
+
+| Code | Person-facing sentence, in place of the one of EH-RG-4 |
+|---|---|
+| `RGS_REGISTER_UNKNOWN` | "That register isn't available here. It may have been deleted." |
+| `RGS_REGISTER_LIMIT` | "That is more registers than ordin can keep. Delete one first." |
+| `RGS_OTHER_REGISTER` | "That can only be changed in a workspace that uses its register." |
+
+```gherkin
+Feature: Sentences for one register in each workspace (EH-RG-6)
+  Scenario: Happy path — in every language
+    Then each of the three codes has its new sentence in en-GB, de-DE, es-ES and fr-FR
+  Scenario: Edge case — status and retry
+    Then the status and the retry rule of the three codes are those of EH-RG-4
+  Scenario: Error path — a change by the register's id
+    When a change is sent with at {"in":"named"}
+    Then RGS_OTHER_REGISTER is answered with its new sentence
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-27 — Codes for architecture principles (EH-RG-5) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.37 (decision 139). Owner of the conditions: RegisterService.md RGS-AP-2, RGS-AP-3, RGS-AP-5 and RGS-AP-6. The registry rises by 4.
+
+| Code | Status | Retryable | Owner | Person-facing sentence |
+|---|---|---|---|---|
+| `RGS_PRINCIPLE_INCOMPLETE` | 400 | no | Register Service | "Before you agree this principle, say why it exists and how to test it." |
+| `RGS_PRINCIPLE_AGREED` | 409 | no | Register Service | "This principle is agreed. Change it back to draft to edit its wording." |
+| `RGS_ASSESSMENT_NOTE` | 400 | no | Register Service | "Add a note that says why." |
+| `RGS_PRINCIPLE_EXCEPTION` | 400 | no | Register Service | "Only a principle marked Must can be set aside until a date. For this one, a note on the assessment is enough." |
+
+`RRT_INVALID` carries the first three as reasons (RegisterRuntime.md RRT-AP-2).
+
+```gherkin
+Feature: Codes for architecture principles (EH-RG-5)
+  Scenario: Happy path — every code has a sentence in every language
+    Then each of the four codes has a registry row and a sentence in en-GB, de-DE, es-ES and fr-FR
+  Scenario: Edge case — a reason from the team server
+    When RRT_INVALID arrives with reason RGS_PRINCIPLE_AGREED
+    Then the sentence of RGS_PRINCIPLE_AGREED is shown for that principle
+  Scenario: Error path — not retried
+    When RGS_PRINCIPLE_INCOMPLETE is returned
+    Then no retry is made
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-27 — One code for new documents (EH-ND-1) (Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.38 (decision 143, UX-A123). Counterpart: FileService.md FS-ND-2.
+
+- **EH-ND-1** One row is added to the prefix `FILE_`; its sentence is in the four catalogues and keeps EH-SEN-2.
+
+| Code | HTTP | Retryable | Owner | Sentence (en-GB) |
+|---|---|---|---|---|
+| `FILE_NEW_KIND_UNSUPPORTED` | 200 | no | File Service | "Ordin can create text documents, such as notes.md or prices.csv. Make this one in its own app, then use Add files…" |
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — One code for the functions of a workspace (EH-FN-1) (decision 145; Approved)
+
+> **Status:** Approved by the user 2026-12-28. derivedFromHld: 0.99.39.
+
+- **EH-FN-1** One row is added to the prefix `WS_`: `WS_FUNCTION_IN_USE`, not retryable: "This is still being used in this workspace. End it or disconnect it first." The sentence is in the four catalogues and keeps EH-SEN-2.
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — Codes for a register shared through a repository (EH-RG-7) (ADR-151; approved by the user 2026-12-28)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. derivedFromHld: 0.99.41 (decision 149). Counterpart: RegisterService.md RGS-GS-1 to RGS-GS-17.
+
+- **EH-RG-7** 17 rows are added to the prefix `RGS_`, owner Register Service. Each sentence is in the four catalogues and keeps EH-SEN-2.
+
+| Code | HTTP | Retryable | Sentence (en-GB) |
+|---|---|---|---|
+| `RGS_SHARED_ADDRESS` | 400 | no | "Ordin cannot use this address. Give the address of a repository on GitHub or GitLab, not of a folder in it." |
+| `RGS_SHARED_SIGN_IN` | 401 | no | "Sign in again to reach the place where your team keeps its register." |
+| `RGS_SHARED_NO_ACCESS` | 403 | no | "You cannot open this repository. Ask the person who looks after it to let you in." |
+| `RGS_SHARED_READ_ONLY` | 403 | no | "You can read your team's register and not change it. Ask the person who looks after the repository to let you change it." |
+| `RGS_SHARED_UNREACHABLE` | 503 | yes | "Your team's register can't be reached just now. Nothing was published. Try again in a moment." |
+| `RGS_SHARED_BUSY` | 409 | yes | "Others are publishing at the same moment, so nothing of yours was published. Try again in a moment." |
+| `RGS_SHARED_REFUSED` | 403 | no | "This repository does not take changes directly, so nothing was published. Your draft is kept. Ask the person who looks after it to allow them, or share the register in another repository." |
+| `RGS_SHARED_UNKNOWN` | 503 | yes | "Ordin could not find out whether your changes arrived. It looks again before the next publish." |
+| `RGS_SHARED_TOO_NEW` | 409 | no | "Your team's register was written by a newer Ordin. Update Ordin to use it." |
+| `RGS_SHARED_UNREADABLE` | 422 | no | "The register in this place cannot be read. Ask your team who changed it last." |
+| `RGS_SHARED_GONE` | 404 | no | "Your team's register is no longer in this place. Yours is as it was." |
+| `RGS_SHARED_TOO_LARGE` | 413 | no | "The register in this place has more than 50,000 items, which is more than Ordin can read." |
+| `RGS_SHARED_LEFT_OUT` | 409 | no | "The shared copy of this item can no longer be read. Look at it, and publish again to put yours in its place." |
+| `RGS_FOLDER_TAKEN` | 409 | no | "Your register “{name}” already uses this place." |
+| `RGS_FILE_UNREADABLE` | 422 | no | "Its file cannot be read." |
+| `RGS_FILE_TOO_LARGE` | 413 | no | "Its file is larger than Ordin reads." |
+| `RGS_FILE_NAME` | 422 | no | "Its file has a name that does not belong to it." |
+
+The last three are reasons in the list of what was left out and are never returned as an error. `RGS_ROLE_REFUSED`, `RGS_TEAM_TAKEN` and `RGS_SERVER_TOO_OLD` keep their rows until the team server is removed.
+
+```gherkin
+Feature: Codes for a shared register (EH-RG-7)
+  Scenario: Happy path — every code has its sentence
+    Then each of the 17 codes has a registry row and a sentence in en-GB, de-DE, es-ES and fr-FR
+  Scenario: Edge case — the retryable ones
+    Then RGS_SHARED_UNREACHABLE, RGS_SHARED_BUSY and RGS_SHARED_UNKNOWN are retryable and no other of the 17 is
+  Scenario: Error path — a code without a row
+    Given a code in the list of ordin-register that the registry does not have
+    Then the registry test fails
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — Codes for tickets and regrouping (EH-GR-1, EH-GR-2) (ADR-153)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. **derivedFromHld:** 0.99.42 (ADR-153, decision 150).
+- **EH-GR-1 Rows added to the registry,** each with a sentence in en-GB, de-DE, es-ES and fr-FR:
+
+| Code | Owner | Retryable | Sentence (en-GB) |
+|---|---|---|---|
+| `AUTHR_TICKET_NEEDED` | Authoring Service | no | This repository takes changes from an accepted ticket. Send one first. |
+| `AUTHR_TICKET_NOT_ACCEPTED` | Authoring Service | yes | The people who look after this repository haven't accepted the ticket yet. |
+| `AUTHR_TICKET_PRIVATE` | Authoring Service | no | This text names something from your work. Take it out, then send it. |
+| `AUTHR_EXAMPLES_MISSING` | Authoring Service | no | This skill needs at least three test examples before it can be shared. |
+| `AUTHR_WORKFLOW_BLOCKED` | Authoring Service | no | A saved workflow can't follow this change, so nothing was changed. |
+| `CAT_UNDO_BLOCKED` | Catalogue Service | no | A later change touched the same files. Undo that one first. |
+| `CAT_CHANGE_UNKNOWN` | Catalogue Service | no | That change isn't in My agents. |
+| `PKG_AGENT_RUNNING` | Package Catalogue | yes | This agent is working. Try again when it has finished. |
+| `OH_TRIAGE_TIMEOUT` | Ordin Host | no | Never shown; the gap is *not clear*. |
+| `OH_CHOOSING_TIMEOUT` | Ordin Host | yes | Ordin couldn't test the new arrangement. Try again. |
+| `SI_AUTHORING_UNAVAILABLE` | Self Improvement | no | This version of Ordin can't change agents. |
+
+- **EH-GR-2 The codes of Self Improvement.** SelfImprovement.md has named them since ADR-127, and the registry never had them. Same languages. `SI_ISSUE_UNAVAILABLE` and `SI_ISSUE_FAILED` are withdrawn before being built.
+
+| Code | Retryable | Sentence (en-GB) |
+|---|---|---|
+| `SI_STORE_UNAVAILABLE` | yes | Self improvement could not start. |
+| `SI_DISABLED` | no | Self improvement is off. Turn it on in Settings first. |
+| `SI_CONFIRM_REQUIRED` | no | Read what will be recorded, then confirm. |
+| `SI_ISSUES_OFF` | no | Sending tickets is turned off in Settings. |
+| `SI_TRIALS_OFF` | no | Trying changes on this computer is turned off in Settings. |
+| `SI_TRIAL_OPEN` | no | You are already trying a change to this agent. |
+| `SI_TRIAL_REFUSED` | no | The changed agent didn't pass Ordin's checks, so nothing was changed. |
+| `SI_DRAFT_REFUSED` | no | Remove names from your work, then try again. |
+| `SI_RESET_FAILED` | yes | Ordin couldn't put the original back. Try again. |
+| `SI_COUNT_CHANGED` | yes | The number of records has changed. Look again, then confirm. |
+| `SI_INPUT_INVALID` | no | This text is empty or too long. |
+| `SI_NOT_FOUND` | no | That record isn't there any more. |
+
+```gherkin
+Feature: Codes for tickets and regrouping (EH-GR-1)
+  Scenario: Happy path — every code has its row
+    Then each of the 23 codes of both tables has a registry row and four sentences
+  Scenario: Edge case — the retryable ones
+    Then only AUTHR_TICKET_NOT_ACCEPTED, PKG_AGENT_RUNNING and OH_CHOOSING_TIMEOUT of the first table, and SI_STORE_UNAVAILABLE, SI_RESET_FAILED and SI_COUNT_CHANGED of the second, are retryable
+  Scenario: Error path — a code without a row
+    Then the registry test fails
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — The one sentence with a name in it (EH-RG-8) (ADR-151; approved by the user 2026-12-28)
+
+> **Status:** Drafted 2026-12-28 while EH-RG-7 was built; approved by the user 2026-12-28. derivedFromHld: 0.99.41 (decision 149). Amends EH-SEN-2 for one code.
+
+- **EH-RG-8** The sentence of `RGS_FOLDER_TAKEN` (EH-RG-7) names the register that has the place already, so EH-SEN-2's rule that a sentence holds no variable has this one exception. The program fills in `$name` when it answers the refusal, in the person's language. `ErrorSentences::sentence` still passes no value, and every other sentence stays without one.
+
+```gherkin
+Feature: The one sentence with a name in it (EH-RG-8)
+  Scenario: Happy path — the name is in the sentence
+    Given a register "Payments" that is connected to a place
+    When another register is connected to the same place
+    Then the refusal reads "Your register “Payments” already uses this place." in en-GB, and has the name in de-DE, es-ES and fr-FR
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-30 — Codes for the import from LeanIX (EH-CI-1) (ADR-154)
+
+> **Status:** Approved by the user 2026-12-30. **derivedFromHld:** 0.99.46 (ADR-154, decision 154). Counterparts: LeanixImport.md; RegisterService.md RGS-CI-8.
+
+- **EH-CI-1** The prefix `LXI_` is added, owned by LeanIX Import (`ordin-leanix-import`), with 5 codes. Each sentence is in the four catalogues and keeps EH-SEN-2.
+
+| Code | HTTP | Retryable | Sentence (en-GB) |
+|---|---|---|---|
+| `LXI_NOTHING_CHOSEN` | 400 | no | "Choose at least one kind of item that your LeanIX workspace has." |
+| `LXI_BUSY` | 409 | yes | "Ordin is already reading LeanIX. Wait until it has finished, or stop it." |
+| `LXI_TOO_LARGE` | 413 | no | "This is more than Ordin can bring in at once. Choose fewer kinds of items." |
+| `LXI_TIMED_OUT` | 504 | yes | "Reading LeanIX took too long, so nothing was changed. Try again, or choose fewer kinds of items." |
+| `LXI_STOPPED` | 409 | no | "Reading LeanIX was stopped. Nothing was changed." |
+
+  The sentence of `RGS_IMPORT_STALE` is used for both kinds of import and becomes "Your register has changed since this was read. Read it again to see what would change now."
+
+```gherkin
+Feature: Codes for the import from LeanIX (EH-CI-1)
+  Scenario: Happy path — every code has its sentence
+    Then each of the 5 codes has a registry row and a sentence in en-GB, de-DE, es-ES and fr-FR
+  Scenario: Edge case — the retryable ones
+    Then LXI_BUSY and LXI_TIMED_OUT are retryable and no other of the 5 is
+  Scenario: Error path — a code without a row
+    Given a code in ordin-leanix-import that the registry does not have
+    Then the registry test fails
+```
+
+**Gaps:** None.

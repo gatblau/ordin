@@ -15,12 +15,12 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use ordin_agent_folders::AgentFolderManager;
-use ordin_files::{FileError, FileService};
+use ordin_files::{FileError, FileService, FileVersionOrigin, WriteVersion};
 use ordin_sandbox::{
     GrantsUnavailable, PlaceFileError, PlaceFiles, SandboxCapability, SandboxGrants,
 };
 use ordin_types::num::Sha256Hex;
-use ordin_types::{AgentInstanceId, PlaceId, WorkspaceId};
+use ordin_types::{AgentInstanceId, PlaceId, RunId, WorkspaceId};
 use sha2::{Digest, Sha256};
 
 /// `SandboxGrants` for the desktop (SPEC-GAP-37).
@@ -45,6 +45,9 @@ pub struct DesktopPlaceFiles {
     pub files: Arc<FileService>,
     pub agent_folders: Arc<AgentFolderManager>,
 }
+
+/// The tool a `saveTo` version names as its maker (FS-UR-1).
+const SAVE_TOOL: &str = "python_sandbox";
 
 /// The File Service's refusal as the Sandbox's: a path outside the place is `NotFound` (trait text).
 fn place_error(error: FileError) -> PlaceFileError {
@@ -105,7 +108,8 @@ impl PlaceFiles for DesktopPlaceFiles {
         relative_path: &str,
         max_bytes: u64,
     ) -> Result<Vec<u8>, PlaceFileError> {
-        self.files
+        let result = self
+            .files
             .read_for_agent(
                 agent_instance_id,
                 workspace_id,
@@ -114,7 +118,23 @@ impl PlaceFiles for DesktopPlaceFiles {
                 max_bytes,
             )
             .await
-            .map_err(place_error)
+            .map_err(place_error);
+        // A folder is not "not found": the agent is told it named a folder (SBX-IN-FOLDER).
+        if let Err(PlaceFileError::NotFound) = result {
+            if let Ok(place) = self.files.place(place_id).await {
+                if let Some(path) = inside(Path::new(&place.path), relative_path) {
+                    let is_folder = tokio::task::spawn_blocking(move || {
+                        std::fs::symlink_metadata(&path).is_ok_and(|m| m.is_dir())
+                    })
+                    .await
+                    .unwrap_or(false);
+                    if is_folder {
+                        return Err(PlaceFileError::IsFolder);
+                    }
+                }
+            }
+        }
+        result
     }
 
     async fn write_agent_output(
@@ -152,6 +172,40 @@ impl PlaceFiles for DesktopPlaceFiles {
         .map_err(|_| PlaceFileError::Unreadable)?
         .map_err(|_| PlaceFileError::Unreadable)?;
         Ok(Sha256Hex::from_digest(&digest))
+    }
+
+    // spec: ordin-desktop/components/Sandbox#SBX-SAVE-2
+    async fn write_for_agent(
+        &self,
+        agent_instance_id: AgentInstanceId,
+        workspace_id: WorkspaceId,
+        run_id: RunId,
+        place_id: PlaceId,
+        relative_path: &str,
+        bytes: &[u8],
+    ) -> Result<Sha256Hex, PlaceFileError> {
+        // A path that is not plain names below the place never reaches the File Service.
+        if inside(Path::new(""), relative_path).is_none() {
+            return Err(PlaceFileError::NotFound);
+        }
+        self.files
+            .write_for_agent(
+                agent_instance_id,
+                workspace_id,
+                WriteVersion {
+                    place_id,
+                    path: relative_path.to_owned(),
+                    bytes: bytes.to_vec(),
+                    origin: FileVersionOrigin::Run {
+                        run_id,
+                        tool: SAVE_TOOL.to_owned(),
+                    },
+                    expected_hash: None,
+                },
+            )
+            .await
+            .map(|version| version.hash)
+            .map_err(place_error)
     }
 }
 

@@ -203,7 +203,6 @@ fn project_settings() -> ProjectSettings {
     ProjectSettings {
         language_servers,
         always_approved_kinds: vec!["merge".to_owned()],
-        max_attempts: 3,
         gitlab_host: "gitlab.example.org".to_owned(),
         profile_version: "1".to_owned(),
     }
@@ -381,15 +380,21 @@ impl Stack {
         let key_file = dir.0.join("secrets.key");
         std::fs::write(&key_file, "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=")
             .expect("key file");
-        let seeding = IdentityService::new(identity_config(&dir.0, &key_file), Some(pool.clone()))
-            .await
-            .expect("identity");
+        let seeding = IdentityService::new(
+            identity_config(&dir.0, &key_file),
+            Some(pool.clone().into()),
+        )
+        .await
+        .expect("identity");
         seed_github(&pool, &seeding).await;
         drop(seeding);
         let identity = Arc::new(
-            IdentityService::new(identity_config(&dir.0, &key_file), Some(pool.clone()))
-                .await
-                .expect("identity with the sign-in"),
+            IdentityService::new(
+                identity_config(&dir.0, &key_file),
+                Some(pool.clone().into()),
+            )
+            .await
+            .expect("identity with the sign-in"),
         );
         let sharepoint = Arc::new(
             SharePointAdapter::new(SharePointDeps {
@@ -410,6 +415,7 @@ impl Stack {
             streams: Arc::new(NullSink),
             settings,
             data_root: data.clone(),
+            http: reqwest::Client::new(),
         })
         .await
         .expect("project service");

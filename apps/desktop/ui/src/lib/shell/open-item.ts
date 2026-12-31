@@ -85,6 +85,19 @@ export function openNotificationTarget(app: AppContext, payload: unknown): strin
       if (workspace === null) return null;
       app.shell.openWorkspaceTab(backend, workspace);
       return workspace;
+    // HS-TW-3 / HS-TW-SY-1: a team row's notice opens what the row opens — the grant's card in Team
+    // activity, or the workspace whose sign-in expired.
+    // spec: ordin-desktop/components/HomeAndSearch#HS-TW-3
+    // spec: ordin-desktop/components/HomeAndSearch#HS-TW-SY-1
+    case 'team_grant': {
+      const id = str('grant_id');
+      if (id === null || workspace === null) return null;
+      return openTarget(app, backend, workspace, { kind: 'team_grant', grant_id: id, workspace_id: workspace });
+    }
+    case 'workspace':
+      if (workspace === null) return null;
+      app.shell.openWorkspaceTab(backend, workspace);
+      return workspace;
     default:
       return null;
   }

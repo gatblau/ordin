@@ -401,7 +401,7 @@ fn error_an_argument_path_that_is_not_a_json_pointer() {
 // Scenario: Happy path — OutputContract sections
 #[test]
 fn happy_path_outputcontract_sections() {
-    let relative = "models/@default/output-contracts/role-dossier.yaml";
+    let relative = "models/@default/output-contracts/role-description.yaml";
     let manifest = parse(
         relative,
         std::str::from_utf8(&fixture_file(relative)).unwrap(),
@@ -885,4 +885,241 @@ fn edge_the_command_draft_form_offers_title_and_inputs() {
     assert_eq!(spec["title"]["maxLength"], 60);
     assert_eq!(spec["inputs"]["maxItems"], 8);
     assert_eq!(spec["inputs"]["minItems"], 1);
+}
+
+// Feature: The webReading key (AM-WR-1 to AM-WR-3)
+// spec: ordin-desktop/components/AgentModel#AM-WR-1
+#[test]
+fn happy_path_web_reading_is_read_and_absent_is_false() {
+    let spec = workspace("webReading: true\n").workspace_profile().unwrap();
+    assert!(spec.web_reading);
+    let spec = workspace("webReading: false\n")
+        .workspace_profile()
+        .unwrap();
+    assert!(!spec.web_reading);
+    let spec = workspace("defaultMode: x\n").workspace_profile().unwrap();
+    assert!(!spec.web_reading);
+}
+
+// spec: ordin-desktop/components/AgentModel#AM-WR-3
+#[test]
+fn error_web_reading_that_is_not_a_boolean_is_refused() {
+    for body in ["webReading: sometimes\n", "webReading: [true]\n"] {
+        let error = workspace(body).workspace_profile().unwrap_err();
+        assert_eq!(error.code(), "AM_FIELD_SHAPE_INVALID", "{body}");
+    }
+}
+
+// Feature: The webSearch key (AM-WS-1 to AM-WS-3)
+// spec: ordin-desktop/components/AgentModel#AM-WS-1
+#[test]
+fn happy_path_web_search_is_read_apart_from_web_reading() {
+    let spec = workspace("webSearch: true\n").workspace_profile().unwrap();
+    assert!(spec.web_search);
+    assert!(!spec.web_reading);
+}
+
+// spec: ordin-desktop/components/AgentModel#AM-WS-1
+#[test]
+fn edge_web_search_absent_is_false() {
+    let spec = workspace("webReading: true\n").workspace_profile().unwrap();
+    assert!(!spec.web_search);
+}
+
+// spec: ordin-desktop/components/AgentModel#AM-WS-3
+#[test]
+fn error_web_search_that_is_not_a_boolean_is_refused() {
+    for body in ["webSearch: sometimes\n", "webSearch: [true]\n"] {
+        let error = workspace(body).workspace_profile().unwrap_err();
+        assert_eq!(error.code(), "AM_FIELD_SHAPE_INVALID", "{body}");
+    }
+}
+
+// Feature: The conversation key (AM-DC-1 to AM-DC-3)
+// spec: ordin-desktop/components/AgentModel#AM-DC-1
+#[test]
+fn happy_path_a_direct_conversation_is_read() {
+    let spec = workspace("conversation: direct\n")
+        .workspace_profile()
+        .unwrap();
+    assert_eq!(spec.conversation, ConversationStyle::Direct);
+    let spec = workspace("conversation: mediated\n")
+        .workspace_profile()
+        .unwrap();
+    assert_eq!(spec.conversation, ConversationStyle::Mediated);
+}
+
+#[test]
+fn edge_an_absent_conversation_reads_as_mediated() {
+    let spec = workspace("defaultMode: x\n").workspace_profile().unwrap();
+    assert_eq!(spec.conversation, ConversationStyle::Mediated);
+    assert_eq!(
+        WorkspaceProfileSpec::default().conversation,
+        ConversationStyle::Mediated
+    );
+    // Every committed parity profile, none of which carries the key, still reads as mediated.
+    let relative = "models/@default/workspaces/cspa-431/workspace-profile.yaml";
+    let manifest = parse(
+        relative,
+        std::str::from_utf8(&fixture_file(relative)).unwrap(),
+    );
+    assert_eq!(
+        manifest.workspace_profile().unwrap().conversation,
+        ConversationStyle::Mediated
+    );
+}
+
+// spec: ordin-desktop/components/AgentModel#AM-DC-3
+#[test]
+fn error_an_unknown_conversation_value_is_refused() {
+    for body in [
+        "conversation: sometimes\n",
+        "conversation: loud\n",
+        "conversation: [direct]\n",
+    ] {
+        let error = workspace(body).workspace_profile().unwrap_err();
+        assert_eq!(error.code(), "AM_FIELD_SHAPE_INVALID", "{body}");
+    }
+    let text = "apiVersion: ai.enterprise/v1\nkind: workspace-profile\nmetadata:\n  id: urn:ordin:default:workspaces:w\nconversation: loud\n";
+    let reading = read_tree(
+        &files(&[(
+            "models/@default/workspaces/w/workspace-profile.yaml",
+            text.as_bytes(),
+        )]),
+        &VocabularySet::default(),
+    );
+    assert!(reading.parts.is_empty());
+    assert_eq!(reading.refused.len(), 1);
+    assert_eq!(reading.refused[0].1.code(), "AM_FIELD_SHAPE_INVALID");
+}
+
+// spec: ordin-desktop/components/AgentModel#AM-DC-2
+#[test]
+fn edge_the_workspace_form_offers_the_conversation_key() {
+    let form = FieldModel.form(PartKind::WorkspaceProfile);
+    let key = &form["properties"]["spec"]["properties"]["conversation"];
+    assert_eq!(key["enum"], serde_json::json!(["direct", "mediated"]));
+}
+
+// Feature: Sub-agents in the agent's file (AM-SA-1 to AM-SA-4)
+fn shape_pointer(error: AmError) -> String {
+    match error {
+        AmError::FieldShapeInvalid { key, .. } => key,
+        other => panic!("not a shape error: {other:?}"),
+    }
+}
+
+// spec: ordin-desktop/components/AgentModel#AM-SA-1
+#[test]
+fn happy_path_a_parent_and_its_sub_agent() {
+    let spec = workspace(
+        "subAgents:\n  - id: urn:ordin:default:workspaces:builder-reviewer\n    as: reviewer\n",
+    )
+    .workspace_profile()
+    .unwrap();
+    assert_eq!(
+        spec.sub_agents,
+        vec![SubAgentRef {
+            id: "urn:ordin:default:workspaces:builder-reviewer".into(),
+            name: "reviewer".into(),
+        }]
+    );
+    let spec = workspace("  usage: sub-agent-only\n")
+        .workspace_profile()
+        .unwrap();
+    assert_eq!(spec.usage, AgentUsage::SubAgentOnly);
+}
+
+// spec: ordin-desktop/components/AgentModel#AM-SA-2
+#[test]
+fn edge_absent_sub_agent_keys() {
+    let spec = workspace("defaultMode: x\n").workspace_profile().unwrap();
+    assert!(spec.sub_agents.is_empty());
+    assert_eq!(spec.usage, AgentUsage::Standalone);
+    let spec = workspace("  usage: standalone\n")
+        .workspace_profile()
+        .unwrap();
+    assert_eq!(spec.usage, AgentUsage::Standalone);
+}
+
+// spec: ordin-desktop/components/AgentModel#AM-SA-3
+#[test]
+fn error_a_repeated_sub_agent_name() {
+    let error = workspace(
+        "subAgents:\n  - {id: urn:ordin:default:workspaces:a, as: reviewer}\n  - {id: urn:ordin:default:workspaces:b, as: reviewer}\n",
+    )
+    .workspace_profile()
+    .unwrap_err();
+    assert_eq!(error.code(), "AM_FIELD_SHAPE_INVALID");
+    assert_eq!(shape_pointer(error), "/spec/subAgents/1/as");
+}
+
+// spec: ordin-desktop/components/AgentModel#AM-SA-3
+#[test]
+fn error_itself_as_a_sub_agent() {
+    let error = workspace("subAgents:\n  - {id: urn:ordin:default:workspaces:w, as: me}\n")
+        .workspace_profile()
+        .unwrap_err();
+    assert_eq!(error.code(), "AM_FIELD_SHAPE_INVALID");
+    assert_eq!(shape_pointer(error), "/spec/subAgents/0/id");
+}
+
+// spec: ordin-desktop/components/AgentModel#AM-SA-3
+#[test]
+fn error_sub_agent_items_out_of_shape() {
+    let nine: String = (0..9)
+        .map(|i| format!("  - {{id: urn:ordin:default:workspaces:a{i}, as: a{i}}}\n"))
+        .collect();
+    for (body, pointer) in [
+        (
+            "subAgents:\n  - {as: reviewer}\n".to_owned(),
+            "/spec/subAgents/0/id",
+        ),
+        (
+            "subAgents:\n  - {id: urn:ordin:default:workspaces:a}\n".to_owned(),
+            "/spec/subAgents/0/as",
+        ),
+        (
+            "subAgents:\n  - {id: urn:ordin:default:workspaces:a, as: Reviewer}\n".to_owned(),
+            "/spec/subAgents/0/as",
+        ),
+        (
+            format!(
+                "subAgents:\n  - {{id: urn:ordin:default:workspaces:a, as: {}}}\n",
+                "a".repeat(41)
+            ),
+            "/spec/subAgents/0/as",
+        ),
+        (format!("subAgents:\n{nine}"), "/spec/subAgents"),
+        ("  usage: sometimes\n".to_owned(), "/metadata/usage"),
+    ] {
+        let error = workspace(&body).workspace_profile().unwrap_err();
+        assert_eq!(error.code(), "AM_FIELD_SHAPE_INVALID", "{body}");
+        assert_eq!(shape_pointer(error), pointer, "{body}");
+    }
+    // The part is not loaded.
+    let text = "apiVersion: ai.enterprise/v1\nkind: workspace-profile\nmetadata:\n  id: urn:ordin:default:workspaces:w\n  usage: loud\n";
+    let reading = read_tree(
+        &files(&[(
+            "models/@default/workspaces/w/workspace-profile.yaml",
+            text.as_bytes(),
+        )]),
+        &VocabularySet::default(),
+    );
+    assert!(reading.parts.is_empty());
+    assert_eq!(reading.refused.len(), 1);
+}
+
+// spec: ordin-desktop/components/AgentModel#AM-SA-4
+#[test]
+fn edge_the_workspace_form_offers_sub_agents_and_usage() {
+    let form = FieldModel.form(PartKind::WorkspaceProfile);
+    let sub = &form["properties"]["spec"]["properties"]["subAgents"];
+    assert_eq!(sub["maxItems"], 8);
+    assert!(sub["items"]["properties"]["as"].is_object());
+    assert!(sub["items"]["properties"]["id"].is_object());
+    assert_eq!(
+        form["properties"]["metadata"]["properties"]["usage"]["enum"],
+        serde_json::json!(["standalone", "sub-agent-only"])
+    );
 }

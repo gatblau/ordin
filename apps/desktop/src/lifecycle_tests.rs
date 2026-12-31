@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use ordin_service_api::commands::{OpenWebPage, WebPage};
+use ordin_service_api::commands::{AppOpenLinkInput, OpenWebPage, WebPage};
 use ordin_service_api::{command, dispatch};
 use ordin_setup::UrlOpener;
 use serde_json::json;
@@ -171,6 +171,29 @@ async fn the_shell_rows_answer_through_the_window_shell() {
     .expect_err("refused");
     assert_eq!(bad.code, "SVC_INPUT_INVALID");
 
+    // files.save_picture: exactly the bytes sent; what is no PNG is refused before any dialog.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-12
+    use base64::Engine as _;
+    let png = b"\x89PNG\r\n\x1a\nthe rest of a picture".to_vec();
+    let b64 = |bytes: &[u8]| base64::engine::general_purpose::STANDARD.encode(bytes);
+    call(
+        "files.save_picture",
+        json!({ "file_name": "Payments.png", "png_b64": b64(&png) }),
+    )
+    .await
+    .expect("saved");
+    assert_eq!(std::fs::read(&export).expect("picture"), png);
+    for bad in [b64(b"#!/bin/sh\necho no\n"), "not base64!".to_owned()] {
+        let refused = call(
+            "files.save_picture",
+            json!({ "file_name": "Payments.png", "png_b64": bad }),
+        )
+        .await
+        .expect_err("refused");
+        assert_eq!(refused.code, "SVC_INPUT_INVALID");
+    }
+    assert_eq!(std::fs::read(&export).expect("unchanged"), png);
+
     // files.save_exports (DSK-EXA-1): every file into the folder picked once; a name already there gains
     // " (2)", so nothing is overwritten.
     // spec: ordin-desktop/components/OrdinDesktop#DSK-EXA-1
@@ -244,6 +267,37 @@ async fn the_shell_rows_answer_through_the_window_shell() {
             "https://github.com/settings/tokens"
         ]
     );
+
+    // DSK-OL-1, DSK-OL-2: a web link from Markdown text opens once in the browser; any other
+    // address is refused with DSK_LINK_REFUSED and nothing opens. Person-only, so called directly.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-OL-1
+    let before = opener.opened.lock().unwrap().len();
+    for url in [
+        "https://www.thoughtworks.com/radar/faq",
+        "http://example.com/a?b=c",
+    ] {
+        api.app_open_link(AppOpenLinkInput { url: url.into() })
+            .expect("opened");
+        assert_eq!(
+            opener.opened.lock().unwrap().last().map(String::as_str),
+            Some(url)
+        );
+    }
+    assert_eq!(opener.opened.lock().unwrap().len(), before + 2);
+    for bad in [
+        "javascript:alert(1)",
+        "file:///etc/passwd",
+        "data:text/html,x",
+        "mailto:a@example.com",
+        "docs/a.md",
+        "ftp://example.com/x",
+    ] {
+        let refused = api
+            .app_open_link(AppOpenLinkInput { url: bad.into() })
+            .expect_err("refused");
+        assert_eq!(refused.code, "DSK_LINK_REFUSED", "{bad}");
+    }
+    assert_eq!(opener.opened.lock().unwrap().len(), before + 2);
 
     // settings.get and settings.change of preferences.json.
     let notifications = call("settings.get", json!({ "section": "notifications" }))
@@ -861,6 +915,9 @@ async fn api_with_revealer(
             localisation: m.localisation.clone(),
             files: m.files.clone(),
             workspaces: m.workspaces.clone(),
+            // `knowledge.write` and `knowledge.list` are answered only with the Knowledge Service
+            // (plan 41 FU-010: without it they were SVC_NOT_IN_THIS_VERSION).
+            knowledge: m.knowledge.clone(),
             folder_revealer: Some(revealer),
             ..ApiModules::default()
         },
@@ -1007,6 +1064,32 @@ async fn files_move_checks_the_workspace_and_its_places() {
     .expect("moved");
     assert_eq!(moved["path"], json!("designs/a.md"));
 
+    // SVC-GR-6 (amended 2026-12-08): a folder dragged within Knowledge is moved, not refused as no
+    // group, and no group is made for it.
+    let knowledge = std::path::Path::new(&own.path).join("knowledge");
+    std::fs::create_dir_all(knowledge.join("Payments")).unwrap();
+    std::fs::create_dir_all(knowledge.join("Finance")).unwrap();
+    std::fs::write(knowledge.join("Payments/cards.md"), "c").unwrap();
+    let moved = call(
+        "files.move",
+        json!({ "workspace_id": workspace["id"], "from_place": own.id, "from": "knowledge/Payments",
+                "to_place": own.id, "to_folder": "knowledge/Finance/", "on_clash": "ask" }),
+    )
+    .await
+    .expect("moved within Knowledge");
+    assert_eq!(moved["path"], json!("knowledge/Finance/Payments/"));
+    assert!(knowledge.join("Finance/Payments/cards.md").is_file());
+    let groups = call(
+        "workspaces.groups",
+        json!({ "workspace_id": workspace["id"], "parent": "" }),
+    )
+    .await
+    .expect("groups");
+    assert!(
+        !groups.to_string().contains("knowledge"),
+        "no group is made for Knowledge: {groups}"
+    );
+
     let stranger = dir.path().join("Elsewhere");
     std::fs::create_dir_all(&stranger).unwrap();
     let other = call(
@@ -1088,6 +1171,45 @@ async fn folder_commands_check_the_workspace_and_its_places() {
     assert_eq!(bad.code, "FILE_NAME_INVALID");
     std::fs::write(std::path::Path::new(&own.path).join("designs/a.md"), "a").unwrap();
 
+    // spec: ordin-desktop/components/ServiceApi#SVC-ND-1
+    let document = call(
+        "files.create_document",
+        json!({ "workspace_id": w, "place_id": own.id, "folder": "designs/", "name": "monday" }),
+    )
+    .await
+    .expect("made");
+    assert_eq!(document["path"], json!("designs/monday.md"));
+    let taken = call(
+        "files.create_document",
+        json!({ "workspace_id": w, "place_id": own.id, "folder": "designs/", "name": "Monday.md" }),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(taken.code, "FILE_MOVE_NAME_TAKEN");
+    let nameless = call(
+        "files.create_document",
+        json!({ "workspace_id": w, "place_id": own.id, "folder": "designs/" }),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(nameless.code, "SVC_INPUT_INVALID");
+    // A group with no folder on disk gets it with its first document.
+    call(
+        "workspaces.create_group",
+        json!({ "workspace_id": w, "parent": "", "name": "meetings" }),
+    )
+    .await
+    .expect("a group");
+    call(
+        "files.create_document",
+        json!({ "workspace_id": w, "place_id": own.id, "folder": "meetings/", "name": "monday" }),
+    )
+    .await
+    .expect("made in the group");
+    assert!(std::path::Path::new(&own.path)
+        .join("meetings/monday.md")
+        .is_file());
+
     // SVC-FO-2
     let renamed = call(
         "files.rename",
@@ -1105,7 +1227,8 @@ async fn folder_commands_check_the_workspace_and_its_places() {
     .await
     .expect("binned");
     assert_eq!(ticket["path"], json!("plans/"));
-    assert_eq!(ticket["files"].as_array().unwrap().len(), 1);
+    // `a.md`, and the document made above.
+    assert_eq!(ticket["files"].as_array().unwrap().len(), 2);
     assert!(!std::path::Path::new(&own.path).join("plans").exists());
     let back = call("files.restore_folder_from_bin", json!({ "ticket": ticket }))
         .await
@@ -1472,4 +1595,176 @@ async fn groups_through_the_program_and_own_files_into_them() {
     .await
     .unwrap_err();
     assert_eq!(gone.code, "WS_GROUP_NOT_FOUND");
+}
+
+/// The program with the Workspace Service, Ordin Host and preferences.json (DSK-AU).
+/// The preferences file the wired program reads: `<data root>/preferences.json`, the data root
+/// being `<dir>/data` (`wiring_tests::inputs`). Created so a test can write it before start.
+fn preferences_file(dir: &TempDir) -> std::path::PathBuf {
+    let data = dir.path().join("data");
+    std::fs::create_dir_all(&data).unwrap();
+    data.join("preferences.json")
+}
+
+async fn api_with_autonomy(dir: &TempDir) -> (DesktopServiceApi, ModuleRunner) {
+    let runner = crate::wiring_tests::wire_all(dir).await;
+    let m = &runner.modules;
+    let sentences = Arc::new(DesktopErrorSentences {
+        localisation: m.localisation.clone().expect("localisation"),
+    });
+    let api = DesktopServiceApi::new(
+        ApiModules {
+            backend: m.backend,
+            journal: m.journal.clone(),
+            localisation: m.localisation.clone(),
+            workspaces: m.workspaces.clone(),
+            ordin_host: m.ordin_host.clone(),
+            preferences: Some(Arc::new(Preferences::new(
+                runner.inputs.paths.preferences.clone(),
+            ))),
+            ..ApiModules::default()
+        },
+        sentences,
+    );
+    (api, runner)
+}
+
+// Scenario: A new install answers for the person (DSK-DR-1); an upgraded file without the
+// `autonomy` key reads on too (DSK-DR-1 amends DSK-AU-1's "off after an upgrade").
+// spec: ordin-desktop/components/OrdinDesktop#DSK-DR-1
+#[tokio::test]
+async fn happy_path_a_new_install_answers_for_the_person() {
+    let dir = TempDir::new("autonomy-new");
+    let path = preferences_file(&dir);
+    assert!(Preferences::new(path).read().autonomy.enabled);
+    // At start the program gives Ordin Host the saved value: on.
+    let (_api, runner) = api_with_autonomy(&dir).await;
+    assert!(runner
+        .modules
+        .ordin_host
+        .clone()
+        .unwrap()
+        .autonomy_enabled());
+}
+
+// Scenario: An upgrade reads on (DSK-DR-1)
+// spec: ordin-desktop/components/OrdinDesktop#DSK-DR-1
+#[tokio::test]
+async fn happy_path_an_upgrade_reads_on() {
+    let dir = TempDir::new("autonomy-upgrade");
+    let path = preferences_file(&dir);
+    std::fs::write(
+        &path,
+        r#"{"format":1,"notifications":{"approvals":true,"finished_work":true,"questions":true,"draft_reviews":true,"handovers":true},"appearance":"system"}"#,
+    )
+    .unwrap();
+    assert!(Preferences::new(path).read().autonomy.enabled);
+    // At start the program gives Ordin Host the saved value: on.
+    let (_api, runner) = api_with_autonomy(&dir).await;
+    assert!(runner
+        .modules
+        .ordin_host
+        .clone()
+        .unwrap()
+        .autonomy_enabled());
+}
+
+// Scenario: Happy path — turning it on reaches Ordin (DSK-AU-2); and DSK-AU-3: a workspace's switch
+// is refused while the app's is off, and accepted once it is on.
+// spec: ordin-desktop/components/OrdinDesktop#DSK-AU-2
+// spec: ordin-desktop/components/OrdinDesktop#DSK-AU-3
+#[tokio::test]
+async fn happy_path_turning_it_on_reaches_ordin() {
+    let dir = TempDir::new("autonomy-on");
+    // DSK-DR-1 made the default on; this scenario starts from a person's saved off, which is kept
+    // (DSK-DR-1, "A person's off is kept").
+    std::fs::write(
+        preferences_file(&dir),
+        r#"{"format":1,"notifications":{"approvals":true,"finished_work":true,"questions":true,"draft_reviews":true,"handovers":true},"appearance":"system","autonomy":{"enabled":false}}"#,
+    )
+    .unwrap();
+    let (api, runner) = api_with_autonomy(&dir).await;
+    let host = runner.modules.ordin_host.clone().unwrap();
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-DR-1
+    assert!(!host.autonomy_enabled());
+    let ctx = context();
+    let call = |name: &'static str, input: serde_json::Value| {
+        let api = &api;
+        let ctx = &ctx;
+        async move { dispatch(api, ctx, command(name).expect("row"), input).await }
+    };
+    let section = call("settings.get", json!({ "section": "autonomous_decisions" }))
+        .await
+        .expect("section");
+    assert_eq!(section["settings"][0]["key"], json!("autonomy.enabled"));
+    assert_eq!(section["settings"][0]["value"], json!(false));
+    assert_eq!(section["settings"].as_array().map(Vec::len), Some(1));
+    let workspace = call("workspaces.create", json!({ "name": "Suppliers" }))
+        .await
+        .expect("created");
+    let id = workspace["id"].clone();
+    call(
+        "workspaces.set_principles",
+        json!({ "workspace_id": id, "principles": ["Customers first"], "boundaries": [] }),
+    )
+    .await
+    .expect("saved");
+    let refused = call(
+        "workspaces.set_autonomy",
+        json!({ "workspace_id": id, "on": true }),
+    )
+    .await
+    .expect_err("refused while the app's switch is off");
+    assert_eq!(refused.code, "SVC_INPUT_INVALID");
+
+    let changed = call(
+        "settings.change",
+        json!({ "key": "autonomy.enabled", "value": true }),
+    )
+    .await
+    .expect("changed");
+    assert_eq!(changed["value"], json!(true));
+    assert!(host.autonomy_enabled());
+    let file: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&runner.inputs.paths.preferences).unwrap()).unwrap();
+    assert_eq!(file["autonomy"], json!({ "enabled": true }));
+
+    let on = call(
+        "workspaces.set_autonomy",
+        json!({ "workspace_id": id, "on": true }),
+    )
+    .await
+    .expect("on");
+    assert_eq!(on["autonomy_on"], json!(true));
+    assert_eq!(on["principles"], json!(["Customers first"]));
+    let read = call("workspaces.principles", json!({ "workspace_id": id }))
+        .await
+        .expect("read");
+    assert_eq!(read["autonomy_on"], json!(true));
+}
+
+// Scenario: Error case — a value that is not a boolean (DSK-AU-2)
+// spec: ordin-desktop/components/OrdinDesktop#DSK-AU-2
+#[tokio::test]
+async fn error_case_a_value_that_is_not_a_boolean() {
+    let dir = TempDir::new("autonomy-invalid");
+    let (api, runner) = api_with_autonomy(&dir).await;
+    let before = std::fs::read(&runner.inputs.paths.preferences).ok();
+    let invalid = dispatch(
+        &api,
+        &context(),
+        command("settings.change").expect("row"),
+        json!({ "key": "autonomy.enabled", "value": "yes" }),
+    )
+    .await
+    .expect_err("invalid");
+    assert_eq!(invalid.code, "DSK_PREFERENCE_VALUE_INVALID");
+    assert_eq!(std::fs::read(&runner.inputs.paths.preferences).ok(), before);
+    // The refused change leaves the switch as it was: on by default (DSK-DR-1).
+    assert!(runner
+        .modules
+        .ordin_host
+        .clone()
+        .unwrap()
+        .autonomy_enabled());
 }

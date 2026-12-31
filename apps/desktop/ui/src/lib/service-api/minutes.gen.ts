@@ -139,6 +139,11 @@ export interface MinutesStatus {
   writer_notice_seen: boolean;
 }
 
+/** `minutes.status`: everything it answers belongs to the computer; a given workspace is checked first. */
+export interface MinutesStatusInput {
+  workspace_id?: string | null;
+}
+
 /** `minutes.stop`. */
 export interface MinutesStopInput {
   recording_id: string;
@@ -152,7 +157,7 @@ export interface MinutesSummary {
   title: string;
 }
 
-/** `minutes.status`, `minutes.import`, `minutes.jobs`, `minutes.record`. */
+/** `minutes.import`, `minutes.jobs`, `minutes.record`. */
 export interface MinutesWorkspaceInput {
   workspace_id: string;
 }
@@ -263,7 +268,7 @@ export type MinutesCommands = {
   "minutes.retry": { input: MinutesJobInput; result: MinutesJob; scope: "local"; effect: "change" };
   "minutes.save_edit": { input: MinutesSaveEditInput; result: Minutes; scope: "local"; effect: "change" };
   "minutes.save_obs_password": { input: ObsPasswordInput; result: Done; scope: "local"; effect: "change" };
-  "minutes.status": { input: MinutesWorkspaceInput; result: MinutesStatus; scope: "local"; effect: "read" };
+  "minutes.status": { input: MinutesStatusInput; result: MinutesStatus; scope: "local"; effect: "read" };
   "minutes.stop": { input: MinutesStopInput; result: MinutesJob; scope: "local"; effect: "change" };
   "minutes.transcript": { input: MinutesIdInput; result: Transcript; scope: "local"; effect: "read" };
 };

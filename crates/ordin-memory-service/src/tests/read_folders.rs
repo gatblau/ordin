@@ -542,3 +542,57 @@ async fn edge_no_tool_adopts() {
     assert_eq!(names, ["recall", "remember"]);
     rig.stop().await;
 }
+
+// spec: ordin-desktop/components/MemoryService#MEM-RCF-1
+#[tokio::test]
+async fn happy_path_own_recalls_without_memory_folders() {
+    let rig = Rig::desktop().await;
+    rig.fact(rig.w1, "The release train leaves on Thursdays.")
+        .await;
+    let mut input = query("release train");
+    input.folders = Some(vec!["own".to_owned()]);
+    let result = rig
+        .svc
+        .recall(rig.ordin(rig.w1), input)
+        .await
+        .expect("recall");
+    assert!(
+        statements(&result)
+            .iter()
+            .any(|s| s.contains("release train")),
+        "{:?}",
+        statements(&result)
+    );
+    rig.stop().await;
+}
+
+// spec: ordin-desktop/components/MemoryService#MEM-RCF-1
+// spec: ordin-desktop/components/MemoryService#MEM-RCF-2
+#[tokio::test]
+async fn error_another_folder_without_memory_folders_is_named() {
+    let rig = Rig::desktop().await;
+    let folders = vec!["own".to_owned(), "sales".to_owned()];
+    let mut input = query("anything");
+    input.folders = Some(folders.clone());
+    assert_eq!(
+        code_of(rig.svc.recall(rig.ordin(rig.w1), input).await),
+        ("MEM_FOLDER_UNKNOWN", false)
+    );
+    assert_eq!(
+        rig.svc.folder_unknown_sentence(rig.w1, &folders).await,
+        "No folder named \"sales\" here; use a folder name recall returned, or \"own\"."
+    );
+    rig.stop().await;
+}
+
+// spec: ordin-desktop/components/MemoryService#MEM-RCF-2
+#[tokio::test]
+async fn error_the_sentence_names_the_folder_memory_folders_refused() {
+    let b = bound().await;
+    let folders = vec!["acme/unknown › x".to_owned()];
+    assert_eq!(
+        b.rig.svc.folder_unknown_sentence(b.rig.w1, &folders).await,
+        "No folder named \"acme/unknown › x\" here; use a folder name recall returned, or \"own\"."
+    );
+    b.rig.stop().await;
+}

@@ -1183,3 +1183,63 @@ async fn cat_lib_1_the_coordinator_part_can_still_be_read() {
         .unwrap();
     assert!(matches!(found, Resolution::Found(_)), "got {found:?}");
 }
+
+// Feature: CAT-SA-1
+/// spec: ordin-desktop/components/CatalogueService#CAT-SA-1
+#[tokio::test(flavor = "multi_thread")]
+async fn cat_sa_1_the_reviewer_is_not_listed() {
+    let env = Env::new(&[]).await;
+    for (path, bytes) in base_files() {
+        let target = env.bundled.join(&path);
+        std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+        std::fs::write(target, bytes).unwrap();
+    }
+    bundled_profile(&env, "agent-builder");
+    let path = env
+        .bundled
+        .join("models/@default/workspaces/builder-reviewer/workspace-profile.yaml");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let text = yaml(
+        "workspace-profile",
+        "urn:ordin:default:workspaces:builder-reviewer",
+        "builder-reviewer",
+        &format!(
+            "  description: builder-reviewer reviews contracts. It writes a summary.\n  usage: sub-agent-only\n{DESCRIPTIVE}"
+        ),
+        &format!("systemRole: {ROLE_ID}\ndefaultRules:\n  - {TONE_ID}\n"),
+    );
+    std::fs::write(path, text).unwrap();
+    env.service
+        .start(tokio_util::sync::CancellationToken::new())
+        .await
+        .unwrap();
+    let mut names = Vec::new();
+    for _ in 0..50 {
+        let page = env.service.search(LibraryQuery::default()).await.unwrap();
+        names = page
+            .items
+            .iter()
+            .map(|i| i.part.part.name.clone())
+            .collect();
+        if !names.is_empty() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    assert_eq!(names, ["agent-builder"], "the builder reviewer is left out");
+    // `part` still returns it, so a parent's card can name it.
+    let found = env
+        .service
+        .resolve(
+            &env.service
+                .source_scope(ordin_agent_model::RepositoryRef::Bundled)
+                .await
+                .unwrap(),
+            PartKind::WorkspaceProfile,
+            "urn:ordin:default:workspaces:builder-reviewer",
+            None,
+        )
+        .await
+        .unwrap();
+    assert!(matches!(found, Resolution::Found(_)), "got {found:?}");
+}

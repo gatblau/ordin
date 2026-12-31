@@ -21,6 +21,7 @@
   import AgentRuns from './AgentRuns.svelte';
   import { workspacesWithCode } from './code-tree.svelte';
   import { getApp } from './context';
+  import { harnessNameId } from '../views/setup/first-start-model.svelte';
   import { ConversationPickerModel } from './conversation-picker.svelte';
   import MessageBox from './MessageBox.svelte';
   import NeedsYouTab from './NeedsYouTab.svelte';
@@ -43,6 +44,7 @@
   let confirmClear = $state(false);
   let error = $state<ServiceError | null>(null);
   let box = $state<{ focus(): void } | null>(null);
+  let typed = $state('');
   const BlockView = $derived(getBlockView());
 
   // One picker per workspace tab (SM-CC-1); its list also tells the continued fold what the live conversation continues (SM-CC-6).
@@ -147,19 +149,60 @@
     if (kept !== null) void send(kept.text);
   }
 
+  // SM-CV-5: the person's messages show the moment they are accepted, in the order sent, until Ordin's
+  // record of each is drawn (after a break Ordin first summarises the earlier conversation, OH-BRK-1).
+  // `base` is the count of the person's recorded messages when the first of them was sent.
+  // spec: ordin-desktop/components/ScreensModule#SM-CV-5
+  let sent = $state<{ key: string; base: number; texts: string[] } | null>(null);
+  function personMessages(list: readonly { from?: string; block: { kind: string } }[]): number {
+    return list.filter((i) => i.from === 'person' && i.block.kind === 'message').length;
+  }
+  const people = $derived(personMessages(items));
+  const pendingTexts = $derived.by((): string[] => {
+    if (sent === null || active === null || ShellState.tabKey(active) !== sent.key) return [];
+    const recorded = people - sent.base;
+    return recorded < 0 ? [] : sent.texts.slice(recorded);
+  });
+  $effect(() => {
+    // Gone once every message is recorded, the conversation is cleared, or another tab is shown.
+    const watched = sent;
+    if (watched === null) return;
+    if (active === null || ShellState.tabKey(active) !== watched.key || people < watched.base || people - watched.base >= watched.texts.length) sent = null;
+  });
+
   async function send(text: string): Promise<boolean> {
     if (active === null || activeState === undefined) return false;
     failed = null;
+    // Counted before the call: Ordin often records the message before it answers. Messages already
+    // waiting are recorded ahead of this one.
+    const base = people + pendingTexts.length;
     const out = await activeState.handle.call('ordin.send_message', { workspace_id: active.workspaceId, text });
     error = out.kind === 'error' ? out.error : null;
     const accepted = out.kind === 'ok' && out.result.accepted;
     if (accepted) turn = { key: ShellState.tabKey(active), text, working: working !== undefined };
+    if (accepted) {
+      const key = ShellState.tabKey(active);
+      sent = sent !== null && sent.key === key ? { ...sent, texts: [...sent.texts, text] } : { key, base, texts: [text] };
+    }
     // SM-SCR-1: sending brings the person's message and the working line into view.
     if (accepted) {
       atEnd = true;
       void tick().then(toEnd);
     }
     return accepted;
+  }
+
+  // spec: ordin-desktop/components/ScreensModule#SM-AB-2
+  // The agent Ordin handed the conversation to, while it holds it; **Back to Ordin** returns it, and the
+  // bar goes when `conversation_held_changed` carries no agent.
+  const heldBy = $derived(active === null || activeState === undefined ? undefined : activeState.heldBy.get(active.workspaceId));
+  let returning = $state(false);
+  async function backToOrdin(): Promise<void> {
+    if (active === null || activeState === undefined || returning) return;
+    returning = true;
+    const out = await activeState.handle.call('ordin.return_to_ordin', { workspace_id: active.workspaceId });
+    returning = false;
+    error = out.kind === 'error' ? out.error : null;
   }
 
   async function act(command: 'ordin.summarise'): Promise<void> {
@@ -171,9 +214,16 @@
   async function clear(): Promise<void> {
     confirmClear = false;
     if (active === null || activeState === undefined) return;
+    if (!hasConversation) {
+      typed = '';
+      error = null;
+      box?.focus();
+      return;
+    }
     const out = await activeState.handle.call('ordin.start_fresh', { workspace_id: active.workspaceId, kept_points: [] });
     error = out.kind === 'error' ? out.error : null;
     if (out.kind !== 'ok') return;
+    typed = '';
     // SM-CF-1: the conversation just ended is not the live one any more; the panel reads the new one (empty),
     // the picker's list and the message box follow, as after Continue (SM-CC-4).
     await activeState.reloadConversation(active.workspaceId);
@@ -194,7 +244,7 @@
   // The Actions group of *Search or go to…* acts on this panel for the workspace in front (SM-SF-9).
   onMount(() => {
     registerActionHandler('summarise', () => void act('ordin.summarise'));
-    registerActionHandler('clear', () => (confirmClear = true));
+    registerActionHandler('clear', askClear);
   });
 
   const tabKeys = $derived([NEEDS_YOU_TAB, ...shell.conversationTabs.map((x) => ShellState.tabKey(x))]);
@@ -202,18 +252,58 @@
   // spec: ordin-desktop/components/ScreensModule#SM-WK-1
   // The working line: one line below the last item while Ordin works on a turn; never an item, never stored.
   const working = $derived(active === null || activeState === undefined ? undefined : activeState.ordinWorking.get(active.workspaceId));
+
+  // spec: ordin-desktop/components/ScreensModule#SM-CF-2
+  // Something in the conversation to clear: a message, a card, a turn, an agent holding it, or a
+  // conversation that could not be read yet. Without it Clear only empties the message box.
+  const hasConversation = $derived(
+    active !== null &&
+      activeState !== undefined &&
+      (!activeState.conversation.has(active.workspaceId) || hasMessages || cards.length > 0 || pendingTexts.length > 0 || working !== undefined || heldBy !== undefined),
+  );
+  const canClear = $derived(hasConversation || typed !== '');
+
+  function askClear(): void {
+    if (canClear) confirmClear = true;
+    else box?.focus();
+  }
+
   let now = $state(Date.now());
   $effect(() => {
-    if (working === undefined) return;
+    // SM-WK-4: the seconds stop while Ordin's run waits.
+    if (working === undefined || working.waiting !== undefined) return;
     now = Date.now();
     const timer = setInterval(() => (now = Date.now()), 1000);
     return () => clearInterval(timer);
   });
   const seconds = $derived(working === undefined ? 0 : Math.max(0, Math.floor((now - Date.parse(working.since)) / 1000)));
+  // spec: ordin-desktop/components/ScreensModule#SM-WK-4
+  // What Ordin's run waits for replaces the working line, with no seconds, until it goes on.
+  const waitingText = $derived(
+    working?.waiting === 'sign_in'
+      ? t('ordin-waiting-sign-in', { harness: t(harnessNameId(working.harness ?? 'claude_code')) })
+      : working?.waiting === 'approval'
+        ? t('ordin-waiting-approval')
+        : working?.waiting === 'decision_elsewhere'
+          ? t('ordin-waiting-elsewhere')
+          : '',
+  );
+  let signInBusy = $state(false);
+  let signInError = $state<ServiceError | null>(null);
+  async function signInHarness(): Promise<void> {
+    if (activeState === undefined || working?.waiting !== 'sign_in' || signInBusy) return;
+    signInBusy = true;
+    signInError = null;
+    const out = await activeState.handle.call('setup.sign_in_harness', { harness: working.harness ?? 'claude_code' });
+    signInBusy = false;
+    if (out.kind === 'error') signInError = out.error;
+  }
   const workingText = $derived(
     working === undefined
       ? ''
-      : working.doing !== undefined
+      : working.waiting !== undefined
+        ? waitingText
+        : working.doing !== undefined
         ? t('ordin-working-doing', { doing: working.doing, seconds })
         : seconds >= 10
           ? t('ordin-working-for', { seconds })
@@ -266,7 +356,7 @@
     {#if active !== null && activeState !== undefined}
       {@const earlierLabel = earlierCount > 0 ? t('conv-earlier-label', { count: earlierCount }) : t('conv-earlier-name')}
       {#if answers(activeState, 'ordin.summarise')}<button type="button" class="icon-btn" aria-label={t('conv-summarise')} title={t('conv-summarise')} onclick={() => void act('ordin.summarise')}><Icon name="bullets" size="small" /></button>{/if}
-      {#if answers(activeState, 'ordin.start_fresh')}<button type="button" class="icon-btn" aria-label={t('conv-clear')} title={t('conv-clear')} onclick={() => (confirmClear = true)}><Icon name="bin" size="small" /></button>{/if}
+      {#if answers(activeState, 'ordin.start_fresh')}<button type="button" class="icon-btn" aria-label={t('conv-clear')} title={t('conv-clear')} disabled={!canClear} onclick={askClear}><Icon name="bin" size="small" /></button>{/if}
       {#if answers(activeState, 'ordin.list_conversations')}
         <button type="button" class="icon-btn" aria-label={earlierLabel} title={earlierLabel} onclick={() => openScreen(app, activeState.id, active.workspaceId, SCREEN_IDS.earlierConversations)}><Icon name="history" size="small" /></button>
       {/if}
@@ -341,6 +431,12 @@
                   {#each item.block.text.split(/\n\s*\n/) as paragraph, index (index)}<p>{paragraph}</p>{/each}
                 </div>
               {:else}
+                {#if item.from === 'agent'}
+                  <!-- SM-AB-1: an agent's message shows the agent's name above it, in place of Ordin's.
+                  spec: ordin-desktop/components/ScreensModule#SM-AB-1
+                  -->
+                  <p class="speaker"><Icon name="agent" size="small" />{item.agentName !== undefined && item.agentName !== '' ? item.agentName : t('conv-agent-speaker')}</p>
+                {/if}
                 {#if BlockView !== null}
                   <BlockView backend={activeState} workspaceId={item.workspace_id} blockId={item.block_id} block={item.block} />
                 {:else if item.block.kind === 'message'}
@@ -351,21 +447,44 @@
             </li>
           {/if}
         {/each}
+        {#each pendingTexts as pendingText, at (at)}
+          <li class="you" data-testid="conv-pending-message">
+            <div class="bubble">
+              <span class="visually-hidden">{t('conv-you-said')}</span>
+              {#each pendingText.split(/\n\s*\n/) as paragraph, index (index)}<p>{paragraph}</p>{/each}
+            </div>
+          </li>
+        {/each}
       </ul>
       {#if failed !== null}
         <button type="button" class="small conv-try-again" onclick={retryFailed}>{t('error-try-again')}</button>
       {/if}
       {#if working !== undefined}
         <p class="working-line" role="status" aria-live="polite">{workingText}</p>
+        <!-- SM-WK-3: what Ordin's run is doing now, under the working line; not announced, as it changes often.
+        spec: ordin-desktop/components/ScreensModule#SM-WK-3
+        -->
+        {#if working.waiting === 'sign_in'}
+          <p class="working-now"><button type="button" class="small" disabled={signInBusy} onclick={() => void signInHarness()}>{t('ordin-waiting-sign-in-action')}</button></p>
+          {#if signInError !== null}<ErrorLine error={signInError} />{/if}
+        {:else if working.waiting === undefined && working.now !== undefined}<p class="working-now">{t('progress-doing', { line: working.now })}</p>{/if}
       {/if}
       </div>
       {#if newBelow}
         <button type="button" class="small jump-newest" onclick={toEnd}>{t('conv-jump-newest')}</button>
       {/if}
       <ErrorLine {error} />
+      {#if heldBy !== undefined && answers(activeState, 'ordin.return_to_ordin')}
+        <div class="held-bar" role="status">
+          <span>{t('conv-talking-to', { agent: heldBy })}</span>
+          <button type="button" class="small" disabled={returning} onclick={() => void backToOrdin()}>{t('conv-back-to-ordin')}</button>
+        </div>
+      {/if}
       <MessageBox
         bind:this={box}
+        bind:text={typed}
         onsend={send}
+        {...heldBy !== undefined ? { placeholder: t('conv-answer-agent', { agent: heldBy }) } : {}}
         {...serverOff ? { disabledBecause: t('server-waiting-for', { server: activeState.displayName }) } : {}}
       />
     {/if}
@@ -374,8 +493,8 @@
 
 {#if confirmClear}
   <ConfirmDialog
-    title={t('confirm-clear-title')}
-    body={t('confirm-clear-body')}
+    title={t(hasConversation ? 'confirm-clear-title' : 'confirm-clear-box-title')}
+    body={t(hasConversation ? 'confirm-clear-body' : 'confirm-clear-box-body')}
     verb={t('conv-clear')}
     onconfirm={() => void clear()}
     oncancel={() => (confirmClear = false)}
@@ -383,6 +502,27 @@
 {/if}
 
 <style>
+  /* SM-AB-1: who is speaking, above an agent's message. */
+  .speaker {
+    display: flex;
+    gap: var(--space-04);
+    align-items: center;
+    margin: 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+  }
+  /* SM-AB-2: the held bar above the message box. */
+  .held-bar {
+    display: flex;
+    gap: var(--space-sm);
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-06) var(--space-12);
+    border-block-start: 1px solid var(--color-line);
+    background: var(--color-surface);
+    font-size: 13px;
+  }
   /* The conversation panel (cross-cutting/VisualDesign.md V5, V6 "Tab"; scenes `long`, `direct`, `needsTab`). */
   /* The panel takes the region's height so its items scroll inside it and the message box stays at the foot
      (SM-SCR-1, VisualDesign.md V5-SCR-1). */
@@ -490,6 +630,18 @@
     padding: 0 var(--space-md) var(--space-md);
     color: var(--color-text-secondary);
     font-size: 13px;
+  }
+  .working-line:has(+ .working-now) {
+    padding-bottom: var(--space-04);
+  }
+  .working-now {
+    margin: 0;
+    padding: 0 var(--space-md) var(--space-md);
+    color: var(--color-text-secondary);
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .jump-newest {
     align-self: center;

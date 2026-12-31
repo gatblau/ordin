@@ -9,6 +9,7 @@ import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
 import type { BackendHandle } from '../backend/backend';
 import { t } from '../i18n/fluent';
+import { changedHere } from './folders.svelte';
 import type { FileEntry, Project, ServiceError, SourceLink } from '../service-api/types.gen';
 
 /** One linked repository under Code. */
@@ -147,23 +148,26 @@ export class CodeTreeModel {
     const project = found.result;
     const byFile = new Map<string, number>();
     let pending = 0;
+    // SM-FBR-3: a run waiting for review counts each file on its branch; the person's own edits to one of
+    // them come as `both_changed`.
+    // spec: ordin-desktop/components/ScreensModule#SM-FBR-3
+    const both = new Set<string>();
     const review = await this.#handle.call('projects.review', { project_id: project.id });
     if (review.kind === 'ok') {
-      for (const task of review.result) {
-        for (const entry of task.change_set?.entries ?? []) {
-          if (entry.state !== 'pending') continue;
+      for (const run of review.result) {
+        if (run.task.state !== 'ready_for_review' && run.task.state !== 'merging') continue;
+        for (const file of run.files) {
           pending += 1;
-          byFile.set(entry.file, (byFile.get(entry.file) ?? 0) + 1);
+          byFile.set(file.path, (byFile.get(file.path) ?? 0) + 1);
         }
+        for (const path of run.both_changed ?? []) both.add(path);
       }
     }
     // spec: ordin-desktop/components/ScreensModule#SM-CG-3
     // spec: ordin-desktop/components/ScreensModule#SM-CT-3
     // Read for every repository; a refusal colours nothing and draws nothing.
-    const both = new Set<string>();
     const status = await this.#handle.call('projects.status', { project_id: project.id });
     const entries = status.kind === 'ok' ? status.result : [];
-    for (const entry of entries) if (byFile.has(entry.path)) both.add(entry.path);
     const git = gitMarks(entries);
     return { link, project, error: null, pending, pendingByFile: byFile, bothChanged: both, gitByFile: git.byFile, changedFolders: git.folders };
   }
@@ -176,13 +180,30 @@ export class CodeTreeModel {
         if (repo.project === null) return repo;
         const status = await this.#handle.call('projects.status', { project_id: repo.project.id });
         const entries = status.kind === 'ok' ? status.result : [];
-        const both = new Set<string>();
-        for (const entry of entries) if (repo.pendingByFile.has(entry.path)) both.add(entry.path);
         const git = gitMarks(entries);
-        return { ...repo, bothChanged: both, gitByFile: git.byFile, changedFolders: git.folders };
+        return { ...repo, gitByFile: git.byFile, changedFolders: git.folders };
       }),
     );
     this.repositories = next;
+  }
+
+  /**
+   * SM-FBR-1: a `place_changed` for a repository's place, raised as a coding run writes (or the person saves).
+   * The repository is read again — its project for the branch checked out, its runs and its Git marks — and
+   * each folder level already read that the change names is listed again.
+   */
+  // spec: ordin-desktop/components/ScreensModule#SM-FBR-1
+  async placeChanged(placeId: string, folders: readonly string[]): Promise<void> {
+    const at = this.repositories.findIndex((r) => r.link.place_id === placeId);
+    if (at < 0) return;
+    const link = this.repositories[at]?.link;
+    if (link === undefined) return;
+    const relist = [...this.levels.keys()]
+      .filter((key) => key.startsWith(`${placeId}:`))
+      .map((key) => key.slice(placeId.length + 1))
+      .filter((folder) => changedHere(folders, folder));
+    const [repo] = await Promise.all([this.#repository(link), ...relist.map((folder) => this.list(placeId, folder))]);
+    this.repositories = this.repositories.map((r) => (r.link.id === link.id ? repo : r));
   }
 
   /** The Code group's mark: the pending changes across every repository. */

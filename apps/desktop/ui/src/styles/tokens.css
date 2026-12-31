@@ -1055,6 +1055,10 @@ textarea {
 .screen-panel > section.document {
   max-inline-size: none;
 }
+/* ScreensModule.md SM-RG-12: the architecture screens fill the width of the centre. */
+.screen-panel > section.register {
+  max-inline-size: none;
+}
 /* ScreensModule.md SM-SF-32: the memory diagram fills the width of the centre. */
 .screen-panel > section.memory.diagram-open {
   max-inline-size: none;
@@ -1081,8 +1085,8 @@ textarea {
   align-items: center;
 }
 
-/* A row of the tree one level in (the prototype's `.trow` at `--lv:1`): a group is upper case and
-   muted (`li.grp`); a row of its own (Knowledge, What Ordin remembers) is not. */
+/* A row of the tree one level in (the prototype's `.trow` at `--lv:1`). Every row is written the same way,
+   a group as much as a row of its own: nothing in the tree is in capitals (ScreensModule.md SM-RG-15). */
 .tree-row {
   display: flex;
   align-items: center;
@@ -1094,16 +1098,7 @@ textarea {
   border-radius: var(--radius-row);
   background: none;
   text-align: start;
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--color-text-muted);
-  font-weight: 600;
-}
-.tree-row.leaf {
   font-size: 14px;
-  text-transform: none;
-  letter-spacing: 0;
   color: var(--color-text);
   font-weight: 400;
 }

@@ -1,11 +1,12 @@
 //! The public shapes of the service (TeamKnowledgeService.md *Public Interface* and the team workspace
 //! amendment's *Public Interface (additions)*).
 
+use ordin_types::domain::register::FolderPlace;
 use ordin_types::domain::{FolderAccess, PullRequestRef, SourceLinkKind, TeamKnowledgeBinding};
 use ordin_types::time::Timestamp;
 use ordin_types::wire::approval::ContentRef;
 use ordin_types::{
-    ApprovalId, SourceLinkId, TeamActivityId, TeamGrantId, TeamShareId, WorkspaceId,
+    ApprovalId, PlaceId, SourceLinkId, TeamActivityId, TeamGrantId, TeamShareId, WorkspaceId,
 };
 use serde::{Deserialize, Serialize};
 
@@ -17,6 +18,8 @@ pub enum TeamBusy {
     Getting,
     Sharing,
     Opening,
+    /// **Sync with the team now** (TW-SY-8).
+    Syncing,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -30,6 +33,12 @@ pub enum TeamFolderChoice {
         url: String,
         branch: String,
         path: String,
+    },
+    /// A team of a connected team server (SM-TSV-1).
+    // spec: ordin-desktop/components/ScreensModule#SM-TSV-1
+    TeamServer {
+        backend: ordin_types::BackendId,
+        team_id: ordin_types::TeamId,
     },
 }
 
@@ -138,6 +147,8 @@ pub struct TeamWorkspaceSharePreview {
     pub knowledge: TeamCounts,
     /// TeamFolder first, then each suitable link.
     pub results_choices: Vec<TeamResultsOption>,
+    /// One offer per `LocalFolder` link of the workspace (TW-SY-9 step 1).
+    pub local_folders: Vec<TeamFolderOffer>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -153,6 +164,8 @@ pub struct TeamWorkspaceOpenPreview {
     pub knowledge: TeamCounts,
     /// "acme/supplier-team › knowledge › results" or the link's display name.
     pub results: String,
+    /// The name of the register the workspace names (TW-RG-3).
+    pub register: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -242,6 +255,115 @@ pub struct TeamWorkspaceStatus {
     pub unsent_results: u32,
     /// Entries of this computer not yet shared.
     pub activity_waiting: u32,
+    /// Where the background sync stands (TW-SY-11).
+    pub sync: TeamSyncStatus,
+    /// Local folders linked to the workspace that the person has not yet answered (TW-SY-9 step 2).
+    pub folders_offered: Vec<TeamFolderOffer>,
+    /// The live team documents folders of the workspace (TW-SY-28 item 1).
+    pub documents_folders: Vec<TeamDocumentsFolderView>,
+    /// The linked local folders copied here in the last 14 days (TW-SY-28 item 2).
+    pub folders_copied: Vec<TeamFolderCopied>,
+    /// The register the workspace names (TW-RG-3).
+    pub register: Option<TeamRegister>,
+    /// It has not been declined on this computer (TW-RG-5).
+    pub register_offered: bool,
+    /// None is named, and the one that was in this workspace's own repository was declined or is no longer
+    /// shared from here (TW-RG-6).
+    pub register_stopped: bool,
+}
+
+/// The register the team of a workspace uses, by its address.
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-RG-3
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct TeamRegister {
+    pub place: FolderPlace,
+    /// 1–80 characters.
+    pub name: String,
+    pub changed_by: String,
+    pub changed_at: Timestamp,
+}
+
+/// TW-SY-28 item 1: one live team documents folder.
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-28
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub struct TeamDocumentsFolderView {
+    pub key: String,
+    pub place_id: PlaceId,
+    pub name: String,
+}
+
+/// TW-SY-28 item 2: a linked local folder copied into the team workspace.
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-28
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub struct TeamFolderCopied {
+    pub key: String,
+    pub name: String,
+    pub copied_at: Timestamp,
+    /// Files left on this computer, system files not counted.
+    pub left_here: u32,
+}
+
+// ---- a team workspace stays in step by itself (amendment 2026-12-12, ADR-141) ----
+
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-11
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub struct TeamSyncStatus {
+    pub state: TeamSyncState,
+    /// When a get last ended with nothing left to share, or with its share sent; None before the first.
+    pub last_synced_at: Option<Timestamp>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TeamSyncState {
+    InStep,
+    Syncing,
+    WaitingForNetwork,
+    Paused,
+    /// The host refused the push to the branch (TW-SY-25).
+    PushRefused,
+    ReadOnly,
+    NeedsApproval,
+    SignInNeeded,
+}
+
+impl TeamSyncState {
+    /// The wire name, for the log (TW-SY-27).
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-27
+    pub fn wire_name(self) -> &'static str {
+        match self {
+            TeamSyncState::InStep => "in_step",
+            TeamSyncState::Syncing => "syncing",
+            TeamSyncState::WaitingForNetwork => "waiting_for_network",
+            TeamSyncState::Paused => "paused",
+            TeamSyncState::PushRefused => "push_refused",
+            TeamSyncState::ReadOnly => "read_only",
+            TeamSyncState::NeedsApproval => "needs_approval",
+            TeamSyncState::SignInNeeded => "sign_in_needed",
+        }
+    }
+}
+
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-9
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub struct TeamFolderOffer {
+    pub source_link_id: SourceLinkId,
+    pub display_name: String,
+    /// Files that would be copied.
+    pub files: u32,
+    /// Their size in all.
+    pub total_bytes: u64,
+    /// Names of files over 50 MiB, at most 20.
+    pub too_large_files: Vec<String>,
+    /// How many files are over 50 MiB.
+    pub too_large_count: u32,
+    /// The files to copy exceed 500 MiB in all: the folder stays here.
+    pub folder_too_large: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

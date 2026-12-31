@@ -183,6 +183,11 @@ pub struct RecallResult {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub order: Vec<RecallSlot>,
     pub wider_status: WiderStatus,
+    /// The team server's shared facts were asked for and did not come in time (MS-TS-1); the facts are
+    /// this computer's alone.
+    // spec: ordin-desktop/components/MemoryService#MS-TS-1
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub team_unavailable: bool,
 }
 
 /// `{"fact":0}` | `{"wider":0}`: an index into `facts` or `wider`.
@@ -762,6 +767,24 @@ pub trait MemoryFolders: Send + Sync {
     ) -> Option<FolderLabel>;
     async fn adoption_for(&self, workspace_id: WorkspaceId, item_id: &str)
         -> Option<AdoptionLabel>;
+}
+
+/// The team's shared facts on a team server, searched beside the local memory (MS-TS-1). A trait this
+/// crate owns, implemented by the Team Knowledge Service, which knows how a workspace is carried.
+// spec: ordin-desktop/components/MemoryService#MS-TS-1
+#[async_trait::async_trait]
+pub trait TeamMemory: Send + Sync {
+    /// `query` is 1–200 characters; the best matches come first.
+    async fn search(&self, workspace_id: WorkspaceId, query: &str, limit: u32) -> TeamSearch;
+}
+
+/// What a team server answered.
+#[derive(Debug, Clone)]
+pub enum TeamSearch {
+    /// No team server that shares memory carries the workspace: nothing was asked.
+    NotCarried,
+    Found(Vec<TeamFact>),
+    Unavailable,
 }
 
 /// A trait this crate owns, implemented by the program over the Knowledge Service (the same pattern

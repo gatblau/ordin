@@ -6,6 +6,9 @@ network of its own, and every authenticated call is made on its behalf by a brok
 the keys. The host daemon, `sandboxd`, is built in Rust; the backend OBO broker is specified
 here but not yet implemented.*
 
+> The ordin desktop app has its own built-in sandbox for Python and shell scripts, described on the
+> [sandbox card](../docs/features/sandbox.md). This page is about the separate `sandboxd` service.
+
 ## Overview
 
 AI assistants are getting good at writing small programs to get a job done. But when

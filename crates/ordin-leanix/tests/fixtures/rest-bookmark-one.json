@@ -1,0 +1,42 @@
+{
+  "data": {
+    "createdAt": "2030-01-01T00:00:00Z",
+    "defaultSharingPriority": null,
+    "description": null,
+    "groupKey": "reporting.landscape.example",
+    "i18nKey": null,
+    "id": "00000000-0000-4000-8000-000000000001",
+    "lastUpdateUserId": "00000000-0000-4000-8000-000000000002",
+    "message": null,
+    "name": "Landscape",
+    "oDataEnabled": false,
+    "odataEnabled": false,
+    "permittedReadUserIds": [],
+    "permittedWriteUserIds": [],
+    "predefined": true,
+    "readonly": false,
+    "referencedFactSheetIds": [],
+    "replaySequence": 1,
+    "state": {},
+    "temporary": false,
+    "type": "REPORTING",
+    "updatedAt": "2030-01-01T00:00:00Z",
+    "user": {
+      "displayName": "Sam Demo",
+      "email": "person@example.com",
+      "firstName": "Sam",
+      "id": "00000000-0000-4000-8000-000000000002",
+      "lastName": "Demo",
+      "role": "ADMIN",
+      "status": "ACTIVE",
+      "technicalUser": false,
+      "userName": "person@example.com"
+    },
+    "userId": "00000000-0000-4000-8000-000000000002",
+    "version": 1,
+    "views": 1,
+    "workingCopy": null
+  },
+  "status": "OK",
+  "type": "Bookmark"
+}

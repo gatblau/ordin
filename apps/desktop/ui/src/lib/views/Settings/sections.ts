@@ -23,6 +23,10 @@ export const SECTIONS: readonly SectionDef[] = [
   { id: 'telegram', titleId: 'settings-section-telegram', commands: ['telegram.status'] },
   { id: 'slack', titleId: 'settings-section-slack', commands: ['slack.status'] },
   { id: 'jira', titleId: 'settings-section-jira', commands: ['jira.connect_token'] },
+  // spec: ordin-desktop/components/ScreensModule#SM-LX-5
+  { id: 'leanix', titleId: 'settings-section-leanix', commands: ['leanix.status'], localOnly: true },
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-37
+  { id: 'architecture-register', titleId: 'settings-section-architecture-register', commands: ['settings.get', 'settings.change', 'register.list', 'register.status', 'register.field_use', 'register.declare_field', 'register.remove_field', 'register.connect_team'], localOnly: true },
   { id: 'servers', titleId: 'settings-section-servers', commands: ['servers.list'] },
   { id: 'dictation', titleId: 'settings-section-dictation', commands: ['dictation.get_availability'] },
   // spec: ordin-desktop/components/ScreensModule#SM-MIN-9
@@ -38,6 +42,9 @@ export const SECTIONS: readonly SectionDef[] = [
   { id: 'code', titleId: 'settings-section-code', commands: ['projects.ides', 'projects.language_plugins'] },
   // Settings only (SM-NS-1.9, amended January 2026; user decision; Approved by the user January 2026).
   { id: 'what-ordin-remembers', titleId: 'settings-section-what-ordin-remembers', commands: ['settings.get', 'settings.change'] },
+  // After What Ordin remembers; the switch is this computer's preference (SM-AU-1, SM-AU-11).
+  // spec: ordin-desktop/components/ScreensModule#SM-AU-1
+  { id: 'autonomous-decisions', titleId: 'settings-autonomy', commands: ['settings.get', 'settings.change'], localOnly: true },
   { id: 'knowledge-agents', titleId: 'settings-section-knowledge-agents', commands: ['knowledge_agents.list'] },
   { id: 'diagnostics', titleId: 'settings-section-diagnostics', commands: ['diagnostics.lines'] },
   { id: 'about', titleId: 'settings-section-about', commands: ['setup.check_update'], localOnly: true },

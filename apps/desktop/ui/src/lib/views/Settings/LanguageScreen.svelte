@@ -10,6 +10,8 @@
   import type { ScreenProps } from '../../shell/screens';
   import ConfirmDialog from '../ConfirmDialog.svelte';
   import ErrorLine from '../ErrorLine.svelte';
+  // spec: ordin-desktop/components/ScreensModule#SM-IB-1
+  import SaveButtons from '../SaveButtons.svelte';
   import { languageLabel, LanguageScreenModel, stateLine } from './language-model.svelte';
   import type { MessageOnly } from '../../service-api/types.gen';
 
@@ -139,8 +141,7 @@
             ></textarea>
           </label>
           <div id={`edit-error-${row.message_id}`}><ErrorLine error={model.editing.error} /></div>
-          <button type="button" data-default="true" onclick={() => void save()}>{t('language-save')}</button>
-          <button type="button" onclick={cancelEdit}>{t('confirm-cancel')}</button>
+          <SaveButtons verb={t('language-save')} onsave={save} oncancel={cancelEdit} />
         {:else}
           <p class="text" dir={summary?.direction ?? 'ltr'} lang={model.locale}>{row.text ?? t('language-shows-english')}</p>
           <span class="source">{t(`language-source-${row.source}`)}</span>

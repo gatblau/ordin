@@ -834,7 +834,7 @@ impl BundledAgent {
     /// Ordin `01900000-0000-7000-8000-000000000101`, agent maker `01900000-0000-7000-8000-000000000102`.
     pub const fn instance_id(self) -> AgentInstanceId;
     /// The WorkspaceProfile identifier in the bundled catalogue (`BUNDLED_REPOSITORY_ID`).
-    /// AgentMaker: `Some("urn:ordin:default:workspaces:advisor")`. Ordin:
+    /// AgentMaker: `Some("urn:ordin:default:workspaces:agent-builder")` (the agent builder, PKG-AB-1). Ordin:
     /// `Some("urn:ordin:default:workspaces:coordinator")` (supplied by the user 2026-01-10, OQ-REC-6).
     pub const fn identifier(self) -> Option<&'static str>;
     /// `ordin` or `agent_maker`, for logs.
@@ -894,7 +894,7 @@ impl PackageCatalogue {
 ```gherkin
   Scenario: Happy path — the agent maker is added on first use (PKG-REC-2)
     Given no instance with id BundledAgent::AgentMaker.instance_id()
-    And the bundled catalogue holds the offered WorkspaceProfile "urn:ordin:default:workspaces:advisor"
+    And the bundled catalogue holds the offered WorkspaceProfile "urn:ordin:default:workspaces:agent-builder"
     When bundled_instance is called for AgentMaker with locale "en-GB"
     Then an instance with that fixed id is ready, from the bundled catalogue, with no workspace
     And the journal records agent_added with no workspace
@@ -1164,3 +1164,146 @@ Scenario: Reset puts back the repository's version (PKG-SI-2)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-07 — An installed agent names its identifier (PKG-AI-1) (ServiceApi.md SVC-AI-1; ScreensModule.md SM-AL-7; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed with recommendations"). Source: user smoke test 2026-12-07: the agent library could not tell which agents were already in the workspace. Evidence read: `crates/ordin-package-catalogue/src/store.rs` (column `agent_instances.agent_identifier`, used by `same_agent_in_workspace` for `PKG_ALREADY_ADDED`).
+
+- **PKG-AI-1** `InstalledAgent` carries `agent_identifier`, read from `agent_instances.agent_identifier`. It is the identifier `agents.add` compares to refuse with `PKG_ALREADY_ADDED`, so the screens can tell the same agent apart without a refused call.
+
+## Amendment 2026-12-15 — Sub-agents come and go with their parent (PKG-SA-1 to PKG-SA-6) (ADR-143; Approved)
+
+> **Status:** Approved by the user 2026-12-15 ("apply recommendations"). **Mode:** greenfield. **derivedFromHld:** 0.99.16. Amends §A1 (`preview_add`, `add`), `remove` (`src/manage.rs`), `accept_update` (`src/update.rs`), `list` and `find_agents` (`src/views.rs`), and PKG-OWN-1. Counterparts: AgentModel.md AM-SA-1, AM-SA-2; CatalogueService.md CAT-SA-1; OrdinHost.md OH-SA-1; OrdinDesktop.md DSK-SA-1.
+
+- **PKG-SA-1 Never offered alone.** `preview_add` and `add` refuse a WorkspaceProfile whose `usage` is `SubAgentOnly` with `PKG_AGENT_NOT_OFFERED` ("This agent comes only with another agent."), after the offered check; `find_agents` leaves it out before taking its ten.
+- **PKG-SA-2 Added with the parent, all or nothing.** `add` resolves the parent's `subAgents` recursively in the parent's own agent repository, at the commit it adds the parent from. In one datastore transaction it adds the parent and every sub-agent as instances, each sub-agent row carrying `parent_instance_id` (the instance that named it) and `sub_agent_name` (its `as`). A sub-agent not found, a loop, or a depth over 3 → `PKG_SUB_AGENT_UNAVAILABLE` (permanent, sentence "This agent needs <name>, which its library doesn't have."), and nothing is added. `preview_add` reports the sub-agents it would add as `AddPreview.sub_agents: Vec<{ name, display_name }>`. A sub-agent instance is in the same workspaces as its parent, and follows its parent into or out of a workspace.
+- **PKG-SA-3 Removed with the parent.** `remove` of a parent removes its sub-agents, deepest first, in the same transaction. `remove` of a sub-agent alone → `PKG_SUB_AGENT_OWNED` ("This agent comes with <parent>; remove that instead.").
+- **PKG-SA-4 Updated with the parent.** `accept_update` of a parent re-resolves its `subAgents` at the new commit, in one transaction: sub-agents still named are updated to that commit, ones no longer named are removed, new ones are added. A failure leaves the parent and every sub-agent as they were, with the PKG-SA-2 code. A sub-agent is never offered an update of its own.
+- **PKG-SA-5 Listed under the parent.** `list` returns only instances with no `parent_instance_id`; each `InstalledAgent` gains `sub_agents: Vec<{ name, display_name, agent_instance_id }>` (direct children only).
+- **PKG-SA-6 Ordin's own agents (amends PKG-OWN-1).** `BundledAgent::BuilderReviewer` is removed: the builder reviewer is an ordinary part of the bundled catalogue, marked `sub-agent-only`. Ordin and the agent maker stay ordin's own.
+- **Data model.** Migration on `agent_instances`: `parent_instance_id TEXT NULL REFERENCES agent_instances(id)`, `sub_agent_name TEXT NULL`; both set or both null; index on `parent_instance_id`. The existing row with id `01900000-0000-7000-8000-000000000103` (the former bundled reviewer), when present, is deleted by the migration together with its workspace links.
+
+| Condition | Code | Retryable |
+|---|---|---|
+| A sub-agent-only agent added alone | `PKG_AGENT_NOT_OFFERED` | no |
+| A sub-agent missing, a loop, or depth > 3 | `PKG_SUB_AGENT_UNAVAILABLE` | no |
+| A sub-agent removed on its own | `PKG_SUB_AGENT_OWNED` | no |
+
+```gherkin
+Feature: Sub-agents with their parent (PKG-SA-1 to PKG-SA-6)
+  Scenario: Happy path — adding the builder adds its reviewer
+    When the person adds the agent builder to a workspace
+    Then the builder and the builder reviewer are installed, the reviewer with parent the builder and name "reviewer"
+    And list shows the builder only, with sub_agents [reviewer]
+  Scenario: Error — the reviewer alone
+    When the person adds the builder reviewer
+    Then add fails with PKG_AGENT_NOT_OFFERED
+  Scenario: Error — a missing sub-agent
+    Given a parent naming a sub-agent its library lacks
+    When the person adds the parent
+    Then add fails with PKG_SUB_AGENT_UNAVAILABLE and nothing is installed
+  Scenario: Happy path — removing the parent
+    When the person removes the agent builder
+    Then the builder reviewer is removed too
+  Scenario: Error — removing a sub-agent
+    When remove is called for the builder reviewer's instance
+    Then it fails with PKG_SUB_AGENT_OWNED
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-23 — The agent maker is the agent builder (PKG-AB-1) (Approved 2026-12-23)
+
+> **Status:** Approved by the user 2026-12-23. User decision 2026-12-23: the agent maker is the agent builder. **Mode:** greenfield. Amends `BundledAgent::identifier` (§ above) and the PKG-REC-2 happy-path scenario. Closes the assumption in OrdinDesktop.md OQ-REC-6 that the agent maker's identifier is `urn:ordin:default:workspaces:advisor`. That identifier was taken from ADR-083's path, was never read from the bundled catalogue, and is in no catalogue the release ships.
+
+- **PKG-AB-1 The agent maker's identifier.** `BundledAgent::AgentMaker.identifier()` answers `Some("urn:ordin:default:workspaces:agent-builder")`, the agent builder's WorkspaceProfile in the bundled catalogue. It is the identifier AuthoringService.md AB-19a and ScreensModule.md SM-AG-9 already name. The instance id (`01900000-0000-7000-8000-000000000102`), the log name `agent_maker` and the `authoring` switch that brings it (OrdinDesktop.md DSK-REC-24a) do not change. The builder reviewer still comes only as the agent builder's sub-agent (PKG-SA-6).
+
+```gherkin
+Feature: The agent maker is the agent builder (PKG-AB-1)
+
+  Scenario: Happy path — a build with the authoring switch adds the agent builder at first start
+    Given the bundled catalogue holds the offered WorkspaceProfile "urn:ordin:default:workspaces:agent-builder"
+    When bundled_instance is called for AgentMaker with locale "en-GB"
+    Then an instance with id 01900000-0000-7000-8000-000000000102 is ready, from that WorkspaceProfile
+    And no agent.bundled_missing line is logged
+
+  Scenario: Error path — the bundled catalogue lacks the agent builder
+    Given the bundled catalogue holds no WorkspaceProfile "urn:ordin:default:workspaces:agent-builder"
+    When bundled_instance is called for AgentMaker
+    Then it fails with PKG_BUNDLED_AGENT_MISSING
+    And agent.bundled_missing is logged with identifier "urn:ordin:default:workspaces:agent-builder"
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — Borrowed parts, versions of a run, putting away (PKG-GR-1 to PKG-GR-5) (ADR-153; extends §C)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. **derivedFromHld:** 0.99.42 (ADR-153, decision 150). Counterparts: AuthoringService.md AB-EX-3; OrdinHost.md OH-GR-6.
+
+- **PKG-GR-1 Updates of borrowed parts.** §C also runs for a `ready` instance when a repository updates from which its lock file names a part, not only when its own repository does. §C1's comparison of plan hashes decides whether anything changed.
+- **PKG-GR-2 A personal agent is tested first.** For an instance from *My agents*, before the silent update of §C3 and before the card for a choice: `tests.run_for(candidate)` (port, AB-EX-3). Any fixed expectation that passed with the installed version and fails with the candidate → the installed version stays, `agent_update_held { agent_instance_id, part }` is journalled, and the notice `UpdateHeld { part, failed: Vec<String> }` is sent. No tests, or tests that cannot run (`TestsUnavailable`) → the update waits for the person's choice, with "ordin could not test this change". The same candidate plan hash is not tested again.
+- **PKG-GR-3 `version_of(id) -> InstalledVersion { package_version, commit: Option<String>, plan_hash }`** (new, read). A running instance is never updated (§C3), so a run ends with the version it started with. A withdrawal still stops it.
+- **PKG-GR-4 Put away.** `put_away(id, workspace_id)` and `bring_back(id, workspace_id)` (new). Migration 4 adds two columns to `agent_instance_workspaces`: `put_away_at TEXT NULL` and `now_and_then INTEGER NOT NULL DEFAULT 0 CHECK (now_and_then IN (0,1))`. An instance put away is left out of `agents_in_workspace` for that workspace; its files, choices and updates stay. An instance that is running → `PKG_AGENT_RUNNING`. `set_now_and_then(id, workspace_id, on)`.
+- **PKG-GR-5 Listing.** A personal agent is a member only of the workspaces it was added to, as every instance is; no other workspace's list holds it. Removing an agent that a new one replaces uses the existing `remove` with that `workspace_id`.
+
+| Condition | Code | Retryable |
+|---|---|---|
+| Putting away an agent that is working | `PKG_AGENT_RUNNING` | yes |
+
+```gherkin
+Feature: Borrowed parts and putting away (PKG-GR)
+  Scenario: Happy path — a bundled skill improves
+    Given an agent of My agents that refers to a bundled skill, and tests that pass
+    When the bundled skill has a new version
+    Then the agent is updated between runs without a question
+  Scenario: Error path — the new version fails the agent's tests
+    Then the agent keeps the old version and UpdateHeld names the part
+  Scenario: Edge case — updated while working
+    Given a run of the agent is under way
+    Then the run ends with the version it started with
+  Scenario: Edge case — put away and brought back
+    Then the agent leaves the list of that workspace only, and returns with its choices
+```
+
+**Rollback:** the two columns are additive; an earlier version ignores them and lists the agent again. **Gaps:** None.
+
+## Amendment 2026-12-30 — The agent builder is added from the library (PKG-AB-2) (Approved 2026-12-30)
+
+> **Status:** Approved by the user 2026-12-30. Source: user decision 2026-12-30 ("add from the library"), decision 155. **Mode:** greenfield. **derivedFromHld:** 0.99.47. Amends PKG-OWN-1, PKG-SA-6 and PKG-AB-1. Counterparts: ScreensModule.md SM-AL-9; AuthoringService.md AB-19b; OrdinDesktop.md DSK-SA-3.
+>
+> Evidence read: `crates/ordin-package-catalogue/src/types.rs` (`is_own_agent`), `src/add.rs` (the refusal after the sub-agent check), `src/views.rs` (`find_agents`; `list` leaves out the bundled instances), `crates/ordin-host/src/direct.rs` (`hand_to_agent` takes only an agent installed in the workspace). PKG-AB-1 gave the agent maker the agent builder's identifier, so PKG-OWN-1 began to refuse the agent builder. The bundled instance serves no workspace (PKG-REC-1), so no new workspace could have an agent builder. That contradicts the scenario *adding the builder adds its reviewer* (PKG-SA-2) and OrdinHost.md OH-DC-1.
+
+- **PKG-AB-2 The agent builder is offered like any agent (amends PKG-OWN-1).** In a build with the `authoring` switch, `is_own_agent` is true only for `BundledAgent::Ordin.identifier()` in the bundled catalogue. `preview_add` and `add` accept the bundled agent builder, `find_agents` may return it, and it is added with its reviewer (PKG-SA-2), once per workspace (`PKG_ALREADY_ADDED` for a second). It is listed, updated and removed as an ordinary instance, with an id of its own.
+- **Without the switch** nothing changes: the agent builder stays one of ordin's own agents, and `preview_add` and `add` refuse it with `PKG_AGENT_NOT_OFFERED`, because the tools it works with are not in that build. The crate gains a Cargo feature `authoring`, turned on by the program's `authoring` switch (DSK-SA-3).
+- **The bundled instance stays.** `BundledAgent::AgentMaker`, its id `01900000-0000-7000-8000-000000000102` and PKG-REC-2 do not change. It serves no workspace and `list` leaves it out, so the person sees only the agent builder they added. No migration.
+
+| Condition | Code | Retryable |
+|---|---|---|
+| Ordin added to a workspace, any build | `PKG_AGENT_NOT_OFFERED` | no |
+| The agent builder added, a build without `authoring` | `PKG_AGENT_NOT_OFFERED` | no |
+| The agent builder added a second time to a workspace | `PKG_ALREADY_ADDED` | no |
+
+```gherkin
+Feature: The agent builder is added from the library (PKG-AB-2)
+  Scenario: Happy path — a build with authoring
+    Given the bundled agent maker instance is ready
+    When the person adds the bundled agent builder to a workspace
+    Then a new agent builder instance serves that workspace, with sub_agents [reviewer]
+    And list for that workspace shows one agent builder
+  Scenario: Happy path — Ordin finds it
+    Given a build with authoring
+    When find_agents is called for "make an agent" and the library's search returns the agent builder among its first ten
+    Then the agent builder is among the agents found
+  Scenario: Edge case — Ordin itself
+    When preview_add is called for Ordin's part
+    Then it fails with PKG_AGENT_NOT_OFFERED
+  Scenario: Error path — a build without authoring
+    When preview_add is called for the bundled agent builder
+    Then it fails with PKG_AGENT_NOT_OFFERED
+  Scenario: Error path — added twice
+    Given the workspace has the agent builder
+    When the person adds it again
+    Then add fails with PKG_ALREADY_ADDED
+```
+
+**Gaps:** None.

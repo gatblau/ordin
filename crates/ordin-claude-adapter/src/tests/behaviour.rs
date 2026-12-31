@@ -1113,7 +1113,7 @@ async fn a_conversation_survives_a_completed_turn_and_takes_the_next_message() {
             &ctx(),
             &handle,
             ResumeDecision::Answer {
-                text: "x".repeat(16_385),
+                text: "x".repeat(32_769),
             },
         )
         .await
@@ -1284,6 +1284,7 @@ async fn a_person_s_longest_message_reaches_claude_code_whole() {
 // spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-NOW-1
 // spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-NOW-2
 // spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-NOW-3
+// spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-NOW-5
 async fn a_call_that_starts_and_the_agent_s_text_each_show_a_line() {
     let h = Harness::new();
     h.fake.script(
@@ -1317,7 +1318,49 @@ next_turn"#
             ("Drafting the overview".to_owned(), Some(0)),
             ("Writing design.md…".to_owned(), Some(0)),
             ("Reading notes.md…".to_owned(), Some(0)),
+            // CLA-NOW-5: planning shows a line.
+            ("Planning the work…".to_owned(), Some(0)),
         ],
-        "no repeat, no line for an MCP tool or a thinking block"
+        "no repeat, and no line for a thinking block"
     );
+}
+
+// CLA-DC-1: an agent's run started as a conversation (a held conversation, OrdinHost.md OH-DC-14)
+// pauses on `Person` at the end of its turn, as Ordin's does, and takes the person's answer.
+// spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-DC-1
+#[tokio::test]
+async fn an_agent_s_conversation_run_pauses_after_its_turn_and_takes_the_answer() {
+    let h = Harness::new();
+    h.fake.script(
+        "session.sh",
+        &format!("say '{RESULT_OK}'\nnext_turn\nsay '{RESULT_OK}'\nnext_turn"),
+    );
+    let adapter = h.adapter();
+    let mut req = command_request();
+    req.caller = ToolCaller::Agent;
+    req.conversation = true;
+    let handle = adapter.start(&ctx(), req).await.unwrap();
+    wait_turns(&adapter, &handle, 1).await;
+    assert_eq!(
+        adapter.read(&ctx(), &handle).await.unwrap().state,
+        RunState::Paused
+    );
+    adapter
+        .resume(
+            &ctx(),
+            &handle,
+            ResumeDecision::Answer {
+                text: "My team".to_owned(),
+            },
+        )
+        .await
+        .unwrap();
+    wait_turns(&adapter, &handle, 2).await;
+    adapter.cancel(&ctx(), &handle).await.unwrap();
+    let events = all_events(&adapter, &handle).await;
+    assert_eq!(
+        kinds(&events),
+        ["started", "usage", "paused", "resumed", "usage", "paused", "ended"]
+    );
+    assert_eq!(last_end(&events).reason, RunEndReason::Cancelled);
 }

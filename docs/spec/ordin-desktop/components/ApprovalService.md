@@ -789,3 +789,49 @@ Additive. Existing rows read `call`, which is what they meant.
 ### Gaps
 
 None.
+
+## Amendment 2026-12-18 — An approval card is made on the decision lane (AS-DL-1) (user decision 2026-12-18; RulesEngine.md RE-DL-1; JournalAndArtefactStore.md JA-DL-1; Approved 2026-12-18)
+
+- **AS-DL-1** Two calls serve the Rules Engine's decisions, `request_for_decision(req)` and `get_for_decision(approval_id)`. They do what `request` and `get` do, but when the Journal's decision lane (JA-DL-1) is on the service's own SQLite file they store and read on the lane, so a decision that asks the person never waits for a shared connection. `request_for_decision` returns the card once its rows are stored; `approval_requested` and then `needs_you_changed` are appended right after, in that order, with B.6's retry, without the caller waiting for them. `request`, `get` and every other call keep the shared pool and their events as before; every error, state and event is unchanged.
+
+```gherkin
+Scenario: AS-DL-1 an ask makes its card while other work holds every shared connection
+  Given an agent's run has started and its declaration asks before email_send
+  And other work holds every connection of the shared database pool
+  When the agent calls email_send
+  Then the verdict is ask within the hook's 1.5 s decision time
+  And the approval card is stored as pending
+  And approval_requested is sent once the shared connections are free
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-24 — The PostgreSQL store on a team server (AS-PG-1 to AS-PG-4) (ADR-151 note of 2026-12-23)
+
+> User decision 2026-12-23: the Approval Service runs on the team server's PostgreSQL database, in the pattern of RAPI-PG, OP-PG and ID-PG. Text written 2026-12-24 with the code; **approved by the user 2026-12-24**. derivedFromHld: 0.99.24. Before this amendment the service kept its rows only in SQLite, so a team server would have needed a SQLite file beside its database, which DM-RG-1 refuses.
+
+- **AS-PG-1 — one store interface, two implementations.** Every read and write of `approvals` and `approval_buttons` goes through one crate-private trait, `ApprovalStore`, with one implementation per engine. `ApprovalService::new` takes the Journal's `Datastore` as before and picks the implementation from it; no other public item changes and no caller sees the engine. The decision lane (AS-DL-1) exists on SQLite only; on PostgreSQL `request_for_decision` and `get_for_decision` use the shared pool. sqlx's any-database driver is not used.
+- **AS-PG-2 — times.** On PostgreSQL every time is cut to the millisecond before it is stored, as SQLite's text times are, so a page cursor made on either engine names one row exactly.
+- **AS-PG-3 — the PostgreSQL schema.** The PostgreSQL steps 1 and 2 of the *Data Model*, released with this module, are used unchanged, with the tables in the database's default schema. No new step is added and no schema named after the module is made: a released step is never edited, and the Journal's own tables stand in the default schema too.
+- **AS-PG-4 — tests.** Every store test runs twice, against a SQLite file and against `postgres:18.6` in testcontainers, from one shared test body per scenario.
+
+```gherkin
+Feature: Approval store on either engine (AS-PG)
+
+  Scenario: Happy path — an approval decided on PostgreSQL
+    Given the Approval Service built over a PostgreSQL Datastore
+    When a card is requested and its approve button is pressed
+    Then the approvals row is "approved" and names the person's computer
+
+  Scenario: Edge case — the desktop is unchanged
+    Given the Approval Service built over a SQLite Datastore
+    When the approval tests run
+    Then every result equals the result before this amendment
+
+  Scenario: Error path — the store cannot be read
+    Given the approvals table cannot be read on PostgreSQL
+    When a card is requested
+    Then the answer is the same store error as on SQLite and no card is returned
+```
+
+**Gaps:** None.

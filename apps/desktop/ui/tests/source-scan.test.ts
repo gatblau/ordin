@@ -51,7 +51,8 @@ describe('source scan', () => {
   // (a PDF row in Documents, test.1). The app context is read once, at the top level of a component's
   // script (two-space indent), and passed on from there.
   it('the app context is read only while a component is set up, never in a handler or a helper', () => {
-    const lookup = /\b(?:appOrNull|getApp|getContext)\(/;
+    // Not `canvas.getContext(`: a drawing surface's own method (register/picture-files.ts).
+    const lookup = /(?<!\bcanvas\.)\b(?:appOrNull|getApp|getContext)\(/;
     const found: string[] = [];
     for (const { path, content } of sources) {
       if (path === 'src/lib/views/fixed/util.ts' || path === 'src/lib/shell/context.ts') continue;
@@ -112,6 +113,55 @@ describe('icons — the whole window', () => {
     expect(markup(icon!.content)).toContain('aria-hidden="true" focusable="false"');
   });
 
+  // spec: ordin-desktop/components/ScreensModule#SM-IB-1
+  it('Save, Save token and Done are drawn as icons, and so is the Cancel beside them', () => {
+    const catalogue = Object.values(import.meta.glob('../../../../crates/ordin-localisation/catalogues/en-GB/*.ftl', { query: '?raw', import: 'default', eager: true }) as Record<string, string>).join('\n');
+    const named = (...verbs: string[]): Set<string> => new Set(Array.from(catalogue.matchAll(/^([a-z0-9-]+) = (.*)$/gm)).filter((m) => verbs.includes((m[2] ?? '').trim())).map((m) => m[1] ?? ''));
+    const [saves, cancels] = [named('Save', 'Save token', 'Done'), named('Cancel')];
+    expect(saves.size).toBeGreaterThan(5);
+    const wrong = (content: string): string[] => {
+      const buttons = Array.from(markup(content).matchAll(/<button\b[\s\S]*?<\/button>/g)).map((m) => {
+        const keys = Array.from(m[0].matchAll(/'([a-z0-9-]+)'/g)).map((k) => k[1] ?? '');
+        // Its own words outside any tag: an icon with its verb written beside it is no icon button's pair.
+        return { at: m.index, end: m.index + m[0].length, icon: /<Icon\b/.test(m[0]), save: keys.some((k) => saves.has(k)), cancel: keys.some((k) => cancels.has(k)) };
+      });
+      return buttons.flatMap((b, n) => {
+        const next = buttons[n + 1];
+        const mixed = b.save && next?.cancel && next.at - b.end < 40 && next.icon !== b.icon;
+        return [...(b.save && !b.icon ? [`words only at ${b.at}`] : []), ...(mixed ? [`a mixed pair at ${b.at}`] : [])];
+      });
+    };
+    // The rule finds what it is for.
+    expect(wrong("<button>{t('doc-save')}</button>")).toHaveLength(1);
+    expect(wrong("<button aria-label={t('edit-done')}><Icon name=\"check\" /></button><button>{t('edit-cancel')}</button>")).toHaveLength(1);
+    expect(wrong("<button aria-label={t('edit-done')}><Icon name=\"check\" /></button> <button aria-label={t('edit-cancel')}><Icon name=\"remove\" /></button>")).toEqual([]);
+    const found = svelte.flatMap((f) => {
+      // The question asked when a screen with unsaved changes is closed keeps its words.
+      const content = f.path === 'src/lib/views/principles/PrinciplesScreen.svelte' ? f.content.replace(/<div class="question" role="alertdialog"[\s\S]*?<\/div>/, '') : f.content;
+      return wrong(content).map((w) => `${f.path}: ${w}`);
+    });
+    expect(found).toEqual([]);
+    const pair = markup(svelte.find((f) => f.path === 'src/lib/views/SaveButtons.svelte')?.content ?? '');
+    expect(pair.indexOf('name="check"')).toBeGreaterThan(0);
+    expect(pair.indexOf('name="remove"')).toBeGreaterThan(pair.indexOf('name="check"'));
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-IB-2
+  it('a Cancel in words is found only where the button beside it deletes, sends, shares, starts a task or leads on', () => {
+    const inWords = new Set([
+      'views/ConfirmDialog', 'views/ContinueDialog', 'views/principles/PrinciplesScreen', 'views/fixed/ForgetEverythingDialog', 'views/Settings/KnowledgeSourcesDialog',
+      'views/register/ArchitecturePrinciples', 'views/register/DeletePage', 'views/register/DeleteRegisterPage', 'views/register/ElementCard', 'views/register/LeanixImportPage', 'views/register/ReferencePatterns', 'views/register/TargetArchitectures',
+      'views/authoring/DocumentPage', 'views/authoring/WorkflowScreen', 'views/fixed/MoveTeamWorkspaceDialog', 'views/fixed/TeamWorkspaceShareDialog',
+      'views/tasks/TaskFormView', 'views/tasks/DocumentBrowser', 'views/fixed/OpenTeamWorkspaceDialog', 'views/Settings/MakeLanguageDialog',
+    ].map((f) => `src/lib/${f}.svelte`));
+    const catalogue = Object.values(import.meta.glob('../../../../crates/ordin-localisation/catalogues/en-GB/*.ftl', { query: '?raw', import: 'default', eager: true }) as Record<string, string>).join('\n');
+    const cancels = new Set(Array.from(catalogue.matchAll(/^([a-z0-9-]+) = Cancel$/gm)).map((m) => m[1]));
+    expect(cancels.size).toBeGreaterThan(3);
+    const found = svelte.filter((f) => Array.from(markup(f.content).matchAll(/<button\b[\s\S]*?<\/button>/g)).some((m) =>
+      !/<Icon\b|role="menuitem"/.test(m[0]) && Array.from(m[0].matchAll(/'([a-z0-9-]+)'/g)).some((k) => cancels.has(k[1])))).map((f) => f.path);
+    expect(found.filter((p) => !inWords.has(p))).toEqual([]);
+  });
+
   it('every icon-only button is one of the six allowed kinds, with a non-empty aria-label and title', () => {
     // V8 *Accessibility*: a tree row's action and More actions, a document screen's More actions, a screen
     // tab's or conversation tab's Close, Hide the conversation and Dictate. Each lives in one of these files.
@@ -119,6 +169,11 @@ describe('icons — the whole window', () => {
     // pane's tools; each such file is listed with the decision that draws it.
     const allowed = new Set([
       'src/lib/shell/WorkspaceTree.svelte',
+      // Save or Done, and Cancel, at the end of every form (SM-IB-1, UX-A116; Approved 2026-12-26).
+      // spec: ordin-desktop/components/ScreensModule#SM-IB-1
+      'src/lib/views/SaveButtons.svelte',
+      // spec: ordin-desktop/components/ScreensModule#SM-IB-2
+      'src/lib/views/IconButton.svelte',
       'src/lib/shell/DocumentsTreeGroup.svelte',
       'src/lib/shell/TreeFolder.svelte',
       'src/lib/shell/AgentsTreeGroup.svelte',
@@ -149,6 +204,9 @@ describe('icons — the whole window', () => {
       // 2026-02-12); a tree node's arrow, as the workspace row draws it (UX-A14).
       // spec: ordin-desktop/components/ScreensModule#SM-KT-1
       'src/lib/shell/KnowledgeTreeGroup.svelte',
+      // The arrow of the Knowledge row that holds Wiki and Memory (SM-KG-1; Approved by the user 2026-12-28).
+      // spec: ordin-desktop/components/ScreensModule#SM-KG-1
+      'src/lib/shell/KnowledgeGroup.svelte',
       // The ⋯ of the Code row, each repository and each file in the side tree (SM-CG-1 to SM-CG-3).
       // spec: ordin-desktop/components/ScreensModule#SM-CG-1
       // And a repository row's Open terminal beside its ⋯ (SM-TM-1, UX-A107; Approved 2026-12-07).
@@ -167,6 +225,9 @@ describe('icons — the whole window', () => {
       // spec: ordin-desktop/components/ScreensModule#SM-MIN-14
       'src/lib/views/minutes/MinutesMenu.svelte',
       'src/lib/views/minutes/MinutesPage.svelte',
+      // A failing criterion's ⋯ on a builder run's screen, holding Waive (SM-AB-5).
+      // spec: ordin-desktop/components/ScreensModule#SM-AB-5
+      'src/lib/views/authoring/BuilderRun.svelte',
       // A fact line's secondary actions (SM-SF-13, amended January 2026; user decision; Approved by the user
       // January 2026): Details, Correct, History, Keep it, Remember everywhere, Forget and Open the page as
       // small icon buttons in the editor toolbar's style, each named and with a tooltip.
@@ -213,6 +274,45 @@ describe('icons — the whole window', () => {
       // spec: ordin-desktop/components/ScreensModule#SM-CP-3
       'src/lib/views/engineering/CommitPane.svelte',
       'src/lib/views/engineering/FileDiff.svelte',
+      // The team panel's tool row in the tree-row icon style: Describe this folder…, Check how well ordin
+      // finds this knowledge, Read another team's knowledge… and ⋯ (SM-TK-4, UX-A87; Approved by the user
+      // 2026-12-12); its sync button moved to the workspace's ⋯ menu (SM-TW-SY-15).
+      // spec: ordin-desktop/components/ScreensModule#SM-TK-4
+      // spec: ordin-desktop/components/ScreensModule#SM-TW-SY-15
+      'src/lib/views/fixed/TeamPanel.svelte',
+      // The principles screen's row controls: Move up, Move down and Remove, icon buttons with their verbs as
+      // accessible name and tooltip (SM-AU-3, UX-A14 as amended in 0.72.0; Approved by the user 2026-02-26).
+      // spec: ordin-desktop/components/ScreensModule#SM-AU-3
+      'src/lib/views/principles/PrinciplesScreen.svelte',
+      // Settings › LeanIX: Disconnect… is in the panel's ⋯ menu (SM-LX-5; ADR-149; Approved by the user).
+      // spec: ordin-desktop/components/ScreensModule#SM-LX-5
+      'src/lib/views/Settings/Leanix.svelte',
+      // The arrow that shows and hides the views under Architecture (SM-RG-11; the tree's own arrow, UX-A14).
+      // spec: ordin-desktop/components/ScreensModule#SM-RG-11
+      'src/lib/shell/ArchitectureTreeGroup.svelte',
+      // The register screen's ⋯ (SM-RG-1) and the element card's ⋯ (SM-RG-7); Approved by the user 2026-12-22.
+      // spec: ordin-desktop/components/ScreensModule#SM-RG-1
+      // spec: ordin-desktop/components/ScreensModule#SM-RG-7
+      'src/lib/views/register/RegisterScreen.svelte',
+      'src/lib/views/register/ElementCard.svelte',
+      // The ⋯ of a target, a line, a pattern, a role and a cell of the pattern table (SM-RG-17, SM-RG-18).
+      // spec: ordin-desktop/components/ScreensModule#SM-RG-17
+      // spec: ordin-desktop/components/ScreensModule#SM-RG-18
+      'src/lib/views/register/PlanningMenu.svelte',
+      // The same ⋯ on a row of a principle's table, whose menu is drawn when it is opened (SM-RG-41; Approved by the user 2026-12-27).
+      // spec: ordin-desktop/components/ScreensModule#SM-RG-41
+      'src/lib/views/register/ArchitecturePrinciples.svelte',
+      // Zoom in, Zoom out and Fit at the corner of a picture (SM-RG-30; Approved by the user 2026-12-26).
+      // spec: ordin-desktop/components/ScreensModule#SM-RG-30
+      'src/lib/views/register/PictureView.svelte',
+      // The Documents screen's ⋯, with New document… (SM-ND-1; Approved by the user 2026-12-27).
+      // spec: ordin-desktop/components/ScreensModule#SM-ND-1
+      'src/lib/views/fixed/Documents.svelte',
+      // The pluses that add an extra field (SM-RG-27) and a register (SM-RG-37); Approved by the user 2026-12-26.
+      // spec: ordin-desktop/components/ScreensModule#SM-RG-27
+      // spec: ordin-desktop/components/ScreensModule#SM-RG-37
+      'src/lib/views/Settings/RegisterSetUp.svelte',
+      'src/lib/views/Settings/ArchitectureRegister.svelte',
     ]);
     const offenders: string[] = [];
     let seen = 0;

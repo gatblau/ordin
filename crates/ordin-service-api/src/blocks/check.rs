@@ -5,7 +5,6 @@ use std::pin::Pin;
 use std::time::Duration;
 
 use futures::StreamExt;
-use ordin_types::prelude::*;
 use ordin_types::text::normalise_text;
 use ordin_types::wire::{ContentRef, StartUpSubject};
 use serde::de::DeserializeOwned;
@@ -731,7 +730,8 @@ fn check_report_envelope(found: &mut Found, r: &ReportBlock, rc: &RuleContext) {
 fn check_rules(found: &mut Found, refs: &mut Refs, block: &Block, rc: &RuleContext) {
     match block {
         Block::Message(m) => {
-            found.text(&m.text, 1, 8_000, "BLOCK_TEXT_INVALID", "/text");
+            // spec: ordin-desktop/components/ServiceApi#SVC-MSG-1
+            found.text(&m.text, 1, 16_384, "BLOCK_TEXT_INVALID", "/text");
             found.count(
                 m.attachments.len(),
                 0,
@@ -764,6 +764,12 @@ fn check_rules(found: &mut Found, refs: &mut Refs, block: &Block, rc: &RuleConte
                 );
                 if q.choices[..i].contains(choice) {
                     found.add("BLOCK_CHOICES_INVALID", format!("/choices/{i}"));
+                }
+            }
+            // spec: ordin-desktop/components/ServiceApi#SVC-AU-4
+            if let Some(n) = q.recommended {
+                if n == 0 || usize::from(n) > q.choices.len() {
+                    found.add("BLOCK_CHOICES_INVALID", "/recommended");
                 }
             }
         }
@@ -883,6 +889,8 @@ fn check_rules(found: &mut Found, refs: &mut Refs, block: &Block, rc: &RuleConte
         Block::AgentLibrary(_) => {}
         // Made by the Ordin Host only; `parse_block` never yields it from a model's `show`.
         Block::Access(_) => {}
+        // Made by the Ordin Host only (SVC-AU-3); `parse_block` never yields it from a model's `show`.
+        Block::Choice(_) => {}
         Block::CrewPlan(c) => refs.entity(
             EntityRef::CrewCharter(c.crew_charter_id),
             "/crew_charter_id",

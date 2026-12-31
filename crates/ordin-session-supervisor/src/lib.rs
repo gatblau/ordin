@@ -38,7 +38,7 @@ pub use error::{SupervisorError, ALL_CODES};
 pub use ordin_runtime_adapter::ResumeDecision;
 pub use supervisor::SessionSupervisor;
 pub use types::{
-    ContentCheck, ContentPoint, ConversationStart, HostError, MetricsSink, ProgramKind,
-    RecoveryReport, RunControls, RunView, ShutdownReason, ShutdownReport, StartRequest,
-    SupervisorConfig, SupervisorHost,
+    CodingTaskClaim, ContentCheck, ContentPoint, ConversationStart, HostError, MetricsSink,
+    ProgramKind, RecoveryReport, RunControls, RunView, ShutdownReason, ShutdownReport,
+    StartRequest, SupervisorConfig, SupervisorHost,
 };

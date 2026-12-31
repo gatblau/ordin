@@ -390,6 +390,11 @@ impl Inner {
             return Err(spawn_failed().into());
         };
         let process = Process::new(child, stdin, stdout, stderr, hook_events);
+        // The memory watchdog names this session's processes by its run (OrdinDesktop.md DSK-MW-2).
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-MW-2
+        if let Some(pid) = process.pid {
+            ordin_types::process_labels::register(pid, run.run_id, &run.setup.plugin_name);
+        }
         run.continued.store(true, Ordering::SeqCst);
         run_log!(
             info,

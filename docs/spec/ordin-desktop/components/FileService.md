@@ -2353,3 +2353,58 @@ None.
     When preview is called for it
     Then the answer is None
 ```
+
+## Amendment 2026-12-07 — Coding runs no longer have a worktree (FS-FBR-1) (ADR-136; plan 34 Phase 1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed"). Source: ADR-136, which supersedes ADR-053's worktree per coding task (ProjectService.md PRJ-FBR-1 to PRJ-FBR-14).
+
+- **FS-FBR-1** The Project Service no longer adds places of kind `coding_task_worktree`; a coding run writes in the project's own place, whose change events (`subscribe_changes`) the screens already follow (ScreensModule.md SM-FBR-1). The kind and its rules above stay for places recorded by earlier versions, which the Project Service removes with `remove_place` when it prunes their folders (ProjectService.md PRJ-FBR-11).
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-27 — A new document (FS-ND-1 to FS-ND-4) (UX-A123; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.38 (decision 143, UX-A123). Counterparts: ServiceApi.md SVC-ND-1; ScreensModule.md SM-ND-1 to SM-ND-4. Evidence read: `crates/ordin-files/src/folders.rs`, `paths.rs`; FS-R1-1; FS-FO-1 to FS-FO-5.
+
+- **FS-ND-1** `FileService::create_document(place_id: PlaceId, folder: &str, name: &str) -> Result<FileEntry, FileError>` makes one empty document. The places are those of FS-FO-1, the name is checked by FS-FO-2, and the path and its depth by FS-FO-3.
+- **FS-ND-2 Its ending.** An ending is the letters and digits after the last dot, with at least one letter, so "Plan 1.2" has none. A name without an ending gets `.md`; the rule for a valid name is checked before and after that. An ending the index reads as text (`is_text_kind`) is accepted, without regard to case, but for `html`, `htm` and `xhtml`. Any other is refused as `FILE_NEW_KIND_UNSUPPORTED`: an empty file of such a kind cannot be opened by its app. Under `knowledge/` of a workspace's own folder nothing is made (`FILE_FOLDER_KEPT`): a page there is made by the Knowledge Service.
+- **FS-ND-3 It never overwrites.** Something of the same name in the folder, compared as in step 15.2, → `FILE_MOVE_NAME_TAKEN`. The file is created with the option that fails when it exists, so two at once make one document and one refusal. It gets its first version with `FileVersionOrigin::Person`, is put into the index, and one `PlaceChange` `Created` is sent, with `by_ordin = false`. A failure after the file was created removes it.
+- **FS-ND-4 Line ends (approved by the user 2026-12-27).** When `save_person_edit` saves a document whose ending is accepted by FS-ND-2, other than `md` and `markdown`, and every line of the file on disk ends with `\r\n`, each `\n` it is given is written as `\r\n`. The Service API takes no `\r` in a text, so without this a file made on Windows would change on every line. A file with other or mixed line ends is written as given.
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| The ending is of no text document | `Err(permanent)` | `FILE_NEW_KIND_UNSUPPORTED` | the sentence of EH-ND-1 |
+| The name is taken | `Err(permanent)` | `FILE_MOVE_NAME_TAKEN` | with `name` |
+| The name is not valid | `Err(permanent)` | `FILE_NAME_INVALID` | its sentence |
+| The place is not allowed | `Err(permanent)` | `FILE_FOLDER_PLACE_REFUSED` | its sentence |
+| The disk refuses | `Err(retryable)` | `FILE_WRITE_FAILED` | its sentence |
+
+Example: `create_document(p, "meetings/", "monday")` → `{ "place_id": p, "path": "meetings/monday.md", "name": "monday.md", "is_folder": false, "kind": "md", "size_bytes": 0, "has_versions": true, … }`.
+
+```gherkin
+Feature: A new document (FS-ND-1 to FS-ND-4)
+  Scenario: Happy path — a name without an ending
+    When create_document is called with "monday"
+    Then "monday.md" exists with 0 bytes and one version whose origin is the person
+  Scenario: Edge case — two at once
+    When create_document is called twice at the same time with "monday"
+    Then one answers the entry and the other FILE_MOVE_NAME_TAKEN
+  Scenario: Error path — a name that differs in case only
+    Given "monday.md" with text in it
+    When create_document is called with "Monday.md"
+    Then FILE_MOVE_NAME_TAKEN is returned and the text is unchanged
+  Scenario: Edge case — a file with the line ends of Windows
+    Given "prices.csv" whose lines end with "\r\n"
+    When save_person_edit is called with lines that end with "\n"
+    Then the lines of the file still end with "\r\n"
+  Scenario: Error path — a kind that has no empty form
+    When create_document is called with "offer.docx"
+    Then FILE_NEW_KIND_UNSUPPORTED is returned and nothing is written
+```
+
+- **Security:** the path is confined to its place as in step 4.1; the log holds the place's id and no name.
+- **Performance:** under 100 ms at p95 in a place of 10,000 files.
+
+**Gaps:** None.

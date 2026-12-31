@@ -1029,7 +1029,7 @@ Order *(chosen here: each item consumes the one before it)*:
 | 8 | M-8 (*added January 2026, ADR-110; memory ADR-020*) — `Fact.collection` and `RememberRequest.collection`; `RecallFilters.collections` applied before every signal; `RecallRequest.searches` (typed `lex` / `vec` sub-queries, first weighted 2); stage-1 rank fusion per signal list and collection (k = 60, rank bonus, per-collection quota) replacing the cap by fact id, with `fused_norm` on the rerank fallback and degraded path; `StoragePort::erase_collection`; `Service::check_content`; `mem_fact.collection` with its index and the per-scope in-memory embedding cache; the benchmark's per-collection leg | MemoryService.md amendment January 2026; the memory spec set's amendments January 2026 |
 
 **Gate:**
-- `cargo test --manifest-path memory/Cargo.toml` — the default features (`surreal`, `http`): the standalone binaries behave as before.
+- `cargo test --manifest-path memory/Cargo.toml` — *amended 2026-12-19 (ADR-101 item 3, decision 126): the default features are now `sql` and `embedded`; the standalone binaries and the `surreal` and `http` features are removed.*
 - `cargo test --manifest-path memory/Cargo.toml --no-default-features --features sql,embedded` — the component's own suite against the SQLite and the PostgreSQL implementation (ADR-101 item 4; PostgreSQL through the container tool of P7).
 - `cargo clippy --manifest-path memory/Cargo.toml --no-default-features --features sql,embedded -- -D warnings`.
 - In the ordin workspace, once Step 42's manifest points at the changed `memory/`: `cargo deny check licenses advisories sources` passes with no `BUSL-1.1` crate, which shows SurrealDB is out of ordin's build (LicenceCheck.md: SurrealDB is not an exception).
@@ -1632,3 +1632,279 @@ The steps of §4 are built in their dependency order, and every step is built wh
 4. **Gates.** Every gate of §4 and §7 runs with the switches of the build being checked. `make check` also runs once with `--all-features`, so every switch's code stays built and linted; the Architecture Test reads the graph with `--all-features` (ArchitectureTest.md amendment January 2026), and `deny.toml` keeps `[graph] all-features = true`.
 5. **A step and its switch.** A step whose crate a switch names may be built before that switch is turned on in any shipped version; its gate runs as in §4.
 6. **A failed spike.** When a confirmation item that gates a whole step fails (C-17 for Step 41; C-81 for the agent profile), the switch that names the step stays off in every shipped version. No spec changes.
+
+## Amendment 2026-12-07 — Coding runs no longer have a worktree (PB-FBR-1) (ADR-136; plan 34 Phase 1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed"). Source: ADR-136, which supersedes ADR-053's worktree per coding task (ProjectService.md PRJ-FBR-1 to PRJ-FBR-14).
+
+- **PB-FBR-1** Confirmation C-33 (servers in a worktree) no longer gates anything for coding runs (ProjectService.md PRJ-FBR-13); its result is kept as history. Plan 34 carries the implementation of ADR-136.
+
+### Gaps
+
+None.
+
+## 7.19 Ordin drives agents for the person (*added 2026-12-11, ADR-140; Approved by the user 2026-12-11*)
+
+- **PB-DR-1 Depends on §7.17.** ADR-128's steps (PB-AU-2) are built first, or in the same plan, in their order. This section's amendments then apply on top: WorkspaceService WS-DR, OrdinDesktop DSK-DR, CrewOrchestrator CO-DR, OrdinHost OH-DR. PB-AU-1's trials stay as they are.
+- **PB-DR-2 The steps,** each with its own gate of §4, in dependency order:
+  1. PackageInspector PI-DIR-1 and PI-DIR-2.
+  2. UsagePlanner UP-OR-1 to UP-OR-5.
+  3. CrewOrchestrator CO-DR-1 to CO-DR-9.
+  4. OrdinHost OH-DR-1 to OH-DR-9 and OH-DR-12. OH-DR-9 after step 2.
+  5. Ordin's fixed instructions and evaluations in `ordin-agents` (OH-DR-10, OH-DR-11), then `RELEASE_BUNDLED_AGENTS_COMMIT` re-pinned in `release/release.conf`.
+
+  No build switch: the feature is part of the build that carries §7.17.
+- **PB-DR-3 Gate:** `cargo test -p ordin-package-inspector -p ordin-usage-planner -p ordin-crew-orchestrator -p ordin-host -p ordin-workspaces` and the desktop program's tests, the localisation tests, the coordinator evaluations of `ordin-agents` (existing and OH-DR-11's), and the scenarios of every amendment above, all run on the server. The existing crew acceptance tests pass with answering for the person off.
+
+## 7.20 A team workspace stays in step by itself (*added 2026-12-12, ADR-141; Approved by the user 2026-12-12, "yes to all recommendations, then run /breakdown"*)
+
+Source: HLD revision 0.99.1, ADR-141. The amendments are TeamKnowledgeService.md TW-SY-1 to TW-SY-15, CatalogueService.md CAT-TA-1 to CAT-TA-5, PushService.md PSH-SY-1 to PSH-SY-5, WorkspaceService.md WS-SY-1 to WS-SY-7, ServiceApi.md SVC-TW-SY-1 to SVC-TW-SY-4, 2C wire W-SY-1 and W-SY-2, ScreensModule.md SM-TW-SY-1 to SM-TW-SY-8, VisualDesign.md VD-SY-1, OrdinDesktop.md DSK-TW-SY-1 to DSK-TW-SY-4, HomeAndSearch.md HS-TW-SY-1, OrdinHost.md OH-TW-SY-1 and ErrorHandling.md EH-SY-1.
+
+- **PB-SY-1 Depends on §7.14** (PB-TW-1, the team workspace) and on the 2026-12-11 amendments TW-ER and TW-BG, which are built.
+- **PB-SY-2 The steps,** each with its own gate of §4, in dependency order:
+  1. ErrorHandling EH-SY-1 (the registry rows and their sentences) and 2C wire W-SY-1, W-SY-2.
+  2. Push Service PSH-SY-1 to PSH-SY-5, with its migration step 4.
+  3. Workspace Service WS-SY-1 to WS-SY-7, with its migration step 8.
+  4. Team Knowledge Service TW-SY-1 to TW-SY-15, with its migration step 5. G-SY-1 leaves `agents/` unwritten (SA-TEAM-SY-08).
+  5. Service API SVC-TW-SY-1 to SVC-TW-SY-4 and the generated files.
+  6. Home and Search HS-TW-SY-1 (the program's `waiting_items` reading, as PB-TW-1 builds HS-TW-1's).
+  7. Desktop program DSK-TW-SY-1 to DSK-TW-SY-3.
+  8. Screens SM-TW-SY-1 to SM-TW-SY-8 and VisualDesign VD-SY-1 (`i-sync` in `ordin-icons.svg` and `ICON_NAMES`), with the strings in the four catalogues.
+  9. Catalogue Service CAT-TA-1 to CAT-TA-5, then Team Knowledge Service TW-SY-15 and the desktop program's DSK-TW-SY-4 (agent definitions in `agents/`, ADR-141 item 1, *Agents*; OQ-SY-1 decided by the user 2026-12-12). `ordin-catalogue` joins PB-SY-3's `cargo test` list.
+
+  10. *(Added 2026-12-12, ADR-141 revision 0.99.2.)* Dashboards: ErrorHandling EH-SY-2; Journal JA-TD-1 to JA-TD-3 with its migration step 6; Team Knowledge Service TW-SY-16 to TW-SY-19 (step 5's SQL as amended); the desktop program's DSK-TW-SY-5; Screens SM-TW-SY-9. `ordin-journal` joins PB-SY-3's `cargo test` list, and journey 12 adds: A refreshes a dashboard; B holds it with A's numbers and "Refreshed by" line without pressing anything. *(Amended 2026-12-12.)* Step 10 also builds ServiceApi SVC-TW-SY-5 with wire W-SY-3, the desktop program's DSK-TW-SY-6, Screens SM-TW-SY-10 and SM-TW-SY-11, and the Team Knowledge Service's TW-SY-20.
+
+  No build switch: the feature is part of `team-knowledge` (DSK-TW-1).
+- **PB-SY-3 Gate:** `cargo test -p ordin-catalogue -p ordin-team-knowledge -p ordin-push -p ordin-workspaces -p ordin-service-api -p ordin-home-search` and the desktop program's tests, the UI unit tests, the localisation tests (four catalogues), the migration tests of the three new steps, `make doc-ref-check`, and journey 12 of PB-TW-2 extended: A and B on one test Git host; A shares with one local folder copied; B opens and approves the standing card; A edits a page and a workflow; within 120 s plus one 300 s cycle B holds both without pressing anything; both change the same workflow and the later share wins with one `replaced` entry in Team activity; a protected `main` makes the next share wait for review with the review line shown. Every test runs on the test server.
+
+### Gaps
+
+None. G-SY-1 is closed (CatalogueService.md CAT-TA-1 to CAT-TA-5).
+
+## 7.21 The agent builder (*added 2026-12-14, ADR-142; Approved by the user 2026-12-14*)
+
+> derivedFromHld: 0.99.15. All steps build under the `authoring` switch except step 1. Specs: AuthoringService.md AB-1 to AB-24; OrdinHost.md OH-DC-1 to OH-DC-9; AgentModel.md AM-DC-1 to AM-DC-3; Checker.md CHK-DC-1, CHK-RN-1; ServiceApi.md SVC-AB-1 to SVC-AB-4; ScreensModule.md SM-AB-1 to SM-AB-6; ErrorHandling.md EH-AB-1.
+
+1. **Names (CHK-RN-1), every build.** Rename the role write-up reader, its types and module, the bundled OutputContract and every test and test-data use to the role-description names, in one change. Gate: `cargo test -p ordin-checker -p ordin-agent-model -p ordin-resolver`; the no-trace check of step 8, run early over `crates/` and `testdata/`, finds no earlier name.
+2. **The conversation key (AM-DC-1 to AM-DC-3) and the crew check (CHK-DC-1).** Gate: the crates' unit and acceptance tests.
+3. **Authoring Service, interview (AB-1 to AB-12)** in `crates/ordin-authoring`: types, the migration, the interview tools, rendering. Gate: `cargo test -p ordin-authoring`.
+4. **Authoring Service, builder runs (AB-13 to AB-22, AB-24):** run state machine, authority and loop rules, the two catalogues, round records, stops, waivers, the report. Gate: as step 3.
+5. **Ordin Host (OH-DC-1 to OH-DC-8):** `hand_to_agent`, held turns, return, `PersonTurnSource`, `add_reviewer_run`, the migration. Gate: `cargo test -p ordin-host`.
+6. **Service API and screens (SVC-AB-1 to SVC-AB-4, SM-AB-1 to SM-AB-6),** generated types regenerated, four catalogues. Gate: the Service API tests; `npm test` in `apps/desktop/ui`.
+7. **The two bundled agents (AB-23) and Ordin's instructions and evaluations (OH-DC-9)** in `ordin-agents`, written fresh from RFC 32's requirements; re-pin the bundled hash. Gate: the Checker passes both profiles; the coordinator evaluations, old and new, pass.
+8. **Acceptance runs:** RFC 32 acceptance criteria 1 to 22 as journey and integration tests, and the no-trace check of criterion 21 in `make check`, reading its term list from the file named by `ORDIN_TRACE_TERMS_FILE` (a path outside the repository; string; no default; optional), skipped with a notice when the variable is unset.
+
+## Amendment 2026-12-15 — Sub-agents, and the builder in builds for the test feed (PB-SA-1, PB-SA-2) (ADR-143; Approved)
+
+> **Status:** Approved by the user 2026-12-15 ("apply recommendations"). **derivedFromHld:** 0.99.16. Amends PB-REL-6 and PB-REL-28.
+
+- **PB-SA-1 The switch by feed.** `scripts/release/build.sh` and `scripts/release/build-windows-remote.sh` add `--features authoring` for both feeds (*amended 2026-12-31, decision 158; before, for the test feed only*). `scripts/journeys-windows.sh` builds with `authoring` by default (`AUTHORING=0` leaves it out), so the journeys record covers what a release ships, and `make check` runs clippy, the tests and the first start with the switch on.
+- **PB-SA-2 Steps, in order.** Each step's gate is its crates' build, tests and clippy; the full gate and the Windows journeys run once, after step 6.
+  1. AgentModel.md AM-SA-1 to AM-SA-4 (`ordin-agent-model`).
+  2. Checker.md CHK-SA-1 (`ordin-checker`); CatalogueService.md CAT-SA-1 (`ordin-catalogue`).
+  3. PackageCatalogue.md PKG-SA-1 to PKG-SA-6 with the migration (`ordin-package-catalogue`).
+  4. OrdinHost.md OH-SA-1 to OH-SA-5 (`ordin-host`).
+  5. AuthoringService.md AB-SA-1 to AB-SA-4 (`ordin-authoring`, `ordin-agents`), with `RELEASE_BUNDLED_AGENTS_COMMIT` moved to the new agents commit.
+  4a. SessionSupervisor.md SUP-SA-1 to SUP-SA-5 (`ordin-types`, `ordin-session-supervisor`), before the host's OH-SA-3 and OH-SA-4.
+  6. OrdinDesktop.md DSK-SA-1, DSK-SA-2 and PB-SA-1 (`apps/desktop`, `scripts/`); the agent's card shows "Comes with: <names>" from `InstalledAgent.sub_agents`.
+
+**Gaps:** None.
+
+## 7.22 LeanIX (*added 2026-12-18, ADR-148; Approved by the user 2026-12-18; steps rewritten 2026-12-18 for ADR-149, Approved by the user 2026-12-19; step 1 done and step 2a added 2026-12-21 for ADR-150, Approved by the user 2026-12-21*)
+> derivedFromHld: 0.99.19; **step 1's outcome and step 2a: derivedFromHld 0.99.21 (ADR-150; Approved by the user 2026-12-21)**. All steps build under the `leanix` switch. Specs: LeanixAdapter.md; LeanixService.md; IdentityAndCredentials.md ID-LX-1, ID-LX-5 to ID-LX-8; JournalAndArtefactStore.md JR-LX-1; ServiceApi.md SVC-LX-1, SVC-LX-2; ScreensModule.md SM-LX-2 to SM-LX-5; OrdinDesktop.md DSK-LX-1, DSK-LX-2; ArchitectureTest.md ARCH-LX-1; ErrorHandling.md EH-LX-1, EH-LX-2; phase-1-analysis.md SA-LX-1 to SA-LX-12.
+
+*Done 2026-12-18:* the read-only verification spike of the earlier step 1, run on the person's own browser sign-in. Its outcome is phase-1-analysis.md *Verification spike outcome*, and its replies are the fixtures in `crates/ordin-leanix/tests/fixtures/`.
+
+1. **Sign-in window spike (SA-LX-9, SA-LX-10, SA-LX-11; OrdinDesktop.md G-DSK-LX-1; C-115). Done 2026-12-19 to 2026-12-21 (ADR-150).** *Outcome:* the window reads the pass and the renewal pass on macOS (live) and Windows (stand-in page) with an initialisation script; storage is kept apart, survives a restart and is removed; a reload does not renew the pass, so renewal is a request Ordin sends (SA-LX-12); SA-LX-9 and SA-LX-11 held; SA-LX-10 amended; G-DSK-LX-1 closed in DSK-LX-2; the full record is phase-1-analysis.md *Verification spike outcome (2026-12-21)*. *The plan as first written:* a phase of its own, before any step that builds LeanIX code. On a macOS build and a Windows build of a throw-away branch, a window like DSK-LX-2's opens the person's LeanIX page, and the person signs in. The spike records, for each system:
+   - which way of reading the pass works — the `authorization` header of the page's own requests, the page's storage, or a script the window runs — and that it yields a JWT with `exp`;
+   - whether a never-shown window reloads the page and yields a new pass, the organisation sign-in included, and how long that keeps working (the person leaves the program open for over an hour; answered: it yields none);
+   - whether the window's storage is kept apart from the main window's, survives a restart, and can be removed;
+   - with the person's leave only, one check-only create (`validateOnly: true`) to settle SA-LX-11.
+
+   Nothing of the pass is written down: the spike records only that a pass was read and its `exp`. Gate: DSK-LX-2 is amended with the way chosen for each system, G-DSK-LX-1 is closed, SA-LX-9 to SA-LX-11 are marked held or amended, and the user approves that change before step 2. When no way works on one system, the plan stops and the user decides.
+2a. **Renewal request spike (SA-LX-12; LeanixAdapter.md G-LX-1; C-116).** *Added 2026-12-21, ADR-150; Approved by the user 2026-12-21.* A short spike run on the person's control laptop, before the adapter's renewal is built. It records, from the LeanIX page's own renewal request and with nothing of a pass or a renewal pass written down: the values of `client_id`, `grant_type` and `workspace` (non-secret; the `workspace` value is scrubbed if it is the workspace name), and which headers LeanIX requires, found by sending the request without each header in turn. Gate: LeanixAdapter.md §5 step 2 is amended with those values and headers, G-LX-1 is closed, SA-LX-12 is marked held or amended, and the user approves that change before step 2 builds the adapter's renewal. When LeanIX refuses every request Ordin sends outside the page, the plan stops and the user decides. *Run 2026-12-21: `client_id=local`, `grant_type=refresh_token`, `workspace` = the workspace name; `Content-Type` alone is accepted; G-LX-1 closed, SA-LX-12 held.*
+2. **LeanIX Adapter** (`crates/ordin-leanix`), with `FakeSignInWindow` under its `test-support` feature, and **Identity ID-LX-1, ID-LX-5 to ID-LX-8**. Gate: `cargo test -p ordin-leanix -p ordin-identity` (wiremock and the committed fixtures only, no network). The adapter's sign-in, address and Fact Sheet work may be built before step 2a; its renewal (LeanixAdapter.md §5 steps 2 to 4) waits for it.
+3. **Journal JR-LX-1** (migration v7) and **LeanIX Service** (`crates/ordin-leanix-service`), with its migration. Gate: `cargo test -p ordin-journal -p ordin-leanix-service`.
+4. **Wiring and API:** DSK-LX-1, DSK-LX-2, SVC-LX-1, SVC-LX-2, ARCH-LX-1, EH-LX-1, EH-LX-2, with the generated types regenerated. Gate: the Service API tests and the architecture test.
+5. **Screens:** SM-LX-2 to SM-LX-5. Gate: `npm test` in `apps/desktop/ui`, svelte-check included.
+6. **Acceptance:** every Gherkin scenario of LeanixAdapter.md, LeanixService.md and the amendments above, as integration tests against wiremock and `FakeSignInWindow`. No automated test reaches the live workspace. A manual check on the person's computer: connect, leave ordin open for over an hour, and run a read tool without being asked to sign in. The full gate and the Windows build run once, after this step.
+
+**Gaps:** None.
+
+## 7.23 Architecture register and team server (*added 2026-12-22, ADR-151; Draft*)
+> derivedFromHld: 0.99.23. Specs: RegisterService.md; RegisterRuntime.md; TeamServer.md; TeamCarrier.md; TeamKnowledgeServer.md; RemoteApi.md RAPI-TS-1 to RAPI-TS-4; ServerConnector.md SC-TS-1 to SC-TS-3; OrdinServer.md SRV-TS-1 to SRV-TS-3; OrdinDesktop.md DSK-RG-1; ServiceApi.md SVC-RG-1, SVC-TS-1; ScreensModule.md SM-RG-1 to SM-RG-7, SM-TSV-1 to SM-TSV-3; MemoryService.md MS-TS-1; TeamKnowledgeService.md TW-TC-1; SharedTypes.md ST-TS-1; ArchitectureTest.md ARCH-RG-1; ErrorHandling.md EH-RG-1; DatabaseMigrations.md DM-RG-1; Configuration.md CFG-TS-1; phase-1-analysis.md SA-RG-1 to SA-RG-17, SA-TS-1 to SA-TS-8.
+
+1. **Relation catalogue** (settled 22 Dec 2026, user decision to write it now; G-RGS-1 closed). Write the 26-row table of RegisterService.md *Shared Context* as the constants `RELATION_CATALOGUE` and `DEPENDENCY_KINDS` in `ordin-types`, with its cardinality checks and `RGS_RELATION_CARDINALITY`. Gate: `cargo test -p ordin-types` with one test per table row (accepted) and one refused pair for every core type (`RGS_RELATION_NOT_ALLOWED`).
+2. **Shared types ST-TS-1** and **Register Service** (`crates/ordin-register`, switch `register`) with its migration. Gate: `cargo test -p ordin-types -p ordin-register` on the server (draft-state table, history, filter injection, permissions table, connector fixture, the planning core fields and their error rows, and the ten reports: radar movement, roadmap, maturity gap with trend, dependency impact with its 6-step and 2,000-row limits and single points of failure, duplication, and the landscape measures; with the amendment of 2026-12-23, migration 2, the application fit fields and their error rows, and the `portfolio` and `matrix` reports with the matrix limits — twelve reports in all).
+3. **Wiring and screens for the local tier:** DSK-RG-1, SVC-RG-1, SM-RG-1 to SM-RG-10, ARCH-RG-1, EH-RG-1. Gate: Service API tests, the architecture test, `npm test` in `apps/desktop/ui` (the thirteen widgets against a fixture register, including the radar, roadmap, maturity assessment, dependency map and the landscape map's three measures of SM-RG-5 to SM-RG-7, and the application portfolio and the matrix reading its report, SM-RG-8 to SM-RG-10); UX check against 11 §4 and UX-A14.
+4. **Team Carrier with the Git carrier only** and TW-TC-1. Gate: `cargo test -p ordin-team-knowledge` and the existing team workspace journey tests unchanged (criterion 17).
+5. **Team profile:** SRV-TS-1 to SRV-TS-3, RAPI-TS-1 to RAPI-TS-4, Team Server (`crates/ordin-team-server`), CFG-TS-1, DM-RG-1. Gate: server tests against PostgreSQL in testcontainers (pairing and roles, two teams separated, later share wins, feed within 5 s, retention, restore).
+6. **Team server carrier and team memory:** SC-TS-1 to SC-TS-3, the team server carrier, SVC-TS-1, SM-TSV-1 to SM-TSV-3, MS-TS-1. Gate: the one carrier suite against both carriers; move between carriers.
+7. **Register Runtime** (`crates/ordin-register-runtime`) and publish and pull in the Register Service. Gate: stale base refuses the whole change set; agent publish card; a pull never discards a local edit; the ten reports answer on the shared tier with its tier and revision, including a past-date `radar` read from `item_versions.recorded_at`.
+8. **Team Knowledge Server** — G-TKN-1 / C-117 closed 2026-12-24 (ADR-151 note of 2026-12-24); TeamKnowledgeServer.md with TKN-BD-1 to TKN-BD-9 approved 2026-12-24. Gate: on-demand refresh and the access scenarios of TeamKnowledgeServer.md.
+9. **Acceptance and full gate:** every Gherkin scenario above as integration tests; the `make check` journey as an unprivileged user; the full gate and the Windows build once, after this step.
+
+**Gaps:** none. G-TKN-1, G-RGS-1 and G-RGS-2 are settled.
+
+## 7.24 Knowledge pages alongside a Markdown note app (*added 2026-12-14, ADR-152; Approved by the user 2026-12-14*)
+
+> derivedFromHld: 0.99.27. No build switch. Specs: KnowledgeService.md KS-OB-1 to KS-OB-9; ServiceApi.md SVC-KOB-1; ScreensModule.md SM-KN-OB-1 to SM-KN-OB-7. Steps run in this order; step 1 comes first because it proves the existing behaviour before anything changes.
+
+1. **The vault and the round trip (KS-OB-7, KS-OB-8)** in `crates/ordin-knowledge`. Write `testdata/conformance/knowledge-obsidian-vault/` by hand and remove its entry from `scripts/testdata/doc-refs-allow.txt`. Add the two round-trip scenarios to the crate's test rig. A failure here is a defect in the existing ADR-104 code and is fixed in this step. Gate: `cargo test -p ordin-knowledge`.
+2. **Embeds in the page view (KS-OB-1 to KS-OB-4)** with `EmbedView`, `EmbedState`, `PageLinkView.embed` and the limits. Gate: as step 1, with the KS-OB embed scenarios.
+3. **Link targets and headings (KS-OB-5, KS-OB-6)**, with the 50 ms p95 measurement at 500 pages as a test. Gate: as step 1.
+4. **Service API (SVC-KOB-1):** the two catalogue rows, the schema limits and regenerated TypeScript types. Gate: the Service API tests.
+5. **Screens (SM-KN-OB-1 to SM-KN-OB-7)** in `apps/desktop/ui`: the embedded block, the muted states, the link list in the what-you-see editor, the eight strings in the four catalogues. Gate: `npm test` in `apps/desktop/ui`, including the accessibility check.
+6. **Acceptance runs:** RFC 33 acceptance criteria 1 to 12 as integration and screen tests; `make doc-ref-check`.
+
+## 7.25 Target architectures and reference patterns (*added 2026-12-26, ADR-151; Approved by the user 2026-12-26*)
+
+> derivedFromHld: 0.99.30. Specs: SharedTypes.md ST-TP-1, ST-TP-2; RegisterService.md RGS-TP-1 to RGS-TP-14; RegisterRuntime.md RRT-TP-1 to RRT-TP-6; ServiceApi.md SVC-RG-3, SVC-RG-4; ScreensModule.md SM-RG-16 to SM-RG-20; ErrorHandling.md EH-RG-2; DatabaseMigrations.md DM-RG-2; phase-1-analysis.md SA-RG-23 to SA-RG-33. Depends on §7.23 steps 1 to 3 and the shared register. No new crate and no new dependency between crates.
+
+1. **Catalogue rows.** Rows 27 to 30 in `ordin-types` and in the screens' list, the test that compares the two, and the words of `improves` in four languages (ST-TP-2, RGS-TP-1, SM-RG-19). Gate: `cargo test -p ordin-types -p ordin-register`; the register tests of `apps/desktop/ui`.
+2. **Types, codes and the local tier.** ST-TP-1, EH-RG-2, `register` migration 3, and RGS-TP-2 to RGS-TP-8 and RGS-TP-13. Gate: `cargo test -p ordin-types -p ordin-register`, with migration 3 run on a register filled at version 2, and the answers of `search` and the thirteen reports compared before and after records are added.
+3. **Reports.** `target_gap`, `pattern_check` and `roadmap` with `target` (RGS-TP-9 to RGS-TP-12), in the code both tiers share. Gate: the scenario tables of RegisterService.md, one test for each row; the 500-line performance figure on the local tier.
+4. **Tool and Service API.** The three tool actions with their levels and `RGS_PERSON_ONLY`, SVC-RG-3, and the generated TypeScript. Gate: `cargo test -p ordin-register -p ordin-service-api`.
+5. **Shared tier.** `register_runtime` migration 2, RRT-TP-1 to RRT-TP-6, SVC-RG-4, and RGS-TP-14 with the older-server answers. Gate: `cargo test -p ordin-register-runtime -p ordin-register` against `postgres:18.6`, with the older desktop's pull and an older server each played by a test double.
+6. **Screens.** SM-RG-16 to SM-RG-20 in four languages. Gate: the register tests of `apps/desktop/ui`, the catalogue check, and a smoke test by the user before the full gate.
+
+## 7.26 Pictures, order, files and set-up of the architecture register (*added 2026-12-26, ADR-151; Approved by the user 2026-12-26*)
+
+> derivedFromHld: 0.99.31. Specs: SharedTypes.md ST-TP-3, ST-TP-4; RegisterService.md RGS-TP-15 to RGS-TP-18, RGS-IO-1 to RGS-IO-6; RegisterRuntime.md RRT-TP-7, RRT-TP-8; ServiceApi.md SVC-RG-5, SVC-RG-6; OrdinDesktop.md DSK-RG-3 to DSK-RG-6; ScreensModule.md SM-RG-21 to SM-RG-30, SM-IB-1; ErrorHandling.md EH-RG-3; DatabaseMigrations.md DM-RG-3; phase-1-analysis.md SA-RG-34 to SA-RG-44. Depends on §7.25 steps 1 to 6. No new crate and no new dependency between crates.
+
+1. **Types, table text and codes.** ST-TP-3, ST-TP-4, EH-RG-3, DM-RG-3, and row 31 in the screens' list with its words. Gate: `cargo test -p ordin-types -p ordin-register`; the catalogue comparison test.
+2. **Rules and reports.** RGS-TP-15 to RGS-TP-18. Gate: `cargo test -p ordin-types -p ordin-register`, one test for each scenario row, and the 500-line figure of `target_view`.
+3. **Register file, deleting many, extra fields.** RGS-IO-1 to RGS-IO-6. Gate: `cargo test -p ordin-register`, with the round trip of a register holding every kind of item and the damaged files of RGS-IO-2.
+4. **Shared tier.** RRT-TP-7, RRT-TP-8 and publishing in parts. Gate: `cargo test -p ordin-register-runtime -p ordin-register` against `postgres:18.6`.
+5. **Service API and desktop.** SVC-RG-5, SVC-RG-6, DSK-RG-3 to DSK-RG-5, and the generated TypeScript. Gate: `cargo test -p ordin-service-api -p ordin-desktop --features register`, with a PDF read back.
+6. **Pictures.** SM-RG-21 to SM-RG-24. Gate: the register tests of `apps/desktop/ui`, among them layout tests without a browser.
+7. **Roadmap, maturity and set-up.** SM-RG-25 to SM-RG-27. Gate: the register and settings tests of `apps/desktop/ui`.
+8. **Files on screen.** SM-RG-28 to SM-RG-30. Gate: the register tests of `apps/desktop/ui` and the catalogue check.
+9. **Save and Cancel everywhere.** SM-IB-1. Gate: the whole `apps/desktop/ui` suite.
+10. **In every desktop.** DSK-RG-6: the default switches, the comments that name them, and the `Makefile` lines that repeat a default. Gate: `cargo test -p ordin-desktop` with the default switches and with `--no-default-features`; a check that the default build answers `register.status`; then a smoke test by the user on a default build, before the full gate and the Windows build.
+
+## 7.27 Named registers (*added 2026-12-26, ADR-151; Approved*)
+
+> derivedFromHld: 0.99.33. Specs: SharedTypes.md ST-RG-1; RegisterService.md RGS-NR-1 to RGS-NR-9; ServiceApi.md SVC-RG-7, SVC-RG-8; OrdinDesktop.md DSK-RG-7, DSK-RG-8; ScreensModule.md SM-RG-31 to SM-RG-37; ErrorHandling.md EH-RG-4; DatabaseMigrations.md DM-RG-4; phase-1-analysis.md SA-RG-45 to SA-RG-54. Depends on the whole of §7.26. No new crate and no new dependency between crates.
+
+1. **Tables.** ST-RG-1, DM-RG-4 and the codes of EH-RG-4 with their sentences. Gate: the migration tests of DM-RG-4 with rows in all eleven tables, and the ten second figure.
+2. **One register behind one gate.** RGS-NR-2 and RGS-NR-9: `at`, `Register`, every statement by register, and `adopt`. The present behaviour, with one register. Gate: every present test of `ordin-register`; the test that calls each method with the same ids in two registers; the source test.
+3. **Registers and workspaces.** RGS-NR-1, RGS-NR-3 and RGS-NR-4. Gate: `cargo test -p ordin-register`.
+4. **Teams, files and copying.** RGS-NR-5, RGS-NR-7 and RGS-NR-8. Gate: `cargo test -p ordin-register`, with two registers and two teams against a stand-in team server that records what it receives.
+5. **Agents.** RGS-NR-6. Gate: the table of each action, caller and register.
+6. **Service API and desktop.** SVC-RG-7, SVC-RG-8, DSK-RG-7, DSK-RG-8, and the generated TypeScript. The screens send `Main`. Gate: `cargo test -p ordin-service-api -p ordin-desktop`, with the default switches and with none, and the register tests of `apps/desktop/ui`.
+7. **Choosing a register.** SM-RG-31 to SM-RG-33 and SM-RG-37. Gate: the register and settings tests of `apps/desktop/ui`, and the catalogue check.
+8. **Shown registers and copying.** SM-RG-34 to SM-RG-36. Gate: the same, with a PDF read back; then a smoke test by the user, before the full gate and the Windows build.
+
+## 7.28 An agent's write changes what it sends (*added 2026-12-26, ADR-151; Approved*)
+
+> derivedFromHld: 0.99.33. Specs: RegisterService.md RGS-PU-1 to RGS-PU-7; phase-1-analysis.md SA-RG-55 to SA-RG-57. Depends on §7.26. **Built before §7.27**, whose step 2 moves the methods this one changes. No new crate, dependency, table or wire type.
+
+1. **Elements and relations.** RGS-PU-1 to RGS-PU-7 for `upsert`. Gate: `cargo test -p ordin-register`, the scenarios for elements and relations through the tool, and the person's form.
+2. **Planning records.** The same rules for `upsert_planning`. Gate: `cargo test -p ordin-register`, with the present test of what an agent may not do unchanged.
+3. **Acceptance.** An agent's change to one field of a pulled element is published and pulled by a second desktop, against the real team server on `postgres:18.6`. Gate: `cargo test -p ordin-server --features team-profile --test register`, then the full gates.
+
+## 7.29 Architecture principles (*added 2026-12-27, ADR-151; Approved by the user 2026-12-27*)
+
+> derivedFromHld: 0.99.37. Specs: SharedTypes.md ST-AP-1, ST-AP-2; RegisterService.md RGS-AP-1 to RGS-AP-12; RegisterRuntime.md RRT-AP-1 to RRT-AP-4; ServiceApi.md SVC-RG-9; ScreensModule.md SM-RG-38 to SM-RG-44; ErrorHandling.md EH-RG-5; DatabaseMigrations.md DM-RG-5; phase-1-analysis.md SA-RG-58 to SA-RG-69. Depends on §7.28, §7.30 and §7.31, and on §7.27 as §7.31 leaves it. Built after them. No new crate and no new dependency between crates.
+
+1. **Types, tables and codes.** ST-AP-1, ST-AP-2, DM-RG-5 on both engines, and EH-RG-5 with its sentences. Gate: `cargo test -p ordin-types -p ordin-register -p ordin-register-runtime`, with both migrations run on filled databases.
+2. **Rules of the local tier.** RGS-AP-1 to RGS-AP-7 and RGS-AP-11. Gate: `cargo test -p ordin-types -p ordin-register`, one test for each scenario row.
+3. **The check.** RGS-AP-8 to RGS-AP-10, in the code both tiers share. Gate: the same, with the answers of the other reports compared before and after, and the 1 s figure run alone.
+4. **Tool and Service API.** SVC-RG-9, the tool's schema, and the generated TypeScript. Gate: `cargo test -p ordin-register -p ordin-service-api`.
+5. **Shared tier.** RRT-AP-1 to RRT-AP-4. Gate: `cargo test -p ordin-register-runtime -p ordin-register` against `postgres:18.6`, with two desktops.
+6. **Files and copying.** RGS-AP-12. Gate: `cargo test -p ordin-register`.
+7. **Screens.** SM-RG-38 to SM-RG-44 in four languages. Gate: the register tests of `apps/desktop/ui`, the catalogue check, and a smoke test by the user before the full gate.
+
+## 7.30 The register's switch (*added 2026-12-27, ADR-151*)
+
+> derivedFromHld: 0.99.35. Specs: RegisterService.md RGS-SW-1 to RGS-SW-3; OrdinDesktop.md DSK-RG-9, DSK-RG-10; ServiceApi.md SVC-RG-10; ScreensModule.md SM-RG-45 to SM-RG-48; phase-1-analysis.md SA-RG-70 to SA-RG-76. Depends on SM-RG-37 and RGS-NR-6 of §7.27, and not on §7.29. No new crate, table or dependency between crates.
+
+1. **Service.** RGS-SW-1 to RGS-SW-3. Gate: `cargo test -p ordin-register`, one test for each scenario row.
+2. **Setting and start.** DSK-RG-9, DSK-RG-10, SVC-RG-10 and the generated TypeScript. Gate: `cargo test -p ordin-service-api`; `cargo test -p ordin-desktop` with the default switches and with `--no-default-features`; a start with no register, with one, and with the value stored.
+3. **Screens.** SM-RG-45 to SM-RG-48 in four languages. Gate: the settings, tree, agents and register tests of `apps/desktop/ui`, the catalogue check and the check of recorded requests.
+
+## 7.31 One register for each workspace (*added 2026-12-27, ADR-151; Approved by the user 2026-12-27*)
+
+> derivedFromHld: 0.99.36. Specs: SharedTypes.md ST-RG-2; RegisterService.md RGS-OR-1 to RGS-OR-5; ServiceApi.md SVC-RG-11; ScreensModule.md SM-RG-49 to SM-RG-53; ErrorHandling.md EH-RG-6; phase-1-analysis.md SA-RG-77 to SA-RG-82. Replaces step 8 of §7.27 and depends on its steps 1 to 7, and on §7.30. Not on §7.29. No new crate, table, migration or dependency between crates.
+
+1. **Service and commands.** ST-RG-2, RGS-OR-1 to RGS-OR-5, SVC-RG-11, EH-RG-6 and the generated TypeScript. Gate: `cargo test -p ordin-register -p ordin-service-api`; `cargo test -p ordin-desktop` with the default switches and with `--no-default-features`; a start with a stored row of the role `shown`; the table of each tool action and caller; 100 elements copied within the limit, run alone.
+2. **Screens.** SM-RG-49 to SM-RG-53 in four languages. Gate: the register, settings and agents tests of `apps/desktop/ui`, the catalogue check, the check of recorded requests, and a PDF read back; then a smoke test by the user on a build with two registers and two workspaces.
+
+## 7.32 Enlarging and saving pictures of the register (*added 2026-12-27, ADR-151; Approved by the user 2026-12-27*)
+
+> derivedFromHld: 0.99.38. Specs: OrdinDesktop.md DSK-RG-12; ServiceApi.md SVC-RG-12; ScreensModule.md SM-RG-54 to SM-RG-56; phase-1-analysis.md SA-RG-83, SA-RG-84. DSK-RG-11 is built with §7.31. Depends on §7.31 and not on §7.29. No new crate and no table.
+
+1. **Command.** DSK-RG-12, SVC-RG-12 and the generated TypeScript. Gate: `cargo test -p ordin-service-api -p ordin-desktop`, one test for each scenario row.
+2. **Screens.** SM-RG-54 to SM-RG-56 in four languages. Gate: the register tests of `apps/desktop/ui`, with a draw.io file parsed and every line's two ends found; the catalogue check and the check of recorded requests; one saved file of each kind opened in its app.
+
+## 7.33 New documents (*added 2026-12-27; Approved by the user 2026-12-27*)
+
+> derivedFromHld: 0.99.38. Specs: FileService.md FS-ND-1 to FS-ND-3; ServiceApi.md SVC-ND-1; ErrorHandling.md EH-ND-1; ScreensModule.md SM-ND-1 to SM-ND-4; phase-1-analysis.md SA-ND-1, SA-ND-2. Depends on nothing of the register. No new crate and no table.
+
+1. **Service and command.** FS-ND-1 to FS-ND-3, SVC-ND-1, EH-ND-1 and the generated TypeScript. Gate: `cargo test -p ordin-files -p ordin-service-api -p ordin-localisation -p ordin-desktop`, one test for each scenario row.
+2. **Screens.** SM-ND-1 to SM-ND-4 in four languages. Gate: the tree and document tests of `apps/desktop/ui`, the catalogue check, the check of recorded requests, and the keyboard alone.
+
+## 7.34 Functions shown in a workspace (*added 2026-12-28, decision 145; Approved by the user 2026-12-28*)
+
+> derivedFromHld: 0.99.39. Specs: WorkspaceService.md WS-FN-1 to WS-FN-4; DatabaseMigrations.md DM-WS-1; RegisterService.md RGS-SW-4 to RGS-SW-6; OrdinDesktop.md DSK-FN-1, DSK-FN-2; ServiceApi.md SVC-FN-1, SVC-FN-2; ErrorHandling.md EH-FN-1; ScreensModule.md SM-FN-1 to SM-FN-4. Replaces §7.30. One table and one that empties itself; no new crate.
+
+1. **Services and commands.** Everything but the screens, and the generated TypeScript. Gate: `cargo test -p ordin-workspaces -p ordin-register -p ordin-service-api -p ordin-localisation -p ordin-desktop`, one test for each scenario row, and an update from a copy of a data folder of plan 52.
+2. **Screens.** SM-FN-1 to SM-FN-4 in four languages. Gate: the tree, settings and register tests of `apps/desktop/ui`, the catalogue check, the check of recorded requests, and the keyboard alone.
+
+## 7.35 The architecture screens after the smoke test (*added 2026-12-28, decision 144; Approved by the user 2026-12-28*)
+
+> derivedFromHld: 0.99.39. Specs: ScreensModule.md SM-RG-57 to SM-RG-61. After §7.34 step 2, which changes the same tree. No command and no table.
+
+1. **Screens.** SM-RG-57 to SM-RG-61 in four languages. Gate: the register tests of `apps/desktop/ui`, one test for each scenario row; the catalogue check and the check of recorded requests; a PDF of two patterns read back.
+
+## 7.36 Icon buttons throughout, saved views on one page, Knowledge as one row, functions that start shown (*added 2026-12-28, decisions 146 to 148*)
+
+> derivedFromHld: 0.99.40. Specs: WorkspaceService.md WS-FN-5; DatabaseMigrations.md DM-WS-2; ServiceApi.md SVC-FN-3; OrdinDesktop.md DSK-RG-13, DSK-FN-3; ScreensModule.md SM-IB-2, SM-FN-5, SM-KG-1 to SM-KG-3, SM-RG-62. After §7.35. One table is made again; no new crate.
+
+1. **Everything.** Gate: `cargo test -p ordin-workspaces -p ordin-service-api -p ordin-desktop`, the whole suite of `apps/desktop/ui`, the check of recorded requests, and a PDF of every architecture view read back.
+
+## 7.37 The register shared through a repository (*added 2026-12-28, decision 149; approved by the user 2026-12-28*)
+
+> derivedFromHld: 0.99.41. Specs: SharedTypes.md ST-RG-3; ErrorHandling.md EH-RG-7; DatabaseMigrations.md DM-RG-6; TeamKnowledgeService.md TW-RG-1 to TW-RG-5 and TW-TD-1 to TW-TD-3; PushService.md PSH-RG-1; RegisterService.md RGS-GS-1 to RGS-GS-17; ServiceApi.md SVC-RG-13; OrdinDesktop.md DSK-RG-14 to DSK-RG-16; ScreensModule.md SM-RG-63 to SM-RG-68. After the architecture principles (RegisterService.md RGS-AP) are merged, whose database step is 5. No new crate and no new dependency between crates: the program joins the services.
+
+1. **Types, codes and tables.** ST-RG-3, EH-RG-7, DM-RG-6. Gate: `cargo test -p ordin-types -p ordin-localisation -p ordin-register`, with the step run on a copy of a database that has items in every state and a connected team.
+2. **The folder of a repository and the direct push.** TW-RG-1, TW-RG-2, TW-RG-4, PSH-RG-1, and TW-TD-1 to TW-TD-3 for these copies and those of team workspaces. Gate: `cargo test -p ordin-team-knowledge -p ordin-push`, against a bare repository in a local folder, one that refuses pushes by a hook, and an empty one; the existing tests of both crates unchanged.
+3. **Publishing and getting.** RGS-GS-1 to RGS-GS-17, first against a `SharedFolders` in memory that can move the branch, fail and stop at each step, then against step 2's. Gate: `cargo test -p ordin-register`, one test for each scenario row, and the program stopped at each point of RGS-GS-11.
+4. **Commands and the program.** SVC-RG-13, DSK-RG-14 to DSK-RG-16. Gate: `cargo test -p ordin-service-api -p ordin-desktop` with the default switches, with none, and with `team-memory`; two programs on one repository; the server's team profile run as today.
+5. **The offer in a team workspace.** TW-RG-3, TW-RG-5. After step 4. Gate: the team workspace tests, and a team folder with a register opened, got and shared by the build before this section.
+6. **Screens.** SM-RG-63 to SM-RG-68 in four languages. After steps 4 and 5. Gate: the register, team and settings tests of `apps/desktop/ui`, the catalogue check, the check for the words of SM-RG, the check of recorded requests, and the keyboard alone.
+7. **Size and the whole gate.** 5,000 elements and 10,000 relations on the test server: 100 changes published and got, each ≤ 2 s p95, the network left out. Then one full gate, with `make doc-ref-check`.
+
+## 7.38 Principles easier to find (*added 2026-12-28, decisions 139 and 144*)
+
+> derivedFromHld: 0.99.40. Specs: ScreensModule.md SM-RG-69, SM-RG-70. After §7.36 and before the architecture principles are merged. No command and no table.
+
+1. **Screens.** SM-RG-69 and SM-RG-70 in four languages. Gate: the whole suite of `apps/desktop/ui`, one test for each scenario row, the type check, the catalogue check and the check of recorded requests.
+
+## 7.39 Gaps, tickets and regrouping (*added 2026-12-28, decision 150, ADR-153*)
+
+> derivedFromHld: 0.99.42. Specs: phase-2c-shared-types-domain.md D-GR-1; AgentModel.md AM-GR-1; Checker.md CHK-GR; ProjectService.md PRJ-TK; CatalogueService.md CAT-GR; PackageCatalogue.md PKG-GR; AuthoringService.md AB-TK, AB-GR, AB-EX; OrdinHost.md OH-DIR-3, OH-GR, OH-WD-1; SelfImprovement.md SI-GR; ServiceApi.md SVC-GR-1; ScreensModule.md SM-GR, SM-WD-1; ErrorHandling.md EH-GR-1; DatabaseMigrations.md DM-GR-1. Includes and replaces the order of §7.16 (PB-SI-1), whose steps are not built. Every gate runs on the test server.
+
+1. **What must be known first.** No product code. (a) Whether the skill used in a run can be seen on Claude Code and on GitHub Copilot. (b) On a repository made for it: the label calls, the events, the permission of another login as someone with write and with read access, a closed reason, and "Closes #" on a branch that is not the default. (c) Whether `inputs_used` lists the documents of a run on both assistants. Exit: a written answer to each, and the amendments it asks for.
+2. **The whole list of agents.** OH-DIR-3. Stands alone. Gate: `cargo test -p ordin-host`.
+3. **Words.** SM-WD-1, OH-WD-1. Stands alone. Gate: the catalogue check, the test for the word, the whole suite of `apps/desktop/ui`, and every coordinator evaluation.
+4. **Types, format and checks.** D-GR-1, AM-GR-1, CHK-GR, EH-GR-1, EH-GR-2. Gate: `cargo test -p ordin-types -p ordin-agent-model -p ordin-checker -p ordin-localisation`.
+5. **My agents and installed agents.** CAT-GR, PKG-GR, PKG-SI-1 to PKG-SI-3. After 4. Gate: `cargo test -p ordin-catalogue -p ordin-package-catalogue`, with an undo compared byte for byte.
+6. **Tickets.** PRJ-SI-1, PRJ-TK, AB-TK. After 1 and 4. Gate: `cargo test -p ordin-projects -p ordin-authoring` against recorded answers, then one ticket from sending to merging on a repository made for it.
+7. **Test examples and regrouping.** AB-EX, AB-GR, OH-GR-7, OH-GR-8. After 5 and 6. Gate: `cargo test -p ordin-authoring -p ordin-host`, a move, a split and a merge in *My agents* with a saved workflow, and their undo.
+8. **Gaps and their causes.** OH-SI-1, OH-SI-2, OH-GR-1 to OH-GR-6, SelfImprovement.md with SI-GR, `PROPOSALS_ON = false`. After 7. Gate: `cargo test -p ordin-self-improvement -p ordin-host`.
+9. **Commands and screens.** SVC-SI-1, SVC-GR-1, SM-SI-1, SM-GR. After 8; the screens for tickets and *My agents* may follow 7. Gate: `cargo test -p ordin-service-api -p ordin-desktop`, the whole suite of `apps/desktop/ui`, the check of recorded requests, the keyboard alone.
+10. **The evaluation of causes.** OH-GR-9 on both assistants. After 8. Passed → `PROPOSALS_ON = true`. Not passed → it stays off, the rest is delivered, and the result goes to the user. Then one full gate, with `make doc-ref-check`.
+
+## 7.40 Import from LeanIX (*added 2026-12-30, decision 154, ADR-154; Approved by the user 2026-12-30*)
+
+> derivedFromHld: 0.99.46. Specs: LeanixImport.md; RegisterService.md RGS-CI-1 to RGS-CI-9; LeanixAdapter.md LXA-BR-1 to LXA-BR-3; ServiceApi.md SVC-CI-1; OrdinDesktop.md DSK-CI-1; ScreensModule.md SM-CI-1 to SM-CI-7; ArchitectureTest.md ARCH-CI-1; ErrorHandling.md EH-CI-1; DatabaseMigrations.md DM-CI-1. Not at the same time as §7.37, which changes the same crate; either may come first. Every gate runs on the test server, and no automated test contacts LeanIX.
+
+1. **Codes and the column.** EH-CI-1, DM-CI-1. Gate: `cargo test -p ordin-localisation -p ordin-register`, with the step run on a copy of a database that has links.
+2. **The register takes rows from a connector.** RGS-CI-1 to RGS-CI-9; `import_change_set` goes, and its callers in `crates/ordin-register/tests/several_registers.rs`, `crates/ordin-register/tests/local_tier.rs` and `apps/server/tests/register.rs` use the new functions. First a failing test for each of the six defects. After 1. Gate: `cargo test -p ordin-register`, one test for each scenario row, and 5,000 elements with 20,000 relations read and applied in 10 s each.
+3. **Whole types from LeanIX.** LXA-BR-1 to LXA-BR-3. Stands alone. Gate: `cargo test -p ordin-leanix`.
+4. **The import.** LeanixImport.md, ARCH-CI-1. After 2 and 3. Gate: `cargo test -p ordin-leanix-import -p ordin-arch-test`, with a stand-in of 5,000 Fact Sheets.
+5. **Commands and the program.** SVC-CI-1, DSK-CI-1. After 4. Gate: `cargo test -p ordin-service-api -p ordin-desktop` with the default switches and with none.
+6. **Screens.** SM-CI-1 to SM-CI-7 in four languages. After 5. Gate: the whole suite of `apps/desktop/ui`, the catalogue check, the check of recorded requests, and the keyboard alone.
+7. **One import by the person.** On the Mac that can reach LeanIX, into a new register: a first import, a second with nothing changed, and one after a change in LeanIX. It answers SA-CI-03 to SA-CI-06. Then one full gate, with `make doc-ref-check`.

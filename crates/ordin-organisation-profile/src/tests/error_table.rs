@@ -272,19 +272,21 @@ async fn activation_of_a_row_that_is_not_verified() {
     let root = TempRoot::new();
     let pool = migrated_pool(root.path()).await;
     let id = OrganisationProfileId::new();
-    crate::store::insert_fetched(
-        &pool,
-        id,
-        "h..s",
-        &"d".repeat(64),
-        "/tmp/profile",
-        Timestamp::now(),
-    )
-    .await
-    .unwrap();
+    let store = crate::store::open(pool.clone().into());
+    store
+        .insert_fetched(
+            id,
+            "h..s",
+            &"d".repeat(64),
+            "/tmp/profile",
+            Timestamp::now(),
+        )
+        .await
+        .unwrap();
     let doc: OrganisationProfileDocument =
         serde_json::from_slice(&document("1.0.0", json!({}))).unwrap();
-    let error = crate::store::activate(&pool, id, &doc, Timestamp::now())
+    let error = store
+        .activate(id, &doc, Timestamp::now())
         .await
         .unwrap_err();
     assert_code(&error, "PROF_UNVERIFIED_ACTIVATION", false, None);

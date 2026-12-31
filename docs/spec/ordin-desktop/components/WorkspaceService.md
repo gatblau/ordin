@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-103) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (the SharePoint item types are named `SharePointItem`, `SharePointItemRef` and `SharePointVersion`, apart from the Confluence Adapter's `RemoteItem` family, so each has one name in the generated screen types) · amended 2026-01-10 (automatic Confluence publishing off where an agent that can run commands may change a linked folder, SA-WS-AUTO-01 to 03; approved by the user on 2026-01-10; G-AUTO-1 closed by ServiceApi.md SVC-AUTO-1 and ScreensModule.md SM-SF-7 and SM-SF-10, Approved by the user 2026-01-10) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended January 2026 (a team workspace: the results folder, links from a description, waiting grants, WS-TW-1 to WS-TW-9, ADR-121; Approved by the user January 2026) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-02-28 (links filed in the own folder's folders, WS-LF-1 to WS-LF-9; Approved) · amended 2026-02-28 (the Documents tree as groups, WS-GR-1 to WS-GR-13, ADR-130; Approved) · amended 2026-12-06 (workflows may commit to their own branch, WS-CC-1 to WS-CC-6; Approved by the user 2026-12-06) · amended 2026-12-06 (one link by id, WS-LINK-1; Approved by the user 2026-12-06)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.92.0
+> **derivedFromHld:** 0.99.14
 > **Crate:** `ordin-workspaces` · **Build phase:** 6 · **Programs:** D P
 > **Dependencies:** File Service, Confluence Adapter, SharePoint Adapter, Jira Adapter (amended January 2026, ADR-106), Rules Engine, Journal
 
@@ -2093,10 +2093,10 @@ None.
       pub changed_at: Option<Timestamp>, // None until first saved
   }
   ```
-- **WS-PR-2 Migration step 5,** `(5, "principles", include_str!("sql/sqlite_v5.sql"))`, added to `SQLITE_MIGRATIONS`. It only adds tables, so it is not destructive and runs in every build; steps 1 to 4 are not edited. Rollback: forward-only as every step (SA-XC-07); the SQLite backup taken before migrating restores the earlier version.
+- **WS-PR-2 Migration step 9** (amended 2026-12-12, user decision "yes, amend the spec to step 9"; was step 5, which link filing took first, WS-LF-9, followed by steps 6 to 8; WS-SY-7), `(9, "principles", include_str!("sql/sqlite_v9.sql"))`, added to `SQLITE_MIGRATIONS` after step 8. It only adds tables, so it is not destructive and runs in every build; steps 1 to 8 are not edited. Rollback: forward-only as every step (SA-XC-07); the SQLite backup taken before migrating restores the earlier version.
 
   ```sql
-  -- step (5, "principles")
+  -- step (9, "principles")
   CREATE TABLE workspace_principles (
       workspace_id  TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
       kind          TEXT NOT NULL CHECK (kind IN ('principle', 'boundary')),
@@ -2137,7 +2137,8 @@ Feature: A workspace's principles and boundaries (WS-PR-1 to WS-PR-7)
     Then principles returns the same two lists in the same order
 
   Scenario: Edge case — an upgraded workspace (WS-PR-2)
-    Given a store migrated from step 4 holding one workspace
+    Given a store migrated to step 8 holding one workspace
+    When it is migrated to step 9
     Then principles returns empty lists and autonomy_on false
 
   Scenario: Error case — the switch needs a principle (WS-PR-5)
@@ -2562,3 +2563,268 @@ Feature: One link by id (WS-LINK-1)
     When source_link is called with an id no link has
     Then it fails with WS_LINK_NOT_FOUND
 ```
+
+## Amendment 2026-12-07 — Coding runs no longer have a worktree (WS-FBR-1) (ADR-136; plan 34 Phase 1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed"). Source: ADR-136, which supersedes ADR-053's worktree per coding task (ProjectService.md PRJ-FBR-1 to PRJ-FBR-14).
+
+- **WS-FBR-1** No new `coding_task_worktree` place is made (ADR-136); the refusal of such places above stays for places recorded by earlier versions.
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-11 — A workspace answers for the person by default, with or without principles (WS-DR-1 to WS-DR-2) (ADR-140; Approved 2026-12-11)
+
+> **Status:** Approved by the user 2026-12-11 ("approve, most capable, run /breakdown"). Source: RFC 30, HLD ADR-140 item 1 (revision 0.98.0). **derivedFromHld:** 0.98.0. Amends WS-PR-1, WS-PR-2 and WS-PR-5 (not yet built). Nothing stored is migrated.
+>
+> Evidence read: this file's WS-PR-1 to WS-PR-7 (above).
+
+- **WS-DR-1 On by default.** A workspace with no row in the autonomy table reads `autonomy_on: true` (was `false`, WS-PR-2). WS-PR-1's "never true while `principles` is empty" is withdrawn: `autonomy_on` may be true with no principle, because Ordin's guidelines then apply (OrdinHost.md OH-DR-3).
+- **WS-DR-2 No refusal for an empty list.** `set_autonomy(workspace_id, true)` with no principle succeeds (WS-PR-5's `WS_AUTONOMY_NEEDS_PRINCIPLE` is withdrawn and the code is not registered). `set_principles` with empty lists leaves `autonomy_on` as it is.
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: On by default (WS-DR-1, WS-DR-2)
+  Scenario: A new workspace answers for the person
+    Given a workspace with no principles stored
+    When principles(workspace_id) is read
+    Then autonomy_on is true and principles is empty
+  Scenario: Turning it on with no principle succeeds
+    When set_autonomy(workspace_id, true) is called with no principle stored
+    Then it succeeds
+  Scenario: Turning it off is kept
+    Given set_autonomy(workspace_id, false) was called
+    Then principles(workspace_id) reads autonomy_on false
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-12 — Copied local folders of a team workspace (WS-SY-1 to WS-SY-7) (ADR-141; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("yes to all recommendations, then run /breakdown"), after the Phase 6 audit of 2026-12-12 passed; ADR-141 approved 2026-12-12 ("approve, run /spec"). **derivedFromHld:** 0.99.1. Source: ADR-141 item 1 (*Local document folders*: offered for copying into the team folder; files over 50 MB and folders over 500 MB stay on this computer). Counterpart: `TeamKnowledgeService.md` TW-SY-1, TW-SY-2, TW-SY-9, TW-SY-14 (its `TeamWorkspaces` additions). The pattern is the results folder's (WS-TW-1, WS-TW-3, WS-TW-4): a `working_copy` place under ordin's reserved folder, written from the team with `store_fetched`, watched for this person's changes. Every other rule stays in force.
+>
+> Evidence read: WS-TW-1 to WS-TW-9 and the migration step 4 tables (`team_results_folders`, `team_result_files`); `SourceLink { id, workspace_id, kind, origin_location, display_name, place_id, state, … }`, `SourceLinkKind::LocalFolder`, `remove_link`, `grants` → `FolderGrant { grantee, place_id, access, … }`, `set_grant`; FileService.md (`list_folder(place_id, folder, sort, cursor) → Page<FileEntry>`, a folder entry's path ending with `/`; `read_file`; `store_fetched` into a `working_copy` place only; `current_version`; `move_to_bin`; `add_place`; `watch`); `crates/ordin-workspaces/src/sql/` (`sqlite_v1.sql` to `sqlite_v7.sql`).
+
+```rust
+pub struct LocalFolderSurvey {
+    pub files: u32, pub total_bytes: u64,                       // files ≤ 50 MiB, which would be copied
+    pub too_large: Vec<(String /* path */, u64 /* bytes */)>,   // files over 50 MiB
+    pub folder_too_large: bool,                                 // total_bytes > 500 MiB
+    pub unshareable_paths: u32,                                 // files whose path breaks WS-TW-9 (never copied)
+}
+pub struct LocalFolderCopied { pub place: Place, pub copied: u32, pub left_here: Vec<String> }
+pub struct TeamDocumentsFolder { pub key: String, pub place_id: PlaceId, pub name: String }
+pub struct TeamDocumentFile { pub key: String, pub path: String, pub sha256: Sha256Hex, pub size_bytes: u64, pub removed: bool }
+pub const TEAM_DOCUMENT_MAX_BYTES: u64 = 52_428_800;           // 50 MiB
+pub const TEAM_DOCUMENTS_FOLDER_MAX_BYTES: u64 = 524_288_000;  // 500 MiB
+```
+
+`WorkspaceError` gains `#[error("WS_FOLDER_TOO_LARGE")] FolderTooLarge` and `#[error("WS_DOCUMENTS_FOLDER_NOT_FOUND")] DocumentsFolderNotFound`, both permanent.
+
+- **WS-SY-1 The team documents folder** (`make_team_documents_folder(id, key, name)`, `team_documents_folders(id)`). The workspace must be active (`WS_NOT_ACTIVE`); a `team_results_folders` row with `ended_at` NULL must exist, else `WS_NOT_TEAM`; `key` 36 characters, `name` 1–120 characters (`Invalid("SRC_NAME_INVALID")`). A `team_documents_folders` row for `(id, key)` with `ended_at` NULL → its place (idempotent; a changed `name` renames the place with `files.rename_place`). Otherwise create `<documents>/ordin/Linked copies/team-documents-<WorkspaceId>/<key>/`, `files.add_place(AddPlace { path, friendly_name: Some(name), kind: PlaceKind::WorkingCopy })`, insert `workspace_places` and the row, `files.watch([place])`. A `FileError` → `WS_FILES_FAILED`, nothing stored. Journal `team_documents_folder_made {workspace_id}`. `team_documents_folders(id)` → the rows with `ended_at` NULL, by `name`.
+- **WS-SY-2 The survey** (`survey_local_folder(id, link)`). The link must be a `LocalFolder` link of `id` in state `Active` with a `place_id` (else `WS_LINK_NOT_FOUND`). Walk the place with `files.list_folder(place, folder, FolderSort::NameAsc, cursor)` from `""`, page by page and into every entry whose path ends with `/`, at most 100,000 entries (more → `folder_too_large = true`). Each file whose path breaks WS-TW-9 counts in `unshareable_paths`; each file over `TEAM_DOCUMENT_MAX_BYTES` goes to `too_large`; the others count in `files` and `total_bytes`. `folder_too_large = total_bytes > TEAM_DOCUMENTS_FOLDER_MAX_BYTES`. Nothing is stored.
+- **WS-SY-3 Copying** (`copy_local_folder(id, link, key)`). The survey of WS-SY-2; `folder_too_large` → `WS_FOLDER_TOO_LARGE`, nothing changed. Then WS-SY-1 with the link's `display_name`; each surveyed file ≤ 50 MiB with a WS-TW-9 path: `files.read_file(link_place, path)` then `files.store_fetched(team_place, path, bytes, None, now)`, recorded in `team_document_files` with `sha256`, `synced_sha256` NULL and `sent_sha256` NULL (unsent). Then each grant of `grants(id)` on the link's place → `set_grant(id, grantee, team_place, Some(access))`; then `remove_link(link)` (its grants go with it). The folder on disk and its files are not changed. A failure before `remove_link` → the team place and its rows are removed again (`files.remove_place`), the link is unchanged, `WS_FILES_FAILED`. Returns `LocalFolderCopied { place, copied, left_here: <too_large paths, then unshareable paths> }`. Journal `local_folder_copied {workspace_id, files}`; append `workspace_changed`.
+- **WS-SY-4 Changes here** (as WS-TW-3 for the results folder). A `PlaceChange` on a team documents folder's place: `Created` or `Modified` → `files.current_version(place, path)`; its hash equal to the row's `synced_sha256` → nothing; else upsert `team_document_files { workspace_id, key, path, sha256, size_bytes, changed_at }`. `Removed` → the row is kept with `removed = 1`, so the next share deletes the file from the team folder; `Renamed { from }` → `from` marked removed and `path` upserted. `unsent_documents(id)` → rows whose `sha256` differs from `sent_sha256` or that are `removed = 1` with `sent_sha256` set, by `key` then `path` (a removed row carries `removed: true` and `size_bytes = 0`). `read_document(id, key, path)` → `files.read_file(place, path)?.bytes`. `mark_documents_sent(id, sent)` → `sent_sha256` per row; a removed row that is sent is deleted. Paths follow WS-TW-9 (`WS_RESULT_PATH_INVALID`); an unknown `key` → `WS_DOCUMENTS_FOLDER_NOT_FOUND`.
+- **WS-SY-5 Documents from the team.** `store_team_document(id, key, path, bytes)`: WS-TW-9 (`WS_RESULT_PATH_INVALID`); `bytes.len()` ≤ `TEAM_DOCUMENT_MAX_BYTES`, else `WS_FILE_TOO_LARGE`; `files.store_fetched(place, path, bytes, None, now)` → its hash written as `sha256`, `sent_sha256` and `synced_sha256`, so WS-SY-4 ignores the change it causes. `remove_team_document(id, key, path)` → `files.move_to_bin(place, path)` (restorable from ordin's Bin) and the row deleted. A `FileError` → `WS_FILES_FAILED`.
+- **WS-SY-6 The end of a team workspace.** `end_team` (WS-TW-7) also sets `ended_at` on every `team_documents_folders` row of the workspace and deletes its `team_document_files` rows; each team documents folder stays a place of the workspace with every file and grant, as an ordinary folder. `delete_from_bin` (WS-TW-8) also deletes both tables' rows in its transaction.
+- **WS-SY-7 Migration** — the next step after the latest in `SQLITE_MIGRATIONS` (`crates/ordin-workspaces/src/sql/` holds steps 1 to 7, so step 8 at the time of writing), `(8, "team documents", include_str!("sql/sqlite_v8.sql"))`:
+
+  ```sql
+  CREATE TABLE team_documents_folders (
+      workspace_id  TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+      key           TEXT NOT NULL CHECK (length(key) = 36),
+      place_id      TEXT NOT NULL,
+      name          TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 120),
+      created_at    TEXT NOT NULL,
+      ended_at      TEXT,
+      PRIMARY KEY (workspace_id, key)
+  );
+  CREATE TABLE team_document_files (
+      workspace_id   TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+      key            TEXT NOT NULL,
+      path           TEXT NOT NULL CHECK (length(CAST(path AS BLOB)) BETWEEN 1 AND 1024),
+      sha256         TEXT NOT NULL CHECK (length(sha256) = 64),
+      size_bytes     INTEGER NOT NULL CHECK (size_bytes >= 0),
+      sent_sha256    TEXT,
+      synced_sha256  TEXT,
+      removed        INTEGER NOT NULL DEFAULT 0 CHECK (removed IN (0,1)),
+      changed_at     TEXT NOT NULL,
+      PRIMARY KEY (workspace_id, key, path),
+      FOREIGN KEY (workspace_id, key) REFERENCES team_documents_folders(workspace_id, key) ON DELETE CASCADE
+  );
+  ```
+
+  Additive (two new tables); forward-only with the pre-migration backup (SA-XC-07). WS-PR-2 (ADR-128) named step 5, which `sqlite_v5.sql` already holds for link filing (WS-LF-9); ADR-128's tables take the next free step, step 9 (WS-PR-2 as amended 2026-12-12).
+
+**Callers** (additions): every method above — the Team Knowledge Service, through the program's `TeamWorkspaces` implementation, one for one (OrdinDesktop.md DSK-TW-SY-1).
+
+### Error Table (rows added)
+
+| Condition | Code | Retryable |
+|---|---|---|
+| The folder holds more than 500 MiB to copy | `WS_FOLDER_TOO_LARGE` | no |
+| No team documents folder with that key | `WS_DOCUMENTS_FOLDER_NOT_FOUND` | no |
+| The workspace is not a team workspace | `WS_NOT_TEAM` (existing) | no |
+| A path breaks WS-TW-9 | `WS_RESULT_PATH_INVALID` (existing) | no |
+| A document from the team over 50 MiB | `WS_FILE_TOO_LARGE` (existing) | no |
+| The File Service failed | `WS_FILES_FAILED` (existing) | as the File Service says |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Workspace Service — copied local folders (ADR-141)
+
+  Scenario: Happy path — a local folder is copied and its grants follow (WS-SY-3)
+    Given team workspace W links the local folder "Contracts" with 2 files and the agent "Supplier analyst" holds read and change on it
+    When copy_local_folder is called for that link with a new key
+    Then a team documents folder "Contracts" holds the 2 files, both unsent
+    And "Supplier analyst" holds read and change on it
+    And the local folder link is removed and the folder on disk is unchanged
+
+  Scenario: Error — a folder over 500 MiB (WS-SY-3)
+    Given the local folder "Scans" holds 620 MiB of files of 10 MiB each
+    When copy_local_folder is called for it
+    Then it fails with WS_FOLDER_TOO_LARGE and the link is unchanged
+
+  Scenario: Edge case — a file from the team is not sent back (WS-SY-5)
+    When store_team_document stores "terms.md" in the folder with key K
+    Then unsent_documents does not list "terms.md"
+
+  Scenario: Edge case — a file removed here is sent as a removal (WS-SY-4)
+    Given "terms.md" was sent to the team
+    When the person deletes it from the team documents folder
+    Then unsent_documents lists "terms.md" as removed
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-14 — A team workspace's principles and boundaries are shared; the switch stays here (WS-PR-8) (decision 118, revision 0.99.12; TeamKnowledgeService.md TW-SY-29, TW-SY-30; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("yes, share the principles and keep the switch personal", then "boundaries must be shared too, same rules as principles"). **derivedFromHld:** 0.99.12. Source: decision 118, ADR-141 item 10. Amends WS-PR-6; every other rule stays in force.
+
+- **WS-PR-8 Shared lists, personal switch (amends WS-PR-6).**
+  1. In a team workspace, the principles and boundaries are written to the team folder by the Team Knowledge Service (TeamKnowledgeService.md TW-SY-29) and may be replaced from it (TW-SY-30). WS-PR-6's "never shared" no longer holds for the two lists. In a workspace that is not a team workspace, nothing changes.
+  2. The switch (`workspace_autonomy`) is kept only in this computer's store and is never shared, published or sent to a team's server, as WS-PR-6 says; no sync reads or writes it.
+  3. `set_shared_principles(workspace_id, principles: Vec<String>, boundaries: Vec<String>) -> Result<WorkspacePrinciples, WorkspaceError>` replaces both lists exactly as WS-PR-4 does (same checks, same `WS_PRINCIPLES_INVALID`, `Active` only, the screens told), logs `workspaces.principles_taken_from_team { workspace_id, principles, boundaries }` (counts only) instead of `workspaces.principles_saved`, and never touches `workspace_autonomy`. It is offered to the Team Knowledge Service through its `TeamWorkspaces` port and to no command, so neither an agent nor a screen can call it.
+  4. `workspaces.set_principles` stays a person-only command (WS-PR-4); an agent still cannot change the lists or the switch.
+
+### Error Table (no new code)
+
+| Condition | Code | Retryable |
+|---|---|---|
+| The team's lists break WS-PR-4's checks | `WS_PRINCIPLES_INVALID` | No |
+
+
+## Amendment 2026-12-14 — Linked repositories named by their remote address for the team (WS-CC-7) (decision 120, revision 0.99.14; TeamKnowledgeService.md TW-SY-33; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("yes, check and fix it"). **derivedFromHld:** 0.99.14. Source: decision 120, ADR-141 item 13. Additive to WS-CC-1 to WS-CC-6; every other rule stays in force.
+
+- **WS-CC-7 A repository's team address.**
+  1. `team_repositories(workspace_id) → [TeamRepository { source_link_id, place_id, host_name, repository, branch, display_name }]`: one entry per active `git_repository_folder` link whose folder's `origin` parses as Internal Logic 10.2 states (any host name, not only GitHub and GitLab), in the links' order. `repository` is `owner/name` without `.git`; `branch` is the branch `HEAD` names, else `main`; it never returns a path, a user part or a token.
+
+## Amendment 2026-12-17 — A file from an agent's own folder saved with the results (WS-AF-1) (user decision 2026-12-17; Approved 2026-12-17)
+
+> Counterpart: OrdinHost.md OH-AF-1. Additive; every other rule stays in force.
+
+- **WS-AF-1 `save_from_agent_folder(workspace_id, name, bytes, by: RunId) → PlaceFileRef`.** Saves as `save_generated` does (Internal Logic 10a.2: `Results/` of the own folder, or the results folder's root in a team workspace, WS-TW-2; " (2)" and up on a taken name; `WS_FILE_TOO_LARGE`, `WS_FILE_NAME_INVALID` as there), with origin `run` {run_id: `by`, tool: `agent_folder`}, then signals the workspace changed. No journal entry.
+
+```gherkin
+  Scenario: Two files of one name from an agent's own folder (WS-AF-1)
+    Given a team workspace with a results folder
+    When report.md is saved twice from an agent's own folder
+    Then the results folder holds report.md and report (2).md
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-18 — A burst of results refreshes the screens once (WS-TW-10, WS-TW-11) (user decision 2026-12-18: one agent save of 18 files sent 18 `workspace_changed`, each re-reading every screen of the workspace, and the screens' reads starved the database; Approved 2026-12-18)
+
+> Additive to WS-TW-3; every other rule stays in force.
+
+- **WS-TW-10 One `workspace_changed` per burst.** A results-folder change that WS-TW-3 records, removes or renames does not send `workspace_changed` at once. The first such change of a workspace starts a wait of 500 ms; further results-folder changes of that workspace within the wait send nothing of their own; when the wait ends, exactly one `workspace_changed` is sent for the workspace. A change after that starts a new wait. Every other change of the service keeps sending its `workspace_changed` at once.
+- **WS-TW-11 A folder is not a result.** A `Created` or `Modified` change in a results folder whose path names a folder on disk records nothing and is not an error; the folder's files arrive as changes of their own and are recorded by WS-TW-3. Before this rule such a change failed with `FVER_PATH_INVALID` and was logged `background_failed` `result_change` `WS_FILES_FAILED`.
+
+```gherkin
+Scenario: WS-TW-10 a burst of results sends one workspace_changed
+  Given a team workspace with a results folder
+  When an agent saves 18 files into it within one second
+  Then all 18 are recorded with the agent's run
+  And exactly one workspace_changed is sent for the workspace
+  And a file saved later sends one more
+
+Scenario: WS-TW-11 a folder made in the results folder is not a result
+  Given a team workspace with a results folder
+  When the folder "parts" is made in it
+  Then no result is recorded and no background failure is logged
+  And a file saved in "parts" is recorded as "parts/one.md"
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — Functions shown in a workspace (WS-FN-1 to WS-FN-4) (decision 145; UX-A125; Approved)
+
+> **Status:** Approved by the user 2026-12-28. derivedFromHld: 0.99.39 (decision 145). Additive. Counterparts: DatabaseMigrations.md DM-WS-1; ServiceApi.md SVC-FN-1, SVC-FN-2; OrdinDesktop.md DSK-FN-1, DSK-FN-2; ScreensModule.md SM-FN-1 to SM-FN-4.
+
+- **WS-FN-1 The functions.** `WorkspaceFunction` = `Architecture | Minutes | Email | Telegram | Slack` (snake_case on the wire). A workspace shows a function when its row in `workspace_functions` has `shown = 1`; no row is off. Documents, Code, Agents, Workflows, Dashboards, Running now, Team activity, Knowledge and Memory are always shown and are not functions of this list.
+- **WS-FN-2 Reading and writing.** `functions(workspace_id) -> Vec<WorkspaceFunction>` answers those that are shown, in the order of WS-FN-1. For a workspace that is still undecided (WS-FN-4) it answers every function but those the person has switched off. `set_function(workspace_id, function, on)` writes the row and sends `workspace_changed`. The value it already has changes nothing and sends nothing. Whether a function may be switched off is decided by the program (DSK-FN-2) before this call.
+- **WS-FN-3 New workspaces.** A workspace that is created, or joined from a team, has no row, so all five are off.
+- **WS-FN-4 The first value of workspaces that exist.** `undecided_functions()` answers the workspaces named in `workspace_functions_undecided` (DM-WS-1): those that existed when step 10 ran. `decide_functions(workspace_id, shown)` writes the rows that are not there yet, so a choice the person made first stays, and takes the workspace off that list, in one transaction, so it is decided once. The rows go with the workspace when it is deleted; a workspace in the Bin keeps them.
+
+| Condition | Code | Retryable |
+|---|---|---|
+| The workspace is unknown | `WS_NOT_FOUND` | No |
+| The workspace is archived or in the Bin, on `set_function` | `WS_NOT_ACTIVE` | No |
+| The database cannot be read or written | `WS_DATASTORE_UNAVAILABLE`; nothing is stored | Yes |
+
+```gherkin
+Feature: Functions shown in a workspace (WS-FN-1 to WS-FN-4)
+  Scenario: Happy path — one workspace only
+    Given two workspaces with no function shown
+    When Architecture is switched on in the first
+    Then functions answers Architecture for the first and nothing for the second
+  Scenario: Edge case — decided once
+    Given a workspace that was decided with Minutes shown and is then switched to show nothing
+    When the program starts again
+    Then undecided_functions does not name it and it shows nothing
+  Scenario: Error path — an archived workspace
+    When a function is switched on in an archived workspace
+    Then WS_NOT_ACTIVE is returned and no row is written
+```
+
+- **Security:** the list decides what is shown and which tools are offered; it gives no access. No agent tool changes it.
+- **Observability:** `workspace.function_set { workspace_id, function, on }` at info.
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — Agents, Dashboards and Knowledge can be hidden (WS-FN-5) (decision 146; UX-A126)
+
+> **Status:** Built at the user's request of 2026-12-28; for the user's approval with the test app. derivedFromHld: 0.99.40 (decisions 146, 148). Amends WS-FN-1 to WS-FN-4. Counterparts: DatabaseMigrations.md DM-WS-2; ServiceApi.md SVC-FN-3; OrdinDesktop.md DSK-FN-3; ScreensModule.md SM-FN-5.
+
+- **WS-FN-5 Functions that start shown.** `WorkspaceFunction` = `Agents | Architecture | Dashboards | Minutes | Email | Telegram | Slack | Knowledge`, in this order. `Agents`, `Dashboards` and `Knowledge` start shown: with no row they are shown, in a new workspace and in one that existed before, and only a row with `shown = 0` hides them. The other five are as in WS-FN-1 to WS-FN-4. `decide_functions` writes no row for the three. `Knowledge` is the row that holds the wiki and the memory (ScreensModule.md SM-KG-1). Documents, Code, Workflows, Running now and Team activity stay outside the list.
+
+| Condition | Code | Retryable |
+|---|---|---|
+| As WS-FN-1 to WS-FN-4 | as there | as there |
+
+```gherkin
+Feature: Functions that start shown (WS-FN-5)
+  Scenario: Happy path — agents hidden, and shown again
+    Given two new workspaces
+    When Agents is hidden in the first
+    Then the first shows Dashboards and Knowledge and the second shows all three
+  Scenario: Edge case — a computer that had made its choices
+    Given Minutes is shown and Architecture hidden
+    When step 11 runs
+    Then both choices are as they were, and Agents, Dashboards and Knowledge are shown
+  Scenario: Error path — an archived workspace
+    When Agents is hidden in an archived workspace
+    Then WS_NOT_ACTIVE is returned and nothing is stored
+```
+
+**Gaps:** None.

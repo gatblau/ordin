@@ -292,8 +292,14 @@ grep -q 'tauri build' "$SHIM_LOG" && ok "make release ran the build" || bad "mak
 # --- the disk image (PB-REL-37): the app only, no Applications link, made by hdiutil after Tauri's app
 grep -qx 'DMG_HOLDS=ordin.app ' "$SHIM_LOG" && ok "the disk image holds ordin.app and no Applications link" || bad "the disk image holds ordin.app and no Applications link ($(grep '^DMG_HOLDS=' "$SHIM_LOG"))"
 grep -q 'hdiutil create -volname Open ordin -srcfolder' "$SHIM_LOG" && ok "the disk image is named Open ordin" || bad "the disk image is named Open ordin"
-grep -q 'cargo tauri build --config .* --bundles app$' "$SHIM_LOG" && ok "on macOS Tauri builds the app only" || bad "on macOS Tauri builds the app only"
+grep -Eq 'cargo tauri build --config .* --bundles app( --features authoring)?$' "$SHIM_LOG" && ok "on macOS Tauri builds the app only" || bad "on macOS Tauri builds the app only"
 [ ! -e "$T/out/latest.json" ] && ok "PUBLISH=0 published nothing" || bad "PUBLISH=0 published nothing"
+# --- the agent builder is in the builds for both feeds (PB-SA-1)
+grep -q 'cargo tauri build .* --features authoring$' "$SHIM_LOG" && ok "a build for the test feed has the agent builder" || bad "a build for the test feed has the agent builder"
+rm -rf "$T/out" "$T/bundle"
+run release.sh VERSION=1.2.3 PUBLISH=0 RELEASE_CHANNEL=real "${KEYENV[@]}" "${ALLOW[@]}"
+expect_pass "a build for the real feed passes"
+grep -q 'cargo tauri build .* --features authoring$' "$SHIM_LOG" && ok "a build for the real feed has the agent builder" || bad "a build for the real feed has the agent builder"
 rm -rf "$T/out" "$T/bundle"
 run release.sh VERSION=1.2.3 PUBLISH=0 SHIM_HDIUTIL_FAIL=1 "${KEYENV[@]}" "${ALLOW[@]}"
 expect_fail "a failing hdiutil stops the build" "hdiutil could not make the disk image"
@@ -544,7 +550,7 @@ expect_pass "the Windows installer is built on the Mac with the licence answer"
 grep -q 'make -C .* check XWIN=$' "$SHIM_LOG" && ok "the gate runs without the licence answer" || bad "the gate runs without the licence answer"
 grep -q 'make -C .* desktop-build-inputs-windows XWIN=1$' "$SHIM_LOG" && ok "the Windows inputs are built with cargo-xwin's licence answer" || bad "the Windows inputs are built with cargo-xwin's licence answer"
 grep -q 'make -C .* desktop-build-inputs XWIN=' "$SHIM_LOG" && bad "the cross build does not build the Mac's inputs after the gate" || ok "the cross build does not build the Mac's inputs after the gate"
-grep -q 'cargo tauri build --config .* --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis$' "$SHIM_LOG" \
+grep -Eq 'cargo tauri build --config .* --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis( --features authoring)?$' "$SHIM_LOG" \
   && ok "tauri builds the NSIS installer with the cargo-xwin runner" || bad "tauri builds the NSIS installer with the cargo-xwin runner"
 grep -qx 'XWIN_ACCEPT_LICENSE=1' "$SHIM_LOG" && grep -qx "XWIN_CACHE_DIR=$XCACHE" "$SHIM_LOG" \
   && ok "tauri's build gets the licence answer and the cache folder" || bad "tauri's build gets the licence answer and the cache folder"
@@ -781,6 +787,7 @@ echo b > "$REPO/b.txt"; git -C "$REPO" add b.txt; git -C "$REPO" "${GIT_ID[@]}" 
 COMMIT_B="$(git -C "$REPO" rev-parse HEAD)"
 run build.sh VERSION=1.2.3 "${KEYENV[@]}" "${ALLOW[@]}" "${EV[@]}"
 expect_fail "a commit with no record stops release-build, naming it" "there is no record that the gate passed on commit $COMMIT_B"
+expect_fail "a commit with no record names the test versions' way round it" "for a test version, RELEASE_GATE=none"
 printf '%s' "$OUTPUT" | grep -qF "make gate-record" && ok "the refusal says how to record the gate" || bad "the refusal says how to record the gate"
 expect_no_calls "a commit with no record built nothing" 'make|tauri build'
 git -C "$TESTBOX" fetch -q origin && git -C "$TESTBOX" checkout -q --detach "$COMMIT_B"
@@ -788,6 +795,7 @@ run_at "$TESTBOX" gate-record.sh
 expect_pass "gate-record records the second commit"
 run build.sh VERSION=1.2.3 "${KEYENV[@]}" "${ALLOW[@]}" "${EV[@]}"
 expect_fail "a commit whose gate passed but whose journeys have no record stops release-build" "there is no record that the journeys passed on commit $COMMIT_B"
+expect_fail "a commit with no journeys record names the test versions' way round it" "for a test version, give RELEASE_GATE=none"
 expect_no_calls "a commit with no journeys record built nothing" 'make|tauri build'
 run check.sh VERSION=1.2.3
 expect_pass "RELEASE_GATE=local passes on a commit with no record"

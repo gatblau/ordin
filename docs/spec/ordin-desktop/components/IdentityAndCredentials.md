@@ -1604,3 +1604,148 @@ Feature: Microsoft 365 through the build's own app (ID-MS-BUILT-1 to ID-MS-BUILT
 ### Gaps
 
 None.
+
+## Amendment 2026-12-18 — The LeanIX credential (ID-LX-1 to ID-LX-4) (ADR-148; Approved; ID-LX-2 and ID-LX-3 superseded by ID-LX-5 and ID-LX-6, ADR-149)
+
+> Approved by the user 2026-12-18. derivedFromHld: 0.99.18. ADR-148.
+
+- **ID-LX-1 `CredentialKind::Leanix`.** `CredentialKind` gains `Leanix` (serde `leanix`), desktop only. One active LeanIX credential per person.
+- **ID-LX-2** *Superseded 2026-12-18 by ID-LX-5 (ADR-149): no LeanIX secret is kept.*
+- **ID-LX-3** *Superseded 2026-12-18 by ID-LX-6 (ADR-149).*
+- **ID-LX-4** *Amended 2026-12-18 by ID-LX-8 (ADR-149).* `report_refused` and `sign_out` serve LeanIX unchanged; the nine `identity.*` commands stay nine.
+
+### Error Table (rows added)
+
+The rows of ID-LX-2 are replaced by those of ID-LX-5 below.
+
+**Gaps:** None.
+
+## Amendment 2026-12-18 — LeanIX address kept with no secret (ID-LX-5 to ID-LX-8) (ADR-149; Approved; ID-LX-7 and ID-LX-8 amended 2026-12-21 by ADR-150, Approved 2026-12-21)
+
+> Approved by the user 2026-12-19; **ID-LX-7 and ID-LX-8 amended 2026-12-21 (ADR-150; Approved by the user 2026-12-21)**: wording only, derivedFromHld: 0.99.21; Identity still keeps only the address and no secret. derivedFromHld of the rest: 0.99.19. ADR-149 (supersedes ADR-148 decision 1). Replaces ID-LX-2 and ID-LX-3 and amends ID-LX-4. ID-LX-1 (`CredentialKind::Leanix`, desktop only, one active LeanIX credential per person) stands.
+
+- **ID-LX-5 `save_leanix_address`.** `pub async fn save_leanix_address(&self, host: &str, workspace: &str) -> Result<Credential, CredError>` keeps the address of a LeanIX workspace the LeanIX Adapter has signed in to and checked (LeanixAdapter.md §3). It runs in this order:
+  1. On a program other than the desktop → `CRED_FLOW_NOT_OFFERED`.
+  2. `host` must match `^[a-z0-9][a-z0-9-]{0,62}\.leanix\.net$` and `workspace` `^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`; otherwise → `CRED_URL_INVALID`.
+  3. An active LeanIX credential with another host or workspace → `CRED_DUPLICATE`.
+  4. One transaction: insert or update the `credentials` row (kind `leanix`, account label `<host>/<workspace>`, `state='active'`, `expires_at` NULL) and its `credential_meta` row (`provider_host` = `host`, `display_name` = `workspace`, `scopes` empty, `needs_sign_in = 0`, `refused_at = NULL`, `last_error_code = NULL`). **No secret-store item is written**: a LeanIX credential has no secret (ADR-149). An active row for the same address is updated in place, which is how **Sign in again** clears the needing-sign-in mark.
+
+  `sign_in_changed` is published, and `cred.sign_in.completed` is logged with `method = "leanix_sign_in_window"` and `kind = "leanix"`.
+
+  *Added 2026-12-21 (user decision, §7.22 step 2).* `MIGRATION_3_SQL` (`(3, "leanix credential kind")` in `SQLITE_MIGRATIONS`) widens the `credentials.kind` `CHECK` by `'leanix'`, exactly as `MIGRATION_2_SQL` widened it by `'jira'`: a widening rebuild under DatabaseMigrations rule 12a, `credential_meta` copied and dropped before `credentials`, every row kept. Rollback is the same as step 2's: the backup copy of DatabaseMigrations step 7, restored with the previous program, which refuses the migrated file with `JRNL_SCHEMA_NEWER`. No secret is touched.
+- **ID-LX-6 `leanix_access` and `leanix_address`.** `pub struct LeanixAccess { pub credential_id: CredentialId, pub host: String, pub workspace: String }` — no secret field.
+  - `pub async fn leanix_access(&self) -> Result<Option<LeanixAccess>, CredError>` answers the single active LeanIX credential; `Ok(None)` when there is none; `CRED_SIGN_IN_REQUIRED` while `needs_sign_in = 1`.
+  - `pub async fn leanix_address(&self) -> Result<Option<LeanixAccess>, CredError>` answers the same, whether or not `needs_sign_in = 1`. It lets the adapter show the workspace and open the sign-in window for **Sign in again**.
+
+  Both read the in-memory map; neither reads the secret store.
+- **ID-LX-7 A credential with no secret.** For kind `leanix` only:
+  - Start-up step A.4 (a missing secret item marks the row `CRED_KEYCHAIN_MISSING`) skips the row, because none is expected.
+  - `refresh_due` skips the row: there is no token for Identity to refresh; the LeanIX Adapter renews the LeanIX pass itself, by its own renewal request with the renewal pass (ADR-150).
+  - `sign_out` deletes the row and its `credential_meta`, and deletes no secret-store item.
+
+  No LeanIX code was built under ID-LX-2, so no row with a LeanIX secret exists to migrate.
+- **ID-LX-8 Unchanged methods serve LeanIX (amends ID-LX-4).** `report_refused(credential_id, "LEANIX_SIGN_IN_NEEDED")` marks the credential as needing sign-in when LeanIX refuses the adapter's renewal request or the adapter cannot read the stored passes, or LeanIX answers 401 twice. `sign_out(credential_id)` serves LeanIX unchanged. *Who calls each public item* gains the LeanIX Adapter for `leanix_access`, `leanix_address`, `save_leanix_address` and `report_refused`. **Settings › Sign-ins** lists the LeanIX credential under the workspace name, and **Sign out** removes it. Neither the LeanIX pass nor the renewal pass reaches Identity, so nothing about them is stored, logged or published here (the adapter keeps them in memory and in the sign-in window's own page storage, ADR-150). The nine `identity.*` commands stay nine.
+
+### Error Table (rows added)
+
+| Condition | Code |
+|---|---|
+| `save_leanix_address` on another program | `CRED_FLOW_NOT_OFFERED` |
+| A host or workspace name not matching its pattern | `CRED_URL_INVALID` |
+| An active LeanIX credential for another address | `CRED_DUPLICATE` |
+| `leanix_access` while the credential needs sign-in | `CRED_SIGN_IN_REQUIRED` |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: LeanIX address kept with no secret (ID-LX-5 to ID-LX-8)
+
+  Scenario: Happy path — an address is kept with no secret and read back
+    Given the desktop program
+    When save_leanix_address("xx-1.leanix.net", "AcmeWs") is called
+    Then leanix_access answers host "xx-1.leanix.net" and workspace "AcmeWs"
+    And the secret store holds no item for the credential
+    And a restart does not mark it CRED_KEYCHAIN_MISSING
+
+  Scenario: Edge case — a second workspace is refused
+    Given an active LeanIX credential for "xx-1.leanix.net" and "AcmeWs"
+    When save_leanix_address("xx-1.leanix.net", "OtherWs") is called
+    Then the result is CRED_DUPLICATE
+
+  Scenario: Error path — needing sign-in, then signing in again
+    Given report_refused was called with "LEANIX_SIGN_IN_NEEDED"
+    When leanix_access is called
+    Then the result is CRED_SIGN_IN_REQUIRED
+    And leanix_address still answers "xx-1.leanix.net" and "AcmeWs"
+    When save_leanix_address("xx-1.leanix.net", "AcmeWs") is called again
+    Then leanix_access answers the address
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-23 — The PostgreSQL store on a team server (ID-PG-1 to ID-PG-4) (ADR-151 note of 2026-12-23; Approved)
+
+> Approved by the user 2026-12-23 (plan 48, option b; a removal ends the pairing only at its last team). derivedFromHld: 0.99.24. Amends the *Data Model* sentence "No PostgreSQL variant": a team-profile server composes Identity and keeps `credentials` and `credential_meta` in the team server's PostgreSQL database. Nothing has been deployed: the PostgreSQL schema is version 1 of its own, written in the shape SQLite reaches after its step 2, with no upgrade path from SQLite and no data migration.
+
+- **ID-PG-1 — one store interface, two implementations.** Every read and write of `credentials` and `credential_meta` goes through one crate-private trait, `CredentialStore`, with two implementations, `SqliteCredentialStore` and `PostgresCredentialStore`. This crate keeps its single edge to `ordin-types`: the program passes a crate-owned enum, `CredentialPool { Sqlite(sqlx::SqlitePool), Postgres(sqlx::PgPool) }`, built from the pool inside the Journal's `Datastore`. `IdentityService::new(config, pool: Option<CredentialPool>)` replaces `Option<SqlitePool>`; `None` keeps today's meaning. Every other public item is unchanged and no caller sees the engine. Secrets stay in the secret backend of Internal Logic B on both engines; only the non-secret rows move. sqlx's any-database driver is not used.
+- **ID-PG-2 — migrations.** The crate adds `POSTGRES_MIGRATIONS` beside `SQLITE_MIGRATIONS`; the program registers `ModuleMigrations { module: MODULE_NAME, sqlite: SQLITE_MIGRATIONS, postgres: POSTGRES_MIGRATIONS }`. A later widening of the `kind` list adds one step to each engine: on PostgreSQL it is `ALTER TABLE … DROP CONSTRAINT credentials_kind_check, ADD CONSTRAINT credentials_kind_check CHECK (…)`, with no table rebuild.
+- **ID-PG-3 — the PostgreSQL schema, version 1.** Both tables in the schema `identity`:
+
+```sql
+-- identity, PostgreSQL step 1: "credentials and credential meta"
+CREATE SCHEMA identity;
+CREATE TABLE identity.credentials (
+    id            UUID PRIMARY KEY,
+    kind          TEXT NOT NULL CONSTRAINT credentials_kind_check CHECK (kind IN ('github','oidc','slack','confluence','microsoft','google',
+                     'mail_server_single_sign_on','mail_server_password','mail_server_app_password','gitlab','jira')),
+    account_label TEXT NOT NULL CHECK (char_length(account_label) BETWEEN 1 AND 254),
+    keychain_ref  TEXT NOT NULL CHECK (char_length(keychain_ref) BETWEEN 1 AND 255),
+    expires_at    TIMESTAMPTZ,
+    state         TEXT NOT NULL CHECK (state IN ('active','revoked')),
+    created_at    TIMESTAMPTZ NOT NULL,
+    refreshed_at  TIMESTAMPTZ
+);
+CREATE UNIQUE INDEX credentials_active_kind_label ON identity.credentials (kind, account_label) WHERE state = 'active';
+CREATE TABLE identity.credential_meta (
+    credential_id   UUID PRIMARY KEY REFERENCES identity.credentials(id) ON DELETE CASCADE,
+    provider_host   TEXT NOT NULL CHECK (char_length(provider_host) BETWEEN 1 AND 255),
+    scopes          JSONB NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(scopes) = 'array'),
+    needs_sign_in   BOOLEAN NOT NULL DEFAULT FALSE,
+    refused_at      TIMESTAMPTZ,
+    last_error_code TEXT CHECK (last_error_code IS NULL OR char_length(last_error_code) <= 64),
+    display_name    TEXT CHECK (display_name IS NULL OR char_length(display_name) BETWEEN 1 AND 254)
+);
+```
+
+  The retention delete of revoked rows (SA-CRED-14) is the same statement on both engines, with the engine's own placeholder.
+- **ID-PG-4 — tests.** Every store test runs twice, against a SQLite file and against `postgres:18.6` in testcontainers, from one shared test body per scenario.
+
+```gherkin
+Feature: Identity store on either engine (ID-PG)
+
+  Scenario: Happy path — a credential saved on PostgreSQL
+    Given Identity built over CredentialPool::Postgres
+    When a GitHub token is saved for "octo"
+    Then identity.credentials holds one active row of kind "github" and the token is read back from the secret backend
+
+  Scenario: Edge case — the desktop is unchanged
+    Given Identity built over CredentialPool::Sqlite on a version-2 desktop database
+    When the identity tests run
+    Then every result equals the result before this amendment
+
+  Scenario: Error path — a duplicate active credential
+    Given an active "github" credential for "octo" on PostgreSQL
+    When a second active row for the same kind and label is written
+    Then the unique index credentials_active_kind_label refuses it and Identity answers `CRED_STORE_FAILED`
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-24 — The team server's program and a duplicate credential (ID-WR-1, ID-WR-2) (ADR-151)
+
+> Written 2026-12-24 with the code of the team profile, in the direction code to spec; **approved by the user 2026-12-24**. derivedFromHld: 0.99.24. Two statements that the built service answers differently.
+
+- **ID-WR-1** A team server builds Identity with `Program::PersonalServer`; `Program` gains no variant.
+- **ID-WR-2** A second active credential of the same kind and label answers `CRED_DUPLICATE` through the service on either engine, not `CRED_STORE_FAILED` as the ID-PG scenario says. The unique index `credentials_active_kind_label` refuses a row written past the service.
+
+**Gaps:** None.

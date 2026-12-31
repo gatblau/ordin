@@ -176,7 +176,7 @@ block-crew-approval-points = Fragt Sie zuerst: { $points }
 block-crew-start = Starten
 block-crew-started = Gestartet
 block-crew-not-startable = Dieser Plan kann nicht gestartet werden.
-block-open-knowledge = Wissen öffnen
+block-open-knowledge = Wiki öffnen
 
 # ---- Fortschritt in drei Ebenen (11 §5.4): dieselben Wörter überall, wo Fortschritt angezeigt wird --------------------
 progress-now = Jetzt: { $sentence } – Schritt { $n } von { $total }
@@ -195,6 +195,7 @@ progress-count-so-far = Bisher ausgeführte Aktionen: { $done }
 progress-count-percent = Bearbeitete Elemente: { $done } von { $total } · { $percent } %
 progress-running-for-seconds = Läuft seit { $seconds } s
 progress-doing = Gerade: { $line }
+progress-member-now = { $agent }: { $sentence }
 progress-stop-note = Stoppen – bisher geschriebene Dateien bleiben erhalten
 progress-every-week = Jede Woche…
 
@@ -227,3 +228,17 @@ run-undone = { $count ->
 }
 run-undone-skipped = { $skipped } blieb, wie es war:
 run-undone-skipped-file = { $file }: { $reason }
+
+# SM-AU-5 to SM-AU-7, SM-AU-10 (amendment 2026-02-26; Approved by the user 2026-02-26).
+choice-note-label = Entscheidung von Ordin
+choice-chosen = Ordin hat { $chosen } für { $member } gewählt
+choice-question = Frage: { $question }
+choice-because = Weil: { $principle }
+choice-not-chosen = Nicht gewählt: { $options }
+choice-change = Anders entscheiden
+choice-other = Etwas anderes…
+choice-send = Senden
+choice-told = An { $member } gesendet: { $choice }
+choice-redone = { $member } macht diesen Schritt mit Ihrer Wahl noch einmal
+choice-closed = Dieser Schritt ist abgeschlossen, daher kann die Entscheidung nicht mehr geändert werden.
+question-recommended = Empfohlen

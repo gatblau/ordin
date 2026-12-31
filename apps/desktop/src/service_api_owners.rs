@@ -147,6 +147,8 @@ pub(crate) fn sign_in_provider(
         CredentialKind::MailServerPassword | CredentialKind::MailServerAppPassword => {
             return Err(FLOW_NOT_OFFERED)
         }
+        // LeanIX is connected through its own sign-in window (`leanix.connect`, ID-LX-5), never here.
+        CredentialKind::Leanix => return Err(FLOW_NOT_OFFERED),
     })
 }
 

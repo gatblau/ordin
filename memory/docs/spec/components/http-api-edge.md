@@ -1,6 +1,8 @@
 ### SPEC: HTTP API Edge
 **File:** `src/api` | **Package:** `memory::api` | **Phase:** 6 | **Dependencies:** C9 (Service Layer)
 
+> **Withdrawn 2026-12-19 (ADR-023).** `memory` is a library ordin embeds; this component was removed with the standalone service. The text below is kept as history.
+>
 > **Mode:** greenfield · amended 2026-01-20 (as-built readings) · amended January 2026 (ADR-022: triples, conflicts route; Approved by the user January 2026)
 > **derivedFromHld:** 0.13.0
 

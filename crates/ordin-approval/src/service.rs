@@ -15,7 +15,6 @@ use ordin_types::wire::approval::{
 };
 use ordin_types::wire::events::EventKind;
 use ordin_types::{ApprovalId, CodedError, CrewRunId, Cursor, Page, RunId, WorkspaceId};
-use sqlx::SqlitePool;
 use tokio::sync::{watch, Mutex};
 
 use crate::error::ApprovalError;
@@ -24,7 +23,7 @@ use crate::model::{
     ChatChannel, Ids, PressOrigin, WaitOutcome,
 };
 use crate::sink::{ApprovalPruneParticipant, ApprovalSink};
-use crate::store::{self, Asker, Button};
+use crate::store::{self, ApprovalStore, Asker, Button};
 use crate::validate;
 
 /// `decided_on` / `ApprovalDecided.decided_on` is 1 to 80 characters (2C).
@@ -62,7 +61,10 @@ const POSTGRES_MIGRATIONS: &[MigrationStep] = &[
 ];
 
 pub struct ApprovalService {
-    pool: SqlitePool,
+    store: Arc<dyn ApprovalStore>,
+    /// AS-DL-1: the Journal's decision lane when it is on this file, else `store`; used by
+    /// `request` and `get`, the calls a Rules Engine decision makes.
+    lane: Arc<dyn ApprovalStore>,
     journal: Arc<Journal>,
     config: ApprovalConfig,
     /// One channel per pending approval (Approach). A tokio mutex, so `watch` can read the store
@@ -78,6 +80,7 @@ impl ApprovalService {
         ModuleMigrations {
             module: Self::MODULE,
             sqlite: SQLITE_MIGRATIONS,
+            // spec: ordin-desktop/components/ApprovalService#AS-PG-3
             postgres: POSTGRES_MIGRATIONS,
         }
     }
@@ -89,25 +92,26 @@ impl ApprovalService {
         journal: Arc<Journal>,
         config: ApprovalConfig,
     ) -> Result<Arc<Self>, ApprovalError> {
-        // SPEC-GAP-3: the component spec gives PostgreSQL migrations (agent profile, scaled shape) but
-        // its statements are written once, for SQLite. Release 1 builds the desktop profile only, so a
-        // PostgreSQL datastore is refused as an unavailable store until the agent profile is built.
-        let pool = match datastore {
-            Datastore::Sqlite(pool) => pool,
-            Datastore::Postgres(_) => {
-                return Err(ApprovalError::Store(sqlx::Error::Configuration(
-                    "the approval store is built for SQLite only".into(),
-                )))
-            }
-        };
-        let pending = store::pending_ids(&pool).await?;
+        let store = store::open(&datastore);
+        let pending = store.pending_ids().await?;
         let mut channels = HashMap::with_capacity(pending.len());
         for id in &pending {
             channels.insert(*id, watch::channel(ApprovalState::Pending).0);
         }
         tracing::info!(count = pending.len(), "approval_recovered");
+        // spec: ordin-desktop/components/ApprovalService#AS-DL-1
+        let lane = match (journal.decision_datastore(), &datastore) {
+            (Datastore::Sqlite(lane), Datastore::Sqlite(pool))
+                if lane.connect_options().get_filename()
+                    == pool.connect_options().get_filename() =>
+            {
+                store::open(journal.decision_datastore())
+            }
+            _ => store.clone(),
+        };
         Ok(Arc::new(ApprovalService {
-            pool,
+            store,
+            lane,
             journal,
             config,
             channels: Mutex::new(channels),
@@ -116,6 +120,56 @@ impl ApprovalService {
 
     /// B. Creates a pending approval, mints its buttons, journals `approval_requested`.
     pub async fn request(&self, req: ApprovalRequest) -> Result<ApprovalCard, ApprovalError> {
+        let card = self.store_request(&self.store, req).await?;
+        self.emit(
+            EventKind::ApprovalRequested,
+            serde_json::json!({ "card": card }),
+            card.approval_id,
+        )
+        .await;
+        self.emit_needs_you(card.workspace_id, card.approval_id)
+            .await;
+        Ok(card)
+    }
+
+    /// AS-DL-1: `request` for a Rules Engine decision. The rows are stored on the decision lane and
+    /// the card is returned at once; `approval_requested` and then `needs_you_changed` follow, in
+    /// that order, without the decision waiting for the Journal's shared writers.
+    // spec: ordin-desktop/components/ApprovalService#AS-DL-1
+    pub async fn request_for_decision(
+        &self,
+        req: ApprovalRequest,
+    ) -> Result<ApprovalCard, ApprovalError> {
+        let card = self.store_request(&self.lane, req).await?;
+        let journal = self.journal.clone();
+        let approval_id = card.approval_id;
+        let requested = serde_json::json!({ "card": card });
+        let needs_you = serde_json::json!({ "workspace_id": card.workspace_id });
+        let emits = async move {
+            emit_to(
+                &journal,
+                EventKind::ApprovalRequested,
+                requested,
+                approval_id,
+            )
+            .await;
+            emit_to(&journal, EventKind::NeedsYouChanged, needs_you, approval_id).await;
+        };
+        match tokio::runtime::Handle::try_current() {
+            Ok(runtime) => {
+                runtime.spawn(emits);
+            }
+            Err(_) => emits.await,
+        }
+        Ok(card)
+    }
+
+    /// B without its events: validates, mints, stores in `store` and opens the wake-up channel.
+    async fn store_request(
+        &self,
+        store: &Arc<dyn ApprovalStore>,
+        req: ApprovalRequest,
+    ) -> Result<ApprovalCard, ApprovalError> {
         let req = validate::validate(req)?;
         let approval_id = ApprovalId::new();
         let approve = mint_card_ref()?;
@@ -155,19 +209,11 @@ impl ApprovalService {
                 && !req.leaves_company
                 && matches!(req.asked_by, ApprovalAsker::Run { .. }),
         };
-        store::insert(&self.pool, &card, &req, &refs).await?;
+        store.insert(&card, &req, &refs).await?;
         self.channels
             .lock()
             .await
             .insert(approval_id, watch::channel(ApprovalState::Pending).0);
-        // spec: ordin-desktop/components/ApprovalService#SA-RECON-02
-        self.emit(
-            EventKind::ApprovalRequested,
-            serde_json::json!({ "card": card }),
-            approval_id,
-        )
-        .await;
-        self.emit_needs_you(card.workspace_id, approval_id).await;
         match &card.asked_by {
             ApprovalAsker::Run { run_id } => tracing::info!(
                 approval_id = approval_id.to_string(),
@@ -201,7 +247,9 @@ impl ApprovalService {
     ) -> Result<ApprovalOutcome, ApprovalError> {
         let card_ref = card_ref_text(&press.card_ref)?;
         // C.1
-        let found = store::button_lookup(&self.pool, &card_ref)
+        let found = self
+            .store
+            .button_lookup(&card_ref)
             .await?
             .ok_or(ApprovalError::CardRefUnknown)?;
         let wanted = match press.decision {
@@ -276,7 +324,9 @@ impl ApprovalService {
             return Err(ApprovalError::OperatorNotAllowed);
         }
         // D.2
-        let row = store::state_row(&self.pool, approval_id)
+        let row = self
+            .store
+            .state_row(approval_id)
             .await?
             .ok_or(ApprovalError::NotFound)?;
         if row.state != ApprovalState::Pending {
@@ -314,7 +364,9 @@ impl ApprovalService {
     // spec: ordin-desktop/components/ApprovalService#SA-CLOSE-01
     pub async fn withdraw(&self, approval_id: ApprovalId) -> Result<(), ApprovalError> {
         // K.1
-        let row = store::state_row(&self.pool, approval_id)
+        let row = self
+            .store
+            .state_row(approval_id)
             .await?
             .ok_or(ApprovalError::NotFound)?;
         // K.2
@@ -326,8 +378,10 @@ impl ApprovalService {
             ApprovalState::Pending => {}
         }
         // K.3
-        if !store::withdraw(&self.pool, approval_id).await? {
-            let again = store::state_row(&self.pool, approval_id)
+        if !self.store.withdraw(approval_id).await? {
+            let again = self
+                .store
+                .state_row(approval_id)
                 .await?
                 .ok_or(ApprovalError::NotFound)?;
             return match again.state {
@@ -358,7 +412,9 @@ impl ApprovalService {
         if let Some(sender) = channels.get(&approval_id) {
             return Ok(sender.subscribe());
         }
-        let row = store::state_row(&self.pool, approval_id)
+        let row = self
+            .store
+            .state_row(approval_id)
             .await?
             .ok_or(ApprovalError::NotFound)?;
         let (sender, receiver) = watch::channel(row.state);
@@ -407,7 +463,20 @@ impl ApprovalService {
 
     /// The record with its card and state.
     pub async fn get(&self, approval_id: ApprovalId) -> Result<ApprovalRecord, ApprovalError> {
-        store::get(&self.pool, approval_id)
+        self.store
+            .get(approval_id)
+            .await?
+            .ok_or(ApprovalError::NotFound)
+    }
+
+    /// AS-DL-1: `get` for a Rules Engine decision, read on the decision lane.
+    // spec: ordin-desktop/components/ApprovalService#AS-DL-1
+    pub async fn get_for_decision(
+        &self,
+        approval_id: ApprovalId,
+    ) -> Result<ApprovalRecord, ApprovalError> {
+        self.lane
+            .get(approval_id)
             .await?
             .ok_or(ApprovalError::NotFound)
     }
@@ -419,12 +488,12 @@ impl ApprovalService {
         workspace: Option<WorkspaceId>,
         cursor: Option<Cursor>,
     ) -> Result<Page<ApprovalRecord>, ApprovalError> {
-        store::list_pending(&self.pool, workspace, cursor).await
+        self.store.list_pending(workspace, cursor).await
     }
 
     /// F. Expires every pending approval of a run that ended first.
     pub async fn expire_for_run(&self, run_id: RunId) -> Result<Vec<ApprovalId>, ApprovalError> {
-        let expired = store::expire(&self.pool, Asker::Run, &run_id.to_string()).await?;
+        let expired = self.store.expire(Asker::Run(run_id)).await?;
         self.after_expiry(expired, Some(run_id), None).await
     }
 
@@ -433,7 +502,7 @@ impl ApprovalService {
         &self,
         crew_run_id: CrewRunId,
     ) -> Result<Vec<ApprovalId>, ApprovalError> {
-        let expired = store::expire(&self.pool, Asker::CrewRun, &crew_run_id.to_string()).await?;
+        let expired = self.store.expire(Asker::CrewRun(crew_run_id)).await?;
         self.after_expiry(expired, None, Some(crew_run_id)).await
     }
 
@@ -496,18 +565,21 @@ impl ApprovalService {
         decided_by: String,
         decided_on: String,
     ) -> Result<ApprovalOutcome, ApprovalError> {
-        let won = store::decide(
-            &self.pool,
-            ids.approval,
-            state,
-            &decided_by,
-            &decided_on,
-            button,
-            approved_for,
-        )
-        .await?;
+        let won = self
+            .store
+            .decide(
+                ids.approval,
+                state,
+                &decided_by,
+                &decided_on,
+                button,
+                approved_for,
+            )
+            .await?;
         if !won {
-            let again = store::state_row(&self.pool, ids.approval)
+            let again = self
+                .store
+                .state_row(ids.approval)
                 .await?
                 .ok_or(ApprovalError::NotFound)?;
             return Err(refused_for(again.state, again.decided_on));
@@ -592,19 +664,30 @@ impl ApprovalService {
     /// The Journal emit with the retry rule of B.6: one retry after 200 ms; a second failure is
     /// logged and never fails the call.
     async fn emit(&self, kind: EventKind, data: serde_json::Value, approval_id: ApprovalId) {
-        for attempt in 0..2 {
-            match self.journal.append_event(kind.as_str(), data.clone()).await {
-                Ok(_) => return,
-                Err(error) => {
-                    tracing::warn!(
-                        approval_id = approval_id.to_string(),
-                        error_code = CodedError::code(&error),
-                        code = "APPR_EMIT_FAILED",
-                        "approval_emit_failed"
-                    );
-                    if attempt == 0 {
-                        tokio::time::sleep(EMIT_RETRY).await;
-                    }
+        emit_to(&self.journal, kind, data, approval_id).await;
+    }
+}
+
+/// The Journal emit with the retry rule of B.6: one retry after 200 ms; a second failure is
+/// logged and never fails the call.
+async fn emit_to(
+    journal: &Journal,
+    kind: EventKind,
+    data: serde_json::Value,
+    approval_id: ApprovalId,
+) {
+    for attempt in 0..2 {
+        match journal.append_event(kind.as_str(), data.clone()).await {
+            Ok(_) => return,
+            Err(error) => {
+                tracing::warn!(
+                    approval_id = approval_id.to_string(),
+                    error_code = CodedError::code(&error),
+                    code = "APPR_EMIT_FAILED",
+                    "approval_emit_failed"
+                );
+                if attempt == 0 {
+                    tokio::time::sleep(EMIT_RETRY).await;
                 }
             }
         }

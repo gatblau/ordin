@@ -209,6 +209,17 @@ knowledge-not-adopted-large = Le fichier est trop long pour être conservé comm
 knowledge-not-adopted-header = Le bloc en haut du fichier ne peut pas être lu.
 knowledge-not-adopted-other-workspace = Il s'agit d'une copie d'une page appartenant à un autre espace de travail.
 
+## Knowledge: embedded pages and links while typing (ADR-152)
+
+knowledge-embed-from = Extrait de { $page }
+knowledge-embed-open = Ouvrir la page
+knowledge-embed-truncated = Cette partie est trop longue pour être affichée ici. Ouvrez la page pour lire la suite.
+knowledge-embed-section-missing = { $page } n’a aucun titre nommé { $section }
+knowledge-embed-repeated = { $page } est déjà affichée plus haut
+knowledge-embed-not-shown = { $page } n’est pas affichée ici. Ouvrez-la pour la lire.
+knowledge-link-none = Aucune page portant ce nom
+knowledge-link-count = { $count } pages correspondent
+
 ## Team knowledge (ADR-103, ADR-110)
 
 team-share-dialog-pick = Choisissez un dossier dans un dépôt GitHub ou GitLab
@@ -242,7 +253,6 @@ team-get-outcome = Reçu { $facts ->
    *[other] { $pages } pages
  } de votre équipe.
 team-nothing-to-share = Rien de nouveau à partager.
-team-waiting-review = En attente de relecture dans { $repository }
 team-held-for-check = { $count ->
     [one] { $count } fait attend votre vérification
    *[other] { $count } faits attendent votre vérification
@@ -298,6 +308,8 @@ team-ws-preview-no-places = Aucun lieu n'est encore relié.
 team-ws-preview-stays = Reste sur cet ordinateur : { $names }
 team-ws-preview-agents = Agents
 team-ws-agent-access = { $agent }, qui peut { $access }
+team-ws-preview-architecture = L'architecture de cet espace de travail
+team-ws-preview-architecture-not = L'architecture de cet espace de travail n'est pas incluse, car un autre espace de travail l'utilise aussi. Vous pourrez la partager ensuite sous Architecture.
 team-ws-preview-knowledge = { $facts ->
     [one] 1 fait
    *[other] { $facts } faits
@@ -305,11 +317,17 @@ team-ws-preview-knowledge = { $facts ->
     [one] 1 page
    *[other] { $pages } pages
  }
+team-ws-preview-register = Registre d'architecture : { $name }
 team-ws-preview-results = Les résultats seront enregistrés dans { $place }
 team-ws-share-intro = Toute personne pouvant ouvrir ce dossier pourra ouvrir cet espace de travail avec les mêmes lieux et agents, voir ses résultats et voir ce que chacun a fait. Vos conversations restent les vôtres.
 team-ws-share-verb = Partager
+team-ws-share-address = L'adresse d'un dépôt GitHub ou GitLab
+team-ws-share-address-hint = Ordin range l'espace de travail à la racine du dépôt. Un dépôt contient un seul espace de travail d'équipe.
+team-ws-share-address-invalid = Collez l'adresse du dépôt, par exemple https://github.com/team/space ou git@github.com:team/space.git.
+team-ws-share-looking = Consultation du dépôt…
 team-ws-open-title = Ouvrir un espace de travail d'équipe
 team-ws-open-address = Collez l'adresse du dossier de l'équipe depuis GitHub ou GitLab
+team-ws-open-address-invalid = Collez l'adresse du dépôt, par exemple git@github.com:team/space.git, ou l'adresse d'un dossier telle que GitHub ou GitLab l'affiche.
 team-ws-open-continue = Continuer
 team-ws-open-name = Nom sur cet ordinateur
 team-ws-open-name-in-use = Un autre espace de travail porte déjà ce nom. Choisissez-en un autre.
@@ -321,6 +339,10 @@ team-ws-agent-already-here = Déjà sur cet ordinateur
 team-ws-agent-not-found = Absent de votre bibliothèque d'agents, il ne sera donc pas ajouté
 team-ws-open-intro = L'ouverture relie ces lieux à vos propres connexions et donne à ces agents l'accès indiqué. Vos conversations restent les vôtres.
 team-ws-open-verb = Ouvrir
+# SM-TW-ER-1: a repository that holds no team workspace yet.
+team-ws-start-intro = Ce dépôt ne contient pas encore d'espace de travail d'équipe. Créez-en un ici, et toute personne pouvant ouvrir le dépôt pourra le rejoindre.
+team-ws-start-verb = Créer l'espace de travail d'équipe
+team-ws-start-read-only = Ce dépôt ne contient pas encore d'espace de travail d'équipe, et vous pouvez seulement le lire. Demandez à quelqu'un qui peut le modifier d'en créer un.
 team-ws-busy-opening = Ouverture de l'espace de travail d'équipe…
 team-ws-header = Espace de travail d'équipe : { $folder }
 team-ws-proposed = En attente de votre approbation pour le partage
@@ -350,10 +372,9 @@ team-ws-grant-allow = Autoriser
 team-ws-grant-decline = Ne pas autoriser
 team-ws-grant-allowed = Autorisé. { $agent } peut utiliser ce que votre équipe lui a donné.
 team-ws-grant-declined = Non autorisé. Rien n'a changé sur cet ordinateur.
-team-ws-activity-run = { $person } a exécuté { $task } avec { $agent }
+team-ws-activity-by = { $person } · { $agent }
 team-ws-activity-you = Vous
-team-ws-activity-untitled = une tâche
-team-ws-outcome-completed = Terminée
+team-ws-activity-untitled = Une tâche
 team-ws-outcome-failed = Non terminée
 team-ws-outcome-stopped = Arrêtée
 team-ws-result-not-here = Pas encore sur cet ordinateur. Récupérez la mémoire et les pages de connaissances de votre équipe pour l'amener ici.
@@ -363,12 +384,68 @@ team-ws-someone = Quelqu'un
 team-ws-says-it-was = (indique que c'était { $person })
 team-ws-activity-more = Afficher les plus anciennes
 team-ws-activity-empty = Rien n'a encore été fait ici. Les tâches lancées par votre équipe dans cet espace de travail apparaissent ici.
+# SM-TS-1 to SM-TS-3: a team workspace through a team server.
+team-ws-share-through = Partager par
+team-ws-share-through-repository = Le dépôt de l'équipe
+team-ws-share-through-server = Un serveur d'équipe
+team-ws-pick-team = Choisissez une équipe
+team-ws-share-intro-server = Tous les membres de cette équipe peuvent ouvrir cet espace de travail avec les mêmes emplacements et agents, voir ses résultats et voir ce que chacun a fait. Vos conversations restent à vous.
+team-ws-open-from-server = Choisissez un espace de travail sur un serveur d'équipe
+team-ws-open-address-or = Ou collez l'adresse du dossier de l'équipe depuis GitHub ou GitLab
+team-ws-through-repository = Partagé par le dépôt de l'équipe
+team-ws-through-server = Partagé par le serveur d'équipe { $server }
+team-ws-move-to-server = Déplacer vers un serveur d'équipe…
+team-ws-move-to-repository = Déplacer vers un dépôt…
+team-ws-move-title = Déplacer { $workspace }
+team-ws-move-to-server-body = Tout ce que l'équipe partage est copié sur le serveur d'équipe, et les ordinateurs de votre équipe suivent d'eux-mêmes. Le dépôt garde sa copie, avec une note indiquant où l'espace de travail est parti.
+team-ws-move-to-repository-body = Tout ce que l'équipe partage est copié dans le dépôt, et les ordinateurs de votre équipe suivent d'eux-mêmes dès qu'ils peuvent l'ouvrir. Le serveur d'équipe garde sa copie, marquée comme déplacée.
+team-ws-move-verb = Déplacer
+team-ws-moving = Déplacement de l'espace de travail…
+team-ws-moved = Déplacé. Les ordinateurs de votre équipe suivent d'eux-mêmes.
+team-server-team = { $team } · { $server }
+team-server-role-owner = { $team } : vous êtes propriétaire
+team-server-role-member = { $team } : vous êtes membre
+team-server-role-reader = { $team } : vous pouvez lire
+knowledge-sources-open = Sources de connaissances…
+knowledge-sources-title = Sources de connaissances de { $team }
+knowledge-sources-intro = Le serveur de l'équipe lit ces emplacements. Toute l'équipe reçoit des réponses issues de chacun d'eux.
+knowledge-sources-none = Il n'y a pas encore de source de connaissances.
+knowledge-source-reading = Première lecture en cours
+knowledge-source-ready = { $count ->
+    [one] 1 document
+   *[other] { $count } documents
+  }
+knowledge-source-refused = Ne peut plus être ouverte : rien n'en est utilisé dans les réponses
+knowledge-source-unreachable = Ne répond pas pour le moment ; les réponses utilisent ce qui a déjà été lu
+knowledge-source-left-out = { $count ->
+    [one] 1 document a été écarté
+   *[other] { $count } documents ont été écartés
+  }
+knowledge-source-stated = { $person } a indiqué que tout le monde peut la lire, { $time }
+knowledge-source-add = Ajouter une source…
+knowledge-source-add-title = Ajouter une source pour { $team }
+knowledge-source-add-verb = Ajouter
+knowledge-source-kind = Type
+knowledge-source-kind-git = Dépôt Git
+knowledge-source-kind-confluence = Espace Confluence
+knowledge-source-git-address = Adresse du dépôt, commençant par https
+knowledge-source-git-branch = Branche
+knowledge-source-confluence-address = Adresse du site Confluence, commençant par https
+knowledge-source-confluence-space = Clé de l'espace
+knowledge-source-credential = Nom de la connexion du serveur, si la source est privée
+knowledge-source-credential-hint = La personne qui gère le serveur y ajoute la connexion et vous en donne le nom.
+knowledge-source-everyone = Tout le monde dans cette équipe, maintenant et plus tard, peut la lire en entier
+knowledge-source-remove = Retirer…
+knowledge-source-remove-named = Retirer { $source }…
+knowledge-source-remove-title = Retirer { $source } ?
+knowledge-source-remove-body = Le serveur de l'équipe supprime tout ce qu'il en a lu. Rien ne change dans la source elle-même.
+knowledge-source-remove-verb = Retirer
 team-ws-leave = Quitter l'espace de travail d'équipe
 team-ws-leave-title = Quitter { $workspace } ?
 team-ws-leave-body = Il reste sur cet ordinateur comme votre propre espace de travail, avec tout son contenu. Vous arrêtez de partager avec l'équipe et de recevoir ce qu'elle partage. Rien ne change dans le dossier de l'équipe.
 team-ws-leave-verb = Quitter
 team-ws-left = Vous avez quitté l'espace de travail d'équipe. Tout est toujours là.
-team-ws-error-folder-taken = Ce dossier contient déjà un espace de travail d'équipe. Ouvrez-le plutôt avec Ouvrir un espace de travail d'équipe…
+team-ws-error-folder-taken = Ce dépôt contient déjà un espace de travail d'équipe. Ouvrez-le plutôt avec « Ouvrir un espace de travail d'équipe… ».
 team-ws-problem-results-no-access = Vous ne pouvez pas ouvrir l'emplacement où l'équipe enregistre les résultats : vos résultats restent donc sur cet ordinateur.
 team-ws-problem-result-too-large = { $file } est trop volumineux pour être partagé ; il reste sur cet ordinateur.
 team-ws-problem-result-kept = Un collègue a enregistré un résultat portant le même nom : les deux sont conservés, et le vôtre s'appelle maintenant { $file }.
@@ -404,15 +481,12 @@ jira-item-bring-in = Importer la nouvelle version
 engineering-editor-title = Éditeur de code
 engineering-changes-title = Modifications en attente
 engineering-terminal-title = Terminal
+engineering-terminal-tab = Terminal : { $repository }
 engineering-settings-title = Paramètres du projet
 engineering-save = Enregistrer
 engineering-editor-failed = L'éditeur de code n'a pas pu s'ouvrir. Fermez ce fichier et rouvrez-le ; si cela échoue encore, redémarrez ordin.
 engineering-discard-edits = Abandonner mes modifications
-engineering-entry-accept = Accepter
-engineering-entry-reject = Refuser
-engineering-keep-this-one = Garder celle-ci
 engineering-keep-yours = Garder la mienne
-engineering-use-the-agents = Utiliser celle de l'agent
 engineering-commit-message = Message de ce commit
 engineering-commit-and-push = Commit et push
 engineering-check-remove = Supprimer
@@ -490,6 +564,7 @@ library-add = L'ajouter
 library-adding = Ajout de { $agent }…
 library-added = { $agent } est ajouté à cet espace de travail. Dites à Ordin d'y aller dans la conversation.
 library-already-added = Déjà ajouté à cet espace de travail.
+library-in-workspace = Ajouté à cet espace de travail
 library-unavailable = Cet agent ne peut pas être configuré pour cet espace de travail.
 library-needs-approval = Cet agent doit être approuvé dans vos paramètres partagés avant de pouvoir être ajouté.
 library-unsafe = Cet agent n'a pas pu être ajouté en toute sécurité.
@@ -608,12 +683,14 @@ editor-diagram-tip = Cliquez pour modifier le texte du diagramme
 editor-diagram-text = Texte du diagramme
 # A linked Confluence page edited in its own format (SM-CE-7).
 editor-kept-piece = Confluence { $name }
+editor-diagram-unavailable = Ce diagramme ne peut pas être affiché ici.
 doc-edit-not-exact = Cette page ne peut pas être modifiée ici sans changer certaines de ses parties. Modifiez-la dans Confluence.
 edit-not-saved-format = Cette page n'a pas pu être enregistrée comme page Confluence. Rien n'a été enregistré : annulez la dernière modification et réessayez.
 # Leaving the editor (amended January 2026, user decision): Done saves and goes back to reading; Cancel goes
 # back without saving, asking first when something was changed. Escape is Cancel.
 edit-done = Terminé
 edit-cancel = Annuler
+edit-saving = Enregistrement…
 edit-discard-title = Abandonner vos modifications ?
 edit-discard-verb = Abandonner
 edit-keep-editing = Continuer à modifier
@@ -1158,6 +1235,7 @@ documents-row-changed-by = { $place } · modifié le { $date } par { $who }
 
 agents-choose-in-tree = Choisissez un agent sous Agents dans le panneau latéral pour voir ce qu'il fait.
 agent-page-what = Ce qu'il fait
+agent-page-comes-with = Fourni avec : { $names }
 agent-page-tasks = Tâches récentes
 agent-page-no-tasks = Il n'a encore effectué aucune tâche dans cet espace de travail.
 agent-page-task-line = { $date } · { $state }
@@ -1166,6 +1244,44 @@ agent-page-no-choices = Il n'a aucun choix à faire.
 agent-page-choice-line = { $kind } : { $label }
 agent-page-choice-fixed = { $kind } : { $label } (défini par son créateur)
 agent-page-unknown = Cet agent ne fait plus partie de cet espace de travail.
+
+## Les entretiens du Créateur d'agents (modifié le 2026-12-16 ; décision de l'utilisateur du 2026-12-16 ; SM-AG-9, SM-AG-10)
+# spec: ordin-desktop/components/ScreensModule#SM-AG-9
+agent-page-interviews = Entretiens
+agent-page-no-interviews = Aucun entretien pour l'instant.
+agent-page-interview-line = { $title } · { $status } · { $date }
+agent-page-interview-interviewing = en cours
+agent-page-interview-complete = terminé
+agent-page-interview-stopped = arrêté
+# spec: ordin-desktop/components/ScreensModule#SM-AB-15
+agent-page-interview-ready = Prêt à ajouter
+agent-page-interview-latest = Dernière exécution : { $status }
+agent-page-runs = Exécutions
+agent-page-run-line = { $date } · { $id } · { $operation } · { $status }
+agent-page-run-open = Ouvrir
+agent-page-runs-show-all = Tout afficher ({ $count })
+agent-page-runs-show-fewer = Afficher moins
+agent-page-other-runs = Autres exécutions
+agent-page-interview-section-empty = Rien pour l'instant.
+agent-page-interview-section-identity = Identité
+agent-page-interview-section-responsibilities = Responsabilités
+agent-page-interview-section-triggers-and-inputs = Déclencheurs et entrées
+agent-page-interview-section-outputs = Résultats
+agent-page-interview-section-decisions = Décisions
+agent-page-interview-section-tools-and-systems = Outils et systèmes
+agent-page-interview-section-hand-offs = Passations
+agent-page-interview-section-rhythm = Rythme
+agent-page-interview-section-success-measures = Mesures de réussite
+agent-page-interview-section-common-failures = Échecs fréquents
+agent-page-interview-section-vocabulary = Vocabulaire
+agent-page-interview-section-voice = Voix
+agent-page-interview-section-check-commands = Commandes de vérification
+agent-page-interview-section-done-check = Vérification de fin
+agent-page-interview-section-references = Références
+agent-page-interview-section-templates = Modèles
+# spec: ordin-desktop/components/ScreensModule#SM-AG-10
+agent-page-interview-save = Enregistrer comme fichier
+agent-page-interview-saved = Enregistré.
 
 ## Dashboards (amended January 2026; user decision; SM-DB-1 to SM-DB-4)
 
@@ -1182,6 +1298,8 @@ dashboard-refresh = Actualiser
 dashboard-refresh-started = { $name } est en cours de régénération. Il s'affichera ici lorsqu'il sera prêt.
 dashboard-kept-on = Gardé le { $date }
 dashboard-as-of = À jour au { $time }
+# spec: ordin-desktop/components/ScreensModule#SM-TW-SY-9
+dashboard-refreshed-by = Actualisé par { $name }, à jour au { $time }
 dashboard-none-yet = Aucun rapport n'a encore été produit pour ce tableau de bord.
 dashboard-gone = Ce tableau de bord ne fait plus partie de cet espace de travail.
 
@@ -1277,3 +1395,80 @@ workflow-history-summary = Historique · { $versions ->
     *[other] { $versions } versions
    }
 workflow-started = Lancé. Sa progression est ouverte.
+
+## A team workspace stays in step by itself (ScreensModule.md SM-TW-SY-1 to SM-TW-SY-8, ADR-141)
+team-sync-now = Synchroniser maintenant avec l'équipe
+team-sync-in-step = Synchronisé avec votre équipe { $ago }
+team-sync-in-step-never = Pas encore synchronisé avec votre équipe
+team-sync-syncing = Synchronisation…
+team-sync-waiting-network = En attente du réseau
+team-sync-paused = En pause
+team-sync-push-refused = Vous ne pouvez pas ajouter de modifications au dépôt de cette équipe. Demandez à la personne qui le gère de vous autoriser à faire des modifications.
+team-docs-folder-joined = { $name } fait désormais partie de l’espace de travail de l’équipe.
+team-docs-folder-left-here = { $count ->
+        [one] Un fichier est resté sur cet ordinateur.
+       *[other] { $count } fichiers sont restés sur cet ordinateur.
+    }
+team-docs-folder-dismiss = Ignorer
+team-sync-read-only = Vous pouvez lire cet espace de travail ; vos modifications restent sur cet ordinateur
+team-sync-needs-approval = La synchronisation avec l'équipe est désactivée.
+team-sync-keep-in-step = Activer la synchronisation
+team-sync-sign-in = Reconnectez-vous pour synchroniser avec votre équipe
+team-sync-pause = Suspendre la synchronisation
+team-sync-resume = Reprendre la synchronisation
+team-ws-copy-folder = Copier { $folder } pour votre équipe
+team-ws-copy-folder-size = { $files } fichiers, { $size }
+team-ws-copy-folder-too-large = { $folder } dépasse 500 Mo, il reste donc sur cet ordinateur.
+team-ws-copy-folder-some-stay = { $count } fichiers dépassent 50 Mo et restent sur cet ordinateur.
+team-ws-folder-offer = { $folder } n'est que sur cet ordinateur. Le copier pour votre équipe ?
+team-ws-folder-copy = Copier dans le dossier de l'équipe
+team-ws-folder-keep = Garder sur cet ordinateur
+team-ws-register-offer = Votre équipe partage ici un registre d'architecture : { $name }.
+team-ws-register-instead = Cet espace de travail utilise { $now }. Il utilisera { $name } à la place. { $now } reste dans les paramètres.
+team-ws-register-use = L'utiliser
+team-ws-register-not-now = Pas maintenant
+team-ws-problem-document-too-large = { $file } est trop volumineux pour être partagé ; il reste sur cet ordinateur.
+team-ws-problem-workflow-not-taken = Le workflow { $name } n'a pas pu être ramené ici ; il est inchangé sur cet ordinateur.
+team-ws-change-page-changed = a modifié la page
+team-ws-change-workflow-changed = a modifié le workflow
+team-ws-change-workflow-removed = a supprimé le workflow
+team-ws-change-document-changed = a modifié le document
+team-ws-change-document-removed = a supprimé le document
+team-ws-change-dashboard-changed = a modifié le tableau de bord
+team-ws-change-dashboard-removed = a supprimé le tableau de bord
+team-ws-change-minutes-changed = a modifié le compte rendu
+team-ws-change-minutes-removed = a supprimé le compte rendu
+team-ws-change-principles-changed = a modifié les principes et les limites
+team-ws-change-register-changed = a changé le registre d'architecture utilisé par l'espace de travail
+
+# SM-AU-2, SM-AU-3, SM-AU-4, SM-AU-12, SM-AU-14 (amendments 2026-02-26 and 2026-12-13; Approved by the user).
+tree-principles = Principes…
+principles-title = Principes — { $workspace }
+principles-about = Ce qu'Ordin doit privilégier quand il décide pour vous dans cet espace de travail.
+principles-about-register = Les règles pour vos systèmes se trouvent sous Principes d'architecture.
+principles-switch = Laisser Ordin décider selon ces principes
+principles-switch-guidelines = Sans principes, Ordin utilise ses lignes directrices intégrées.
+principles-team-shared = Votre équipe partage ces principes et ces limites. Laisser Ordin décider pour vous reste votre choix.
+principles-list = Principes
+principles-list-hint = Ce qu'Ordin doit privilégier, le plus important d'abord.
+boundaries-list = Limites
+boundaries-list-hint = Ce qu'Ordin ne doit jamais choisir.
+principles-add = Ajouter un principe
+boundaries-add = Ajouter une limite
+principles-move-up = Monter
+principles-move-down = Descendre
+principles-remove = Retirer
+principles-save = Enregistrer
+principles-leave = Enregistrer les modifications des principes ?
+principles-discard = Abandonner
+principles-cancel = Annuler
+
+# Autorisation LeanIX d'un agent (SM-LX-2).
+agent-leanix-access = Accès LeanIX…
+agent-leanix-access-title = Accès LeanIX pour { $agent }
+agent-leanix-access-save = Enregistrer
+agent-leanix-none = Aucun accès
+agent-leanix-choice-read = Lire LeanIX
+agent-leanix-choice-read-and-change = Lire LeanIX et demander des modifications
+agent-leanix-read = LeanIX : lecture
+agent-leanix-read-and-change = LeanIX : lecture et demandes de modification

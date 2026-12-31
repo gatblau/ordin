@@ -19,7 +19,7 @@
   import { makeKey, SCREEN_IDS, type ScreenProps } from '../../shell/screens';
   import ErrorLine from '../ErrorLine.svelte';
   import TeamGrantCard from './TeamGrantCard.svelte';
-  import { activityLine, notSharedYet, OUTCOME_MESSAGE, TeamActivityList, TeamGrants } from './team-workspace.svelte';
+  import { activityBy, activityLine, notSharedYet, OUTCOME_MESSAGE, TeamActivityList, TeamGrants } from './team-workspace.svelte';
   import { appOrNull } from './util';
 
   let { backend, workspaceId, instance }: ScreenProps = $props();
@@ -96,8 +96,9 @@
       {#each activity.entries as entry (entry.id)}
         <li class="list-row entry">
           <span class="line">{activityLine(entry)}</span>
+          {#if activityBy(entry) !== null}<span class="secondary">{activityBy(entry)}</span>{/if}
           <time class="secondary" datetime={entry.at}>{when(entry.at)}</time>
-          {#if entry.kind === 'run' && entry.outcome}<span class="tag">{t(OUTCOME_MESSAGE[entry.outcome])}</span>{/if}
+          {#if entry.kind === 'run' && entry.outcome && OUTCOME_MESSAGE[entry.outcome] !== null}<span class="tag">{t(OUTCOME_MESSAGE[entry.outcome] ?? '')}</span>{/if}
           {#if notSharedYet(entry)}<span class="tag">{t('team-ws-activity-not-shared')}</span>{/if}
           {#each entry.results as result, i (i)}
             {#if linkable(result)}

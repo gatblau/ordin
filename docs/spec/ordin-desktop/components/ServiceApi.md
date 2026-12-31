@@ -1,8 +1,8 @@
 # SPEC: Service API
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-103) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-108; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (`knowledge.publish_to_confluence` takes the Knowledge Service's shape; renamed result types `DictationAvailability`, `ProjectCheckResult`, `ProjectFetchOutcome`, `SharePointItem`, `SavedAttachment`; the catalogue unit test counts 400) · amended January 2026 (ADR-115) · amended 2026-01-10 (as-built readings) · amended January 2026 (`workspaces.confluence_publishing`, SVC-AUTO-1; Approved by the user 2026-01-10) · amended January 2026 (commands the screens wait on, SVC-SCR-1 to SVC-SCR-6; Approved by the user 2026-01-10) · amended January 2026 (OQ-SCR-1 and OQ-SCR-2 resolved: `crews.charter`, SVC-SCR-7, waiting on G-SCR-1; the sources of `workspaces.tree`, SVC-SCR-8; Approved by the user 2026-01-10) · amended January 2026 (`crews.charter` enters the catalogue, SVC-SCR-9, closing G-SCR-1; Approved by the user 2026-01-10, "proceed with recommendations") · amended 2026-01-28 (the memory models download on first use, SVC-MD-1 to SVC-MD-3; Approved by the user 2026-01-28) · amended January 2026 (starting an agent's task from its form, SVC-TF-1 and SVC-TF-2, ADR-119; Approved by the user January 2026) · amended January 2026 (ADR-118, ADR-120: facts as triples, words, conflicts, passages and the memory diagram; Approved by the user January 2026) · amended January 2026 (a team workspace: ten `team_knowledge.*` commands, SVC-TW-1 to SVC-TW-4, ADR-121; Approved by the user January 2026) · amended January 2026 (`app.open_web_page`, SVC-WEB-1; `ServerView.address`, SVC-SRV-1; user decision) · amended January 2026 (the page `claude_code_install`, SVC-WEB-1; no sentence sends the person to IT; user decision) · amended January 2026 (user decision; Approved by the user January 2026) (`BlockAnswer` takes a dismissal, SVC-DIS-1) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-02-28 (clone commands, SVC-CL-1 to SVC-CL-7; Approved) · amended 2026-02-28 (filing a link in a folder, SVC-LF-1 to SVC-LF-6; Approved) · amended 2026-02-28 (the Documents tree as groups, SVC-GR-1 to SVC-GR-7, ADR-130; Approved) · amended 2026-12-06 (catalogue entries for the coding screens, SVC-CG-1 to SVC-CG-4; Approved by the user 2026-12-06) · amended 2026-12-06 (`projects.coding_task`, SVC-CG-5; Approved by the user 2026-12-06) · amended 2026-12-06 (a language helper's check and install, SVC-LH-1 to SVC-LH-2; Approved by the user 2026-12-06)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-103) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-108; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (`knowledge.publish_to_confluence` takes the Knowledge Service's shape; renamed result types `DictationAvailability`, `ProjectCheckResult`, `ProjectFetchOutcome`, `SharePointItem`, `SavedAttachment`; the catalogue unit test counts 400) · amended January 2026 (ADR-115) · amended 2026-01-10 (as-built readings) · amended January 2026 (`workspaces.confluence_publishing`, SVC-AUTO-1; Approved by the user 2026-01-10) · amended January 2026 (commands the screens wait on, SVC-SCR-1 to SVC-SCR-6; Approved by the user 2026-01-10) · amended January 2026 (OQ-SCR-1 and OQ-SCR-2 resolved: `crews.charter`, SVC-SCR-7, waiting on G-SCR-1; the sources of `workspaces.tree`, SVC-SCR-8; Approved by the user 2026-01-10) · amended January 2026 (`crews.charter` enters the catalogue, SVC-SCR-9, closing G-SCR-1; Approved by the user 2026-01-10, "proceed with recommendations") · amended 2026-01-28 (the memory models download on first use, SVC-MD-1 to SVC-MD-3; Approved by the user 2026-01-28) · amended January 2026 (starting an agent's task from its form, SVC-TF-1 and SVC-TF-2, ADR-119; Approved by the user January 2026) · amended January 2026 (ADR-118, ADR-120: facts as triples, words, conflicts, passages and the memory diagram; Approved by the user January 2026) · amended January 2026 (a team workspace: ten `team_knowledge.*` commands, SVC-TW-1 to SVC-TW-4, ADR-121; Approved by the user January 2026) · amended January 2026 (`app.open_web_page`, SVC-WEB-1; `ServerView.address`, SVC-SRV-1; user decision) · amended January 2026 (the page `claude_code_install`, SVC-WEB-1; no sentence sends the person to IT; user decision) · amended January 2026 (user decision; Approved by the user January 2026) (`BlockAnswer` takes a dismissal, SVC-DIS-1) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-02-28 (clone commands, SVC-CL-1 to SVC-CL-7; Approved) · amended 2026-02-28 (filing a link in a folder, SVC-LF-1 to SVC-LF-6; Approved) · amended 2026-02-28 (the Documents tree as groups, SVC-GR-1 to SVC-GR-7, ADR-130; Approved) · amended 2026-12-06 (catalogue entries for the coding screens, SVC-CG-1 to SVC-CG-4; Approved by the user 2026-12-06) · amended 2026-12-06 (`projects.coding_task`, SVC-CG-5; Approved by the user 2026-12-06) · amended 2026-12-06 (a language helper's check and install, SVC-LH-1 to SVC-LH-2; Approved by the user 2026-12-06) · amended 2026-12-13 (a choice block names the places of the options not chosen, SVC-AU-CH-1; Approved by the user 2026-12-13)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.92.0
+> **derivedFromHld:** 0.99.13
 > **Crate:** `ordin-service-api` · **Build phase:** 1 · **Programs:** D P A
 > **Dependencies:** Shared types
 
@@ -450,7 +450,7 @@ The catalogue is the merged list of every module's commands (ruling R1, SA-RECON
 
 | Command | Input | Result | Scope | Effect | Note |
 |---|---|---|---|---|---|
-| `ordin.send_message` | `{ workspace_id, text, attachments?: Vec<ContentRef> }` (text 1–8,000 characters; 0–20 attachments) | `{ accepted: true, position_in_queue: u8 }` | Any | Change |  |
+| `ordin.send_message` | `{ workspace_id, text, attachments?: Vec<ContentRef> }` (text 1–16,384 characters, SVC-MSG-1; 0–20 attachments) | `{ accepted: true, position_in_queue: u8 }` | Any | Change |  |
 | `ordin.answer_block` | `{ workspace_id, block_id, answer: BlockAnswer }` | `{ accepted: true }` | Any | Change |  |
 | `ordin.summarise` | `{ workspace_id }` | `{ conversation_id }` | Any | Change |  |
 | `ordin.prepare_start_fresh` | `{ workspace_id }` | `{ accepted: true }` | Any | Change |  |
@@ -1347,7 +1347,7 @@ Block rules, copied from 2C wire §7 (LW-29 to LW-42):
 | any block | serialised size ≤ 2 MiB | `BLOCK_TOO_LARGE` |
 | any block | unknown `kind` / unknown field | `BLOCK_KIND_UNKNOWN` / `BLOCK_FIELD_UNKNOWN` |
 | links | only `ContentRef`, never a URL | `BLOCK_LINK_NOT_ALLOWED` |
-| message | `text` 1–8,000; `attachments` ≤ 20 | `BLOCK_TEXT_INVALID`, `BLOCK_TOO_MANY_ITEMS` |
+| message | `text` 1–16,384 (SVC-MSG-1); `attachments` ≤ 20 | `BLOCK_TEXT_INVALID`, `BLOCK_TOO_MANY_ITEMS` |
 | question | `question` 1–300; `choices` 2–4, each 1–60, unique | `BLOCK_CHOICES_INVALID` |
 | form | `fields` 1–20; `name` `^[a-z][a-z0-9_]{0,31}$` unique; `label` 1–80; `Text.value` 0–16,384; `Choice.options` 2–20; `verb` not an approval verb | `BLOCK_FORM_INVALID` |
 | documents | `items` 1–500 | `BLOCK_TOO_MANY_ITEMS` |
@@ -3724,6 +3724,7 @@ None.
 ## Amendment February 2026 — A turn's idle event says why it gave no answer (SVC-WK-2) (amended February 2026; user decision; Approved by the user)
 
 - **SVC-WK-2 `failure` on `ordin_turn_changed`.** The event gains `failure?: String`, present only with `state` `idle` and only when the turn ended without an answer. Its value is one word from this closed set: `timeout` (no answer within the turn's limit), `not_sent` (the turn could not be handed to the run), `lost` (the run ended the turn without text), `empty_reply` (the run answered with no text), `run_ended` (the run of Ordin ended while it was working). Any other value is refused with `SVC_EVENT_INVALID`. It never carries message text, a path or an error message. Older readers ignore the field (it is optional and skipped when absent). The generated `types.gen.ts` and `schema.gen.json` carry it.
+- **SVC-WK-3 `now` on `ordin_turn_changed`.** *(Amended 2026-12-12, user decision: "show what ordin is doing at every step" — before this, the line named only Ordin's own tools, so most of its work, such as reading a document, showed nothing.)* The event gains `now?: String`, 1–160 characters, present only with `state` `working`: the latest progress line of Ordin's run (OrdinHost.md OH-WK-3). Any other length, or `now` with `idle`, is refused with `SVC_EVENT_INVALID`. Older readers ignore the field (it is optional and skipped when absent). The generated `types.gen.ts` and `schema.gen.json` carry it.
 
 ```gherkin
 Feature: A turn's idle event says why it gave no answer (SVC-WK-2)
@@ -3756,7 +3757,7 @@ None.
 
 > **Status:** Approved by the user, 2026-02-12 ("approve phase 7 as written, build it"). Source: the user's decisions of 2026-02-11 ("if I repeated the add to memory of the same pdf document the output should be the same"; search should not list menu actions). OrdinHost.md OH-MENU-1 to OH-MENU-4 and OrdinDesktop.md DSK-REC-51 consume these fields; ScreensModule.md SM-RL-7 sends them.
 
-- **SVC-MENU-1 `from_menu` on `ordin.send_message`, `started_from_menu` on `ConversationSummary`.** `OrdinSendMessageInput` gains `from_menu?: MenuAction`, where `MenuAction` is one of `"ask_about"`, `"add_to_memory"`, `"add_to_knowledge"` (snake_case strings; any other value → `SVC_INPUT_INVALID`, as for any field of the row). It is absent for a message the person typed. `ConversationSummary` (`ordin.list_conversations`) gains `started_from_menu: bool`, true when the first `person` message of the chain's first conversation was sent with `from_menu` (the same message `first_request` is cut from); it is serialised only when true, so a reader built before this amendment reads it as false. The catalogue row becomes `| ordin.send_message | { workspace_id, text, attachments?: Vec<ContentRef>, from_menu?: MenuAction } (text 1–8,000 characters; 0–20 attachments) | { accepted: true, position_in_queue: u8 } | Any | Change |  |`. No row is added; the catalogue's count is unchanged.
+- **SVC-MENU-1 `from_menu` on `ordin.send_message`, `started_from_menu` on `ConversationSummary`.** `OrdinSendMessageInput` gains `from_menu?: MenuAction`, where `MenuAction` is one of `"ask_about"`, `"add_to_memory"`, `"add_to_knowledge"` (snake_case strings; any other value → `SVC_INPUT_INVALID`, as for any field of the row). It is absent for a message the person typed. `ConversationSummary` (`ordin.list_conversations`) gains `started_from_menu: bool`, true when the first `person` message of the chain's first conversation was sent with `from_menu` (the same message `first_request` is cut from); it is serialised only when true, so a reader built before this amendment reads it as false. The catalogue row becomes `| ordin.send_message | { workspace_id, text, attachments?: Vec<ContentRef>, from_menu?: MenuAction } (text 1–16,384 characters, SVC-MSG-1; 0–20 attachments) | { accepted: true, position_in_queue: u8 } | Any | Change |  |`. No row is added; the catalogue's count is unchanged.
 
 ```gherkin
 Feature: A message sent from a menu says which menu (SVC-MENU-1)
@@ -4165,7 +4166,7 @@ None.
 - **SVC-GR-3 `workspaces.rename_group`.** Input `{ workspace_id, path: string, new_name: string }`; result `GroupEntry`; scope `local`; effect `change`.
 - **SVC-GR-4 `workspaces.bin_group`.** Input `{ workspace_id, path: string }`; result `GroupBinTicket`; scope `local`; effect `change`.
 - **SVC-GR-5 `workspaces.restore_group`.** Input `{ ticket: GroupBinTicket }`; result `GroupEntry`; scope `local`; effect `change`.
-- **SVC-GR-6 An own file put in a group.** `files.move` with `to_place` a workspace's `own_folder_place_id`, and `files.import` with `place_id` one, first call `WorkspaceService::ensure_group_folder(workspace, to_folder without its "/")` when `to_folder` is not `""`; `WS_GROUP_NOT_FOUND` is answered as is and nothing is moved or imported. The workspace is the one whose own folder that place is.
+- **SVC-GR-6 An own file put in a group.** `files.move` with `to_place` a workspace's `own_folder_place_id`, and `files.import` with `place_id` one, first call `WorkspaceService::ensure_group_folder(workspace, to_folder without its "/")` when `to_folder` is not `""` and its first segment is not `knowledge` (amended 2026-12-08, user decision 2026-12-08 "yes": the knowledge folder holds no groups, so a folder or page dragged within Knowledge is moved with no group check; before, every such move was refused with `WS_GROUP_NOT_FOUND`); `WS_GROUP_NOT_FOUND` is answered as is and nothing is moved or imported. The workspace is the one whose own folder that place is.
 - **SVC-GR-7 Person-only.** The four commands that change groups (SVC-GR-1, SVC-GR-3, SVC-GR-4 and SVC-GR-5) are person-only; no agent tool reaches them. The read `workspaces.groups` (SVC-GR-2) is not person-only (amended 2026-02-28 by the user: "narrow it to the four changes"; reading changes nothing). Inputs are bounded as `workspaces.file_link`'s `folder` (at most 2 048 bytes; `name` and `new_name` at most 1 024 bytes).
 
 ```gherkin
@@ -4250,3 +4251,1039 @@ None.
 | `language` empty or over 40 characters | `Err(permanent)` | `SVC_INPUT_INVALID` | pointer `/input/language` |
 | `projects.install_language_helper` sent by an agent | `Err(permanent)` | as SVC-WEB-1's person-only refusal | — |
 
+
+## Amendment 2026-12-07 — An empty branch when opening a team workspace, and the agent's identifier in the agent list (SVC-TW-RA-1, SVC-AI-1) (TeamKnowledgeService.md TW-RA-1; PackageCatalogue.md PKG-AI-1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed with recommendations"). Source: user smoke test 2026-12-07. Amends SVC-TW-1; every other rule stays in force.
+
+- **SVC-TW-RA-1** `team_knowledge.workspace_open_preview` and `team_knowledge.open_workspace` take `branch` of 0–255 bytes; empty means the repository's default branch (TW-RA-1). Every other command with a folder (`TeamFolderChoice::NewFolder`) keeps 1–255 bytes.
+- **SVC-AI-1** `InstalledAgent` (the answer of `agents.list`, `agents.get` and the commands that return an agent) gains `agent_identifier: String`, the agent's `WorkspaceProfile` identifier, the same text as `LibraryEntry.part.part.identifier`. Absent in an older answer, it reads as empty. Additive: no command changes its input.
+
+## Amendment 2026-12-28 — An empty branch when sharing a workspace (SVC-TW-RA-2) (TeamKnowledgeService.md TW-RA-2; ScreensModule.md SM-TW-RA-2; amends SVC-TW-RA-1; decided by the user 2026-12-28)
+
+> **Status:** Decided by the user 2026-12-28. Source: The user's smoke test of 2026-12-28: `https://github.com/gatblau/team-space.git` left **Share** disabled. User decision 2026-12-28: "the share dialog must only accept the repo address, the location of the folders is by convention". Every other rule stays in force.
+
+- **SVC-TW-RA-2** `TeamFolderChoice::NewFolder` in `team_knowledge.workspace_share_preview` and `team_knowledge.share_workspace` takes `branch` of 0–255 bytes; empty means the repository's default branch (TW-RA-2). A named branch keeps its limit of 255 bytes.
+
+## Amendment 2026-12-07 — Undo, Merge and Discard for a coding run; attempts withdrawn (SVC-FBR-1 to SVC-FBR-3) (ADR-136; plan 34 Phase 1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed"). Source: ADR-136 item 4 and OQ-136-1. Evidence read: the *Code (engineering mode)* table rows `projects.review`, `projects.decide_entry`, `projects.keep_attempt`; SVC-CG-1; SVC-CG-5; ProjectService.md PRJ-FBR-1, PRJ-FBR-6, PRJ-FBR-7, PRJ-FBR-9; `apps/desktop/ui/src/lib/service-api/commands.gen.ts` (`projects.keep_attempt`, `projects.decide_entry`, `projects.review`).
+>
+> Every section above stays in force except where an item below names what it changes.
+
+- **SVC-FBR-1 Three commands added** to the *Code (engineering mode)* table, each calling the method of the same name:
+
+  | Command | Input | Result | Scope | Effect | Limits |
+  |---|---|---|---|---|---|
+  | `projects.undo_change` | `{ task: CodingTaskId, path: String }` | `CodingTask` | Local | Change | `path` 1–1,024 characters, relative, no `..` |
+  | `projects.merge_run` | `{ task: CodingTaskId }` | `MergeOutcome` | Local | Change |  |
+  | `projects.discard_run` | `{ task: CodingTaskId }` | `CodingTask` | Local | Change |  |
+
+- **SVC-FBR-2 Withdrawn.** `projects.keep_attempt` is removed from the table and the catalogue. `projects.decide_entry` stays for change sets of tasks that started before ProjectService.md's 2026-12-07 amendment and answers `PROJ_TASK_STATE_INVALID` for any other. The catalogue count changes by +3 −1.
+- **SVC-FBR-3 Types.** `ReviewTask`, `BranchFile`, `MergeOutcome`, `CodingTask` (without `worktree_path` and `attempt_group_id`, with `queued_behind` and `interrupted`) and `CodingTaskState` (`waiting`, `working`, `ready_for_review`, `merging`, `settled`) are as ProjectService.md PRJ-FBR-1 and PRJ-FBR-7 define them; `schema.gen.json` and `types.gen.ts` are regenerated from them. The new error codes `PROJ_DETACHED_HEAD`, `PROJ_BRANCH_SWITCH_FAILED`, `PROJ_BASE_BRANCH_MISSING` and `PROJ_RUN_BRANCH_MISSING` join the registry with the wire bodies of ProjectService.md's Error Table rows.
+
+```gherkin
+  Scenario: Merge is a Service API command (SVC-FBR-1)
+    Given a coding task ready_for_review
+    When projects.merge_run is called with its id
+    Then the result is a MergeOutcome of kind merged
+
+  Scenario: keep_attempt is gone (SVC-FBR-2)
+    When projects.keep_attempt is called
+    Then the call fails as an unknown command
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-11 — Start a team workspace (SVC-TW-ER-1) (TeamKnowledgeService.md TW-ER-1 to TW-ER-6; Approved 2026-12-11)
+
+> **Status:** Approved by the user 2026-12-11.
+
+- **SVC-TW-ER-1** A new method, `team_knowledge.start_workspace { url, branch, path, name }`, has the same reply and error shape as `team_knowledge.open_workspace`, plus `TEAM_READ_ONLY` and `TEAM_WS_FOLDER_TAKEN`. Like `open_workspace`, it is in `PERSON_ONLY_COMMANDS` (SVC-TW-2): it creates a workspace and proposes a share (added 2026-12-11 at build, plan 38 Phase 7). The `TEAM_WS_NOT_A_TEAM_WORKSPACE` refusal of `team_knowledge.workspace_open_preview` carries `ServiceError.can_start: Some(bool)` (TW-ER-2; phase-2c-shared-types-wire.md W-ER-1; amended 2026-12-11, user decision: a field set only with this code, as W-HOLD-1, in place of a general `details`).
+
+## Amendment 2026-12-11 — `runs.get` carries the run's progress so far (SVC-PG-1) (plan 38 Phase 2; ScreensModule.md SM-PG-6; JournalAndArtefactStore.md JA-PG-1; Approved by the user 2026-12-11)
+
+> Evidence read: `crates/ordin-service-api/src/commands/runs.rs:19-30` (`RunView { run, startup, workspace_id, task, coding_task_id }`); `crates/ordin-service-api/src/catalogue/rows.rs:151` (`runs.get`, Any, Read, Interactive); `crates/ordin-types/src/domain/runs.rs:899` (`RunStep`); `crates/ordin-types/src/wire/run.rs:12` (`RunProgress`).
+
+- **SVC-PG-1** `RunView` gains `progress: Option<RunProgressSoFar>` (`#[serde(default, skip_serializing_if = "Option::is_none")]`), with
+  `pub struct RunProgressSoFar { pub lines: Vec<String>, pub count: Option<ProgressCount>, pub plan_version: Option<u32>, pub steps: Vec<RunStep>, pub last_seq: u64 }`.
+  - `lines`: the `line` of each event from `Journal::progress_of(run_id, 200)`, oldest first.
+  - `count`: the `count` of the newest of those events.
+  - `plan_version` and `steps`: from `Journal::current_plan(run_id)`; `None` and empty when the run has stated no plan.
+  - `last_seq`: the highest journal `seq` the reply covers. The window ignores a later live `run_progress`, `plan_changed` or `step_marked` for the run whose `seq` is at or below it.
+  - When either journal read fails, `progress` is `None` and `runs.get` still answers. This is logged `svc.run_progress_not_read` at `warn` with `run_id` and `code`.
+  - A paired server's `runs.get` that does not send the field is read as `None`. No version bump: the field is additive.
+
+## Amendment 2026-12-11 — Starting and opening a team workspace answer before the slow work (SVC-TW-BG-1) (TeamKnowledgeService.md TW-BG-1 to TW-BG-6)
+
+> **Status:** Approved by the user 2026-12-11 ("approve, run /breakdown"). Source: smoke test 2026-12-11 (`team_knowledge.start_workspace` answered `SVC_DEADLINE` after 10 s with the workspace already created). Evidence read: `crates/ordin-service-api/src/catalogue/rows.rs:470-471` (both rows `Local, Change, Interactive`); `crates/ordin-command-bridge/src/route.rs:64-70`.
+
+- **SVC-TW-BG-1** `team_knowledge.start_workspace` and `team_knowledge.open_workspace` keep the `Interactive` budget (10 s), their input and their reply type. Their reply now comes right after the workspace is created, with `status.busy = opening` (TeamKnowledgeService.md TW-BG-1). The rest arrives as status changes (`workspace_changed`), as for `team_knowledge.share_workspace`. Errors from after the reply arrive as `status.last_error`, not as the call's error (TW-BG-3). A repeat of `start_workspace` or `open_workspace` for the same address, branch and folder while the first is still running answers the first's workspace (TW-BG-4). The error set of both calls is unchanged.
+
+## Amendment 2026-12-12 — A team workspace stays in step by itself (SVC-TW-SY-1 to SVC-TW-SY-4) (TeamKnowledgeService.md TW-SY-1 to TW-SY-15; ADR-141; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("yes to all recommendations, then run /breakdown"), after the Phase 6 audit of 2026-12-12 passed; ADR-141 approved 2026-12-12 ("approve, run /spec"). **derivedFromHld:** 0.99.1. Owner of every row: `components/TeamKnowledgeService.md` (amendment 2026-12-12, *Service API commands*); wire shapes: `phase-2c-shared-types-wire.md` W-SY-1 and W-SY-2. Amends SVC-TW-1 and SVC-TW-2; every other rule stays in force.
+
+- **SVC-TW-SY-1 Five commands added to the Team knowledge group**, all scope Local, budget Interactive, refused over the Remote API with `SVC_COMMAND_LOCAL_ONLY` as SVC-TW-1's are:
+
+| Command | Input | Result | Scope | Kind | Note |
+|---|---|---|---|---|---|
+| `team_knowledge.sync_now` | `{ ws }` | `TeamKnowledgeStatus` (`busy: syncing`) | Local | Change | long; ends with `workspace_changed` |
+| `team_knowledge.pause_sync` | `{ ws }` | `TeamKnowledgeStatus` | Local | Change | |
+| `team_knowledge.resume_sync` | `{ ws }` | `TeamKnowledgeStatus` (`busy: syncing`) | Local | Change | person only (SVC-TW-SY-3) |
+| `team_knowledge.keep_in_step` | `{ ws }` | `TeamKnowledgeStatus` | Local | Change | person only (SVC-TW-SY-3) |
+| `team_knowledge.copy_folder` | `{ ws, source_link_id: SourceLinkId, copy: bool }` | `TeamKnowledgeStatus` | Local | Change | person only (SVC-TW-SY-3) |
+
+  Errors: `TEAM_WS_NOT_TEAM`, `TEAM_WS_SYNC_PAUSED` (`sync_now`), `TEAM_READ_ONLY` (`keep_in_step`, `copy_folder`), `TEAM_LINK_NOT_SUITABLE` and `TEAM_WS_FOLDER_TOO_LARGE` (`copy_folder`), `TEAM_DATASTORE_UNAVAILABLE`. The catalogue's command count rises by five.
+- **SVC-TW-SY-2 Changed inputs and results.** `team_knowledge.share_workspace` takes `copy_folders: Vec<SourceLinkId>` (0–100 ids, `#[serde(default)]`, so an input without the key reads as empty). `team_knowledge.status` carries `team_workspace.sync` and `team_workspace.folders_offered`; `team_knowledge.workspace_share_preview` carries `local_folders`. `TeamBusy` gains `syncing`.
+- **SVC-TW-SY-3 Person-only.** `PERSON_ONLY_COMMANDS` gains `"team_knowledge.resume_sync"`, `"team_knowledge.keep_in_step"` and `"team_knowledge.copy_folder"`: each lets ordin send this workspace's content to the team. The Architecture Test's check of that list (SVC-TW-2) covers them. `sync_now` and `pause_sync` are not person-only: the first sends only under the standing approval, and the second sends nothing.
+- **SVC-TW-SY-4 Events and generated files.** No new event kind: every change of a team workspace's sync state is announced with `workspace_changed` (SVC-TW-3). `commands.gen.ts`, `types.gen.ts` and `schema.gen.json` gain the five commands and the types of W-SY-1 and W-SY-2.
+
+```gherkin
+Feature: Service API — a team workspace's sync commands (SVC-TW-SY)
+
+  Scenario: Contract — the five commands are in the catalogue (SVC-TW-SY-1)
+    When the catalogue is read
+    Then it holds team_knowledge.sync_now, pause_sync, resume_sync, keep_in_step and copy_folder with scope Local and budget Interactive
+
+  Scenario: Security — copying a folder is the person's alone (SVC-TW-SY-3)
+    When an agent's tool call asks for team_knowledge.copy_folder
+    Then it is refused as a person-only command
+
+  Scenario: Edge — not offered over the Remote API (SVC-TW-SY-1)
+    When team_knowledge.sync_now arrives over the Remote API
+    Then it is refused with SVC_COMMAND_LOCAL_ONLY
+
+  Scenario: Error — an unknown field (SVC-TW-SY-2)
+    When team_knowledge.copy_folder arrives with an extra field "force"
+    Then it is refused as an invalid input
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-12 — A dashboard's newest report, with who refreshed it (SVC-TW-SY-5) (TeamKnowledgeService.md TW-SY-16, TW-SY-17; JournalAndArtefactStore.md JA-TD-3; ADR-141 revision 0.99.2; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("yes to all three", closing SPEC-GAP-46 and SPEC-GAP-47 found by plan 42 Phase 10). **derivedFromHld:** 0.99.2. Source: ADR-141 as amended in revision 0.99.2 (decision 105): a colleague sees a dashboard's numbers with who refreshed them, and the later share wins with the earlier change listed. Additive; every other rule stays in force.
+
+- **SVC-TW-SY-5 One command added to the `dashboards` group.** `dashboards.newest_report`, input `DashboardsNewestReportInput { dashboard_id: DashboardId }` (`deny_unknown_fields`), result `DashboardNewestReport` (W-SY-3), scope Any, effect Read, budget Interactive, answered by the desktop program (OrdinDesktop.md DSK-TW-SY-6). It returns the dashboard's newest report by JA-TD-3, with `refreshed_by` set when that report is a team report. It is not person-only: it sends nothing. No new event kind: a got dashboard is announced with `workspace_changed` as every dashboard change is. `commands.gen.ts`, `types.gen.ts` and `schema.gen.json` gain the command and the types of W-SY-3. The catalogue's row count and `Interactive` count each rise by one.
+
+### Error Table
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| `dashboard_id` names no dashboard | 200 (`kind: error`) | `JRNL_NOT_FOUND` | the Journal's sentence |
+| An unknown input field | refused as invalid input | (SVC-R1's invalid-input code, unchanged) | — |
+| The dashboard has no report yet | 200 | — | `{ report: null }` |
+
+```gherkin
+Feature: Service API — a dashboard's newest report (SVC-TW-SY-5)
+
+  Scenario: Contract — the command is in the catalogue (SVC-TW-SY-5)
+    When the catalogue is read
+    Then it holds dashboards.newest_report with scope Any, effect Read and budget Interactive
+
+  Scenario: Happy path — a got dashboard says who refreshed it (SVC-TW-SY-5)
+    Given B holds "Supplier spend" got from the team, refreshed by A's login as of 14:05
+    When dashboards.newest_report is called for it
+    Then the result's report is as of 14:05 with refreshed_by A's login
+
+  Scenario: Happy path — a report made here has no refreshed_by (SVC-TW-SY-5)
+    Given a dashboard whose newest report is of a refresh on this computer
+    When dashboards.newest_report is called for it
+    Then the result's report has refreshed_by null
+
+  Scenario: Error — an unknown dashboard (SVC-TW-SY-5)
+    When dashboards.newest_report is called with a dashboard id that does not exist
+    Then it is answered with JRNL_NOT_FOUND
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-12 — Principles and the autonomy switch are the person's alone (SVC-AU-PO-1) (amends SVC-AU-1; ADR-128; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("yes, make them person-only"). **derivedFromHld:** 0.99.2. Source: ADR-128 (a workspace's principles are the person's own instructions for the choices Ordin makes on their behalf). Amends SVC-AU-1 only; every other rule stays in force.
+>
+> Evidence read: SVC-AU-1 above (`workspaces.set_principles`, `workspaces.set_autonomy`; neither marked person-only); `PERSON_ONLY_COMMANDS` in `crates/ordin-service-api/src/catalogue/mod.rs` and its Architecture Test (no `ToolProvider` tool, workflow step kind or block action names an entry); SVC-TW-SY-3 (the pattern followed).
+
+- **SVC-AU-PO-1** `PERSON_ONLY_COMMANDS` gains `"workspaces.set_principles"` and `"workspaces.set_autonomy"`. The principles steer the choices Ordin makes for the person, so no run, crew member, workflow step or Ordin may rewrite them or turn the switch on. The Architecture Test's existing assertion covers them: no `ToolProvider` tool, workflow step kind or block action names either command or calls `WorkspaceService::set_principles` or `set_autonomy`. `workspaces.principles` reads only and is not added. The person-only count rises by two.
+
+### Error Table (rows added)
+
+| Condition | Code | Retryable |
+|---|---|---|
+| `workspaces.set_principles` or `workspaces.set_autonomy` sent by a caller that is not the person | refused as every `PERSON_ONLY_COMMANDS` entry is: no agent-reachable path names it | No |
+
+```gherkin
+Feature: Principles and the autonomy switch are the person's alone (SVC-AU-PO-1)
+
+  Scenario: Security — an agent cannot change the principles or the switch
+    When the Architecture Test reads every tool, workflow step kind and block action
+    Then none names "workspaces.set_principles" or "workspaces.set_autonomy"
+    And PERSON_ONLY_COMMANDS holds both
+
+  Scenario: Edge — reading the principles stays open
+    Then "workspaces.principles" is not in PERSON_ONLY_COMMANDS
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-13 — A choice block names the places of the options not chosen (SVC-AU-CH-1) (amends SVC-AU-3; ADR-128; Approved)
+
+> **Status:** Approved by the user 2026-12-13 ("yes, record the positions and start phase 20"). **derivedFromHld:** 0.99.4. Source: ADR-128 (the person can change a choice Ordin made, and the crew checks the new choice is a different option). Amends SVC-AU-3 only; every other rule stays in force. Counterpart: ScreensModule.md SM-AU-15.
+>
+> Evidence read: SVC-AU-2 (`ChangedChoice::Option { option: u8 }`, 1-based); SVC-AU-3 above (`rejected` holds labels only); `crates/ordin-crew-orchestrator/src/change.rs` (an `option` of 0, beyond the options or equal to the chosen one is `CREW_CHOICE_INVALID`); `crates/ordin-host/src/coordinator.rs` `show_choice` (builds `rejected` from the decision's options, leaving out the chosen one).
+
+- **SVC-AU-CH-1** `ChoiceBlock` gains `#[serde(default, skip_serializing_if = "Vec::is_empty")] rejected_options: Vec<u8>`: the 1-based place of each `rejected` label among the decision's options, in the same order and of the same length as `rejected`. The Ordin Host fills it when it builds the block (OrdinHost.md OH-AU-5). A block stored before this amendment reads with the list empty. The TypeScript types (`types.gen.ts`, `schema.gen.json`) are regenerated.
+
+### Error Table (rows added)
+
+None. A place the crew refuses is answered by `crews.choose_differently` as SVC-AU-2 says (`CREW_CHOICE_INVALID`).
+
+```gherkin
+Feature: A choice block names the places of the options not chosen (SVC-AU-CH-1)
+
+  Scenario: Happy path — the places follow the labels
+    Given a decision with the options Formal, Casual and Warm, and Formal chosen
+    When the Ordin Host shows the choice
+    Then the block's rejected is ["Casual", "Warm"] and rejected_options is [2, 3]
+
+  Scenario: Edge case — a block stored before the places reads
+    Given a stored choice block with no rejected_options
+    Then it parses with rejected_options empty
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-13 — `waiting` on `ordin_turn_changed` (SVC-WK-4) (decision 109; Approved)
+
+> **Status:** Approved by the user 2026-12-13 ("yes to both, fix them now"). Source: HLD revision 0.99.6, decision 109. **derivedFromHld:** 0.99.6. Counterparts: OrdinHost.md OH-WK-4, ScreensModule.md SM-WK-4.
+
+- **SVC-WK-4 `waiting` and `harness`.** `ordin_turn_changed` gains `waiting?: "sign_in" | "approval" | "decision_elsewhere"`, present only with `state` `working`, and `harness?: HarnessKind`, present only with `waiting` `sign_in`. Any other word, `waiting` with `idle`, or `harness` without a `sign_in` wait is refused with `SVC_EVENT_INVALID`. Older readers ignore both fields. The generated `types.gen.ts` and `schema.gen.json` carry them.
+
+```gherkin
+Feature: What Ordin's run waits for reaches the screens (SVC-WK-4)
+
+  Scenario: Happy path — a sign-in wait is checked and decoded
+    When ordin_turn_changed working arrives with waiting "sign_in" and harness "claude_code"
+    Then it decodes with waiting SignIn and harness claude_code
+
+  Scenario: Error case — a wait on an idle turn
+    When ordin_turn_changed idle arrives with waiting "approval"
+    Then it is refused with SVC_EVENT_INVALID
+```
+
+
+## Amendment 2026-12-13 — Opening a team share's review (SVC-TW-SY-6) (TeamKnowledgeService.md TW-SY-21; decision 112; Approved)
+
+> **Status:** Approved by the user 2026-12-13 ("yes, add the sync fixes to phase 20"). **derivedFromHld:** 0.99.6.
+
+- **SVC-TW-SY-6 `team_knowledge.open_review`.** One row (510 rows; 530 with the minutes build): input `TeamKnowledgeOpenReviewInput { ws }`, result `Done`, scope `Local`, effect `Change`, budget `Interactive`. The desktop program reads `review_address(ws)` and opens it in the person's browser; the address comes from the share record, never from the caller. `PERSON_ONLY_COMMANDS` gains it (55 names; 62 with minutes). Errors: no review waiting, or an address not starting `https://` → `DSK_LINK_REFUSED`, nothing opened; the browser does not open → `CRED_BROWSER_FAILED` (retryable).
+
+## Amendment 2026-12-14 — `open_review` retired; `push_refused` (SVC-TW-SY-7) (TeamKnowledgeService.md TW-SY-25, TW-SY-26; decision 114, revision 0.99.8; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("I do not want PRs created by ordin, all changes should go into the main branch"). **derivedFromHld:** 0.99.8.
+
+- **SVC-TW-SY-7** `team_knowledge.open_review` (SVC-TW-SY-6) is removed: 509 rows (529 with the minutes build); `PERSON_ONLY_COMMANDS` loses it (54 names; 61 with minutes). In `TeamSyncState`, `waiting_for_review` is replaced by `push_refused` (TeamKnowledgeService.md TW-SY-11 as amended by TW-SY-25). `TeamKnowledgeStatus.waiting_for_review` stays in the wire shape and is `null` once TW-SY-26 has released every leftover review.
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-14 — The team documents folders in the status (SVC-TW-SY-8) (TeamKnowledgeService.md TW-SY-28; decision 117, revision 0.99.11; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("yes, add both documents fixes"). **derivedFromHld:** 0.99.11.
+
+- **SVC-TW-SY-8** `team_knowledge.status` answers `TeamWorkspaceStatus.documents_folders` and `TeamWorkspaceStatus.folders_copied` (TeamKnowledgeService.md TW-SY-28; wire shapes phase-2c-shared-types-wire.md W-SY-4). No row is added or removed: 509 rows (529 with the minutes build).
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-14 — Minutes shared one meeting at a time (SVC-TW-SY-9) (TeamKnowledgeService.md TW-SY-31; decision 119, revision 0.99.13; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("yes, add items 1 to 4 and minutes"). **derivedFromHld:** 0.99.13.
+
+- **SVC-TW-SY-9** Two rows are added, in every build: 511 rows (531 with the minutes build).
+  | Command | Scope | Effect | Caller | Input | Result |
+  |---|---|---|---|---|---|
+  | `team_knowledge.minutes_shared` | local | read | person or agent | `{ workspace_id }` | `{ minutes_ids: [MinutesId] }` |
+  | `team_knowledge.share_minutes` | local | write | person only | `{ workspace_id, minutes_id, shared: bool }` | `{}` |
+  Both answer `TEAM_WS_NOT_TEAM` for a workspace that is not a team workspace; `share_minutes` answers `TEAM_WS_MINUTES_NOT_FOUND` for minutes the workspace does not hold (TeamKnowledgeService.md TW-SY-31 item 2). An agent's call of `share_minutes` is refused as every person-only command is. Person-only rows: 55 (62 with the minutes build).
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-14 — The agent builder's commands and the return to Ordin (SVC-AB-1 to SVC-AB-4) (ADR-142; Approved)
+
+> **Status:** Draft, 2026-12-14; Approved by the user 2026-12-14. Source: RFC 32, HLD ADR-142 (revision 0.99.15). **Mode:** greenfield. **derivedFromHld:** 0.99.15. Counterparts: AuthoringService.md (Public Interface additions), OrdinHost.md OH-DC-3, OH-DC-5.
+
+- **SVC-AB-1** Six `authoring.*` rows, as AuthoringService.md lists them: `authoring.descriptions`, `authoring.description` (Read); `authoring.builder_runs`, `authoring.builder_run` (Read); `authoring.waive`, `authoring.accept_proposal` (Change). Present only in a build with `authoring` on, like the other `authoring.*` rows.
+- **SVC-AB-2** One `ordin.*` row: `ordin.return_to_ordin { workspace_id: WorkspaceId } -> Done`, Change, person-only (a call from an agent session is refused as `runs.steer` is). Present only with `authoring` on. Errors pass through: `OH_CONVERSATION_NOT_HELD` permanent.
+- **SVC-AB-3** The wire type of a conversation message gains `agent_name: Option<String>`, and `MessageAuthor` gains `agent`; the generated TypeScript types follow. The event `conversation_held_changed { workspace_id, agent_name: Option<String> }` is added to the event stream, raised on hand-over and return.
+- **SVC-AB-4** The builder's views (`DescriptionSummary`, `DescriptionView`, `BuilderRunSummary`, `BuilderRunView`) are generated from AuthoringService.md's types; `DescriptionView` carries every section's key, state and items, and `BuilderRunView` carries status, stop reason, round, round cap, verdicts of the latest round, waivers and the rendered report.
+
+```gherkin
+Feature: SVC-AB
+  Scenario: Happy path — return to Ordin
+    Given the agent builder holds the conversation
+    When the screens call ordin.return_to_ordin
+    Then Done is returned and conversation_held_changed carries no agent name
+  Scenario: Error — nothing held
+    When ordin.return_to_ordin is called with nothing held
+    Then OH_CONVERSATION_NOT_HELD is returned as permanent
+  Scenario: Edge — switch off
+    Given a build with authoring off
+    Then the catalogue lists no authoring.builder_run and no ordin.return_to_ordin
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-15 — Reading who holds the conversation (SVC-AB-5) (ADR-142; Approved)
+
+> **Status:** Approved, 2026-12-15. **Mode:** code-evidence. **derivedFromHld:** 0.99.15. Counterparts: OrdinHost.md OH-DC-10, ScreensModule.md SM-AB-2.
+
+- **SVC-AB-5** One `ordin.*` row: `ordin.held_conversation { workspace_id: WorkspaceId } -> HeldConversationView { agent_name: Option<String> }`, Read, any caller. `agent_name` is the name `conversation_held_changed` carries for the agent holding the conversation, absent when Ordin holds it (OrdinHost.md OH-DC-10). Input `deny_unknown_fields`; no error of its own. Present only with `authoring` on, like the other rows of SVC-AB-1 and SVC-AB-2, and generated into `authoring.gen.ts`.
+
+```gherkin
+Feature: SVC-AB-5
+  Scenario: Happy path — held
+    Given the agent builder holds the workspace's conversation
+    When ordin.held_conversation is called for the workspace
+    Then agent_name is "Agent builder"
+  Scenario: Edge — not held
+    When ordin.held_conversation is called for a workspace Ordin holds
+    Then the view has no agent_name
+  Scenario: Edge — switch off
+    Given a build with authoring off
+    Then the catalogue lists no ordin.held_conversation
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-16 — Saving an interview as a file; the interview a builder run is made from (SVC-AB-6, SVC-AB-7) (user decision 2026-12-16; Approved 2026-12-16)
+
+> **Status:** Approved, 2026-12-16 (user decision 2026-12-16). **Mode:** code-evidence. **derivedFromHld:** 0.99.15. Counterparts: ScreensModule.md SM-AG-9, SM-AG-10; AuthoringService.md AB-12.
+
+- **SVC-AB-6 The interview a builder run is made from (amends SVC-AB-4).** `BuilderRunSummary` gains `description: Option<DescriptionId>`, the `description_id` the run was started from; absent (omitted on the wire) for a run with none. The generated `authoring.gen.ts` follows.
+- **SVC-AB-7 Saving an interview as a file.** One `authoring.*` row: `authoring.save_description { workspace_id: WorkspaceId, description_id: DescriptionId } -> SavedCopy { saved_path }`, Change, `Local` (this computer only), budget *waits for the person*, not person-only. The interview must belong to `workspace_id` (`Interviews::workspace_of`); otherwise `AUTHR_DESCRIPTION_NOT_FOUND`, before any dialog opens. The text is the Authoring Service's own Markdown rendering of the description (AuthoringService.md AB-12, `render`). The operating system's save dialog opens with `<title> — interview.md` proposed (the title cleaned of `/ \ : * ? " < > |` and control characters, cut to 120 characters; `Interview` when nothing is left), and the file is written atomically, as `dashboards.export` writes. A cancelled dialog → `DSK_DIALOG_CANCELLED`, permanent; a failed write → `DSK_SAVE_COPY_FAILED`, retryable. Input `deny_unknown_fields`. Neither the text nor the path is logged. Present only with `authoring` on, and generated into `authoring.gen.ts`.
+
+```gherkin
+Feature: SVC-AB-6, SVC-AB-7
+  Scenario: Happy path — saved
+    Given the workspace holds the interview "Supplier chaser"
+    When authoring.save_description is called and the person chooses a file
+    Then the file holds the interview as Markdown, starting "# Supplier chaser"
+    And the dialog proposed "Supplier chaser — interview.md"
+  Scenario: Edge — cancelled
+    When the person cancels the save dialog
+    Then DSK_DIALOG_CANCELLED is returned and nothing is written
+  Scenario: Error — another workspace's interview
+    When authoring.save_description names an interview of another workspace
+    Then AUTHR_DESCRIPTION_NOT_FOUND is returned and no dialog opens
+  Scenario: Edge — a run with no interview
+    Then its BuilderRunSummary has no description field
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-16 — Adding or publishing a passed run (SVC-AB-8, SVC-AB-9) (ADR-145; Approved by the user 2026-12-16)
+
+- **SVC-AB-8** `authoring.add_to_my_agents { workspace_id: WorkspaceId, run_id: BuilderRunId } -> AddedAgent { agent: PartId, instance: Option<AgentInstanceId> }`, Change, `Local`, budget *interactive* (it returns once the agent is added), person-only (the builder never installs, AB-R-51). Errors as AuthoringService AB-MY-1.
+- **SVC-AB-9** `authoring.import_run { workspace_id, run_id, agent_repository_id } -> DraftRef`, Change, `Local`, budget *interactive*, person-only. Errors as AB-MY-2.
+- Both present only with `authoring` on, input `deny_unknown_fields`, generated into `authoring.gen.ts`.
+
+
+## Amendment 2026-12-17 — Showing a run's folder (SVC-AB-10) (user decision 2026-12-17; Approved 2026-12-17)
+
+- **SVC-AB-10** `authoring.show_run_folder { workspace_id: WorkspaceId, run_id: BuilderRunId } -> Done`, Change, `Local`, budget *interactive*, behind the `authoring` build switch. The desktop resolves the folder with AuthoringService AB-SF-1 and reveals it in the system's file manager as `files.show_in_folder` does (OrdinDesktop DSK-SIF-1); its errors pass through as AB-SF-1 gives them, and a failed reveal is `FILE_REVEAL_FAILED` (retryable) with a log line naming the run, never the path. The interface cannot name the results folder's place, which is why `files.show_in_folder` is not used.
+
+## Amendment 2026-12-17 — The memory alert event (SVC-MW-1) (ADR-147; Approved by the user 2026-12-17)
+
+- **SVC-MW-1** The event `memory_alert { level: MemoryAlertLevel, total_mb: u64, unit: Option<MemoryAlertUnit> }` is added to the event stream, local backend only, emitted by the desktop program (OrdinDesktop.md DSK-MW-6, DSK-MW-7). `MemoryAlertLevel` is `high | critical_stopped | clear`. `MemoryAlertUnit { kind: MemoryUnitKind (agent_session | helper | ordin), mb: u64, run_id: Option<RunId>, agent: Option<String>, name: Option<String> }`. Checked: `agent` and `name` 1–120 characters when present; `run_id` present only with `agent_session`; `unit` present unless `level` is `clear`. No command is added: stopping a session uses `runs.stop`. An older client ignores the kind.
+
+```gherkin
+Feature: SVC-MW-1
+  Scenario: Happy path — decoded
+    When the Journal holds memory_alert with level high and an agent_session unit
+    Then it decodes to MemoryAlert with that run id
+  Scenario: Error — a high alert without a unit
+    Then SVC_EVENT_INVALID is returned
+  Scenario: Edge — clear carries no unit
+    Then memory_alert level clear decodes
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-18 — LeanIX commands (SVC-LX-1) (ADR-148; Approved; `leanix.connect` superseded by SVC-LX-2, ADR-149)
+
+> Approved by the user 2026-12-18. derivedFromHld: 0.99.18. ADR-148.
+
+- **SVC-LX-1** A group **LeanIX** (`LeanixService.md`) after **Jira**, under build switch `leanix`. Every command is Local, because LeanIX is on the desktop only. A build without the switch answers `SVC_NOT_IN_THIS_VERSION`.
+
+| Command | Input | Result | Kind |
+|---|---|---|---|
+| `leanix.status` | `{}` | `LeanixStatus` | Read |
+| `leanix.connect` | *superseded by SVC-LX-2 (ADR-149)* | | |
+| `leanix.disconnect` | `{}` | `{}` | Change |
+| `leanix.set_access` | `{ workspace_id, agent_instance_id, access: "read" \| "read_and_change" \| null }` | `{}` | Change |
+| `leanix.access` | `{ workspace_id }` | `Vec<LeanixGrant>` | Read |
+| `leanix.changes` | `{ workspace_id, cursor? }` | `Page<LeanixChangeOut>` | Read |
+| `leanix.try_again` | `{ workspace_id, change_id }` | `{ approval_id }` | Change |
+
+  The command count grows by 7 (8 with SVC-LX-2). Errors are the `LEANIX_` and `LXS_` codes of EH-LX-1.
+
+```gherkin
+Feature: LeanIX commands (SVC-LX-1)
+
+  Scenario: Edge case — a build without the switch
+    Given a desktop built without the leanix feature
+    When leanix.status is called
+    Then the answer is SVC_NOT_IN_THIS_VERSION
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-18 — LeanIX sign-in commands (SVC-LX-2) (ADR-149; Approved)
+
+> Approved by the user 2026-12-19. derivedFromHld: 0.99.19. ADR-149. Replaces the `leanix.connect` row of SVC-LX-1 and adds one command. The other SVC-LX-1 rows stand.
+
+- **SVC-LX-2** In the **LeanIX** group (`LeanixService.md` §8), Local, under build switch `leanix`:
+
+| Command | Input | Result | Kind |
+|---|---|---|---|
+| `leanix.connect` | `{ address (1–2048) }`, the LeanIX page address | `LeanixWorkspace { host, workspace }` | Change; opens the LeanIX sign-in window and answers when the person has signed in, closed the window, or 10 minutes have passed |
+| `leanix.sign_in_again` | `{}` | `LeanixWorkspace { host, workspace }` | Change; opens the LeanIX sign-in window for the kept address, with the same answers |
+
+  Neither command carries a secret: the LeanIX pass stays in the LeanIX Adapter, so no LeanIX command input is sensitive. Both rows take the budget `WaitsForPerson` (SVC-R1-7, 11 minutes), so the adapter's 10-minute sign-in wait ends first. The command count grows by 8 in all for LeanIX. Errors are the `LEANIX_` and `LXS_` codes of EH-LX-1 and EH-LX-2.
+
+```gherkin
+Feature: LeanIX sign-in commands (SVC-LX-2)
+
+  Scenario: Happy path — connect takes one address and returns the workspace
+    When leanix.connect is called with address "https://xx-1.leanix.net/AcmeWs/dashboard" and the person signs in
+    Then the result is host "xx-1.leanix.net" and workspace "AcmeWs"
+    And no field of the result or of any log line holds the LeanIX pass
+
+  Scenario: Edge case — sign in again needs no input
+    Given LeanIX needs sign-in
+    When leanix.sign_in_again is called with {}
+    Then the sign-in window opens for the kept address
+
+  Scenario: Error path — an old token-shaped input is refused
+    When leanix.connect is called with { "region_host": "a", "tenant_host": "b", "token": "c" }
+    Then the answer is SVC_INPUT_INVALID and no window opens
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-21 — LeanIX commands only the person sends (SVC-LX-3) (Approved by the user 2026-12-21)
+
+- **SVC-LX-3** `PERSON_ONLY_COMMANDS` gains `"leanix.connect"`, `"leanix.sign_in_again"`, `"leanix.disconnect"`, `"leanix.set_access"` and `"leanix.try_again"`, so no agent tool, workflow step or block action can sign in to LeanIX, sign out of it, give an agent LeanIX permission or ask for a change again. `leanix.status`, `leanix.access` and `leanix.changes` only read and stay open. The names are in the list in every build, as the rows are; the Architecture Test's existing assertion covers them. Person-only rows: 5 more.
+
+```gherkin
+Feature: LeanIX commands only the person sends (SVC-LX-3)
+
+  Scenario: Error path — an agent cannot give itself LeanIX permission
+    Then PERSON_ONLY_COMMANDS contains "leanix.set_access"
+
+  Scenario: Edge case — reading LeanIX state is open to callers other than the person
+    Then PERSON_ONLY_COMMANDS does not contain "leanix.status", "leanix.access" or "leanix.changes"
+```
+
+## Amendment 2026-12-22 — Register and team commands (SVC-RG-1, SVC-TS-1) (ADR-151; Approved)
+
+> Approved by the user 2026-12-22. The Team Knowledge Server parts were approved 2026-12-24, when G-TKN-1 closed. derivedFromHld: 0.99.22. ADR-151 (decision 128).
+
+- **SVC-RG-1** A group **Register** (`RegisterService.md`) under build switch `register`. Every command is Local.
+
+| Command | Input | Result | Kind |
+|---|---|---|---|
+| `register.status` | `{}` | `RegisterStatus` | Read |
+| `register.search` | `SearchRequest` | `Page<ElementOut>` | Read |
+| `register.get` | `{ tier, id }` | `ElementDetail` | Read |
+| `register.neighbours` | `NeighboursRequest` | `NeighboursAnswer` | Read |
+| `register.history` | `{ tier, id, from?, to? }` | `HistoryAnswer` | Read |
+| `register.report` | `ReportRequest` | `ReportAnswer` | Read |
+| `register.declarations` | `{}` | `Vec<ExtraFieldDecl>` | Read |
+| `register.upsert_element` | `{ element, base? }` | `ElementOut` | Change |
+| `register.upsert_relation` | `{ relation, base? }` | `RelationOut` | Change |
+| `register.delete` | `{ id }` | `{}` | Change |
+| `register.declare_field` | `ExtraFieldDecl` | `{}` | Change |
+| `register.resolve` | `{ id, choices }` | `ElementOut` | Change |
+| `register.connect_team` | `{ backend, team_id }` | `RegisterStatus` | Change |
+| `register.publish` | `PublishRequest` | `PublishOutcome` | Change |
+| `register.pull` | `{}` | `PullOutcome` | Change |
+| `register.set_access` | `{ workspace_id, agent_instance_id, level: "read" \| "read_and_edit" \| "read_edit_and_ask_to_publish" \| null }` | `{}` | Change |
+| `register.confirm_deletion` | `{ id, confirm }` | `{}` | Change |
+
+- **SVC-TS-1** A group **Team server** under `team-workspace`: `team.carrier`, `team.move`, `team.open_from_server` (TeamCarrier.md), Local; and the remote team modules `team`, `team_sync`, `team_memory`, `register_shared`, `team_knowledge`, Remote, answered only by a team-profile backend. A build without the switch answers `SVC_NOT_IN_THIS_VERSION`. Errors are the `RGS_`, `RRT_`, `TSRV_`, `TCAR_` and `TKN_` codes of EH-RG-1.
+
+```gherkin
+Feature: Register and team commands (SVC-RG, SVC-TS)
+
+  Scenario: Happy path — register.search answers with its tier
+    When register.search is called with tier local
+    Then the answer's items carry tier "local"
+
+  Scenario: Edge case — a build without the switch
+    Given a desktop built without register
+    When register.status is called
+    Then the answer is SVC_NOT_IN_THIS_VERSION
+
+  Scenario: Error path — team.move by a member who is not an owner
+    When team.move is called
+    Then the answer is TCAR_NOT_OWNER
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-24 — Files through a team server (SVC-WR-1) (ADR-151)
+
+> Written 2026-12-24 with the code of the team profile, in the direction code to spec; **approved by the user 2026-12-24**. derivedFromHld: 0.99.24. The specs gave `team_sync.put_file` and `team_sync.get_file` "bytes" without saying how bytes travel in a JSON command.
+
+- **SVC-WR-1 — file bytes.** `TeamSyncPutFileInput` is `{ team_id, sha256, bytes_b64 }` and `team_sync.get_file` answers `TeamSyncFile { bytes_b64 }`: the bytes travel in base64 inside the one JSON envelope, as those of `files.download` do. A file is at most `MAX_TEAM_FILE_BYTES` = 52,428,800 bytes (50 MiB). The body that carries one, the request of `put_file` and the reply of `get_file`, is at most `MAX_TEAM_FILE_BODY_BYTES`: the base64 length of the largest file plus 65,536 bytes for the envelope. This limit belongs to `team_sync.put_file` alone; every other command keeps the limit it had (LW-2, and 9 MiB for the text-saving commands and `team_sync.publish`).
+
+```gherkin
+Feature: Files through a team server (SVC-WR)
+
+  Scenario: Happy path — the largest file
+    Given two desktops that are members of the team "Platform"
+    When one puts a file of 52,428,800 bytes and the other gets it
+    Then the second desktop holds the same bytes
+
+  Scenario: Error path — one byte more
+    When a member puts a file of 52,428,801 bytes
+    Then the answer is TSRV_FILE_TOO_LARGE
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-24 — Team Carrier commands (SVC-TS-2) (ADR-151)
+
+> Written 2026-12-24 with the code, in the direction code to spec; **approved by the user 2026-12-24**. derivedFromHld: 0.99.24.
+
+- **SVC-TS-2 — inputs and who may send them.** `team_knowledge.share_workspace` and `team_knowledge.workspace_share_preview` take a further choice, `{ kind: "team_server", backend, team_id }`. `team.carrier { workspace_id }` answers the workspace's `CarrierRef`. `team.move { workspace_id, to }` has the budget `Transfer` and answers `{ copied_items, new_carrier }`. `team.open_from_server { backend, team_id, workspace_id }` answers the new workspace. `team.move` and `team.open_from_server` are person-only commands.
+
+**Gaps:** None.
+
+## Amendment 2026-12-24 (2) — Reading an agent's register level (SVC-RG-2) (ADR-151)
+
+> **Status: Approved by the user 2026-12-25.** derivedFromHld: 0.99.26. SVC-RG-1 could set an agent's level and not read it, so the choice of ScreensModule.md SM-RG-4 could not show the level in force.
+
+- **SVC-RG-2 — `register.access`** `{ workspace_id, agent_instance_id }` → `{ level: "read" | "read_and_edit" | "read_edit_and_ask_to_publish" | null }`, Read, Local, Interactive. `null` is no access. The screen offers no choice until the answer has arrived.
+
+```gherkin
+  Scenario: Happy path — the level in force
+    Given register.set_access gave an agent "read_and_edit"
+    When register.access is called for that agent and workspace
+    Then the answer's level is "read_and_edit"
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-14 — Link targets and a page's headings (SVC-KOB-1) (KnowledgeService.md KS-OB-1 to KS-OB-6; ADR-152; decision 130, revision 0.99.27; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("approve, run /breakdown"). **Mode:** greenfield. **derivedFromHld:** 0.99.27. Counterparts: KnowledgeService.md KS-OB-5, KS-OB-6 (owner); ScreensModule.md SM-KN-OB-4 to SM-KN-OB-6 (consumer).
+
+- **SVC-KOB-1** Two rows are added to the **Knowledge** group in every build, so the catalogue count rises by two. Neither command needs a build switch.
+  | Command | Input | Result | Scope | Effect | Note |
+  |---|---|---|---|---|---|
+  | `knowledge.link_targets` | `{ workspace_id, query: String (0–200 chars), limit?: u32 (1–20) }` | `{ targets: Vec<LinkTarget> }` | Any | Read | added 2026-12-14 (ADR-152) |
+  | `knowledge.page_headings` | `{ page_id }` | `{ headings: Vec<HeadingView> }` | Any | Read | added 2026-12-14 (ADR-152) |
+
+  Both keep the `Interactive` budget. The schema refuses a `query` over 200 characters or a `limit` outside 1–20 with `SVC_INPUT_INVALID` before the owner is called. The owner's errors (`KNOW_WORKSPACE_NOT_FOUND`, `KNOW_PAGE_NOT_FOUND`, `KNOW_PAGE_REMOVED`) pass through unchanged. Both commands are reads that a person or an agent may call; neither changes state. `knowledge.get`'s result `PageView` gains `embeds: Vec<EmbedView>` and `PageLinkView` gains `embed: bool`. These are additive fields: a client from before this amendment ignores them. The new types `LinkTarget`, `HeadingView`, `EmbedView` and `EmbedState` are the owner's and are generated into the TypeScript types.
+
+```gherkin
+Feature: SVC-KOB-1
+  Scenario: Happy path — both commands are listed
+    When the catalogue is read
+    Then it contains "knowledge.link_targets" and "knowledge.page_headings" with scope Any and effect Read
+  Scenario: Error — a query over 200 characters
+    When knowledge.link_targets is sent with a query of 201 characters
+    Then SVC_INPUT_INVALID is returned and the Knowledge Service is not called
+  Scenario: Edge — an older client
+    When knowledge.get is answered to a client generated before this amendment
+    Then the client reads the page and ignores embeds and embed
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — Targets and patterns (SVC-RG-3, SVC-RG-4) (RegisterService.md RGS-TP-1 to RGS-TP-14; ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. The `states` filter of `list_planning` was approved the same day. derivedFromHld: 0.99.30 (decision 133). Counterparts: RegisterService.md (owner); ScreensModule.md SM-RG-16 to SM-RG-20 (consumer); RegisterRuntime.md RRT-TP-4.
+
+- **SVC-RG-3** Four rows join the **Register** group of SVC-RG-1, Local, under build switch `register`:
+
+| Command | Input | Result | Kind |
+|---|---|---|---|
+| `register.list_planning` | `{ tier, kind, parent?, status?, states?, cursor?, limit? }` | `Page<PlanningOut>` | Read |
+| `register.get_planning` | `{ tier, id }` | `PlanningDetail` | Read |
+| `register.upsert_planning` | `{ record: PlanningInput, base? }` | `PlanningOut` | Change |
+| `register.resolve_planning` | `{ id, choices }` | `PlanningOut` | Change |
+
+  `limit` is 0 to 200 and `choices` 1 to 200 entries, else `SVC_INPUT_INVALID` before the owner is called. `register.upsert_planning` passes `PlanningActor::Person`; the input has no field for the actor. `register.delete`, `register.history` and `register.publish` also take a planning record's id. `register.report` takes the keys `target_gap` and `pattern_check`. The types of SharedTypes.md ST-TP-1 are generated into the TypeScript types.
+- **SVC-RG-4** The remote module `register_shared` gains `pull_planning` (RegisterRuntime.md RRT-TP-4), answered only by a team-profile backend built with `register-runtime`.
+
+```gherkin
+Feature: Targets and patterns in the Service API (SVC-RG-3, SVC-RG-4)
+  Scenario: Happy path — a target is saved by the person
+    When register.upsert_planning is called with a target whose state is agreed
+    Then the answer holds the target with state agreed
+  Scenario: Edge case — a build without the switch
+    Given a desktop built without register
+    When register.list_planning is called
+    Then the answer is SVC_NOT_IN_THIS_VERSION
+  Scenario: Error path — too many choices
+    When register.resolve_planning is called with 201 choices
+    Then SVC_INPUT_INVALID is returned and the Register Service is not called
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — The register file, deleting many, extra fields and the PDF (SVC-RG-5, SVC-RG-6) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.31 (decision 134, ADR-151 note of 2026-12-26 on pictures, files and order). Counterparts: RegisterService.md RGS-IO-1 to RGS-IO-6; OrdinDesktop.md DSK-RG-3 to DSK-RG-5; ScreensModule.md SM-RG-21 to SM-RG-30.
+
+- **SVC-RG-5** Eight rows join the **Register** group, scope Local, under build switch `register`:
+
+| Command | Input | Result | Kind | Budget |
+|---|---|---|---|---|
+| `register.export` | `{ file_name }` | `{ saved_path, items }` | Change | WaitsForPerson |
+| `register.read_import` | `{}` | `ImportPreview` | Change | WaitsForPerson |
+| `register.apply_import` | `{ import_id, update }` | `ImportDone` | Change | WaitsForPerson |
+| `register.count_deletion` | `{ what: DeleteWhat }` | `DeleteCount` | Read | Interactive |
+| `register.delete_many` | `{ what: DeleteWhat, expect: DeleteCount }` | `DeleteCount` | Change | WaitsForPerson |
+| `register.field_use` | `{}` | `Vec<FieldUse>` | Read | Interactive |
+| `register.remove_field` | `{ core_type, key }` | `{}` | Change | Interactive |
+| `register.save_pdf` | `{ file_name, document: RegisterDocument }` | `SavedCopy` | Change | WaitsForPerson |
+
+  `file_name` follows `files.save_export`. No path or file content crosses the boundary: the program opens its own dialogs. `register.delete_many` and `register.apply_import` take the long budget because of the size of the write, not a dialog. The body of `register.save_pdf` may reach 9 MiB. A `RegisterDocument` outside the limits of SVC-RG-6 → `SVC_INPUT_INVALID` and no dialog opens. All types are generated into the TypeScript types.
+- **SVC-RG-6 `RegisterDocument`** is what the screen draws, in words of the person's language and simple shapes:
+
+```rust
+pub struct RegisterDocument { pub title: String /* 1–200 */, pub as_of: String /* ≤ 200 */, pub sections: Vec<DocSection> /* 1–500 */ }
+pub struct DocSection { pub heading: String /* 1–200 */, pub parts: Vec<DocPart> /* 1–20 */ }
+#[serde(tag = "part", rename_all = "snake_case")]
+pub enum DocPart {
+    Text { text: String /* 1–20,000 */ },
+    Table { columns: Vec<String> /* 1–12 */, rows: Vec<Vec<String>> /* ≤ 5,000; each as long as columns; a cell ≤ 500 */ },
+    Drawing { width: f32, height: f32 /* 1–20,000 each */, shapes: Vec<DocShape> /* 1–5,000 */, says: String /* 1–2,000: the drawing in words */ } }
+#[serde(tag = "shape", rename_all = "snake_case")]
+pub enum DocShape {
+    Box { x: f32, y: f32, width: f32, height: f32, form: BoxForm, tone: Tone, dashed: bool, lines: Vec<String> /* ≤ 4, each ≤ 200 */ },
+    Line { points: Vec<(f32, f32)> /* 2–20 */, style: LineStyle, arrow: bool, tone: Tone, label: Option<String> /* ≤ 80 */ },
+    Words { x: f32, y: f32, size: f32 /* 6–24 */, bold: bool, text: String /* 1–200 */ } }
+#[serde(rename_all = "snake_case")] pub enum BoxForm { Square, Rounded, Drum, Pipe, Hexagon, Shield, Cloud }
+#[serde(rename_all = "snake_case")] pub enum Tone { Plain, Main, Good, Waiting, Danger, Quiet }
+#[serde(rename_all = "snake_case")] pub enum LineStyle { Solid, Dashed, Dotted, Double }
+```
+
+  Every coordinate is finite and lies within `width` and `height`.
+
+```gherkin
+Feature: The register file and the PDF in the Service API (SVC-RG-5, SVC-RG-6)
+  Scenario: Happy path — an export
+    When register.export is called with a file name and the person chooses a folder
+    Then the answer holds the path and the number of items
+  Scenario: Edge case — a build without the switch
+    Given a desktop built without register
+    When register.count_deletion is called
+    Then the answer is SVC_NOT_IN_THIS_VERSION
+  Scenario: Error path — a table whose row is too short
+    When register.save_pdf is called with a row of 3 cells under 4 columns
+    Then SVC_INPUT_INVALID is returned and no dialog opens
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — The minutes status without a workspace (SVC-MIN-ST-1) (ADR-122; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.32 (decision 137). Amends the `minutes.status` row of SVC-MIN-1; every other row is unchanged.
+
+- **SVC-MIN-ST-1** `minutes.status` takes `MinutesStatusInput { workspace_id: Option<WorkspaceId> }` in place of `{ workspace_id }`. The answer is the same `MinutesStatus` either way, because the speech model, the recordings setting, the port and the recorder belong to the computer. With a workspace, the desktop program first checks it and answers `MIN_WORKSPACE_UNKNOWN` as before; without one there is nothing to check. `minutes.import`, `minutes.jobs` and `minutes.record` still need a workspace.
+
+| Condition | Result | Retried |
+|---|---|---|
+| `workspace_id` is given and names no active workspace | `MIN_WORKSPACE_UNKNOWN` | No |
+| `workspace_id` is not an id | `SVC_INPUT_INVALID` | No |
+
+```gherkin
+Feature: The minutes status without a workspace (SVC-MIN-ST-1)
+  Scenario: Happy path — a computer with no workspace yet
+    Given an ordin with no workspace
+    When minutes.status is sent with {}
+    Then it answers the settings, the speech model and the recorder's state
+  Scenario: Error path — a workspace that is gone
+    When minutes.status is sent with the id of a deleted workspace
+    Then the answer is MIN_WORKSPACE_UNKNOWN
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 (2) — Commands for named registers (SVC-RG-7, SVC-RG-8) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.33 (decision 138, ADR-151 note of 2026-12-26 on named registers). Amends SVC-RG-1, SVC-RG-3 and SVC-RG-5. Counterparts: RegisterService.md RGS-NR-1 to RGS-NR-9; OrdinDesktop.md DSK-RG-7, DSK-RG-8; ScreensModule.md SM-RG-31 to SM-RG-37.
+
+- **SVC-RG-7 Every register command says which register.** The input of each command of the **Register** group gains the required field `at: RegisterAt` (SharedTypes.md ST-RG-1), beside its present fields; an input of `{}` becomes `{ at }`, and `register.declare_field` takes `{ at, field: ExtraFieldDecl }`. `register.set_access` and `register.access` are unchanged: they name a workspace. The `register_shared` commands are unchanged. Without `at` → `SVC_INPUT_INVALID`. The desktop program and its screens ship together and the group is Local, so no older caller exists.
+- **SVC-RG-8** Eight rows join the group, scope Local, under build switch `register`:
+
+| Command | Input | Result | Kind | Budget |
+|---|---|---|---|---|
+| `register.list` | `{}` | `Vec<RegisterSummary>` | Read | Interactive |
+| `register.create` | `{ name, main_of? }` | `RegisterSummary` | Change | Interactive |
+| `register.rename` | `{ register, name }` | `RegisterSummary` | Change | Interactive |
+| `register.contents` | `{ register }` | `RegisterContents` | Read | Interactive |
+| `register.delete_register` | `{ register, expect: RegisterContents }` | `{}` | Change | WaitsForPerson |
+| `register.workspace` | `{ workspace_id }` | `WorkspaceRegisters` | Read | Interactive |
+| `register.set_workspace` | `{ workspace_id, main, shown }` | `WorkspaceRegisters` | Change | Interactive |
+| `register.copy` | `{ workspace_id, from, what: CopyWhat }` | `Copied` | Change | Interactive |
+
+  `register.delete_register` takes the long budget because of the size of the write, not a dialog. A `workspace_id` that names no active workspace → `RGS_REGISTER_UNKNOWN` for `create`, `set_workspace` and `copy`. All types are generated into the TypeScript types.
+
+| Condition | Result | Retried |
+|---|---|---|
+| `at` is missing or has an unknown `in` | `SVC_INPUT_INVALID` | No |
+| The workspace has no main register | `RGS_NO_REGISTER` | No |
+
+```gherkin
+Feature: Commands for named registers (SVC-RG-7, SVC-RG-8)
+  Scenario: Happy path — a search in the main register
+    When register.search is called with at {"in":"main"} and a workspace that has one
+    Then the items of its main register are answered
+  Scenario: Edge case — a build without the switch
+    Given a desktop built without register
+    When register.list is called
+    Then the answer is SVC_NOT_IN_THIS_VERSION
+  Scenario: Error path — no register is named
+    When register.status is called with {}
+    Then the answer is SVC_INPUT_INVALID
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-27 — Architecture principles (SVC-RG-9) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.37 (decision 139). Amends SVC-RG-3, SVC-RG-5, SVC-RG-8 and SVC-RG-11 (`CopyWhat`). Counterparts: RegisterService.md RGS-AP-1 to RGS-AP-12; ScreensModule.md SM-RG-38 to SM-RG-44.
+
+- **SVC-RG-9** No command is new.
+  - `register.list_planning`, `register.get_planning`, `register.upsert_planning`, `register.resolve_planning`, `register.delete` and `register.history` take the kinds `principle`, `principle_assessment` and `principle_exception`.
+  - `register.upsert_planning` passes `PlanningActor::Person`. `agreed_at`, `made_at`, `made_by` and `element_name` in its input are dropped.
+  - `register.report` takes the key `principle_check`.
+  - `DeleteWhat::Kinds` has the required field `principles`, and `CopyWhat` the value `principle`. The desktop program and its screens ship together and the group is Local, so no older caller exists.
+  - `PrincipleArea::default_types` is written into the generated TypeScript as a constant, so the screens hold no copy of their own. All types of SharedTypes.md ST-AP-1 are generated.
+
+| Condition | Result | Retried |
+|---|---|---|
+| `register.count_deletion` with `Kinds` and no `principles` | `SVC_INPUT_INVALID` | No |
+| An unknown `area` or `strength` in a record | `RGS_CORE_FIELD_VALUE` | No |
+
+```gherkin
+Feature: Architecture principles in the Service API (SVC-RG-9)
+  Scenario: Happy path — an assessment by the person
+    When register.upsert_planning is called with an assessment
+    Then the answer has made_by person and made_at set
+  Scenario: Edge case — a build without the switch
+    Given a desktop built without register
+    When register.report is called with principle_check
+    Then the answer is SVC_NOT_IN_THIS_VERSION
+  Scenario: Error path — an incomplete deletion
+    When register.count_deletion is called with kinds and without principles
+    Then SVC_INPUT_INVALID is returned and the Register Service is not called
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-27 (2) — The register's settings section (SVC-RG-10) (ADR-151)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.35 (decision 140, ADR-151 note of 2026-12-27 on the register's switch, UX-A120). Counterparts: OrdinDesktop.md DSK-RG-9; ScreensModule.md SM-RG-45.
+
+- **SVC-RG-10** `SettingsSection` gains `ArchitectureRegister` (`"architecture_register"`), after `AutonomousDecisions`; its one key is `register.enabled`, a boolean. The TypeScript types are regenerated. No command is new. The commands of the **Register** group answer whatever the value is: the switch decides what is shown and what agents may use, and it is not a permission of the person.
+
+| Condition | Code |
+|---|---|
+| `register.enabled` is not a boolean | `DSK_PREFERENCE_VALUE_INVALID` |
+| The key is changed in a build without `register` | `SVC_INPUT_INVALID` |
+
+```gherkin
+Feature: The register's settings section (SVC-RG-10)
+  Scenario: Happy path — reading it
+    When settings.get is sent for architecture_register
+    Then the answer has the one key register.enabled with true or false
+  Scenario: Edge case — the commands while it is off
+    Given register.enabled is false
+    When register.list is sent
+    Then the registers are answered
+  Scenario: Error path — a build without the switch
+    Given a desktop built without register
+    When settings.change sets register.enabled to true
+    Then SVC_INPUT_INVALID is returned
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-27 — Commands for one register in each workspace (SVC-RG-11) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.36 (decision 141, ADR-151 note of 2026-12-27 on one register for each workspace, UX-A121). Amends SVC-RG-7 and SVC-RG-8. Counterparts: SharedTypes.md ST-RG-2; RegisterService.md RGS-OR-1 to RGS-OR-4; ScreensModule.md SM-RG-49 to SM-RG-53.
+
+- **SVC-RG-11** No command is new. `at` takes `main` and `named`. Two rows of SVC-RG-8 change:
+
+| Command | Input | Result | Kind | Budget |
+|---|---|---|---|---|
+| `register.set_workspace` | `{ workspace_id, main }` | `WorkspaceRegisters` | Change | Interactive |
+| `register.copy` | `{ workspace_id, from, what: Vec<CopyWhat> }` | `Copied` | Change | Interactive |
+
+  `shown_in` leaves the results of `register.list`, `register.create`, `register.rename` and `register.contents`, and the input `expect` of `register.delete_register`. The desktop program and its screens ship together and the group is Local, so no older caller exists.
+
+| Condition | Result | Retried |
+|---|---|---|
+| `at` with `in` = `shown` | `SVC_INPUT_INVALID` | No |
+| `register.set_workspace` with the field `shown` | `SVC_INPUT_INVALID` | No |
+
+```gherkin
+Feature: Commands for one register in each workspace (SVC-RG-11)
+  Scenario: Happy path — a workspace's register is changed
+    When register.set_workspace is called with a workspace and an existing register
+    Then the answer's main is that register
+  Scenario: Edge case — reading a register to copy from
+    When register.search is called with at {"in":"named"} and an existing register
+    Then the items of that register are answered
+  Scenario: Error path — a form of input that is gone
+    When register.search is called with at {"in":"shown"}
+    Then the answer is SVC_INPUT_INVALID
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-27 — Two commands for files (SVC-RG-12, SVC-ND-1) (UX-A122, UX-A123; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.38 (decisions 142 and 143, UX-A122 and UX-A123). Counterparts: OrdinDesktop.md DSK-RG-12; FileService.md FS-ND-1; ScreensModule.md SM-RG-55, SM-ND-1.
+
+- **SVC-RG-12** `files.save_picture` `{ file_name, png_b64 }` → `SavedCopy`; Local, Change, `WaitsForPerson`. Its body limit is 27 MiB; every other limit stays. No agent tool reaches it.
+- **SVC-ND-1** `files.create_document` `{ workspace_id, place_id, folder, name }` → `FileEntry`; Local, Change, Interactive. The workspace and the place are checked as in SVC-FO-4. `folder` is `""` for the place's root. For a workspace's own folder it first makes the folder of a group as SVC-GR-6 does for `files.import`. No agent tool reaches it: agents write files with the tools they have.
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| A required field is missing or too long | 422 / `Err(permanent)` | `SVC_INPUT_INVALID` | `field` names it |
+| A refusal of the File Service | as FS-ND-1 | as FS-ND-1 | passed on unchanged |
+
+```gherkin
+Feature: Two commands for files (SVC-RG-12, SVC-ND-1)
+  Scenario: Happy path — a document in a group without a folder
+    Given the group "meetings" of the own folder, with no folder on disk
+    When files.create_document is sent for "meetings/" with "monday"
+    Then the folder is made and holds "monday.md"
+  Scenario: Edge case — a paired desktop
+    When either command comes through the Remote API
+    Then it is refused as every Local command is
+  Scenario: Error path — no name
+    When files.create_document is sent without name
+    Then SVC_INPUT_INVALID names "name", and nothing is written
+```
+
+- **Security:** both are for the person's own screens only.
+- **Performance:** as in the two counterparts.
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — The functions of a workspace (SVC-FN-1, SVC-FN-2) (decision 145; Approved)
+
+> **Status:** Approved by the user 2026-12-28. derivedFromHld: 0.99.39. Withdraws SVC-RG-10: `SettingsSection` loses `architecture_register`. The TypeScript types are regenerated.
+
+- **SVC-FN-1** `workspaces.functions` `{ workspace_id }` → `Vec<FunctionView>`; Local, Read, Interactive. `FunctionView` = `{ function: WorkspaceFunction, shown: bool, in_use: bool }`, one for each function the build answers, in the order of WS-FN-1. A function that is in use is always `shown`, whatever its row says. `in_use` is true when DSK-FN-2 item 1 would refuse to switch it off.
+- **SVC-FN-2** `workspaces.set_function` `{ workspace_id, function, on }` → `FunctionView`; Local, Change, Interactive. No agent tool reaches it.
+
+| Condition | Code |
+|---|---|
+| Unknown workspace; archived or in the Bin | `WS_NOT_FOUND`; `WS_NOT_ACTIVE` |
+| Switched off while in use | `WS_FUNCTION_IN_USE` |
+| A function the build does not have | `SVC_INPUT_INVALID` |
+
+```gherkin
+Feature: The functions of a workspace (SVC-FN-1, SVC-FN-2)
+  Scenario: Happy path
+    When workspaces.set_function switches minutes on
+    Then the answer has shown true and workspaces.functions says the same
+  Scenario: Edge case — a build without the register
+    Then workspaces.functions has no entry for architecture
+  Scenario: Error path — in use
+    Given a Slack link in the workspace
+    When workspaces.set_function switches slack off
+    Then WS_FUNCTION_IN_USE is returned
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — Agents, Dashboards and Knowledge among the functions (SVC-FN-3) (decisions 146, 148)
+
+> **Status:** Built at the user's request of 2026-12-28; for the user's approval with the test app. derivedFromHld: 0.99.40. Amends SVC-FN-1 and SVC-FN-2.
+
+- **SVC-FN-3** `WorkspaceFunction` gains `agents`, `dashboards` and `knowledge`, in the order of WorkspaceService.md WS-FN-5. Every build answers the three. `in_use` is always false for them.
+
+| Condition | Code |
+|---|---|
+| As SVC-FN-1 and SVC-FN-2 | as there |
+
+```gherkin
+Feature: Agents, Dashboards and Knowledge among the functions (SVC-FN-3)
+  Scenario: Happy path — a new workspace
+    When workspaces.functions is called
+    Then agents, dashboards and knowledge are shown and not in use
+  Scenario: Edge case — an agent is running
+    When agents is switched off
+    Then it is hidden and the agent goes on
+  Scenario: Error path — an unknown function
+    When workspaces.set_function names no function of the list
+    Then SVC_INPUT_INVALID is returned
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — Commands for a register shared through a repository (SVC-RG-13) (ADR-151; approved by the user 2026-12-28)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. derivedFromHld: 0.99.41 (decision 149). Adds to SVC-RG-1 and SVC-RG-8. Counterparts: RegisterService.md RGS-GS-4 to RGS-GS-6, RGS-GS-15 and RGS-GS-16; TeamKnowledgeService.md TW-RG-3 and TW-RG-5; ScreensModule.md SM-RG-63 to SM-RG-68. The TypeScript types are regenerated.
+
+- **SVC-RG-13** Eight rows are added. All are Local, the person's own (`PERSON_ONLY_COMMANDS`), and reached by no agent tool, workflow step or Remote API route.
+
+| Command | Input | Result | Kind | Method |
+|---|---|---|---|---|
+| `register.look_at_folder` | `{ address }` | `FolderLook` | Read | `look_at_folder` |
+| `register.connect_folder` | `{ at, address, offer_in: WorkspaceId[] }` | `RegisterStatus` | Change | `connect_folder`, then `set_team_register` for each workspace of `offer_in` |
+| `register.stop_sharing` | `{ at }` | `RegisterStatus` | Change | `stop_sharing`; the register's place is taken from the team workspaces that this person can write to and that use the register |
+| `register.check_shared` | `{ at }` | `RegisterStatus` | Read | `check_shared` |
+| `register.left_out` | `{ at }` | `LeftOutItem[]` | Read | `left_out` |
+| `register.open_shared` | `{ workspace_id, address }` | `RegisterSummary` | Change | `open_shared`, then `set_function(workspace_id, architecture, true)` (WS-FN-2) |
+| `team_knowledge.accept_register` | `{ ws }` | `RegisterSummary` | Change | as `register.open_shared`, with the place the workspace names |
+| `team_knowledge.decline_register` | `{ ws }` | `TeamKnowledgeStatus` | Change | `decline_register` |
+
+  1. `address` is 1–2,048 bytes with no control character, and `offer_in` at most 50 ids, otherwise `SVC_INPUT_INVALID`.
+  2. The commands that reach the repository have the budget `WaitsForPerson`, for its limit of 11 minutes: a first copy of a large repository may take minutes. They are `register.look_at_folder`, `register.connect_folder`, `register.stop_sharing`, `register.check_shared`, `register.open_shared`, `team_knowledge.accept_register`, and from now on `register.publish` and `register.pull`. `register.left_out` and `team_knowledge.decline_register` keep `Interactive`.
+  3. A workspace of `offer_in` that refuses the address (`TEAM_READ_ONLY`, `TEAM_WS_NOT_TEAM`) does not undo the connection. Its code is logged, and the status is returned.
+  4. The rows `register.look_at_folder` to `register.open_shared` need the switches `register` and `team-knowledge`, the last two `team-knowledge` and `register`. Without them the answer is `SVC_NOT_IN_THIS_VERSION`.
+  5. `register.connect_team` and the group `team` are deprecated. They are answered in a build with `team-workspace` only, and otherwise with `SVC_NOT_IN_THIS_VERSION`.
+  6. `register.publish` may answer `Refused` with `problems`; `register.pull` answers `left_out`.
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| An address too long or with a control character | `Err(permanent)` | `SVC_INPUT_INVALID` | as today |
+| A build without the switches | `Err(permanent)` | `SVC_NOT_IN_THIS_VERSION` | as today |
+| `team_knowledge.accept_register` in a workspace that names none | `Err(permanent)` | `RGS_SHARED_GONE` | sentence |
+| Any refusal of the owner | as the owner's | the owner's `RGS_` or `TEAM_` code | sentence |
+
+```gherkin
+Feature: Commands for a shared register (SVC-RG-13)
+  Scenario: Happy path — connect and offer
+    When register.connect_folder is called with a workspace in offer_in
+    Then the status has shared set and the workspace names the register
+  Scenario: Edge case — one workspace is read only
+    Then the register is connected and only the other workspaces name it
+  Scenario: Edge case — an agent asks
+    Then no session is offered any of the eight commands
+  Scenario: Error path — a build without team-knowledge
+    When register.look_at_folder is called
+    Then SVC_NOT_IN_THIS_VERSION is returned
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — Commands for gaps, tickets and My agents (SVC-GR-1) (ADR-153)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. **derivedFromHld:** 0.99.42 (ADR-153, decision 150). Extends SVC-SI-1 and SVC-AB-1. Arguments, results and codes are those of the owning specs, unchanged. For the desktop's own screens only.
+
+- **SVC-GR-1**
+
+| Command | Owner | Class |
+|---|---|---|
+| `self_improvement.gaps`, `self_improvement.set_cause` | SI-GR-12 | Read, Change |
+| `authoring.ticket_draft`, `authoring.repository_tickets`, `authoring.tickets` | AB-TK-2, AB-TK-7, AB-TK-6 | Read |
+| `authoring.ticket_send`, `authoring.ticket_accept`, `authoring.ticket_start`, `authoring.ticket_keep_waiting` | AB-TK-4 to AB-TK-6 | Change |
+| `authoring.apply_to_my_agents`, `authoring.regroup_undo` | AB-GR-5, AB-GR-8 | Change |
+| `catalogue.my_agents_history`, `catalogue.undo_my_agents` | CAT-GR-3, CAT-GR-4 | Read, Change |
+| `agents.put_away`, `agents.bring_back`, `agents.set_now_and_then` | PKG-GR-4 | Change |
+
+`self_improvement.decide_suggestion` takes the decisions of SI-GR-10. Event kinds added: `ticket_changed`, `agent_update_held`, `my_agents_changed`. The `self_improvement` commands need the build switch `self_improvement`, those of `authoring` the switch `authoring`; without it → `SVC_NOT_IN_THIS_VERSION`.
+
+```gherkin
+Feature: Commands for tickets (SVC-GR-1)
+  Scenario: Happy path — a ticket is drafted
+    Then authoring.ticket_draft returns the text and the similar tickets, and nothing was sent
+  Scenario: Edge case — self improvement is off
+    Then the authoring, catalogue and agents commands of this table still answer
+  Scenario: Error path — a build without authoring
+    Then authoring.ticket_send answers SVC_NOT_IN_THIS_VERSION
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-30 — Commands for the import from LeanIX (SVC-CI-1) (ADR-154)
+
+> **Status:** Approved by the user 2026-12-30. **derivedFromHld:** 0.99.46 (ADR-154, decision 154). Adds to SVC-RG-1. Counterparts: LeanixImport.md LXI-1 to LXI-8; RegisterService.md RGS-CI-8, RGS-CI-9; ScreensModule.md SM-CI-1 to SM-CI-7. The TypeScript types are regenerated.
+
+- **SVC-CI-1** Five rows join the **Register** group. All are Local, the person's own (`PERSON_ONLY_COMMANDS`), and reached by no agent tool, workflow step or Remote API route.
+
+| Command | Input | Result | Kind | Budget | Method |
+|---|---|---|---|---|---|
+| `register.leanix_choices` | `{ at }` | `LeanixChoices` | Read | Interactive | `LeanixImport::choices` |
+| `register.leanix_read` | `{ at, types: CoreType[] }` | `LeanixPreview` | Change | WaitsForPerson | `LeanixImport::read` |
+| `register.leanix_progress` | `{}` | `LeanixProgress \| null` | Read | Interactive | `LeanixImport::progress` |
+| `register.leanix_stop` | `{}` | `{}` | Change | Interactive | `LeanixImport::stop` |
+| `register.leanix_apply` | `{ at, import_id, picks: ConnectorPicks }` | `ConnectorDone` | Change | WaitsForPerson | `Register::apply_change_set` |
+
+  1. `types` holds at most 12 entries and each list of `picks` 1 to 500, otherwise `SVC_INPUT_INVALID`.
+  2. The five need the switches `register` and `leanix`; without either the answer is `SVC_NOT_IN_THIS_VERSION`.
+  3. `register.leanix_read` keeps the budget of 11 minutes, so the limit of 10 minutes of LXI-3 ends first.
+  4. `register.get` answers `sources` (RGS-CI-9).
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| A list that is too long, or an empty `these` | `Err(permanent)` | `SVC_INPUT_INVALID` | as today |
+| A build without a switch | `Err(permanent)` | `SVC_NOT_IN_THIS_VERSION` | as today |
+| Any refusal of the owner | as the owner's | the `LXI_`, `LEANIX_` or `RGS_` code | sentence |
+
+```gherkin
+Feature: Commands for the import from LeanIX (SVC-CI-1)
+  Scenario: Happy path — read, look, import
+    When register.leanix_read and then register.leanix_apply are called with the id of the preview
+    Then the counts of the answer are those of the preview
+  Scenario: Edge case — an agent asks
+    Then no session is offered any of the five commands
+  Scenario: Edge case — progress while reading
+    Given a read under way
+    Then register.leanix_progress answers within its budget with the type, the number read and the total
+  Scenario: Error path — a build without leanix
+    When register.leanix_read is called
+    Then SVC_NOT_IN_THIS_VERSION is returned
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-30 — A longer message (SVC-MSG-1) (Approved 2026-12-30)
+
+> **Status:** Approved by the user 2026-12-30 ("raise the message limit and fix clear too"). Source: decision 156. **Mode:** greenfield. **derivedFromHld:** 0.99.48. Counterparts: phase-2c-shared-types-wire.md WIRE-MSG-1, OrdinHost.md OH-ANS-4.
+
+- **SVC-MSG-1** The `text` of `ordin.send_message` and of a `message` block is 1–16,384 characters, counted as Unicode scalar values.
+
+| Condition | Error |
+|---|---|
+| `ordin.send_message` with no text, or over 16,384 characters | `SVC_INPUT_INVALID` at `/input/text` |
+| A `message` block with no text, or over 16,384 characters | `BLOCK_TEXT_INVALID` at `/text` |
+
+```gherkin
+Feature: A longer message (SVC-MSG-1)
+  Scenario: Happy path — a message of 16,384 characters
+    Then it is accepted
+  Scenario: Error path — a message of 16,385 characters
+    Then the answer is SVC_INPUT_INVALID at /input/text
+```
+
+**Gaps:** None.

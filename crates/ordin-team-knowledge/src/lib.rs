@@ -10,27 +10,49 @@
 //! Tables live in the Journal's datastore, module `team_knowledge` ([`TeamKnowledgeService::migrations`]).
 #![forbid(unsafe_code)]
 
+mod carrier;
+mod carrier_move;
 mod error;
 mod files;
 mod git;
 mod model;
 mod ports;
+mod repos;
+mod server_carrier;
+mod server_items;
 mod service;
 mod sink;
 mod store;
 mod sync;
+mod team_agents;
+mod team_memory;
+mod team_sync;
 mod team_ws;
 mod text;
+mod tidy;
 
+/// Desktops for the tests of the program that carries their workspaces (`apps/server`).
+#[cfg(feature = "test-support")]
+#[path = "tests/support.rs"]
+#[allow(clippy::duplicate_mod)] // the crate's own tests load it too
+pub mod test_support;
 #[cfg(test)]
 mod tests;
 
+pub use carrier::{
+    CarrierError, CarrierRef, CarrierRevision, CarrierStatus, Carriers, MoveOutcome, Received,
+    ReceivedItem, ShareBatch, SharedItem, SharedItemKind, TeamCarrier, TeamRoleOrGitAccess,
+    WakeReason,
+};
 pub use error::{
     TeamError, ALL_CODES, TEAM_WS_AGENT_NEEDS_IT, TEAM_WS_AGENT_PACK_MISSING, TEAM_WS_AGENT_UNSAFE,
 };
 pub use files::{
-    TeamAccessEntry, TeamActivityFile, TeamAgentEntry, TeamPlaceEntry, TeamResultsEntry,
-    TeamWorkspaceFile, LOGIN_PATTERN, TEAM_CHANGES, TEAM_RESULT_MAX_BYTES,
+    TeamAccessEntry, TeamActivityFile, TeamAgentEntry, TeamDashboardFile, TeamDashboardSource,
+    TeamDocumentsFolderFile, TeamMinutesFile, TeamPlaceEntry, TeamResultsEntry, TeamWorkspaceFile,
+    LOGIN_PATTERN, TEAM_CHANGES, TEAM_DASHBOARD_FILE_MAX_BYTES, TEAM_DOCUMENTS_FOLDER_MAX_BYTES,
+    TEAM_DOCUMENT_MAX_BYTES, TEAM_MINUTES_FILE_MAX_BYTES, TEAM_RESULT_MAX_BYTES,
+    TEAM_WORKFLOW_FILE_MAX_BYTES,
 };
 pub use model::*;
 pub use ordin_memory_service::{
@@ -38,4 +60,7 @@ pub use ordin_memory_service::{
     TeamRelationship, TeamSource, TeamTerm, TeamTriple,
 };
 pub use ports::*;
+pub use repos::{RepoCommit, RepoFile, RepoTip, RepoVersion};
 pub use service::{TeamKnowledgeService, CHECK_INTERVAL, MODULE};
+pub use team_memory::SharedTeamMemory;
+pub use team_sync::{RegisterSync, SyncTiming};

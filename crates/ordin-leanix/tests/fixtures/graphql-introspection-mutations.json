@@ -1,0 +1,111 @@
+{
+  "data": {
+    "mutation": {
+      "mutationType": {
+        "fields": [
+          {
+            "args": [
+              {
+                "name": "input",
+                "type": {
+                  "kind": "NON_NULL",
+                  "name": null,
+                  "ofType": {
+                    "kind": "INPUT_OBJECT",
+                    "name": "BaseFactSheetInput",
+                    "ofType": null
+                  }
+                }
+              },
+              {
+                "name": "patches",
+                "type": {
+                  "kind": "LIST",
+                  "name": null,
+                  "ofType": {
+                    "kind": "INPUT_OBJECT",
+                    "name": "Patch",
+                    "ofType": null
+                  }
+                }
+              },
+              {
+                "name": "validateOnly",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Boolean",
+                  "ofType": null
+                }
+              }
+            ],
+            "name": "createFactSheet",
+            "type": {
+              "kind": "OBJECT",
+              "name": "FactSheetMutationResult"
+            }
+          },
+          {
+            "args": [
+              {
+                "name": "id",
+                "type": {
+                  "kind": "NON_NULL",
+                  "name": null,
+                  "ofType": {
+                    "kind": "SCALAR",
+                    "name": "ID",
+                    "ofType": null
+                  }
+                }
+              },
+              {
+                "name": "rev",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Long",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "patches",
+                "type": {
+                  "kind": "NON_NULL",
+                  "name": null,
+                  "ofType": {
+                    "kind": "LIST",
+                    "name": null,
+                    "ofType": {
+                      "kind": "INPUT_OBJECT",
+                      "name": "Patch"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "comment",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "String",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "validateOnly",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Boolean",
+                  "ofType": null
+                }
+              }
+            ],
+            "name": "updateFactSheet",
+            "type": {
+              "kind": "OBJECT",
+              "name": "FactSheetMutationResult"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

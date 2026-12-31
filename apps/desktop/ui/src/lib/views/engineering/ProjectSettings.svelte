@@ -8,6 +8,9 @@
   import { t } from '../../i18n/fluent';
   import type { ScreenProps } from '../../shell/screens';
   import ErrorLine from '../ErrorLine.svelte';
+  import IconButton from '../IconButton.svelte';
+  // spec: ordin-desktop/components/ScreensModule#SM-IB-1
+  import SaveButtons from '../SaveButtons.svelte';
   import { ProjectSettingsController, answerLine } from './project-settings.svelte';
 
   let { backend, instance }: ScreenProps = $props();
@@ -42,11 +45,11 @@
     {#each c.commands as command, i (i)}
       <div class="check-row">
         <input type="text" aria-label={t('project-checks-title')} maxlength="1000" value={command} oninput={(e) => c.edit(i, e.currentTarget.value)} />
-        <button type="button" onclick={() => c.remove(i)}>{t('engineering-check-remove')}</button>
+        <IconButton icon="bin" label={t('engineering-check-remove')} onclick={() => c.remove(i)} />
       </div>
     {/each}
     <button type="button" disabled={!c.canAdd} onclick={() => c.add()}>{t('project-checks-add')}</button>
-    <button type="button" disabled={c.saving} onclick={() => void c.save()}>{t('engineering-save')}</button>
+    <SaveButtons main={false} verb={t('engineering-save')} saving={c.saving} onsave={() => c.save()} />
     <ErrorLine error={c.error} onretry={() => void c.save()} />
   </section>
   <div class="visually-hidden" aria-live="polite" role="status">{c.announcer.text}</div>

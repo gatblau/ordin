@@ -12,6 +12,10 @@ Agents do the work, you stay in charge, and no technical skills are needed.</p>
 
 # An agentic knowledge fabric for a large organisation
 
+> **What you can use today.** This paper describes a design. ordin 0.2.1 has the personal memory, the
+> knowledge pages and sharing a workspace with your team through a repository. Knowledge agents, front doors
+> and reading other teams' folders are not in it.
+
 ## The problem
 
 A large organisation knows a great deal, but the knowledge is scattered. It sits in hundreds or thousands of repositories, owned by different teams, changing every day. People spend time hunting for what a colleague in another department already wrote down. AI agents have the same problem, only faster: an agent that cannot find what the company already knows either asks the person or guesses.
@@ -103,7 +107,7 @@ Knowledge grows upward, one deliberate step at a time:
 
 1. something said once becomes a **fact**;
 2. if it matters, Ordin writes it up as a **page**;
-3. if the team needs it, the person shares the page to the **team folder**, after approving it;
+3. if the team needs it, the person shares the page with the team, through a folder or a team workspace they agreed to keep in step;
 4. once it's in Git, **knowledge agents** read it and the whole organisation can find it.
 
 ```mermaid
@@ -241,7 +245,7 @@ A knowledge agent is an MCP server too. A sensible setup is to keep direct conne
 | A few teams | Each person's ordin reads their team's folder and a few others. No servers. |
 | A department | One knowledge agent for the department, as the front door for its teams. |
 | Many departments | One front door per team or department, each asking a handful of agents run by the departments that own the knowledge. |
-| The whole organisation | The same, with a company-wide agent for the most-asked knowledge, and large agents that split their own storage across several units as they grow. |
+| The whole organisation | The same, with an organisation-wide agent for the most-asked knowledge, and large agents that split their own storage across several units as they grow. |
 
 At no stage does all the knowledge have to sit in one place. Each agent holds what its owners read, and the front doors join it up when someone asks.
 

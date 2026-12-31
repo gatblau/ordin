@@ -33,18 +33,19 @@ pub use config::{
 pub use error::{CredError, ALL_CODES};
 pub use secret::{SecretBackendKind, SecretName, SecretStore, SecretString};
 pub use service::IdentityService;
+pub use store::CredentialPool;
 pub use types::{
     AccessToken, ClientCertificateView, ConfluenceTokenAccess, CredentialView, DesktopKeyStore,
-    JiraAccess, JiraCredentialMethod, MailPasswordKind, PersonProfile, ProviderConfig,
-    RefreshReport, ServerSecrets, SignInChallenge, SignInChallengeId, SignInChanged, SignInMethod,
-    SignInRequest, SignInState, JIRA_OAUTH_SCOPES,
+    JiraAccess, JiraCredentialMethod, LeanixAccess, MailPasswordKind, PersonProfile,
+    ProviderConfig, RefreshReport, ServerSecrets, SignInChallenge, SignInChallengeId,
+    SignInChanged, SignInMethod, SignInRequest, SignInState, JIRA_OAUTH_SCOPES,
 };
 
 /// The module name under which the program registers this crate's migrations.
 pub const MODULE_NAME: &str = "identity";
 
 /// (version, description, SQL) — registered by the program with the Journal's MigrationRegistry as
-/// `ModuleMigrations { module: MODULE_NAME, sqlite: SQLITE_MIGRATIONS, postgres: &[] }`.
+/// `ModuleMigrations { module: MODULE_NAME, sqlite: SQLITE_MIGRATIONS, postgres: POSTGRES_MIGRATIONS }`.
 pub const SQLITE_MIGRATIONS: &[(i64, &str, &str)] = &[
     (
         1,
@@ -53,4 +54,15 @@ pub const SQLITE_MIGRATIONS: &[(i64, &str, &str)] = &[
     ),
     // step 2: amended January 2026, ADR-106 (a widening rebuild, DatabaseMigrations rule 12a).
     (2, "jira credential kind", store::MIGRATION_2_SQL),
+    // step 3: ID-LX-5, added 2026-12-21 (the same widening rebuild for `leanix`).
+    (3, "leanix credential kind", store::MIGRATION_3_SQL),
 ];
+
+/// The PostgreSQL steps (ID-PG-2), numbered on their own: step 1 is the shape SQLite reaches after
+/// its step 2. A team server registers them; nothing is migrated from SQLite.
+// spec: ordin-desktop/components/IdentityAndCredentials#ID-PG-2
+pub const POSTGRES_MIGRATIONS: &[(i64, &str, &str)] = &[(
+    1,
+    "credentials and credential meta",
+    store::POSTGRES_MIGRATION_1_SQL,
+)];

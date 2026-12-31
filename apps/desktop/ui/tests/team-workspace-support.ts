@@ -38,7 +38,9 @@ export const entry = (over: Record<string, unknown> = {}) =>
 
 export const teamWs = (over: Record<string, unknown> = {}) => ({
   state: 'team', places: [], agents_not_here: [], results: 'acme/supplier-team › knowledge › results', results_here_only: false,
-  pending_grants: 0, unsent_results: 0, activity_waiting: 0, ...over,
+  pending_grants: 0, unsent_results: 0, activity_waiting: 0,
+  // ADR-141 (SM-TW-SY): in step, last synced at a fixed time; no local folder offered.
+  sync: { state: 'in_step', last_synced_at: '2026-01-20T10:10:00.000Z' }, folders_offered: [], ...over,
 });
 
 export const status = (over: Record<string, unknown> = {}) => ({

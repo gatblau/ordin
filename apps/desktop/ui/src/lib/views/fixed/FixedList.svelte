@@ -28,15 +28,20 @@
     /** The message id of the line drawn when there is no row (default `fixed-nothing-here`, SM-EM-1). */
     emptyId?: string;
     children?: Snippet;
+    /** The list's ⋯ menu, beside its heading. */
+    menu?: Snippet;
+    /** A row at the top of the list that is not one of `rows` (SM-ND-2). */
+    lead?: Snippet;
   }
-  let { heading, rows, error = null, backend, onopen, onretry, icon, tint, emptyId = 'fixed-nothing-here', children }: Props = $props();
+  let { heading, rows, error = null, backend, onopen, onretry, icon, tint, emptyId = 'fixed-nothing-here', children, menu, lead }: Props = $props();
   const headingId = `fixed-list-${Math.random().toString(36).slice(2, 8)}`;
 </script>
 
 <section class="fixed-list" aria-labelledby={headingId}>
-  <h2 id={headingId} tabindex="-1" data-region-focus>{heading}</h2>
+  <div class="heading"><h2 id={headingId} tabindex="-1" data-region-focus>{heading}</h2>{@render menu?.()}</div>
   <ErrorLine {error} {onretry} />
   <ul>
+    {#if lead}<li>{@render lead()}</li>{/if}
     {#each rows as row (row.id)}
       <li>
         {#if icon}<span class="icon-tile" data-tint={tint}><Icon name={icon} /></span>{/if}
@@ -49,11 +54,18 @@
       </li>
     {/each}
   </ul>
-  {#if rows.length === 0 && error === null}<p class="secondary">{t(emptyId)}</p>{/if}
+  {#if rows.length === 0 && error === null && !lead}<p class="secondary">{t(emptyId)}</p>{/if}
   {@render children?.()}
 </section>
 
 <style>
+  .heading {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-06);
+  }
   ul {
     padding: 0;
   }

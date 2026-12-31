@@ -462,10 +462,7 @@ async fn error_the_verb_is_ok() {
         .unwrap()
         .items
         .is_empty());
-    let rows: i64 = sqlx::query_scalar("SELECT count(*) FROM approvals")
-        .fetch_one(f.pool())
-        .await
-        .unwrap();
+    let rows = f.count("SELECT count(*) FROM approvals").await;
     assert_eq!(rows, 0);
     assert!(f.events_of("approval_requested").await.is_empty());
 }
@@ -646,13 +643,10 @@ async fn withdraw_a_pending_approval() {
         .wait_for(|s| *s == ApprovalState::Expired)
         .await
         .expect("waiters wake with Expired");
-    let open: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM approval_buttons WHERE approval_id = ? AND state <> 'closed'",
-    )
-    .bind(card.approval_id.to_string())
-    .fetch_one(f.pool())
-    .await
-    .unwrap();
+    // It is the only approval of this store.
+    let open = f
+        .count("SELECT count(*) FROM approval_buttons WHERE state <> 'closed'")
+        .await;
     assert_eq!(open, 0);
     // And approval_decided with decided_on "withdrawn" and needs_you_changed for "Sales" are journalled
     let decided = f.events_of("approval_decided").await;
@@ -722,20 +716,38 @@ async fn withdraw_after_the_person_decided() {
 #[tokio::test]
 async fn error_the_datastore_is_unavailable() {
     let f = fixture().await;
-    // Given the SQLite file is locked by another writer beyond the busy timeout
-    let mut writer = f.pool().acquire().await.unwrap();
-    sqlx::query("BEGIN IMMEDIATE")
-        .execute(&mut *writer)
-        .await
-        .unwrap();
+    // Given the SQLite file is locked by another writer beyond the busy timeout; PostgreSQL has no
+    // such lock, so there the store refuses the write because its table is away
+    let writer = match &f.store {
+        ordin_journal::Datastore::Sqlite(pool) => {
+            let mut writer = pool.acquire().await.unwrap();
+            sqlx::query("BEGIN IMMEDIATE")
+                .execute(&mut *writer)
+                .await
+                .unwrap();
+            Some(writer)
+        }
+        ordin_journal::Datastore::Postgres(_) => {
+            f.execute("ALTER TABLE approvals RENAME TO approvals_away")
+                .await;
+            None
+        }
+    };
     // When request is called
     let error = f.service.request(request()).await.unwrap_err();
     // Then it returns APPR_STORE_UNAVAILABLE marked retryable
     assert_eq!(error.code(), "APPR_STORE_UNAVAILABLE");
     assert!(error.retryable());
-    sqlx::query("ROLLBACK").execute(&mut *writer).await.unwrap();
-    drop(writer);
-    // The service recovers once the lock is gone.
+    match writer {
+        Some(mut writer) => {
+            sqlx::query("ROLLBACK").execute(&mut *writer).await.unwrap();
+        }
+        None => {
+            f.execute("ALTER TABLE approvals_away RENAME TO approvals")
+                .await
+        }
+    }
+    // The service recovers once the store answers again.
     f.service
         .request(request())
         .await

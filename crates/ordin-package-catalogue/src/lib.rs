@@ -23,6 +23,7 @@ mod ports;
 mod request;
 mod starter;
 mod store;
+mod sub_agents;
 mod types;
 mod update;
 mod views;
@@ -39,6 +40,7 @@ pub use starter::STARTER_AGENTS;
 pub use types::{
     AddAgentInput, AddOutcome, AddPreview, AgentFolderFailure, AgentFolderReport, AgentFound,
     AgentMatch, AgentNotice, AgentRepositoryRef, Availability, BundledAgent, ChangeChoiceInput,
-    HarnessKind, InstalledAgent, PackChoice, PendingChoice, PendingChoiceOption, PendingUpdate,
-    RemoveAgentInput, TaskForm, TrialInput, UsesItem, WorkspaceAgent,
+    HarnessKind, InstalledAgent, InstalledSubAgent, PackChoice, PendingChoice, PendingChoiceOption,
+    PendingUpdate, PreviewSubAgent, RemoveAgentInput, TaskForm, TrialInput, UsesItem,
+    WorkspaceAgent,
 };

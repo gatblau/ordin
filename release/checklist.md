@@ -102,3 +102,33 @@ with a Markdown file, a PDF and a Word file to link.
       `schema_migrations` with a version above the highest. Start ordin: a message box says the data comes
       from a newer version and offers Start with empty data and Quit. Choose Start with empty data:
       ordin starts as on a first start, and the old data is in a `set-aside-…` folder.
+
+## 12. The agent builder (real model)
+
+- [ ] In a workspace, choose Browse the agent library, then Add it on **Agent builder**.
+- [ ] Tell Ordin you want an agent for a job no agent does. A bar reads "Talking to Agent builder" with
+      **Back to Ordin**, and the builder asks one question at a time, in plain words.
+- [ ] Answer until it builds. The run's screen shows the round and what passes or fails.
+- [ ] On a passed run, choose Add to my agents: it says the agent is in My agents and in this workspace.
+- [ ] The Agent builder's page lists the interview under Interviews.
+
+## 13. The architecture register
+
+- [ ] In a workspace, open Architecture: ordin asks which register the workspace uses. Choose A new register.
+- [ ] Choose Add an element…, fill it in and Save: it appears in the list and in the views that fit its kind.
+- [ ] Choose Share with your team… and give a test repository, then Publish: the shared view shows the item.
+- [ ] Close and open ordin: the register and the item are still there.
+
+## 14. LeanIX sign-in and import
+
+Only on a computer that can reach your LeanIX workspace.
+
+- [ ] Settings › LeanIX: paste the address of a LeanIX page and choose Connect LeanIX. The sign-in window shows
+      the sign-in page, not an empty window.
+- [ ] After you sign in, the panel says "Connected to" with your workspace's name.
+- [ ] On the register's draft, choose Import from LeanIX…, then Read LeanIX: it shows progress, then how many
+      items are new, changed and the same. Nothing is written yet.
+- [ ] Choose Import: it says how many items it imported. An item's card says it came from LeanIX.
+- [ ] Import again: nothing is new.
+- [ ] Settings › LeanIX › Disconnect…: the panel offers Connect LeanIX again.
+

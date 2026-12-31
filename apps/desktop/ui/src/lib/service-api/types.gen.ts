@@ -81,6 +81,8 @@ export interface AddPreview {
   asks: PendingPackChoice[];
   available: Availability;
   from: string;
+  /** The sub-agents adding the agent adds with it (PackageCatalogue.md PKG-SA-2). */
+  sub_agents?: PreviewSubAgent[];
   uses: UsesItem[];
 }
 
@@ -334,6 +336,11 @@ export interface AgentsListInput {
   workspace_id?: string | null;
 }
 
+/** `app.open_link` (OrdinDesktop.md DSK-OL-1): a web address the person followed from Markdown text, opened in the person's default browser. Only `http` and `https` are accepted. */
+export interface AppOpenLinkInput {
+  url: string;
+}
+
 /** `app.open_slack_link` (ADR-102): opens a Slack permalink the core produced. */
 export interface AppOpenSlackLinkInput {
   url: string;
@@ -568,7 +575,7 @@ export type Availability = ({
   kind: "unsafe";
 });
 
-export type BackendProfile = "desktop" | "personal_server";
+export type BackendProfile = (("desktop" | "personal_server") | "team");
 
 /** Defined once, here; the block catalogue (part 2 §7) re-exports it (amended January 2026, decision 80: C-23). */
 export type BarArrangement = "grouped" | "stacked";
@@ -602,6 +609,8 @@ export type Block = ({
   choices: string[];
   kind: "question";
   question: string;
+  /** The 1-based position of the recommended choice, within `choices`; absent when `None`, so a block stored before ADR-128 reads unchanged. */
+  recommended?: number | null;
 } | {
   command?: string | null;
   fields: FormField[];
@@ -723,6 +732,25 @@ export type Block = ({
   places: AccessPlace[];
   /** Ordin's sentence above the tick boxes. */
   text: string;
+} | {
+  can_change: boolean;
+  /** The chosen label, 1–80 characters. */
+  chosen: string;
+  crew_run_id: string;
+  /** The principle that decided, 1–300 characters, or `None`. */
+  deciding_principle?: string | null;
+  decision_id: string;
+  kind: "choice";
+  /** 1–80 characters. */
+  member_name: string;
+  /** 1–500 characters. */
+  question: string;
+  /** 1–300 characters. */
+  reason: string;
+  /** The other labels, in order: 1–3, each 1–80 characters. */
+  rejected: string[];
+  /** The 1-based place of each `rejected` label among the decision's options, in the same order, so **Choose differently** can send `{ kind: "option", option }`; empty for a block stored before SVC-AU-CH-1, which then sends the label as `{ kind: "other" }`. */
+  rejected_options?: number[];
 });
 
 /** The person's answer to a question, form or offer block. */
@@ -755,6 +783,15 @@ export interface BotInfo {
   can_read_all_group_messages: boolean;
   display_name: string;
   username: string;
+}
+
+/** One file a run's branch changed against its base (ProjectService.md PRJ-FBR-1). */
+export interface BranchFile {
+  /** Unified diff, at most 1 MiB, else "too large to show here". */
+  diff: string;
+  path: string;
+  /** `modified`, `new`, `deleted` or `renamed`. */
+  status: string;
 }
 
 export interface BrandAsset {
@@ -937,31 +974,12 @@ export interface ChangeChoiceInput {
   choice: PackChoice;
 }
 
-export type ChangeEntryState = "pending" | "accepted" | "rejected";
+/** How a changed choice reached the member (W-AU-4, SVC-AU-2). */
+export type ChangeDelivery = "told" | "step_redone";
 
 export interface ChangePartInput {
   part: string;
 }
-
-export interface ChangeSet {
-  coding_task_id: string;
-  created_at: Timestamp;
-  entries: ChangeSetEntry[];
-  id: string;
-  project_id: string;
-  run_id: string;
-  state: ChangeSetState;
-}
-
-export interface ChangeSetEntry {
-  file: string;
-  /** Unified-diff hunk text. */
-  hunk: string;
-  id: string;
-  state: ChangeEntryState;
-}
-
-export type ChangeSetState = "open" | "in_review" | "settled";
 
 export interface ChangeSetting {
   key: string;
@@ -969,6 +987,15 @@ export interface ChangeSetting {
 }
 
 export type ChangeView = "text_differences" | "before_and_after_pages" | "before_and_after_images";
+
+/** The person's changed choice for a decision Ordin made (W-AU-4, SVC-AU-2): one of the offered options, 1-based, or their own words (1–500 characters). */
+export type ChangedChoice = ({
+  kind: "option";
+  option: number;
+} | {
+  kind: "other";
+  text: string;
+});
 
 /** A document changed elsewhere that the person has not opened since (ADR-079). */
 export interface ChangedMark {
@@ -1173,24 +1200,26 @@ export type CloneState = "running" | "done" | "failed" | "cancelled";
 
 export interface CodingTask {
   agent_instance_id: string;
-  attempt_group_id?: string | null;
   base_branch: string;
   base_commit: string;
-  /** `ordin/<task name>`. */
+  /** `ordin/<task name>`, made and checked out in the project's own folder (ADR-136). */
   branch: string;
   id: string;
+  /** The run was cut off by a restart; what it did so far was committed (PRJ-FBR-11). */
+  interrupted?: boolean;
   new_problems: number;
   origin: RunOrigin;
   /** Some changed code had no language server look at it, so `new_problems` is not the whole answer: 0 here is "not checked", never "no new problems". */
   problems_unchecked?: boolean;
   project_id: string;
+  /** The task this one waits behind while its repository is busy (PRJ-FBR-3). */
+  queued_behind?: string | null;
   request: string;
   state: CodingTaskState;
   test_outcome?: (TestOutcome | null);
-  worktree_path: string;
 }
 
-export type CodingTaskState = "working" | "ready_for_review" | "settled" | "set_aside";
+export type CodingTaskState = (("working" | "ready_for_review" | "settled") | "waiting" | "merging");
 
 /** `engineering.coding_tasks` (2D-2; ADR-053). An absent section or key reads as the default, 3. */
 export interface CodingTasksPolicy {
@@ -1397,6 +1426,8 @@ export interface ConversationBlock {
 export type ConversationEnd = "summarised" | "started_fresh" | "after_break" | "context_limit" | "put_away";
 
 export interface ConversationMessage {
+  /** The agent's display name when `author` is `Agent`; `None` otherwise (OrdinHost.md OH-DC-3). */
+  agent_name?: string | null;
   at: Timestamp;
   author: MessageAuthor;
   block_id?: string | null;
@@ -1543,8 +1574,8 @@ export interface Credential {
   state: CredentialState;
 }
 
-/** `Gitlab` (amended January 2026, decision 80: C-10, D9): Identity and Credentials holds the GitLab sign-in, so the Project Service can push to GitLab remotes over HTTPS with a keychain token. `Jira` (amended January 2026, ADR-106): one Jira Cloud credential per person, by the person's own API token or by Atlassian OAuth; desktop only (IdentityAndCredentials.md amendment, `JiraAccess`). */
-export type CredentialKind = "github" | "gitlab" | "oidc" | "slack" | "confluence" | "microsoft" | "google" | "mail_server_single_sign_on" | "mail_server_password" | "mail_server_app_password" | "jira";
+/** `Gitlab` (amended January 2026, decision 80: C-10, D9): Identity and Credentials holds the GitLab sign-in, so the Project Service can push to GitLab remotes over HTTPS with a keychain token. `Jira` (amended January 2026, ADR-106): one Jira Cloud credential per person, by the person's own API token or by Atlassian OAuth; desktop only (IdentityAndCredentials.md amendment, `JiraAccess`). `Leanix` (ADR-148, ADR-149): one LeanIX workspace address per person, with no secret; desktop only. */
+export type CredentialKind = "github" | "gitlab" | "oidc" | "slack" | "confluence" | "microsoft" | "google" | "mail_server_single_sign_on" | "mail_server_password" | "mail_server_app_password" | "jira" | "leanix";
 
 export type CredentialState = "active" | "revoked";
 
@@ -1631,6 +1662,17 @@ export interface CrewsCharterResult {
   charter: CrewCharter;
 }
 
+/** `crews.choose_differently` (SVC-AU-2): the person changes a choice Ordin made. Desktop backend only. The orchestrator checks the choice (`CREW_CHOICE_INVALID`), so this input has no rules. */
+export interface CrewsChooseDifferentlyInput {
+  choice: ChangedChoice;
+  crew_run_id: string;
+  decision_id: string;
+}
+
+export interface CrewsChooseDifferentlyResult {
+  delivered: ChangeDelivery;
+}
+
 /** `crews.continue`: the program obtains the coordinator from the Ordin Host and calls `continue_crew`. */
 export interface CrewsContinueInput {
   crew_run_id: string;
@@ -1685,6 +1727,11 @@ export interface Dashboard {
 /** What a dashboard is saved as by `dashboards.export` (ScreensModule.md SM-DB-5; amended January 2026; user decision; Approved by the user January 2026). */
 export type DashboardExportFormat = ("pdf" | "pptx" | "xlsx" | "docx");
 
+/** What `dashboards.newest_report` answers: `report` is null when the dashboard has no report yet. */
+export interface DashboardNewestReport {
+  report?: (NewestReport | null);
+}
+
 /** What a refresh started (OrdinHost.md). */
 export type DashboardRefreshStarted = ({
   kind: "run";
@@ -1720,6 +1767,11 @@ export interface DashboardsExportInput {
 export interface DashboardsListInput {
   cursor?: (Cursor | null);
   workspace_id: string;
+}
+
+/** `dashboards.newest_report`: the dashboard's newest report by JA-TD-3. */
+export interface DashboardsNewestReportInput {
+  dashboard_id: string;
 }
 
 /** `dashboards.refresh`. */
@@ -2051,6 +2103,26 @@ export interface EmailSection {
   system: MailSystem;
 }
 
+/** What became of one embed (KnowledgeService.md KS-OB-1). */
+export type EmbedState = "shown" | "missing" | "section_missing" | "repeated" | "too_deep" | "too_many";
+
+/** One embed of a body, with the embedded content when shown (KS-OB-1). */
+export interface EmbedView {
+  /** `shown` only: the embedded body, or the named section of it, without its header. */
+  body_markdown?: string | null;
+  /** `shown` only: the embeds of `body_markdown`, one level deeper. */
+  embeds: EmbedView[];
+  /** Index of this embed's link in the containing body's `links_out`. */
+  link_index: number;
+  /** `shown` only: the links of `body_markdown`, in body order. */
+  links_out: PageLinkView[];
+  section?: string | null;
+  state: EmbedState;
+  target?: (PageRef | null);
+  /** True when `body_markdown` was cut at 64 KiB. */
+  truncated: boolean;
+}
+
 export interface EngineeringSection {
   /** `engineering.coding_tasks` (OrganisationProfile.md, amended January 2026). Without it the restatement of the document failed and `profile.get_document` answered `SVC_INTERNAL`. */
   coding_tasks?: CodingTasksPolicy;
@@ -2070,12 +2142,6 @@ export type EntryDecision = ({
 export interface EntryFilter {
   kind?: string | null;
   run_id?: string | null;
-}
-
-export interface EntryOverlap {
-  also_changed_by: string[];
-  conflicts_with_accepted: boolean;
-  entry_id: string;
 }
 
 export type EstimateBand = "light" | "medium" | "heavy";
@@ -2149,7 +2215,7 @@ export interface ExternalAction {
 }
 
 /** Kinds named across 04: Slack post (04:198), declared-connection write (04:198), hosted agent run start (04:198), email send (04:98), origin push (04:103), copy publish (04:125), Telegram post (04:295); pull request opened and handover written (amended January 2026, decision 80: C-7). */
-export type ExternalActionKind = "slack_post" | "connection_write" | "hosted_run_start" | "email_send" | "origin_push" | "copy_publish" | "telegram_post" | "pull_request_opened" | "handover_written";
+export type ExternalActionKind = (("slack_post" | "connection_write" | "hosted_run_start" | "email_send" | "origin_push" | "copy_publish" | "telegram_post" | "pull_request_opened" | "handover_written") | "leanix_change");
 
 export type ExternalActionState = "sent" | "confirmed" | "unknown_outcome" | "refused";
 
@@ -2332,6 +2398,14 @@ export interface FilesAddPlaceInput {
   path: string;
 }
 
+/** `files.create_document` (ServiceApi.md SVC-ND-1): one empty text document in `folder`, which is "" for the place's root. */
+export interface FilesCreateDocumentInput {
+  folder: string;
+  name: string;
+  place_id: string;
+  workspace_id: string;
+}
+
 /** `files.create_folder` (ServiceApi.md SVC-FO-1): `parent` "" is the place's root. */
 export interface FilesCreateFolderInput {
   name: string;
@@ -2472,6 +2546,13 @@ export interface FilesSaveExportsInput {
   files: FilesSaveExportInput[];
 }
 
+/** `files.save_picture` (OrdinDesktop.md DSK-RG-12): the save dialog, then a local write of a PNG. */
+export interface FilesSavePictureInput {
+  file_name: string;
+  /** The PNG's bytes in base64, at most 20 MiB of them. */
+  png_b64: string;
+}
+
 /** `files.search`. */
 export interface FilesSearchInput {
   limit: number;
@@ -2597,6 +2678,18 @@ export interface FolderGrant {
   workspace_id: string;
 }
 
+/** The folder of a repository that holds a register. What is read keeps the limits of each field. */
+export interface FolderPlace {
+  /** 1–255 bytes. */
+  branch: string;
+  /** 1–1,024 bytes, "/" between parts; no empty part, ".", ".." or control character. */
+  folder: string;
+  /** 1–255 bytes, lower case. */
+  host: string;
+  /** 1–255 bytes, "owner/name"; compared without regard to case. */
+  repository: string;
+}
+
 export type FolderSort = "name_asc" | "name_desc" | "kind_asc" | "changed_desc" | "changed_asc" | "changed_by_asc";
 
 export interface FollowStageInput {
@@ -2654,6 +2747,13 @@ export interface FoundResult {
   opens: OpenTarget;
   snippet?: string | null;
   workspace_id: string;
+}
+
+/** One function of a workspace. While `in_use` it cannot be hidden. */
+export interface FunctionView {
+  function: WorkspaceFunction;
+  in_use: boolean;
+  shown: boolean;
 }
 
 export interface GetReport {
@@ -2949,6 +3049,12 @@ export type HarnessName = "claude_code" | "copilot";
 
 /** Whether a harness can run agents on this computer (Settings › Agents and models; amended January 2026; user decision; Approved by the user January 2026). */
 export type HarnessReadiness = ("ready" | "needs_set_up" | "not_found" | "not_in_this_version");
+
+/** One ATX heading of a page's body (KS-OB-6). */
+export interface HeadingView {
+  level: number;
+  text: string;
+}
 
 export type HealthLine = ({
   kind: "unused_part";
@@ -3253,7 +3359,11 @@ export interface InstallPlace {
 }
 
 export interface InstalledAgent {
+  /** The agent's identifier, as `LibraryEntry.part.part.identifier` names it (SVC-AI-1). */
+  agent_identifier?: string;
   instance: AgentInstance;
+  /** The direct sub-agents, shown on the agent's card as "Comes with" (PKG-SA-5, DSK step 6). */
+  sub_agents?: InstalledSubAgent[];
   /** One form per task, in the order of `tasks` (PackageCatalogue.md PKG-TF-1). */
   task_forms?: TaskForm[];
   tasks: string[];
@@ -3299,6 +3409,13 @@ export interface InstalledMadeOf {
   /** Command names, for "Its tasks: …". */
   tasks: string[];
   what_it_does: string;
+}
+
+/** One direct sub-agent of an installed agent (PackageCatalogue.md PKG-SA-5, restated). */
+export interface InstalledSubAgent {
+  agent_instance_id: string;
+  display_name: string;
+  name: string;
 }
 
 /** `jira.connect_token`: a pasted API token, checked with `GET /myself`, then kept through Identity. */
@@ -3545,6 +3662,17 @@ export interface KnowledgeLeaveItInput {
   page_id: string;
 }
 
+/** `knowledge.link_targets` (SVC-KOB-1): `query` 0–200 characters, `limit` 1–20. */
+export interface KnowledgeLinkTargetsInput {
+  limit?: number | null;
+  query: string;
+  workspace_id: string;
+}
+
+export interface KnowledgeLinkTargetsResult {
+  targets: LinkTarget[];
+}
+
 /** `knowledge.list`: `filter` is read as words (owner §S). */
 export interface KnowledgeListInput {
   filter?: string | null;
@@ -3572,6 +3700,15 @@ export interface KnowledgePage {
   title: string;
   workspace_id: string;
   written_by: KnowledgeAuthor;
+}
+
+/** `knowledge.page_headings` (SVC-KOB-1). */
+export interface KnowledgePageHeadingsInput {
+  page_id: string;
+}
+
+export interface KnowledgePageHeadingsResult {
+  headings: HeadingView[];
 }
 
 export type KnowledgePageState = "current" | "may_be_out_of_date" | "removed";
@@ -3752,6 +3889,78 @@ export interface LanguageSummary {
   state: LanguageState;
 }
 
+/** One agent's LeanIX permission in a workspace. */
+export type LeanixAccess = "read" | "read_and_change";
+
+/** `leanix.access`. */
+export interface LeanixAccessInput {
+  workspace_id: string;
+}
+
+/** A LeanIX change's identifier, owned by the LeanIX Service (UUIDv7). */
+export type LeanixChangeId = string;
+
+export interface LeanixChangeOut {
+  asked_at: Timestamp;
+  change_id: LeanixChangeId;
+  decided_at?: (Timestamp | null);
+  kind: string;
+  reason?: string | null;
+  state: LeanixChangeState;
+  target_name: string;
+}
+
+/** Where a LeanIX change stands (LeanixService.md *Data Model*). */
+export type LeanixChangeState = "waiting_for_you" | "applying" | "applied" | "rejected" | "expired" | "refused" | "not_sent" | "unknown_outcome";
+
+/** `leanix.changes`: newest first, 100 a page. */
+export interface LeanixChangesInput {
+  cursor?: string | null;
+  workspace_id: string;
+}
+
+/** `leanix.connect`: the address of a LeanIX page, copied from the person's browser (SVC-LX-2). */
+export interface LeanixConnectInput {
+  /** 1–2,048 characters. */
+  address: string;
+}
+
+export interface LeanixGrant {
+  access: LeanixAccess;
+  agent_instance_id: string;
+  granted_at: Timestamp;
+}
+
+/** `leanix.set_access`: one agent's permission in one workspace; `null` removes it. */
+export interface LeanixSetAccessInput {
+  access?: (LeanixAccess | null);
+  agent_instance_id: string;
+  workspace_id: string;
+}
+
+/** `leanix.status`: the connected workspace, and whether LeanIX needs the person to sign in again. */
+export interface LeanixStatus {
+  needs_sign_in: boolean;
+  workspace?: (LeanixWorkspace | null);
+}
+
+/** `leanix.try_again`. */
+export interface LeanixTryAgainInput {
+  change_id: LeanixChangeId;
+  workspace_id: string;
+}
+
+/** `leanix.try_again`'s result: the new card. */
+export interface LeanixTryAgainResult {
+  approval_id: string;
+}
+
+/** The connected LeanIX workspace: the host and the workspace name of the address (LeanixAdapter.md). */
+export interface LeanixWorkspace {
+  host: string;
+  workspace: string;
+}
+
 /** One model level's row: the person's own model, and the model used when they name none (the organisation profile's `usage.level_models`, else the built-in default; absent = the harness chooses). */
 export interface LevelModelView {
   chosen?: string | null;
@@ -3898,6 +4107,16 @@ export interface LinkSummary {
   kept_from: Timestamp;
   link: TelegramLink;
   new_messages: number;
+}
+
+/** A page a link being written could point at (KS-OB-5). */
+export interface LinkTarget {
+  page_id: string;
+  /** The name that matched, as written: the title or one of the page's other names. */
+  shown: string;
+  /** The link target written for this page (SA-KLINK-05). */
+  stem: string;
+  title: string;
 }
 
 export interface LinkView {
@@ -4143,6 +4362,18 @@ export interface MayDoChange {
 
 export type MayDoChangeKind = "tool_added" | "tool_removed" | "read_added" | "read_removed" | "connection_added" | "connection_removed" | "policy_changed" | "declaration_changed" | "authority_changed";
 
+/** The level `memory_alert` carries (SVC-MW-1). */
+export type MemoryAlertLevel = ("high" | "critical_stopped" | "clear");
+
+/** The growing or stopped part of Ordin's memory (SVC-MW-1). */
+export interface MemoryAlertUnit {
+  agent?: string | null;
+  kind: MemoryUnitKind;
+  mb: number;
+  name?: string | null;
+  run_id?: string | null;
+}
+
 /** `memory.citations_to_confirm`. */
 export interface MemoryCitationsToConfirmInput {
   workspace_id: string;
@@ -4376,6 +4607,9 @@ export interface MemoryThingsInput {
   workspace_id?: string | null;
 }
 
+/** What a `memory_alert` unit is (SVC-MW-1). */
+export type MemoryUnitKind = ("agent_session" | "helper" | "ordin");
+
 /** *place*, `recall_ids` (1–20). */
 export interface MemoryUsedInput {
   recall_ids: string[];
@@ -4401,15 +4635,25 @@ export interface MemoryVocabularyInput {
 /** SVC-MENU-1: the menu item a message came from. */
 export type MenuAction = "ask_about" | "add_to_memory" | "add_to_knowledge";
 
+/** What `projects.merge_run` did (ProjectService.md PRJ-FBR-7). */
+export type MergeOutcome = ({
+  commit: string;
+  fast_forward: boolean;
+  kind: "merged";
+} | {
+  files: string[];
+  kind: "conflict";
+});
+
 export interface MergeTermReceipt {
   kept: TermView;
   rewritten: number;
 }
 
-export type MessageAuthor = "person" | "ordin" | "system";
+export type MessageAuthor = (("person" | "ordin" | "system") | "agent");
 
 /** The kind of a `System` message (step 46.5). */
-export type MessageKind = "slack_turn";
+export type MessageKind = ("slack_turn" | "direct_start" | "direct_end");
 
 export type MessageOnly = "needs_review" | "in_english" | "edited" | "needs_changing";
 
@@ -4546,6 +4790,14 @@ export interface NewSlackRule {
   daily_cap?: number | null;
   kind: SlackRuleKind;
   scope: SlackRuleScope;
+}
+
+/** A dashboard's newest report; `refreshed_by` is the colleague's login, set only for a team report. */
+export interface NewestReport {
+  as_of: Timestamp;
+  parts: ReportSection[];
+  refreshed_by?: string | null;
+  title: string;
 }
 
 export interface NotAdoptedFile {
@@ -4863,6 +5115,9 @@ export type OrdinTurnFailure = ("timeout" | "not_sent" | "lost" | "empty_reply" 
 /** The state `ordin_turn_changed` carries (SVC-WK-1). */
 export type OrdinTurnState = "working" | "idle";
 
+/** What Ordin's run is waiting for while its turn is `working` (SVC-WK-4). A closed set: any other word fails decoding and is refused with `SVC_EVENT_INVALID`. */
+export type OrdinTurnWaiting = ("sign_in" | "approval" | "decision_elsewhere");
+
 export interface OrganisationProfileDocument {
   agent_catalogue?: AgentCatalogueSection;
   brand?: (BrandSection | null);
@@ -4926,6 +5181,8 @@ export interface PageLabel {
 }
 
 export interface PageLinkView {
+  /** ADR-152: true when the link was written as an embed (`![[…]]`). Additive (SVC-KOB-1). */
+  embed?: boolean;
   /** The target as written in the page, without `#section` and `|shown`. */
   name: string;
   section?: string | null;
@@ -4992,6 +5249,8 @@ export interface PageView {
   /** A `place` source names a place that is not on this computer. */
   cites_other_computer: boolean;
   description?: string | null;
+  /** The embeds of the body, in body order. */
+  embeds?: EmbedView[];
   /** Set for a read page: the folder's name. */
   folder?: string | null;
   folder_description?: string | null;
@@ -5073,6 +5332,12 @@ export interface Page_FileEntry {
 
 export interface Page_JournalEntry {
   items: JournalEntry[];
+  /** Always serialised; `null` on the last page (the one `Option` not skipped when `None`). */
+  next_cursor?: (Cursor | null);
+}
+
+export interface Page_LeanixChangeOut {
+  items: LeanixChangeOut[];
   /** Always serialised; `null` on the last page (the one `Option` not skipped when `None`). */
   next_cursor?: (Cursor | null);
 }
@@ -5430,6 +5695,12 @@ export type Preview = ({
   kind: "none";
 });
 
+/** One sub-agent an add would add (PackageCatalogue.md PKG-SA-2, restated). */
+export interface PreviewSubAgent {
+  display_name: string;
+  name: string;
+}
+
 export interface ProbeRepositoryInput {
   /** At most 2,048 bytes. */
   web_address: string;
@@ -5613,6 +5884,11 @@ export interface ProjectsDiffInput {
   project_id: string;
 }
 
+/** `projects.discard_run` (SVC-FBR-1). */
+export interface ProjectsDiscardRunInput {
+  task: string;
+}
+
 /** `projects.editor_close`. */
 export interface ProjectsEditorCloseInput {
   session: StreamId;
@@ -5654,11 +5930,6 @@ export interface ProjectsInstallLanguageHelperInput {
   language: string;
 }
 
-/** `projects.keep_attempt`. */
-export interface ProjectsKeepAttemptInput {
-  task: string;
-}
-
 /** `projects.language_plugins`. */
 export type ProjectsLanguagePluginsInput = Record<string, never>;
 
@@ -5671,6 +5942,11 @@ export interface ProjectsLanguageServersAnswerInput {
 export interface ProjectsLspSendInput {
   message: unknown;
   session: StreamId;
+}
+
+/** `projects.merge_run` (SVC-FBR-1). */
+export interface ProjectsMergeRunInput {
+  task: string;
 }
 
 /** `projects.open_in_ide`. */
@@ -5819,6 +6095,12 @@ export interface ProjectsTerminalResizeInput {
   terminal: StreamId;
 }
 
+/** `projects.undo_change` (SVC-FBR-1). */
+export interface ProjectsUndoChangeInput {
+  path: string;
+  task: string;
+}
+
 /** `projects.workflow_branches` (PRJ-CG-4): the rows not removed and not brought in, newest first. */
 export interface ProjectsWorkflowBranchesInput {
   project_id: string;
@@ -5934,6 +6216,13 @@ export type RefreshOutcome = ({
     code: string;
   };
 });
+
+/** One refused item of a register change set. */
+export interface RefusedItem {
+  id: string;
+  /** The `RGS_` code of the rule it breaks. */
+  reason: string;
+}
 
 export interface RefusedProgram {
   name: string;
@@ -6277,7 +6566,7 @@ export interface RepositoryProbe {
   suggested_name: string;
 }
 
-export type RepositorySource = "profile" | "person";
+export type RepositorySource = (("profile" | "person") | "team" | "local");
 
 export interface RepositorySummary {
   agent_count: number;
@@ -6334,11 +6623,13 @@ export type ReviewDraftState = "draft" | "waiting_for_review" | "changes_asked_f
 
 export type ReviewState = "required" | "not_required" | "cannot_tell";
 
+/** A coding run in *Changes waiting* (ProjectService.md PRJ-FBR-1, PRJ-FBR-5). */
 export interface ReviewTask {
-  change_set?: (ChangeSet | null);
+  /** Files the person also wrote during the run. */
+  both_changed?: string[];
+  /** The run's branch against its base, one entry per file. */
+  files: BranchFile[];
   new_problems: Problem[];
-  /** Entries another run also changes, or whose path another run's accepted change holds. */
-  overlaps?: EntryOverlap[];
   task: CodingTask;
 }
 
@@ -6450,6 +6741,19 @@ export interface RunProgress {
   line: string;
 }
 
+/** A run's progress so far, read from the journal for `runs.get` (SVC-PG-1). */
+export interface RunProgressSoFar {
+  /** The count of the newest of those lines. */
+  count?: (ProgressCount | null);
+  /** The highest journal sequence number the reply covers. */
+  last_seq: number;
+  /** The newest 200 progress lines at most, oldest first. */
+  lines: string[];
+  /** The current plan's version; `None` when the run has stated no plan. */
+  plan_version?: number | null;
+  steps: RunStep[];
+}
+
 export type RunState = "queued" | "running" | "paused" | "completed" | "failed" | "stopped_at_limit" | "cancelled" | "interrupted" | "abandoned" | "no_reply";
 
 export interface RunStep {
@@ -6484,10 +6788,14 @@ export interface RunUndone {
 export interface RunView {
   /** The run's coding task; `None` for a run with no coding task. */
   coding_task_id?: string | null;
+  /** What the run has done so far; `None` when the journal could not be read, or from a paired server that does not send it. */
+  progress?: (RunProgressSoFar | null);
   run: Run;
   startup?: StartUpReportItem[] | null;
   /** The task of a task run; `None` for any other origin. */
   task?: (Task | null);
+  /** The sub-agents the run waits for in an open `wait_for_sub_agents` call; 0 when it is not waiting (SessionSupervisor.md SUP-SA-2). */
+  waiting_for_sub_agents?: number;
   /** The run's workspace, whatever its origin. */
   workspace_id: string;
 }
@@ -6727,14 +7035,26 @@ export interface ServiceApiVersion {
 export interface ServiceError {
   /** At most one repair action (07 — Error handling). */
   action?: (RepairAction | null);
+  /** Whether the person may start a team workspace in the folder; set only with `TEAM_WS_NOT_A_TEAM_WORKSPACE` from `team_knowledge.workspace_open_preview` (2C wire W-ER-1). */
+  can_start?: boolean | null;
   /** Stable code, never shown to the person (07 — Error handling). */
   code: string;
+  /** The items someone else changed first; set only with `RRT_STALE_BASE` (RegisterRuntime.md *Error Table*). */
+  conflicts?: string[] | null;
   /** The run whose task holds the item the command was refused on; set only with `FILE_MOVE_IN_USE` (2C wire W-HOLD-1). */
   held_by_run?: string | null;
+  /** The refused items with the reason for each; set only with `RRT_INVALID` and `RRT_RELATION_END_MISSING`. */
+  items?: RefusedItem[] | null;
   /** One plain-language sentence in the person's locale, built by Localisation. */
   message: string;
+  /** Where the workspace went, as its owner stated it; set only with `TSRV_WORKSPACE_MOVED` (2C wire W-TS-1). */
+  moved_to?: string | null;
+  /** The oldest team revision still held; set only with `TSRV_PULL_TOO_OLD` (2C wire W-TS-1). */
+  oldest?: (TeamRevision | null);
   /** The Diagnostics line identifier, shown as "Reference r-81" under an error that offers a repair (11 §6, UX-A70); never a path, token or internal state (2C wire §1, decision 80: C-30). */
   reference?: string | null;
+  /** The file the team's store does not hold; set only with `TSRV_FILE_MISSING` (2C wire W-TS-1). */
+  sha256?: (Sha256Hex | null);
 }
 
 export type ServiceEvent = ({
@@ -6833,9 +7153,15 @@ export type ServiceEvent = ({
   doing?: string | null;
   /** Why the turn ended without an answer; only with `state` `idle` (SVC-WK-2). */
   failure?: (OrdinTurnFailure | null);
+  /** The harness to sign in to; only with `waiting` `sign_in` (SVC-WK-4). */
+  harness?: (HarnessKind | null);
   kind: "ordin_turn_changed";
+  /** What Ordin's run is doing now, in the words a helper's run shows (SVC-WK-3). */
+  now?: string | null;
   since: Timestamp;
   state: OrdinTurnState;
+  /** What Ordin's run is waiting for; only with `state` `working` (SVC-WK-4). */
+  waiting?: (OrdinTurnWaiting | null);
   workspace_id: string;
 } | {
   kind: "knowledge_pages_changed";
@@ -6844,6 +7170,20 @@ export type ServiceEvent = ({
   folders: string[];
   kind: "place_changed";
   place_id: string;
+} | {
+  agent_name?: string | null;
+  kind: "conversation_held_changed";
+  workspace_id: string;
+} | {
+  kind: "memory_alert";
+  level: MemoryAlertLevel;
+  total_mb: number;
+  unit?: (MemoryAlertUnit | null);
+} | {
+  function: TeamFunction;
+  kind: "team_revision";
+  revision: TeamRevision;
+  team_id: string;
 });
 
 export interface ServiceHello {
@@ -6942,7 +7282,7 @@ export interface Setting_VoiceTone {
   value: VoiceTone;
 }
 
-export type SettingsSection = (("sign_ins" | "agent_repositories" | "email" | "telegram" | "servers" | "dictation" | "how_ordin_talks" | "using_your_plan" | "notifications" | "history" | "display" | "code" | "what_ordin_remembers" | "diagnostics") | "about");
+export type SettingsSection = (("sign_ins" | "agent_repositories" | "email" | "telegram" | "servers" | "dictation" | "how_ordin_talks" | "using_your_plan" | "notifications" | "history" | "display" | "code" | "what_ordin_remembers" | "diagnostics") | "autonomous_decisions" | "about");
 
 export interface SettingsSectionRef {
   section: SettingsSection;
@@ -7647,6 +7987,10 @@ export interface Task {
   arguments: TaskArgument[];
   attached_artefacts: string[];
   command?: string | null;
+  /** The task of a held conversation: its run talks with the person turn by turn (D-DC-1); false on every other task and every task stored before it. */
+  conversation?: boolean;
+  /** The run that delegated this task to a sub-agent (SessionSupervisor.md SUP-SA-1); absent on every earlier task. */
+  delegated_by?: string | null;
   free_text?: string | null;
   id: string;
   requested_at: Timestamp;
@@ -7785,7 +8129,7 @@ export interface TeamAvailable {
 }
 
 /** The long command now running for a workspace (§H). */
-export type TeamBusy = (("checking" | "getting" | "sharing") | "checking_recall" | "opening");
+export type TeamBusy = (("checking" | "getting" | "sharing") | "checking_recall" | "opening" | "syncing");
 
 export interface TeamCounts {
   changed_facts: number;
@@ -7794,6 +8138,13 @@ export interface TeamCounts {
   new_pages: number;
   removed_facts: number;
   removed_pages: number;
+}
+
+/** One live team documents folder (W-SY-4). */
+export interface TeamDocumentsFolderView {
+  key: string;
+  name: string;
+  place_id: string;
 }
 
 /** **Share knowledge with a team…** / **Read another team's knowledge…**: an existing link or a new `GitRemote` link added in the same step (SA-TEAM-01). */
@@ -7805,7 +8156,34 @@ export type TeamFolderChoice = ({
   kind: "new_folder";
   path: string;
   url: string;
+} | {
+  backend: string;
+  kind: "team_server";
+  team_id: string;
 });
+
+/** A linked local folder copied into the team workspace (W-SY-4). */
+export interface TeamFolderCopied {
+  copied_at: Timestamp;
+  key: string;
+  /** Files left on this computer, system files not counted. */
+  left_here: number;
+  name: string;
+}
+
+/** A local folder offered for copying into the team folder, with what would stay on this computer. */
+export interface TeamFolderOffer {
+  /** 1–200 characters. */
+  display_name: string;
+  files: number;
+  /** More than 500 MiB to copy: the folder stays on this computer. */
+  folder_too_large: boolean;
+  source_link_id: string;
+  too_large_count: number;
+  /** The first 20 files over 50 MiB, by path. */
+  too_large_files: string[];
+  total_bytes: number;
+}
 
 export type TeamFolderRole = "own" | "read";
 
@@ -7829,6 +8207,8 @@ export interface TeamFolderStatus {
   review?: (ReviewState | null);
   set_by_company: boolean;
 }
+
+export type TeamFunction = "workspace" | "memory" | "knowledge" | "register";
 
 export interface TeamHeld {
   facts: number;
@@ -7901,6 +8281,14 @@ export interface TeamKnowledgeCheckRecallInput {
   ws: string;
 }
 
+/** `team_knowledge.copy_folder`: copy a linked local folder into the team folder, or keep it here. */
+export interface TeamKnowledgeCopyFolderInput {
+  /** True: **Copy to the team folder**; false: **Keep on this computer**. */
+  copy: boolean;
+  source_link_id: string;
+  ws: string;
+}
+
 export interface TeamKnowledgeDeclineGrantInput {
   grant_id: string;
   ws: string;
@@ -7916,7 +8304,15 @@ export interface TeamKnowledgeKeepAsIsInput {
   ws: string;
 }
 
+export interface TeamKnowledgeKeepInStepInput {
+  ws: string;
+}
+
 export interface TeamKnowledgeLeaveWorkspaceInput {
+  ws: string;
+}
+
+export interface TeamKnowledgeMinutesSharedInput {
   ws: string;
 }
 
@@ -7928,11 +8324,19 @@ export interface TeamKnowledgeOpenWorkspaceInput {
   url: string;
 }
 
+export interface TeamKnowledgePauseSyncInput {
+  ws: string;
+}
+
 export interface TeamKnowledgePendingGrantsInput {
   ws: string;
 }
 
 export interface TeamKnowledgeResultsChoicesInput {
+  ws: string;
+}
+
+export interface TeamKnowledgeResumeSyncInput {
   ws: string;
 }
 
@@ -7956,10 +8360,28 @@ export interface TeamKnowledgeShareInput {
   ws: string;
 }
 
+/** `team_knowledge.share_minutes`: share one meeting's minutes with the team, or stop (SVC-TW-SY-9). */
+export interface TeamKnowledgeShareMinutesInput {
+  minutes_id: string;
+  shared: boolean;
+  ws: string;
+}
+
 export interface TeamKnowledgeShareWorkspaceInput {
   choice: TeamFolderChoice;
+  /** Local folders to copy into the team folder; 0–100, empty when the key is absent. */
+  copy_folders?: string[];
   results: TeamResultsChoice;
   ws: string;
+}
+
+/** `team_knowledge.start_workspace` (SVC-TW-ER-1): the same fields as `open_workspace`. */
+export interface TeamKnowledgeStartWorkspaceInput {
+  branch: string;
+  /** The new workspace's name. */
+  name: string;
+  path: string;
+  url: string;
 }
 
 export interface TeamKnowledgeStatus {
@@ -8008,6 +8430,10 @@ export interface TeamKnowledgeStopReadingInput {
   ws: string;
 }
 
+export interface TeamKnowledgeSyncNowInput {
+  ws: string;
+}
+
 export interface TeamKnowledgeTurnOffInput {
   ws: string;
 }
@@ -8026,6 +8452,11 @@ export interface TeamKnowledgeWorkspaceOpenPreviewInput {
 export interface TeamKnowledgeWorkspaceSharePreviewInput {
   choice: TeamFolderChoice;
   ws: string;
+}
+
+/** The minutes of a team workspace the person chose to share (SVC-TW-SY-9). */
+export interface TeamMinutesShared {
+  minutes_ids: string[];
 }
 
 /** A colleague's added agent or access that waits for **Allow**. */
@@ -8069,6 +8500,15 @@ export interface TeamProblem {
 
 export type TeamReach = "will_link" | "no_access" | "sign_in_needed" | "not_set_up" | "cannot_tell";
 
+/** The register the team of a workspace uses, by its address. */
+export interface TeamRegister {
+  changed_at: Timestamp;
+  changed_by: string;
+  /** 1–80 characters. */
+  name: string;
+  place: FolderPlace;
+}
+
 export interface TeamResultRef {
   /** Where it opens (`ContentRef::PlaceFile` only); None when the file is not on this computer yet. */
   file?: (ContentRef | null);
@@ -8097,7 +8537,19 @@ export interface TeamResultsOption {
   name: string;
 }
 
+/** A team server revision (TeamServer.md). */
+export type TeamRevision = number;
+
 export type TeamRunOutcome = "completed" | "failed" | "stopped";
+
+/** Where a team workspace's background sync stands (ADR-141). */
+export type TeamSyncState = (("in_step" | "syncing" | "waiting_for_network" | "paused" | "read_only" | "needs_approval" | "sign_in_needed") | "push_refused");
+
+/** A team workspace's sync: its state and when it last finished in step. */
+export interface TeamSyncStatus {
+  last_synced_at?: (Timestamp | null);
+  state: TeamSyncState;
+}
 
 /** What **Open a team workspace…** will add; the preview stores nothing. */
 export interface TeamWorkspaceOpenPreview {
@@ -8109,6 +8561,8 @@ export interface TeamWorkspaceOpenPreview {
   name_in_use: boolean;
   /** With `reach`. */
   places: TeamPlaceLine[];
+  /** The name of the register the workspace names. */
+  register?: string | null;
   /** "acme/supplier-team › knowledge › results" or the link's display name. */
   results: string;
 }
@@ -8126,6 +8580,8 @@ export interface TeamWorkspaceSharePreview {
   folder_name: string;
   /** What the first share would add. */
   knowledge: TeamCounts;
+  /** Local folders that can be copied into the team folder; 0–100. */
+  local_folders: TeamFolderOffer[];
   /** Shared, in the tree's order. */
   places: TeamPlaceLine[];
   /** `TeamFolder` first, then each suitable link. */
@@ -8142,14 +8598,28 @@ export interface TeamWorkspaceStatus {
   activity_waiting: number;
   /** Agents of the description not added here (declined or not found). */
   agents_not_here: TeamAgentLine[];
+  /** The live team documents folders of the workspace; 0–100. */
+  documents_folders?: TeamDocumentsFolderView[];
+  /** Linked local folders copied into the team workspace in the last 14 days; 0–100. */
+  folders_copied?: TeamFolderCopied[];
+  /** Local folders linked to the workspace the person has not yet answered; 0–100. */
+  folders_offered: TeamFolderOffer[];
   pending_grants: number;
   places: TeamPlaceStatus[];
+  /** The register the workspace names; null when it names none. */
+  register?: (TeamRegister | null);
+  /** It is not used here and has not been declined on this computer. */
+  register_offered?: boolean;
+  /** Ordin is connecting this workspace's own register to its repository. */
+  register_waits?: boolean;
   /** The results place's name. */
   results: string;
   /** Results stay on this computer (read-only access, or no access to the place). */
   results_here_only: boolean;
   /** `proposed` (the first share's card waits) or `team`. */
   state: TeamWorkspaceState;
+  /** Where the background sync stands (ADR-141). */
+  sync: TeamSyncStatus;
   unsent_results: number;
 }
 
@@ -9209,7 +9679,18 @@ export interface Workspace {
   state: WorkspaceState;
 }
 
+/** A function the person shows or hides for each workspace. */
+export type WorkspaceFunction = "agents" | "architecture" | "dashboards" | "minutes" | "email" | "telegram" | "slack" | "knowledge";
+
 export type WorkspaceListFilter = "active" | "archived" | "in_bin" | "not_in_bin";
+
+/** A workspace's principles, boundaries and autonomy switch (W-AU-4, SVC-AU-1). */
+export interface WorkspacePrinciplesView {
+  autonomy_on: boolean;
+  boundaries: string[];
+  principles: string[];
+  workspace_id: string;
+}
 
 export interface WorkspaceRef {
   workspace_id: string;
@@ -9335,6 +9816,11 @@ export interface WorkspacesFileLinkInput {
   source_link_id: string;
 }
 
+/** `workspaces.functions`. */
+export interface WorkspacesFunctionsInput {
+  workspace_id: string;
+}
+
 /** `workspaces.grants`. */
 export interface WorkspacesGrantsInput {
   workspace_id: string;
@@ -9374,6 +9860,11 @@ export interface WorkspacesOpenInput {
 /** `workspaces.pause_confluence_link`. */
 export interface WorkspacesPauseConfluenceLinkInput {
   confluence_link_id: string;
+}
+
+/** `workspaces.principles` (SVC-AU-1). */
+export interface WorkspacesPrinciplesInput {
+  workspace_id: string;
 }
 
 /** `workspaces.propose_confluence_link`. */
@@ -9438,10 +9929,23 @@ export interface WorkspacesResumeConfluenceLinkInput {
   confluence_link_id: string;
 }
 
+/** `workspaces.set_autonomy` (SVC-AU-1). */
+export interface WorkspacesSetAutonomyInput {
+  on: boolean;
+  workspace_id: string;
+}
+
 /** `workspaces.set_email_grant`. */
 export interface WorkspacesSetEmailGrantInput {
   access?: (EmailAccess | null);
   agent_instance_id: string;
+  workspace_id: string;
+}
+
+/** `workspaces.set_function`. */
+export interface WorkspacesSetFunctionInput {
+  function: WorkspaceFunction;
+  on: boolean;
   workspace_id: string;
 }
 
@@ -9450,6 +9954,13 @@ export interface WorkspacesSetGrantInput {
   access?: (FolderAccess | null);
   grantee: Grantee;
   place_id: string;
+  workspace_id: string;
+}
+
+/** `workspaces.set_principles` (SVC-AU-1). */
+export interface WorkspacesSetPrinciplesInput {
+  boundaries: string[];
+  principles: string[];
   workspace_id: string;
 }
 

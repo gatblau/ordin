@@ -13,6 +13,7 @@ use sqlx::sqlite::SqliteRow;
 use sqlx::Row;
 
 use crate::error::FileError;
+use crate::paths::{self, is_markdown_kind, is_text_kind, kind_of, normalise_file};
 use crate::service::{ts, FileService};
 use crate::types::HeldEdit;
 use crate::versions::WriteArgs;
@@ -307,6 +308,7 @@ impl FileService {
         path: &str,
         bytes: Vec<u8>,
     ) -> Result<FileVersion, FileError> {
+        let bytes = self.with_its_line_ends(place_id, path, bytes).await?;
         let (version, _) = self
             .write_inner(WriteArgs {
                 place_id,
@@ -336,6 +338,40 @@ impl FileService {
             .await?;
         }
         Ok(version)
+    }
+
+    /// A plain text document whose lines all end as Windows ends them keeps that when it is saved:
+    /// a text field, and the Service API, know `\n` only.
+    // spec: ordin-desktop/components/FileService#FS-ND-4
+    async fn with_its_line_ends(
+        &self,
+        place_id: PlaceId,
+        path: &str,
+        bytes: Vec<u8>,
+    ) -> Result<Vec<u8>, FileError> {
+        let path = normalise_file(path)?;
+        let kind = kind_of(&path);
+        if !is_text_kind(&kind) || is_markdown_kind(&kind) || bytes.contains(&b'\r') {
+            return Ok(bytes);
+        }
+        let place = self.place_row(place_id).await?;
+        let abs = paths::confine(&place.root, &path)?;
+        let Some(before) = self.read_limited(&abs).await? else {
+            return Ok(bytes);
+        };
+        let ends = before.iter().filter(|b| **b == b'\n').count();
+        let windows = before.windows(2).filter(|w| *w == b"\r\n").count();
+        if ends == 0 || ends != windows {
+            return Ok(bytes);
+        }
+        let mut out = Vec::with_capacity(bytes.len() + ends);
+        for b in bytes {
+            if b == b'\n' {
+                out.push(b'\r');
+            }
+            out.push(b);
+        }
+        Ok(out)
     }
 
     pub async fn held_edits(&self, place_ids: &[PlaceId]) -> Result<Vec<HeldEdit>, FileError> {

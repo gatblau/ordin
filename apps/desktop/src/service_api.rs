@@ -77,6 +77,9 @@ use crate::error::{DIALOG_CANCELLED, LINK_REFUSED, PICKER_UNAVAILABLE, SAVE_COPY
 use crate::prefs::Preferences;
 use crate::shell::{QuitTrigger, Shell};
 
+/// The own folder's knowledge folder (FileService.md FS-FO-4), which holds no groups (SVC-GR-6).
+const KNOWLEDGE_FOLDER: &str = "knowledge";
+
 /// The code of a row whose owning module this program does not answer.
 pub const NOT_IN_THIS_VERSION: &str = "SVC_NOT_IN_THIS_VERSION";
 /// A restated value whose form differs from its owner's.
@@ -86,7 +89,7 @@ const INPUT_INVALID: &str = "SVC_INPUT_INVALID";
 /// The operating system refused to open a checked link (DSK-REC-38).
 const BROWSER_FAILED: &str = "CRED_BROWSER_FAILED";
 /// DSK-SIF-2.
-const REVEAL_FAILED: &str = "FILE_REVEAL_FAILED";
+pub(crate) const REVEAL_FAILED: &str = "FILE_REVEAL_FAILED";
 
 /// The Service API's `ErrorSentences` over Localisation (SA-RECON-07).
 pub struct DesktopErrorSentences {
@@ -165,16 +168,37 @@ pub struct ApiModules {
     /// Row 3.41a, behind `minutes` (DSK-MIN-1).
     #[cfg(feature = "minutes")]
     pub minutes: Option<Arc<ordin_minutes::MinutesService>>,
+    /// Behind `register` (DSK-RG-1).
+    #[cfg(feature = "register")]
+    pub register: Option<ordin_register::RegisterService>,
+    /// The MCP Front, told when a workspace's tools come or go (DSK-FN-2).
+    pub tools: Option<Arc<dyn ordin_mcp_front::ToolRegistry>>,
+    /// Row 3.44, behind `authoring` (plan 44 FU-007).
+    #[cfg(feature = "authoring")]
+    pub authoring: Option<crate::hosts_authoring::AuthoringModules>,
+    /// Row 3.30b, behind `leanix` (DSK-LX-1).
+    #[cfg(feature = "leanix")]
+    pub leanix: Option<Arc<ordin_leanix_service::LeanixService>>,
+    /// Behind `leanix` and `register` (DSK-CI-1).
+    #[cfg(all(feature = "leanix", feature = "register"))]
+    pub leanix_import: Option<Arc<ordin_leanix_import::LeanixImport>>,
 }
 
 pub struct DesktopServiceApi {
     modules: ApiModules,
     sentences: Arc<dyn ErrorSentences>,
+    #[cfg(all(feature = "register", feature = "team-knowledge"))]
+    architecture: team_architecture::TeamArchitecture,
 }
 
 impl DesktopServiceApi {
     pub fn new(modules: ApiModules, sentences: Arc<dyn ErrorSentences>) -> DesktopServiceApi {
-        DesktopServiceApi { modules, sentences }
+        DesktopServiceApi {
+            modules,
+            sentences,
+            #[cfg(all(feature = "register", feature = "team-knowledge"))]
+            architecture: Default::default(),
+        }
     }
 
     /// A `ServiceError` for `code`, with its sentence and action (ServiceApi *Error mapping*).
@@ -185,6 +209,12 @@ impl DesktopServiceApi {
             action: repair.or_else(|| self.sentences.action(code)),
             reference: None,
             held_by_run: None,
+            can_start: None,
+            oldest: None,
+            moved_to: None,
+            sha256: None,
+            conflicts: None,
+            items: None,
         }
     }
 
@@ -192,7 +222,7 @@ impl DesktopServiceApi {
     // spec: ordin-desktop/cross-cutting/ErrorHandling#EH-HOLD-1
     fn module_error<E: CodedError>(&self, error: E) -> ServiceError {
         ServiceError {
-            held_by_run: error.held_by_run(),
+            held_by_run: error.held_by_run().map(Box::new),
             ..self.refuse(error.code(), error.repair())
         }
     }
@@ -362,7 +392,7 @@ impl DesktopServiceApi {
 
     /// `settings.change` of a `notifications.*` key or `display.appearance`; a changed appearance
     /// is sent to the window as `ordin://appearance`.
-    fn settings_change(
+    async fn settings_change(
         &self,
         input: ordin_service_api::commands::ChangeSetting,
     ) -> Result<ordin_service_api::commands::SettingView, ServiceError> {
@@ -381,6 +411,11 @@ impl DesktopServiceApi {
         // The value was checked against the same bounds, so a refusal here is not expected; it is
         // logged and the saved value is given again at the next start.
         // spec: ordin-desktop/components/OrdinDesktop#DSK-MEM-1
+        // DSK-AU-2: Ordin Host follows the app's switch from the next member question.
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-AU-2
+        if let (Some(on), Some(host)) = (changed.autonomy, &self.modules.ordin_host) {
+            host.set_autonomy_enabled(on);
+        }
         if let (Some(m), Some(memory)) = (changed.memory, &self.modules.memory) {
             if let Err(e) = memory.set_settings(m.settings()) {
                 tracing::warn!(
@@ -391,6 +426,76 @@ impl DesktopServiceApi {
             }
         }
         Ok(changed.view)
+    }
+
+    fn functions(&self) -> Result<crate::functions::Functions, ServiceError> {
+        Ok(crate::functions::Functions {
+            workspaces: self.handle(&self.modules.workspaces)?,
+            tools: self.modules.tools.clone(),
+            #[cfg(feature = "register")]
+            register: self.modules.register.clone(),
+            #[cfg(feature = "minutes")]
+            minutes: self.modules.minutes.clone(),
+            #[cfg(feature = "minutes")]
+            journal: self.modules.journal.clone(),
+        })
+    }
+
+    /// `workspaces.functions`: one for each function this build answers. A mailbox or a chat linked while
+    /// its function was hidden is shown: what is in use is never out of sight.
+    // spec: ordin-desktop/components/ServiceApi#SVC-FN-1
+    async fn workspace_functions(
+        &self,
+        workspace_id: ordin_types::WorkspaceId,
+    ) -> Result<Vec<ordin_service_api::commands::workspaces::FunctionView>, ServiceError> {
+        let functions = self.functions()?;
+        let shown = functions.workspaces.functions(workspace_id).await;
+        let shown = shown.map_err(|e| self.module_error(e))?;
+        let mut views = Vec::new();
+        for function in crate::functions::answered() {
+            let in_use = functions.in_use(workspace_id, function).await;
+            let in_use = in_use.map_err(|code| self.refuse(code, None))?;
+            views.push(ordin_service_api::commands::workspaces::FunctionView {
+                function: self.restate(function)?,
+                shown: in_use || shown.contains(&function),
+                in_use,
+            });
+        }
+        Ok(views)
+    }
+
+    /// `workspaces.set_function`.
+    // spec: ordin-desktop/components/ServiceApi#SVC-FN-2
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-FN-2
+    async fn set_workspace_function(
+        &self,
+        input: ordin_service_api::commands::workspaces::WorkspacesSetFunctionInput,
+    ) -> Result<ordin_service_api::commands::workspaces::FunctionView, ServiceError> {
+        let functions = self.functions()?;
+        let (workspace, on) = (input.workspace_id, input.on);
+        let function: ordin_workspaces::WorkspaceFunction = self.restate(input.function)?;
+        if !crate::functions::answered().any(|f| f == function) {
+            return Err(self.refuse(INPUT_INVALID, None));
+        }
+        let in_use = functions.in_use(workspace, function).await;
+        let in_use = in_use.map_err(|code| self.refuse(code, None))?;
+        if in_use && !on {
+            return Err(self.module_error(ordin_workspaces::WorkspaceError::FunctionInUse));
+        }
+        functions
+            .workspaces
+            .set_function(workspace, function, on)
+            .await
+            .map_err(|e| self.module_error(e))?;
+        functions.follow(workspace, function, on).await;
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-18
+        #[cfg(all(feature = "register", feature = "team-knowledge"))]
+        self.architecture.look_again();
+        Ok(ordin_service_api::commands::workspaces::FunctionView {
+            function: input.function,
+            shown: on,
+            in_use,
+        })
     }
 
     /// `app.agent_settings` (DSK-AGM-1): the person's own choices, each level's default and whether
@@ -492,6 +597,32 @@ impl DesktopServiceApi {
         })
     }
 
+    /// `files.save_picture`: the name and the PNG checked, the save dialog, then an atomic write. The
+    /// name, the path and the picture are never logged.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-12
+    async fn files_save_picture(
+        &self,
+        input: ordin_service_api::commands::FilesSavePictureInput,
+    ) -> Result<ordin_service_api::commands::SavedCopy, ServiceError> {
+        use base64::Engine as _;
+        let png = base64::engine::general_purpose::STANDARD
+            .decode(&input.png_b64)
+            .ok()
+            .filter(|bytes| bytes.starts_with(b"\x89PNG\r\n\x1a\n"))
+            .filter(|_| crate::shell::export_name_valid(&input.file_name))
+            .ok_or_else(|| self.refuse(INPUT_INVALID, None))?;
+        let shell = self.handle(&self.modules.shell)?;
+        let path = shell
+            .save_path(&input.file_name)
+            .await
+            .ok_or_else(|| self.own_refusal(DIALOG_CANCELLED, false))?;
+        crate::shell::write_atomically(&path, &png)
+            .map_err(|_| self.own_refusal(SAVE_COPY_FAILED, true))?;
+        Ok(ordin_service_api::commands::SavedCopy {
+            saved_path: path.to_string_lossy().into_owned(),
+        })
+    }
+
     /// `files.save_exports` (DSK-EXA-1): every name checked, one folder picker, then an atomic UTF-8
     /// write of each file; a name already in the folder gains " (2)", " (3)" and so on, so nothing is
     /// overwritten. The texts are never logged.
@@ -568,6 +699,38 @@ impl DesktopServiceApi {
                 );
                 self.own_refusal(BROWSER_FAILED, true)
             })?;
+        Ok(ordin_service_api::Done {})
+    }
+
+    /// `app.open_link` (DSK-OL-1, DSK-OL-2): a web address the person followed in Markdown text,
+    /// opened in the default browser. Anything but an `http`/`https` address is refused and nothing
+    /// is opened. The log line carries the host, never the address.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-OL-1
+    pub(crate) fn app_open_link(
+        &self,
+        input: ordin_service_api::commands::AppOpenLinkInput,
+    ) -> Result<ordin_service_api::Done, ServiceError> {
+        if !ordin_service_api::commands::is_web_link(&input.url) {
+            tracing::warn!(
+                component = "desktop",
+                command = "app.open_link",
+                code = LINK_REFUSED,
+                "link_refused"
+            );
+            return Err(self.own_refusal(LINK_REFUSED, false));
+        }
+        let opener = self.handle(&self.modules.url_opener)?;
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-OL-2
+        opener.open(&input.url).map_err(|_| {
+            let host = ordin_service_api::commands::web_link_host(&input.url).unwrap_or_default();
+            tracing::warn!(
+                component = "desktop",
+                command = "app.open_link",
+                host = host.as_str(),
+                "link_open_failed"
+            );
+            self.own_refusal(BROWSER_FAILED, true)
+        })?;
         Ok(ordin_service_api::Done {})
     }
 
@@ -656,7 +819,9 @@ impl DesktopServiceApi {
         folder: &str,
     ) -> Result<(), ServiceError> {
         let path = folder.trim_end_matches('/');
-        if path.is_empty() {
+        // SVC-GR-6 (amended 2026-12-08): the knowledge folder holds no groups (WS-GR filing never
+        // reaches it), so a move or import into it is not a group's and is not checked here.
+        if path.is_empty() || path.split('/').next() == Some(KNOWLEDGE_FOLDER) {
             return Ok(());
         }
         let workspaces = self.handle(&self.modules.workspaces)?;
@@ -743,6 +908,32 @@ impl DesktopServiceApi {
         let files = self.handle(&self.modules.files)?;
         let entry = files
             .create_folder(input.place_id, &input.parent, &input.name)
+            .await
+            .map_err(|e| self.module_error(e))?;
+        self.restate(entry)
+    }
+
+    /// `files.create_document` (SVC-ND-1): in a workspace's own folder a group gets its folder first.
+    // spec: ordin-desktop/components/ServiceApi#SVC-ND-1
+    pub(crate) async fn files_create_document(
+        &self,
+        input: ordin_service_api::commands::files::FilesCreateDocumentInput,
+    ) -> Result<ordin_service_api::commands::files::FileEntry, ServiceError> {
+        self.folder_place_check(input.workspace_id, input.place_id)
+            .await?;
+        let own = self
+            .handle(&self.modules.workspaces)?
+            .get(input.workspace_id)
+            .await
+            .map_err(|e| self.module_error(e))?
+            .own_folder_place_id;
+        if own == input.place_id {
+            self.ensure_group_folder(input.workspace_id, &input.folder)
+                .await?;
+        }
+        let files = self.handle(&self.modules.files)?;
+        let entry = files
+            .create_document(input.place_id, &input.folder, &input.name)
             .await
             .map_err(|e| self.module_error(e))?;
         self.restate(entry)
@@ -1021,6 +1212,54 @@ impl DesktopServiceApi {
         })
     }
 
+    /// `runs.get`'s `progress`: the run's newest progress lines and its current plan (SVC-PG-1).
+    /// `None`, logged, when the journal is not built or either read fails; `runs.get` still answers.
+    // spec: ordin-desktop/components/ServiceApi#SVC-PG-1
+    async fn run_progress_so_far(
+        &self,
+        run_id: ordin_types::RunId,
+    ) -> Option<ordin_service_api::commands::runs::RunProgressSoFar> {
+        let journal = self.modules.journal.clone()?;
+        // Read first: every event at or below it is already committed, so the reply covers it.
+        let last_seq = journal.last_seq();
+        let read = async {
+            let events = journal.progress_of(run_id, 200).await?;
+            let steps = journal.current_plan(run_id).await?;
+            Ok::<_, ordin_journal::JournalError>((events, steps))
+        }
+        .await;
+        match read {
+            Ok((events, steps)) => {
+                let count = events
+                    .last()
+                    .and_then(|e| e.data.get("progress")?.get("count"))
+                    .and_then(|c| serde_json::from_value(c.clone()).ok());
+                let lines = events
+                    .iter()
+                    .filter_map(|e| e.data.get("progress")?.get("line")?.as_str())
+                    .map(str::to_owned)
+                    .collect();
+                let last_seq = events.iter().map(|e| e.seq).fold(last_seq, u64::max);
+                Some(ordin_service_api::commands::runs::RunProgressSoFar {
+                    lines,
+                    count,
+                    plan_version: steps.first().map(|s| s.plan_version),
+                    steps,
+                    last_seq,
+                })
+            }
+            Err(e) => {
+                tracing::warn!(
+                    component = "service_api",
+                    run_id = %run_id,
+                    code = ordin_types::CodedError::code(&e),
+                    "svc.run_progress_not_read"
+                );
+                None
+            }
+        }
+    }
+
     /// `service.hello` (DSK-UP-8).
     fn hello(&self) -> Result<ServiceHello, ServiceError> {
         let journal = self.handle(&self.modules.journal)?;
@@ -1056,6 +1295,9 @@ pub(crate) mod owners;
 
 #[path = "service_api/team.rs"]
 mod team;
+#[cfg(all(feature = "register", feature = "team-knowledge"))]
+#[path = "service_api/team_architecture.rs"]
+mod team_architecture;
 
 #[path = "service_api/dashboards.rs"]
 mod dashboards;
@@ -1072,6 +1314,57 @@ mod ssh_keys;
 
 #[path = "service_api/minutes.rs"]
 mod minutes;
+// spec: ordin-desktop/components/ServiceApi#SVC-RG-1
+#[cfg(feature = "register")]
+mod register;
+#[cfg(not(feature = "register"))]
+impl DesktopServiceApi {
+    /// A build without `register` keeps none.
+    pub(in crate::service_api) async fn register_workspace_removed(
+        &self,
+        _id: ordin_types::WorkspaceId,
+    ) {
+    }
+}
+// spec: ordin-desktop/components/ServiceApi#SVC-TS-1
+#[cfg(feature = "team-workspace")]
+#[path = "service_api/team_carrier.rs"]
+mod team_carrier;
+
+#[path = "service_api/leanix.rs"]
+mod leanix;
+
+#[cfg(all(test, feature = "leanix"))]
+#[path = "service_api/leanix_tests.rs"]
+mod leanix_tests;
+
+#[path = "service_api/builder.rs"]
+mod builder;
+
+#[cfg(all(test, feature = "register", feature = "minutes"))]
+#[path = "service_api/functions_tests.rs"]
+mod functions_tests;
+
+#[cfg(all(test, feature = "register"))]
+#[path = "service_api/register_tests.rs"]
+mod register_tests;
+
+#[cfg(all(test, feature = "register", feature = "team-knowledge"))]
+#[path = "service_api/shared_register_tests.rs"]
+mod shared_register_tests;
+
+#[cfg(all(
+    test,
+    feature = "leanix",
+    feature = "register",
+    feature = "team-knowledge"
+))]
+#[path = "service_api/leanix_import_tests.rs"]
+mod leanix_import_tests;
+
+#[cfg(all(test, feature = "authoring"))]
+#[path = "service_api/builder_tests.rs"]
+mod builder_tests;
 
 #[cfg(all(test, feature = "minutes"))]
 #[path = "service_api/minutes_tests.rs"]
@@ -1177,6 +1470,37 @@ macro_rules! answer {
             .await
             .map_err(|e| $api.module_error(e))?;
         Ok(ordin_service_api::Done {})
+    }};
+    // `crews.choose_differently`: the Crew Orchestrator's `choose_differently` (SVC-AU-2, DSK-AU-3).
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-AU-3
+    ($api:expr, $ctx:expr, $input:expr, crews_choose_differently) => {{
+        let _ = $ctx;
+        let input = $input;
+        let orchestrator = $api.handle(&$api.modules.orchestrator)?;
+        let choice = match input.choice {
+            ordin_service_api::commands::crews::ChangedChoice::Option { option } => {
+                ordin_crew_orchestrator::ChangedChoice::Option { option }
+            }
+            ordin_service_api::commands::crews::ChangedChoice::Other { text } => {
+                ordin_crew_orchestrator::ChangedChoice::Other { text }
+            }
+        };
+        let delivered = orchestrator
+            .choose_differently(input.crew_run_id, input.decision_id, choice)
+            .await
+            .map_err(|e| $api.module_error(e))?;
+        Ok(
+            ordin_service_api::commands::crews::CrewsChooseDifferentlyResult {
+                delivered: match delivered {
+                    ordin_crew_orchestrator::ChangeDelivery::Told => {
+                        ordin_service_api::commands::crews::ChangeDelivery::Told
+                    }
+                    ordin_crew_orchestrator::ChangeDelivery::StepRedone => {
+                        ordin_service_api::commands::crews::ChangeDelivery::StepRedone
+                    }
+                },
+            },
+        )
     }};
     // `crews.continue`: `continue_crew` with the coordinator from the Ordin Host's `coordinator()`.
     ($api:expr, $ctx:expr, $input:expr, crews_continue) => {{
@@ -1538,7 +1862,7 @@ macro_rules! answer {
     }};
     ($api:expr, $ctx:expr, $input:expr, settings_change) => {{
         let _ = $ctx;
-        $api.settings_change($input)
+        $api.settings_change($input).await
     }};
     ($api:expr, $ctx:expr, $input:expr, files_save_export) => {{
         let _ = $ctx;
@@ -1549,10 +1873,19 @@ macro_rules! answer {
         let _ = $ctx;
         $api.files_save_exports($input).await
     }};
+    ($api:expr, $ctx:expr, $input:expr, files_save_picture) => {{
+        let _ = $ctx;
+        $api.files_save_picture($input).await
+    }};
     // spec: ordin-desktop/components/OrdinDesktop#DSK-DBX-1
     ($api:expr, $ctx:expr, $input:expr, dashboards_export) => {{
         let _ = $ctx;
         $api.dashboards_export($input).await
+    }};
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-TW-SY-6
+    ($api:expr, $ctx:expr, $input:expr, dashboards_newest_report) => {{
+        let _ = $ctx;
+        $api.dashboards_newest_report($input).await
     }};
     // spec: ordin-desktop/components/OrdinDesktop#DSK-DBX-2
     ($api:expr, $ctx:expr, $input:expr, dashboards_add_to_presentation) => {{
@@ -1626,6 +1959,11 @@ macro_rules! answer {
         let _ = $ctx;
         $api.app_open_web_page($input)
     }};
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-OL-1
+    ($api:expr, $ctx:expr, $input:expr, app_open_link) => {{
+        let _ = $ctx;
+        $api.app_open_link($input)
+    }};
     ($api:expr, $ctx:expr, $input:expr, files_show_in_folder) => {{
         let _ = $ctx;
         $api.files_show_in_folder($input).await
@@ -1637,6 +1975,10 @@ macro_rules! answer {
     ($api:expr, $ctx:expr, $input:expr, files_create_folder) => {{
         let _ = $ctx;
         $api.files_create_folder($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, files_create_document) => {{
+        let _ = $ctx;
+        $api.files_create_document($input).await
     }};
     ($api:expr, $ctx:expr, $input:expr, files_rename) => {{
         let _ = $ctx;
@@ -1819,6 +2161,10 @@ macro_rules! answer {
         let _ = $ctx;
         $api.tk_open_workspace($input).await
     }};
+    ($api:expr, $ctx:expr, $input:expr, team_knowledge_start_workspace) => {{
+        let _ = $ctx;
+        $api.tk_start_workspace($input).await
+    }};
     ($api:expr, $ctx:expr, $input:expr, team_knowledge_pending_grants) => {{
         let _ = $ctx;
         $api.tk_pending_grants($input).await
@@ -1846,6 +2192,35 @@ macro_rules! answer {
     ($api:expr, $ctx:expr, $input:expr, team_knowledge_leave_workspace) => {{
         let _ = $ctx;
         $api.tk_leave_workspace($input).await
+    }};
+    // DSK-TW-SY-3 (ADR-141).
+    ($api:expr, $ctx:expr, $input:expr, team_knowledge_sync_now) => {{
+        let _ = $ctx;
+        $api.tk_sync_now($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, team_knowledge_pause_sync) => {{
+        let _ = $ctx;
+        $api.tk_pause_sync($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, team_knowledge_resume_sync) => {{
+        let _ = $ctx;
+        $api.tk_resume_sync($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, team_knowledge_keep_in_step) => {{
+        let _ = $ctx;
+        $api.tk_keep_in_step($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, team_knowledge_copy_folder) => {{
+        let _ = $ctx;
+        $api.tk_copy_folder($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, team_knowledge_minutes_shared) => {{
+        let _ = $ctx;
+        $api.tk_minutes_shared($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, team_knowledge_share_minutes) => {{
+        let _ = $ctx;
+        $api.tk_share_minutes($input).await
     }};
     // The `minutes.*` commands (DSK-MIN-1 to DSK-MIN-5), in `service_api/minutes.rs`.
     ($api:expr, $ctx:expr, $input:expr, minutes_status) => {{
@@ -1927,6 +2302,307 @@ macro_rules! answer {
     ($api:expr, $ctx:expr, $input:expr, minutes_export) => {{
         let _ = $ctx;
         $api.min_export($input).await
+    }};
+    // The `leanix.*` commands (SVC-LX-1, SVC-LX-2; DSK-LX-1 step 4), in `service_api/leanix.rs`.
+    ($api:expr, $ctx:expr, $input:expr, leanix_status) => {{
+        let _ = ($ctx, $input);
+        $api.lx_status().await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, leanix_connect) => {{
+        let _ = $ctx;
+        $api.lx_connect($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, leanix_sign_in_again) => {{
+        let _ = ($ctx, $input);
+        $api.lx_sign_in_again().await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, leanix_disconnect) => {{
+        let _ = ($ctx, $input);
+        $api.lx_disconnect().await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, leanix_set_access) => {{
+        let _ = $ctx;
+        $api.lx_set_access($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, leanix_access) => {{
+        let _ = $ctx;
+        $api.lx_access($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, leanix_changes) => {{
+        let _ = $ctx;
+        $api.lx_changes($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, leanix_try_again) => {{
+        let _ = $ctx;
+        $api.lx_try_again($input).await
+    }};
+    // The agent builder's rows and the return to Ordin (SVC-AB-1, SVC-AB-2), in
+    // `service_api/builder.rs`.
+    ($api:expr, $ctx:expr, $input:expr, authoring_descriptions) => {{
+        let _ = $ctx;
+        $api.ab_descriptions($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, authoring_description) => {{
+        let _ = $ctx;
+        $api.ab_description($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, authoring_builder_runs) => {{
+        let _ = $ctx;
+        $api.ab_builder_runs($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, authoring_builder_run) => {{
+        let _ = $ctx;
+        $api.ab_builder_run($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, authoring_waive) => {{
+        let _ = $ctx;
+        $api.ab_waive($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, authoring_accept_proposal) => {{
+        let _ = $ctx;
+        $api.ab_accept_proposal($input).await
+    }};
+    // spec: ordin-desktop/components/ServiceApi#SVC-AB-7
+    ($api:expr, $ctx:expr, $input:expr, authoring_save_description) => {{
+        let _ = $ctx;
+        $api.ab_save_description($input).await
+    }};
+    // spec: ordin-desktop/components/ServiceApi#SVC-AB-8
+    ($api:expr, $ctx:expr, $input:expr, authoring_add_to_my_agents) => {{
+        let _ = $ctx;
+        $api.ab_add_to_my_agents($input).await
+    }};
+    // spec: ordin-desktop/components/ServiceApi#SVC-AB-10
+    ($api:expr, $ctx:expr, $input:expr, authoring_show_run_folder) => {{
+        let _ = $ctx;
+        $api.ab_show_run_folder($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, ordin_return_to_ordin) => {{
+        let _ = $ctx;
+        $api.ab_return_to_ordin($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, ordin_held_conversation) => {{
+        let _ = $ctx;
+        $api.ab_held_conversation($input)
+    }};
+    // The desktop's three `team.*` commands (SVC-TS-1), in `service_api/team_carrier.rs`.
+    ($api:expr, $ctx:expr, $input:expr, team_carrier) => {{
+        let _ = $ctx;
+        $api.tc_carrier($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, team_move) => {{
+        let _ = $ctx;
+        $api.tc_move($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, team_open_from_server) => {{
+        let _ = $ctx;
+        $api.tc_open_from_server($input).await
+    }};
+    // The `register.*` commands (SVC-RG-1; DSK-RG-1), in `service_api/register.rs`.
+    ($api:expr, $ctx:expr, $input:expr, register_status) => {{
+        let _ = $ctx;
+        $api.rg_status($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_search) => {{
+        let _ = $ctx;
+        $api.rg_search($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_get) => {{
+        let _ = $ctx;
+        $api.rg_get($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_neighbours) => {{
+        let _ = $ctx;
+        $api.rg_neighbours($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_history) => {{
+        let _ = $ctx;
+        $api.rg_history($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_report) => {{
+        let _ = $ctx;
+        $api.rg_report($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_declarations) => {{
+        let _ = $ctx;
+        $api.rg_declarations($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_upsert_element) => {{
+        let _ = $ctx;
+        $api.rg_upsert_element($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_upsert_relation) => {{
+        let _ = $ctx;
+        $api.rg_upsert_relation($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_delete) => {{
+        let _ = $ctx;
+        $api.rg_delete($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_declare_field) => {{
+        let _ = $ctx;
+        $api.rg_declare_field($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_resolve) => {{
+        let _ = $ctx;
+        $api.rg_resolve($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_connect_team) => {{
+        let _ = $ctx;
+        $api.rg_connect_team($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_publish) => {{
+        let _ = $ctx;
+        $api.rg_publish($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_pull) => {{
+        let _ = $ctx;
+        $api.rg_pull($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_set_access) => {{
+        let _ = $ctx;
+        $api.rg_set_access($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_access) => {{
+        let _ = $ctx;
+        $api.rg_access($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_list_planning) => {{
+        let _ = $ctx;
+        $api.rg_list_planning($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_get_planning) => {{
+        let _ = $ctx;
+        $api.rg_get_planning($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_upsert_planning) => {{
+        let _ = $ctx;
+        $api.rg_upsert_planning($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_resolve_planning) => {{
+        let _ = $ctx;
+        $api.rg_resolve_planning($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_export) => {{
+        let _ = $ctx;
+        $api.rg_export($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_read_import) => {{
+        let _ = $ctx;
+        $api.rg_read_import($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_apply_import) => {{
+        let _ = $ctx;
+        $api.rg_apply_import($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_leanix_choices) => {{
+        let _ = $ctx;
+        $api.rg_leanix_choices($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_leanix_read) => {{
+        let _ = $ctx;
+        $api.rg_leanix_read($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_leanix_progress) => {{
+        let _ = $ctx;
+        $api.rg_leanix_progress($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_leanix_stop) => {{
+        let _ = $ctx;
+        $api.rg_leanix_stop($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_leanix_apply) => {{
+        let _ = $ctx;
+        $api.rg_leanix_apply($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_count_deletion) => {{
+        let _ = $ctx;
+        $api.rg_count_deletion($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_delete_many) => {{
+        let _ = $ctx;
+        $api.rg_delete_many($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_field_use) => {{
+        let _ = $ctx;
+        $api.rg_field_use($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_remove_field) => {{
+        let _ = $ctx;
+        $api.rg_remove_field($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_save_pdf) => {{
+        let _ = $ctx;
+        $api.rg_save_pdf($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_list) => {{
+        let _ = $ctx;
+        $api.rg_list($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_create) => {{
+        let _ = $ctx;
+        $api.rg_create($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_rename) => {{
+        let _ = $ctx;
+        $api.rg_rename($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_contents) => {{
+        let _ = $ctx;
+        $api.rg_contents($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_delete_register) => {{
+        let _ = $ctx;
+        $api.rg_delete_register($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_workspace) => {{
+        let _ = $ctx;
+        $api.rg_workspace($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_set_workspace) => {{
+        let _ = $ctx;
+        $api.rg_set_workspace($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_copy) => {{
+        let _ = $ctx;
+        $api.rg_copy($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_confirm_deletion) => {{
+        let _ = $ctx;
+        $api.rg_confirm_deletion($input).await
+    }};
+    // A register shared through a repository (SVC-RG-13).
+    ($api:expr, $ctx:expr, $input:expr, register_look_at_folder) => {{
+        let _ = $ctx;
+        $api.rg_look_at_folder($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_connect_folder) => {{
+        let _ = $ctx;
+        $api.rg_connect_folder($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_stop_sharing) => {{
+        let _ = $ctx;
+        $api.rg_stop_sharing($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_check_shared) => {{
+        let _ = $ctx;
+        $api.rg_check_shared($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_left_out) => {{
+        let _ = $ctx;
+        $api.rg_left_out($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, register_open_shared) => {{
+        let _ = $ctx;
+        $api.rg_open_shared($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, team_knowledge_accept_register) => {{
+        let _ = $ctx;
+        $api.tk_accept_register($input).await
+    }};
+    ($api:expr, $ctx:expr, $input:expr, team_knowledge_decline_register) => {{
+        let _ = $ctx;
+        $api.tk_decline_register($input).await
     }};
     ($api:expr, $ctx:expr, $input:expr, $other:ident) => {{
         delegate!($api, $ctx, $input, $other)

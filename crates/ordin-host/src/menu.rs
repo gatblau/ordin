@@ -447,7 +447,7 @@ impl OrdinHost {
 }
 
 /// OH-AK-7: at most this many characters of a document's text go into Ordin's turn, so the text and its
-/// cut line fit beside the directory prefix (at most 8,000) within the turn's bound of 16,384 (OH-ANS-3).
+/// cut line fit beside the directory prefix (at most 8,000) within the turn's bound of 32,768 (OH-ANS-5).
 pub(crate) const KNOWLEDGE_TEXT_MAX_CHARS: usize = 6_000;
 
 /// OH-AK-7: the lines that follow the `Attached:` line of an Add to knowledge message.

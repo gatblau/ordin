@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
 members = ["crates/*", "apps/desktop", "apps/server", "apps/hook"]
-exclude = ["memory", "sandbox", "crates/ordin-projects/tests/fixtures"]
+exclude = ["memory", "sandbox", "crates/ordin-projects/tests/fixtures", "third_party/fastembed"]
 
 [workspace.package]
 edition = "2021"
@@ -26,6 +26,9 @@ ordin-format-plugins = { path = "crates/ordin-format-plugins" }
 ordin-resolver = { path = "crates/ordin-resolver" }
 ordin-sharepoint = { path = "crates/ordin-sharepoint" }
 ordin-jira = { path = "crates/ordin-jira" }
+ordin-leanix = { path = "crates/ordin-leanix" }
+ordin-leanix-service = { path = "crates/ordin-leanix-service" }
+ordin-leanix-import = { path = "crates/ordin-leanix-import" }
 ordin-knowledge-query-client = { path = "crates/ordin-knowledge-query-client" }
 ordin-hosted-agent-adapter = { path = "crates/ordin-hosted-agent-adapter" }
 ordin-slack-thread-adapter = { path = "crates/ordin-slack-thread-adapter" }
@@ -54,6 +57,10 @@ ordin-hook-relay = { path = "crates/ordin-hook-relay" }
 ordin-crew-orchestrator = { path = "crates/ordin-crew-orchestrator" }
 ordin-sandbox = { path = "crates/ordin-sandbox" }
 ordin-memory-service = { path = "crates/ordin-memory-service" }
+ordin-register = { path = "crates/ordin-register" }
+ordin-register-runtime = { path = "crates/ordin-register-runtime" }
+ordin-team-server = { path = "crates/ordin-team-server" }
+ordin-team-knowledge-server = { path = "crates/ordin-team-knowledge-server" }
 ordin-craft-toolkit = { path = "crates/ordin-craft-toolkit" }
 ordin-confluence = { path = "crates/ordin-confluence" }
 ordin-projects = { path = "crates/ordin-projects" }
@@ -162,7 +169,6 @@ tokio = { version = "1", features = ["full"] }
 tokio-rustls = "0.26.6"
 tokio-tungstenite = "0.28.0"
 tokio-util = "0.7"
-tower = "0.5"
 tower-http = { version = "0.6", features = ["catch-panic"] }
 tracing = "0.1.44"
 tracing-appender = "0.2.5"
@@ -196,3 +202,8 @@ wiremock = "0.6"
 # Test programs link every crate; full debug information filled the disk on 2026-01-20.
 [profile.dev]
 debug = "line-tables-only"
+
+# fastembed with one change: every session prefers the CPU, so ONNX Runtime never picks CoreML
+# by itself (MemoryService.md MEM-MD-7). See third_party/fastembed/README.md.
+[patch.crates-io]
+fastembed = { path = "third_party/fastembed" }

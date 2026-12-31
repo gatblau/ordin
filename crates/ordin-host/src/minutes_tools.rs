@@ -35,6 +35,18 @@ pub(crate) const MINUTES_TOOLS: &[&str] = &[
     "read_transcription",
 ];
 
+/// Those that work on the workspace's kept minutes, and go while Minutes is not shown there. The others
+/// are for a file given in the conversation.
+// spec: ordin-desktop/components/OrdinDesktop#DSK-FN-2
+pub(crate) const KEPT_MINUTES_TOOLS: &[&str] = &[
+    "list_minutes",
+    "read_minutes",
+    "read_minutes_transcript",
+    "edit_minutes",
+    "import_minutes",
+    "export_minutes",
+];
+
 /// A file in one of the workspace's folders on this computer (OH-MIN-6).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LocalFile {

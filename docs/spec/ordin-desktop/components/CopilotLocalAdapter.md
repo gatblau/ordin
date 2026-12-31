@@ -1,6 +1,6 @@
 # SPEC: Copilot Local Adapter
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (the start request's attachments passed to `session_setup`, CPA-REC-1, with the crew-round rule of OQ-REC-9; Approved by the user 2026-01-10) · amended 2026-02-02 (ADR-123: the Copilot CLI is the person's own install; Approved by the user 2026-02-02) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (the start request's attachments passed to `session_setup`, CPA-REC-1, with the crew-round rule of OQ-REC-9; Approved by the user 2026-01-10) · amended 2026-02-02 (ADR-123: the Copilot CLI is the person's own install; Approved by the user 2026-02-02) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-12-08 (ADR-138: one question with no tools, CPA-ASK-1 to CPA-ASK-4; Approved by the user 2026-12-08)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-copilot-adapter` · **Build phase:** 5 · **Programs:** D P
@@ -1110,7 +1110,7 @@ Feature: A sub-agent call cannot choose its own model (CPA-SUB-1)
 - **CPA-TELL-2 The send.** The port gains `tell(session_id, text)`, which calls `session.send` with `{"sessionId": <id>, "prompt": <text>, "mode": "immediate"}`; a failure maps through `send_error` as `send` does. `send` itself is unchanged and still sends no `mode`.
 - **CPA-TELL-3 In the run task.** While the run is not paused: call the port's `tell`, add one to the run's count of told messages (`told`, new, `u32`), log `copilot.run.told { run_id, chars }`, ack `Ok(())`. While paused → ack `Err(Failure::invalid("CPA_RUN_PAUSED", "RA_RUN_PAUSED"))`. A failed send acks the mapped error and leaves the run as it was.
 - **CPA-TELL-4 The run's end waits for the told turns.** On `CopilotEvent::TurnEnded`, while `told` is greater than zero and C-114 found that a late message starts a turn of its own, `told` drops by one and the run waits for the next `TurnEnded`; when C-114 found the message always read inside the current turn, `told` is cleared and `turn_ended` runs as before. Every other ending (error, sign-out, allowance, server exit, `Stop`, limits) ends the run as before.
-- **CPA-TELL-5 Once C-114 passes.** `unsupported_verbs` returns `&[]` again. If C-114 fails, a changed decision on a Copilot member redoes the step (CrewOrchestrator.md CO-AU-10).
+- **CPA-TELL-5 Once C-114 passes.** `unsupported_verbs` returns `&[]` again. If C-114 fails, a changed decision on a Copilot member redoes the step (CrewOrchestrator.md CO-AU-10). C-114 was recorded as failed on 2026-12-13 (not run: no Copilot licence available, user decision), so CPA-TELL-1 to CPA-TELL-4 are not built and `Tell` stays in `unsupported_verbs` until the trial passes.
 
 ### Error Table (rows added)
 
@@ -1144,3 +1144,60 @@ Feature: Tell a running Copilot agent (CPA-TELL-1 to CPA-TELL-5)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-08 — One question with no tools (CPA-ASK-1 to CPA-ASK-4) (ADR-138; RA-ASK-5; Approved 2026-12-08)
+
+> **Status:** Approved by the user 2026-12-08 ("approve"). **derivedFromHld:** 0.96.0. Counterparts: RuntimeAdapterInterface.md RA-ASK-1 to RA-ASK-6 (this amendment is RA-ASK-5's "answers the same way"); SessionSupervisor.md SUP-ASK-6; OrdinHost.md OH-SUB-5.
+>
+> Evidence read: `crates/ordin-copilot-adapter/src/cli.rs` (`session_params`: `sessionId`, `mcpServers`, `requestPermission`, `hooks`, `envValueMode`, `model`, `additionalDirectories`, `tools`; the methods `connect`, `ping`, `auth.getStatus`, `session.create`; the events `session.start`, `session.idle`, `session.error`; permission answers `approve-once` / `reject`, hook answers `permissionDecision`); the adapter has no `ask_once`, so it keeps RA-ASK-1's default `VerbNotOffered { verb: Ask }`; the smoke test of 2026-12-08 (`subject_unread` `unavailable` after 0 ms).
+
+- **CPA-ASK-1 The session.** `ask_once` uses the adapter's running Copilot server (started as for a run, CPA's server lifecycle). It creates a new session with a new UUIDv7 `sessionId`, `mcpServers: {}`, no `additionalDirectories`, no `tools`, `requestPermission: true`, `hooks: true`, and `model` = the model the adapter maps `req.level` to (C-37). The working folder is a new empty temporary folder, removed afterwards (RA-ASK-2).
+- **CPA-ASK-2 No tool runs.** Every permission request and every pre-tool hook of that session is answered `reject` / deny, with the reason "This session answers one question without tools." Nothing reaches the Rules Engine, the hook relay, the journal or a card: the session is not a run.
+- **CPA-ASK-3 The answer.** The prompt is `req.instructions`, one blank line, then `req.input`. The answer is the session's last assistant message text when `session.idle` arrives, cut to `req.max_answer_chars`. `session.error` → `Unreachable`; signed out (`auth.getStatus`) → `SignedOut`; `ctx.deadline` or `ctx.cancel` → the session is ended and `Unreachable` returned (RA-ASK-3). The session is then ended with `session.abort` and its server stopped; after the stop the adapter removes exactly two paths for that session id, under the home the server was started with (`HOME`, or `USERPROFILE` on Windows): the folder `~/.copilot/session-state/<session id>/` and the file `~/.copilot/session-state/.session-operation-locks/<session id>.lock`. Only the id of the session this `ask_once` created is used, and only when it is a single plain name (no `/`, `\`, `:`, `.` or `..`); no other entry is touched. A path already gone is not an error; a failed removal is logged at `debug` (`adapter.ask_once.leftovers_not_removed` {path, error}) and never changes the answer (SA-ASK-02; user decision 2026-12-08).
+- **CPA-ASK-4 Logging.** RA-ASK-6's `debug` `adapter.ask_once` {harness: `copilot_cli`, level, input_chars, answer_chars, ms}.
+
+### Assumptions
+
+- **SA-ASK-02** A Copilot server session created as CPA-ASK-1 says, with every tool request refused as CPA-ASK-2 says, answers one question in under 10 s at the Smaller model, and can be ended and its saved state removed afterwards. **Confirmed 2026-12-08** (spike run by the person on a signed-in machine, Copilot CLI 1.0.122, five tries): answers in 8007, 5792, 5534, 5404 and 5550 ms; no tool request seen and no tool ran. The CLI offers no method that removes a session's saved state: after `session.abort` and the server's stop each session leaves `~/.copilot/session-state/<session id>/` and `~/.copilot/session-state/.session-operation-locks/<session id>.lock`. User decision 2026-12-08: the one question is switched on, and the adapter removes those two paths itself (CPA-ASK-3). Whether `session.create` takes the command line's `--available-tools` / `--excluded-tools` is unverified, so CPA-ASK-2's refusals stay.
+
+```gherkin
+Feature: One question with no tools on the Copilot command line (CPA-ASK)
+
+  Scenario: Happy path — an answer
+    Given the Copilot command line is signed in
+    When ask_once is called with a 10 s deadline
+    Then a session with no MCP server and no directories answers
+    And its text is returned, cut to max_answer_chars
+
+  Scenario: Edge — the model tries a tool
+    When the session asks to run glob
+    Then the request is refused and no tool runs
+
+  Scenario: Error — past the deadline
+    When no answer arrives within the deadline
+    Then the session is ended and Unreachable is returned
+```
+
+### Gaps
+
+None (SA-ASK-02 is a spike before the build, not a gap in what is asked for).
+
+## Amendment 2026-12-12 — What the run is doing now (CPA-NOW-1 to CPA-NOW-3) (user decision: "show what ordin is doing at every step"; Approved by the user)
+
+> Before this, a Copilot run gave a progress line only after a call finished ("Read files", "Used a tool"), so Ordin on Copilot never showed what it was doing. The Claude Local Adapter's CLA-NOW-1 to CLA-NOW-4 give that line; these rules give the same lines on Copilot. Every section above stays in force; the `ToolFinished` lines are unchanged.
+
+- **CPA-NOW-1 A line when a call starts.** `CopilotEvent::ToolStarted` gains `path: Option<String>`: the `path` member of the `tool.execution_start` event's optional `arguments` (an object, or its JSON text), absent when there is none. On `ToolStarted` the run emits a progress line by this table: `create`, `edit`, `write`, `str_replace_editor` → "Writing <file name>…"; `view`, `read` → "Reading <file name>…"; `glob`, `grep` → "Searching files…"; `bash` → "Running a command…"; `task` → "Asking a helper…"; an MCP tool, named `mcp__<server>__<tool>` or `<server>-<tool>`: `documents` `read_document` → "Reading <file name>…", any tool of `memory` → "Checking what it remembers…", of `sandbox` → "Running code in the sandbox…", of `code` → "Looking at the code…". Any other tool, or a "<file name>" line with no `path`, gives no line. The file name is the last component of `path`; its folder is never shown.
+- **CPA-NOW-2 A line as the agent writes.** On `AssistantText` the run emits the first line of the text that is not blank, with Markdown heading, quote, list and emphasis markers taken off, cut to 120 characters; nothing when no words are left.
+- **CPA-NOW-3 Limits.** Every CPA-NOW-1 and CPA-NOW-2 line is within `RunProgress.line`'s 1–160 characters (a cut line ends in "…") and carries the count of tool calls finished so far; a line identical to the run's previous progress line is not emitted again. Lines are never logged with their text. Ordin's run on Copilot shows these lines through OrdinHost.md OH-WK-3 with no other change.
+
+## Amendment 2026-12-16 — An agent's conversation run stays open between turns (CPA-DC-1) (ADR-142; user decision 2026-12-16; Approved 2026-12-16)
+
+- **CPA-DC-1 (amends CPA-CONV-1).** A run is a conversation when `caller` is `Ordin`, or when `StartRun.conversation` is true (RuntimeAdapterInterface.md RA-DC-1), and in either case it is not a single call. Every CPA-CONV rule applies to both alike.
+
+## Amendment 2026-12-17 — Lines for the agent builder's tools (CPA-NOW-4) (user decision 2026-12-17: "Used one of the agent's own tools" "does not say what Ordin is actually doing"; Approved 2026-12-17)
+
+- **CPA-NOW-4 The agent builder's tools.** A tool of Ordin's `authoring` server, named `mcp__authoring__<tool>` or `authoring-<tool>`, has its own CPA-NOW-1 start line and its own finished line, whatever origin the call is classified with, as ClaudeLocalAdapter.md CLA-NOW-6 gives them. Start / finished lines: `interview_start` → "Starting the interview…" / "Started the interview"; `interview_state` → "Reading the interview…" / "Read the interview"; `interview_record` → "Noting your answer…" / "Noted your answer"; `interview_confirm` → "Confirming a section…" / "Confirmed a section"; `interview_add_document` → "Adding your document to the interview…" / "Added your document to the interview"; `interview_refused` → "Noting what you'd rather not answer…" / "Noted what you'd rather not answer"; `interview_list` → "Looking at the saved interviews…" / "Looked at the saved interviews"; `description_get` → "Reading the description…" / "Read the description"; `cold_review_start` → "Asking for a fresh review of the description…" / "Asked for a fresh review of the description"; `builder_run_start` → "Starting the build…" / "Started the build"; `builder_submit_parts` → "Saving the agent's parts…" / "Saved the agent's parts"; `builder_run_state` → "Checking how the build is going…" / "Checked how the build is going"; `review_get_drafts` → "Reading the parts to review…" / "Read the parts to review"; `review_submit_verdicts` → "Recording the review…" / "Recorded the review"; any other tool of the server → "Working on the agent…" / "Worked on the agent". No line names a tool.
+
+## Amendment 2026-12-17 — Ordin's own servers keep their lines (CPA-NOW-5) (user decision 2026-12-17: "I can still see: Doing: Used one of the agent's own tools"; Approved 2026-12-17)
+
+- **CPA-NOW-5 Ordin's servers known by name.** A call to one of Ordin's own servers, named in either MCP form, that arrives classified as a package server's gets the line CPA-NOW-1 gives that server, as ClaudeLocalAdapter.md CLA-NOW-7 sets out; `work` and `ordin` give no line.

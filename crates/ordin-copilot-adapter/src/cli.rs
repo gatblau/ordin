@@ -1030,7 +1030,18 @@ impl EventState {
                 if let Some(id) = text(data, "toolCallId") {
                     self.tools.insert(id, tool.clone());
                 }
-                Some(CopilotEvent::ToolStarted { tool })
+                // CPA-NOW-1: `arguments` is optional, an object or its JSON text.
+                // spec: ordin-desktop/components/CopilotLocalAdapter#CPA-NOW-1
+                let path = data.get("arguments").and_then(|a| match a {
+                    Value::Object(o) => o.get("path").and_then(Value::as_str).map(str::to_owned),
+                    Value::String(t) => serde_json::from_str::<Value>(t)
+                        .ok()?
+                        .get("path")
+                        .and_then(Value::as_str)
+                        .map(str::to_owned),
+                    _ => None,
+                });
+                Some(CopilotEvent::ToolStarted { tool, path })
             }
             "tool.execution_complete" => {
                 let Some(id) = text(data, "toolCallId") else {
@@ -1110,7 +1121,30 @@ mod tests {
                 json!({"toolName": "view", "toolCallId": "c1"})
             ),
             Some(CopilotEvent::ToolStarted {
-                tool: "view".into()
+                tool: "view".into(),
+                path: None
+            })
+        );
+        assert_eq!(
+            map(
+                &mut state,
+                "tool.execution_start",
+                json!({"toolName": "create", "toolCallId": "c0", "arguments": {"path": "/w/a.md"}})
+            ),
+            Some(CopilotEvent::ToolStarted {
+                tool: "create".into(),
+                path: Some("/w/a.md".into())
+            })
+        );
+        assert_eq!(
+            map(
+                &mut state,
+                "tool.execution_start",
+                json!({"toolName": "edit", "toolCallId": "c9", "arguments": "{\"path\":\"/w/b.md\"}"})
+            ),
+            Some(CopilotEvent::ToolStarted {
+                tool: "edit".into(),
+                path: Some("/w/b.md".into())
             })
         );
         assert_eq!(
@@ -1448,6 +1482,10 @@ mod tests {
     impl Lines {
         /// Installs ordin's own line format for this thread until the guard drops.
         fn install(&self) -> tracing::subscriber::DefaultGuard {
+            // A log line first reached on another test's thread, with no subscriber there and
+            // none global, is cached as never heard, and a rebuild racing that first reach can
+            // miss it. With the crate's global capture in place, no line is ever cached so.
+            crate::tests::support::capture_logs();
             let writer = self.clone();
             let guard = tracing::subscriber::set_default(ordin_types::log::subscriber(
                 move || writer.clone(),

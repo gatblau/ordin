@@ -104,17 +104,15 @@ async fn the_events_carry_their_fields_and_no_content() {
     let (project, folder) = f.project().await;
     let marker = "line-content-not-for-the-log";
     let started = f.start_task(&project, "logged").await;
-    let tree = support::worktree(&started.task);
+    let tree = f.worktree(&started.task).await;
     support::write(&tree, "src/rates.rs", &format!("{marker}\n"));
     let set = f
         .service
         .end_coding_run(started.task.id, ordin_projects::RunId::new())
         .await
         .unwrap();
-    f.service
-        .decide_entry(set.entries[0].id, ordin_projects::EntryDecision::Reject)
-        .await
-        .unwrap();
+    assert_eq!(set.entries.len(), 1);
+    f.service.discard_run(started.task.id).await.unwrap();
     f.service
         .set_check_commands(project.id, vec!["echo secret-output".to_owned()])
         .await
@@ -151,8 +149,37 @@ async fn the_events_carry_their_fields_and_no_content() {
     );
     assert_eq!(event("change_set_ready").unwrap()["entries"], 1);
     assert!(event("check_run").unwrap()["elapsed_ms"].is_number());
-    assert!(text.contains("entry_decided"));
     assert!(!text.contains(marker));
     assert!(!text.contains("secret-output"));
     assert!(!text.contains("A commit message not for the log"));
+}
+
+// spec: ordin-desktop/components/ProjectService#PRJ-TERM-1
+#[cfg(unix)]
+#[tokio::test]
+async fn the_terminal_shell_knows_its_terminal_type() {
+    let f = fixture().await;
+    let (project, _) = f.project().await;
+    let stream = f.service.terminal_open(project.id, 80, 24).await.unwrap();
+    f.service
+        .terminal_input(stream, typed("echo \"type=$TERM/$COLORTERM\"", "true"))
+        .await
+        .unwrap();
+    let mut seen = false;
+    for _ in 0..500 {
+        if f.streams
+            .terminal_text(stream)
+            .contains("type=xterm-256color/truecolor")
+        {
+            seen = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    f.service.terminal_close(stream).await;
+    assert!(
+        seen,
+        "TERM and COLORTERM are set: {}",
+        f.streams.terminal_text(stream)
+    );
 }

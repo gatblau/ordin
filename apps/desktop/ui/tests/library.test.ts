@@ -5,7 +5,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import Library from '../src/lib/views/fixed/Library.svelte';
 import { backendWith, WS } from './fixed-support';
-import { err, ok, settle } from './support/fake-backend';
+import { err, ok, R1_GROUPS, settle } from './support/fake-backend';
 import { uid } from './support/ids';
 import { loadWindowCatalogue } from './support/ssr';
 
@@ -67,7 +67,12 @@ describe('The agent library (SM-AL-1, SM-AL-2)', () => {
     expect(rows[0]).toContain('Ordin suggests this one');
     expect(rows[0]).toContain('From: ordin');
     expect(transport.sentOf('agents.preview_add').map((e) => e.input)).toEqual([{ workspace_id: WS, agent: DOC_ID, choices: [], interface_locale: 'en-GB' }]);
-    expect(target.querySelector('#library-chosen-heading')?.textContent?.replace(/[\u2068\u2069]/g, '')).toBe('Document agent');
+    // SM-AL-8: the chosen row carries Add it, no other row does, and nothing repeats the row below the list.
+    const lis = [...target.querySelectorAll('li')];
+    expect(button(lis[0] as HTMLElement, 'Add it')).toBeDefined();
+    expect(lis.slice(1).every((li) => button(li as HTMLElement, 'Add it') === undefined)).toBe(true);
+    expect(target.querySelector('#library-chosen-heading')).toBeNull();
+    expect(text(target).split('From: ordin').length - 1).toBe(rows.filter((r) => r.includes('From: ordin')).length);
     expect(text(target)).toContain('Uses: Plain language');
     expect(button(target, 'Add it')).toBeDefined();
     expect(text(target)).toContain('Ask Ordin about this agent');
@@ -100,21 +105,42 @@ describe('The agent library (SM-AL-1, SM-AL-2)', () => {
   });
 });
 
-describe("ordin's own agents (SM-AL-6)", () => {
+describe("ordin's own agents (SM-AL-6, SM-AL-9)", () => {
   // spec: ordin-desktop/components/ScreensModule#SM-AL-6
-  it('Edge case — Ordin and the agent maker in the bundled catalogue are not listed', async () => {
+  // spec: ordin-desktop/components/ScreensModule#SM-AL-9
+  const listed = async (groups: string[], preview = PREVIEW()): Promise<HTMLElement> => {
     const BUNDLED = '01900000-0000-7000-8000-000000000001';
     const own = (id: string, identifier: string, name: string) => {
       const e = entry(id, identifier, name, 'Ordin itself.');
       e.part.part.agent_repository_id = BUNDLED;
       return e;
     };
-    const list = ok({ items: [own(uid('part-ordin'), 'urn:ordin:default:workspaces:coordinator', 'Ordin'), own(uid('part-maker'), 'urn:ordin:default:workspaces:advisor', 'Agent maker'), entry(DOC_ID, DOC, 'Document agent', 'Summarises.')], next_cursor: null });
-    const { state } = await backendWith({ setup: (t) => t.on('catalogue.search', list).on('agents.preview_add', PREVIEW()) });
-    const target = await draw(state, null);
-    const rows = [...target.querySelectorAll('li')].map((li) => text(li));
+    const list = ok({ items: [own(uid('part-ordin'), 'urn:ordin:default:workspaces:coordinator', 'Ordin'), own(uid('part-maker'), BUILDER, 'Agent builder'), entry(DOC_ID, DOC, 'Document agent', 'Summarises.')], next_cursor: null });
+    const { state } = await backendWith({ groups, setup: (t) => t.on('catalogue.search', list).on('agents.preview_add', preview) });
+    return draw(state, null);
+  };
+  const BUILDER = 'urn:ordin:default:workspaces:agent-builder';
+  const rowsOf = (target: HTMLElement): string[] => [...target.querySelectorAll('li')].map((li) => text(li));
+
+  it('Happy path — a backend with authoring lists the agent builder, and never Ordin', async () => {
+    const rows = rowsOf(await listed([...R1_GROUPS, 'authoring']));
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toContain('Agent builder');
+    expect(rows[1]).toContain('Document agent');
+  });
+
+  it('Edge case — a backend without authoring lists neither Ordin nor the agent builder', async () => {
+    const rows = rowsOf(await listed(R1_GROUPS));
     expect(rows).toHaveLength(1);
     expect(rows[0]).toContain('Document agent');
+  });
+
+  it('Error path — an agent builder already in the workspace shows so, with no Add it', async () => {
+    const target = await listed([...R1_GROUPS, 'authoring'], err('PKG_ALREADY_ADDED', 'That agent is already in this workspace.'));
+    (target.querySelectorAll('li button')[0] as HTMLButtonElement).click();
+    await settle(20);
+    expect(text(target)).toContain('Added to this workspace.');
+    expect(button(target, 'Add it')).toBeUndefined();
   });
 });
 
@@ -150,5 +176,24 @@ describe('Add it (SM-AL-3)', () => {
     await settle(20);
     expect(text(target)).toContain('This agent could not be added safely.');
     expect(button(target, 'Add it')).toBeUndefined();
+  });
+});
+
+describe('SM-AL-7 — agents already in the workspace are marked in the list', () => {
+  // spec: ordin-desktop/components/ScreensModule#SM-AL-7
+  it('Happy path — the added agent carries a tick and "Added to this workspace", and its detail offers no Add it', async () => {
+    const installed = [{ instance: { id: uid('inst'), display_name: 'Document agent', status: 'ready' }, agent_identifier: DOC, workspaces: [WS], tasks: [], uses: [], update: null }];
+    const { state, transport } = await backendWith({ setup: (t) => t.on('catalogue.search', LIST).on('agents.list', ok(installed)).on('agents.preview_add', PREVIEW()) });
+    const target = await draw(state, DOC);
+    const rows = [...target.querySelectorAll('li')];
+    const doc = rows.find((li) => text(li).includes('Document agent'));
+    const other = rows.find((li) => text(li).includes('CSPA-431'));
+    expect(doc?.classList.contains('added')).toBe(true);
+    expect(text(doc as Element)).toContain('Added to this workspace');
+    expect(doc?.querySelector('svg, .icon')).not.toBeNull();
+    expect(other?.classList.contains('added')).toBe(false);
+    expect(text(other as Element)).not.toContain('Added to this workspace');
+    expect(button(target, 'Add it')).toBeUndefined();
+    expect(transport.sentOf('agents.list').map((e) => e.input)).toEqual([{ workspace_id: WS }]);
   });
 });

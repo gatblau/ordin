@@ -5247,3 +5247,51 @@ pub enum LanguageHelperProblem { NoAnswer, VersionUnreadable, VersionUntested, P
 ```
   `toolchain_page` holds a `WebPage` value of ServiceApi.md SVC-LH-2 (`go_download`, `rustup_install`, `node_download`).
 
+
+## Amendment 2026-12-07 — A coding task's branch, without worktree or attempts (D-FBR-1) (ADR-136; plan 34 Phase 1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed"). Source: ADR-136 (Consequences: "the coding task keeps its branch and base branch, loses its worktree path, and its change set is the branch's diff against the base"). Evidence read: `CodingTask`, its field rules and state table above; `PlaceKind`; ProjectService.md PRJ-FBR-1.
+
+- **D-FBR-1 `CodingTask`.** Loses `worktree_path` and `attempt_group_id`, and the rules `CODE_WORKTREE_OUTSIDE_ROOT` and `CODE_GROUP_TOO_SMALL`; keeps `branch`, `base_branch`, `base_commit` and their rules; gains `queued_behind: Option<CodingTaskId>` (a task of the same project, else `CODE_BASE_INVALID`) and `interrupted: bool`. `AttemptGroupId` is withdrawn. `CodingTaskState` is `Waiting, Working, ReadyForReview, Merging, Settled`:
+
+  | From | Event | To |
+  |---|---|---|
+  | — | the repository is busy | waiting |
+  | —, waiting | the feature branch is made and checked out | working |
+  | working | the run ends with changes (committed on the branch) | ready_for_review |
+  | working | the run ends with no changes | settled |
+  | ready_for_review | Merge stops on a conflict | merging |
+  | ready_for_review, merging | merged, or discarded | settled |
+
+  A coding task's change set is the feature branch's diff against `base_commit`; the `ChangeSet` row of 2C is kept only for tasks that started before this amendment. `PlaceKind::CodingTaskWorktree` stays in the enum for places recorded by earlier versions; no new place of that kind is made.
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-16 — A task that is a conversation with the person (D-DC-1) (ADR-142; user decision 2026-12-16; Approved 2026-12-16)
+
+- **D-DC-1 `Task.conversation`.** `Task` gains `conversation: bool`, serialised only when true and read as false when absent. True only for the task of a held conversation (OrdinHost.md OH-DC-14): its run talks with the person turn by turn, as Ordin's own run does. Every other task is false, every task stored before it reads false. *(Found on macOS, 2026-12-16: the agent builder held the conversation, asked its first question, and its turn ended; the adapter ended the run as Completed because only Ordin's own run was a conversation, so the conversation returned to Ordin, which asked the same question again.)*
+
+## Amendment 2026-12-28 — Gaps, causes and regroupings (D-GR-1) (ADR-153)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. **derivedFromHld:** 0.99.42 (ADR-153, decision 150). Used by: Self Improvement, Ordin Host, Authoring Service, Checker, Catalogue Service.
+
+- **D-GR-1** In `ordin-types`, `domain::growth`, all `#[serde(rename_all = "snake_case")]`:
+
+```rust
+pub enum GapSignal { CheckShortfall, PersonCorrected, PersonRejected, WorkUndone, WorkRedone, NoAgentFits, ReadAgain, PersonSaid }
+pub enum GapCause { UnclearRequest, WrongChoice, SomethingMissing, WeakSkill, MissingSkill, OrderOrHandover, Unsolved, NotClear }
+pub enum LessonPlace { Memory, ThisWork, Knowledge, Skill, PersonsRule }
+pub enum RegroupKind { Move, Split, Merge, Make }
+
+pub struct SkillMove { pub skill: String, pub from: Option<String>, pub to: String }   // part identifiers, 1–256 chars; from = None: the skill is only referred to
+pub struct AgentAfter { pub agent: String, pub job: String /* one sentence, 1–160 chars */, pub skills: Vec<String> /* 1–40 */, pub is_new: bool }
+pub struct RegroupPlan { pub kind: RegroupKind, pub moves: Vec<SkillMove> /* 1–20 */, pub agents_after: Vec<AgentAfter> /* 1–4 */, pub agents_removed: Vec<String> /* 0–4 */ }
+
+pub struct PartGrouping { pub judges: Vec<String> /* 0–20 part identifiers */, pub information: Vec<String> /* 0–10 words, each 1–40 chars, lower case */ }
+```
+
+`Unsolved` is set by Self Improvement only (SI-GR-8), never by a model.
+
+**Gaps:** None.

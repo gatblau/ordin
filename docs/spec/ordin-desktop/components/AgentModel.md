@@ -169,7 +169,7 @@ None. The Agent Model reads no environment variable, organisation profile key or
 
 - **SA-CLOSE-01** (*chosen here*; closes the command-arguments gap) — A Command part's file may carry the front-matter key `argument-hint` (Claude Code's command front-matter key, a plain string such as `<suppliers> <quarter>`); `Manifest::argument_hint()` reads it so the Package Inspector can tell the Ordin Host what each command expects. Absent → `None`.
 - **SA-CLOSE-02** (*chosen here*) — A ToolBinding binding may carry `argumentPaths`, a list of JSON Pointers (RFC 6901) to the arguments a rule may test; two wildcard tokens are allowed: a whole token `[]` (every item of a list) and a final token `*` (every place below). This is ordin's addition to the agent format's binding shape; the earlier implementation ignores the key. Read into `ToolBindingSpec.argument_paths`.
-- **SA-CLOSE-03** (*chosen here*) — `OutputContract::read(manifest)` is the one typed reader of an OutputContract's `sections`; the Checker uses it for the dossier reader and the handover contract check.
+- **SA-CLOSE-03** (*chosen here*) — `OutputContract::read(manifest)` is the one typed reader of an OutputContract's `sections`; the Checker uses it for the role description reader and the handover contract check.
 - **SA-CLOSE-04** (*chosen here*, closing round K22) — `StagedPart` and `SourceOverride` are owned here (moved from the Resolver and Compiler, which re-exports them): the Authoring Service builds both for the Checker and has no edge to `ordin-resolver`.
 
 ## Public Interface
@@ -196,7 +196,7 @@ Every public item below, with the components that call it (Phase 3 reconciliatio
 | `DraftModel` trait, `FieldModel`, `GeneratedPart`, `ReusedPart` | Authoring Service (holds drafts and calls the model, R18) |
 | `Manifest::argument_hint` | Package Inspector (each task's `argument_hint`) |
 | `ToolBindingSpec.argument_paths` | Package Inspector (the Rules Engine's argument places, converted) |
-| `OutputContract`, `ContractSection` | Checker (`read_dossier`, `check_handover`) |
+| `OutputContract`, `ContractSection` | Checker (`read_role_description`, `check_handover`) |
 | `StagedPart`, `SourceOverride` | Authoring Service (builds them), Checker and Resolver and Compiler (consume them; the Resolver re-exports both) |
 | `testkit::ContractFixture`, `testkit::assert_part_source_contract` | Catalogue Service's test suite (every `PartSource` implementation passes it) |
 
@@ -950,7 +950,7 @@ pub trait DraftModel: Send + Sync {
     fn form(&self, kind: PartKind) -> serde_json::Value;
     /// A new part of `kind` (port of the earlier implementation's `init` command): version 1.0.0, status draft, empty body.
     fn scaffold(&self, kind: PartKind, name: &str, identifier: &str) -> Result<ModelPart, AmError>;
-    /// The agent draft as a Markdown write-up with the `role-dossier` section headings.
+    /// The agent draft as a Markdown write-up with the `role-description` section headings.
     fn render_write_up(&self, draft: &AgentDraft) -> String;
 }
 
@@ -1118,7 +1118,7 @@ selections:
     4. The SystemRole part: name `<draft.name> role`, description = `draft.purpose`, text = `render_write_up(draft)` without its `## evidence-index` section.
     5. The WorkspaceProfile part: name = `draft.name`, description = `draft.purpose`, version `1.0.0`, status `draft`, `systemRole` = the system role identifier, and, for every generated and reused part in input order (reused first), its identifier appended under the relation key for its kind: Rule → `defaultRules`, Skill → `skills`, Command → `commands`, Capability → `capabilities`, ContextResource → `contextResources`, ToolBinding → `toolBindings`, OutputContract → `outputContracts`, Memory → `memory` (a second Memory → `AM_DRAFT_KIND_NOT_COMPOSABLE`), ControlLoop → `controlLoop` (a second → the same error), PracticePack → `fixedPracticePacks` as a `Pack` entry, OperatingMode → `allowedOperatingModes`. Any other reused kind → `AM_DRAFT_KIND_NOT_COMPOSABLE`. Identifiers are de-duplicated, first occurrence kept.
     6. Return `[workspace, system role, generated parts in input order]`.
-18. **Draft model: write-up.** `render_write_up(draft)` emits Markdown with the `role-dossier` OutputContract's section names as level-2 headings, in the contract's order, writing only sections the draft has content for: `# <name>`; `## role-identity` = `purpose`; `## responsibilities` = one bullet per `jobs[].text`; `## outputs-artefacts` = one bullet per `tasks` entry; `## decisions-owned` = bullets "Will: …" per `will`, then "Won't: …" per `wont`; `## tools-systems` = one bullet per `needs` entry. Sections without a draft field (`triggers-inputs`, `collaborators-handoffs`, `cadence-rhythm`, `success-measures`, `failure-modes`, `vocabulary`, `evidence-index`) are not written, so the gap check reports them. Line endings LF; one trailing newline.
+18. **Draft model: write-up.** `render_write_up(draft)` emits Markdown with the `role-description` OutputContract's section names as level-2 headings, in the contract's order, writing only sections the draft has content for: `# <name>`; `## role-identity` = `purpose`; `## responsibilities` = one bullet per `jobs[].text`; `## outputs-artefacts` = one bullet per `tasks` entry; `## decisions-owned` = bullets "Will: …" per `will`, then "Won't: …" per `wont`; `## tools-systems` = one bullet per `needs` entry. Sections without a draft field (`triggers-inputs`, `collaborators-handoffs`, `cadence-rhythm`, `success-measures`, `failure-modes`, `vocabulary`, `evidence-index`) are not written, so the gap check reports them. Line endings LF; one trailing newline.
 
 ## Data Model
 
@@ -1240,7 +1240,7 @@ Feature: Agent Model
     Then it fails with AM_FIELD_SHAPE_INVALID naming "argumentPaths"
 
   Scenario: Happy path — OutputContract sections
-    Given the role-dossier OutputContract
+    Given the role-description OutputContract
     When OutputContract::read is called and sections are listed
     Then the first section is "role-identity" and each section carries required, evidence_threshold and derived
 
@@ -1567,3 +1567,143 @@ Unchanged in kind: two more readers over keys already parsed, and one linear sca
 ### Gaps
 
 None.
+
+## Amendment 2026-12-14 — An agent that holds the conversation directly (AM-DC-1 to AM-DC-3) (ADR-142; Approved)
+
+> **Status:** Draft, 2026-12-14; Approved by the user 2026-12-14. Source: RFC 32, HLD ADR-142 (revision 0.99.15). **Mode:** greenfield. **derivedFromHld:** 0.99.15. Extends step 15 (`form(kind)`, WorkspaceProfile `spec`) and the WorkspaceProfile's typed reader (step 7). Counterparts: OrdinHost.md OH-DC-1; Checker.md CHK-DC-1; AuthoringService.md AB-23.
+
+- **AM-DC-1 The key.** A WorkspaceProfile's `spec` may carry `conversation`, a string, one of `direct` or `mediated`; absent reads as `mediated`. `direct` declares that the agent holds the workspace's conversation in Ordin's place when Ordin hands it over, and that Ordin does not answer its questions (ADR-142 items 2 and 3). The typed reader exposes it as `WorkspaceProfileSpec.conversation: ConversationStyle` with `#[serde(rename_all = "snake_case")] pub enum ConversationStyle { Mediated, Direct }`, default `Mediated`.
+- **AM-DC-2 The form.** `form(WorkspaceProfile)` gains `conversation` with `enum: ["direct", "mediated"]`.
+- **AM-DC-3 Reading other values.** Any other value is a read error `AM_FIELD_SHAPE_INVALID` at `/spec/conversation` (the existing field-shape code); the part is not loaded.
+
+```gherkin
+Feature: The conversation key (AM-DC-1 to AM-DC-3)
+  Scenario: Happy path — direct
+    Given a WorkspaceProfile with "conversation: direct"
+    Then its spec reads ConversationStyle::Direct
+  Scenario: Edge — absent
+    Given a WorkspaceProfile with no conversation key
+    Then its spec reads ConversationStyle::Mediated
+  Scenario: Error — unknown value
+    Given "conversation: sometimes"
+    Then reading fails with AM_FIELD_SHAPE_INVALID at /spec/conversation
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-15 — Files for working modes and tool bindings; the profile's relation keys (AM-FC-1, AM-FC-2) (ADR-142; Approved)
+
+> **Status:** Approved, 2026-12-15. **Mode:** code-evidence. **derivedFromHld:** 0.99.15. Amends the kind table (*Public Interface*), *Internal Logic* 8 and 15, and the reading of step 17.3. Follows the user's decision of 2026-12-15 that the agent builder writes a built agent's working-mode files and tool-binding file (AuthoringService.md AB-15a). Counterparts: FormatPlugins.md (import placement), AuthoringService.md AB-15a.
+>
+> Evidence read: `crates/ordin-agent-model/src/kinds.rs` (`TABLE`), `crates/ordin-agent-model/src/render.rs` (`part_file_path`, `render_part`), `crates/ordin-agent-model/src/draft.rs` (`composition_key`); the bundled catalogue's working modes (`ordin-agents/models/@default/rules/modes/observe-mode.md` and its siblings, front matter then body); `crates/ordin-format-plugins/src/import.rs` (the import's own placement of the two kinds, now the Agent Model's).
+
+- **AM-FC-1 Two kinds gain a file convention.** In the kind table, OperatingMode's file convention is **MarkdownFile** and ToolBinding's is **YamlFile** (both were —). So `part_file_path` places a working mode at `models/@<publisher>/rules/<categories>/<slug>.md` (`urn:ordin:p:rules:modes:observe` → `models/@p/rules/modes/observe.md`) and a tool binding at `models/@<publisher>/tool-bindings/<categories>/<slug>.yaml`; `render_part` writes a working mode as front matter then body and a tool binding as its manifest alone; `form` gives both kinds a writable schema (a working mode with `text`); step 17.3 composes both. A working mode authored as a YAML file is still read, and is written at its Markdown placement. `AM_NO_FILE_CONVENTION` stays for the kinds that still have none (AgentIdentity, CrewProfile, BrandOverlay, JurisdictionOverlay).
+- **AM-FC-2 The profile's relation keys are public.** `pub fn profile_relation(kind: PartKind) -> Option<(&'static str, bool)>` returns the key a WorkspaceProfile lists a part of `kind` under and whether that key holds one value — step 17.5's table: Rule → (`defaultRules`, false), Skill → (`skills`, false), Command → (`commands`, false), Capability → (`capabilities`, false), ContextResource → (`contextResources`, false), ToolBinding → (`toolBindings`, false), OutputContract → (`outputContracts`, false), Memory → (`memory`, true), ControlLoop → (`controlLoop`, true), PracticePack → (`fixedPracticePacks`, false), OperatingMode → (`allowedOperatingModes`, false); `None` for every other kind. Called by the Authoring Service (AB-15a).
+
+```gherkin
+Feature: AM-FC-1, AM-FC-2
+  Scenario: Happy path — a working mode is placed and rendered
+    Given an OperatingMode "urn:ordin:p:rules:modes:observe" with body "Read first."
+    Then part_file_path gives "models/@p/rules/modes/observe.md"
+    And render_part gives front matter then "Read first."
+  Scenario: Error — a kind with no file convention
+    Then render_part for a CrewProfile fails with AM_NO_FILE_CONVENTION
+  Scenario: Edge — relation keys
+    Then profile_relation(ControlLoop) is ("controlLoop", true) and profile_relation(Evaluation) is None
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-15 — Sub-agents declared in the agent's file (AM-SA-1 to AM-SA-4) (ADR-143; Approved)
+
+> **Status:** Approved by the user 2026-12-15 ("apply recommendations"). **Mode:** greenfield. **derivedFromHld:** 0.99.16. Extends the WorkspaceProfile's typed reader (`crates/ordin-agent-model/src/readers.rs`, beside `ConversationStyle`) and `form(WorkspaceProfile)`. Counterparts: PackageCatalogue.md PKG-SA-1 to PKG-SA-6; CatalogueService.md CAT-SA-1; OrdinHost.md OH-SA-1 to OH-SA-5; Checker.md CHK-SA-1; AuthoringService.md AB-SA-1 to AB-SA-4.
+
+- **AM-SA-1 `subAgents`.** A WorkspaceProfile's `spec` may carry `subAgents`, a list of 0–8 items `{ id, as }`: `id` is a WorkspaceProfile identifier (`urn:…:workspaces:…`), `as` is the name the parent uses for it, 1–40 characters of `[a-z0-9-]`, unique in the list. Absent reads as empty. Typed: `WorkspaceProfileSpec.sub_agents: Vec<SubAgentRef>`, `pub struct SubAgentRef { pub id: String, pub name: String }` (`as` read into `name`).
+- **AM-SA-2 `usage`.** A WorkspaceProfile's `metadata` may carry `usage`, one of `standalone` or `sub-agent-only`; absent reads as `standalone`. Typed: `WorkspaceProfileSpec.usage: AgentUsage`, `#[serde(rename_all = "kebab-case")] pub enum AgentUsage { Standalone, SubAgentOnly }`, default `Standalone`.
+- **AM-SA-3 Reading errors.** A `subAgents` item without `id` or `as`, an `as` outside its shape, a repeated `as`, more than 8 items, an item whose `id` equals the profile's own `metadata.id`, or another `usage` value → `AM_FIELD_SHAPE_INVALID` at the offending pointer (`/spec/subAgents/<i>/as`, `/metadata/usage`); the part is not loaded.
+- **AM-SA-4 The form.** `form(WorkspaceProfile)` gains `subAgents` (array of objects `id`, `as`, `maxItems: 8`) and `metadata.usage` (`enum: ["standalone", "sub-agent-only"]`).
+
+```gherkin
+Feature: Sub-agents in the agent's file (AM-SA-1 to AM-SA-4)
+  Scenario: Happy path — a parent and its sub-agent
+    Given a WorkspaceProfile with subAgents [{ id: "urn:ordin:default:workspaces:builder-reviewer", as: "reviewer" }]
+    Then its spec reads one SubAgentRef named "reviewer"
+  Scenario: Edge — absent keys
+    Given a WorkspaceProfile with neither key
+    Then sub_agents is empty and usage is Standalone
+  Scenario: Error — a repeated name
+    Given two subAgents items with as "reviewer"
+    Then reading fails with AM_FIELD_SHAPE_INVALID at /spec/subAgents/1/as
+  Scenario: Error — itself as a sub-agent
+    Given a subAgents item whose id is the profile's own id
+    Then reading fails with AM_FIELD_SHAPE_INVALID at /spec/subAgents/0/id
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-16 — An agent that reads web pages (AM-WR-1 to AM-WR-3) (ADR-144; Approved 2026-12-16)
+
+> **Status:** Approved by the user 2026-12-16. **derivedFromHld:** 0.99.17. Extends the WorkspaceProfile's typed reader (AM-DC-1). Counterparts: PackageInspector.md PI-WR-1; OrdinDesktop.md DSK-WR-1; ClaudeLocalAdapter.md CLA-WR-1.
+
+- **AM-WR-1 The key.** A WorkspaceProfile's `spec` may carry `webReading`, a boolean; absent reads as `false`. `true` declares that the agent may read web pages (ADR-144). The typed reader exposes it as `WorkspaceProfileSpec.web_reading: bool`, `#[serde(default)]`.
+- **AM-WR-2 The form.** `form(WorkspaceProfile)` gains `webReading` with `type: boolean`.
+- **AM-WR-3 Reading other values.** A value that is not a boolean is a read error `AM_FIELD_SHAPE_INVALID` at `/spec/webReading`; the part is not loaded.
+
+```gherkin
+Feature: The webReading key (AM-WR-1 to AM-WR-3)
+  Scenario: Happy path — declared
+    Given a WorkspaceProfile with "webReading: true"
+    Then its spec reads web_reading true
+  Scenario: Edge — absent
+    Given a WorkspaceProfile with no webReading key
+    Then its spec reads web_reading false
+  Scenario: Error — not a boolean
+    Given "webReading: sometimes"
+    Then reading fails with AM_FIELD_SHAPE_INVALID at /spec/webReading
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-16 — An agent that searches the web (AM-WS-1 to AM-WS-3) (ADR-146; Approved by the user 2026-12-16)
+
+> **Status:** Approved by the user 2026-12-16. Extends AM-WR-1 to AM-WR-3. Counterparts: PackageInspector.md PI-WS-1, PI-WS-2; OrdinDesktop.md DSK-WS-1; ClaudeLocalAdapter.md CLA-WS-1; HookRelay.md HR-WS-1.
+
+- **AM-WS-1 The key.** A WorkspaceProfile's `spec` may carry `webSearch`, a boolean; absent reads as `false`. `true` declares that the agent may search the web (ADR-146). It does not imply `webReading`. The typed reader exposes it as `WorkspaceProfileSpec.web_search: bool`, `#[serde(default)]`.
+- **AM-WS-2 The form.** `form(WorkspaceProfile)` gains `webSearch` with `type: boolean`.
+- **AM-WS-3 Reading other values.** A value that is not a boolean is a read error `AM_FIELD_SHAPE_INVALID` at `/spec/webSearch`; the part is not loaded.
+
+```gherkin
+Feature: The webSearch key (AM-WS-1 to AM-WS-3)
+  Scenario: Happy path — declared
+    Given a WorkspaceProfile with "webSearch: true"
+    Then its spec reads web_search true and web_reading false
+  Scenario: Edge — absent
+    Given a WorkspaceProfile with no webSearch key
+    Then its spec reads web_search false
+  Scenario: Error — not a boolean
+    Given "webSearch: sometimes"
+    Then reading fails with AM_FIELD_SHAPE_INVALID at /spec/webSearch
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — What a skill judges and which information it uses (AM-GR-1) (ADR-153)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. **derivedFromHld:** 0.99.42 (ADR-153, decision 150). Counterpart: Checker.md CHK-GR-1.
+
+- **AM-GR-1 The key `metadata.grouping`.** Optional, on the kinds Skill and Command: `judges`, a list of part identifiers whose work this part judges, and `information`, a list of words for the kinds of sensitive information it uses, such as `personnel` or `pay`. The typed reader exposes `grouping: Option<PartGrouping>` (2C D-GR-1); absent reads as `None`, which means *not declared* and is different from two empty lists, which mean *declared: none*. A value of the wrong type or outside its bounds → the reader's existing field error for that key. `form(kind)` gains the key for both kinds. Older versions pass unknown metadata keys through unchanged (step 15).
+
+```gherkin
+Feature: The grouping key (AM-GR-1)
+  Scenario: Happy path — declared
+    Given a Skill with metadata.grouping.judges naming one skill
+    Then grouping holds that identifier and an empty information list
+  Scenario: Edge case — absent is not empty
+    Given a Skill without the key and one with two empty lists
+    Then the first reads as None and the second as two empty lists
+  Scenario: Error path — wrong type
+    Given judges written as a single number
+    Then the part is refused with the field error naming metadata.grouping.judges
+```
+
+**Gaps:** None.

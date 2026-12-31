@@ -51,6 +51,8 @@ pub(crate) fn inputs(dir: &TempDir) -> CoreInputs {
         folder_revealer: None,
         updater: Some(Arc::new(NoUpdate)),
         shell: None,
+        #[cfg(feature = "leanix")]
+        leanix_window: None,
     }
 }
 
@@ -213,9 +215,18 @@ async fn start_wires_every_module_of_the_build_with_no_switch() {
             Provider::Sandbox,
             Provider::MemoryService,
             Provider::CraftToolkit,
+            // Row 3.30b with `leanix` (DSK-LX-1).
+            #[cfg(feature = "leanix")]
+            Provider::Leanix,
             Provider::Projects,
             Provider::Knowledge,
             Provider::OrdinHost,
+            // DSK-RG-1 with `register`.
+            #[cfg(feature = "register")]
+            Provider::Register,
+            // Row 3.44 with `authoring` (plan 44 FU-007).
+            #[cfg(feature = "authoring")]
+            Provider::Authoring,
         ]
     );
     assert_eq!(
@@ -229,6 +240,21 @@ async fn start_wires_every_module_of_the_build_with_no_switch() {
     assert!(
         m.mcp_started,
         "the MCP Front started after bind_ref_resolver"
+    );
+    // RulesEngine.md D.3: a server that is offered and not known as Ordin's own would ask the person
+    // before each call, as a package's tool does.
+    let (offered, prefixes) = m.mcp_front.as_ref().expect("front").server_names();
+    let own = crate::wiring::ordin_servers();
+    assert_eq!(prefixes, ["craft_"]);
+    let unknown: Vec<&str> = offered
+        .iter()
+        .map(|name| name.as_str())
+        .filter(|name| !name.starts_with("craft_") && !own.iter().any(|o| o == name))
+        .collect();
+    assert!(unknown.is_empty(), "not known as Ordin's own: {unknown:?}");
+    assert_eq!(
+        offered.iter().any(|name| name.as_str() == "register"),
+        cfg!(feature = "register")
     );
     assert!(m.orchestrator.is_some() && m.memory.is_some() && m.craft.is_some());
     assert!(m.confluence.is_some() && m.jira.is_some() && m.projects.is_some());
@@ -258,6 +284,67 @@ async fn start_wires_every_module_of_the_build_with_no_switch() {
 
 // Integration stub (§6.4): construction records the order of 3.1–3.49 with the real modules; a
 // wiring step whose module is not built stops start naming the row.
+/// A register revision of the connected team reaches the Register Service's status; another team's, and
+/// another function's, do not.
+// spec: ordin-desktop/components/OrdinDesktop#DSK-RG-1
+#[cfg(feature = "register")]
+#[tokio::test]
+async fn a_newer_register_revision_shows_in_the_status() {
+    use ordin_service_api::{EventEnvelope, ServiceApiVersion, ServiceEvent};
+    use ordin_types::domain::register::{SharedRevision, TeamFunction, TeamRevision};
+    use ordin_types::{BackendId, TeamId};
+
+    let dir = TempDir::new("register-revision");
+    let runner = wire_all(&dir).await;
+    let register = runner.modules.register.clone().expect("the register");
+    let (backend, team) = (BackendId::new(), TeamId::new());
+    let journal = runner.modules.journal.clone().expect("the journal");
+    sqlx::query(
+        "INSERT INTO register_registers (id, name, name_key, backend_id, team_id, created_at) \
+         VALUES ('00000000-0000-7000-8000-000000000001', 'Mine', 'mine', ?, ?, '2026-12-01T00:00:00Z')",
+    )
+    .bind(backend.to_string())
+    .bind(team.to_string())
+    .execute(journal.datastore().sqlite().expect("sqlite"))
+    .await
+    .unwrap();
+    let (events, received) = tokio::sync::broadcast::channel(8);
+    let stop = tokio_util::sync::CancellationToken::new();
+    let routing = tokio::spawn(crate::core::register_revisions(
+        register.clone(),
+        received,
+        stop,
+    ));
+    for (team_id, revision, function) in [
+        (team, 4, TeamFunction::Register),
+        (TeamId::new(), 9, TeamFunction::Register),
+        (team, 8, TeamFunction::Workspace),
+    ] {
+        let event = ServiceEvent::TeamRevision {
+            team_id,
+            revision: TeamRevision(revision),
+            function,
+        };
+        let sent = events.send(Arc::new(EventEnvelope {
+            api_version: ServiceApiVersion { major: 1, minor: 0 },
+            backend,
+            seq: 1,
+            at: ordin_types::time::Timestamp::now(),
+            event,
+        }));
+        assert!(sent.is_ok());
+    }
+    // The routing ends when the bridge closes, after everything sent before.
+    drop(events);
+    routing.await.unwrap();
+    let at = ordin_types::domain::register::RegisterAt::Named {
+        register: register.list().await.unwrap()[0].id,
+    };
+    let mine = register.at(at, ordin_register::Need::SetUp).await.unwrap();
+    let status = mine.status().await.unwrap();
+    assert_eq!(status.newer_revision, Some(SharedRevision(4)));
+}
+
 #[tokio::test]
 async fn a_wiring_step_before_its_row_stops_start() {
     let dir = TempDir::new("early-step");
@@ -746,4 +833,87 @@ fn scenario_the_feed_address_is_a_build_input_and_only_https_counts() {
     assert!(crate::wiring::installer_defaults_from(Some(""))
         .update_feed_url
         .is_none());
+}
+
+// OH-WF-4 over the real Catalogue: the bundled catalogue is indexed into SQLite at start, and a
+// workflow's `<repository id>/<identifier>` finds the bundled software-engineering agent through the
+// Package Catalogue the Ordin Host's catalogue port calls; an identifier the library does not hold is unknown.
+// spec: ordin-desktop/components/OrdinHost#OH-WF-4
+// The bundled catalogue (ordin-agents, pinned) is not in this repository's tree, so the test runs
+// only where `apps/desktop/catalogue` has been put in place: `cargo test ... -- --ignored`.
+#[tokio::test]
+#[ignore = "needs the bundled ordin-agents catalogue in apps/desktop/catalogue"]
+async fn a_bundled_agent_is_found_by_its_address_through_the_real_catalogue() {
+    use ordin_resolver::model::BUNDLED_REPOSITORY_ID;
+    let dir = TempDir::new("library-agent");
+    let mut given = inputs(&dir);
+    given.bundled_catalogue = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("catalogue");
+    let mut runner = ModuleRunner::new(given);
+    for step in start_steps() {
+        runner
+            .run(step)
+            .await
+            .unwrap_or_else(|e| panic!("{step:?}: {e:?}"));
+    }
+    // Step 4 indexes the bundled catalogue (`catalogue.start`).
+    runner
+        .modules
+        .catalogue
+        .clone()
+        .expect("the catalogue")
+        .start(runner.shutdown.clone())
+        .await
+        .expect("the bundled catalogue is indexed");
+    let packages = runner.modules.packages.clone().expect("row 3.25");
+    // The Ordin Host's `RealCatalogue::library_agent` only maps this call's error to a `DepError`.
+    let port = packages;
+    let (_, identifier, version, name) = port
+        .library_agent(
+            BUNDLED_REPOSITORY_ID,
+            "urn:ordin:default:workspaces:cspa-431",
+        )
+        .await
+        .expect("the bundled agent is in the library");
+    assert_eq!(identifier, "urn:ordin:default:workspaces:cspa-431");
+    assert_eq!(version, "1.2.0");
+    assert_eq!(name, "Software Engineer (CSPA-431)");
+    let unknown = port
+        .library_agent(
+            BUNDLED_REPOSITORY_ID,
+            "urn:ordin:default:workspaces:no-such-agent",
+        )
+        .await
+        .expect_err("no such agent");
+    assert_eq!(unknown.code, "PKG_AGENT_UNKNOWN");
+    runner.shutdown.cancel();
+}
+
+// Scenario: Happy path — a build with leanix offers the server (DSK-LX-1)
+// spec: ordin-desktop/components/OrdinDesktop#DSK-LX-1
+#[cfg(feature = "leanix")]
+#[tokio::test]
+async fn a_build_with_leanix_offers_the_leanix_server_with_nine_tools() {
+    use ordin_mcp_front::{ServerName, ToolRegistry};
+    let dir = TempDir::new("wire-leanix");
+    let runner = wire_all(&dir).await;
+    let m = &runner.modules;
+    assert!(m.leanix.is_some(), "row 3.30b built");
+    assert!(m.providers.contains(&Provider::Leanix));
+    let front = m.mcp_front.clone().expect("front");
+    let tools = front
+        .served_tools(&ServerName::new("leanix").unwrap())
+        .expect("server leanix");
+    assert_eq!(tools.len(), 9, "{tools:?}");
+    // leanix.status with nothing connected: no workspace, no network call, no window.
+    let api = m.service_api.clone().expect("service api");
+    let status = ordin_service_api::ServiceApi::leanix_status(
+        api.as_ref(),
+        &context(),
+        ordin_service_api::Done {},
+    )
+    .await
+    .expect("status");
+    assert_eq!(status.workspace, None);
+    assert!(!status.needs_sign_in);
+    runner.shutdown.cancel();
 }

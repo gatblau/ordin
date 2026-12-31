@@ -267,6 +267,7 @@ impl Inner {
                 scope_id: req.scope_id,
                 coding_task_id: req.coding_task_id,
                 only_servers: req.only_servers.clone(),
+                conversation: req.conversation,
                 started_by_person: req.started_by_person,
                 harness_version,
                 setup,
@@ -788,6 +789,7 @@ impl ClaudeLocalAdapter {
                 coding_task_id: None,
                 // An adopted run has no server limit (only a minutes run has one, never adopted).
                 only_servers: None,
+                conversation: false,
                 // An adopted run writes no first turn.
                 started_by_person: false,
                 harness_version,

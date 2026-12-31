@@ -1,0 +1,45 @@
+[package]
+name = "ordin-team-server"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ordin-types = { workspace = true }
+ordin-journal = { workspace = true }
+# Pairings, member removal and the team feed (RAPI-TS-1 to RAPI-TS-3, RAPI-PG-4).
+ordin-remote-api = { workspace = true, features = ["team-profile"] }
+# `CallOrigin` (Internal Logic 2).
+ordin-service-api = { workspace = true }
+# `ConflictPolicy` and `TeamEvents` are `#[async_trait]` traits.
+async-trait = { workspace = true }
+chrono = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# `put_file` checks the bytes against their SHA-256 (Internal Logic 8).
+sha2 = { workspace = true }
+# JSONB columns (Data Model).
+sqlx = { workspace = true, features = ["json"] }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+# PostgreSQL 18 in tests (plan 01); the helper is tests/support/pg.rs.
+testcontainers = { workspace = true }
+# The suites run a real Remote API on loopback with the Remote API's own test support
+# (`crates/ordin-remote-api/tests/support`, included by path), so pairings are real (TS-PG-1).
+ordin-approval = { workspace = true }
+ordin-identity = { workspace = true }
+ordin-organisation-profile = { workspace = true }
+ordin-server-connector = { workspace = true }
+axum = { workspace = true }
+axum-server = { workspace = true }
+base64 = { workspace = true }
+ed25519-dalek = { workspace = true }
+reqwest = { workspace = true, features = ["http2"] }
+rustls = { workspace = true }
+zeroize = { workspace = true }

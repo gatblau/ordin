@@ -42,7 +42,7 @@ pub(crate) struct ChosenDocument {
 /// Where a task works (OH-TF-1 step 7 (c), OH-TF-7, OH-TF-8).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum TaskPlace {
-    /// Its own worktree in this linked repository (`owner/name`).
+    /// Its own branch in this linked repository (`owner/name`, ADR-136).
     Repository(String),
     /// Documents work on the chosen files (OH-TF-7).
     Documents,
@@ -60,7 +60,7 @@ pub(crate) struct FormStart {
     /// The waiting form Ordin opened, when the form was sent from it.
     pub block_id: Option<BlockId>,
     /// The agent's authority is `system_changing` (OH-TF-8 rule 4): with no chosen document in a
-    /// linked repository it may still work in an open project's worktree.
+    /// linked repository it may still work in an open project.
     pub system_changing: bool,
     /// True when the person's press started it; false when Ordin did (OH-TF-3).
     pub by_person: bool,
@@ -68,6 +68,10 @@ pub(crate) struct FormStart {
     /// grants access by itself, OH-ACC-1).
     pub grant: bool,
     pub inputs: u32,
+    /// OH-SAVE-7: where the person said the result goes, carried from `delegate` to the start.
+    pub save_in: Option<crate::tools::SaveIn>,
+    /// SUP-SA-1, OH-SA-3: the run that delegated this task to its sub-agent; None for any other.
+    pub delegated_by: Option<ordin_types::RunId>,
 }
 
 /// The values of one task checked against its inputs (step 3).
@@ -426,6 +430,11 @@ impl OrdinHost {
         }
         // 5–8.
         let inputs = u32::try_from(arguments.len()).unwrap_or(u32::MAX);
+        // OH-SAVE-7: a form Ordin opened with `save_in` keeps it until the person starts it.
+        // spec: ordin-desktop/components/OrdinHost#OH-SAVE-7
+        let save_in = input
+            .block_id
+            .and_then(|block_id| lock(&self.state).form_save_in.remove(&block_id));
         let start = FormStart {
             arguments,
             documents,
@@ -434,6 +443,8 @@ impl OrdinHost {
             by_person: true,
             grant: true,
             inputs,
+            save_in,
+            delegated_by: None,
         };
         match self.launch_task(ws, &agent, &command, start).await? {
             Delegated8::Started { run_id, .. } => Ok(StartTaskOutcome::Started { run_id }),
@@ -539,14 +550,23 @@ impl OrdinHost {
             }
             return Ok(Delegated8::Failed(f));
         }
-        if start.documents.is_empty() {
-            if let Some(asked) = self
-                .ask_for_access(ws, agent.agent_instance_id, &agent.display_name)
-                .await
-            {
-                return Ok(Delegated8::Waiting(asked));
+        // OH-FIND-5: the agent reads every folder of the workspace; nothing is asked about reading.
+        self.agent_reads_workspace(ws, agent.agent_instance_id)
+            .await;
+        // OH-CMD-1 step 3: a task Ordin chose, with a document in a folder the agent cannot read yet,
+        // asks the person with OH-ACC-2's card; nothing is granted here.
+        // spec: ordin-desktop/components/OrdinHost#OH-CMD-1
+        let ungranted: Vec<PlaceId> = if start.by_person || start.grant {
+            Vec::new()
+        } else {
+            let mut places: Vec<PlaceId> = Vec::new();
+            for d in &start.documents {
+                if !places.contains(&d.place_id) {
+                    places.push(d.place_id);
+                }
             }
-        }
+            places
+        };
         let delegation = Delegation {
             workspace_id: ws,
             agent: agent.agent_instance_id,
@@ -559,12 +579,19 @@ impl OrdinHost {
                 artefacts: Vec::new(),
                 code_in: None,
                 run_again_of: None,
+                delegated_by: start.delegated_by,
+                save_in: start.save_in.take(),
                 form: Some(Box::new(start)),
                 changes_documents: false,
                 title: Some(task_title(command)),
             },
             stage: Stage::Estimate,
         };
+        if !ungranted.is_empty() {
+            if let Some(asked) = self.ask_for_places(&delegation, ungranted).await {
+                return Ok(Delegated8::Waiting(asked));
+            }
+        }
         Ok(self.proceed(delegation, true).await)
     }
 
@@ -869,12 +896,17 @@ impl OrdinHost {
     /// OH-TF-3: `delegate` for a command with named inputs. `Ok(Some(output))` answers Ordin; the
     /// task started, or its form waits beside the conversation.
     // spec: ordin-desktop/components/OrdinHost#OH-TF-3
+    // The delegating run (OH-SA-3) joins the six values OH-TF-3 already passes.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) async fn delegate_with_inputs(
         &self,
         ws: WorkspaceId,
         agent: &DirectoryAgent,
         command: &DirectoryCommand,
         given: &BTreeMap<String, TaskInputText>,
+        named: bool,
+        save_in: Option<crate::tools::SaveIn>,
+        delegated_by: Option<ordin_types::RunId>,
     ) -> Result<Delegated8, OhError> {
         let inputs = effective_inputs(command);
         let folders = self
@@ -951,9 +983,53 @@ impl OrdinHost {
                     system_changing: false,
                     by_person: false,
                     grant: false,
+                    save_in,
+                    delegated_by,
                 };
                 return self.launch_task(ws, agent, command, start).await;
             }
+        }
+        // OH-CMD-1: a command Ordin chose never opens a form. Every input valid → it starts, and a
+        // folder the agent cannot read yet is asked for with OH-ACC-2's card; otherwise Ordin is
+        // told which inputs to ask the person for.
+        // spec: ordin-desktop/components/OrdinHost#OH-CMD-1
+        if !named {
+            return match checked {
+                Checked::Ready {
+                    arguments,
+                    documents,
+                } => {
+                    let start = FormStart {
+                        inputs: u32::try_from(arguments.len()).unwrap_or(u32::MAX),
+                        arguments,
+                        documents,
+                        block_id: None,
+                        system_changing: false,
+                        by_person: false,
+                        grant: false,
+                        save_in,
+                        delegated_by,
+                    };
+                    self.launch_task(ws, agent, command, start).await
+                }
+                Checked::Problems(problems) => {
+                    let labels: Vec<String> = inputs
+                        .iter()
+                        .filter(|i| problems.iter().any(|p| p.name == i.name))
+                        .map(|i| i.label.clone())
+                        .collect();
+                    // spec: ordin-desktop/components/OrdinHost#OH-INP-1
+                    Ok(Delegated8::Failed(crate::tools::fail(
+                        "OH_INPUT_INVALID",
+                        &format!(
+                            "{} needs {}. If the agent can make it, delegate again without this command and ask in the brief for it to be made first; otherwise ask the person for it in one question, then delegate again.",
+                            task_title(command),
+                            crate::tools::folder_names_of(&labels)
+                        ),
+                        false,
+                    )))
+                }
+            };
         }
         // 4. Otherwise the task's form waits beside the conversation, filled with what Ordin gave.
         let title = task_title(command);
@@ -1011,8 +1087,12 @@ impl OrdinHost {
                 command_id: command.command_id.clone(),
             }),
         });
-        self.show_block(ws, MessageAuthor::Ordin, block, true)
+        let block_id = self
+            .show_block(ws, MessageAuthor::Ordin, block, true)
             .await?;
+        if let Some(save) = save_in {
+            lock(&self.state).form_save_in.insert(block_id, save);
+        }
         Ok(Delegated8::Waiting(crate::tools::out(
             format!(
                 "I opened the form for {title} beside the conversation; the person checks it and starts it."

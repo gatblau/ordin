@@ -584,6 +584,8 @@ fn every_returned_code_is_owned_and_retryable_follows_the_store() {
         },
         CrewError::Store(sqlx::Error::PoolClosed),
         CrewError::Journal(ordin_journal::JournalError::NotFound),
+        CrewError::DecisionClosed,
+        CrewError::ChoiceInvalid,
     ];
     for error in errors {
         assert!(ALL_CODES.contains(&error.code()), "{}", error.code());

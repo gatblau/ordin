@@ -300,6 +300,8 @@ settings-repos-remove = Quitar…
 settings-repos-remove-title = ¿Quitar { $name }?
 settings-repos-remove-body = ordin deja de leer este repositorio de agentes. Puedes volver a añadirlo más adelante.
 settings-repos-remove-verb = Quitar
+# CAT-MY-1: the person's own agent repository on this computer.
+catalogue-my-agents = Mis agentes
 settings-repos-add = Añadir un repositorio de agentes…
 settings-repos-add-address = La dirección web del repositorio de agentes
 settings-repos-add-look = Buscarlo
@@ -421,8 +423,8 @@ signin-gitlab-save = Guardar token
 signin-github-paste-token = Pega un token de acceso personal de GitHub
 signin-github-token-why = Esta copia de ordin se conecta a GitHub con un token que creas tú. No necesitas permiso de nadie.
 signin-github-token-step-1 = En GitHub, abre Settings, luego Developer settings, después Personal access tokens, y elige Fine-grained tokens.
-signin-github-token-step-2 = Genera un token nuevo. En Repository access, elige los repositorios que ordin puede usar: tu biblioteca de agentes y los repositorios que guardan tus documentos.
-signin-github-token-step-3 = En Repository permissions, pon Contents en Read and write y Pull requests en Read and write, para que ordin pueda leer y publicar tus documentos y agentes, y seguir las revisiones de tus borradores. Luego genera el token y pégalo aquí.
+signin-github-token-step-2 = Genera un token nuevo. En Repository access, elige los repositorios que ordin puede usar: tu biblioteca de agentes, los repositorios que guardan tus documentos y los espacios de trabajo compartidos de tu equipo.
+signin-github-token-step-3 = En Repository permissions, pon estos dos en Read and write: Contents y Pull requests. ordin necesita ambos para leer y publicar tus documentos y agentes y para seguir las revisiones de tus borradores. Luego genera el token y pégalo aquí.
 signin-github-open-token-page = Abrir la página de tokens de GitHub
 signin-github-token-hint = ordin comprueba el token con GitHub antes de guardarlo en el llavero de este equipo.
 signin-github-token-empty = Pega primero un token.
@@ -724,3 +726,44 @@ settings-agents-effort-max = Máximo
 # SM-FE-1.2 (amendment 2026-02-12; Approved by the user).
 settings-memory-group-forget = Olvidar
 settings-memory-forget-all = Olvidar todo en todos los espacios de trabajo…
+
+# SM-AU-1, SM-AU-11, SM-AU-14 (amendments 2026-02-26 and 2026-12-13; Approved by the user).
+settings-autonomy = Decisiones autónomas
+settings-autonomy-switch = Dejar que Ordin decida las preguntas de los agentes según los principios de un espacio de trabajo
+settings-autonomy-never = Ordin nunca decide aprobaciones, acciones que llegan a personas fuera de tu dominio de correo ni preguntas que te hace un flujo de trabajo.
+
+# Ajustes › LeanIX (SM-LX-4, SM-LX-5).
+settings-section-leanix = LeanIX
+settings-section-architecture-register = Registros de arquitectura
+settings-leanix-address = Dirección de LeanIX
+settings-leanix-address-placeholder = https://xx-1.leanix.net/AcmeWs/dashboard
+settings-leanix-address-hint = Copia la dirección de cualquier página de LeanIX que uses en tu navegador.
+settings-leanix-first-connect = Puede que tu organización te envíe un correo diciendo que una aplicación nueva ha iniciado sesión en LeanIX. Es la ventana de inicio de sesión de Ordin.
+settings-leanix-intro = Ordin abre LeanIX en una ventana para que inicies sesión como en tu navegador. Ordin nunca muestra tu acceso a LeanIX ni se lo da a un agente, usa LeanIX solo para las herramientas que permitas, y cada cambio espera tu aprobación.
+settings-leanix-connect = Conectar LeanIX
+settings-leanix-waiting = Esperando a que inicies sesión…
+settings-leanix-waiting-line = Inicia sesión en LeanIX en la ventana que se ha abierto.
+settings-leanix-connected = Conectado a { $workspace }
+settings-leanix-sign-in-ended = Tu sesión de LeanIX ha terminado. Vuelve a iniciar sesión para continuar.
+settings-leanix-sign-in-again = Volver a iniciar sesión
+settings-leanix-disconnect = Desconectar…
+settings-leanix-disconnect-title = ¿Desconectar LeanIX?
+settings-leanix-disconnect-body = Los agentes pierden las herramientas de LeanIX hasta que vuelvas a conectar, y Ordin olvida tu sesión de LeanIX en este ordenador.
+settings-leanix-disconnect-verb = Desconectar
+settings-leanix-recent-changes = Cambios recientes
+settings-leanix-no-changes = Aún no hay cambios.
+settings-leanix-change-row = { $what } · { $state }
+settings-leanix-change-kind-create-fact-sheet = Crear { $name }
+settings-leanix-change-kind-change-fact-sheet = Cambiar { $name }
+settings-leanix-change-kind-copy-report = Copiar { $name }
+settings-leanix-change-state-waiting-for-you = Esperándote
+settings-leanix-change-state-applying = Aplicándose
+settings-leanix-change-state-applied = Aplicado
+settings-leanix-change-state-rejected = Rechazado
+settings-leanix-change-state-expired = Caducado
+settings-leanix-change-state-refused = No aceptado
+settings-leanix-change-state-not-sent = No enviado
+settings-leanix-change-state-unknown-outcome = Desconocido
+settings-leanix-change-refused = LeanIX no aceptó este cambio.
+settings-leanix-change-unknown = ordin no puede saber si LeanIX hizo este cambio. Compruébalo en LeanIX antes de volver a pedirlo.
+settings-leanix-try-again = Reintentar

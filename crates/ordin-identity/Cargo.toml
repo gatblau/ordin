@@ -39,5 +39,6 @@ uuid = { workspace = true }
 zeroize = { workspace = true }
 
 [dev-dependencies]
+testcontainers = { workspace = true }
 tracing-subscriber = { workspace = true }
 wiremock = { workspace = true }

@@ -231,6 +231,75 @@ pub(crate) fn read_commit_tree(
     Ok(files)
 }
 
+/// Every blob under `prefix` (ending in `/`) of the commit's tree, keyed by its path below that
+/// prefix; an empty map when the commit has no such folder (CatalogueService.md CAT-TA-6). The
+/// limits of [`read_commit_tree`] apply to what is read.
+pub(crate) fn read_commit_subtree(
+    path: &Path,
+    commit: &str,
+    prefix: &str,
+) -> Result<BTreeMap<String, Vec<u8>>, TreeFailure> {
+    let text = |e: git2::Error| TreeFailure::Other(e.message().to_owned());
+    let repo = Repository::open(path).map_err(text)?;
+    let commit = repo
+        .find_commit(Oid::from_str(commit).map_err(text)?)
+        .map_err(text)?;
+    let root = commit.tree().map_err(text)?;
+    let folder = prefix.trim_end_matches('/');
+    let tree = if folder.is_empty() {
+        root
+    } else {
+        let Ok(entry) = root.get_path(Path::new(folder)) else {
+            return Ok(BTreeMap::new());
+        };
+        if entry.kind() != Some(ObjectType::Tree) {
+            return Ok(BTreeMap::new());
+        }
+        repo.find_tree(entry.id()).map_err(text)?
+    };
+    let mut files = BTreeMap::new();
+    let mut total: u64 = 0;
+    let mut too_large = false;
+    let mut failure: Option<String> = None;
+    tree.walk(git2::TreeWalkMode::PreOrder, |dir, entry| {
+        if entry.kind() != Some(ObjectType::Blob) || entry.filemode() == 0o120000 {
+            return git2::TreeWalkResult::Ok;
+        }
+        let Ok(name) = entry.name() else {
+            return git2::TreeWalkResult::Ok;
+        };
+        let blob = match repo.find_blob(entry.id()) {
+            Ok(blob) => blob,
+            Err(e) => {
+                failure = Some(e.message().to_owned());
+                return git2::TreeWalkResult::Abort;
+            }
+        };
+        total += blob.size() as u64;
+        if files.len() >= MAX_TREE_FILES || total > MAX_TREE_BYTES || blob.size() > MAX_FILE_BYTES {
+            too_large = true;
+            return git2::TreeWalkResult::Abort;
+        }
+        files.insert(format!("{dir}{name}"), blob.content().to_vec());
+        git2::TreeWalkResult::Ok
+    })
+    .or_else(|e| {
+        if too_large || failure.is_some() {
+            Ok(())
+        } else {
+            Err(e)
+        }
+    })
+    .map_err(text)?;
+    if too_large {
+        return Err(TreeFailure::TooLarge);
+    }
+    if let Some(message) = failure {
+        return Err(TreeFailure::Other(message));
+    }
+    Ok(files)
+}
+
 /// The bytes of one file at one commit; `None` when the commit or the file is not in the clone.
 pub(crate) fn read_blob_at(
     path: &Path,
@@ -348,6 +417,108 @@ pub(crate) fn read_folder(root: &Path) -> std::io::Result<BTreeMap<String, Vec<u
     let mut out = BTreeMap::new();
     walk(root, root, &mut out)?;
     Ok(out)
+}
+
+/// The author and committer of every commit in *My agents* (CatalogueService.md CAT-MY-3): the
+/// person's own git identity is not used. Git needs an e-mail address; this one names no mailbox.
+fn ordin_signature() -> Result<git2::Signature<'static>, git2::Error> {
+    git2::Signature::now("Ordin", "ordin@localhost")
+}
+
+/// Makes the repository of *My agents* at `path` when it is not there (CAT-MY-2): the folder with
+/// mode `0700`, `git init` on `branch` and an empty first commit. An intact repository is left as
+/// it is.
+pub(crate) fn init_local(path: &Path, branch: &str) -> Result<(), String> {
+    if clone_is_intact(path) {
+        return Ok(());
+    }
+    let text = |e: git2::Error| e.message().to_owned();
+    create_private_folder(path).map_err(|e| e.to_string())?;
+    let mut options = git2::RepositoryInitOptions::new();
+    options.initial_head(branch);
+    let repo = Repository::init_opts(path, &options).map_err(text)?;
+    let tree = {
+        let mut index = repo.index().map_err(text)?;
+        let id = index.write_tree().map_err(text)?;
+        repo.find_tree(id).map_err(text)?
+    };
+    let signature = ordin_signature().map_err(text)?;
+    repo.commit(
+        Some(&format!("refs/heads/{branch}")),
+        &signature,
+        &signature,
+        "My agents",
+        &tree,
+        &[],
+    )
+    .map_err(text)?;
+    repo.set_head(&format!("refs/heads/{branch}"))
+        .map_err(text)?;
+    Ok(())
+}
+
+/// The commit `refs/heads/<branch>` of a repository with no remote (CAT-MY-2): nothing is fetched.
+pub(crate) fn local_head(path: &Path, branch: &str) -> Result<String, String> {
+    let text = |e: git2::Error| e.message().to_owned();
+    let repo = Repository::open(path).map_err(text)?;
+    let id = repo
+        .refname_to_id(&format!("refs/heads/{branch}"))
+        .map_err(text)?;
+    Ok(id.to_string())
+}
+
+/// Writes `files` (repository-relative, '/'-separated paths) into the working tree of `path` over
+/// the tip of `branch` and commits them as one commit with `message`; files of other paths stay.
+/// Returns the new commit.
+pub(crate) fn commit_files(
+    path: &Path,
+    branch: &str,
+    files: &BTreeMap<String, Vec<u8>>,
+    message: &str,
+) -> Result<String, String> {
+    let text = |e: git2::Error| e.message().to_owned();
+    let repo = Repository::open(path).map_err(text)?;
+    let reference = format!("refs/heads/{branch}");
+    let parent = repo
+        .find_reference(&reference)
+        .and_then(|r| r.peel_to_commit())
+        .map_err(text)?;
+    let mut index = repo.index().map_err(text)?;
+    index
+        .read_tree(&parent.tree().map_err(text)?)
+        .map_err(text)?;
+    for (relative, bytes) in files {
+        let mut target = path.to_path_buf();
+        for segment in relative.split('/') {
+            target = target.join(segment);
+        }
+        if let Some(folder) = target.parent() {
+            std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
+        }
+        std::fs::write(&target, bytes).map_err(|e| e.to_string())?;
+        index.add_path(Path::new(relative)).map_err(text)?;
+    }
+    index.write().map_err(text)?;
+    let tree_id = index.write_tree().map_err(text)?;
+    let tree = repo.find_tree(tree_id).map_err(text)?;
+    let signature = ordin_signature().map_err(text)?;
+    let commit = repo
+        .commit(
+            Some(&reference),
+            &signature,
+            &signature,
+            message,
+            &tree,
+            &[&parent],
+        )
+        .map_err(text)?;
+    Ok(commit.to_string())
+}
+
+/// Moves `branch` back to `commit` and checks that commit out: a commit the catalogue refused
+/// leaves no trace in *My agents* (CAT-MY-3).
+pub(crate) fn reset_branch(path: &Path, branch: &str, commit: &str) -> Result<(), String> {
+    checkout_commit(path, branch, commit)
 }
 
 #[cfg(test)]

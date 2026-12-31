@@ -10,7 +10,7 @@ fn plugins() -> FormatPlugins {
     FormatPlugins::builtin()
 }
 
-/// The three vocabularies a written part can cite, as the bundled catalogue would supply them.
+/// The five vocabularies a written part can cite, as the bundled catalogue would supply them.
 fn starting_vocabulary() -> Vec<ordin_agent_model::ModelPart> {
     let one = |axis: &str, term: &str| {
         (
@@ -24,6 +24,8 @@ fn starting_vocabulary() -> Vec<ordin_agent_model::ModelPart> {
         one("category", "writing"),
         one("pack-class", "stack"),
         one("audience-role", "analyst"),
+        one("loop-strategy", "reactive"),
+        one("memory-content-class", "decision"),
     ];
     let entries: Vec<(&str, &str)> = files
         .iter()

@@ -57,7 +57,7 @@
   </ul>
   <div class="actions">
     <button type="button" onclick={() => openScreen(app, backend.id, workspaceId, block.page ? makeKey(SCREEN_IDS.knowledge, block.page) : SCREEN_IDS.knowledge)}>{t('card-open')}</button>
-    <AskButton {backend} {workspaceId} labelId="block-ask-about-this" text={t('block-ask-text-this', { title: t('tree-knowledge') })} />
+    <AskButton {backend} {workspaceId} labelId="block-ask-about-this" text={t('block-ask-text-this', { title: t('tree-wiki') })} />
   </div>
   <ErrorLine {error} />
 </div>

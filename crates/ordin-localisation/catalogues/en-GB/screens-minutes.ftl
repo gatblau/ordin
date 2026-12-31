@@ -45,6 +45,10 @@ minutes-stop = Stop
 minutes-ready = Minutes of { $title } are ready.
 
 minutes-kept-on = Made from { $source } on { $date }
+minutes-share-with-team = Share with the team
+minutes-share-with-team-hint = Your team gets these minutes. The recording stays on this computer.
+minutes-shared-with-team = Shared with your team.
+minutes-not-shared-with-team = No longer shared with your team.
 minutes-save = Save
 minutes-saved = Minutes saved.
 minutes-reopen = Reopen

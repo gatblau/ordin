@@ -154,7 +154,7 @@ pub struct StartRun {
     /// The hosted agent's scope (agent profile); absent elsewhere.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scope_id: Option<ScopeId>,
-    /// The coding task whose worktree the session works in (Project Service); absent otherwise.
+    /// The coding task whose feature branch the session works on, in the project folder (Project Service; ADR-136); absent otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub coding_task_id: Option<CodingTaskId>,
 }

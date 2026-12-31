@@ -1,25 +1,34 @@
-//! Coding tasks and worktrees (ADR-053; Internal Logic 5).
+//! Coding tasks on a feature branch in the project's own folder (ADR-136; ProjectService.md
+//! PRJ-FBR-1 to PRJ-FBR-14). A run starts on `ordin/<task>`, made from the branch the person has
+//! checked out; its end commits what changed there; the person then undoes single files, merges the
+//! branch into its base or discards it. One run per repository at a time: a second waits.
 
-use std::collections::HashMap;
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-use ordin_files::AddPlace;
 use ordin_types::domain::{
     ChangeEntryState, ChangeSet, ChangeSetEntry, ChangeSetState, CodingTask, CodingTaskState,
-    PlaceKind, RunOrigin, TestOutcome,
+    RunOrigin, TestOutcome,
 };
 use ordin_types::time::Timestamp;
-use ordin_types::{ChangeSetEntryId, ChangeSetId, CodingTaskId, RunId};
+use ordin_types::{ChangeSetEntryId, ChangeSetId, CodingTaskId, ProjectId, RunId};
 use serde_json::json;
 
-use crate::error::{file_failed, ProjectError};
+use crate::error::ProjectError;
 use crate::git;
-use crate::service::ProjectService;
+use crate::service::{lock, ProjectService};
 use crate::store::{self, TaskRow};
-use crate::types::{EntryOverlap, ReviewTask, StartCodingTask, StartedTask};
+use crate::types::{BranchFile, MergeOutcome, ReviewTask, StartCodingTask, StartedTask};
 
 /// `[a-z0-9-]{1,100}` of `CodingTask.branch`.
 const MAX_SLUG_CHARS: usize = 100;
+/// The first line of a run's commit message is cut here (PRJ-FBR-4).
+const SUBJECT_CHARS: usize = 72;
+/// The address of the `Co-authored-by` line (PRJ-FBR-4).
+const AGENT_ADDRESS: &str = "ordin-agent@localhost";
+/// A waiting task's base commit holds this until it starts (PRJ-FBR-3): 40 zeros, so the
+/// column's length rule holds.
+const NO_COMMIT_YET: &str = "0000000000000000000000000000000000000000";
 
 /// Lower-case, other characters to `-`, collapsed (Internal Logic 5.1).
 pub(crate) fn slug(name: &str) -> String {
@@ -46,6 +55,37 @@ pub(crate) fn branch_valid(branch: &str) -> bool {
     }) && git::valid_branch_name(branch)
 }
 
+/// The run's commit message: the request's first 72 characters, the whole request after a blank
+/// line when it is longer or has several lines, then the `Co-authored-by` line (PRJ-FBR-4).
+// spec: ordin-desktop/components/ProjectService#PRJ-FBR-4
+pub(crate) fn run_message(request: &str, agent: &str) -> String {
+    let first = request.lines().next().unwrap_or_default().trim();
+    let subject: String = first.chars().take(SUBJECT_CHARS).collect();
+    let mut message = subject.clone();
+    if subject != request.trim() {
+        message.push_str("\n\n");
+        message.push_str(request.trim());
+    }
+    let name: String = agent
+        .chars()
+        .filter(|c| !matches!(c, '<' | '>' | '\n' | '\r'))
+        .collect();
+    message.push_str(&format!(
+        "\n\nCo-authored-by: {} <{AGENT_ADDRESS}>",
+        name.trim()
+    ));
+    message
+}
+
+/// Whether the task holds its repository: no other run may start there, and no other run may be
+/// undone, merged or discarded meanwhile (PRJ-FBR-3, PRJ-FBR-12).
+fn holds_repository(row: &TaskRow) -> bool {
+    matches!(
+        row.task.state,
+        CodingTaskState::Working | CodingTaskState::Merging
+    )
+}
+
 impl ProjectService {
     pub(crate) async fn task_row(&self, id: CodingTaskId) -> Result<TaskRow, ProjectError> {
         store::task(&self.pool, id)
@@ -53,15 +93,27 @@ impl ProjectService {
             .ok_or(ProjectError::TaskNotFound)
     }
 
-    fn worktree_path(&self, project: ordin_types::ProjectId, task: CodingTaskId) -> PathBuf {
-        self.data_root()
-            .join("worktrees")
-            .join(project.to_string())
-            .join(task.to_string())
+    /// The project's own folder, where its runs work (ADR-136).
+    pub(crate) async fn task_folder(&self, row: &TaskRow) -> Result<PathBuf, ProjectError> {
+        let project = store::project(&self.pool, row.task.project_id)
+            .await?
+            .ok_or(ProjectError::NotFound)?;
+        self.place_folder(project.project.place_id).await
     }
 
-    /// The first free branch name: `ordin/<slug>`, then `-2`, `-3` … (Internal Logic 5.1).
-    async fn free_branch(&self, folder: &Path, slug: &str) -> Result<String, ProjectError> {
+    /// The first free branch name: `ordin/<slug>`, then `-2`, `-3` … (Internal Logic 5.1). A name
+    /// another open task of the project already took is not free either.
+    async fn free_branch(
+        &self,
+        folder: &Path,
+        project: ProjectId,
+        slug: &str,
+    ) -> Result<String, ProjectError> {
+        let taken: HashSet<String> = store::open_tasks_of_project(&self.pool, project)
+            .await?
+            .into_iter()
+            .map(|row| row.task.branch)
+            .collect();
         let mut suffix = 1u32;
         loop {
             let branch = if suffix == 1 {
@@ -73,15 +125,19 @@ impl ProjectService {
                 return Err(ProjectError::Invalid("CODE_BRANCH_INVALID"));
             }
             let (probe, name) = (folder.to_path_buf(), branch.clone());
-            if !git::blocking(move || git::branch_exists(&probe, &name)).await? {
+            if !taken.contains(&branch)
+                && !git::blocking(move || git::branch_exists(&probe, &name)).await?
+            {
                 return Ok(branch);
             }
             suffix += 1;
         }
     }
 
-    /// Internal Logic 5.1 to 5.5.
-    // spec: ordin-desktop/components/ProjectService#ADR-053
+    /// PRJ-FBR-2 and PRJ-FBR-3: starts the run on its feature branch, or inserts it `waiting` when
+    /// the repository is busy.
+    // spec: ordin-desktop/components/ProjectService#PRJ-FBR-2
+    // spec: ordin-desktop/components/ProjectService#PRJ-FBR-3
     // spec: ordin-desktop/components/ProjectService#SA-RECON-08
     pub async fn start_coding_task(
         &self,
@@ -92,127 +148,178 @@ impl ProjectService {
         if !(1..=crate::MAX_REQUEST_CHARS).contains(&chars) {
             return Err(ProjectError::Invalid("CODE_REQUEST_INVALID"));
         }
-        let branch = self.free_branch(&folder, &slug(&req.task_name)).await?;
-        if let Some(group) = req.attempt_group_id {
-            let started = store::group_tasks(&self.pool, group).await?.len();
-            if u32::try_from(started).unwrap_or(u32::MAX) >= self.current_settings().max_attempts {
-                return Err(ProjectError::TooManyAttempts);
-            }
-        }
-        let probe = folder.clone();
-        let (base_branch, mut base_commit) = git::blocking(move || git::base_of(&probe)).await?;
-        // PRJ-WFC-1: build on an earlier task's copy.
-        // spec: ordin-desktop/components/ProjectService#PRJ-WFC-1
+        let _gate = self.task_gate.lock().await;
         if let Some(earlier) = req.based_on {
-            let earlier = store::task(&self.pool, earlier)
-                .await?
-                .ok_or(ProjectError::TaskNotFound)?;
-            if earlier.task.project_id != req.project_id {
-                return Err(ProjectError::Invalid("CODE_BASE_INVALID"));
-            }
-            let tree = PathBuf::from(&earlier.task.worktree_path);
-            base_commit = git::blocking(move || {
-                match git::commit_all(&tree, "ordin: changes kept for the next step") {
-                    Ok(_) | Err(ProjectError::NothingToCommit) => {}
-                    Err(error) => return Err(error),
-                }
-                git::base_of(&tree).map(|(_, commit)| commit)
-            })
+            return self.continue_task(req, earlier, row.project.place_id).await;
+        }
+        let branch = self
+            .free_branch(&folder, req.project_id, &slug(&req.task_name))
             .await?;
-        }
+        let open = store::open_tasks_of_project(&self.pool, req.project_id).await?;
+        let ahead = open
+            .iter()
+            .rev()
+            .find(|t| t.task.state == CodingTaskState::Waiting || holds_repository(t))
+            .map(|t| t.task.id);
         let id = CodingTaskId::new();
-        let worktree = self.worktree_path(req.project_id, id);
-        if !git::under_root(&worktree, self.data_root()) {
-            return Err(ProjectError::Invalid("CODE_WORKTREE_OUTSIDE_ROOT"));
-        }
-        let worktree_text = worktree
-            .to_str()
-            .ok_or(ProjectError::Invalid("CODE_WORKTREE_OUTSIDE_ROOT"))?
-            .to_owned();
-        let (source, name, target, commit, path) = (
-            folder.clone(),
-            branch.clone(),
-            id.to_string(),
-            base_commit.clone(),
-            worktree.clone(),
-        );
-        git::blocking(move || {
-            if let Some(parent) = path.parent() {
-                std::fs::create_dir_all(parent).map_err(|_| ProjectError::WorktreeFailed)?;
-            }
-            git::add_worktree(&source, &target, &name, &commit, &path)
-        })
-        .await?;
-        let place = match self
-            .files
-            .add_place(AddPlace {
-                path: worktree.clone(),
-                friendly_name: Some(branch.clone()),
-                kind: PlaceKind::CodingTaskWorktree,
-            })
-            .await
-        {
-            Ok(place) => place,
-            Err(error) => {
-                self.drop_worktree(&folder, id, &worktree, Some(&branch))
-                    .await?;
-                return Err(file_failed(error));
-            }
-        };
-        let task = CodingTask {
+        let mut task = CodingTask {
             id,
             origin: req.origin,
             project_id: req.project_id,
             agent_instance_id: req.agent_instance_id,
             request: req.request,
-            worktree_path: worktree_text,
             branch: branch.clone(),
-            base_branch,
-            base_commit,
-            attempt_group_id: req.attempt_group_id,
+            base_branch: String::new(),
+            base_commit: NO_COMMIT_YET.to_owned(),
+            queued_behind: ahead,
+            interrupted: false,
+            test_outcome: None,
+            new_problems: 0,
+            problems_unchecked: false,
+            state: CodingTaskState::Waiting,
+        };
+        if ahead.is_some() {
+            store::insert_task(&self.pool, &task).await?;
+            crate::log::coding_task_started(id);
+            return Ok(StartedTask {
+                task,
+                place_id: row.project.place_id,
+            });
+        }
+        let (path, name) = (folder.clone(), branch.clone());
+        let (base_branch, base_commit) =
+            git::blocking(move || git::start_branch(&path, &name)).await?;
+        task.base_branch = base_branch;
+        task.base_commit = base_commit;
+        task.state = CodingTaskState::Working;
+        store::insert_task(&self.pool, &task).await?;
+        self.task_began(&task, row.workspace_id).await;
+        Ok(StartedTask {
+            task,
+            place_id: row.project.place_id,
+        })
+    }
+
+    /// PRJ-FBR-14: a workflow step that builds on an earlier task continues on its branch.
+    // spec: ordin-desktop/components/ProjectService#PRJ-FBR-14
+    async fn continue_task(
+        &self,
+        req: StartCodingTask,
+        earlier: CodingTaskId,
+        place_id: ordin_types::PlaceId,
+    ) -> Result<StartedTask, ProjectError> {
+        let before = self.task_row(earlier).await?;
+        if before.task.project_id != req.project_id {
+            return Err(ProjectError::Invalid("CODE_BASE_INVALID"));
+        }
+        if before.task.state != CodingTaskState::ReadyForReview {
+            return Err(ProjectError::TaskStateInvalid);
+        }
+        let folder = self.task_folder(&before).await?;
+        let (path, name) = (folder, before.task.branch.clone());
+        git::blocking(move || git::ensure_on(&path, &name)).await?;
+        let task = CodingTask {
+            id: CodingTaskId::new(),
+            origin: req.origin,
+            project_id: req.project_id,
+            agent_instance_id: req.agent_instance_id,
+            request: req.request,
+            branch: before.task.branch.clone(),
+            base_branch: before.task.base_branch.clone(),
+            base_commit: before.task.base_commit.clone(),
+            queued_behind: None,
+            interrupted: false,
             test_outcome: None,
             new_problems: 0,
             problems_unchecked: false,
             state: CodingTaskState::Working,
         };
-        store::insert_task(&self.pool, &task, place.id).await?;
-        crate::log::coding_task_started(id);
+        store::insert_task(&self.pool, &task).await?;
+        store::set_task_state(&self.pool, earlier, CodingTaskState::Settled).await?;
+        let workspace = store::project(&self.pool, req.project_id)
+            .await?
+            .map(|p| p.workspace_id);
+        if let Some(workspace) = workspace {
+            self.task_began(&task, workspace).await;
+        }
+        Ok(StartedTask { task, place_id })
+    }
+
+    /// Journals the start and tells the subscribers (PRJ-FBR-2, PRJ-FBR-3).
+    async fn task_began(&self, task: &CodingTask, workspace: ordin_types::WorkspaceId) {
+        lock(&self.person_edits).remove(&task.project_id);
+        crate::log::coding_task_started(task.id);
         self.record(
             "coding_task_started",
             None,
-            Some(row.workspace_id),
-            "A coding task started in its own worktree.",
+            Some(workspace),
+            "A coding run started on its own branch.",
             json!({
-                "task_id": id.to_string(),
-                "project_id": req.project_id.to_string(),
-                "branch": branch,
+                "task_id": task.id.to_string(),
+                "project_id": task.project_id.to_string(),
+                "branch": task.branch,
+                "base_branch": task.base_branch,
             }),
         )
         .await;
-        Ok(StartedTask {
-            task,
-            worktree_place_id: place.id,
-        })
+        let _ = self.task_starts.send(task.id);
     }
 
-    async fn drop_worktree(
-        &self,
-        folder: &Path,
-        task: CodingTaskId,
-        worktree: &Path,
-        branch: Option<&str>,
-    ) -> Result<(), ProjectError> {
-        let (source, name, path, branch) = (
-            folder.to_path_buf(),
-            task.to_string(),
-            worktree.to_path_buf(),
-            branch.map(str::to_owned),
-        );
-        git::blocking(move || git::remove_worktree(&source, &name, &path, branch.as_deref())).await
+    /// The ids of waiting tasks as they start (PRJ-FBR-3); the Ordin Host then starts their runs.
+    // spec: ordin-desktop/components/ProjectService#PRJ-FBR-3
+    pub fn subscribe_task_starts(&self) -> tokio::sync::broadcast::Receiver<CodingTaskId> {
+        self.task_starts.subscribe()
     }
 
-    /// Internal Logic 5.6 and 5.7.
-    // spec: ordin-desktop/components/ProjectService#ADR-053
+    /// PRJ-FBR-3 and PRJ-FBR-10: when nothing holds the project's repository, starts its oldest
+    /// waiting task from what is checked out. A task whose `queued_behind` was discarded starts
+    /// from the base branch the person is on, as any first run does.
+    // spec: ordin-desktop/components/ProjectService#PRJ-FBR-10
+    pub(crate) async fn start_next(&self, project: ProjectId) -> Result<(), ProjectError> {
+        let open = store::open_tasks_of_project(&self.pool, project).await?;
+        let Some(next) = open
+            .iter()
+            .find(|t| t.task.state == CodingTaskState::Waiting)
+            .cloned()
+        else {
+            return Ok(());
+        };
+        if open.iter().any(holds_repository) {
+            return Ok(());
+        }
+        let folder = self.task_folder(&next).await?;
+        // Building on the run ahead: its base branch stays the person's.
+        let ahead = match next.task.queued_behind {
+            Some(id) => store::task(&self.pool, id).await?,
+            None => None,
+        };
+        let (path, name) = (folder, next.task.branch.clone());
+        let (mut base_branch, base_commit) =
+            git::blocking(move || git::start_branch(&path, &name)).await?;
+        if let Some(ahead) = ahead.filter(|a| a.task.branch == base_branch) {
+            base_branch = ahead.task.base_branch;
+        }
+        store::start_waiting_task(
+            &self.pool,
+            next.task.id,
+            &next.task.branch,
+            &base_branch,
+            &base_commit,
+        )
+        .await?;
+        let started = self.task_row(next.task.id).await?;
+        if let Some(workspace) = store::project(&self.pool, project)
+            .await?
+            .map(|p| p.workspace_id)
+        {
+            self.task_began(&started.task, workspace).await;
+        }
+        Ok(())
+    }
+
+    /// PRJ-FBR-4: commits what changed on the feature branch and puts the task in review, or settles
+    /// it when nothing changed; then the checks and the new problems.
+    // spec: ordin-desktop/components/ProjectService#PRJ-FBR-4
     // spec: ordin-desktop/components/ProjectService#SA-CLOSE-03
     pub async fn end_coding_run(
         &self,
@@ -223,17 +330,16 @@ impl ProjectService {
         if row.task.state != CodingTaskState::Working {
             return Err(ProjectError::TaskStateInvalid);
         }
-        let (worktree, base) = (
-            PathBuf::from(&row.task.worktree_path),
-            row.task.base_commit.clone(),
-        );
-        let changes = git::blocking(move || git::worktree_changes(&worktree, &base)).await?;
         let now = Timestamp::now();
+        let changes = {
+            let _gate = self.task_gate.lock().await;
+            self.commit_run_changes(&row).await?
+        };
         if changes.is_empty() {
-            store::set_task_state(&self.pool, task, CodingTaskState::Settled).await?;
-            self.clean_up(&row).await?;
-            // The method returns `ChangeSet`: for an unchanged task the answer is an empty, settled
-            // value that is never stored.
+            // PRJ-FBR-4: nothing changed, so the folder goes back to its base and the empty branch
+            // is deleted, as Discard does.
+            self.drop_empty_branch(&row).await?;
+            self.settle(&row, None).await?;
             return Ok(ChangeSet {
                 id: ChangeSetId::new(),
                 coding_task_id: task,
@@ -244,67 +350,75 @@ impl ProjectService {
                 created_at: now,
             });
         }
-        let set = ChangeSet {
-            id: ChangeSetId::new(),
-            coding_task_id: task,
-            run_id,
-            project_id: row.task.project_id,
-            entries: changes
-                .iter()
-                .map(|change| ChangeSetEntry {
-                    id: ChangeSetEntryId::new(),
-                    file: change.file.clone(),
-                    hunk: change.hunk.clone(),
-                    state: ChangeEntryState::Pending,
-                })
-                .collect(),
-            state: ChangeSetState::InReview,
-            created_at: now,
-        };
-        let hashes = self.capture_whole_files(&row, &set).await?;
-        let mut tx = self.pool.begin().await?;
-        store::insert_change_set(&mut tx, &set, &hashes).await?;
-        tx.commit().await?;
         store::set_task_state(&self.pool, task, CodingTaskState::ReadyForReview).await?;
-        let files: Vec<String> = changes.into_iter().map(|change| change.file).collect();
+        self.release_queue(row.task.project_id).await;
+        let files: Vec<String> = changes.iter().map(|c| c.path.clone()).collect();
         let new_problems = self.find_new_problems(&row, &files).await;
         let outcome = self.run_task_checks(&row, run_id).await?;
         crate::log::change_set_ready(
             task,
-            set.entries.len(),
+            changes.len(),
             new_problems,
             outcome.map(|outcome| match outcome {
                 TestOutcome::Passed => "passed",
                 TestOutcome::Failed => "failed",
             }),
         );
-        Ok(set)
+        Ok(ChangeSet {
+            id: ChangeSetId::new(),
+            coding_task_id: task,
+            run_id,
+            project_id: row.task.project_id,
+            entries: changes
+                .into_iter()
+                .map(|change| ChangeSetEntry {
+                    id: ChangeSetEntryId::new(),
+                    file: change.path,
+                    hunk: change.diff,
+                    state: ChangeEntryState::Pending,
+                })
+                .collect(),
+            state: ChangeSetState::InReview,
+            created_at: now,
+        })
     }
 
-    /// Internal Logic 5.6: the content hash of each whole-file entry. A file that cannot be read now
-    /// (removed, a symbolic link, too large) gets none, and the entry can then only be rejected.
-    async fn capture_whole_files(
+    /// Commits the folder on the run's branch with the run's message, and returns the branch's
+    /// files against the base. Empty when nothing changed, in which case nothing is committed.
+    async fn commit_run_changes(
         &self,
         row: &TaskRow,
-        set: &ChangeSet,
-    ) -> Result<HashMap<ChangeSetEntryId, String>, ProjectError> {
-        let mut hashes = HashMap::new();
-        for entry in &set.entries {
-            if !crate::review::is_whole_file(&entry.hunk) {
-                continue;
-            }
-            match self.whole_file(row, &entry.file).await {
-                Ok(found) => {
-                    hashes.insert(entry.id, found.hash.0);
-                }
-                Err(ProjectError::DecisionInvalid) => {}
-                Err(error) => return Err(error),
-            }
-        }
-        Ok(hashes)
+    ) -> Result<Vec<git::BranchChange>, ProjectError> {
+        let folder = self.task_folder(row).await?;
+        let agent = self.agent_name(row).await;
+        let message = run_message(&row.task.request, &agent);
+        let (path, branch, base) = (
+            folder,
+            row.task.branch.clone(),
+            row.task.base_commit.clone(),
+        );
+        git::blocking(move || {
+            git::ensure_on(&path, &branch)?;
+            git::commit_run(&path, &message)?;
+            git::branch_changes(&path, &base, Some(&branch))
+        })
+        .await
     }
 
-    /// Internal Logic 5.7: every check command in the worktree, with origin `Run`.
+    /// A run that changed nothing: back to the base branch, the run's branch deleted (PRJ-FBR-4).
+    async fn drop_empty_branch(&self, row: &TaskRow) -> Result<(), ProjectError> {
+        let folder = self.task_folder(row).await?;
+        let (base, branch) = (row.task.base_branch.clone(), row.task.branch.clone());
+        git::blocking(move || git::discard_branch(&folder, &base, &branch, &[])).await
+    }
+
+    /// The agent's display name for the `Co-authored-by` line: the instance's identifier when no
+    /// directory names it.
+    async fn agent_name(&self, row: &TaskRow) -> String {
+        row.task.agent_instance_id.to_string()
+    }
+
+    /// Internal Logic 5.7: every check command in the project folder, with origin `Run`.
     async fn run_task_checks(
         &self,
         row: &TaskRow,
@@ -349,167 +463,359 @@ impl ProjectService {
         Ok(Some(outcome))
     }
 
-    /// Internal Logic 5.8. Journals `coding_task_removed`.
-    pub(crate) async fn clean_up(&self, row: &TaskRow) -> Result<(), ProjectError> {
+    /// The task is done with: `settled`, its language-server instances stopped, the next waiting
+    /// run started (PRJ-FBR-10). `what` names the journal entry, when there is one.
+    async fn settle(
+        &self,
+        row: &TaskRow,
+        what: Option<(&'static str, &str, serde_json::Value)>,
+    ) -> Result<(), ProjectError> {
+        store::set_task_state(&self.pool, row.task.id, CodingTaskState::Settled).await?;
         self.stop_task_instances(row.task.id).await;
-        // The place may be gone already when a crash interrupted an earlier clean-up.
-        match self.files.remove_place(row.worktree_place_id).await {
-            Ok(()) | Err(ordin_files::FileError::PlaceNotFound) => {}
-            Err(error) => return Err(file_failed(error)),
+        lock(&self.person_edits).remove(&row.task.project_id);
+        if let Some((kind, summary, data)) = what {
+            let workspace = store::project(&self.pool, row.task.project_id)
+                .await?
+                .map(|p| p.workspace_id);
+            self.record(kind, None, workspace, summary, data).await;
         }
-        let project = store::project(&self.pool, row.task.project_id)
-            .await?
-            .ok_or(ProjectError::NotFound)?;
-        let folder = self.place_folder(project.project.place_id).await?;
-        self.drop_worktree(
-            &folder,
-            row.task.id,
-            Path::new(&row.task.worktree_path),
-            Some(&row.task.branch),
-        )
-        .await?;
-        self.remove_base_worktree(&folder, row).await?;
         crate::log::coding_task_removed(row.task.id);
-        self.record(
-            "coding_task_removed",
-            None,
-            Some(project.workspace_id),
-            "A coding task's worktree and branch were removed.",
-            json!({ "task_id": row.task.id.to_string() }),
-        )
-        .await;
+        self.release_queue(row.task.project_id).await;
         Ok(())
     }
 
-    /// Step 1.3: tasks `settled` or `set_aside` whose worktree folder still exists.
-    pub(crate) async fn recover_worktrees(&self) {
-        let rows = match store::finished_tasks(&self.pool).await {
+    /// Starts the next waiting run of the project, if any; a failure is logged, not returned.
+    async fn release_queue(&self, project: ProjectId) {
+        if let Err(error) = self.start_next(project).await {
+            crate::log::background_failed("start_next", error.code());
+        }
+    }
+
+    /// SUP-FBR-1: the Session Supervisor starts a queued run again only when its coding task is
+    /// still `working`; the task is then kept from PRJ-FBR-11's ending.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-FBR-1
+    pub async fn claim_requeued_run(&self, task: CodingTaskId) -> bool {
+        match store::task(&self.pool, task).await {
+            Ok(Some(row)) if row.task.state == CodingTaskState::Working => {
+                lock(&self.requeued).insert(task);
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// PRJ-FBR-11: at start, a task left `working` whose run is not live is ended as an interrupted
+    /// run; worktrees an earlier version left are committed on their branches and pruned. A task
+    /// whose queued run the Session Supervisor claimed first is left working (SUP-FBR-1).
+    // spec: ordin-desktop/components/ProjectService#PRJ-FBR-11
+    pub(crate) async fn recover_runs(&self) {
+        let rows = match store::tasks_in(&self.pool, CodingTaskState::Working).await {
             Ok(rows) => rows,
             Err(error) => {
-                crate::log::background_failed("recover_worktrees", error.code());
+                crate::log::background_failed("recover_runs", error.code());
                 return;
             }
         };
-        for row in rows {
-            if Path::new(&row.task.worktree_path).exists() {
-                if let Err(error) = self.clean_up(&row).await {
-                    crate::log::background_failed("recover_worktrees", error.code());
+        let requeued = lock(&self.requeued).clone();
+        for row in rows.into_iter().filter(|r| !requeued.contains(&r.task.id)) {
+            let outcome = async {
+                let changes = self.commit_run_changes(&row).await?;
+                store::set_interrupted(&self.pool, row.task.id).await?;
+                if changes.is_empty() {
+                    self.drop_empty_branch(&row).await?;
+                    self.settle(&row, None).await
+                } else {
+                    store::set_task_state(&self.pool, row.task.id, CodingTaskState::ReadyForReview)
+                        .await?;
+                    self.release_queue(row.task.project_id).await;
+                    Ok(())
                 }
+            }
+            .await;
+            if let Err(error) = outcome {
+                crate::log::background_failed("recover_runs", error.code());
+            }
+        }
+        self.prune_old_worktrees().await;
+    }
+
+    async fn prune_old_worktrees(&self) {
+        let root = self.data_root().join("worktrees");
+        if !root.exists() {
+            return;
+        }
+        let projects = match store::open_projects(&self.pool).await {
+            Ok(rows) => rows,
+            Err(error) => {
+                crate::log::background_failed("prune_old_worktrees", error.code());
+                return;
+            }
+        };
+        for row in projects.into_iter().filter(|r| r.project.is_git_repository) {
+            let Ok(folder) = self.place_folder(row.project.place_id).await else {
+                continue;
+            };
+            let under = root.clone();
+            if let Err(error) =
+                git::blocking(move || git::prune_old_worktrees(&folder, &under)).await
+            {
+                crate::log::background_failed("prune_old_worktrees", error.code());
             }
         }
     }
 
-    /// Tasks waiting for the engineer, each with its change set and new problems.
-    pub async fn review(
-        &self,
-        project_id: ordin_types::ProjectId,
-    ) -> Result<Vec<ReviewTask>, ProjectError> {
+    /// PRJ-FBR-5: runs waiting, working or awaiting a decision, each with its branch's files.
+    // spec: ordin-desktop/components/ProjectService#PRJ-FBR-5
+    // spec: ordin-desktop/components/ProjectService#PRJ-CG-4
+    pub async fn review(&self, project_id: ProjectId) -> Result<Vec<ReviewTask>, ProjectError> {
         let row = self.open_row(project_id).await?;
-        let tasks =
-            store::tasks_of_project_in(&self.pool, row.project.id, CodingTaskState::ReadyForReview)
-                .await?;
-        // PRJ-CG-4: a task committed to a workflow branch is held back until it is brought in.
-        // spec: ordin-desktop/components/ProjectService#PRJ-CG-4
+        let folder = self.place_folder(row.project.place_id).await?;
+        let tasks = store::open_tasks_of_project(&self.pool, row.project.id).await?;
+        // A task committed to a workflow branch is held back until it is brought in.
         let held = store::held_back_tasks(&self.pool, row.project.id).await?;
+        let edits = lock(&self.person_edits)
+            .get(&row.project.id)
+            .cloned()
+            .unwrap_or_default();
         let mut out = Vec::with_capacity(tasks.len());
         for task in tasks.into_iter().filter(|t| !held.contains(&t.task.id)) {
-            let change_set = store::change_set_of(&self.pool, task.task.id).await?;
+            let files = match task.task.state {
+                CodingTaskState::Waiting => Vec::new(),
+                state => {
+                    let (path, base, branch) = (
+                        folder.clone(),
+                        task.task.base_commit.clone(),
+                        (state != CodingTaskState::Working).then(|| task.task.branch.clone()),
+                    );
+                    git::blocking(move || git::branch_changes(&path, &base, branch.as_deref()))
+                        .await?
+                }
+            };
+            let both_changed = files
+                .iter()
+                .filter(|f| edits.contains(&f.path))
+                .map(|f| f.path.clone())
+                .collect();
             out.push(ReviewTask {
                 task: task.task,
-                change_set,
+                files: files
+                    .into_iter()
+                    .map(|c| BranchFile {
+                        path: c.path,
+                        status: c.status.to_owned(),
+                        diff: c.diff,
+                    })
+                    .collect(),
                 new_problems: task.problems,
-                overlaps: Vec::new(),
+                both_changed,
             });
         }
-        self.mark_overlaps(row.project.id, &mut out).await?;
         Ok(out)
     }
 
-    /// PRJ-CG-3: the overlap marks, worked out in the same read and never stored. Only tasks of the
-    /// same project are compared, in the order they started (their ids are time-ordered).
-    // spec: ordin-desktop/components/ProjectService#PRJ-CG-3
-    // spec: ordin-desktop/components/ProjectService#PRJ-MR-1
-    // spec: ordin-desktop/components/ProjectService#PRJ-MR-2
-    async fn mark_overlaps(
+    /// Notes a file the person saved through Ordin while a run of the project is open, for
+    /// `both_changed` (PRJ-FBR-5).
+    pub(crate) fn person_saved(&self, project: ProjectId, path: &str) {
+        lock(&self.person_edits)
+            .entry(project)
+            .or_default()
+            .insert(path.to_owned());
+    }
+
+    /// A task in review whose repository no other run holds (PRJ-FBR-12).
+    async fn reviewable(&self, task: CodingTaskId) -> Result<(TaskRow, PathBuf), ProjectError> {
+        let row = self.task_row(task).await?;
+        if row.task.state != CodingTaskState::ReadyForReview {
+            return Err(ProjectError::TaskStateInvalid);
+        }
+        self.repository_free(&row).await?;
+        let folder = self.task_folder(&row).await?;
+        Ok((row, folder))
+    }
+
+    /// PRJ-FBR-6: puts one file back to the base's version, as a commit on the run's branch.
+    // spec: ordin-desktop/components/ProjectService#PRJ-FBR-6
+    pub async fn undo_change(
         &self,
-        project_id: ordin_types::ProjectId,
-        out: &mut [ReviewTask],
-    ) -> Result<(), ProjectError> {
-        // Every other change set of the project: (task, open, its entries).
-        let mut others: Vec<OtherSet> = out
-            .iter()
-            .filter_map(|r| {
-                let set = r.change_set.as_ref()?;
-                let open = set
-                    .entries
-                    .iter()
-                    .any(|e| e.state == ChangeEntryState::Pending);
-                Some((
-                    r.task.id,
-                    open,
-                    set.entries
-                        .iter()
-                        .map(|e| (e.file.clone(), e.state))
-                        .collect(),
-                ))
-            })
-            .collect();
-        for state in [CodingTaskState::Working, CodingTaskState::Settled] {
-            for task in store::tasks_of_project_in(&self.pool, project_id, state).await? {
-                let Some(set) = store::change_set_of(&self.pool, task.task.id).await? else {
-                    continue;
-                };
-                others.push((
-                    task.task.id,
-                    state == CodingTaskState::Working,
-                    set.entries
-                        .iter()
-                        .map(|e| (e.file.clone(), e.state))
-                        .collect(),
-                ));
+        task: CodingTaskId,
+        path: &str,
+    ) -> Result<CodingTask, ProjectError> {
+        let _gate = self.task_gate.lock().await;
+        let (row, folder) = self.reviewable(task).await?;
+        let (probe, base, branch) = (
+            folder.clone(),
+            row.task.base_commit.clone(),
+            row.task.branch.clone(),
+        );
+        let files =
+            git::blocking(move || git::branch_changes(&probe, &base, Some(&branch))).await?;
+        if !files.iter().any(|f| f.path == path) {
+            return Err(ProjectError::PathNotChanged);
+        }
+        let (dir, base, branch, file) = (
+            folder,
+            row.task.base_commit.clone(),
+            row.task.branch.clone(),
+            path.to_owned(),
+        );
+        git::blocking(move || {
+            git::ensure_on(&dir, &branch)?;
+            git::undo_file(&dir, &base, &file)
+        })
+        .await?;
+        let workspace = store::project(&self.pool, row.task.project_id)
+            .await?
+            .map(|p| p.workspace_id);
+        self.record(
+            "coding_change_undone",
+            None,
+            workspace,
+            "The person undid one file of a coding run.",
+            json!({ "task_id": task.to_string(), "path": path }),
+        )
+        .await;
+        Ok(row.task)
+    }
+
+    /// PRJ-FBR-7 and PRJ-FBR-8: merges the run's branch into its base.
+    // spec: ordin-desktop/components/ProjectService#PRJ-FBR-7
+    // spec: ordin-desktop/components/ProjectService#PRJ-FBR-8
+    pub async fn merge_run(&self, task: CodingTaskId) -> Result<MergeOutcome, ProjectError> {
+        let _gate = self.task_gate.lock().await;
+        let (row, folder) = self.reviewable(task).await?;
+        let (path, base, branch) = (
+            folder,
+            row.task.base_branch.clone(),
+            row.task.branch.clone(),
+        );
+        let done = git::blocking(move || {
+            git::ensure_on(&path, &branch)?;
+            git::commit_run(&path, &format!("Your edits during {branch}"))?;
+            git::merge_branch(&path, &base, &branch)
+        })
+        .await?;
+        match done {
+            git::MergeDone::Merged {
+                commit,
+                fast_forward,
+            } => {
+                self.settle(
+                    &row,
+                    Some((
+                        "coding_run_merged",
+                        "A coding run was merged into its base branch.",
+                        json!({
+                            "task_id": task.to_string(),
+                            "commit": commit,
+                            "fast_forward": fast_forward,
+                        }),
+                    )),
+                )
+                .await?;
+                Ok(MergeOutcome::Merged {
+                    commit,
+                    fast_forward,
+                })
+            }
+            git::MergeDone::Conflict { files } => {
+                store::set_task_state(&self.pool, task, CodingTaskState::Merging).await?;
+                Ok(MergeOutcome::Conflict { files })
             }
         }
-        others.sort_by_key(|(id, _, _)| id.to_string());
-        for review in out.iter_mut() {
-            let Some(set) = review.change_set.as_ref() else {
-                continue;
-            };
-            let me = review.task.id;
-            for entry in set
-                .entries
-                .iter()
-                .filter(|e| e.state == ChangeEntryState::Pending)
-            {
-                let mut also_changed_by = Vec::new();
-                let mut conflicts_with_accepted = false;
-                for (task, open, entries) in others.iter().filter(|(task, _, _)| *task != me) {
-                    let same: Vec<_> = entries
-                        .iter()
-                        .filter(|(file, _)| *file == entry.file)
-                        .collect();
-                    if same.is_empty() {
-                        continue;
-                    }
-                    if *open {
-                        also_changed_by.push(*task);
-                    }
-                    if same
-                        .iter()
-                        .any(|(_, state)| *state == ChangeEntryState::Accepted)
-                    {
-                        conflicts_with_accepted = true;
-                    }
-                }
-                if !also_changed_by.is_empty() || conflicts_with_accepted {
-                    review.overlaps.push(EntryOverlap {
-                        entry_id: entry.id,
-                        also_changed_by,
-                        conflicts_with_accepted,
-                    });
-                }
-            }
+    }
+
+    /// PRJ-FBR-7 step 6: the person's commit that resolves a merge in progress completes it. Called
+    /// after every commit of the person in the project.
+    pub(crate) async fn merge_committed(&self, project: ProjectId) -> Result<(), ProjectError> {
+        let _gate = self.task_gate.lock().await;
+        let Some(row) = store::tasks_of_project_in(&self.pool, project, CodingTaskState::Merging)
+            .await?
+            .into_iter()
+            .next()
+        else {
+            return Ok(());
+        };
+        let folder = self.task_folder(&row).await?;
+        let (path, branch) = (folder.clone(), row.task.branch.clone());
+        let pending = git::blocking(move || git::merge_in_progress(&path)).await?;
+        if pending {
+            return Ok(());
+        }
+        let commit = git::blocking(move || {
+            git::delete_branch(&folder, &branch)?;
+            git::head_commit(&folder)
+        })
+        .await?;
+        self.settle(
+            &row,
+            Some((
+                "coding_run_merged",
+                "A coding run was merged into its base branch.",
+                json!({
+                    "task_id": row.task.id.to_string(),
+                    "commit": commit,
+                    "fast_forward": false,
+                }),
+            )),
+        )
+        .await
+    }
+
+    /// `PROJ_TASK_STATE_INVALID` while another run of the project works or merges (PRJ-FBR-12).
+    async fn repository_free(&self, row: &TaskRow) -> Result<(), ProjectError> {
+        let open = store::open_tasks_of_project(&self.pool, row.task.project_id).await?;
+        if open
+            .iter()
+            .any(|t| t.task.id != row.task.id && holds_repository(t))
+        {
+            return Err(ProjectError::TaskStateInvalid);
         }
         Ok(())
+    }
+
+    /// PRJ-FBR-9: back to the base branch, the run's branch deleted with everything on it.
+    // spec: ordin-desktop/components/ProjectService#PRJ-FBR-9
+    pub async fn discard_run(&self, task: CodingTaskId) -> Result<CodingTask, ProjectError> {
+        let _gate = self.task_gate.lock().await;
+        let row = self.task_row(task).await?;
+        if !matches!(
+            row.task.state,
+            CodingTaskState::ReadyForReview | CodingTaskState::Merging
+        ) {
+            return Err(ProjectError::TaskStateInvalid);
+        }
+        self.repository_free(&row).await?;
+        let folder = self.task_folder(&row).await?;
+        let (path, base_commit, base, branch) = (
+            folder,
+            row.task.base_commit.clone(),
+            row.task.base_branch.clone(),
+            row.task.branch.clone(),
+        );
+        git::blocking(move || {
+            let changed: Vec<String> = git::branch_changes(&path, &base_commit, Some(&branch))
+                .or_else(|error| match error {
+                    ProjectError::RunBranchMissing => Ok(Vec::new()),
+                    error => Err(error),
+                })?
+                .into_iter()
+                .map(|c| c.path)
+                .collect();
+            git::discard_branch(&path, &base, &branch, &changed)
+        })
+        .await?;
+        self.settle(
+            &row,
+            Some((
+                "coding_run_discarded",
+                "A coding run was discarded.",
+                json!({ "task_id": task.to_string() }),
+            )),
+        )
+        .await?;
+        let mut task = row.task;
+        task.state = CodingTaskState::Settled;
+        Ok(task)
     }
 
     /// PROJ-ORIG-1: true when a coding task was started for `origin` (the run's origin as
@@ -518,49 +824,28 @@ impl ProjectService {
     pub async fn is_coding_task_origin(&self, origin: RunOrigin) -> Result<bool, ProjectError> {
         store::has_task_with_origin(&self.pool, &origin).await
     }
-
-    /// Internal Logic 11.5.
-    pub async fn keep_attempt(&self, task: CodingTaskId) -> Result<(), ProjectError> {
-        let row = self.task_row(task).await?;
-        if !matches!(
-            row.task.state,
-            CodingTaskState::Working | CodingTaskState::ReadyForReview
-        ) {
-            return Err(ProjectError::TaskStateInvalid);
-        }
-        let group = row
-            .task
-            .attempt_group_id
-            .ok_or(ProjectError::Invalid("CODE_GROUP_TOO_SMALL"))?;
-        let members = store::group_tasks(&self.pool, group).await?;
-        if members.len() < 2 {
-            return Err(ProjectError::Invalid("CODE_GROUP_TOO_SMALL"));
-        }
-        for other in members {
-            let live = matches!(
-                other.task.state,
-                CodingTaskState::Working | CodingTaskState::ReadyForReview
-            );
-            if other.task.id != task && live {
-                store::set_task_state(&self.pool, other.task.id, CodingTaskState::SetAside).await?;
-                self.clean_up(&other).await?;
-            }
-        }
-        let workspace = store::project(&self.pool, row.task.project_id)
-            .await?
-            .map(|project| project.workspace_id);
-        self.record(
-            "attempt_kept",
-            None,
-            workspace,
-            "The engineer kept one attempt.",
-            json!({ "group": group.to_string(), "task_id": task.to_string() }),
-        )
-        .await;
-        Ok(())
-    }
 }
 
-/// Another change set of the project, for the overlap marks: its task, whether it is open, and each
-/// entry's path and state (PRJ-CG-3).
-type OtherSet = (CodingTaskId, bool, Vec<(String, ChangeEntryState)>);
+#[cfg(test)]
+mod unit {
+    use super::*;
+
+    #[test]
+    fn a_short_request_is_the_subject_and_the_agent_is_named() {
+        let message = run_message("Add retry to the rates client", "Coder");
+        assert_eq!(
+            message,
+            "Add retry to the rates client\n\nCo-authored-by: Coder <ordin-agent@localhost>"
+        );
+    }
+
+    #[test]
+    fn a_long_request_is_cut_and_kept_whole_below() {
+        let request = "a".repeat(100);
+        let message = run_message(&request, "Coder <x>");
+        let mut lines = message.lines();
+        assert_eq!(lines.next().unwrap().chars().count(), 72);
+        assert!(message.contains(&request));
+        assert!(message.ends_with("Co-authored-by: Coder x <ordin-agent@localhost>"));
+    }
+}

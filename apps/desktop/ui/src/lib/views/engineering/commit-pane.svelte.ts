@@ -111,10 +111,10 @@ export class CommitPaneModel {
     const pending = new Map<string, number>();
     const review = await this.#handle.call('projects.review', { project_id: this.projectId });
     if (review.kind === 'ok') {
-      for (const task of review.result) {
-        for (const entry of task.change_set?.entries ?? []) {
-          if (entry.state === 'pending') pending.set(entry.file, (pending.get(entry.file) ?? 0) + 1);
-        }
+      // SM-FBR-3: a file on the branch of a run waiting for review is reviewed there first.
+      for (const run of review.result) {
+        if (run.task.state !== 'ready_for_review' && run.task.state !== 'merging') continue;
+        for (const file of run.files) pending.set(file.path, (pending.get(file.path) ?? 0) + 1);
       }
     }
     const files = [...status.result].map((e) => ({ ...e, path: e.path.replace(/\\/g, '/') })).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));

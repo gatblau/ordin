@@ -5,6 +5,17 @@
   export function putInMessageBox(text: string): void {
     offered = { text };
   }
+
+  // SM-MB-2: the longest message, in characters as the service counts them (SVC-MSG-1).
+  export const MESSAGE_MAX_CHARS = 16_384;
+
+  // SM-MB-1: the tallest the box grows, in pixels.
+  const MAX_LINES = 12;
+  const PANE_SHARE = 0.4;
+  export function maxBoxHeight(lineHeight: number, padding: number, paneHeight: number): number {
+    const byLines = lineHeight * MAX_LINES + padding;
+    return paneHeight > 0 ? Math.min(byLines, Math.floor(paneHeight * PANE_SHARE)) : byLines;
+  }
 </script>
 
 <script lang="ts">
@@ -16,10 +27,13 @@
     onsend: (text: string) => Promise<boolean>;
     /** Why sending is off (a server that is not connected): the sentence shown, and Send disabled. */
     disabledBecause?: string;
+    /** SM-AB-3: "Answer <agent>…" while an agent holds the conversation; none otherwise. */
+    placeholder?: string;
+    /** What is typed and not sent; the panel empties it on Clear (SM-CF-2). */
+    text?: string;
   }
-  let { onsend, disabledBecause }: Props = $props();
+  let { onsend, disabledBecause, placeholder, text = $bindable('') }: Props = $props();
 
-  let text = $state('');
   let busy = $state(false);
   let box = $state<HTMLTextAreaElement | null>(null);
 
@@ -30,13 +44,41 @@
     box?.focus();
   });
 
+  // spec: ordin-desktop/components/ScreensModule#SM-MB-1
+  // The box grows with its text, one line at a time, up to the smaller of 12 lines and 40% of the
+  // conversation pane's height; beyond that it scrolls inside. It shrinks back when emptied.
+  function fit(): void {
+    if (box === null) return;
+    const style = getComputedStyle(box);
+    const lineHeight = Number.parseFloat(style.lineHeight) || 20;
+    const padding = (Number.parseFloat(style.paddingTop) || 0) + (Number.parseFloat(style.paddingBottom) || 0);
+    const pane = box.closest('form')?.parentElement?.clientHeight ?? 0;
+    const max = maxBoxHeight(lineHeight, padding, pane);
+    box.style.height = 'auto';
+    const wanted = box.scrollHeight;
+    box.style.height = `${Math.min(wanted, max)}px`;
+    box.style.overflowY = wanted > max ? 'auto' : 'hidden';
+  }
+  $effect(() => {
+    void text;
+    fit();
+  });
+
+  // spec: ordin-desktop/components/ScreensModule#SM-MB-2
+  // Nothing typed or pasted is cut: over the limit the count is shown and Send is off.
+  const length = $derived.by(() => {
+    const value = text.trim();
+    return value.length > MESSAGE_MAX_CHARS ? [...value].length : value.length;
+  });
+  const tooLong = $derived(length > MESSAGE_MAX_CHARS);
+
   export function focus(): void {
     box?.focus();
   }
 
   async function send(): Promise<void> {
     const value = text.trim();
-    if (value === '' || busy || disabledBecause !== undefined) return;
+    if (value === '' || tooLong || busy || disabledBecause !== undefined) return;
     busy = true;
     const accepted = await onsend(value);
     busy = false;
@@ -56,7 +98,9 @@
     id="conversation-message-box"
     bind:this={box}
     bind:value={text}
-    maxlength="16384"
+    aria-invalid={tooLong ? 'true' : undefined}
+    aria-describedby={tooLong ? 'conversation-message-too-long' : undefined}
+    {placeholder}
     rows="1"
     onkeydown={(e) => {
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
@@ -65,8 +109,9 @@
       }
     }}
   ></textarea>
+  {#if tooLong}<p class="message-box-note" id="conversation-message-too-long" role="status">{t('conv-message-too-long', { count: length, max: MESSAGE_MAX_CHARS })}</p>{/if}
   {#if disabledBecause !== undefined}<p class="message-box-note">{disabledBecause}</p>{/if}
-  <button type="submit" data-default="true" disabled={busy || disabledBecause !== undefined || text.trim() === ''}>{t('conv-send')}</button>
+  <button type="submit" data-default="true" disabled={busy || disabledBecause !== undefined || tooLong || text.trim() === ''}>{t('conv-send')}</button>
 </form>
 
 <style>

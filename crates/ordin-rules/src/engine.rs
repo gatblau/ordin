@@ -60,6 +60,8 @@ const MAX_READ_PATH: usize = 4_096;
 const MAX_REASON_CHARS: usize = 500;
 
 pub(crate) const FOLDER_REASON: &str = "the path is outside the places this agent may use";
+/// A write refused where the agent may read (RE-RO-FOLDER).
+pub(crate) const READ_ONLY_REASON: &str = "You may read this folder but not change it. Tell the person in one sentence that you need to save here, and ask them to allow changes to this folder.";
 pub(crate) const NOT_LOADED_REASON: &str = "This agent's rules are not loaded.";
 
 /// Where the engine reads the organisation profile: the service in the programs, a fixed
@@ -181,6 +183,22 @@ pub(crate) fn source_text(source: RuleSource) -> &'static str {
     }
 }
 
+/// RE-DL-1: the engine's statements run on the Journal's decision lane when the datastore it is
+/// given is the Journal's own SQLite file, so UI work holding every connection of the shared pool
+/// cannot delay a decision. Any other datastore is kept as given.
+// spec: ordin-desktop/components/RulesEngine#RE-DL-1
+fn decision_lane(datastore: Datastore, journal: &Journal) -> Datastore {
+    let file = |store: &Datastore| {
+        store
+            .sqlite()
+            .map(|pool| pool.connect_options().get_filename().to_path_buf())
+    };
+    match (file(&datastore), file(journal.datastore())) {
+        (Some(given), Some(journals)) if given == journals => journal.decision_datastore().clone(),
+        _ => datastore,
+    }
+}
+
 /// The Rules Engine. Consumers hold `Arc<ordin_rules::RulesEngine>` (SA-RECON-01).
 // spec: ordin-desktop/components/RulesEngine#SA-RECON-01
 pub struct RulesEngine {
@@ -239,6 +257,7 @@ impl RulesEngine {
         host: Arc<dyn RulesHost>,
         config: RulesConfig,
     ) -> Arc<Self> {
+        let datastore = decision_lane(datastore, &journal);
         let engine = Arc::new(RulesEngine {
             datastore,
             journal,
@@ -434,6 +453,10 @@ impl RulesEngine {
             return false;
         };
         let folder = policy::real_path(&set.folder).unwrap_or_else(|| set.folder.clone());
+        // RE-TR-1: the agent's own saved tool answers are readable, never writable.
+        if !writes && own_tool_result(path, &set.folder) && own_tool_result(&real, &set.folder) {
+            return true;
+        }
         let granted = |access_needed: bool| {
             let Some(workspace) = workspace else {
                 return false;
@@ -474,6 +497,24 @@ impl RulesEngine {
             return true;
         }
         granted(writes)
+    }
+
+    /// The reason for a refused path: a write the agent could read is refused with the read-only
+    /// sentence; anything else with the folder sentence.
+    // spec: ordin-desktop/components/RulesEngine#RE-RO-FOLDER
+    pub(crate) fn folder_reason(
+        &self,
+        set: &ControlSet,
+        workspace: Option<WorkspaceId>,
+        crew: Option<CrewCharterId>,
+        path: &Path,
+        writes: bool,
+    ) -> &'static str {
+        if writes && self.path_allowed(set, workspace, crew, path, false) {
+            READ_ONLY_REASON
+        } else {
+            FOLDER_REASON
+        }
     }
 
     /// K.6.
@@ -525,7 +566,18 @@ impl RulesEngine {
                         ) {
                             Decided::allow(RuleSource::AppFolderPolicy, "app.folder_grant")
                         } else {
-                            folder_deny()
+                            Decided::deny(
+                                RuleSource::AppFolderPolicy,
+                                "app.folder_grant",
+                                self.folder_reason(
+                                    &set,
+                                    req.workspace_id,
+                                    req.crew_charter_id,
+                                    &path,
+                                    writes,
+                                ),
+                                Some(codes::PATH_NOT_ALLOWED),
+                            )
                         }
                     }
                 },
@@ -828,4 +880,30 @@ impl RulesEngine {
 /// "duty:<duty>" — the lock key of a duty (G.3). Called by: Caller API.
 pub fn duty_lock_key(duty: &str) -> String {
     format!("duty:{duty}")
+}
+
+/// RE-TR-1: `path` lies under `projects/<key of folder>/<session>/tool-results/`, the place a
+/// harness saves a tool answer too large to show, for the agent whose folder is `folder`.
+// spec: ordin-desktop/components/RulesEngine#RE-TR-1
+pub(crate) fn own_tool_result(path: &Path, folder: &Path) -> bool {
+    use std::path::Component;
+    let key: String = folder
+        .to_string_lossy()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    let names: Vec<String> = path
+        .components()
+        .map(|c| match c {
+            Component::Normal(n) => Some(n.to_string_lossy().into_owned()),
+            Component::RootDir | Component::Prefix(_) => Some(String::new()),
+            _ => None,
+        })
+        .collect::<Option<Vec<_>>>()
+        .unwrap_or_default();
+    names
+        .windows(5)
+        .any(|w| w[0] == "projects" && w[1] == key && !w[2].is_empty() && w[3] == "tool-results")
+        && names.len() >= 5
+        && names.last().is_some_and(|last| last != "tool-results")
 }

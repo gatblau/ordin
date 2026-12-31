@@ -1,5 +1,4 @@
-// Several coding runs and workflows that commit (ScreensModule.md SM-CG-7 to SM-CG-9): overlap marks and
-// workflow branches in Changes waiting, Code settings…, the workflow's Commit when it finishes, and
+// Several coding runs and workflows that commit (ScreensModule.md SM-CG-7 to SM-CG-9): workflow branches in Changes waiting, Code settings…, the workflow's Commit when it finishes, and
 // Needs you grouped by coding run.
 //
 // spec: ordin-desktop/components/ScreensModule#SM-CG-7
@@ -20,7 +19,6 @@ import { uid } from './support/ids';
 beforeAll(loadWindowCatalogue);
 
 const task = (id: string, request: string) => ({ id, request, branch: `ordin/${id}`, new_problems: 0, state: 'ready_for_review' });
-const entry = (id: string, file: string) => ({ id, file, hunk: '@@ -1 +1 @@', state: 'pending' });
 const branch = (over: Record<string, unknown> = {}) => ({
   branch: 'workflow/nightly-fixes/2026-12-06',
   coding_task_id: uid('t'),
@@ -30,42 +28,6 @@ const branch = (over: Record<string, unknown> = {}) => ({
   state: 'waiting',
   workflow_name: 'Nightly fixes',
   ...over,
-});
-
-describe('Changes waiting — overlap marks (SM-CG-7.4)', () => {
-  it('names the other run on an entry another run also changes', async () => {
-    const a = uid('ta');
-    const b = uid('tb');
-    const { handle } = await backendWith({
-      setup: (t) =>
-        t
-          .on('projects.review', ok([
-            { task: task(a, 'Retry rate fetches'), new_problems: [], change_set: { entries: [entry(uid('ea'), 'src/lib.rs')] }, overlaps: [{ entry_id: uid('ea'), also_changed_by: [b], conflicts_with_accepted: false }] },
-            { task: task(b, 'Log rate fetches'), new_problems: [], change_set: { entries: [entry(uid('eb'), 'src/lib.rs')] }, overlaps: [{ entry_id: uid('eb'), also_changed_by: [a], conflicts_with_accepted: false }] },
-          ]))
-          .on('projects.status', ok([]))
-          .on('projects.workflow_branches', ok([])),
-    });
-    const c = new ChangesController(handle, PROJECT);
-    await c.load();
-    const first = c.tasks[0]!;
-    expect(c.overlapOf(first, uid('ea'))?.also_changed_by).toEqual([b]);
-    expect(c.requestOf(b)).toBe('Log rate fetches');
-    expect(c.overlapOf(first, uid('none'))).toBeNull();
-  });
-
-  it('Keep the accepted one rejects this entry; Use this one accepts it', async () => {
-    const { handle, transport } = await backendWith({
-      setup: (t) => t.on('projects.decide_entry', ok({ kind: 'applied', file_version_id: 'v1' })).on('projects.review', ok([])).on('projects.status', ok([])).on('projects.workflow_branches', ok([])),
-    });
-    const c = new ChangesController(handle, PROJECT);
-    await c.decide(uid('e1'), { kind: 'reject' });
-    await c.decide(uid('e1'), { kind: 'accept' });
-    expect(transport.sentOf('projects.decide_entry').map((s) => s.input)).toEqual([
-      { decision: { kind: 'reject' }, entry: uid('e1') },
-      { decision: { kind: 'accept' }, entry: uid('e1') },
-    ]);
-  });
 });
 
 describe('Changes waiting — a workflow run\'s branch (SM-CG-9)', () => {

@@ -2,7 +2,8 @@
 //! `sandboxd mcp-stdio` sub-mode** as a child process and drives it with an MCP
 //! client over stdio (`initialize` / `tools/list` / `tools/call python_sandbox`),
 //! against an in-process daemon bound to a real UDS with a stub-obo (mockserver)
-//! backend. Proves: exactly one tool is advertised; a tool call relays through the
+//! backend. Proves: one tool per guest kind is advertised (`python_sandbox`,
+//! `shell_sandbox`, ADR-043); a shell call runs in the shell guest; a tool call relays through the
 //! sandbox and returns the brokered body with **no token**; a missing daemon yields
 //! a `DAEMON_UNAVAILABLE` tool error.
 #![cfg(all(feature = "integration", unix))]
@@ -31,6 +32,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{ChildStdin, Command};
 
 const GUEST: &[u8] = include_bytes!("../guest/pysandbox-guest.wasm");
+const SHELL_GUEST: &[u8] = include_bytes!("../shell-guest/shsandbox-guest.wasm");
 const MOCKSERVER_PORT: u16 = 1080;
 
 // ---- daemon test stand-ins (mirror tests/e2e.rs) ----
@@ -109,6 +111,7 @@ fn test_config(socket: String, token: String) -> Config {
         wasm_max_memory_bytes: 536_870_912,
         wasm_deadline_seconds: 60,
         guest_artifact_digest: "unused".into(),
+        shell_guest_artifact_digest: None,
         otlp_endpoint: None,
         audit_hmac_key: vec![9, 9, 9],
         log_level: "info".into(),
@@ -248,20 +251,31 @@ async fn mcp_front_door_lists_one_tool_and_relays_run() {
         )
         .unwrap(),
     );
-    let controller = Arc::new(SandboxController::new(
-        policy,
-        Arc::new(TestInteractor),
-        broker as Arc<dyn CapabilityMinter>,
-        runtime,
-        Arc::new(SessionManager::new(50)),
-        creds as Arc<dyn IdTokenSink>,
-        "https://idp.example".to_string(),
-        Limits {
-            fuel: Some(u64::MAX),
-            epoch_deadline: Duration::from_secs(60),
-            ..Limits::default()
-        },
-    ));
+    let shell_runtime = Arc::new(
+        SandboxRuntime::new(
+            &SandboxRuntime::digest_of(SHELL_GUEST),
+            SHELL_GUEST,
+            broker.clone() as Arc<dyn BrokerCall>,
+        )
+        .unwrap(),
+    );
+    let controller = Arc::new(
+        SandboxController::new(
+            policy,
+            Arc::new(TestInteractor),
+            broker as Arc<dyn CapabilityMinter>,
+            runtime,
+            Arc::new(SessionManager::new(50)),
+            creds as Arc<dyn IdTokenSink>,
+            "https://idp.example".to_string(),
+            Limits {
+                fuel: Some(u64::MAX),
+                epoch_deadline: Duration::from_secs(60),
+                ..Limits::default()
+            },
+        )
+        .with_shell_runtime(shell_runtime),
+    );
 
     let dir = std::env::temp_dir().join(format!("pysd-mcp-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -298,11 +312,39 @@ async fn mcp_front_door_lists_one_tool_and_relays_run() {
         "init: {init}"
     );
 
-    // tools/list — exactly one tool, python_sandbox
+    // tools/list — one tool per guest kind (SG-C16-1)
     let list = rpc(&mut cin, &mut cout, 2, "tools/list", serde_json::json!({})).await;
     let tools = list["result"]["tools"].as_array().expect("tools array");
-    assert_eq!(tools.len(), 1, "exactly one tool: {list}");
+    assert_eq!(tools.len(), 2, "one tool per guest: {list}");
     assert_eq!(tools[0]["name"], serde_json::json!("python_sandbox"));
+    assert_eq!(tools[1]["name"], serde_json::json!("shell_sandbox"));
+    assert_eq!(
+        tools[0]["inputSchema"]["required"],
+        tools[1]["inputSchema"]["required"]
+    );
+
+    // tools/call shell_sandbox — runs in the shell guest (SG-C16-2)
+    let shell = rpc(
+        &mut cin,
+        &mut cout,
+        9,
+        "tools/call",
+        serde_json::json!({
+            "name": "shell_sandbox",
+            "arguments": { "code": "for w in hi from; do printf '%s-' $w; done; echo shell" }
+        }),
+    )
+    .await;
+    assert_eq!(
+        shell["result"]["isError"],
+        serde_json::json!(false),
+        "shell call: {shell}"
+    );
+    let text = shell["result"]["content"][0]["text"].as_str().unwrap_or("");
+    assert!(
+        text.contains("hi-from-shell"),
+        "shell output relayed: {text}"
+    );
 
     // tools/call — relays through the sandbox to the brokered (obo) backend
     let call = rpc(

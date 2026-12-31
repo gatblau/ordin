@@ -303,7 +303,7 @@ Phase = depth in the dependency graph (0 = the shared types crate; 1 = depends o
 | ordin desktop | `apps/desktop` (Tauri) | program (composition root) | 12 | every module listed for D | M | D |
 | App Shell, Block Renderer (drawing side) | `apps/desktop/ui/` | screens module (TypeScript) | 12 | Service API (generated TypeScript types) | XL | D |
 | Architecture test | `crates/ordin-arch-test` | build check | 12 | — (reads `cargo metadata`) | S | build only |
-| Self Improvement | `ordin-self-improvement` | service | 8 | Journal, Settings Store, Memory Service (`check_content` only), Package Catalogue, Project Service, Approval Service, Crew Orchestrator, Ordin Host | M | D P |
+| Self Improvement | `ordin-self-improvement` | service | 9 (*was 8; after the Authoring Service*) | Journal, Settings Store, Memory Service (`check_content` only), Package Catalogue, Authoring Service (*2026-12-28, ADR-153; in place of the Project Service*), Approval Service, Crew Orchestrator, Ordin Host | L | D P |
 
 External programs, not built here: Claude Code CLI (person's install; organisation's image in A), Copilot CLI server (person's install, found like Claude Code; operator's install at the profile's pinned path on the personal server; *amended 2026-02-02, ADR-123; Approved by the user 2026-02-02*), ArtCraft CLIs and apps, language servers (gopls, rust-analyzer, Java and TypeScript servers per Phase 1A), `gh`, `glab`.
 
@@ -809,3 +809,63 @@ The eight items this section once listed as open are settled; none blocks a spec
 None.
 
 *Amended 2026-02-26 (ADR-128; Approved):* no row added and no edge added. The edges used already exist: Crew Orchestrator → Session Supervisor (`tell`, beside `resume_with_decision` and `cancel`), Ordin Host → Workspace Service (the `WorkspacesPort`, now also reading principles), ordin desktop → Ordin Host, Crew Orchestrator and Workspace Service (DSK-AU-2, DSK-AU-3). The inventory and the build order are unchanged; the graph stays acyclic.
+
+## Amendment 2026-12-07 — Coding runs no longer have a worktree (ARCH-FBR-1) (ADR-136; plan 34 Phase 1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed"). Source: ADR-136, which supersedes ADR-053's worktree per coding task (ProjectService.md PRJ-FBR-1 to PRJ-FBR-14).
+
+- **ARCH-FBR-1** The Project Service derives a coding task's change set from its feature branch in the repository's own folder (git diff of the branch against the task's base commit), not from a worktree.
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-18 — Inventory rows and edges (ADR-148; Approved)
+
+> Approved by the user 2026-12-18. derivedFromHld: 0.99.18.
+| Component | Crate | Type | Phase | Dependencies | Complexity | Programs |
+|---|---|---|---|---|---|---|
+| LeanIX Adapter | `ordin-leanix` | adapter | 2 | Identity | M | D |
+| LeanIX Service | `ordin-leanix-service` | module | 5 | LeanIX Adapter, MCP Front, Approval Service, Journal | M | D |
+
+*Amended 2026-12-18 (ADR-148; HLD 0.99.18):* two rows added, both under build switch `leanix`. The adapter's only dependency, Identity, sits in phase 1. The service's dependencies sit in phases 1 (Journal), 2 (LeanIX Adapter, Approval Service) and 4 (MCP Front), so the build order stays a DAG. No existing component gains an edge to either crate. The desktop program constructs both.
+
+*Amended 2026-12-18 (ADR-149; HLD 0.99.19; Approved 2026-12-19):* the LeanIX Adapter owns a `SignInWindow` interface that the desktop program implements with a system web-view window (ADR-100; OrdinDesktop.md DSK-LX-2), so no crate edge is added and the adapter's only dependency stays Identity. Identity keeps the LeanIX address with no secret; the LeanIX pass and the renewal pass live in the adapter's memory and, *amended 2026-12-21 (ADR-150; HLD 0.99.21; Approved by the user 2026-12-21)*, are written back after every renewal to the sign-in window's own page storage, nowhere else. The build order is unchanged.
+
+## Amendment 2026-12-22 — Register and team server rows (ADR-151; Approved)
+
+> Approved by the user 2026-12-22. The Team Knowledge Server parts were approved 2026-12-24, when G-TKN-1 closed. derivedFromHld: 0.99.22. ADR-151 (decision 128).
+
+| Component | Crate | Type | Phase | Dependencies | Complexity | Programs |
+|---|---|---|---|---|---|---|
+| Register Service | `ordin-register` | module | 5 | MCP Front, Approval Service, Journal, Server Connector | L | D |
+| Team Server | `ordin-team-server` | module | 6 | Remote API, Journal, Service API | L | T |
+| Register Runtime | `ordin-register-runtime` | module | 7 | Team Server, Remote API | M | T |
+| Team Knowledge Server | `ordin-team-knowledge-server` | module | 8 | Team Server, Memory Service, Knowledge Service, Source Access, Journal, Telemetry | L | T |
+| Team Carrier | `ordin-team-knowledge` (module `carrier`) | interface with two implementations | 8 | Server Connector, and the Team Knowledge Service's existing dependencies | M | D P |
+
+*Programs:* **T** is new: the ordin server in the team profile (ADR-151; OrdinServer.md SRV-TS-1). Build switches: `register` (desktop), `team-profile`, `team-workspace`, `team-memory`, `register-runtime`, `team-knowledge-server`. Every new edge points to an earlier phase, so the build order stays a DAG; no existing component gains an edge to a new crate except the Team Knowledge Service to its own `carrier` module. The Knowledge Query Server and Knowledge Reader rows are superseded by the Team Knowledge Server and are no longer built. Configuration: CFG-TS-1 (Configuration.md).
+
+**Gaps:** None.
+
+## Amendment 2026-12-30 — LeanIX Import (ADR-154)
+
+> **Status:** Approved by the user 2026-12-30. **derivedFromHld:** 0.99.46 (ADR-154, decision 154).
+
+| Component | Crate | Type | Phase | Dependencies | Complexity | Programs |
+|---|---|---|---|---|---|---|
+| LeanIX Import | `ordin-leanix-import` | module | 6 | LeanIX Adapter, Register Service | M | D |
+
+Both edges point to earlier phases (2 and 5), so the build order stays a DAG, and no existing component gains an edge. It is built with the switches `leanix` and `register` together. No shared type, setting or environment variable is added: its types belong to `ordin-leanix-import`, `ordin-leanix` and `ordin-register` and reach the screens through the generated TypeScript types.
+
+```mermaid
+flowchart LR
+    UI["Screens"] -->|"register.leanix_* (command bridge, person only)"| SVC["Service API"]
+    SVC --> LXI["LeanIX Import"]
+    LXI -->|"reads only"| LA["LeanIX Adapter"]
+    LA -->|"HTTPS GraphQL, the person's sign-in"| LX["LeanIX"]
+    LXI -->|"rows, for a preview"| RS["Register Service"]
+    SVC -->|"import what was confirmed"| RS
+```
+
+**Gaps:** None.

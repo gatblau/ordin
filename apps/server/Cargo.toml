@@ -5,6 +5,28 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# The team profile (OrdinServer.md SRV-TS-1). The personal and agent profiles answer that they are
+# not in this build until their compositions exist (plan 48 FU-001).
+team-profile = [
+    "dep:ordin-team-server",
+    # `register-runtime` (OrdinServer.md SRV-TS-1).
+    "dep:ordin-register-runtime",
+    # `team-knowledge-server` (OrdinServer.md SRV-TS-1).
+    "dep:ordin-team-knowledge-server",
+    "dep:base64",
+    "dep:async-trait",
+    "dep:reqwest",
+    "dep:sha2",
+    "dep:tar",
+    "dep:url",
+    "dep:zeroize",
+    "ordin-remote-api/team-profile",
+    "ordin-service-api/team-workspace",
+]
+personal-profile = []
+agent-profile = []
+
 [[bin]]
 name = "ordin-server"
 path = "src/main.rs"
@@ -77,6 +99,62 @@ ordin-telegram-adapter = { workspace = true }
 ordin-slack-channel-adapter = { workspace = true }
 ordin-triggers = { workspace = true }
 ordin-telegram-service = { workspace = true }
+# The team profile's core (SRV-TS-1).
+ordin-team-server = { workspace = true, optional = true }
+ordin-register-runtime = { workspace = true, optional = true }
+ordin-team-knowledge-server = { workspace = true, optional = true }
+# `ServiceApi` is an `#[async_trait]` trait.
+async-trait = { workspace = true, optional = true }
+# The bytes of `team_sync.put_file` and `team_sync.get_file`.
+base64 = { workspace = true, optional = true }
+# The one outbound client the program passes to its modules (SA-HTTP-02).
+reqwest = { workspace = true, optional = true }
+# The setup commands: the backup's file archive and its checks, the database address given to pg_dump
+# and pg_restore without its password, and the key and password wiped from memory after use.
+sha2 = { workspace = true, optional = true }
+tar = { workspace = true, optional = true }
+url = { workspace = true, optional = true }
+zeroize = { workspace = true, optional = true }
 clap = { workspace = true }
 rpassword = { workspace = true }
 tracing = { workspace = true }
+# The log appender's guard, held while the program runs (Internal Logic 3).
+tracing-appender = { workspace = true }
+# TIMESTAMPTZ of the PostgreSQL `server_profiles` (Data Model).
+chrono = { workspace = true }
+# The running user's id: data-root owner and control-socket peer checks (Internal Logic 2, step 9).
+nix = { workspace = true, features = ["hostname", "user"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sqlx = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+
+[dev-dependencies]
+nix = { workspace = true, features = ["signal", "user"] }
+sqlx = { workspace = true }
+testcontainers = { workspace = true }
+# The team suite pairs real desktop connectors with the program, using the Remote API's own test
+# support (`crates/ordin-remote-api/tests/support`, included by path).
+ordin-server-connector = { workspace = true }
+ordin-team-server = { workspace = true }
+# The register suite runs the desktop's Register Service against the program (plan 47 Phase 7).
+ordin-register = { workspace = true }
+# The workspace suite runs two desktops' Team Knowledge Services against the program, through the
+# desktop's own way to a team server (`apps/desktop/src/hosts_team_server.rs`, included by path).
+ordin-team-knowledge = { workspace = true, features = ["test-support"] }
+ordin-command-bridge = { workspace = true }
+async-trait = { workspace = true }
+axum = { workspace = true }
+axum-server = { workspace = true }
+base64 = { workspace = true }
+bytes = { workspace = true }
+ed25519-dalek = { workspace = true }
+reqwest = { workspace = true, features = ["http2"] }
+rustls = { workspace = true }
+sha2 = { workspace = true }
+zeroize = { workspace = true }
+# Paused time in the stop-order test.
+tokio = { workspace = true, features = ["test-util"] }
+uuid = { workspace = true }

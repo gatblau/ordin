@@ -12,12 +12,17 @@
   import { answers } from '../../backend/groups';
   import { formatTime } from '../../format/intl';
   import { t } from '../../i18n/fluent';
+  import Icon from '../../icons/Icon.svelte';
+  import IconButton from '../IconButton.svelte';
+  import SaveButtons from '../SaveButtons.svelte';
   import { getApp } from '../../shell/context';
   import { makeKey } from '../../shell/screens';
   import { openScreen } from '../../shell/open-item';
   import type { BackendState } from '../../store/backend-state.svelte';
   import ConfirmDialog from '../ConfirmDialog.svelte';
   import ErrorLine from '../ErrorLine.svelte';
+  import { carriesThroughServers, ROLE_MESSAGE, teamKey, type TeamOnServer } from '../fixed/team-servers.svelte';
+  import KnowledgeSourcesDialog from './KnowledgeSourcesDialog.svelte';
   import Notes from './Notes.svelte';
   import { ServersModel } from './servers-model.svelte';
 
@@ -29,7 +34,7 @@
   // svelte-ignore state_referenced_locally
   const app = given === undefined ? getApp() : null;
   // svelte-ignore state_referenced_locally
-  const model = given ?? new ServersModel(backend.handle, (id) => app?.stateFor(id));
+  const model = given ?? new ServersModel(backend.handle, (id) => app?.stateFor(id), carriesThroughServers(backend));
   let notes = $state<{ version: string; notes: string } | null>(null);
 
   onMount(() => {
@@ -43,6 +48,23 @@
   function openLanguages(server: { backend?: string | null; display_name: string }): void {
     if (app === null || server.backend === undefined || server.backend === null) return;
     openScreen(app, app.local.id, null, makeKey('server-languages', server.backend), { title: server.display_name });
+  }
+  /** The team whose ⋯ menu is open, and the one whose sources are shown. */
+  let teamMenu = $state<string | null>(null);
+  let sourcesOf = $state.raw<TeamOnServer | null>(null);
+
+  /** The team's server, when it reads knowledge sources. */
+  function knowledgeOf(team: TeamOnServer): BackendState | undefined {
+    const server = app?.stateFor(team.backend);
+    return server !== undefined && answers(server, 'team_knowledge.sources') ? server : undefined;
+  }
+  function focusFirst(node: HTMLElement): void {
+    node.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+  }
+  function menuKey(event: KeyboardEvent): void {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    teamMenu = null;
   }
   const confirmingDisconnect = $derived(model.servers.find((s) => s.server_connection_id === model.confirmDisconnect));
   const confirmingRemove = $derived(model.servers.find((s) => s.server_connection_id === model.confirmRemove));
@@ -74,6 +96,38 @@
                 {t('server-ended', { server: server.display_name })}
               {/if}
             </small>
+            <!-- spec: ordin-desktop/components/ScreensModule#SM-TSV-3
+            -->
+            {#each model.teams[server.server_connection_id] ?? [] as team (teamKey(team))}
+              <span class="team">
+                <small>{t(ROLE_MESSAGE[team.role], { team: team.team })}</small>
+                <!-- spec: ordin-desktop/components/TeamKnowledgeServer#TKN-BD-8
+                -->
+                {#if knowledgeOf(team) !== undefined}
+                  <button
+                    type="button"
+                    class="tree-action"
+                    aria-haspopup="menu"
+                    aria-expanded={teamMenu === teamKey(team)}
+                    aria-label={t('more-actions-for', { name: team.team })}
+                    title={t('more-actions-tip')}
+                    onclick={() => (teamMenu = teamMenu === teamKey(team) ? null : teamKey(team))}><Icon name="more" /></button
+                  >
+                  {#if teamMenu === teamKey(team)}
+                    <div role="menu" tabindex="-1" class="tree-menu-list" aria-label={t('tree-node-menu', { name: team.team })} onkeydown={menuKey} use:focusFirst>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onclick={() => {
+                          teamMenu = null;
+                          sourcesOf = team;
+                        }}>{t('knowledge-sources-open')}</button
+                      >
+                    </div>
+                  {/if}
+                {/if}
+              </span>
+            {/each}
             {#if line.kind === 'available'}
               <span class="update">
                 {t('server-update-available', { server: server.display_name, version: line.update.version })}
@@ -96,7 +150,7 @@
               <button type="button" class="small" onclick={() => openLanguages(server)}>{t('server-languages')}</button>
             {/if}
             <button type="button" class="small" onclick={() => (model.confirmDisconnect = server.server_connection_id)}>{t('server-disconnect')}</button>
-            <button type="button" class="small" onclick={() => (model.confirmRemove = server.server_connection_id)}>{t('server-remove')}</button>
+            <IconButton icon="bin" label={t('server-remove')} onclick={() => (model.confirmRemove = server.server_connection_id)} />
           </span>
           {#if rowError !== undefined}
             <div class="row-error">
@@ -124,11 +178,18 @@
     <p><button type="button" onclick={() => model.openConnect()}>{t('server-connect')}</button></p>
   {/if}
 
+  {#if sourcesOf !== null}
+    {@const handle = knowledgeOf(sourcesOf)?.handle}
+    {#if handle !== undefined}
+      <KnowledgeSourcesDialog {handle} team={sourcesOf} onclose={() => (sourcesOf = null)} />
+    {/if}
+  {/if}
+
   {#if notes !== null}
     <aside class="side-panel" aria-label={t('server-update-notes')}>
       <h4>{t('server-update-notes')}</h4>
       <Notes notes={notes.notes} />
-      <button type="button" onclick={() => (notes = null)}>{t('card-close')}</button>
+      <IconButton icon="remove" label={t('card-close')} onclick={() => (notes = null)} />
     </aside>
   {/if}
 </section>
@@ -151,8 +212,7 @@
     <p id="server-address-hint" class="hint">{t('server-address-hint')} {t('server-paste-line-hint')}</p>
     <label>{t('server-code')} <input type="password" bind:value={model.code} autocomplete="off" /></label>
     <div class="row-actions">
-      <button type="submit" data-default="true" disabled={model.busy}>{t('server-connect-verb')}</button>
-      <button type="button" onclick={() => model.cancelConnect()}>{t('confirm-cancel')}</button>
+      <SaveButtons verb={t('server-connect-verb')} blocked={model.busy} oncancel={() => model.cancelConnect()} />
     </div>
     <ErrorLine error={model.connectError} />
   </form>
@@ -170,6 +230,12 @@
   }
   .servers .list-row > :is(.row-error, form) {
     flex-basis: 100%;
+  }
+  .team {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--space-06);
   }
   .update {
     display: flex;

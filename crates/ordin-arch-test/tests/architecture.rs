@@ -37,6 +37,27 @@ const PERSON_ONLY_COMMANDS: &[&str] = &[
     "minutes.remove",
     "minutes.delete_recording",
     "minutes.remove_model",
+    // spec: ordin-desktop/components/ServiceApi#SVC-LX-3
+    "leanix.connect",
+    "leanix.sign_in_again",
+    "leanix.disconnect",
+    "leanix.set_access",
+    "leanix.try_again",
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-13
+    "register.look_at_folder",
+    "register.connect_folder",
+    "register.stop_sharing",
+    "register.check_shared",
+    "register.left_out",
+    "register.open_shared",
+    // spec: ordin-desktop/components/ServiceApi#SVC-CI-1
+    "register.leanix_choices",
+    "register.leanix_read",
+    "register.leanix_progress",
+    "register.leanix_stop",
+    "register.leanix_apply",
+    "team_knowledge.accept_register",
+    "team_knowledge.decline_register",
 ];
 
 fn workspace_manifest() -> std::path::PathBuf {

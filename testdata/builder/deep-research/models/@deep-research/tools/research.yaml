@@ -1,0 +1,16 @@
+apiVersion: ai.enterprise/v1
+kind: tool-binding
+metadata:
+  id: urn:ordin:deep-research:tools:research
+  name: Tools
+  version: 1.0.0
+  owner: deep-research
+  description: What the agent uses to browse and record.
+  status: draft
+bindings:
+  - description: "Search and read freely available web pages openly and politely: name itself honestly, follow robots.txt and site terms, slow its requests, use a real browser engine for script-built pages, and use official APIs or search tools where offered. Never disguise itself or get round bot detection, CAPTCHAs, paywalls or blocks. Record a blocked page and tell the person in the chat."
+    name: web-browsing
+    type: builtin
+  - description: "Record the output in the Ordin workspace as a markdown document or as a knowledge page, using Ordin's own tools."
+    name: record-output
+    type: builtin

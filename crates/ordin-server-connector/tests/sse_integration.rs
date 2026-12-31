@@ -33,6 +33,17 @@ fn live(seq: u64) -> Step {
     )
 }
 
+/// A `team_revision` frame as a team-profile server writes it (RemoteApi.md RAPI-TS-2).
+fn team(revision: u64) -> Step {
+    Step::Frame {
+        id: format!("{TEAM}:{revision}"),
+        event: "team_revision".to_owned(),
+        data: json!({ "team_id": TEAM, "revision": revision, "function": "workspace" }).to_string(),
+    }
+}
+
+const TEAM: &str = "0192a1d0-1111-7222-8333-444455556668";
+
 struct Running {
     connector: ServerConnector,
     rx: mpsc::Receiver<ServerEvent>,
@@ -485,5 +496,67 @@ async fn a_command_that_loses_its_connection_makes_the_supervisor_probe() {
         })
         .await
     );
+    run.cancel.cancel();
+}
+
+// spec: ordin-desktop/components/ServerConnector#SC-TS-3
+#[tokio::test]
+async fn team_revision_frames_cost_no_journal_event_and_no_gap() {
+    let env = Env::new().await;
+    let stand_in = SseStandIn::start(vec![
+        // Team frames before, between and after journal frames, one far above every sequence number.
+        Session::ok(vec![
+            team(1),
+            live(1),
+            team(2),
+            live(2),
+            team(900),
+            Step::Close,
+        ]),
+        Session::ok(vec![team(901), live(3), Step::Hold]),
+    ])
+    .await;
+    env.seed(Seed::new(stand_in.port, "connected")).await;
+    let mut run = run_with(&env, 0.01, 16).await;
+    let got = recv_n(&mut run.rx, 7, Duration::from_secs(10)).await;
+    let mut journal = Vec::new();
+    let mut revisions = Vec::new();
+    for event in &got {
+        match event {
+            ServerEvent::Event { envelope, .. } => match &envelope.event {
+                ordin_service_api::ServiceEvent::TeamRevision {
+                    team_id, revision, ..
+                } => {
+                    assert_eq!(team_id.to_string(), TEAM);
+                    revisions.push(revision.0);
+                }
+                _ => journal.push(envelope.seq),
+            },
+            other => panic!("a gap was reported: {other:?}"),
+        }
+    }
+    assert_eq!(journal, [1, 2, 3], "no journal event lost or repeated");
+    assert_eq!(revisions, [1, 2, 900, 901], "every team revision passed on");
+    // The stream resumes from the last journal sequence number, never from a team's revision.
+    let requests = stand_in.events_requests();
+    assert_eq!(requests.len(), 2);
+    assert_eq!(requests[1].last_event_id.as_deref(), Some("2"));
+    run.cancel.cancel();
+}
+
+#[tokio::test]
+async fn an_unreadable_team_revision_frame_is_skipped() {
+    let env = Env::new().await;
+    let bad = Step::Frame {
+        id: format!("{TEAM}:0"),
+        event: "team_revision".to_owned(),
+        data: json!({ "team_id": TEAM, "revision": 0, "function": "workspace" }).to_string(),
+    };
+    let stand_in =
+        SseStandIn::start(vec![Session::ok(vec![live(1), bad, live(2), Step::Hold])]).await;
+    env.seed(Seed::new(stand_in.port, "connected")).await;
+    let mut run = run_with(&env, 1.0, 16).await;
+    let got = recv_n(&mut run.rx, 2, Duration::from_secs(5)).await;
+    assert_eq!(summary(&got), ["1", "2"]);
     run.cancel.cancel();
 }

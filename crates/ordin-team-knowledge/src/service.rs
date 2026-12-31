@@ -47,7 +47,7 @@ const RUN_QUEUE: usize = 1_024;
 const ACCESS_RECHECK: Duration = Duration::from_secs(3_600);
 
 /// What a test may change: the remote address, the login, and the waits (never in a program build).
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 #[derive(Default)]
 pub(crate) struct Seams {
     /// `<base>/<owner>/<name>.git` instead of `https://<host>/<owner>/<name>.git`.
@@ -55,7 +55,18 @@ pub(crate) struct Seams {
     /// The login `git_credentials` would give (SA-TEAM-TW-02); `GitToken` has no public maker.
     pub login: Option<String>,
     pub no_waits: bool,
+    /// Holds a start's long command until the test notifies it.
+    pub hold_start: Option<Arc<tokio::sync::Notify>>,
+    /// When set, a share timer that fires is recorded here instead of sharing (TW-SY-3 schedule tests).
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub record_due: Option<DueLog>,
+    /// Every fetch answers this code (the host unreachable, or the sign-in expired).
+    pub fail_fetch: Option<&'static str>,
 }
+
+/// The share timers that fired, for the schedule tests.
+#[cfg(any(test, feature = "test-support"))]
+pub(crate) type DueLog = Arc<Mutex<Vec<(WorkspaceId, tokio::time::Instant)>>>;
 
 pub struct TeamKnowledgeService {
     pub(crate) deps: TeamKnowledgeDeps,
@@ -64,9 +75,35 @@ pub struct TeamKnowledgeService {
     locks: Mutex<HashMap<WorkspaceId, Arc<tokio::sync::Mutex<()>>>>,
     busy: Mutex<HashMap<WorkspaceId, TeamBusy>>,
     errors: Mutex<HashMap<WorkspaceId, &'static str>>,
+    /// TW-BG-4: starts and opens whose long command runs, by (host, repository, branch, folder).
+    pub(crate) starting: Mutex<HashMap<(String, String, String, String), WorkspaceId>>,
     pub(crate) runs_tx: mpsc::Sender<RunId>,
     runs_rx: tokio::sync::Mutex<Option<mpsc::Receiver<RunId>>>,
-    #[cfg(test)]
+    /// TW-SY-3: each team workspace's schedule.
+    pub(crate) slots: Mutex<HashMap<WorkspaceId, crate::team_sync::SyncSlot>>,
+    pub(crate) timing: Mutex<crate::team_sync::SyncTiming>,
+    /// TW-SY-9 step 2: a link's survey, read at most once a minute.
+    pub(crate) surveys: Mutex<
+        HashMap<
+            ordin_types::SourceLinkId,
+            (std::time::Instant, ordin_workspaces::LocalFolderSurvey),
+        >,
+    >,
+    /// SA-TEAM-SY-04: the events the sink forwards.
+    pub(crate) changes_tx: mpsc::Sender<crate::team_sync::SyncEvent>,
+    changes_rx: tokio::sync::Mutex<Option<mpsc::Receiver<crate::team_sync::SyncEvent>>>,
+    /// TW-TC-1: each team workspace's carrier.
+    pub(crate) carriers: crate::carrier::Carriers,
+    /// The tip the Git carrier's last receive read, for the cycle's `to_share` check (§D step 5).
+    pub(crate) tips: Mutex<HashMap<WorkspaceId, Tip>>,
+    /// The workspaces with a receive waiting for a running command, after a feed event.
+    pub(crate) feed_waiting: Mutex<std::collections::HashSet<WorkspaceId>>,
+    /// TW-RG-1: the lock of each repository's copy, and the copies that registers use, by repo key.
+    pub(crate) repo_locks: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
+    pub(crate) repos_used: Mutex<std::collections::HashSet<String>>,
+    /// TW-TD-1: the copies waiting to be tidied.
+    pub(crate) tidying: Arc<crate::tidy::Tidying>,
+    #[cfg(any(test, feature = "test-support"))]
     pub(crate) seams: Mutex<Seams>,
 }
 
@@ -149,7 +186,8 @@ pub(crate) struct Local {
 /// The folder at a fetched tip.
 #[derive(Debug, Clone)]
 pub(crate) struct Tip {
-    pub commit: Oid,
+    /// `None` for a repository with no branch yet (TW-ER-1).
+    pub commit: Option<Oid>,
     pub files: BTreeMap<String, Oid>,
 }
 
@@ -170,6 +208,14 @@ impl TeamKnowledgeService {
                     include_str!("sql/sqlite_v3.sql"),
                 ),
                 (4, "team workspaces", include_str!("sql/sqlite_v4.sql")),
+                // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-14
+                (5, "team sync", include_str!("sql/sqlite_v5.sql")),
+                // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-31
+                (6, "team minutes", include_str!("sql/sqlite_v6.sql")),
+                // spec: ordin-desktop/components/TeamCarrier#team_carriers
+                (7, "team carriers", include_str!("sql/sqlite_v7.sql")),
+                // spec: ordin-desktop/components/TeamKnowledgeService#TW-RG-3
+                (8, "team registers", include_str!("sql/sqlite_v8.sql")),
             ],
             postgres: &[],
         }
@@ -178,6 +224,7 @@ impl TeamKnowledgeService {
     pub fn new(deps: TeamKnowledgeDeps) -> Arc<Self> {
         let pool = deps.journal.datastore().sqlite().cloned();
         let (runs_tx, runs_rx) = mpsc::channel(RUN_QUEUE);
+        let (changes_tx, changes_rx) = mpsc::channel(RUN_QUEUE);
         Arc::new_cyclic(|me| TeamKnowledgeService {
             deps,
             pool,
@@ -185,11 +232,40 @@ impl TeamKnowledgeService {
             locks: Mutex::new(HashMap::new()),
             busy: Mutex::new(HashMap::new()),
             errors: Mutex::new(HashMap::new()),
+            starting: Mutex::new(HashMap::new()),
             runs_tx,
             runs_rx: tokio::sync::Mutex::new(Some(runs_rx)),
-            #[cfg(test)]
+            slots: Mutex::new(HashMap::new()),
+            timing: Mutex::new(crate::team_sync::SyncTiming::default()),
+            surveys: Mutex::new(HashMap::new()),
+            changes_tx,
+            changes_rx: tokio::sync::Mutex::new(Some(changes_rx)),
+            carriers: crate::carrier::Carriers::new(me.clone()),
+            tips: Mutex::new(HashMap::new()),
+            feed_waiting: Mutex::new(std::collections::HashSet::new()),
+            repo_locks: Mutex::new(HashMap::new()),
+            repos_used: Mutex::new(std::collections::HashSet::new()),
+            tidying: Arc::default(),
+            #[cfg(any(test, feature = "test-support"))]
             seams: Mutex::new(Seams::default()),
         })
+    }
+
+    /// The carriers of this desktop's team workspaces (TW-TC-1).
+    pub fn carriers(&self) -> &crate::carrier::Carriers {
+        &self.carriers
+    }
+
+    pub(crate) fn keep_tip(&self, ws: WorkspaceId, tip: Tip) {
+        lock(&self.tips).insert(ws, tip);
+    }
+
+    pub(crate) fn last_tip(&self, ws: WorkspaceId) -> Option<Oid> {
+        lock(&self.tips).get(&ws).and_then(|t| t.commit)
+    }
+
+    pub(crate) fn take_tip(&self, ws: WorkspaceId) -> Option<Tip> {
+        lock(&self.tips).remove(&ws)
     }
 
     pub(crate) fn pool(&self) -> Result<&SqlitePool, TeamError> {
@@ -204,12 +280,13 @@ impl TeamKnowledgeService {
         lock(&self.busy).insert(ws, busy);
     }
 
+    /// The long command now running, if any.
     pub(crate) fn busy(&self, ws: WorkspaceId) -> Option<TeamBusy> {
         lock(&self.busy).get(&ws).copied()
     }
 
     pub(crate) async fn wait(&self, delay: Duration) {
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-support"))]
         if lock(&self.seams).no_waits {
             return;
         }
@@ -231,7 +308,16 @@ impl TeamKnowledgeService {
         let mut removed = self.deps.workspaces.links_removed();
         let mut notices = self.deps.push.subscribe();
         let mut runs = self.runs_rx.lock().await.take();
+        let mut changes = self.changes_rx.lock().await.take();
+        // Subscribed before the first get, so an event during it is not missed.
+        let mut feed = self.deps.servers.as_ref().map(|s| s.feed());
 
+        // TW-TC-1: the stored carriers.
+        if let Ok(pool) = self.pool() {
+            if let Err(e) = self.carriers.load(pool).await {
+                tracing::warn!(target: "ordin::team_knowledge", code = e.code, "team.carriers_unreadable");
+            }
+        }
         // §A step 1.
         if let Ok(pool) = self.pool() {
             if let Ok(bindings) = store::bindings(pool).await {
@@ -243,6 +329,13 @@ impl TeamKnowledgeService {
                 }
             }
         }
+        // TW-F, amended 2026-12-15: entries recorded before runs were named by what was asked.
+        self.fill_untitled_activity().await;
+        // TW-SY-3 step 1: a get of each team workspace at start.
+        self.sync_start().await;
+        let timing = self.timing();
+        let cycle = tokio::time::sleep(crate::team_sync::first_offset(timing.cycle));
+        tokio::pin!(cycle);
         let mut timer = tokio::time::interval(CHECK_INTERVAL);
         timer.tick().await;
         loop {
@@ -252,14 +345,36 @@ impl TeamKnowledgeService {
                     if let Ok(pool) = self.pool() {
                         if let Ok(bindings) = store::bindings(pool).await {
                             for binding in bindings {
+                                // TW-SY-3 step 5: a team workspace keeps its own schedule.
+                                if matches!(self.synced_team(binding.workspace_id).await, Ok(Some(_))) {
+                                    continue;
+                                }
                                 self.check_logged(binding.workspace_id).await;
                             }
                         }
                     }
                 }
+                () = &mut cycle => {
+                    self.sync_cycle().await;
+                    cycle.as_mut().reset(tokio::time::Instant::now() + self.timing().cycle);
+                }
+                got = async { match changes.as_mut() { Some(c) => c.recv().await, None => std::future::pending().await } } => {
+                    match got {
+                        Some(event) => self.on_sync_event(event).await,
+                        None => changes = None,
+                    }
+                }
+                got = async { match feed.as_mut() { Some(f) => f.recv().await, None => std::future::pending().await } } => match got {
+                    Ok(event) => self.on_team_feed(event).await,
+                    // Missed events: the safety timer's receive brings what they announced.
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => self.sync_cycle().await,
+                    Err(tokio::sync::broadcast::error::RecvError::Closed) => feed = None,
+                },
                 got = opened.recv() => match got {
                     Ok(ws) => {
-                        if self.pool().is_ok() {
+                        if matches!(self.synced_team(ws).await, Ok(Some(_))) {
+                            self.background_get(ws, false).await;
+                        } else if self.pool().is_ok() {
                             if let Ok(Some(_)) = store::binding(self.pool().expect("pool"), ws).await {
                                 self.check_logged(ws).await;
                             }
@@ -309,10 +424,19 @@ impl TeamKnowledgeService {
     }
 
     async fn workspace_deleted(&self, ws: WorkspaceId) {
+        self.forget_slot(ws);
         if let Ok(pool) = self.pool() {
+            // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-15
+            // Step 1: a team workspace's folder stops being an agent source.
+            if let (Ok(Some(b)), Ok(Some(_))) =
+                (store::binding(pool, ws).await, self.team_row(ws).await)
+            {
+                self.remove_agent_source(&b).await;
+            }
             let _ = store::delete_workspace(pool, ws).await;
         }
-        let _ = std::fs::remove_dir_all(self.clone_path(ws));
+        self.carriers.forget(ws);
+        self.tidying.remove_copy(&self.clone_path(ws));
     }
 
     async fn link_removed(&self, ws: WorkspaceId, link: ordin_types::SourceLinkId) {
@@ -375,12 +499,19 @@ impl TeamKnowledgeService {
 
     // ---- Git ----
 
+    /// Test support (feature `test-support`, off in every shipped build): `<base>/<owner>/<name>.git`
+    /// stands in for every repository of a host.
+    #[cfg(feature = "test-support")]
+    pub fn use_test_remotes(&self, base: impl Into<PathBuf>) {
+        lock(&self.seams).remote_base = Some(base.into());
+    }
+
     pub(crate) fn clone_path(&self, ws: WorkspaceId) -> PathBuf {
         self.deps.clones_dir.join(format!("{ws}.git"))
     }
 
     pub(crate) fn remote_url(&self, host: &str, repository: &str) -> String {
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-support"))]
         if let Some(base) = &lock(&self.seams).remote_base {
             return base
                 .join(format!("{repository}.git"))
@@ -390,14 +521,51 @@ impl TeamKnowledgeService {
         format!("https://{host}/{repository}.git")
     }
 
-    /// §B step 4's fetch with its attempts and timeout, into the clone at `path`.
+    /// §B step 4's fetch, into the clone at `path`. A copy that is kept is then looked at in the
+    /// background, and nobody waits for it.
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-TD-1
     pub(crate) async fn fetch(
         &self,
         path: PathBuf,
         host: &str,
         repository: &str,
         branch: &str,
-    ) -> Result<Oid, TeamError> {
+    ) -> Result<Option<Oid>, TeamError> {
+        let tip = self
+            .fetch_attempts(path.clone(), host, repository, branch)
+            .await?;
+        if let Some(copy_lock) = self.lock_of_copy(&path) {
+            self.tidying.look_at(path, copy_lock);
+        }
+        Ok(tip)
+    }
+
+    /// The lock of a copy that a team workspace or a register keeps; `None` for a short-lived one.
+    fn lock_of_copy(&self, path: &std::path::Path) -> Option<Arc<tokio::sync::Mutex<()>>> {
+        let stem = path.file_stem()?.to_str()?;
+        if path.parent() == Some(self.repos_dir().as_path()) {
+            return Some(self.repo_lock(stem));
+        }
+        WorkspaceId::parse(stem)
+            .ok()
+            .map(|ws| self.workspace_lock(ws))
+    }
+
+    /// The fetch with its attempts and timeout.
+    async fn fetch_attempts(
+        &self,
+        path: PathBuf,
+        host: &str,
+        repository: &str,
+        branch: &str,
+    ) -> Result<Option<Oid>, TeamError> {
+        #[cfg(any(test, feature = "test-support"))]
+        if let Some(code) = lock(&self.seams).fail_fetch {
+            return Err(TeamError::of(code));
+        }
+        if let Some(server) = crate::server_items::ServerAddress::parse(host, repository) {
+            return self.fetch_server(path, &server).await;
+        }
         let url = self.remote_url(host, repository);
         let mut attempt = 0;
         loop {
@@ -451,9 +619,16 @@ impl TeamKnowledgeService {
     pub(crate) async fn tip_files(
         &self,
         path: PathBuf,
-        tip: Oid,
+        tip: Option<Oid>,
         folder: &str,
     ) -> Result<Tip, TeamError> {
+        // spec: ordin-desktop/components/TeamKnowledgeService#TW-ER-1
+        let Some(tip) = tip else {
+            return Ok(Tip {
+                commit: None,
+                files: BTreeMap::new(),
+            });
+        };
         let folder = folder.to_owned();
         let files = tokio::task::spawn_blocking(move || {
             let repo = git2::Repository::open_bare(&path).map_err(|_| GitFailure::Disk)?;
@@ -462,7 +637,10 @@ impl TeamKnowledgeService {
         .await
         .map_err(|_| TeamError::permanent("TEAM_CLONE_FAILED"))?
         .map_err(|_| TeamError::permanent("TEAM_CLONE_FAILED"))?;
-        Ok(Tip { commit: tip, files })
+        Ok(Tip {
+            commit: Some(tip),
+            files,
+        })
     }
 
     /// Blobs read from the clone, each bounded by `max`; a blob over the bound reads as `None`.
@@ -775,8 +953,33 @@ impl TeamKnowledgeService {
                 let (h, r, b, f) = parse_origin(&link.origin_location).ok_or_else(unsuitable)?;
                 Ok((Some(link.id), h, r, b, f))
             }
+            // The first share gives the workspace its own id as its key (TW-A step 6).
+            TeamFolderChoice::TeamServer { backend, team_id } => {
+                let a = crate::server_items::ServerAddress {
+                    backend: *backend,
+                    team: *team_id,
+                    key: ws,
+                };
+                Ok((
+                    add.then(ordin_types::SourceLinkId::new),
+                    a.host(),
+                    a.repository(),
+                    crate::server_items::BRANCH.to_owned(),
+                    String::new(),
+                ))
+            }
             TeamFolderChoice::NewFolder { url, branch, path } => {
                 let (host, repository) = split_url(url).ok_or_else(unsuitable)?;
+                // A team server's workspace is not a link of this workspace.
+                if crate::server_items::is_server(&host) {
+                    return Ok((
+                        add.then(ordin_types::SourceLinkId::new),
+                        host,
+                        repository,
+                        crate::server_items::BRANCH.to_owned(),
+                        String::new(),
+                    ));
+                }
                 if branch.is_empty()
                     || branch.len() > 255
                     || path.len() > 1_024
@@ -819,6 +1022,9 @@ impl TeamKnowledgeService {
         host: &str,
         repository: &str,
     ) -> Result<TeamAccess, TeamError> {
+        if let Some(server) = crate::server_items::ServerAddress::parse(host, repository) {
+            return self.server_access(&server).await;
+        }
         match self
             .deps
             .repos
@@ -838,6 +1044,27 @@ impl TeamKnowledgeService {
             }
             Err(GithubError::Unreachable | GithubError::RateLimited { .. }) => {
                 Err(TeamError::of("TEAM_REMOTE_UNREACHABLE"))
+            }
+            Err(_) => Err(TeamError::of("TEAM_REMOTE_UNREACHABLE")),
+        }
+    }
+
+    /// The repository's default branch, its errors read as `access_of` reads them (TW-RA-1).
+    pub(crate) async fn default_branch_of(
+        &self,
+        host: &str,
+        repository: &str,
+    ) -> Result<String, TeamError> {
+        if crate::server_items::is_server(host) {
+            return Ok(crate::server_items::BRANCH.to_owned());
+        }
+        match self.deps.repos.default_branch(host, repository).await {
+            Ok(branch) if !branch.is_empty() && branch.len() <= 255 => Ok(branch),
+            Ok(_) => Err(TeamError::permanent("TEAM_LINK_NOT_SUITABLE")),
+            Err(GithubError::NotFound) => Err(TeamError::permanent("TEAM_NO_ACCESS")),
+            Err(GithubError::SignInNeeded) => Err(TeamError::of("TEAM_SIGN_IN_NEEDED")),
+            Err(GithubError::HostNotSupported) => {
+                Err(TeamError::permanent("TEAM_LINK_NOT_SUITABLE"))
             }
             Err(_) => Err(TeamError::of("TEAM_REMOTE_UNREACHABLE")),
         }
@@ -868,7 +1095,7 @@ impl TeamKnowledgeService {
             return Err(TeamError::permanent("TEAM_ALREADY_ON"));
         }
         // Access is read before a link is added, so a refusal leaves the workspace as it was.
-        if let TeamFolderChoice::NewFolder { .. } = choice {
+        if !matches!(choice, TeamFolderChoice::Link { .. }) {
             let (_, host, repository, _, _) = self.resolve_choice(ws, choice, false).await?;
             self.access_of(&host, &repository).await?;
         }
@@ -876,25 +1103,26 @@ impl TeamKnowledgeService {
             self.resolve_choice(ws, choice, true).await?;
         let link = link.ok_or_else(|| TeamError::permanent("TEAM_LINK_NOT_SUITABLE"))?;
         let access = self.access_of(&host, &repository).await?;
+        let shown = self.shown_of(&host, &repository).await?;
         let path = self.clone_path(ws);
         let fetched = self.fetch(path.clone(), &host, &repository, &branch).await;
         let tip = match fetched {
             Ok(tip) => tip,
             Err(e) => {
-                let _ = std::fs::remove_dir_all(&path);
+                self.tidying.remove_copy(&path);
                 return Err(e);
             }
         };
         let files = match self.tip_files(path.clone(), tip, &folder).await {
             Ok(t) => t,
             Err(e) => {
-                let _ = std::fs::remove_dir_all(&path);
+                self.tidying.remove_copy(&path);
                 return Err(e);
             }
         };
         if let Ok(Some(n)) = self.folder_format(ws, &files).await? {
             if n > files::FOLDER_FORMAT {
-                let _ = std::fs::remove_dir_all(&path);
+                self.tidying.remove_copy(&path);
                 return Err(TeamError::permanent("TEAM_FORMAT_NEWER"));
             }
         }
@@ -905,6 +1133,7 @@ impl TeamKnowledgeService {
             repository,
             branch,
             folder,
+            shown,
             access,
             enabled_at: Timestamp::now(),
             last_checked_at: None,
@@ -919,9 +1148,14 @@ impl TeamKnowledgeService {
             last_share: None,
         };
         if let Err(e) = store::insert_binding(pool, &binding).await {
-            let _ = std::fs::remove_dir_all(&path);
+            self.tidying.remove_copy(&path);
             return Err(e);
         }
+        // Internal Logic 1: the carrier of the person's choice.
+        // spec: ordin-desktop/components/TeamCarrier#set
+        self.carriers
+            .set(ws, crate::carrier_move::carrier_of(&binding))
+            .await?;
         self.journal(
             "turned_on",
             ws,
@@ -935,6 +1169,18 @@ impl TeamKnowledgeService {
             tracing::warn!(target: "ordin::team_knowledge", workspace_id = ws.to_string().as_str(), code = e.code, "team.check_failed");
         }
         Ok(binding)
+    }
+
+    /// A team server's name for the screens; `None` for a repository.
+    pub(crate) async fn shown_of(
+        &self,
+        host: &str,
+        repository: &str,
+    ) -> Result<Option<String>, TeamError> {
+        match crate::server_items::ServerAddress::parse(host, repository) {
+            Some(a) => Ok(Some(self.server_here(&a).await?.name)),
+            None => Ok(None),
+        }
     }
 
     // ---- §C turning it off ----
@@ -955,15 +1201,12 @@ impl TeamKnowledgeService {
         reason: &str,
     ) -> Result<(), TeamError> {
         let pool = self.pool()?;
-        if store::binding(pool, ws).await?.is_none() {
+        let Some(b) = store::binding(pool, ws).await? else {
             return Err(TeamError::permanent("TEAM_NOT_ON"));
-        }
+        };
         if let Some(open) = store::open_share(pool, ws).await? {
             match open.state.as_str() {
-                "proposed" => {
-                    let _ = self.deps.push.withdraw_team_share(open.id).await;
-                    store::set_share_state(pool, open.id, "abandoned", None).await?;
-                }
+                "proposed" => self.abandon_share(&b, &open).await?,
                 "approved" | "sending" => return Err(TeamError::permanent("TEAM_SHARE_PENDING")),
                 _ => {}
             }
@@ -973,7 +1216,8 @@ impl TeamKnowledgeService {
             self.delete_team_rows(ws).await?;
         }
         store::delete_binding(pool, ws).await?;
-        let _ = std::fs::remove_dir_all(self.clone_path(ws));
+        self.carriers.forget(ws);
+        self.tidying.remove_copy(&self.clone_path(ws));
         lock(&self.errors).remove(&ws);
         self.journal(
             "turned_off",
@@ -1107,9 +1351,12 @@ impl TeamKnowledgeService {
 
     /// §D step 1: access is re-read at most once an hour; a change is stored.
     pub(crate) async fn recheck_access(&self, b: &mut Binding) {
-        let due = b.access_checked_at.is_none_or(|at| {
-            Timestamp::now().unix_millis() - at.unix_millis() >= ACCESS_RECHECK.as_millis() as i64
-        });
+        // A team server's role is known here already, so it is read every time.
+        let due = b.server().is_some()
+            || b.access_checked_at.is_none_or(|at| {
+                Timestamp::now().unix_millis() - at.unix_millis()
+                    >= ACCESS_RECHECK.as_millis() as i64
+            });
         if !due {
             return;
         }
@@ -1128,7 +1375,8 @@ pub(crate) fn binding_view(b: &Binding) -> TeamKnowledgeBinding {
         id: TeamFolderId(b.workspace_id.0),
         workspace_id: b.workspace_id,
         role: TeamFolderRole::Own,
-        source_link_id: Some(b.source_link_id),
+        // A server-carried workspace has no link: its id is this module's own.
+        source_link_id: b.server().is_none().then_some(b.source_link_id),
         host: b.host.clone(),
         repository: b.repository.clone(),
         branch: b.branch.clone(),

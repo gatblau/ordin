@@ -119,6 +119,14 @@ pub fn read_tree(files: &BTreeMap<String, Vec<u8>>, vocabulary: &VocabularySet) 
             ));
             continue;
         };
+        // AM-DC-3: a WorkspaceProfile whose conversation key cannot be read is not loaded.
+        // spec: ordin-desktop/components/AgentModel#AM-DC-3
+        if kind == PartKind::WorkspaceProfile {
+            if let Err(error) = manifest.workspace_profile() {
+                reading.refused.push((manifest_path.to_owned(), error));
+                continue;
+            }
+        }
         let dir = parent(manifest_path);
         let mut part_files = BTreeMap::new();
         part_files.insert(

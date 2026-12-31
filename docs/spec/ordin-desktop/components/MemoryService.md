@@ -1,8 +1,8 @@
 # SPEC: Memory Service
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-103) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-115) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (rule Y; recall limits; as-built readings of Step 42) · amended 2026-01-28 (the memory models download on first use, MEM-MD-1 to MEM-MD-4; Approved by the user 2026-01-28) · amended January 2026 (ADR-118, ADR-120: facts as triples, the vocabulary, conflicts, passages and the diagram, MEM-TR-1 to MEM-TR-11, M-10; Approved by the user January 2026) · amended January 2026 (MEM-TR-9 an agent's link at most 0.85, MEM-TR-12 an agent ends only its own facts; Approved by the user January 2026) · amended January 2026 (MEM-TR-13, one claim per fact and a link word that is not a kind of note; user decision) · amended January 2026 (MEM-TR-13 (d), a kind-of-note word is refused when used by key too; user decision) · amended January 2026 (MEM-MD-4's sentence sends the person to no one; user decision)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-103) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-115) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (rule Y; recall limits; as-built readings of Step 42) · amended 2026-01-28 (the memory models download on first use, MEM-MD-1 to MEM-MD-4; Approved by the user 2026-01-28) · amended January 2026 (ADR-118, ADR-120: facts as triples, the vocabulary, conflicts, passages and the diagram, MEM-TR-1 to MEM-TR-11, M-10; Approved by the user January 2026) · amended January 2026 (MEM-TR-9 an agent's link at most 0.85, MEM-TR-12 an agent ends only its own facts; Approved by the user January 2026) · amended January 2026 (MEM-TR-13, one claim per fact and a link word that is not a kind of note; user decision) · amended January 2026 (MEM-TR-13 (d), a kind-of-note word is refused when used by key too; user decision) · amended January 2026 (MEM-MD-4's sentence sends the person to no one; user decision) · amended 2026-12-14 (MEM-MD-7, memory kept to a minimum; HLD decision 115; user decision) · amended 2026-12-17 (MEM-MD-7 item 1, the CPU only on every platform; user decision)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.92.0
+> **derivedFromHld:** 0.99.9
 > **Crate:** `ordin-memory-service` · **Build phase:** 5 · **Programs:** D P A
 > **Dependencies:** MCP Front, Journal
 
@@ -190,7 +190,7 @@ The program registers `MemoryService::migrations()` with the Journal's `Migratio
 |---|---|---|
 | M-1 | **Storage port.** One supertrait over the existing `MemoryStore` plus the four stores that today reach SurrealDB directly. `Service`, `WritePipeline`, `MaintenanceWorker`, `LeaseReaper` and `RetrievalEngine` hold `Arc<dyn StoragePort>`; no module outside `memory::store::surreal` names a SurrealDB type. | `StoragePort` below |
 | M-2 | **SQLite and PostgreSQL implementations** in `memory::store::sql` (feature `sql`), on `sqlx` 0.9 over a pool the caller gives, with the DDL of *Data Model* §B. The memory component's own test suite runs against each implementation (ADR-101 item 4). Vector stage-1 is an exact cosine scan in Rust over the read-filtered embeddings (`VectorStrategy` becomes the scan). | `SqlStorage::new(pool, embed_dim)` (the pool carries the dialect); `SqlStorage::with_queue_retry(max_attempts, backoff_base_ms)` passes the host's retry policy, default 5 attempts and 2000 ms |
-| M-3 | **SurrealDB optional.** `surrealdb` becomes an optional dependency behind feature `surreal`, on by default for the standalone `memory` binaries and off for ordin. The HTTP edge (`api`, axum) and the OIDC `Authenticator` move behind feature `http` (default on), so ordin builds neither. | ordin depends on `memory = { path = "memory", default-features = false, features = ["sql", "embedded"] }` |
+| M-3 | **SurrealDB optional.** `surrealdb` becomes an optional dependency behind feature `surreal`, on by default for the standalone `memory` binaries and off for ordin. The HTTP edge (`api`, axum) and the OIDC `Authenticator` move behind feature `http` (default on), so ordin builds neither. *Amended 2026-12-19 (ADR-101 item 3, decision 126): the features `surreal` and `http`, the SurrealDB store, the HTTP and MCP edges, the OIDC `Authenticator` and the standalone binaries are removed; `sql` and `embedded` are the only features and the defaults.* | ordin depends on `memory = { path = "memory", default-features = false, features = ["sql", "embedded"] }` |
 | M-4 | **Caller authenticator trait.** `Service` takes `Arc<dyn CallerAuthenticator>`; the OIDC `Authenticator` implements it; ordin supplies its own (Internal Logic §2). | `CallerAuthenticator` below |
 | M-5 | **Embedded constructor.** `memory::embedded::build(config, deps) -> EmbeddedMemory`, taking the storage, embedder, reranker and PII detector as trait objects (the existing `EmbeddingClient`, `RerankClient`, `PiiDetector` of `ports.rs:356-382`), never calling `Config::load`, `build_state` or `obs::log::init_logging`. | `EmbeddedDeps`, `EmbeddedMemory` below |
 | M-6 | **Three operations ordin needs that the component lacks.** (a) `RememberRequest.visibility: Option<Visibility>`, honoured only when the context's `client` is `Some("ordin-in-process")`, refused with `VAL_INVALID_BODY` otherwise; (b) `Service::list_facts(cx, ListFactsRequest)` — the read-filtered facts of the caller's scope, newest `ingested_at` first, keyset-paged (100 a page); (c) `StoragePort::erase_scope(tenant, team)` — a predicate delete of every row whose owner team is `team`, verified by re-count, returning `TenantErasureProof` with `namespace = team`. | signatures below |
@@ -299,7 +299,7 @@ impl Service { pub async fn list_facts(&self, cx: CallContext<'_>, req: ListFact
 | `log_level` | from `ORDIN_LOG_LEVEL` |
 
 - Organisation profile, person settings: none read by this component.
-- Fixed constants (*chosen here*): `TENANT = "ordin"`; `IN_PROCESS_CLIENT = "ordin-in-process"`; memory scope key `ws:<WorkspaceId>` (desktop, personal server) and `scope:<ScopeId>` (agent profile); reconciler interval 2 s; retention sweep every 60 min; model idle unload after 10 min; statement 1–500 characters; `about` 1–200 characters; page section text 1–4,000 characters, at most 200 sections a page.
+- Fixed constants (*chosen here*): `TENANT = "ordin"`; `IN_PROCESS_CLIENT = "ordin-in-process"`; memory scope key `ws:<WorkspaceId>` (desktop, personal server) and `scope:<ScopeId>` (agent profile); reconciler interval 2 s; retention sweep every 60 min; model idle unload after 5 min (MEM-MD-7); statement 1–500 characters; `about` 1–200 characters; page section text 1–4,000 characters, at most 200 sections a page.
 
 ### 6. Bundled models (SA-MEM-01)
 
@@ -566,7 +566,7 @@ Ordin recall through the Ordin Host:
 
 1. Read the datastore from `journal.datastore()`: `Datastore::Sqlite(pool)` → `SqlPool::Sqlite`; `Datastore::Postgres(pool)` → `SqlPool::Postgres`. A program/datastore mismatch (`AgentScaled` with SQLite, or any other program with PostgreSQL) → `MEM_STARTUP_FAILED`, logged `memory.start_failed { reason: "datastore_mismatch" }`.
 2. Build `memory::config::Config` per *Shared Context* §5.
-3. Build the providers: `OnnxEmbedder` and `OnnxReranker` (this crate; implement `EmbeddingClient` and `RerankClient` over `fastembed`, loaded on first use, unloaded after 10 min without a call); `memory::providers::LocalPiiDetector` (`memory/src/providers/mod.rs:171`). A missing model file is checked now (file presence and SHA-256 against the build-time manifest) → `MEM_MODEL_UNAVAILABLE`, logged `memory.model_missing { file }`; the service still starts, with recall and remember answering `MEM_MODEL_UNAVAILABLE` until the next start. *(C-18: if the in-process provider cannot be used, `OnnxEmbedder`/`OnnxReranker` are replaced by the memory component's `HttpEmbeddingClient`/`HttpRerankClient` pointed at a loopback endpoint the core serves with a per-start random key — 2D-1e, SA-MEM-01; nothing else in this spec changes.)*
+3. Build the providers: `OnnxEmbedder` and `OnnxReranker` (this crate; implement `EmbeddingClient` and `RerankClient` over `fastembed`, loaded on first use, unloaded after 5 min without a call, MEM-MD-7); `memory::providers::LocalPiiDetector` (`memory/src/providers/mod.rs:171`). A missing model file is checked now (file presence and SHA-256 against the build-time manifest) → `MEM_MODEL_UNAVAILABLE`, logged `memory.model_missing { file }`; the service still starts, with recall and remember answering `MEM_MODEL_UNAVAILABLE` until the next start. *(C-18: if the in-process provider cannot be used, `OnnxEmbedder`/`OnnxReranker` are replaced by the memory component's `HttpEmbeddingClient`/`HttpRerankClient` pointed at a loopback endpoint the core serves with a per-start random key — 2D-1e, SA-MEM-01; nothing else in this spec changes.)*
 4. Build `SqlStorage::new(pool, 384)` and `InProcessAuthenticator` (§2); call `memory::embedded::build(config, deps)`.
 5. `storage.ensure_tenant_namespace("ordin")`, then `storage.ready()`: a stored embedding whose length ≠ 384 → `MEM_DIM_MISMATCH` (`memory.start_failed { reason: "dim_mismatch" }`) and the service refuses every call (re-embedding is the maintenance worker's `scan_reembed_candidates` path once the model version changes, not a start-time repair).
 6. Spawn, each under `shutdown`: `write_pipeline.run`, `maintenance.run_scheduler`, `maintenance.run_consumer`, the lease reaper (`reap_expired_leases` every `queue_reaper_secs` = 30 s), the reconciler (§6, every 2 s) and the retention sweep (§7, every 60 min). Each loop logs `memory.task_stopped { task }` on exit.
@@ -4371,3 +4371,95 @@ Feature: A fact reads as a sentence (MEM-ST-1 to MEM-ST-9)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-11 — "own" works without Team Knowledge, and a refused folder is named (MEM-RCF-1, MEM-RCF-2) (plan 38 Phase 5; Approved by the user 2026-12-11)
+
+> Found by the release-3 smoke test: `recall` with `folders` failed with `MEM_FOLDER_UNKNOWN` on every desktop build, because the program sets no `MemoryFolders` (the `team-knowledge` switch is off), and §5 (changed) step 2 refused every name in that case, including `"own"`, which the tool description offers. Every other section stays in force except where named below.
+
+- **MEM-RCF-1 "own" without `MemoryFolders`.** §5 (changed) step 2 is amended: when no `MemoryFolders` is set and the caller has a workspace, `folders` consisting only of `"own"` restricts the recall to collection `""` (the workspace's own facts, which `remember` keeps there); any other name → `MEM_FOLDER_UNKNOWN`. A caller with no workspace (agent profile) is refused as before.
+- **MEM-RCF-2 The refusal names the folder.** `MemoryService::folder_unknown_sentence(workspace_id, folders) -> String` gives the Error Table's sentence "No folder named "<name>" here; use a folder name recall returned, or "own"." `<name>` is the name `collections_for` refused; with no `MemoryFolders`, the first name that is not `"own"`; else the first name. The tool provider's `recall` uses it for its `MEM_FOLDER_UNKNOWN` failure, and a program that answers the model itself (OrdinHost.md OH-RCF-1) calls it.
+
+```gherkin
+Feature: Recall by folder without Team Knowledge (MEM-RCF-1, MEM-RCF-2)
+
+  Scenario: Happy path — "own" with no MemoryFolders
+    Given no MemoryFolders is set and W keeps a fact
+    When Ordin recalls with folders ["own"]
+    Then the fact is returned
+
+  Scenario: Error — another folder with no MemoryFolders
+    Given no MemoryFolders is set
+    When Ordin recalls with folders ["own", "sales"]
+    Then it fails with MEM_FOLDER_UNKNOWN
+    And folder_unknown_sentence names "sales"
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-14 — memory kept to a minimum (HLD decision 115)
+
+- **MEM-MD-7 How the models hold memory (user decision 2026-12-14).** Both models are built with these ONNX Runtime settings, the same on every platform:
+  1. Execution providers: the CPU provider only, on every platform, with its arena allocator off; every session is built with ONNX Runtime's automatic device policy `PreferCPU`, so no other provider (CoreML included) is ever picked by itself. *(Amended 2026-12-17, user decision: CoreML, even limited to static input shapes, grew the app past 30 GB on 2026-12-17.)*
+  2. Intra-op threads: the smaller of the machine's available parallelism and `MODEL_THREADS = 2`.
+  3. Session settings: `session.intra_op.allow_spinning = 0`, `session.inter_op.allow_spinning = 0`, `session.disable_prepacking = 1`.
+  4. A model unused for `MODEL_IDLE_SECS = 300` (was 600) is dropped by the idle check, which runs every 60 s. A call holds its model's lock for the whole inference, so an unload waits for a running call; the next call after an unload loads the model again and succeeds.
+  5. *(FU-040, user decision 2026-12-14)* The two models load and unload separately. The embedder serves remember, page indexing and the query of a recall; the reranker loads only when a recall reaches step 5 with candidates (`memory/src/retrieval/mod.rs`), so embed-only work never loads it. The reranker is dropped after `RERANK_IDLE_SECS = 120` without a call, the embedder after `MODEL_IDLE_SECS`, each on its own; most of the time only the embedder is resident.
+  - Measured 2026-12-14 on Linux (glibc), real int8 models: the loaded pair adds 1,045 MB to the process (1,109 MB before these settings); three unload and reload cycles stay within 150 MB of the first load. §5's "≤ 400 MB with both models loaded" is not met by this pair: most of the footprint is the two multilingual tokenizers, which `fastembed` parses per model. Item 5 keeps the reranker out of the steady footprint (FU-040).
+  - Measured with item 5: the embedder alone adds 641 MB, both 1,019 MB. The 400 MB budget stays unmet with the embedder alone; sharing one tokenizer between the models is deferred (plan 41 FU-042).
+  - Tests (model job, `ORDIN_TEST_MODEL_DIR`): `the_reranker_loads_only_for_a_reranked_recall_and_unloads_on_its_own` (embedder only ≤ 700 MB over the process), `loaded_models_stay_under_the_ceiling_and_reloads_level_off` (ceiling 1,150 MB over the process before the first call; reloads within 150 MB) and `calls_during_unloads_all_succeed` (40 calls against 20 forced unloads, every call succeeds); unit `both_models_name_their_execution_provider` checks item 1 (the CPU provider only and the `PreferCPU` policy) and the thread cap.
+
+```gherkin
+Feature: Memory kept to a minimum (MEM-MD-7)
+
+  Scenario: Happy path — an idle model is dropped
+    Given the embedding model was last used 5 minutes ago
+    When the idle check runs
+    Then the model is dropped and "memory.model_unloaded { model: embedding }" is logged
+
+  Scenario: Happy path — remembering never loads the reranker
+    Given no model is loaded
+    When a fact is remembered and embedded
+    Then the embedder is loaded and the reranker is not
+
+  Scenario: Happy path — the reranker unloads on its own
+    Given both models were loaded by a recall
+    When the reranker has had no call for 2 minutes and the embedder was used just now
+    Then the idle check drops the reranker and keeps the embedder
+
+  Scenario: Edge case — a call during an unload
+    Given a recall is embedding its query
+    When the idle check unloads the embedding model
+    Then the unload waits for the call, the call answers, and the next call loads the model again
+```
+
+## Amendment 2026-12-22 — Recall with a team server (MS-TS-1) (ADR-151; Approved)
+
+> Approved by the user 2026-12-22. derivedFromHld: 0.99.22. ADR-151 (decision 128).
+
+- **MS-TS-1** In a team workspace carried by a team server with `team-memory` on, `recall` searches the local memory first and, in parallel within the recall deadline, `team_memory.search { team_id, workspace_id, query, limit: 20 }` through the Server Connector (2 s budget). Team facts already held locally (same fact id) are dropped from the team list. The two lists are merged by the existing ranking score, each team fact carrying `shared_by` and `shared_at`. A failed or late team search returns the local results alone and sets `team_unavailable = true` on the result. Sharing and forgetting team facts go through the Team Carrier (`MemoryFact` items), keyed by workspace (A-74).
+
+```gherkin
+Feature: Recall with a team server (MS-TS-1)
+
+  Scenario: Happy path — local and team facts ranked together
+    Given a local fact and a team fact both matching "release window"
+    Then recall returns both, the team fact naming who shared it and when
+
+  Scenario: Edge case — the same fact held locally
+    Then it appears once
+
+  Scenario: Error path — the team server is unreachable
+    Then recall returns local results with team_unavailable true
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-24 — Merging a team server's facts (MS-TS-2) (ADR-151)
+
+> Written 2026-12-24 with the code, in the direction code to spec; **approved by the user 2026-12-24**. derivedFromHld: 0.99.24. `team_memory.search` answers facts in order and gives no score, so MS-TS-1's "existing ranking score" cannot compare the two lists.
+
+- **MS-TS-2 — rank fusion.** The local list and the team's list are merged by rank fusion with the constant recall already uses for lists scored by different programs (60). At equal rank the local fact comes first. The merged list holds at most the limit of the recall. A team fact this computer holds is dropped from the team's list even when the person has forgotten it here. A question longer than 200 characters is cut to 200 for the team server. A recall restricted to named folders asks the team server only when the workspace's own folder is one of them. The recall log keeps the ids of local facts only.
+
+**Gaps:** None.

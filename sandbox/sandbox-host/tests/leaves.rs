@@ -144,6 +144,7 @@ fn c3_emits_hmac_id_not_raw_subject() {
         request_bytes: 0,
         response_bytes: 12,
         duration_ms: 7,
+        guest_kind: sandboxd::types::GuestKind::Python,
     });
     let recs = captured.lock().unwrap();
     assert_eq!(recs.len(), 1);

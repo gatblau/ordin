@@ -27,6 +27,32 @@ pub struct RunView {
     // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-9
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub coding_task_id: Option<ordin_types::CodingTaskId>,
+    /// What the run has done so far; `None` when the journal could not be read, or from a paired
+    /// server that does not send it.
+    // spec: ordin-desktop/components/ServiceApi#SVC-PG-1
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub progress: Option<RunProgressSoFar>,
+    /// The sub-agents the run waits for in an open `wait_for_sub_agents` call; 0 when it is not
+    /// waiting (SessionSupervisor.md SUP-SA-2).
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-SA-2
+    #[serde(default)]
+    pub waiting_for_sub_agents: u32,
+}
+
+/// A run's progress so far, read from the journal for `runs.get` (SVC-PG-1).
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+// spec: ordin-desktop/components/ServiceApi#SVC-PG-1
+pub struct RunProgressSoFar {
+    /// The newest 200 progress lines at most, oldest first.
+    pub lines: Vec<String>,
+    /// The count of the newest of those lines.
+    pub count: Option<ordin_types::wire::run::ProgressCount>,
+    /// The current plan's version; `None` when the run has stated no plan.
+    pub plan_version: Option<u32>,
+    pub steps: Vec<ordin_types::domain::RunStep>,
+    /// The highest journal sequence number the reply covers.
+    pub last_seq: u64,
 }
 
 /// `runs.get`.

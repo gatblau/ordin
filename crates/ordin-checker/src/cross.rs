@@ -5,8 +5,8 @@ use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
 use ordin_agent_model::{
-    compare_versions, is_part_identifier, overlay_order, FixedPackEntry, PartKind, VocabularyAxis,
-    VocabularySet,
+    compare_versions, is_part_identifier, overlay_order, relation_kind, ConversationStyle,
+    FixedPackEntry, PartKind, PartStatus, VocabularyAxis, VocabularySet,
 };
 
 use crate::body::strings;
@@ -267,7 +267,8 @@ fn publish_gate(
 
 /// Crew references and crew (CrewProfile parts are read and checked, never offered).
 // `sync_crew_empty` (a crew with no `members`), `sync_crew_member_unresolved` (a member that is not an
-// agent of the repository) and `sync_crew_loop_override_invalid` (a crew `controlLoop` that is not a
+// agent of the repository), `sync_crew_member_direct` (a member that holds the conversation directly,
+// CHK-DC-1) and `sync_crew_loop_override_invalid` (a crew `controlLoop` that is not a
 // control loop of the repository).
 fn crews(union: &[Item], out: &mut Vec<Finding>) {
     for crew in union.iter().filter(|i| i.kind == PartKind::CrewProfile) {
@@ -281,13 +282,30 @@ fn crews(union: &[Item], out: &mut Vec<Finding>) {
             ));
         }
         for member in members {
-            if find(union, PartKind::WorkspaceProfile, &member).is_none() {
-                out.push(fail(
+            match find(union, PartKind::WorkspaceProfile, &member) {
+                None => out.push(fail(
                     crew,
                     "sync_crew_member_unresolved",
                     "members",
                     format!("crew member {member} is not an agent here"),
-                ));
+                )),
+                // spec: ordin-desktop/components/Checker#CHK-DC-1
+                Some(agent)
+                    if agent
+                        .manifest
+                        .workspace_profile()
+                        .is_ok_and(|p| p.conversation == ConversationStyle::Direct) =>
+                {
+                    out.push(fail(
+                        crew,
+                        "sync_crew_member_direct",
+                        "members",
+                        "This agent talks to the person directly, so it can't be a crew member. \
+                         Remove it from the crew or remove its direct conversation."
+                            .to_owned(),
+                    ))
+                }
+                Some(_) => {}
             }
         }
         for loop_id in strings(&crew.manifest, "controlLoop") {
@@ -299,6 +317,117 @@ fn crews(union: &[Item], out: &mut Vec<Finding>) {
                     format!("the crew's control loop {loop_id} is not a control loop here"),
                 ));
             }
+        }
+    }
+}
+
+/// The resolved sub-agent identifiers a WorkspaceProfile names; empty when its keys do not read.
+fn sub_agent_ids(union: &[Item], id: &str) -> Vec<String> {
+    find(union, PartKind::WorkspaceProfile, id)
+        .and_then(|agent| agent.manifest.workspace_profile().ok())
+        .map(|profile| profile.sub_agents.into_iter().map(|s| s.id).collect())
+        .unwrap_or_default()
+}
+
+/// The most levels below an agent its sub-agents may go (CHK-SA-1).
+const SUB_AGENT_MAX_DEPTH: usize = 3;
+
+/// Walks the sub-agents below `path`'s last agent, recording the deepest level reached (up to one
+/// past the limit) and the first path that returns to `path[0]`.
+fn walk_sub_agents(
+    union: &[Item],
+    path: &mut Vec<String>,
+    deepest: &mut usize,
+    cycle: &mut Option<Vec<String>>,
+) {
+    let level = path.len() - 1;
+    *deepest = (*deepest).max(level);
+    if level > SUB_AGENT_MAX_DEPTH || cycle.is_some() {
+        return;
+    }
+    let Some(last) = path.last().cloned() else {
+        return;
+    };
+    for next in sub_agent_ids(union, &last) {
+        if next == path[0] {
+            if cycle.is_none() {
+                *cycle = Some(path.clone());
+            }
+            continue;
+        }
+        if path.contains(&next) || find(union, PartKind::WorkspaceProfile, &next).is_none() {
+            continue;
+        }
+        path.push(next);
+        walk_sub_agents(union, path, deepest, cycle);
+        path.pop();
+    }
+}
+
+/// Sub-agents: each one an agent of the same repository, none holding the conversation directly,
+/// no loop, at most three levels deep (CHK-SA-1).
+// spec: ordin-desktop/components/Checker#CHK-SA-1
+fn sub_agents(union: &[Item], out: &mut Vec<Finding>) {
+    for agent in union
+        .iter()
+        .filter(|i| i.kind == PartKind::WorkspaceProfile)
+    {
+        let Ok(profile) = agent.manifest.workspace_profile() else {
+            continue;
+        };
+        if profile.sub_agents.is_empty() {
+            continue;
+        }
+        for sub in &profile.sub_agents {
+            match find(union, PartKind::WorkspaceProfile, &sub.id) {
+                None => out.push(fail(
+                    agent,
+                    "sync_sub_agent_unresolved",
+                    "subAgents",
+                    format!(
+                        "This agent names a sub-agent that is not in this library: {}.",
+                        sub.id
+                    ),
+                )),
+                Some(found)
+                    if found
+                        .manifest
+                        .workspace_profile()
+                        .is_ok_and(|p| p.conversation == ConversationStyle::Direct) =>
+                {
+                    out.push(fail(
+                        agent,
+                        "sync_sub_agent_direct",
+                        "subAgents",
+                        "A sub-agent can't hold the conversation; only the agent the person talks \
+                         to can."
+                            .to_owned(),
+                    ))
+                }
+                Some(_) => {}
+            }
+        }
+        let mut path = vec![agent.id().to_owned()];
+        let mut deepest = 0;
+        let mut cycle = None;
+        walk_sub_agents(union, &mut path, &mut deepest, &mut cycle);
+        if let Some(ids) = cycle {
+            out.push(fail(
+                agent,
+                "sync_sub_agent_loop",
+                "subAgents",
+                format!(
+                    "These agents name each other as sub-agents: {}.",
+                    ids.join(", ")
+                ),
+            ));
+        } else if deepest > SUB_AGENT_MAX_DEPTH {
+            out.push(fail(
+                agent,
+                "sync_sub_agent_too_deep",
+                "subAgents",
+                "Sub-agents go more than three levels below this agent.".to_owned(),
+            ));
         }
     }
 }
@@ -333,6 +462,7 @@ pub(crate) fn cross_checks(
     overlay_offer_checks(union, &mut out);
     publish_gate(union, repository_evaluations, &mut out);
     crews(union, &mut out);
+    sub_agents(union, &mut out);
     memory(union, &mut out);
     out
 }
@@ -396,6 +526,38 @@ pub(crate) fn ingest_rules(union: &[Item], vocabulary: &VocabularySet) -> Vec<Fi
                     "sync_unknown_vocabulary_term",
                     "metadata",
                     format!("the part cites {code:?}, which is not in the vocabulary"),
+                ));
+            }
+        }
+    }
+    out
+}
+
+/// The read's reference rule over a written tree (CatalogueService.md §D7, CAT-MY-6): a reference
+/// resolves to a part of the same tree only when the referring part is a draft or the referred part
+/// is not. A part that is not a draft naming only draft parts here is withheld by the read with
+/// BROKEN_BORROWED_REFERENCE. Run only by `Checker::check_as_ingested`: an authoring draft's union
+/// mixes its draft parts with the repository's approved ones by design.
+// spec: ordin-desktop/components/CatalogueService#CAT-MY-6
+pub(crate) fn tree_reference_rule(union: &[Item]) -> Vec<Finding> {
+    let mut out = Vec::new();
+    let is_draft = |i: &Item| i.manifest.status_or_default().ok() == Some(PartStatus::Draft);
+    for item in union.iter().filter(|i| !is_draft(i)) {
+        for reference in item.manifest.references() {
+            let kind = relation_kind(&reference.relation);
+            let pool: Vec<&Item> = union
+                .iter()
+                .filter(|i| i.id() == reference.id && kind.is_none_or(|k| i.kind == k))
+                .collect();
+            if !pool.is_empty() && pool.iter().all(|i| is_draft(i)) {
+                out.push(fail(
+                    item,
+                    "sync_reference_to_draft",
+                    &reference.relation,
+                    format!(
+                        "it names {}, which is a draft here, and a part that is not a draft cannot use a draft",
+                        reference.id
+                    ),
                 ));
             }
         }

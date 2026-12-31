@@ -13,6 +13,8 @@ pub mod engineering;
 pub mod handover;
 pub mod identity;
 pub mod places;
+// Reached by module path only: `ordin_types::domain::register::…` (ST-TS-1).
+pub mod register;
 pub mod runs;
 pub mod server;
 

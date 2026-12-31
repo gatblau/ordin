@@ -1,0 +1,42 @@
+apiVersion: ai.enterprise/v1
+kind: vocabulary
+metadata:
+  id: urn:ordin:default:vocabulary:category
+  name: Category vocabulary
+  version: 1.3.0
+  owner: gatblau
+axis: category
+terms:
+  - code: coordination
+    description: "Coordinating a person's requests across agents and crews."
+    label: Coordination
+  - code: agent-building
+    description: "Describing people's work and building, reviewing and repairing agents from it."
+    label: Agent building
+  - code: documents
+    description: "Reading, summarising, comparing, drafting and rewriting documents."
+    label: Documents
+  - code: sdlc
+    description: Software delivery lifecycle workspaces and tooling.
+    label: SDLC
+  - code: discovery
+    description: Product / opportunity discovery.
+    label: Discovery
+  - code: compliance-review
+    description: Compliance and regulatory review.
+    label: Compliance review
+  - code: incident-mgmt
+    description: Incident response and management.
+    label: Incident management
+  - code: architecture
+    description: Architecture and design.
+    label: Architecture
+  - code: finance
+    description: "Finance and FP&A."
+    label: Finance
+  - code: risk
+    description: Risk assessment and management.
+    label: Risk
+  - code: brand-tech
+    description: Brand technology and marketing engineering.
+    label: Brand tech

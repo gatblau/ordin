@@ -1,6 +1,6 @@
 <script lang="ts">
   // A fixed list that loads its rows when it opens and again on each `workspace_changed` for its workspace.
-  import { onMount } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
 
   import type { IconName } from '../../icons/sprite';
   import type { BackendState } from '../../store/backend-state.svelte';
@@ -16,8 +16,10 @@
     icon?: IconName | undefined;
     tint?: string | undefined;
     emptyId?: string;
+    menu?: Snippet | undefined;
+    lead?: Snippet | undefined;
   }
-  let { backend, workspaceId, heading, load, onopen, icon, tint, emptyId }: Props = $props();
+  let { backend, workspaceId, heading, load, onopen, icon, tint, emptyId, menu, lead }: Props = $props();
 
   let loaded = $state<Loaded>({ rows: [], error: null });
   const revision = $derived(backend.workspaceRevision(workspaceId ?? ''));
@@ -39,4 +41,4 @@
   });
 </script>
 
-<FixedList {backend} {heading} rows={loaded.rows} error={loaded.error} {onopen} {icon} {tint} {...emptyId !== undefined ? { emptyId } : {}} onretry={() => void reload()} />
+<FixedList {backend} {heading} rows={loaded.rows} error={loaded.error} {onopen} {icon} {tint} {...emptyId !== undefined ? { emptyId } : {}} {...menu !== undefined ? { menu } : {}} {...lead !== undefined ? { lead } : {}} onretry={() => void reload()} />

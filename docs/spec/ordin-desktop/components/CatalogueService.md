@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (the bundled agents, CAT-REC-1; Approved by the user 2026-01-10) · amended January 2026 (the 10-repository limit, CAT-LIM-1; Approved 2026-01-29) · amended January 2026 (the shipped agents' tasks have titles and inputs, CAT-TF-1 to CAT-TF-4 and CAT-TF-6, ADR-119; Approved by the user January 2026) · amended January 2026 (the software-engineering agent offers the plan index, CAT-TF-5; Approved by the user January 2026) · amended January 2026 (the bundled catalogue is read again when its contents change, §A step 1 and migration 3, CAT-BND-1; user decision) · amended January 2026 (no sentence sends the person to IT; user decision) · amended 2026-02-28 (a result is never left in the agent's own folder, CAT-RES-1; Approved by the user 2026-02-28)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.92.0
+> **derivedFromHld:** 0.99.6
 > **Crate:** `ordin-catalogue` · **Build phase:** 6 · **Programs:** D P A
 > **Dependencies:** Organisation Profile, Project Service, Format Plug-ins, Checker, Agent Model, Journal
 
@@ -644,7 +644,7 @@ In-process only, with their callers:
 |---|---|
 | `start`, `subscribe` | the program (start); Package Catalogue (`subscribe`, §C–§D of its spec); Authoring Service (`subscribe`, its §K5 review follow-up) |
 | `sync_profile_repositories` | Setup Assistant (AgentRepositories step) |
-| `match_requirements` | Authoring Service (dossier sections). Ordin Host does not call the Catalogue Service; its agent searches go through the Package Catalogue's `find_agents` |
+| `match_requirements` | Authoring Service (role description sections). Ordin Host does not call the Catalogue Service; its agent searches go through the Package Catalogue's `find_agents` |
 | `search` (in-process) | Package Catalogue (`find_agents`); Authoring Service (agent-maker tool `catalogue_search`) |
 | `facets`, `part_history` | Authoring Service (agent-maker tools `catalogue_facets`, `artefact_get`) |
 | `part`, `draft_source` | Package Catalogue; Authoring Service (`part`: Foundry and tool `artefact_get`; `draft_source`: every draft check, its §E) |
@@ -1592,3 +1592,274 @@ None: a refused write is already a rules denial (RulesEngine.md K.1.1), and the 
 ### Gaps
 
 None. The 2,000-character cut of OH-RC-1 applies to a result given in the reply; plan 19 FU-004 tracks whether the person can read a longer one in full.
+
+## Amendment 2026-12-12 — A team folder's agents are an agent source (CAT-TA-1 to CAT-TA-7) (TeamKnowledgeService.md TW-SY-15; ADR-141; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("yes to all recommendations"; OQ-SY-1 settled: the team folder's `agents/` becomes an agent source). **derivedFromHld:** 0.99.1. Source: ADR-141 item 1 (*Agents*: a colleague gets the same agent even when it is not in their own agent repositories) and its amendment note of revision 0.99.1. Counterparts: `TeamKnowledgeService.md` TW-SY-15, `OrdinDesktop.md` DSK-TW-SY-4. Every other rule stays in force.
+>
+> Evidence read: `AgentRepository { id, display_name, host, repository, protected_branch, format, format_version, source, …, last_fetched_commit, clone_path, state }`; `RepositorySource { Profile, Person }`; `AgentFormat { Ordin, Apm }`; `Part { id, agent_repository_id, kind, identifier, version, file_path, commit, uses, … }`; `PartFiles(BTreeMap<String, Vec<u8>>)`; `SourceTree`, `detect(tree)`, `FormatPlugin::read`; `fetch_now`, `find_part`, `repository_by_ref`, `repository_ref`; `AgentRepositoryRef { ProfileKey, Address }`.
+
+- **CAT-TA-1 A third source.** `RepositorySource` gains `Team`. A `Team` repository is one folder of a team's repository: its `agents/` sub-folder. It is never offered for publishing or curating (`person_can_publish = false`, `person_can_curate = false`), is not listed in Settings › Agent repositories, and is counted against no repository limit (CAT-LIM).
+- **CAT-TA-2 `add_team_source(source: TeamAgentSource) -> Result<AgentRepository, CatalogueError>`** (new). `pub struct TeamAgentSource { pub host: String, pub repository: String /* owner/name */, pub branch: String, pub folder: String }`. Idempotent per `(host, repository, branch, folder)`. `display_name` = "Team agents — <repository> › <folder>"; `protected_branch` = `branch`; its `AgentRepositoryRef` is `Address("https://<host>/<repository>/tree/<branch>/<folder>/agents")` (`<folder>/` left out when `folder` is empty). The repository is fetched as any other (its own clone, the person's credentials, the fetch timeout and retries of the existing fetch); the tree read is `<folder>/agents/` only. Each direct sub-folder `agents/ordin/` and `agents/apm/` is one `SourceTree`, read with the plug-in of that `AgentFormat`; any other name is ignored. Parts are indexed as from any repository. Errors: as `add_repository` (`CAT_*` codes); a missing `agents/` folder is an empty repository, not an error.
+- **CAT-TA-3 `remove_team_source(source: TeamAgentSource) -> Result<(), CatalogueError>`** (new). State `Removed`, clone deleted; agent instances added from it keep running from their installed copy (as for a removed person's repository).
+- **CAT-TA-4 `agent_files(agent: PartId) -> Result<AgentFiles, CatalogueError>`** (new). `pub struct AgentFiles { pub format: AgentFormat, pub files: PartFiles }`: the `file_path` bytes, read from the repository's clone at each part's `commit`, of the agent part and of every part reached through `uses`, transitively, each once. Paths are relative to the repository's format root, so writing them under `agents/<format>/` reproduces a tree the format's plug-in reads. A part whose repository is not `Cloned`, or whose file is missing at its commit → `CAT_PART_UNREADABLE` (new). At most 500 files and 20 MiB in all → else `CAT_AGENT_TOO_LARGE` (new).
+- **CAT-TA-5 Callers.** `add_team_source`, `remove_team_source`, `agent_files` — the desktop program's `TeamAgents` implementation for the Team Knowledge Service (OrdinDesktop.md DSK-TW-SY-4). No Service API command calls them.
+
+| Condition | Code | Retryable |
+|---|---|---|
+| A part's file cannot be read from its clone | `CAT_PART_UNREADABLE` | no |
+| An agent's files exceed 500 files or 20 MiB | `CAT_AGENT_TOO_LARGE` | no |
+| The team repository cannot be fetched | the existing fetch codes | as they say |
+
+```gherkin
+Feature: Catalogue Service — a team folder's agents (CAT-TA)
+
+  Scenario: Happy path — a team source offers its agents (CAT-TA-2)
+    Given acme/supplier-team branch main holds knowledge/agents/ordin/ with the agent "Supplier analyst" 1.2.0
+    When add_team_source is called for folder "knowledge"
+    Then find_part on that repository finds "Supplier analyst" at 1.2.0
+
+  Scenario: Edge case — no agents folder (CAT-TA-2)
+    When add_team_source is called for a folder with no agents/
+    Then the repository is added with no parts and no error
+
+  Scenario: Happy path — an agent's files with its parts (CAT-TA-4)
+    Given the agent part A uses a skill S
+    When agent_files is called for A
+    Then it returns A's and S's files with paths of A's repository format
+
+  Scenario: Error — too large (CAT-TA-4)
+    Given an agent whose parts hold 25 MiB of files
+    When agent_files is called
+    Then it fails with CAT_AGENT_TOO_LARGE
+```
+
+### Data Model step 4 — team sources (CAT-TA-6, CAT-TA-7; amended 2026-12-12, approved by the user 2026-12-12)
+
+> Source: plan 42 Phase 9 found that `agent_repositories` (migration step 1) cannot hold a `Team` source: its `source` list allows `profile` and `person` only, it holds one `format` per row, it has no column for the team folder, and `ux_agent_repositories_host_repo` allows one live row per `(host, repository)`. The user approved this step on 2026-12-12 ("yes, amend the spec"). Evidence read: `crates/ordin-catalogue/src/sql/sqlite_v1.sql` to `sqlite_v3.sql`; the ingest reads one `FormatId::from(row.format)` per row (§A step 3).
+
+- **CAT-TA-6 One row per format folder** *(assumption, S6: chosen because the ingest of §A step 3 reads exactly one format per row, so no ingest path changes shape)*. `add_team_source` writes up to two `agent_repositories` rows for one `TeamAgentSource`, one per `AgentFormat` (`ordin`, `apm`), each with `source = 'team'`, `team_folder = folder`, `protected_branch = branch`, `signed_merges_required = NULL`, `person_can_publish = 0`, `person_can_curate = 0`, and the `display_name` of CAT-TA-2. Each row's tree read is `<folder>/agents/<format>/`. A row whose sub-folder is absent at the fetched commit is ingested as empty (no parts, `format_version = ''`, no error, and not `CAT_FORMAT_CHANGED`); when the sub-folder appears at a later commit, its detection sets `format_version`. The rows of one source share one clone (`clone_path`). Idempotence (CAT-TA-2) is per `(host, repository, branch, folder, format)`. `remove_team_source` sets both rows `removed` and deletes the clone once (CAT-TA-3). `agent_files` (CAT-TA-4) uses the format of the agent part's row.
+- **CAT-TA-7 Migration step 4**, `(4, "team agent sources", MIGRATION_4_SQL)` in the SQLite slice (the `postgres` slice stays empty, SA-RECON-06). A widening rebuild under DatabaseMigrations rule 12a: `source` gains `team`, the nullable column `team_folder` is added, the person/profile unique index keeps its columns but leaves team rows out, and a second unique index covers team rows. No value is narrowed. Inside the step's transaction, in this order:
+  1. Copy every table that refers to `agent_repositories` or to `parts` with `ON DELETE CASCADE` into a temporary table: `parts`, `part_dependencies`, `part_index`, `vocabulary_terms`, `withdrawn_list_entries`, `lifecycles`, `repository_fetches`.
+  2. Create `agent_repositories_v4` as below, and copy every row of `agent_repositories` into it (`team_folder` `NULL`).
+  3. Drop `agent_repositories` (its cascade empties the seven tables of item 1), and rename `agent_repositories_v4` to `agent_repositories`.
+  4. Restore the seven tables from their temporary copies, parents first (`parts`, then the others), and drop the temporary tables. `part_search` holds no reference and is not touched; part ids are unchanged, so its rows stay valid.
+  5. Recreate the two indexes below. `PRAGMA foreign_key_check` must return nothing before commit.
+
+```sql
+-- catalogue migration 4 (MigrationStep (4, "team agent sources", <this SQL>)); shape of the new table and indexes
+CREATE TABLE agent_repositories_v4 (
+  id TEXT PRIMARY KEY,
+  display_name TEXT NOT NULL CHECK (length(display_name) BETWEEN 1 AND 120),
+  host TEXT NOT NULL,
+  repository TEXT NOT NULL,
+  protected_branch TEXT NOT NULL,
+  format TEXT NOT NULL CHECK (format IN ('ordin','apm')),
+  format_version TEXT NOT NULL,
+  source TEXT NOT NULL CHECK (source IN ('profile','person','team')),
+  signed_merges_required INTEGER,
+  person_can_publish INTEGER NOT NULL,
+  person_can_curate INTEGER NOT NULL,
+  last_fetched_commit TEXT,
+  profile_key TEXT,
+  clone_path TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('named','cloned','dropped','removed')),
+  added_at TEXT NOT NULL,
+  ordin_version TEXT,
+  bundled_digest TEXT,
+  team_folder TEXT,                          -- team rows only; '' is the repository root
+  CHECK ((source = 'profile') = (signed_merges_required IS NOT NULL)),
+  CHECK ((source = 'team') = (team_folder IS NOT NULL))
+);
+-- after the rename:
+CREATE UNIQUE INDEX ux_agent_repositories_host_repo ON agent_repositories(host, repository)
+  WHERE state IN ('named','cloned') AND source <> 'team';
+CREATE UNIQUE INDEX ux_agent_repositories_team ON agent_repositories(host, repository, protected_branch, team_folder, format)
+  WHERE state IN ('named','cloned') AND source = 'team';
+```
+
+The team index carries `protected_branch` and `format` as well as `(host, repository, team_folder)`: CAT-TA-2 is idempotent per branch and folder, and CAT-TA-6 keeps one row per format. A team source and a person's repository at the same `(host, repository)` do not collide, because each index leaves the other's rows out.
+
+Rollback: the step widens one `CHECK` list, adds one nullable column and one `CHECK` that every existing row satisfies (`source` is never `team` and `team_folder` is `NULL`), and narrows no value. It drops and recreates `agent_repositories` as a widening rebuild under DatabaseMigrations rule 12a; the cascading children are copied to temporary tables and restored, and the scenario *migration 4 keeps every repository and part* is the rule's migration test. Rollback is the backup copy of DatabaseMigrations step 7, restored with the previous program, which refuses the migrated file with `JRNL_SCHEMA_NEWER`. The step is not destructive: no row or column is lost.
+
+Error rows: none added. A failure inside the step is the migration runner's existing failure (DatabaseMigrations), and the transaction leaves the database at step 3.
+
+```gherkin
+Feature: Catalogue Service — team agent sources in the data model (CAT-TA-6, CAT-TA-7)
+
+  Scenario: Migration — migration 4 keeps every repository and part (CAT-TA-7)
+    Given a catalogue database at step 3 holding the bundled row, one profile repository and one person's repository
+    And those repositories hold parts, part dependencies, part index rows, vocabulary terms, withdrawn-list entries, lifecycles and fetch records
+    When migration step 4 runs
+    Then the row count of every one of those tables is unchanged
+    And every part keeps its id and part_search still finds it
+    And PRAGMA foreign_key_check returns nothing
+    And every agent_repositories row has team_folder NULL
+
+  Scenario: Happy path — a team source beside a person's repository of the same address (CAT-TA-7)
+    Given the person's repository acme/supplier-team is in state cloned
+    When add_team_source is called for acme/supplier-team branch main folder "knowledge"
+    Then a team row is added with no unique-index failure
+
+  Scenario: Happy path — one row per format (CAT-TA-6)
+    Given acme/supplier-team branch main holds knowledge/agents/ordin/ and no knowledge/agents/apm/
+    When add_team_source is called for folder "knowledge"
+    Then two team rows exist, format ordin with the folder's parts and format apm with no parts
+    And no CAT_FORMAT_CHANGED is recorded
+
+  Scenario: Edge case — the same source twice (CAT-TA-6)
+    Given add_team_source was called for acme/supplier-team branch main folder "knowledge"
+    When it is called again with the same source
+    Then the same rows are returned and no row is added
+
+  Scenario: Edge case — two folders of one repository (CAT-TA-7)
+    When add_team_source is called for folders "team-a" and "team-b" of acme/shared on branch main
+    Then four team rows exist and neither call fails
+```
+
+### Gaps
+
+None. (SPEC-GAP-45, raised by plan 42 Phase 9, is closed by CAT-TA-6 and CAT-TA-7.)
+
+## Amendment 2026-12-13 — A folder's browser address names its repository (CAT-TA-8) (decision 112; Approved)
+
+> **Status:** Approved by the user 2026-12-13 ("yes, add the sync fixes to phase 20"). **derivedFromHld:** 0.99.6.
+
+- **CAT-TA-8** `repository_by_ref` with an `Address` whose path holds `/tree/` (GitHub `owner/name/tree/<branch>/<folder>`, GitLab `owner/name/-/tree/<branch>/<folder>`) reads the repository as the part before `/tree/` (a trailing `/-` dropped). No matching row → none, so a team source's caller adds it (CAT-TA-2). Before, such an address was refused `AREPO_NAME_INVALID` and the team's agents folder never became a source.
+
+```gherkin
+  Scenario: Edge case — a folder address (CAT-TA-8)
+    When repository_by_ref is called with "https://github.com/owner/team-space/tree/main/agents"
+    Then it answers none, not AREPO_NAME_INVALID
+```
+
+## Amendment 2026-12-15 — A sub-agent-only agent is not in the agent library (CAT-SA-1) (ADR-143; Approved)
+
+> **Status:** Approved by the user 2026-12-15 ("apply recommendations"). **derivedFromHld:** 0.99.16. Amends `search` (`crates/ordin-catalogue/src/library.rs`). Counterparts: AgentModel.md AM-SA-2; PackageCatalogue.md PKG-SA-1.
+
+- **CAT-SA-1** `search` leaves out every WorkspaceProfile whose `usage` is `SubAgentOnly`, before paging, whatever the query. `part` still returns it, so a parent's card can name it.
+
+```gherkin
+Feature: CAT-SA-1
+  Scenario: Edge — the reviewer is not listed
+    Given the library holds the agent builder and the builder reviewer (usage sub-agent-only)
+    When the person searches the library with no query
+    Then the agent builder is listed and the builder reviewer is not
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-16 — The person's own "My agents" repository (CAT-MY-1 to CAT-MY-4) (ADR-145; Approved by the user 2026-12-16)
+
+> *Found on macOS, 2026-12-16:* a passed builder run could not become an agent: the catalogue reads only https repositories.
+
+- **CAT-MY-1 A fourth source.** `RepositorySource` gains `Local`. There is at most one `Local` repository: display name *My agents* (`catalogue-my-agents`), `host` = `local`, `repository` = `my-agents`, `protected_branch` = `main`, `format` = `Ordin`, `person_can_publish = false`, `person_can_curate = false`, `clone_path` = `<app data>/agent-repositories/local/my-agents`. It is counted against no repository limit (CAT-LIM), is listed in Settings › Agent repositories without **Remove**, and its `AgentRepositoryRef` is `Address("local:my-agents")`.
+- **CAT-MY-2 `my_agents() -> Result<AgentRepository, CatalogueError>`** (new). Idempotent: makes the folder (`0700`), `git init -b main` and an empty first commit when absent, inserts the row in state `Cloned`, and returns it. Fetching a `Local` repository reads its own `HEAD`; it never contacts a remote.
+- **CAT-MY-3 `add_local_agent(folder: &Path) -> Result<PartId, CatalogueError>`** (new). `folder` holds a `models/` tree in the Ordin format with exactly one WorkspaceProfile. Calls `my_agents()`, copies every file under `folder/models/` into the clone at the same relative path (replacing files of the same path, leaving others), commits them as "Add <profile name>" (author *Ordin*, the person's git identity not used), ingests the repository, and returns the WorkspaceProfile's `PartId`. Paths are validated as repository-relative (no `..`, no `.git`). No WorkspaceProfile, or more than one → `CAT_LOCAL_AGENT_INVALID` (new, permanent); more than 500 files or 20 MiB → `CAT_AGENT_TOO_LARGE`; a git or file failure → `CAT_LOCAL_WRITE_FAILED` (new, retryable). The profile is read from the commit just made; a part the format plug-in refuses → `CAT_LOCAL_AGENT_INVALID` naming its path in the detail.
+- **CAT-MY-4 Callers.** `my_agents`, `add_local_agent` — the desktop program's implementation of the Authoring Service's `LocalAgents` port (AB-MY-1). No Service API command calls them directly.
+
+| Condition | Code | Retryable |
+|---|---|---|
+| The folder holds no WorkspaceProfile, or more than one, or a part the format refuses | `CAT_LOCAL_AGENT_INVALID` | no |
+| Writing or committing in *My agents* fails | `CAT_LOCAL_WRITE_FAILED` | yes |
+| More than 500 files or 20 MiB | `CAT_AGENT_TOO_LARGE` | no |
+
+```gherkin
+Feature: Catalogue Service — My agents (CAT-MY)
+  Scenario: Happy path — a built agent is added
+    Given no My agents repository
+    When add_local_agent is called with a folder holding one WorkspaceProfile
+    Then My agents is made with one commit adding the files
+    And the profile is offered in the library from "My agents"
+  Scenario: Edge — the same agent again
+    When add_local_agent is called again with changed files
+    Then a second commit replaces them and the profile's commit changes
+  Scenario: Error — no profile
+    When the folder holds no WorkspaceProfile
+    Then the call fails with CAT_LOCAL_AGENT_INVALID and nothing is committed
+```
+
+
+## Amendment 2026-12-17 — A withheld agent is refused with its reason (CAT-MY-5; amends CAT-MY-3) (user decision 2026-12-17: a passed builder run was refused by **Add to my agents** with no reason shown; Approved 2026-12-17)
+
+- **CAT-MY-5 A withheld agent is not added.** After `add_local_agent` commits and ingests the folder, when the read did not offer the added WorkspaceProfile, the call resets *My agents* to the commit it held before, ingests it again, and fails with `CAT_LOCAL_AGENT_INVALID` (not retryable). The detail names the parts of the added folder a Checker finding withheld, each as "<part name>: <the finding's detail>" (the identifier when the part has no name), at most three joined by "; "; when no part of the folder carries a finding, it is "<profile name>: <the profile's reason>". The ingest keeps, for each repository, the parts its last read withheld with the reason code and, when a Checker finding withheld the part, the finding's detail; nothing about this is stored in the datastore.
+
+```gherkin
+Feature: Catalogue Service — a withheld agent (CAT-MY-5)
+  Scenario: Error — the agent's control loop names an unknown strategy
+    Given a folder whose agent's control loop has a strategy no vocabulary in the folder holds
+    When add_local_agent is called
+    Then the call fails with CAT_LOCAL_AGENT_INVALID, the detail starts with the loop's name and gives the Checker's reason
+    And My agents holds only what it held before
+```
+
+## Amendment 2026-12-17 — A draft may use a draft of the same commit; a broken reference is named (CAT-MY-6, CAT-MY-7; amend §D7 step 7, CAT-MY-5) (user decision 2026-12-17: a passed builder run, Deep Research, was refused by **Add to my agents** with "Deep Research: BROKEN_BORROWED_REFERENCE"; Approved 2026-12-17)
+
+> *Found on macOS, 2026-12-17:* every part a builder run writes has `metadata.status: draft`, and the read of the commit resolved a reference to a part of the same commit only when the target was not a draft. Every reference of the agent — the profile's `systemRole`, `defaultMode`, `controlLoop`, rules, commands and the rest, and the loop's `modes` entry `urn:ordin:deep-research:modes:work` — fell through to the other repositories, was not found, and withheld the part with `BROKEN_BORROWED_REFERENCE`. The refusal gave the code only.
+
+- **CAT-MY-6 Drafts use drafts (amends §D7 step 7).** When step 7 resolves a reference of a part to the parts of the commit being read, a part whose status is `draft` may resolve to a `draft` part of that commit; a part whose status is not `draft` resolves only to parts that are not drafts, as before, and otherwise falls through to the other repositories (§L order). The highest semantic version among the eligible parts wins. This is the rule a package import and a draft worktree already follow (FormatPlugins.md, step 12 `resolve`; §M2): a tree written as drafts is self-contained, and its drafts are not offered to a part that is not one. Rejected: *write the builder's parts as approved* — status is the author's statement about a part, and *My agents* is the person's own unreviewed work; marking it approved would claim a review that never happened, and would let an approved part elsewhere borrow it. The Checker's `check_as_ingested` reports a part that is not a draft naming only draft parts of the tree as `sync_reference_to_draft` (Failure), so a builder run fails on it before the read would withhold it (AuthoringService.md AB-MY-6).
+- **CAT-MY-7 A broken reference is named (amends CAT-MY-5).** A part withheld with `BROKEN_BORROWED_REFERENCE` keeps, as its detail, "it names <identifier>, which is not an offered part here or in any repository ordin reads". CAT-MY-5 gives that detail as "<part name>: <detail>", so the refusal says which reference is missing in place of the code alone.
+
+```gherkin
+Feature: Catalogue Service — drafts use drafts (CAT-MY-6, CAT-MY-7)
+  Scenario: Happy path — a builder run of draft parts is added
+    Given the folder of a passed builder run whose every part is a draft
+    When add_local_agent is called
+    Then the agent's profile is offered from "My agents"
+  Scenario: Error — a part that is not a draft uses a draft
+    Given the same folder with the profile's status removed
+    When add_local_agent is called
+    Then the call fails with CAT_LOCAL_AGENT_INVALID, the detail starts with "Deep Research: " and names the draft part's identifier
+    And My agents holds only what it held before
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-17 — A passed builder run is added as approved (CAT-MY-8; amends CAT-MY-3, CAT-MY-6) (user decision 2026-12-17: the added Deep Research agent was refused at install with `RES_ROOT_NOT_APPROVED`, "This agent could not be added safely."; Approved 2026-12-17)
+
+> *Found on macOS, 2026-12-17:* after CAT-MY-6 the agent was offered from *My agents*, but every part was still `draft`, and the Resolver builds a workspace's agent only from a root that is not a draft.
+
+- **CAT-MY-8 Added as approved.** `add_built_agent(folder)` is `add_local_agent` for the folder of a passed builder run: before the commit, each file's manifest `metadata.status: draft` (a YAML file, or a Markdown file's front matter; a key of `metadata` itself only, never a nested key or a body) is written as `status: approved`. The run's folder is not changed. The passed run's review and the person's explicit **Add to my agents** are the approval; this supersedes the *Rejected* note of CAT-MY-6 for that path only. Only the Authoring Service's Add to my agents (AuthoringService.md AB-MY-7) calls it; `add_local_agent` keeps every status as written, so no other folder approves itself. Approved parts naming approved parts of the same commit resolve under §D7 step 7 as before; the content digest is taken over the committed bytes, so it describes the approved copy.
+
+```gherkin
+Feature: Catalogue Service — a built agent is approved (CAT-MY-8)
+  Scenario: Happy path — the Deep Research run is added and resolves
+    Given the folder of the passed Deep Research run, every part a draft
+    When add_built_agent is called
+    Then every committed part states status approved
+    And the Resolver builds the agent without allowing a draft root
+    And the run's folder is byte-for-byte unchanged
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — My agents changes part by part (CAT-GR-1 to CAT-GR-4) (ADR-153; extends CAT-MY-3)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. **derivedFromHld:** 0.99.42 (ADR-153, decision 150). Callers: the desktop program's `LocalAgents` port for the Authoring Service (AB-GR-5).
+
+- **CAT-GR-1 `change_my_agents(change: LocalChange) -> Result<LocalCommit, CatalogueError>`** (new). `LocalChange { put: Vec<(RelativePath, String)>, remove: Vec<RelativePath>, title: String /* 1–72 chars */, record: ChangeRecord }`; at least one entry in `put` or `remove`; paths under `models/`, no `..`, no `.git`; the limits of `CAT_AGENT_TOO_LARGE`. In one commit it writes the files, removes the named ones, and adds the record file. The message is `title`, an empty line, and `Change: <record file>`. Then the repository is read again; a part or profile offered before and withheld now → the commit is taken back as CAT-MY-5 does, `CAT_LOCAL_AGENT_INVALID` with the part and reason. `LocalCommit { commit: String, record: RelativePath }`. `add_built_agent` writes a record the same way.
+- **CAT-GR-2 The change record.** `.ordin/changes/<yyyy-mm-dd>-<slug>.md`, slug from the title (`[a-z0-9-]`, 1–60 characters; a taken name gains `-2`, `-3`). Sections: *What was noticed*, *Cause*, *How often*, *What changes*, *Why this way*, *What it may do and read* (always stated). `ChangeRecord` has one text of 1–1,000 characters for each. Files under `.ordin/` are never read as parts.
+- **CAT-GR-3 `my_agents_history(cursor) -> Page<LocalChangeView>`** (new): newest first, 50 a page, `{ commit, at, title, record: Option<ChangeRecord>, undone_by: Option<String>, can_undo }`. `can_undo` is false when a later commit changed one of the same files.
+- **CAT-GR-4 `undo_my_agents(commit, reason) -> Result<LocalCommit, CatalogueError>`** (new): a new commit that puts the files back byte for byte as they were before `commit`, with its own record. A later change to one of the same files → `CAT_UNDO_BLOCKED` naming the later change. The record of the undone change stays.
+
+| Condition | Code | Retryable |
+|---|---|---|
+| A later change touched the same files | `CAT_UNDO_BLOCKED` | no |
+| The commit is not in *My agents* | `CAT_CHANGE_UNKNOWN` | no |
+
+```gherkin
+Feature: My agents, part by part (CAT-GR)
+  Scenario: Happy path — one skill is added, changed, moved and removed
+    Then there are four commits and each message names its record
+  Scenario: Edge case — undo gives the same bytes
+    Given a move of one skill between two agents
+    When it is undone
+    Then every file under models/ equals its content before the move
+  Scenario: Error path — undo after a later change
+    Then the call fails with CAT_UNDO_BLOCKED and nothing changes
+  Scenario: Error path — a change that breaks another agent
+    Given a removal of a skill that a second agent refers to
+    Then the call fails with CAT_LOCAL_AGENT_INVALID and My agents is as before
+```
+
+**Gaps:** None.

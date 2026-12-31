@@ -14,6 +14,8 @@
 //! the person presses Continue.
 #![forbid(unsafe_code)]
 
+mod autonomy;
+mod change;
 mod coordinated;
 mod dispatch;
 mod driver;
@@ -21,15 +23,22 @@ mod error;
 mod guard;
 mod orchestrator;
 mod plan;
+mod rules;
 mod saved;
 mod store;
 mod types;
 
+pub use autonomy::{parse_options, reason_name, usable, MAX_OPTIONS_REPLY, OPTIONS_REQUEST};
+pub use dispatch::MAX_ANSWERS_PER_STEP;
 pub use error::{CrewError, ALL_CODES};
 pub use orchestrator::CrewOrchestrator;
+pub use rules::{basis_kind, decide_by_rules};
 pub use types::{
-    AgentAvailability, AnsweredBy, CheckVerdict, CodingStepStart, Coordinator, CoordinatorError,
-    CoordinatorTurn, CrewHost, CrewInput, CrewInputValue, CrewMode, CrewOutcome, CrewStart,
-    CrewToolCall, CrewView, LimitLowered, MemberAnswer, PathDecision, PersonQuestion,
-    PersonQuestionKind, PlanCheck, PlanProblem, StepOutcome, TakeOverReason,
+    AgentAvailability, AnsweredBy, AskedPersonReason, ChangeDelivery, ChangedChoice, CheckVerdict,
+    ChoiceNote, CodingStepStart, Coordinator, CoordinatorError, CoordinatorTurn, CrewHost,
+    CrewInput, CrewInputValue, CrewMode, CrewOutcome, CrewStart, CrewToolCall, CrewView,
+    DecisionBasis, DecisionSources, Favours, Guideline, GuidelineVerdict, LimitLowered,
+    MemberAnswer, MemberOption, OptionVerdict, OptionsJudgement, PathDecision, PersonQuestion,
+    PersonQuestionKind, PlanCheck, PlanProblem, PrincipleVerdict, RuleOutcome, StepOutcome,
+    TakeOverReason,
 };

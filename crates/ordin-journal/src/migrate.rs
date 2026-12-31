@@ -91,6 +91,16 @@ pub const MIGRATIONS: ModuleMigrations = ModuleMigrations {
             "the hosted run start keeps ordin's name",
             include_str!("sql/sqlite_v5.sql"),
         ),
+        (
+            6,
+            "dashboards keep the report got from the team",
+            include_str!("sql/sqlite_v6.sql"),
+        ),
+        (
+            7,
+            "leanix changes are external actions",
+            include_str!("sql/sqlite_v7.sql"),
+        ),
     ],
     postgres: &[
         (
@@ -117,6 +127,16 @@ pub const MIGRATIONS: ModuleMigrations = ModuleMigrations {
             5,
             "the hosted run start keeps ordin's name",
             include_str!("sql/postgres_v5.sql"),
+        ),
+        (
+            6,
+            "dashboards keep the report got from the team",
+            include_str!("sql/postgres_v6.sql"),
+        ),
+        (
+            7,
+            "leanix changes are external actions",
+            include_str!("sql/postgres_v7.sql"),
         ),
     ],
 };

@@ -156,9 +156,9 @@ describe('Sign-ins lists every service (finding 1, 16, 17)', () => {
     model.token = '   ';
     await model.saveGitlabToken();
     expect(t.transport.sentOf('identity.save_gitlab_token')).toEqual([]);
-    const out = text(clean(html(SignIns, { backend: t.state, model })));
-    expect(out).toContain('Paste a token first.');
-    expect(out).toContain('Save token');
+    const drawn = clean(html(SignIns, { backend: t.state, model }));
+    expect(text(drawn)).toContain('Paste a token first.');
+    expect(drawn).toContain('aria-label="Save token"');
   });
 
   it('Error path — an empty mail password is not sent and says so; Show becomes Hide (finding 46)', async () => {
@@ -361,11 +361,12 @@ describe('Settings › Slack (finding 27, 28, 29)', () => {
     const model = new SlackModel(t.handle);
     await model.load();
     model.ownAppOpen = true;
-    const out = text(clean(html(Slack, { backend: t.state, model })));
+    const markup = clean(html(Slack, { backend: t.state, model }));
+    const out = text(markup);
     expect(out).toContain("Client ID (on your app's Basic Information page)");
     expect(out).toContain('App description to copy');
-    expect(out).toContain('Copy');
-    expect(out).toMatch(/Connect Cancel/);
+    expect(markup).toContain('aria-label="Copy"');
+    expect(markup).toMatch(/aria-label="Connect"[\s\S]*aria-label="Cancel"/);
   });
 });
 

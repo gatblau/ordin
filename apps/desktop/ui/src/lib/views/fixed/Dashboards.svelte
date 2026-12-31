@@ -7,6 +7,7 @@
   // spec: ordin-desktop/components/ScreensModule#SM-DB-3
   // spec: ordin-desktop/components/ScreensModule#SM-DB-4
   // spec: ordin-desktop/components/ScreensModule#SM-DB-8
+  // spec: ordin-desktop/components/ScreensModule#SM-TW-SY-10
   import { answers, answersAll } from '../../backend/groups';
   import { formatDate, formatTime } from '../../format/intl';
   import { t } from '../../i18n/fluent';
@@ -25,7 +26,7 @@
   let { backend, workspaceId, instance }: ScreenProps = $props();
   const app = appOrNull();
   // svelte-ignore state_referenced_locally
-  const page = instance === null || workspaceId === null ? null : new DashboardPage(backend.handle, workspaceId, instance, answersAll(backend, ['reports.list', 'reports.get']));
+  const page = instance === null || workspaceId === null ? null : new DashboardPage(backend.handle, workspaceId, instance, answersAll(backend, ['reports.list', 'reports.get']), answers(backend, 'dashboards.newest_report'));
   const revision = $derived(backend.workspaceRevision(workspaceId ?? ''));
   const exportable = $derived(canExport(backend));
   let menuOpen = $state(false);
@@ -76,7 +77,7 @@
       </div>
       <ErrorLine error={exportError} />
       <p class="secondary">
-        {t('dashboard-kept-on', { date: formatDate(page.dashboard.kept_at) })}{#if page.report !== null} · {t('dashboard-as-of', { time: `${formatDate(page.report.as_of)}, ${formatTime(page.report.as_of)}` })}{/if}
+        {t('dashboard-kept-on', { date: formatDate(page.dashboard.kept_at) })}{#if page.report !== null}{@const time = `${formatDate(page.report.as_of)}, ${formatTime(page.report.as_of)}`} · {page.report.refreshed_by === null ? t('dashboard-as-of', { time }) : t('dashboard-refreshed-by', { name: page.report.refreshed_by, time })}{/if}
       </p>
     {:else if page.loaded && page.error === null}
       <p>{t('dashboard-gone')}</p>

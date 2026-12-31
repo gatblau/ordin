@@ -397,6 +397,10 @@ impl ProjectService {
             json!({ "project_id": project_id.to_string(), "commit": summary.commit }),
         )
         .await;
+        // spec: ordin-desktop/components/ProjectService#PRJ-FBR-7
+        if let Err(error) = self.merge_committed(project_id).await {
+            crate::log::background_failed("merge_committed", error.code());
+        }
         self.tell_terminal(
             terminal,
             &[
@@ -464,6 +468,7 @@ impl ProjectService {
             })
             .await
             .map_err(|error: FileError| file_failed(error))?;
+        self.person_saved(project_id, path);
         Ok(version.id)
     }
 }

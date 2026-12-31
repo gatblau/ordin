@@ -1,6 +1,6 @@
 # SPEC: Session Supervisor
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (the person's own input, SA-SUP-INPUT-01; the current pause for a late subscriber, SA-SUP-PAUSE-01; approved by the user on 2026-01-10) · amended January 2026 (`RunView.workspace_id` and `RunView.task`, SUP-REC-1; Approved by the user January 2026) · amended January 2026 (several named values in one command run, SUP-TF-1, ADR-119; Approved by the user January 2026) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-12-06 (at most three coding runs at once, SUP-CODE-1 to SUP-CODE-5; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-133: a task's summary and the one question, SUP-ASK-1 to SUP-ASK-5; Approved by the user 2026-12-06) · amended 2026-12-06 (a run's row keeps its coding task, SUP-CODE-6 to SUP-CODE-8; Approved by the user 2026-12-06) · amended 2026-12-06 (`RunView` carries the coding task, SUP-CODE-9; Approved by the user 2026-12-06)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (the person's own input, SA-SUP-INPUT-01; the current pause for a late subscriber, SA-SUP-PAUSE-01; approved by the user on 2026-01-10) · amended January 2026 (`RunView.workspace_id` and `RunView.task`, SUP-REC-1; Approved by the user January 2026) · amended January 2026 (several named values in one command run, SUP-TF-1, ADR-119; Approved by the user January 2026) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-12-06 (at most three coding runs at once, SUP-CODE-1 to SUP-CODE-5; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-133: a task's summary and the one question, SUP-ASK-1 to SUP-ASK-5; Approved by the user 2026-12-06) · amended 2026-12-06 (a run's row keeps its coding task, SUP-CODE-6 to SUP-CODE-8; Approved by the user 2026-12-06) · amended 2026-12-06 (`RunView` carries the coding task, SUP-CODE-9; Approved by the user 2026-12-06) · amended 2026-12-08 (ADR-138: the one question goes to a harness that can answer it, SUP-ASK-6; Approved by the user 2026-12-08)
 > **Mode:** greenfield
 > **derivedFromHld:** 0.92.0
 > **Crate:** `ordin-session-supervisor` · **Build phase:** 3 · **Programs:** D P A
@@ -187,7 +187,7 @@ pub struct StartRequest {
     pub started_by_person: bool,
     /// A stepped-up level chosen by the caller (Crew Orchestrator retry, ADR-062); None asks the Usage Planner.
     pub model_override: Option<LevelChoice>,
-    /// The coding task whose worktree the run works in (engineering mode; Project Service).
+    /// The coding task whose feature branch the run works on, in the project folder (engineering mode; Project Service; ADR-136).
     pub coding_task_id: Option<CodingTaskId>,
 }
 
@@ -1286,3 +1286,108 @@ Feature: A run's row keeps its coding task (SUP-CODE-6 to SUP-CODE-8)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-07 — Coding runs no longer have a worktree (SUP-FBR-1) (ADR-136; plan 34 Phase 1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed"). Source: ADR-136, which supersedes ADR-053's worktree per coding task (ProjectService.md PRJ-FBR-1 to PRJ-FBR-14).
+
+- **SUP-FBR-1** SUP-CODE-8's "its harness starts in the coding task's worktree" reads "its harness starts in the coding task's project folder, on its feature branch". Before a queued run with a coding task is started again at recovery, the Supervisor asks `CodingTaskClaim::claim(coding_task_id)`, which the program sets with `set_coding_task_claim` and the Project Service answers (`claim_requeued_run`): true when the task is still `working`, which also keeps it from PRJ-FBR-11's ending; false ends the run as interrupted, as a queued run with no task row is. Without a claim set, every queued coding run starts again, as before.
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-08 — The one question goes to a harness that can answer it (SUP-ASK-6) (ADR-138; Approved 2026-12-08)
+
+> **Status:** Approved by the user 2026-12-08 ("approve"). **derivedFromHld:** 0.96.0. Counterparts: OrdinHost.md OH-SUB-5; CopilotLocalAdapter.md CPA-ASK-1 to CPA-ASK-4. Evidence read: `crates/ordin-session-supervisor/src/supervisor.rs` (`ask_once` calls `self.adapter(self.config.local_adapter)` only); the smoke test of 2026-12-08 (`ordin_host.subject_unread` {reason: `unavailable`} after 0 ms with the Copilot command line as the local harness, whose adapter keeps RA-ASK's default `VerbNotOffered`).
+
+- **SUP-ASK-6 The other harness answers when the first cannot.** In SUP-ASK-1, when the first adapter answers `VerbNotOffered { verb: Ask }` or `SignedOut`, `ask_once` asks the other local harness's adapter (Claude Code or the Copilot command line) once, when it is installed and signed in, with the same `ctx.deadline`: the 10 s bound covers both tries. Any other error, or the second adapter's error, is returned as today. Logged `debug` `supervisor.ask_fallback` {from, to, outcome}; never the question or the answer.
+
+### Error Table (additions)
+
+| Condition | Result | Code |
+|---|---|---|
+| First adapter `VerbNotOffered` or `SignedOut`, the other harness not installed or signed out | The first adapter's error | the adapter's code |
+| First adapter `VerbNotOffered`, the other answers | Its answer | — |
+
+```gherkin
+Feature: The one question goes to a harness that can answer it (SUP-ASK-6)
+
+  Scenario: Happy path — Claude Code answers for Copilot
+    Given the local harness is the Copilot command line, which does not offer Ask
+    And Claude Code is installed and signed in
+    When ask_once is called
+    Then Claude Code's adapter answers within the same 10 s
+
+  Scenario: Error — no harness can answer
+    Given only the Copilot command line is installed and it does not offer Ask
+    When ask_once is called
+    Then VerbNotOffered is returned at once
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-15 — A parent run waits for its sub-agents (SUP-SA-1 to SUP-SA-5) (ADR-143; Approved)
+
+> **Status:** Approved by the user 2026-12-15 ("a parent should not finish before the subagent … the subagent could be seen as a subprocess of the parent"). **Mode:** greenfield. **derivedFromHld:** 0.99.16. Amends `submit_task`, the run's end (section E) and resume (section F) in `crates/ordin-session-supervisor/src/supervisor.rs`; `Task` and `RunPauseReason` in `crates/ordin-types/src/domain/runs.rs`. Counterparts: OrdinHost.md OH-SA-3, OH-SA-4 (as amended below).
+
+- **SUP-SA-1 The link.** `Task` gains `delegated_by: Option<RunId>` (`#[serde(skip_serializing_if = "Option::is_none")]`, absent on every earlier task). The Supervisor stores it with the run and answers `children(run_id) -> Vec<RunId>` for runs not yet in a final state.
+- **SUP-SA-2 Waiting is a pause.** `RunPauseReason` gains `SubAgents`. When a run's session ends its turn while `children(run_id)` is not empty, the run does not complete: it becomes `Paused` with reason `SubAgents`, and its session is kept as for any pause. The person sees the existing paused label with the sentence "Waiting for <n> of its own agents to finish."
+- **SUP-SA-3 Resuming with the reports.** When the last child reaches a final state, the Supervisor resumes the parent's session, by the same path as `resume_with_decision`, with one turn holding each child's end report (the text Ordin receives for a delegated run), oldest first. The parent then continues and may delegate again; it completes only when its turn ends with no live child.
+- **SUP-SA-4 The parent's limits.** The time spent paused for `SubAgents` counts against the parent's own time limit. When the parent reaches a limit, is cancelled, fails or is interrupted, every live child (and theirs, deepest first) is cancelled: state `Cancelled`, with the journal event `sup_run_cancelled { run_id, reason: "parent_ended" }`. A child never outlives its parent.
+- **SUP-SA-5 After a restart.** A parent `Paused(SubAgents)` at shutdown is recovered as paused; its children are recovered as every run is (OH restart recovery). If after recovery it has no live child, it is resumed at once with the reports of the children that ended.
+
+```gherkin
+Feature: A parent waits for its sub-agents (SUP-SA-1 to SUP-SA-5)
+  Scenario: Happy path — the parent waits, then continues
+    Given the builder's run delegated to its reviewer
+    When the builder's turn ends while the reviewer is running
+    Then the builder's run is Paused with reason SubAgents
+    And when the reviewer's run completes the builder's session receives its report and continues
+  Scenario: Edge — no children, normal end
+    Given a run with no live child
+    When its turn ends
+    Then it completes as before
+  Scenario: Error — the parent reaches its time limit
+    Given the builder is paused for SubAgents and reaches its time limit
+    Then the reviewer's run is Cancelled with reason parent_ended
+    And the builder's run is StoppedAtLimit
+  Scenario: Edge — restart while waiting
+    Given the builder is paused for SubAgents and Ordin restarts
+    Then the builder is still paused and resumes when the reviewer ends
+```
+
+**Gaps:** None.
+
+### Correction 2026-12-16 to SUP-SA-2 and SUP-SA-3 — the parent waits inside its turn (Approved)
+
+> **Status:** Approved by the user 2026-12-15 ("go with C, run the check first"). The check (plan step 4a's spike, 2026-12-16, Windows build machine, Claude Code 2.1.316 against a stand-in model): an MCP tool call held open 1,200 s returned its result to the same session, which continued; a `Stop` hook answering `{"decision":"block","reason":…}` made the session take another turn with the reason. A session cannot be resumed after its turn has ended (adapters refuse `resume` unless paused mid-turn), so SUP-SA-2 and SUP-SA-3 as first written are withdrawn. `RunPauseReason::SubAgents` is withdrawn; SUP-SA-1, SUP-SA-4 and SUP-SA-5 stand.
+
+- **SUP-SA-2 (corrected) Waiting is a tool call.** The parent waits by calling `wait_for_sub_agents` (OrdinHost.md OH-SA-6). While that call is open the run stays `Running`, its idle timer is suspended (`IDLE_TIMEOUT_SECS` does not apply), and the Supervisor marks it with `set_waiting(run_id, n)` / `clear_waiting(run_id)`; the run view gains `waiting_for_sub_agents: u32` (0 when not waiting), which the screens show as "Waiting for <n> of its own agents to finish." The time spent waiting counts against the parent's own time limit (SUP-SA-4).
+- **SUP-SA-3 (corrected) A parent cannot finish first.** `end_allowed(run_id) -> bool` is `children(run_id)` empty. When a parent's turn ends while it is false:
+  - **Claude Code:** the hook's `stop` event is decided by the hook relay (no longer acknowledged locally by the hook program); it answers `{"decision":"block","reason":"<one of your own agents is still working; call wait_for_sub_agents to wait for its result>"}`.
+  - **Copilot:** at `session.idle` the adapter does not end the run; it sends that same sentence as the next prompt (`session.send`).
+  - After 3 refused ends in one run, the Supervisor cancels the live children (SUP-SA-4, reason `parent_ended`) and lets the run end.
+- **SUP-SA-5 (amended).** After a restart a parent whose `wait_for_sub_agents` call was open is recovered as every interrupted run is; its children are cancelled with reason `parent_ended`.
+
+```gherkin
+Feature: The parent waits inside its turn (SUP-SA-2, SUP-SA-3 corrected)
+  Scenario: Happy path — the builder waits for its reviewer
+    Given the builder delegated to its reviewer
+    When the builder calls wait_for_sub_agents
+    Then its run stays Running with waiting_for_sub_agents 1 and no idle stop
+    And when the reviewer ends the call returns its report and waiting_for_sub_agents is 0
+  Scenario: Edge — the parent tries to finish first
+    Given the reviewer is still running
+    When the builder's turn ends
+    Then the end is refused with the wait sentence and the builder takes another turn
+  Scenario: Error — refused three times
+    Given the builder's end was refused 3 times
+    Then the reviewer is Cancelled with reason parent_ended and the builder's run ends
+```
+
+## Amendment 2026-12-16 — The task of a held conversation starts a conversation run (SUP-DC-1) (ADR-142; user decision 2026-12-16; Approved 2026-12-16)
+
+- **SUP-DC-1 Carrying `Task.conversation`.** Migration 5 adds `tasks.conversation INTEGER NOT NULL DEFAULT 0 CHECK (conversation IN (0,1))`; every earlier row reads 0. `submit_task` stores `Task.conversation`, and the start of the task's run builds `StartRun.conversation` from it; a re-attached run keeps the adapter's run as it was started (RuntimeAdapterInterface.md RA-DC-1). A run paused on `Person` because of it is resumed with `resume_with_decision(Answer)`, as Ordin's conversation run is.

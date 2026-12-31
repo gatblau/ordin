@@ -61,6 +61,26 @@ export function renameUnfolded(placeId: string, from: string, to: string): void 
 export const focusNext = $state<{ key: string | null }>({ key: null });
 export const focusKey = rowKey;
 
+/**
+ * SM-ND-2: the new document whose name is being typed: in which backend and workspace, in which folder, and
+ * whether its row stands in the tree or in the Documents screen's list.
+ */
+// spec: ordin-desktop/components/ScreensModule#SM-ND-2
+export interface NewDocument {
+  where: 'tree' | 'screen';
+  scope: string;
+  target: FolderTarget;
+}
+export const newDocument = $state<{ at: NewDocument | null }>({ at: null });
+export const newDocumentScope = (backend: BackendId, workspaceId: string): string => `${backend}:${workspaceId}`;
+/** The new document's row, when it stands in this folder. */
+export function newDocumentIn(where: NewDocument['where'], scope: string, placeId: string, folder: string): NewDocument | null {
+  const at = newDocument.at;
+  return at !== null && at.where === where && at.scope === scope && rowKey(at.target.placeId, at.target.folder) === rowKey(placeId, folder) ? at : null;
+}
+/** SM-ND-3: the documents just made (`<place id>:<path>`), whose page opens ready to edit. */
+export const openToEdit = new Set<string>();
+
 /** SM-FO-2: the folder each `documents:<place id>` screen was last asked to show, by backend and place. */
 export const documentsFolder = new SvelteMap<string, { folder: string; asked: number }>();
 let asked = 0;

@@ -6,6 +6,7 @@
 import type { BackendHandle } from '../../backend/backend';
 import type { BackendState } from '../../store/backend-state.svelte';
 import type { ServerUpdate, ServerView, ServiceError } from '../../service-api/types.gen';
+import { teamsOf, type TeamOnServer } from '../fixed/team-servers.svelte';
 
 /** What is drawn under a server's row about its update. */
 export type ServerUpdateLine =
@@ -35,6 +36,8 @@ export class ServersModel {
   /** By `server_connection_id`. */
   lines = $state.raw<Record<string, ServerUpdateLine>>({});
   rowErrors = $state.raw<Record<string, RowError>>({});
+  /** The teams of each team server (SM-TSV-3), by `server_connection_id`. */
+  teams = $state.raw<Record<string, TeamOnServer[]>>({});
   /** The server whose Disconnect confirmation is open. */
   confirmDisconnect = $state<string | null>(null);
   /** The server whose Remove confirmation is open (amended January 2026 (user decision): it asks first). */
@@ -49,7 +52,11 @@ export class ServersModel {
   readonly #local: BackendHandle;
   readonly #stateFor: (backend: string) => BackendState | undefined;
 
-  constructor(local: BackendHandle, stateFor: (backend: string) => BackendState | undefined) {
+  /** Whether this build carries anything through a team server; without it their teams are not listed. */
+  readonly #carries: boolean;
+
+  constructor(local: BackendHandle, stateFor: (backend: string) => BackendState | undefined, carries = true) {
+    this.#carries = carries;
     this.#local = local;
     this.#stateFor = stateFor;
   }
@@ -59,7 +66,7 @@ export class ServersModel {
     if (out.kind === 'ok') {
       this.servers = out.result;
       this.error = null;
-      await Promise.all(out.result.map((s) => this.loadUpdate(s)));
+      await Promise.all(out.result.flatMap((s) => [this.loadUpdate(s), this.loadTeams(s)]));
     } else this.error = out.error;
   }
 
@@ -93,6 +100,15 @@ export class ServersModel {
     }
   }
 
+  /** Each team of a connected team server with the person's role; none for any other server. */
+  // spec: ordin-desktop/components/ScreensModule#SM-TSV-3
+  async loadTeams(server: ServerView): Promise<void> {
+    if (!this.#carries) return;
+    const state = server.backend == null ? undefined : this.#stateFor(server.backend);
+    const teams = server.state === 'connected' && state !== undefined ? await teamsOf(state) : [];
+    this.teams = { ...this.teams, [server.server_connection_id]: teams };
+  }
+
   #setError(id: string, error: RowError | null): void {
     const next = { ...this.rowErrors };
     if (error === null) delete next[id];
@@ -106,7 +122,7 @@ export class ServersModel {
     if (out.kind !== 'ok') return;
     this.servers = out.result;
     const server = out.result.find((s) => s.server_connection_id === serverConnectionId);
-    if (server !== undefined) await this.loadUpdate(server);
+    if (server !== undefined) await Promise.all([this.loadUpdate(server), this.loadTeams(server)]);
   }
 
   line(id: string): ServerUpdateLine {

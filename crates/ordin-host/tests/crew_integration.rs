@@ -730,3 +730,346 @@ async fn a_crew_ordin_coordinates_runs_on_one_conversation_run_with_long_and_emp
     assert_eq!(said, 1, "a {} character turn is a message", long.len());
     stop.cancel();
 }
+
+/// CO-DR, OH-DR (plan 41 Phase 10): a member's question in a crew is answered for the person by
+/// the fixed rules, from a principle or, with no principles, from Ordin's guideline ODG-03. The
+/// member gives its options; Ordin only judges them; the journal entry names the basis.
+async fn answered_for_the_person(
+    principles: &[&str],
+    judgement: serde_json::Value,
+) -> (Arc<World>, ordin_types::CrewRunId, Arc<Mutex<Log>>) {
+    let (w, crew_run_id, log, stop) = crew_with_a_question(principles, judgement, |_| {
+        orch::asks_then_replies("Which template?", TEMPLATE_OPTIONS)
+    })
+    .await;
+    let run = tokio::time::timeout(Duration::from_secs(20), w.h.wait_ended(crew_run_id))
+        .await
+        .expect("the crew ends");
+    assert_eq!(run.state, CrewRunState::Finished, "{run:?}");
+    stop.cancel();
+    (w, crew_run_id, log)
+}
+
+const TEMPLATE_OPTIONS: &str = r#"{"options":[{"label":"Company","recommended":true,"justification":"The workspace uses it."},{"label":"Blank","recommended":false,"justification":"A clean start."}]}"#;
+
+/// Starts the saved workflow's one-member crew with the workspace's principles set; the member's
+/// `nth` run follows `member(nth)`. Returns once the crew has started, with Ordin's driver running.
+async fn crew_with_a_question(
+    principles: &[&str],
+    judgement: serde_json::Value,
+    member: fn(usize) -> orch::Plan,
+) -> (
+    Arc<World>,
+    ordin_types::CrewRunId,
+    Arc<Mutex<Log>>,
+    CancellationToken,
+) {
+    let w = Arc::new(World::new().await);
+    let analyst: DirectoryAgent = agent("Analyst");
+    w.fakes
+        .inspector
+        .agents
+        .lock()
+        .unwrap()
+        .push(analyst.clone());
+    w.fakes
+        .catalogue
+        .install(&analyst, "urn:ordin:agent:analyst", "1.0.0");
+    *w.fakes.workspaces.principles.lock().unwrap() = Some(ordin_workspaces::WorkspacePrinciples {
+        workspace_id: w.h.workspace,
+        principles: principles.iter().map(|p| (*p).to_owned()).collect(),
+        boundaries: vec![],
+        autonomy_on: true,
+        changed_at: None,
+    });
+    assert!(w.host.autonomy_enabled(), "on by default on the desktop");
+    let ordin = w.ordin();
+    let mut member_runs = 0usize;
+    w.h.local.behave(move |start, _| match start.target {
+        RunTarget::AgentInstance { agent_instance_id } if agent_instance_id == ordin => {
+            ordin_session()
+        }
+        _ => {
+            member_runs += 1;
+            member(member_runs - 1)
+        }
+    });
+    let log = Arc::new(Mutex::new(Log::default()));
+    let brain: Brain = Arc::new(move |turn: &str| {
+        if turn.contains("Judge the options") {
+            (vec![("decide", judgement.clone())], "Judged.".to_owned())
+        } else if turn.starts_with("Check ") {
+            (
+                vec![(
+                    "decide",
+                    serde_json::json!({"kind": "check", "verdict": "carry_on", "reason": "It fits."}),
+                )],
+                "The result fits.".to_owned(),
+            )
+        } else {
+            (vec![], "Noted.".to_owned())
+        }
+    });
+    let stop = CancellationToken::new();
+    drive(w.clone(), brain, log.clone(), stop.clone());
+    let ws = w.h.workspace;
+    w.host
+        .open_conversation(ws)
+        .await
+        .expect("Ordin's conversation opens");
+    let (workflow_id, _) = w
+        .host
+        .workflows_import(ws, "Quote check.workflow.yaml".to_owned(), workflow_yaml())
+        .await
+        .expect("the workflow is imported");
+    let draft = w.host.workflows_get(workflow_id, None).await.unwrap();
+    w.host
+        .workflows_save(workflow_id, None, draft.file, "Imported".to_owned())
+        .await
+        .unwrap();
+    let charter = w
+        .host
+        .workflows_run(workflow_id, None, Some("Compare the Q3 quotes".to_owned()))
+        .await
+        .unwrap();
+    let crew_run_id = press_start(&w, charter).await;
+    (w, crew_run_id, log, stop)
+}
+
+fn judgement(principle: &str, guidelines: &[(usize, u8)]) -> serde_json::Value {
+    let guidelines: Vec<serde_json::Value> = (1..=10)
+        .map(|g| {
+            let favours = guidelines
+                .iter()
+                .find(|(n, _)| *n == g)
+                .map(|(_, k)| serde_json::json!({ "option": k }))
+                .unwrap_or_else(|| serde_json::json!("not_relevant"));
+            serde_json::json!({ "guideline": g, "favours": favours, "reason": format!("Guideline {g}.") })
+        })
+        .collect();
+    let principles: Vec<serde_json::Value> = if principle.is_empty() {
+        vec![]
+    } else {
+        vec![serde_json::json!({ "principle": 1, "favours": { "option": 1 }, "reason": principle })]
+    };
+    serde_json::json!({
+        "kind": "options",
+        "options": [
+            { "option": 1, "destructive": false, "widens_scope": false },
+            { "option": 2, "destructive": false, "widens_scope": false }
+        ],
+        "principles": principles,
+        "guidelines": guidelines,
+        "matters": true
+    })
+}
+
+fn member_answers(w: &World) -> Vec<String> {
+    let ordin = w.ordin();
+    let member_runs: Vec<RunId> = w
+        .h
+        .local
+        .starts
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|s| !matches!(s.target, RunTarget::AgentInstance { agent_instance_id } if agent_instance_id == ordin))
+        .map(|s| s.run_id)
+        .collect();
+    w.h.local
+        .resumes
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|(r, _)| member_runs.contains(r))
+        .filter_map(|(_, d)| match d {
+            ResumeDecision::Answer { text } => Some(text.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+// spec: ordin-desktop/components/CrewOrchestrator#CO-DR-3
+// spec: ordin-desktop/components/OrdinHost#OH-DR-3
+#[tokio::test]
+async fn a_crew_members_question_is_answered_from_a_principle() {
+    let (w, id, log) = answered_for_the_person(
+        &["Use the company template"],
+        judgement("The company template is the workspace's own.", &[(3, 1)]),
+    )
+    .await;
+    assert!(member_answers(&w)
+        .iter()
+        .any(|t| t == "Ordin chose for you, following this workspace's principles: Company"));
+    let chosen = w.h.entries(id, "crew_autonomous_choice").await;
+    assert_eq!(chosen.len(), 1);
+    assert_eq!(chosen[0]["basis"]["kind"], "principle");
+    assert_eq!(chosen[0]["basis"]["position"], 1);
+    assert_eq!(
+        chosen[0]["deciding_principle_text"],
+        "Principle 1: Use the company template"
+    );
+    assert_eq!(chosen[0]["answer_number"], 1);
+    assert!(w.h.entries(id, "crew_asked_person").await.is_empty());
+    // OH-DR-4: Ordin was given the guidelines and the three questions.
+    let turns = log.lock().unwrap().turns.clone();
+    let judged = turns
+        .iter()
+        .find(|t| t.contains("Judge the options"))
+        .unwrap();
+    assert!(judged.contains("ODG-03"), "{judged}");
+    assert!(judged.contains("(matters)"), "{judged}");
+}
+
+// spec: ordin-desktop/components/CrewOrchestrator#CO-DR-3
+// spec: ordin-desktop/components/OrdinHost#OH-DR-3
+#[tokio::test]
+async fn a_crew_members_question_is_answered_from_a_guideline_with_no_principles() {
+    let (w, id, _) = answered_for_the_person(&[], judgement("", &[(3, 1)])).await;
+    assert!(member_answers(&w).iter().any(|t| t.ends_with(": Company")));
+    let chosen = w.h.entries(id, "crew_autonomous_choice").await;
+    assert_eq!(chosen.len(), 1);
+    assert_eq!(chosen[0]["basis"]["kind"], "guideline");
+    assert_eq!(chosen[0]["basis"]["id"], "ODG-03");
+    assert_eq!(
+        chosen[0]["deciding_principle_text"],
+        "Guideline ODG-03: Prefer what the workspace already uses: its formats, templates, names, folders and conventions."
+    );
+}
+
+/// The choice blocks shown so far, oldest first.
+/// The Ordin Host's events go to its own journal port, the test kit's stand-in.
+async fn choice_blocks(w: &World) -> Vec<serde_json::Value> {
+    w.fakes
+        .journal
+        .events
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|(kind, e)| kind == "block_shown" && e["block"]["kind"] == "choice")
+        .map(|(_, e)| e.clone())
+        .collect()
+}
+
+/// The member asks, Ordin's choice is made and shown, and the member keeps working for 3 s; a
+/// second run of the member (a redo) ends at once.
+fn asks_then_keeps_working(nth: usize) -> orch::Plan {
+    if nth == 0 {
+        orch::asks_then_works("Which template?", TEMPLATE_OPTIONS, 3_000)
+    } else {
+        orch::done("Done again with the person's choice.")
+    }
+}
+
+/// Plan 22 Phase 13's end-to-end case (plan 41 Phase 20): a member's question → its options →
+/// Ordin's choice from a principle → the note → Choose differently picks the other option by its
+/// place → told to the member (or, when the member cannot be told, its step is redone) → the note
+/// is drawn again without Choose differently.
+async fn chosen_then_changed(
+    tell_refused: bool,
+) -> (
+    Arc<World>,
+    ordin_types::CrewRunId,
+    ordin_crew_orchestrator::ChangeDelivery,
+) {
+    let (w, id, _log, stop) = crew_with_a_question(
+        &["Use the company template"],
+        judgement("The company template is the workspace's own.", &[(3, 1)]),
+        asks_then_keeps_working,
+    )
+    .await;
+    w.h.local
+        .tell_refused
+        .store(tell_refused, std::sync::atomic::Ordering::SeqCst);
+    let mut note = None;
+    for _ in 0..500 {
+        if let Some(b) = choice_blocks(&w).await.into_iter().next() {
+            note = Some(b);
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    let note = note.expect("Ordin's choice is shown as a note");
+    let block = &note["block"];
+    assert_eq!(block["chosen"], "Company");
+    assert_eq!(block["rejected"], serde_json::json!(["Blank"]));
+    assert_eq!(block["rejected_options"], serde_json::json!([2]));
+    assert_eq!(block["can_change"], true);
+    assert_eq!(block["crew_run_id"], id.to_string());
+    let decision: ordin_types::DecisionId =
+        serde_json::from_value(block["decision_id"].clone()).unwrap();
+    // What the screen sends for "Blank" (ScreensModule.md SM-AU-15).
+    let option = u8::try_from(block["rejected_options"][0].as_u64().unwrap()).unwrap();
+    let delivered =
+        w.h.orch
+            .choose_differently(
+                id,
+                decision,
+                ordin_crew_orchestrator::ChangedChoice::Option { option },
+            )
+            .await
+            .expect("the choice is changed");
+    let run = tokio::time::timeout(Duration::from_secs(20), w.h.wait_ended(id))
+        .await
+        .expect("the crew ends");
+    assert_eq!(run.state, CrewRunState::Finished, "{run:?}");
+    // OH-AU-6: the note is drawn again under its own id without Choose differently.
+    let shown = choice_blocks(&w).await;
+    let last = shown.last().unwrap();
+    assert_eq!(last["block_id"], note["block_id"]);
+    assert_eq!(last["block"]["can_change"], false);
+    let changed = w.h.entries(id, "crew_decision_changed").await;
+    assert_eq!(changed.len(), 1);
+    assert_eq!(changed[0]["choice"]["option"], 2);
+    stop.cancel();
+    (w, id, delivered)
+}
+
+// spec: ordin-desktop/components/CrewOrchestrator#CO-AU-9
+// spec: ordin-desktop/components/OrdinHost#OH-AU-5
+// spec: ordin-desktop/components/ServiceApi#SVC-AU-CH-1
+#[tokio::test]
+async fn end_to_end_a_choice_is_shown_changed_and_told_to_the_member() {
+    let (w, _, delivered) = chosen_then_changed(false).await;
+    assert_eq!(delivered, ordin_crew_orchestrator::ChangeDelivery::Told);
+    let tells = w.h.local.tells.lock().unwrap().clone();
+    assert_eq!(tells.len(), 1);
+    assert!(
+        tells[0].1.contains("use \"Blank\" instead of \"Company\""),
+        "{}",
+        tells[0].1
+    );
+    assert!(w.h.local.cancels.lock().unwrap().is_empty());
+}
+
+// spec: ordin-desktop/components/CrewOrchestrator#CO-AU-10
+#[tokio::test]
+async fn end_to_end_a_member_that_cannot_be_told_redoes_its_step() {
+    let (w, _, delivered) = chosen_then_changed(true).await;
+    assert_eq!(
+        delivered,
+        ordin_crew_orchestrator::ChangeDelivery::StepRedone
+    );
+    assert_eq!(w.h.local.cancels.lock().unwrap().len(), 1);
+    let ordin = w.ordin();
+    let member_starts: Vec<String> = w
+        .h
+        .local
+        .starts
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|s| !matches!(s.target, RunTarget::AgentInstance { agent_instance_id } if agent_instance_id == ordin))
+        .map(|s| match &s.input {
+            ordin_runtime_adapter::StartInput::FreeText { text } => text.clone(),
+            other => format!("{other:?}"),
+        })
+        .collect();
+    assert_eq!(member_starts.len(), 2, "{member_starts:?}");
+    assert!(
+        member_starts[1]
+            .contains("The person decided, on the question \"Which template?\": Blank."),
+        "{}",
+        member_starts[1]
+    );
+}

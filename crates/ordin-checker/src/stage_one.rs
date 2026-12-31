@@ -686,7 +686,7 @@ fn task_form_checks(view: &PartView<'_>, out: &mut Vec<Finding>) {
         out.push(fail(
             "task_body_invalid",
             "inputs",
-            format!("the body breaks the rule {rule} for {name}"),
+            format!("the body breaks the rule {rule} for {name}; an input is written ${{input:<name>}} in the body"),
         ));
     }
 }

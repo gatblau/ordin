@@ -120,6 +120,73 @@ fn plain_lines_follow_the_table() {
         plain_line("Read", &built_in, false).as_deref(),
         Some("Read files (it didn't work)")
     );
+    // CLA-NOW-7: Ordin's own servers labelled as a package's keep their own lines.
+    assert_eq!(plain_line("mcp__work__plan", &package, true), None);
+    assert_eq!(
+        plain_line("mcp__memory__recall", &package, true).as_deref(),
+        Some("Checked what it remembers")
+    );
+}
+
+// CLA-NOW-6: the agent builder's tools each have their own lines, whichever origin the call has,
+// and never show the tool's name.
+// spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-NOW-6
+#[test]
+fn the_agent_builders_tools_say_what_ordin_is_doing() {
+    use crate::progress::start_line;
+    let package = ToolOrigin::PackageMcpServer {
+        server: "authoring".to_owned(),
+    };
+    let front = ToolOrigin::OrdinMcpFront {
+        server: "authoring".to_owned(),
+    };
+    for (tool, start, done) in [
+        (
+            "builder_submit_parts",
+            "Saving the agent's parts…",
+            "Saved the agent's parts",
+        ),
+        (
+            "builder_run_state",
+            "Checking how the build is going…",
+            "Checked how the build is going",
+        ),
+        (
+            "description_get",
+            "Reading the description…",
+            "Read the description",
+        ),
+        (
+            "review_submit_verdicts",
+            "Recording the review…",
+            "Recorded the review",
+        ),
+        (
+            "interview_record",
+            "Noting your answer…",
+            "Noted your answer",
+        ),
+        (
+            "something_new",
+            "Working on the agent…",
+            "Worked on the agent",
+        ),
+    ] {
+        let name = format!("mcp__authoring__{tool}");
+        assert_eq!(start_line(&name, None).as_deref(), Some(start), "{tool}");
+        for origin in [&package, &front] {
+            assert_eq!(
+                plain_line(&name, origin, true).as_deref(),
+                Some(done),
+                "{tool}"
+            );
+        }
+        assert!(!start.contains(tool) && !done.contains(tool));
+    }
+    assert_eq!(
+        plain_line("mcp__authoring__builder_run_start", &package, false).as_deref(),
+        Some("Started the build (it didn't work)")
+    );
 }
 
 #[test]
@@ -456,6 +523,44 @@ fn every_effort_has_its_flag_value() {
     assert_eq!(ClaudeEffort::parse(""), None);
 }
 
+/// CLA-WR-1: an agent that declares web reading gets `WebFetch`, and only it; a subset still narrows.
+// spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-WR-1
+#[test]
+fn web_reading_adds_web_fetch_only_when_declared() {
+    let fake = Fake::new();
+    let mut setup = fake.setup();
+    let line = joined(session_args(&input_with(&setup, None, false)));
+    assert!(!line.contains("WebFetch"), "{line}");
+    setup.web_reading = true;
+    let line = joined(session_args(&input_with(&setup, None, false)));
+    assert!(line.contains(",WebFetch"), "{line}");
+    assert!(!line.contains("WebSearch"), "{line}");
+    let subset = vec!["Read".to_owned()];
+    let line = joined(session_args(&input_with(&setup, Some(&subset), false)));
+    assert!(!line.contains("WebFetch"), "{line}");
+    let line = joined(session_args(&input_with(&setup, None, true)));
+    assert!(!line.contains("WebFetch"), "{line}");
+}
+
+/// CLA-WS-1: an agent that declares web search gets `WebSearch`, apart from `WebFetch`.
+// spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-WS-1
+#[test]
+fn web_search_adds_web_search_only_when_declared() {
+    let fake = Fake::new();
+    let mut setup = fake.setup();
+    let line = joined(session_args(&input_with(&setup, None, false)));
+    assert!(!line.contains("WebSearch"), "{line}");
+    setup.web_search = true;
+    let line = joined(session_args(&input_with(&setup, None, false)));
+    assert!(line.contains(",WebSearch"), "{line}");
+    assert!(!line.contains("WebFetch"), "{line}");
+    setup.web_reading = true;
+    let line = joined(session_args(&input_with(&setup, None, false)));
+    assert!(line.contains(",WebFetch,WebSearch"), "{line}");
+    let line = joined(session_args(&input_with(&setup, None, true)));
+    assert!(!line.contains("WebSearch"), "{line}");
+}
+
 #[test]
 fn the_agent_profile_reads_only_and_never_adds_bash() {
     let fake = Fake::new();
@@ -618,6 +723,7 @@ fn run_started_by(
             harness_version: "2.1.304".to_owned(),
             setup,
             only_servers: None,
+            conversation: false,
         },
         false,
     )
@@ -749,7 +855,45 @@ fn a_call_that_starts_has_a_line_by_the_table() {
         ("Task", None, Some("Asking a helper…")),
         ("Agent", None, Some("Asking a helper…")),
         ("TodoWrite", None, None),
-        ("mcp__work__plan", None, None),
+        // CLA-NOW-5: Ordin's own reading, searching and planning.
+        ("mcp__work__plan", None, Some("Planning the work…")),
+        (
+            "mcp__knowledge__knowledge_read_page",
+            None,
+            Some("Reading a knowledge page…"),
+        ),
+        (
+            "mcp__knowledge__knowledge_search_pages",
+            None,
+            Some("Searching the knowledge pages…"),
+        ),
+        (
+            "mcp__knowledge__knowledge_list",
+            None,
+            Some("Looking at the knowledge pages…"),
+        ),
+        (
+            "mcp__documents__list_documents",
+            None,
+            Some("Looking at the documents…"),
+        ),
+        (
+            "mcp__documents__read_document",
+            Some("place:01a2:decks/neuralx-miniso.pptx"),
+            Some("Reading neuralx-miniso.pptx…"),
+        ),
+        ("mcp__documents__read_document", None, None),
+        (
+            "mcp__memory__recall",
+            None,
+            Some("Checking what it remembers…"),
+        ),
+        (
+            "mcp__sandbox__python_sandbox",
+            None,
+            Some("Running code in the sandbox…"),
+        ),
+        ("mcp__code__search", None, Some("Looking at the code…")),
         ("Other", None, None),
     ];
     for (tool, path, want) in cases {

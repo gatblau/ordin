@@ -403,14 +403,13 @@ This glossary holds 261 terms (*amended January 2026: five terms of ADR-102; fiv
 | Agent composition | What one agent is built from: its WorkspaceProfile, the parts it uses, their versions and the lock file. Shown as **"What it's made of"**; kind names, identifiers, versions and digests are internal. | "What Contract clause checker is made of: 1 role, 4 skills, 1 writing guide" | 11 §3, §5.29; ADR-093 |
 | Agent configuration | The one YAML file, with no secret, that holds every per-agent choice of a hosted agent, including who may reach the agent, its approvers and the connections marked external. | `support-agent.yaml` | 00 Glossary; 04 Domain Model; ADR-098 |
 | Agent draft | An agent being made, from a conversation with the agent maker or opened from an agent repository (04 adds: from an imported APM package); it lives on a branch of the person's clone of the agent repository chosen in **Publish to**. States: draft, waiting for review, changes asked for, approved not signed yet, published, discarded. | "Contract clause checker (draft)" | 00 Glossary; 04 Domain Model; ADR-083, ADR-084, ADR-086 |
-| Agent folder | The hidden folder that holds one agent instance: the files the installer deployed for the harness, the package's `memory/` folder, and the input and output files of its runs. Never shown to the person. Called "workspace" before revision 0.7.0; ADR-001 to ADR-024 keep the old word. | `~/ordin/workspaces/release-manager-2/` | 00 Glossary; 09 terminology note; 11 §3 |
-| Agent instance | One installed package in one agent folder, with its approvals of executable parts; the same package may have several instances. From revision 0.25.0 it also records its agent repository, commit and lock file with a digest per part, and whether it is a trial of the person's own draft. Shown as **agent**, by its plain name. | `release-manager#2`, shown as "Release planner" | 00 Glossary; 04 Domain Model; ADR-082, ADR-083 |
+| Agent folder | The hidden folder that holds one agent instance: the files the installer deployed for the harness, the package's `memory/` folder, and the input and output files of its runs. Never shown to the person. Called "workspace" before revision 0.7.0; ADR-001 to ADR-024 keep the old word. | `~/ordin/workspaces/example-agent-2/` | 00 Glossary; 09 terminology note; 11 §3 |
+| Agent instance | One installed package in one agent folder, with its approvals of executable parts; the same package may have several instances. From revision 0.25.0 it also records its agent repository, commit and lock file with a digest per part, and whether it is a trial of the person's own draft. Shown as **agent**, by its plain name. | `example-agent#2`, shown as "Example agent" | 00 Glossary; 04 Domain Model; ADR-082, ADR-083 |
 | Agent maker | The bundled agent that drafts a new agent with the person; ordin writes, checks and rehearses what it suggests. | "Make an agent" | 00 Glossary; ADR-083 |
-| Agent package | An APM package written by AgentWright: instructions, skills, commands, knowledge, acceptance checks, tool access and, once AgentWright's builder writes it, `ordin-declaration.yaml`. Superseded for installing agents from revision 0.25.0 (ADR-082); from revision 0.27.0 APM is one of two agent formats (ADR-087). | `release-manager` 1.4.0 | 00 Glossary; ADR-082, ADR-087 |
+| Agent package | An APM package: instructions, skills, commands, knowledge, acceptance checks, tool access and `ordin-declaration.yaml` when present. Superseded for installing agents from revision 0.25.0 (ADR-082); from revision 0.27.0 APM is one of two agent formats (ADR-087). | `example-agent` 1.4.0 | 00 Glossary; ADR-082, ADR-087 |
 | Agent profile | The ordin server running one hosted agent with an identity of its own, serving the people the organisation allows. | The *Support agent* server in the company's cluster | 00 Glossary; ADR-097 |
 | Agent release | An immutable artefact in the organisation's container registry holding a checked package and its agent configuration, named by a deployment and obtained at start; a changed package or configuration is a new release. | The release of `support-agent` 1.4.0, digest `sha256:9f2c…` | 00 Glossary; 04 Domain Model; ADR-098 |
 | Agent repository | A GitHub repository that holds agents and their parts in one format (ordin or APM), named in the organisation profile or added by the person, shown by its display name; its protected default branch is what is published. Called *catalogue repository* in revision 0.25.0. | "Company agents" (address `acme/agent-catalogue`, shown only in Diagnostics) | 00 Glossary; 04 Domain Model; ADR-082, ADR-086, ADR-091 |
-| AgentWright | The builder that turns a role dossier into an agent package or a standalone skill package. | `/build-agent` on a release-manager dossier | 00 Glossary |
 | API token | A secret the person makes on Atlassian's website and pastes into **Settings › Jira** so ordin can reach Jira with no company set-up; kept in the keychain. | "Connect Jira — paste your token" | 00 Glossary (revision 0.54.0); ADR-106 |
 | APM | Microsoft Agent Package Manager; the `apm` command-line tool installs packages from git references and marketplaces. Superseded for installing agents from revision 0.25.0 (ADR-082); from revision 0.27.0 APM is one of two agent formats (ADR-087). Internal. | `apm install … --target copilot` | 00 Glossary; ADR-082, ADR-087 |
 | Approval | A person's decision to approve or reject one proposed action before it runs. States: pending, approved, rejected, expired (its run ended first); survives a restart while pending. Shown as **Approve** / **Reject** on a card that states the consequence, opened as a screen in the centre (ADR-080). | "Post this message to #ordin-agents as you?" | 00 Glossary; 04 Domain Model; 11 §3, §5.5; ADR-080 |
@@ -451,7 +450,7 @@ This glossary holds 261 terms (*amended January 2026: five terms of ADR-102; fiv
 | Crew run | One execution of a crew charter, with its workflow and version (empty when Ordin coordinates as it goes), inputs with the version read, round and budget counters. Ends as finished, escalated, stopped at limit, killed or failed. | Crew run of "Supplier rates refresh" v3, round 4 of at most 10 | 04 Domain Model; ADR-060, ADR-064 |
 | Crew tools | The tools the application offers to a coordinator: hand a step to a named member, finish the crew, escalate to the person. Names fixed in `/spec`. | `delegate`, `finish`, `escalate` | 00 Glossary |
 | Dashboard | A report kept in a workspace under a name, unique in that workspace, refreshed by running the same work again when the person asks. | "Supplier spend", as of 14 Jan, 14:05 | 00 Glossary; 04 Domain Model (*Report*); ADR-067 |
-| Declaration | `ordin-declaration.yaml` at the package root: gates, argument rules, message rules, settings, chat triggers, contract version and declared operations. Its format is ordin's (08 — Package declaration). | `ordin-declaration.yaml` of `release-manager` 1.4.0 | 00 Glossary |
+| Declaration | `ordin-declaration.yaml` at the package root: gates, argument rules, message rules, settings, chat triggers, contract version and declared operations. Its format is ordin's (08 — Package declaration). | `ordin-declaration.yaml` of `example-agent` 1.4.0 | 00 Glossary |
 | Dedicated channel | The Slack channel set aside for application traffic; remote agents reply there in the thread. | `#ordin-agents` | 00 Glossary |
 | Deprecated (part status) | A part's status meaning it still works but is not reused in new agents and is refused as an agent of its own. Shown as **"Not for new agents"**; the status code `deprecated` is internal. | "Check quotes against policy — Not for new agents" | 04 Domain Model (*Part*); 11 §3; ADR-091 |
 | Desktop pairing | The server's record of one ordin desktop it lets use its Remote API: the computer's name, the hash of its desktop key, last connected, last sequence number sent. Pending (code valid 10 minutes), paired, ended by **Disconnect this computer** or the setup command. | "Asha's laptop", paired 16 Jan | 04 Domain Model; ADR-096 |
@@ -503,7 +502,7 @@ This glossary holds 261 terms (*amended January 2026: five terms of ADR-102; fiv
 | Lifecycle | A part in an agent repository naming the stages of a piece of work handed between people, each with its role, agent, what it hands over and where; ordin's form of the agent format's `Journey` kind. From revision 0.45.0 a stage may lead to one of several stages or to several side by side, and stages meet when every branch under way has handed over; from revision 0.46.0 a stage may declare send-backs; a lifecycle never loops by itself. | "Supplier onboarding": Request, Analysis, Contracting | 00 Glossary; 04 Domain Model; ADR-092, ADR-099 |
 | Linked Jira issue | A Jira issue a workspace links, whose summary and description, comments, attachments and related-issue list are read-only items in the workspace; nothing is written back from it. | "ABC-12 · Supplier onboarding" | 00 Glossary (revision 0.54.0); ADR-106 |
 | List-backed link | A link reply action whose buttons come from a list setting's entries matched against the question by keywords in fixed code. | "Reset access" for a question about resetting a password | 00 Glossary (revision 0.55.0); ADR-107 |
-| Local session | One vendor-harness session that runs an agent instance in its agent folder: a Claude Code CLI process or, for the Copilot adapter, a Copilot SDK session. | Claude Code session for `release-manager#2` | 00 Glossary; ADR-038 |
+| Local session | One vendor-harness session that runs an agent instance in its agent folder: a Claude Code CLI process or, for the Copilot adapter, a Copilot SDK session. | Claude Code session for `example-agent#2` | 00 Glossary; ADR-038 |
 | Locale preference | The person's interface and dictation language and its source (operating system or the person's choice), limited to the locales the profile offers. | `en-GB`, chosen by the person | 04 Domain Model; ADR-042 |
 | Lock file | The record the Resolver and Compiler writes with a bundle, with a digest per part; internal, shown only in a workspace that links code. | Lock file of Contract clause checker, 6 parts | 00 Glossary (*Resolver and Compiler*); 04 Domain Model (*Agent instance*); 11 §3; ADR-082, ADR-093 |
 | MCP Front | The core's MCP servers through which every ordin service reaches a harness session, with each call decided by the Rules Engine. | `python_sandbox` offered to a Claude session | 00 Glossary; ADR-037 |
@@ -523,7 +522,7 @@ This glossary holds 261 terms (*amended January 2026: five terms of ADR-102; fiv
 | Overlay | An ordin-format part on one axis — language, style, handoff or source workflow — that a WorkspaceProfile requires or offers, applied when the Resolver and Compiler builds the bundle. | A language overlay | 00 Glossary; ADR-082 |
 | Own folder | The one team folder a Team Knowledge workspace shares to; the only folder ordin writes to (amended January 2026). | acme/supplier-team › knowledge | ADR-103, ADR-110 |
 | Package command | A command an agent package offers, started by the person as a task. Shown as **task**; slash-command syntax is internal. | "Prepare account brief" | 11 §3 |
-| Package version | One version of an AgentWright package as the marketplace lists it. From revision 0.25.0 an agent version is a WorkspaceProfile at a commit of an agent repository, and an imported APM package becomes an agent draft (ADR-082). | `release-manager` 1.4.0, kind agent package | 04 Domain Model; ADR-082 |
+| Package version | One version of an agent package as the marketplace lists it. From revision 0.25.0 an agent version is a WorkspaceProfile at a commit of an agent repository, and an imported APM package becomes an agent draft (ADR-082). | `example-agent` 1.4.0, kind agent package | 04 Domain Model; ADR-082 |
 | Page link | A link from one knowledge page to another — `[[Title]]`, `[[Title#Heading]]`, `[[Title\|shown]]` or a Markdown link to the page's file — kept by page id so it survives a rename. | `[[Supplier rates#Review cycle]]` | 00 Glossary; ADR-104 |
 | Pages that link here | The pages whose links name a page, listed on that page (backlinks; the screens do not use that word). | "Pages that link here: Q3 review notes" | 00 Glossary; ADR-104 |
 | Paired desktop | An ordin desktop that a server has given a desktop key through its pairing code, so the desktop may use the server's Remote API. | "Asha's laptop, paired 16 Jan" | 00 Glossary; ADR-096 |
@@ -863,7 +862,7 @@ Source: the user's decisions of January 2026 on meeting minutes from transcripts
 
 | ID | Item | Gates (fallback) |
 |---|---|---|
-| C-114 | The Copilot CLI's `session.send` accepts `mode: "immediate"` and the agent reads the message within the turn under way; a message that arrives after the turn ends either starts its own turn or is dropped, and which of the two is recorded. Run on the server against the Copilot CLI version in `tested_versions`. | Copilot Local Adapter CPA-TELL-1 to CPA-TELL-5 (fallback: `Tell` stays unsupported; a changed decision redoes the step, CO-AU-10) |
+| C-114 | The Copilot CLI's `session.send` accepts `mode: "immediate"` and the agent reads the message within the turn under way; a message that arrives after the turn ends either starts its own turn or is dropped, and which of the two is recorded. Run on the server against the Copilot CLI version in `tested_versions`. | Copilot Local Adapter CPA-TELL-1 to CPA-TELL-5 (fallback: `Tell` stays unsupported; a changed decision redoes the step, CO-AU-10) Not run, recorded as failed 2026-12-13 by user decision: no Copilot licence is available to run it against. The fallback applies: `Tell` stays unsupported for Copilot and a changed decision redoes the step (HLD ADR-128). The trial can be run later if a licence becomes available. |
 | C-115 | Claude Code reads a second stream-json `user` line written on stdin while a turn is under way, either inside that turn after the tool call in progress or as a turn of its own after the turn's `result`; which of the two is recorded, and the process stays alive in both. Run on the server against the Claude Code version in `tested_versions`. | Claude Local Adapter CLA-TELL-1 to CLA-TELL-5 (fallback: as C-114) Passed 2026-12-06 with the first outcome: Claude Code 2.1.323 (`-p --model haiku --input-format stream-json --output-format stream-json`) read a second `user` line written 3 s into a turn, during a `sleep 6` Bash call, inside that turn after the tool call, and ended the turn with one `result`; the process stayed alive until stdin closed and exited 0. Run on macOS, not the server, because only the maintainer's Mac has a signed-in Claude Code; the user approved the trial there. |
 
 ### 1C — Glossary terms added
@@ -873,3 +872,415 @@ Source: the user's decisions of January 2026 on meeting minutes from transcripts
 | Principle | A sentence the person writes for a workspace saying what Ordin should favour when it decides an agent's question for them; listed most important first. | "Customers come before internal teams." |
 | Boundary | A sentence the person writes for a workspace saying what Ordin must never choose when it decides for them. Applied by Ordin's judgement, unlike a guardrail, which fixed code enforces. | "Never promise a delivery date." |
 | Autonomous decision | Ordin answering a crew member's question by choosing one of the member's options against the workspace's principles and boundaries, without asking the person; shown in the conversation and changeable while the member works. | "Ordin chose Formal for Writer." |
+
+## Amendment 2026-12-07 — Coding runs no longer have a worktree (A-FBR-1) (ADR-136; plan 34 Phase 1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed"). Source: ADR-136, which supersedes ADR-053's worktree per coding task (ProjectService.md PRJ-FBR-1 to PRJ-FBR-14).
+
+- **A-FBR-1** The coding task of the glossary works on its own local branch `ordin/<task name>` in the linked repository's own folder, not in a git worktree; one runs per repository at a time; its change set is the branch's diff against its base branch, merged or discarded at the end. Base-branch diagnostics come from the base commit's files opened in the same language server, not from a second worktree (ProjectService.md PRJ-FBR-13). C-33 no longer applies to coding runs.
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-14 — The agent builder (SA-AB-1 to SA-AB-8) (ADR-142; Approved)
+
+> Draft, 2026-12-14; Approved by the user 2026-12-14. Source: RFC 32, HLD ADR-142 (revision 0.99.15). **derivedFromHld:** 0.99.15.
+
+### Assumptions
+
+| ID | Area | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|---|
+| SA-AB-1 | Conversation | At most one agent holds a workspace's conversation at a time. | One conversation per workspace (ADR-027) and one speaker besides the person keeps it readable. | A second simultaneous direct agent would need a picker in the panel. |
+| SA-AB-2 | Return | The summary Ordin receives on return is the agent's last message, cut to 1,000 characters, with no model call. | A fixed summary is deterministic and costs no request; the agent's last message is its hand-back. | A poor last message gives Ordin a poor summary; the person can still tell Ordin. |
+| SA-AB-3 | Reviewer timeout | A reviewer that gives no verdict within 10 minutes stops the run. | Ten minutes covers judging about 40 parts on a capable level. | Larger agents could stop early; the round cap and timeout become settings. |
+| SA-AB-4 | Authority rules | Authority is derived by fixed keyword rules over the decisions and tools sections. | A closed set of three outcomes (AB-R-24) can be decided without a model. | Unusual wording is misread; the conflict stop and the reviewer catch the visible cases. |
+| SA-AB-5 | Catalogues | The check and criteria catalogues are written fresh for ordin and ship inside the crate. | They are part of the quality bar fixed code owns (ADR-142 item 6). | Changing them needs a release, as the decision guidelines do (ADR-140). |
+| SA-AB-6 | Secrets | The secret patterns of AB-5 cover the token formats ordin's own adapters use, plus private keys. | They are the secrets a person in ordin's setting most often pastes. | Other secret shapes are stored; the person can edit the description. |
+| SA-AB-7 | Instructions in shared material | A fixed list of imperative openings marks a shared document as holding instructions. | Reporting is the requirement (AB-R-7); obeying is impossible whatever the list, because documents are data. | A missed instruction is not reported, but still never obeyed. |
+| SA-AB-8 | Names | The bundled agents are named "Agent builder" and "Builder reviewer"; their folders are `agent-builder` and `builder-reviewer`. | Plain names a person reads; no product name (no-company and neutral-naming rules). | Renaming later changes two identifiers and the bundled list. |
+
+### Glossary (additions)
+
+| Term | Definition | Example | HLD source |
+|---|---|---|---|
+| Agent builder | The bundled agent that interviews the person and builds, reviews, fixes, imports and improves agents and skills. | "Interview me about my role" | 00-overview (0.99.15) |
+| Builder reviewer | The bundled read-only agent that judges the agent builder's parts. | Fails the guardrail rule in round 1 | 00-overview (0.99.15) |
+| Builder round | One draft-and-judge pass, capped at 3 by default, at most 5. | Round 2 of 3 | 00-overview (0.99.15) |
+| Direct conversation | The workspace's conversation while an agent that declares it holds it. | "Talking to Agent builder" | 00-overview (0.99.15) |
+| Duty description | The written description of one duty a standalone skill is built from. | "Prepare the weekly status note" | 00-overview (0.99.15) |
+| Role description | The written description of a role an agent is built from. | Twelve sections, each with evidence items | 00-overview |
+
+## Amendment 2026-12-18 — Assumptions (SA-LX-1 to SA-LX-12) (ADR-148; Approved; SA-LX-1 to SA-LX-8 rewritten and SA-LX-9 to SA-LX-11 added for ADR-149, Approved 2026-12-19; SA-LX-2, SA-LX-9 to SA-LX-11 and the outcome rows amended and SA-LX-12 added 2026-12-21 for ADR-150, Approved 2026-12-21)
+
+> **Amended 2026-12-21 (ADR-150; Approved by the user 2026-12-21). derivedFromHld: 0.99.21.** The sign-in spike of 2026-12-19 to 2026-12-21 (Playbook §7.22 step 1: macOS against the live LeanIX page; Windows against a stand-in page) is recorded in the rows marked *2026-12-21* below and in the second outcome table. Nothing else in this amendment changes.
+
+> Approved by the user 2026-12-18. derivedFromHld: 0.99.18. *Rewritten 2026-12-18 (Approved by the user 2026-12-19; derivedFromHld: 0.99.19; ADR-149):* the rows now state what the verification spike found (outcome table below), and SA-LX-9 to SA-LX-11 are added.
+The vendor documents the GraphQL endpoint, the patch shape, relation and lifecycle patches, and the bookmark routes and types. It does not document the browser sign-in or the shapes below. Each row is held or amended by the read-only spike of 2026-12-18, whose replies are the committed fixtures in `crates/ordin-leanix/tests/fixtures/`, or is open until Playbook §7.22 step 1.
+
+| ID | Area | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|---|
+| SA-LX-1 | Address | A workspace is reached on a shared regional host matching `{region}-{n}.leanix.net` (checked as `*.leanix.net`), with the workspace name as the first path segment of every LeanIX page; the API is under `/services/pathfinder/v1/` on that host. The person gives one LeanIX page address. *Amended 2026-12-31: a page address doesn't always hold the workspace name; it is a hint, and the name comes from the signed-in page (LeanixAdapter.md LXA-WS-1).* | Spike: the person's workspace and its API (ADR-149). | A workspace on another domain can't connect. The pattern widens in one change, in the adapter and Identity together. |
+| SA-LX-2 | Pass | There is no token exchange. The LeanIX page sends `authorization: Bearer <JWT>`; the JWT carries `exp`, no `iat`, and lives about 3,600 s. It is accepted from outside the browser. *Amended 2026-12-21 (ADR-150):* a reload does not renew it; the page renews it lazily with a renewal request (SA-LX-12), while the organisation's sign-in session at LeanIX lasts. | Spike (ADR-149); spike of 2026-12-21 (ADR-150). | A pass without `exp` is treated as unreadable and LeanIX asks for sign-in; a refused renewal asks for sign-in each time (R-142). |
+| SA-LX-3 | Patch | `Patch { op: PatchOperation!, path: String!, value: String }` with `add`, `replace`, `remove`; a `remove` patch omits `value`. | Spike introspection (`graphql-introspection-patch.json`, `graphql-introspection-patch-operation.json`). | A clear-field change is refused by the check-only run with LeanIX's message, before any card. |
+| SA-LX-4 | GraphQL refusal | A refused mutation, checked or applied, answers 200 with `errors` and no `data` key. | Spike (`graphql-refused-update.json`, `graphql-refused-create.json`). | A refusal with non-null data would pass the check-only run; the applied request is then refused by LeanIX and recorded as refused. |
+| SA-LX-5 | Bookmarks | A list arrives as `{data: [...], status, total, type}` and one bookmark as `{data: {...}, status, type}`; a bare object or array is also read. A missing bookmark answers 404 `NotFoundException`. A malformed POST body answers 500. | Spike (`rest-bookmarks-reporting.json`, `rest-bookmark-one.json`, `rest-bookmark-missing.json`, `rest-bookmark-post-malformed.json`). | A third shape fails as `LEANIX_RESPONSE_INVALID`. A 500 on a report copy is an unknown outcome, never resent. |
+| SA-LX-6 | GraphQL shapes | `allFactSheets(first, after, filter: {facetFilters, fullTextSearch})` returns `totalCount`, `pageInfo { hasNextPage endCursor }` and `edges { node }`; relations read as `<rel> { edges { node { factSheet { … } } } }`; `lifecycle` may be `null`; a missing Fact Sheet answers `data.factSheet: null` with `errors`. `createFactSheet(input: BaseFactSheetInput!, patches, validateOnly)` and `updateFactSheet(id, rev: Long, patches, comment, validateOnly)` return `FactSheetMutationResult { factSheet }`. | Spike (`graphql-all-fact-sheets.json`, `graphql-fact-sheets-filtered.json`, `graphql-fact-sheet-with-parent.json`, `graphql-fact-sheet-missing.json`, `graphql-introspection-mutations.json`). | A read or write fails with `LEANIX_GRAPHQL_ERROR` naming the field. The constant documents change in one place in the adapter. |
+| SA-LX-7 | Report copy | A copied report keeps only its creator as reader when `permittedReadUserIds` and `permittedWriteUserIds` are emptied; both keys exist. | Spike (`rest-bookmark-one.json`) for the keys; the emptying rule is not checked, because no report was written. | The card's "Who can see it" line would be wrong. |
+| SA-LX-8 | Test workspace | No non-production LeanIX workspace is available. Automated tests never write to the live workspace. A check-only run (`validateOnly: true`) answers like an applied change, with the next `rev`, and saves nothing; one was run with the person's leave. | The user's decisions of 2026-12-18; spike (`graphql-check-only-update.json`). | An applied write shape that differs is found on first real use, where the check-only run has already accepted the same change; it is then refused, never half-applied. |
+| SA-LX-9 | Page address | Loading `https://{host}/{workspace}/` shows the person's workspace, and runs the organisation sign-in when needed; a workspace name matches `^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`. | The address form of SA-LX-1; the person's page addresses. | A workspace whose name falls outside the pattern can't connect, or the window shows another page; the pattern or the page path changes in the adapter. Checked by §7.22 step 1. *Held 2026-12-21: the page address form and the workspace pattern held in the spike.* *Amended 2026-12-31: `https://{host}/` works too when no workspace is known (LXA-WS-1).* |
+| SA-LX-10 | Sign-in window | *Amended 2026-12-21 (ADR-150).* An Ordin window showing the LeanIX page can read the pass and the renewal pass from the loaded page, on macOS and Windows, through an initialisation script that reads the page's own `Authorization: Bearer` headers and its `localStorage` keys `lxAccessToken:<workspace>` and `lxRefreshToken:<workspace>` and reports by navigating to a reserved `.invalid` address that the window cancels; the window's own storage keeps them across an Ordin restart and can be removed. A reload of the page does **not** renew the pass. **Held** for reading, storage and removal on both systems (macOS live; Windows against a stand-in page); **disproved** for renewal by reload (C-115 settled; OrdinDesktop.md G-DSK-LX-1 closed). | Spike of 2026-12-19 to 2026-12-21. | Renewal is by request (SA-LX-12); a window that cannot read the passes leaves LeanIX unconnectable. |
+| SA-LX-11 | Enum variable | `BaseFactSheetInput.type` (the `FactSheetType` enum) is accepted as a JSON string in GraphQL variables, though a string literal in the document is refused. | GraphQL coerces enum variables from JSON strings; the refusal recorded in `graphql-refused-create.json` is of a literal. | Every create is refused by the check-only run, with LeanIX's message; nothing is written. Checked by §7.22 step 1 with one check-only create, run only with the person's leave. *Held 2026-12-21: a check-only create with the type as a JSON-string variable answered 200 with a Fact Sheet at rev 0 and saved nothing.* |
+| SA-LX-12 | Renewal request | *Added 2026-12-21 (ADR-150).* LeanIX renews the pass at `POST https://{host}/services/mtm/v1/oauth2/token`, `Content-Type: application/x-www-form-urlencoded`, with the form fields `refresh_token`, `client_id`, `grant_type` and `workspace`, and no cookie; a 200 JSON reply holds `scope`, `expired`, `access_token`, `token_type`, `expires_in` and `refresh_token`; the renewal pass is rotated at every renewal; Ordin sending the same request outside the page, with the latest renewal pass, is accepted. **Verified:** the address, method, content type, field names, reply keys, rotation and acceptance of Ordin's own request (twice in a row). **Verified 2026-12-21 (§7.22 step 2a):** `client_id` is `local`, `grant_type` is `refresh_token`, `workspace` is the workspace name; LeanIX accepts the request with `Content-Type` as its only header (the page also sends Accept, Cache-Control, WWW-Authenticate, X-FRONTEND-NAME, X-PFWEB-BUILD and traceparent), and a read with the new pass returned 200 with data. A form with only `grant_type` and `refresh_token` is refused with 401. | Spike of 2026-12-19 to 2026-12-21. | Ordin cannot renew until the values are known; every call after the first hour asks the person to sign in again. Settled by §7.22 step 2a before the adapter's renewal is built. |
+
+### Verification spike outcome (2026-12-18; Playbook §7.22 step 1)
+
+Read requests were run against the person's live workspace on their own sign-in by `tools/leanix-probe`, which scrubs replies before they leave the person's machine. The recorded shapes are in `crates/ordin-leanix/tests/fixtures/`. No change was applied: every mutation sent carried an unknown argument and was rejected by GraphQL validation. The table above carries these outcomes from HLD revision 0.99.19 (ADR-149).
+
+| Id | Outcome | Evidence |
+|---|---|---|
+| SA-LX-1 | Amended | The workspace is on a shared regional host, with the workspace name as the first path segment. The services are under `/services/pathfinder/v1/` on that host. The person's account has no administrator rights, so no API token can be made; the sign-in is the browser's `authorization: Bearer` pass, which is accepted outside the browser. |
+| SA-LX-2 | Amended | There is no token exchange. The pass is a JWT with `exp` and no `iat`, about 3,600 s of life, carrying `instanceUrl` and `region`. *Superseded 2026-12-21 by the second outcome table:* the earlier reading, that a reload of the page renews the pass, was disproved. |
+| SA-LX-3 | Amended | `Patch { op: PatchOperation!, path: String!, value: String }` with `PatchOperation` = `add`, `replace`, `remove`. `value` is optional, so `remove` omits it. |
+| SA-LX-4 | Held, widened | A validation refusal answers 200 with `errors` and no `data` key. |
+| SA-LX-5 | Held | A list arrives as `{data: [...], status, total, type}`, and one bookmark as `{data: {...}, status, type}`. A missing bookmark answers 404 with `type: "NotFoundException"`. A malformed POST body answers 500, not 400. |
+| SA-LX-6 | Held, two corrections | The filter, page and relation shapes held, including `operator: "OR"`. `lifecycle` may be `null`. A missing Fact Sheet answers `data.factSheet: null` together with `errors`. `BaseFactSheetInput.type` is the `FactSheetType` enum (13 values). `updateFactSheet` also takes `comment`, and both mutations take `validateOnly`. `FactSheetMutationResult` has a `factSheet` field (verified by the check-only request). |
+| SA-LX-7 | Held | `permittedReadUserIds` and `permittedWriteUserIds` exist. A bookmark also carries `user`, `userId`, `lastUpdateUserId`, `predefined`, `readonly`, `groupKey`, `temporary`, `workingCopy`, `version`, `replaySequence` and `views`. |
+| SA-LX-8 | Amended | The user allowed one check-only request (`validateOnly: true`) against the live workspace, replacing one description. It answered 200 with `data.updateFactSheet.factSheet { id rev }` and the next `rev`, exactly the shape of an applied change. Reading the Fact Sheet afterwards showed `rev` and description unchanged. A check-only reply can therefore only be told from an applied one by the request that produced it. |
+
+### Verification spike outcome (2026-12-21; Playbook §7.22 step 1; ADR-150)
+
+A macOS build against the live LeanIX page and a Windows build against a stand-in page, over 2026-12-19 to 2026-12-21. Nothing of a pass or a renewal pass was written down: names, claims, lengths and statuses only.
+
+| Id | Outcome | Evidence |
+|---|---|---|
+| SA-LX-2 | Amended | A plain reload does not renew: the page reuses its stored pass while unexpired, and a reload of the page in the hidden window 30 s after expiry yielded no new pass in 165 s. The page renews lazily, on its first request after expiry, with the request of SA-LX-12. Renewal works only while the organisation's sign-in session at LeanIX lasts; in one run, about 2.2 h idle and about 4.9 h after sign-in, the page was signed out. The session length is left unmeasured by the user's decision (R-142). |
+| SA-LX-9 | Held | The address form and the workspace pattern held. |
+| SA-LX-10 | Amended | Reading works on macOS (live) and Windows (stand-in page) through an initialisation script that reads the page's `fetch` and XHR `Authorization: Bearer` headers and its `localStorage` keys `lxAccessToken:<workspace>` (claims `exp`, `instanceUrl`, `iss`, `jti`, `lxTokenType`, `principal`, `region`, `sub`; life 3,600 s) and `lxRefreshToken:<workspace>` (claims `exp`, `iss`, `jti`, `lxTokenType`; life 1,209,600 s straight after sign-in, 86,400 s after each renewal). Tauri IPC from the remote page is refused on Windows, so the script reports by navigating to a reserved `.invalid` address that `on_navigation` reads and cancels. Renewal by reload is disproved; removing the two stored entries signs the window out. A window with its own profile asked the person to sign in; its storage survives a restart and is removed with `profile_identifier` and `AppHandle::remove_profile`. On Windows, helper processes left by a program that did not close its windows keep the profile locked (0x800700AA, "The requested resource is in use"). After a sign-out the window stays on LeanIX's blank sign-out page, so showing the sign-in navigates and does not reload. The first sign-in in the fresh storage made the organisation's sign-in service email the person about a new device. |
+| SA-LX-11 | Held | A check-only create with the type as a JSON-string variable answered 200 with a Fact Sheet (rev 0) and nothing was saved. |
+| SA-LX-12 | Added, partly verified | Ordin's own copy of the page's renewal request, with the latest renewal pass substituted, returned 200 with a new pass and a new renewal pass; a read (`allFactSheets(first: 1) { totalCount }`) with the new pass returned 200 with data; a second renewal with the renewal pass Ordin had received also succeeded. *Held 2026-12-21 (§7.22 step 2a):* `client_id=local`, `grant_type=refresh_token`, `workspace` = the workspace name; `Content-Type` is the only required header; Ordin's request with these values and that one header returned 200, and a read with the new pass returned 200 with data. G-LX-1 closed. |
+
+## Amendment 2026-12-22 — Register and team server (SA-RG-1 to SA-RG-17, SA-TS-1 to SA-TS-8) (ADR-151; Approved)
+
+> Approved by the user 2026-12-22. The Team Knowledge Server parts were approved 2026-12-24, when G-TKN-1 closed. derivedFromHld: 0.99.23. ADR-151 (decision 128).
+
+### Assumptions
+
+| ID | Area | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|---|
+| SA-RG-1 | Register model | The relation catalogue is a constant in `ordin-types`, shared by desktop and server; a new kind ships with a build. | One catalogue on both tiers; no runtime schema editing. | A team needing a new kind waits for a release. |
+| SA-RG-2 | Register store | One `register_items` table with a JSON body serves all core types; FTS5 serves text search. | Twelve types share their core fields. | A slow query at 5,000 elements adds a generated column and an index. |
+| SA-RG-3 | Draft states | `removed` is a stored sixth state used only for retention; it is never shown. | Keeps history for 400 days after a published deletion. | None visible to the person. |
+| SA-RG-4 | Authorship | The author of a change set is the desktop's computer name with the person's display name, attested by the desktop (R-147). | Pairing identifies a computer. | A shared computer's changes name the wrong person. |
+| SA-RG-5 | Publish card | The agent publish card lists at most 2,000 changes; a larger change set is refused before the card. | The Team Server's 2,000-change limit. | Agents split large publishes. |
+| SA-RG-6 | Connector boundary | Connectors are in-process modules of the desktop; the boundary has no Service API command and no tool. | The LeanIX connector work is in-process. | An out-of-process connector needs a new surface. |
+| SA-RG-7 | Reports | Report parameters are fixed per report (RegisterService.md report table): `changes` takes `from` and `to` revisions; `lifecycle_horizon` takes `months` 1–60; `landscape` takes `colour_by`; `radar` takes `as_of` and `compare_to`; `roadmap` takes `from`, `to` and `objectives`; `dependency_impact` takes `id` and `steps` 1–6; `inventory`, `completeness`, `maturity_gap` and `duplication` take none. | Fixed reports in Ordin's code. | New parameters need a build. |
+| SA-RG-8 | Register and memory | The register is never copied into memory; a fact derived from the register cites element id, tier and revision. | ADR-151 context. | — |
+| SA-RG-9 | Planning fields (DR-8) | The notes `radar_note` and `maturity_note` hold at most 2,000 characters, as a relation description does. A maturity target below the current score is accepted. No rule couples `maturity_current` with `maturity_assessed_on`; a score without a date is shown "date not recorded". A type-specific field set on another type is refused. | The sources fix the fields and values but not these limits. | A longer note is refused until a build raises the limit. |
+| SA-RG-10 | Radar movement | A component's movement is read from its ring only, rings ordered adopt (innermost), trial, assess, hold; a change of quadrant alone is "unchanged". "As of a date" is the end of that day, UTC, read from the recorded intervals of the item's versions. | RFC criterion 9 says a component "whose ring changed" is marked moved. | A team that moves components between quadrants sees no mark until a build adds one. |
+| SA-RG-11 | Report counting | Report counts leave out deleted items and archived elements. The landscape counts are of a capability's own `supports` relations and are not summed over its children. The maturity gap is the target minus the current score when the target is higher, else 0. Each new report returns at most 2,000 rows, as `dependency_impact` does, and says so when it stops. | The sources fix `dependency_impact`'s limit only. | A larger register needs a build to raise the limit. |
+| SA-RG-12 | Single point of failure | **Settled by the user, 22 Dec 2026 (not an assumption):** an element is marked when an element of `criticality` `mission_critical` or `high` reaches it by exactly one path of at most 6 steps within the listed elements, as the register design says; RFC criterion 9's mission-critical case is a subset of this rule. | User decision. | — |
+| SA-RG-13 | Catalogue: ownership and provision (added 22 Dec 2026, overrule-able) | An organisation `owns` an it_component, a process, a data_object or an initiative, as it owns an application; a provider `provides` an it_component or an application, with a validity period that may give the contract period. | The register design lists `organisation` *owns* `application` and defines `provider` as an external supplier; common practice extends both. | A team that does not want these links has the rows removed in a build. |
+| SA-RG-14 | Catalogue: grouping (added 22 Dec 2026) | A technical_stack `groups` it_components and a platform `groups` applications, by one kind `groups`. | The register design defines the stack as a grouping of IT components and the platform as a grouping of applications that share a purpose. | A different grouping kind is a new row in a build. |
+| SA-RG-15 | Catalogue: process and data (added 22 Dec 2026) | An application `supports` a process (the kind of row 1); an application `accesses` or `creates` a data_object; an interface `carries` a data_object. These three kinds are not dependency kinds, so data objects never enter the dependency map. | The register design defines `process`, `data_object` and `interface`; the dependency kinds are fixed by DR-8 as depends on, uses and consumed by only. | A team that wants data in the dependency map needs a decision to widen the dependency kinds. |
+| SA-RG-16 | Catalogue: initiatives (added 22 Dec 2026) | An initiative `changes` a business_capability or a process, as it changes an application or an IT component. | The register design says an initiative is a project that changes the landscape. | The roadmap shows no capability or process under an initiative until the row is added. |
+| SA-RG-17 | Catalogue: cardinality (added 22 Dec 2026) | An interface has at most one `provided_by` relation; no two live relations share a kind, `from` and `to`; no element `replaces` or `depends_on` itself. Every other row is many to many. Breaking one is refused with `RGS_RELATION_CARDINALITY`. | The register design defines an interface as a data flow between two applications, and the sources state no other limit. | A flow with two providers is modelled as two interfaces. |
+| SA-TS-1 | Team memory scope | Shared facts belong to the workspace they were shared from (A-74; RFC open question 2). | The Git carrier keys by workspace. | A team-wide fact would need a new scope. |
+| SA-TS-2 | Proxies | Team servers sign in to each other by pairing into a reader team (A-75; RFC open question 4). | One mechanism. | Another credential kind would be needed. |
+| SA-TS-3 | Knowledge specs | The Knowledge Query Server and Knowledge Reader specs are superseded by a new Team Knowledge Server spec rather than rewritten (RFC open question 1). | Their profile, sign-in and reading duty all change. | — |
+| SA-TS-4 | Team revision | One revision sequence per team across all functions. | One cursor per team on each desktop. | — |
+| SA-TS-5 | Limits | At most 20 teams per server and 50 pairings per team in the single shape; `max_paired_desktops` 200. | A team-run server. | Larger installations wait for the scaled shape. |
+| SA-TS-6 | Feed | `team_revision` events carry no content; desktops pull. | Keeps events small and members' content out of the stream. | One extra round trip per change. |
+| SA-TS-7 | Backup | The operator schedules `setup backup` daily; ordin schedules nothing on a clock (ADR-011). | Nothing starts from a clock in ordin. | Without the schedule the recovery point is not met; Settings shows the last backup time. |
+| SA-TS-8 | Files | Large shared files use a content-addressed store on the server's disk with the Git carrier's size limit. | Same limits as Git. | — |
+
+### Open Questions
+
+None blocking. The direction of `consumed_by` in the dependency walk (formerly G-RGS-2) was settled by the user on 22 Dec 2026: the consuming application depends on the interface. RFC open question 3 (front door trust) is C-117 and keeps TeamKnowledgeServer.md at Draft with G-TKN-1.
+
+### Glossary (additions)
+
+The 17 terms added to HLD `00-overview.md` in revision 0.99.22: Architecture register, Register element, Register relation, Extra field, Local register, Shared register, Draft state, Register change set, Register tool, Register widget, Connector boundary, Team server, Team profile, Team role, Team carrier, Team revision, On-demand refresh.
+
+The 7 terms added in revision 0.99.23 (DR-8): Planning view, Technology radar, Maturity level, Criticality, Dependency kinds, Single point of failure, Duplication heat map.
+
+## Amendment 2026-12-23 — Application portfolio view and matrix report (SA-RG-18 to SA-RG-22) (Approved)
+
+> Approved by the user 2026-12-24. User request of 2026-12-23: add the application portfolio view to the register, and a matrix report with it. The HLD entries for this amendment (a user decision in `00-overview.md`, a note on ADR-151 in `09-decisions.md`, a changelog line and the glossary terms *Application portfolio*, *Business fit*, *Technical fit* and *Portfolio quadrant*) were written in revision 0.99.25 (decision 129; ADR-151 note of 2026-12-23, portfolio and matrix). derivedFromHld: 0.99.25.
+
+### Assumptions
+
+| ID | Area | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|---|
+| SA-RG-18 | Portfolio fields | An application gains four core fields: `business_fit` and `technical_fit` (each poor, insufficient, adequate or excellent, or absent when not assessed), `fit_assessed_on` (date) and `fit_note` (at most 2,000 characters). They are core fields, not extra fields, so every register shows the view with no set-up, as DR-8 does for the other planning views. A new register migration adds two columns for them. | DR-8's rule that a standard view's fields are core fields. | A register that scores fit differently keeps its own extra field, which the portfolio widget does not read. |
+| SA-RG-19 | Fit scale | **Settled by the user, 23 Dec 2026 (not an assumption): four levels.** The fit scale is fixed at four ordered levels with no middle value, so every assessed application falls on one side of each axis. An absent fit means *not assessed* and is never read as poor. The two fits are set independently, and neither is coupled with `fit_assessed_on`. | An even scale forces a choice; the maturity scale keeps absent apart from L0 the same way. | A team wanting five levels would need a new scale and widget. |
+| SA-RG-20 | Quadrants | A fit is high when adequate or excellent. Both fits high → **invest**; business high and technical low → **migrate**; business low and technical high → **tolerate**; both low → **eliminate**. The quadrant is computed by the report and never stored. | The usual tolerate, invest, migrate, eliminate reading of a two-fit portfolio. | Quadrants are read from stored fits, so a changed rule changes the view with no data change. |
+| SA-RG-21 | Matrix parameters | The matrix report takes two core types, optional relation kinds limited to those the catalogue allows between the two types, and an optional cell field of the columns type, checked by the rule of the landscape report's `colour_by`. When both axes are the same type, only relations from the row to the column count. | One rule for field names across reports; a same-type matrix such as "depends on" must read in one direction. | A field of the row type, or of the relation, would need a further `cell` choice. |
+| SA-RG-22 | Matrix limits | At most 200 rows, 200 columns and 2,000 cells; beyond that `truncated` is set. A single cell has no figure of its own, because the search grammar cannot list two named elements; selecting a cell opens the row element's card at its relations instead. | A 200 by 200 grid is the most a screen can read; 2,000 rows is every other report's limit. | Larger matrices need a filter on the axes. |
+
+### Open Questions
+
+None blocking.
+
+## Amendment 2026-12-26 — Targets and patterns (SA-RG-23 to SA-RG-33) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.30 (decision 133). Each may be overruled by the user.
+
+### Assumptions
+
+| ID | Area | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|---|
+| SA-RG-23 | Catalogue: goals | An objective `improves` a business_capability. | The user asked for the link; the word reads from the goal to what it is for. | Another word is a changed catalogue row and four translations. |
+| SA-RG-24 | Agreeing | Any person who may publish can mark a target agreed; an agent, Ordin included, cannot change a target's state, confirm an initiative, mark a line done or record an exception. | A team of the register has no approver role; these four acts are a person's judgement. | A named approver needs a new team role. |
+| SA-RG-25 | Agreed targets | An agreed target is changed only after a person sets it back to draft; following its progress needs no reopening. | One clear step, and no write that changes a second record unseen. | A team that edits agreed targets often takes one more step. |
+| SA-RG-26 | No lifecycle dates | An element with no lifecycle phase does not meet an *introduce* or *replace* line and is shown "No dates recorded". | Counting it as done would overstate progress. | A register without dates shows little progress until they are added. |
+| SA-RG-27 | Proposed elements | Only an element can be proposed by type and name. A relation not yet in place is recorded in the register with a later `valid_from`. | Relations already carry a validity period. | Proposed relations need a new part of the line. |
+| SA-RG-28 | Roles | A role is met through `uses` or `depends_on` only, and only by a direct link. | The two kinds say what an application relies on. | A role met through another application reads as missing until an exception is recorded. |
+| SA-RG-29 | Dependents of a retirement | `dependent_left` looks at direct dependents of *retire* lines only. | A replaced item hands its dependents to its replacement; indirect ones are in the dependency map. | An indirect effect is not in the list. |
+| SA-RG-30 | Limits | 200 targets, 200 patterns, 1,000 lines for each target, 50 roles for each pattern. | A new target and all its lines fit the publish limit of 2,000 changes (SA-RG-5). | A larger target is split into stages. |
+| SA-RG-31 | Deleting a pattern in wide use | A pattern whose followings and exceptions pass 2,000 records is archived, or its followings are published as deleted first. | The publish limit of SA-RG-5. | Deleting takes two publishes. |
+| SA-RG-32 | Date of a report | `target_gap` and `pattern_check` answer for today only. | The need is what is left to do; past versions are kept, so an *as of* date can be added. | No past progress line until then. |
+| SA-RG-33 | Agents and suggestions | Suggestions come from `changes` relations alone, with no model call. | The same register gives the same list. | Work not linked to an element is not suggested. |
+
+### Open Questions
+
+None blocking.
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — Pictures, order and files of the register (SA-RG-34 to SA-RG-44) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.31 (decision 134, UX-A116, UX-A117). Each may be overruled by the user.
+
+### Assumptions
+
+| ID | Area | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|---|
+| SA-RG-34 | Blocks and connections | Seven kinds of block and four kinds of connection. | They cover how an application is commonly built and stay few enough to tell apart. | Another kind is an enum value, a drawing and four translations. |
+| SA-RG-35 | Connections are not checked | A connection describes the pattern; an application is checked for its parts only. | The register records what an application uses, not how its own parts talk to each other. | A check of connections needs new relations and would report gaps nobody can close today. |
+| SA-RG-36 | The application's block | Every picture has a block for the application itself, which is no role. | A role stands for something the application uses; its own code would always read "Missing". | None for data; a pattern without that block needs a setting. |
+| SA-RG-37 | Taken over links | A replacement is shown with the links of what it replaces, marked as assumed. | Without them a new item stands alone and the target picture says little. | A wrong guess is seen as dashed and is corrected by recording the real link. |
+| SA-RG-38 | Order | `waits_for` means the first starts after the second ends, with no delay between them. | It is the most common order between projects. | Other orders need a field on the link. |
+| SA-RG-39 | Order is not reliance | `waits_for` is no dependency kind. | A late project is not a technical failure, and the impact report would count it as one. | The dependency map would show initiatives. |
+| SA-RG-40 | Import matches by id | Two items with one name and different ids stay two. | A name is not unique, and a wrong match would overwrite an item. | An import from an unrelated register can bring doubles, seen in the preview. |
+| SA-RG-41 | Import never deletes | What a file lacks stays. | An old copy must not remove newer work. | To match a file exactly, the person deletes everything first. |
+| SA-RG-42 | File content | History, access levels and connector records are not in the file, and it is not encrypted. | It is a copy of the register, not of the program's state; the person keeps it where they choose. | A restored register starts its history anew. |
+| SA-RG-43 | Large deletions | More than 2,000 changes are published in several change sets. | The limit of SA-RG-5 stays. | Between two publishes the team sees a part of the deletion. |
+| SA-RG-44 | Reports for the person only | An agent cannot export, import, delete many or save a PDF. | Each acts on the whole register or writes a file where the person chooses. | An agent that prepares a report needs an action of its own with an approval. |
+
+### Open Questions
+
+None blocking.
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — Named registers (SA-RG-45 to SA-RG-54) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.33 (decision 138, UX-A118). Each may be overruled by the user.
+
+### Assumptions
+
+| ID | Area | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|---|
+| SA-RG-45 | Whose a register is | A register belongs to the person; a workspace refers to it. | Agreed with the user 2026-12-26. Two workspaces can share one, and it outlives them. | None; a register used by one workspace behaves as if it were its own. |
+| SA-RG-46 | Asking first | A new workspace asks which register to use even when there is one, with that one chosen. | **Proposed in the change request and approved 2026-12-26.** One click against the systems of one client landing in the register of another. | The question goes away when there is one register. |
+| SA-RG-47 | Agents and shown registers | An agent that may read the main register may read the shown ones. | Approved with the change request 2026-12-26. Showing one is the person's own act, and the form says it. | A level for each register needs a new key in `register_access`. |
+| SA-RG-48 | Limits of registers | 50 registers on a computer, 4 shown beside the main one. | Each shown one is a further read and a further drawing on every view. | A constant changes. |
+| SA-RG-49 | Unused registers | A register no workspace uses stays, and Settings lists it. | Nothing is deleted that the person did not ask to delete. | None. |
+| SA-RG-50 | Frames, not one list | A shown register is drawn in a frame of its own and is not mixed into one drawing or one sorted list. The frame carries the name for its drawing; each item carries it in its accessible name and tooltip, and in a column in tables. | A radar or a map with the items of two registers needs a mark on every item and still cannot be counted. | A mixed list needs one search over several registers. |
+| SA-RG-51 | What a copy leaves out | Approved elements, families, the parent, relations and connector links are not copied, and what was left out by name is told. | They name items of the other register. | Copying them too means copying a chain of items the person did not choose. |
+| SA-RG-52 | Changing the main register | The agents' levels stay with the workspace. | A level says what an agent may do in this workspace. | An agent keeps the right to edit in a register the person did not have in mind; the form says so before saving. |
+| SA-RG-53 | One team, one register | A team is connected to one register on a computer. | Two drafts of one shared register would conflict with each other. | None known. |
+| SA-RG-54 | The first register's name | It is "My architecture" in the person's language and can be renamed. | There is no name to take over. | None. |
+
+### Open Questions
+
+None blocking.
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — An agent's write changes what it sends (SA-RG-55 to SA-RG-57) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.33. Each may be overruled by the user.
+
+### Assumptions
+
+| ID | Area | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|---|
+| SA-RG-55 | Lists | An agent that sends a list replaces it whole; only `extra` is merged key by key. | The entries of a list have no key by which to match them. | An agent that sends one tag loses the others; the tool says so and history keeps them. |
+| SA-RG-56 | A parent that is gone | A parent the agent did not send is not checked again. | Deleting an element leaves its children's `parent` as it is, so an unrelated edit would be refused. | None; the parent reads as it did before the edit. |
+| SA-RG-57 | `base` for agents | It stays optional. | Fields that were not sent can no longer be lost. Making it required refuses every agent that does not send it. | Two agents that change the same field can overwrite each other; history keeps both values. |
+
+### Open Questions
+
+None blocking.
+
+**Gaps:** None.
+
+## Amendment 2026-12-27 — Architecture principles (SA-RG-58 to SA-RG-69) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.37 (decision 139, UX-A119). Each may be overruled by the user.
+
+### Assumptions
+
+| ID | Area | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|---|
+| SA-RG-58 | Two things called principles | The register's principles never steer how Ordin decides, and a workspace's are never checked against elements. | Agreed with the user 2026-12-27. A pull from a team must not change what Ordin decides. | Joining them needs a rule for whose principle wins. |
+| SA-RG-59 | Areas | Eight fixed areas; an area is a label and its types only a first offer. | Agreed with the user 2026-12-27. | Another area is an enum value and four translations. |
+| SA-RG-60 | Versions | The three kinds are in the first released version that holds planning records. | Agreed with the user 2026-12-27; no released version knows one and not the other. | If that changes, a pull and a file with an unknown kind need a rule before building. |
+| SA-RG-61 | Agreeing again | Agreeing always sets a new time, also when the wording did not change. | Ordin does not judge whether a change of words matters. | Assessments are marked as earlier without need; **Confirm** clears one. |
+| SA-RG-62 | Clocks | Times come from the computer that wrote them. | The team server stores what desktops publish. | Two clocks that differ can set or miss the mark for an earlier wording by that difference. |
+| SA-RG-63 | Results outside the check | An assessment is kept when the principle is in draft, no longer applies to the element, or becomes guidance only. | The person's work is not lost by a change that may be undone. | None; the check leaves them out. |
+| SA-RG-64 | Codes | Ordin never fills in a code. An agent may send one in a draft, and equal codes are marked and not refused. | Two desktops could give the same number, and a refusal would block a publish. | A strict numbering needs the team server to give it. |
+| SA-RG-65 | Suggestions | "Follows" is suggested only through a pattern whose required roles are all met, without an exception. | It is the one case the register holds facts for. | More cases need facts that elements do not hold. |
+| SA-RG-66 | Agents and deletion | An agent may not delete a principle that has a person's assessment or an exception under it. | The deletion would take with it what the agent may not delete. | None; the person deletes it. |
+| SA-RG-67 | Limits | 200 principles; 5,000 assessments and 500 exceptions for each; 20 entries in each list. | They follow the present limits and the 5,000 elements the register is measured with. | A constant changes. |
+| SA-RG-68 | Date of an element's last change | It is the time of the newest version in the tier that is read. | A pulled element's version is written when it is pulled. | Two desktops can show different dates; the results are equal. |
+| SA-RG-69 | Two assessments of one element | The published one counts until the person removes theirs. | The team sees that one. | The other rule, the lower id, could hide the team's result. |
+
+### Open Questions
+
+None blocking.
+
+**Gaps:** None.
+
+## Amendment 2026-12-27 (2) — The register's switch (SA-RG-70 to SA-RG-76) (ADR-151)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.35 (decision 140, ADR-151 note of 2026-12-27 on the register's switch, UX-A120). Each may be overruled by the user.
+
+### Assumptions
+
+| ID | Area | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|---|
+| SA-RG-70 | Value at first | On for a computer that holds a register, off for one that holds none. | Decided by the user 2026-12-27. | None. |
+| SA-RG-71 | Decided once | The value at first is stored at the first start with this version. | A person who deletes their last register would otherwise find Architecture gone after a restart. | None; the switch is one step away. |
+| SA-RG-72 | One switch for the computer | It is for every workspace, not for each. | A workspace that does not need the register need not open it. | A second switch for each workspace is an addition. |
+| SA-RG-73 | No question before turning off | Nothing is deleted, and the line under the switch says what happens. | A question is for what cannot be undone. | A waiting request to publish has to be asked for again. |
+| SA-RG-74 | The commands still answer | The switch governs what is shown and what agents may use. | The program needs the list to choose the value at first and the words under the switch. | Refusing them as well is an addition in one place. |
+| SA-RG-75 | Half-typed forms | What was typed in an open form of the register is lost when it is switched off. | Changing the main register does the same. | The person types it again. |
+| SA-RG-76 | Ordin | Ordin does not have the tool while it is off, and is not told about the switch. | The user asked for off to mean off. | Ordin cannot answer "where is my register?" by naming the switch. |
+
+### Open Questions
+
+None blocking.
+
+**Gaps:** None.
+
+## Amendment 2026-12-27 — One register for each workspace (SA-RG-77 to SA-RG-82) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.36 (decision 141, ADR-151 note of 2026-12-27 on one register for each workspace, UX-A121). Withdraws SA-RG-47 and SA-RG-50, and the limit of 4 shown registers in SA-RG-48. Each may be overruled by the user.
+
+### Assumptions
+
+| ID | Area | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|---|
+| SA-RG-77 | Comparing registers | Two registers are compared by opening the workspace of each. | The user asked on 2026-12-27 why read-only registers are needed when a workspace can be made for each. | A view of two registers must be designed again. |
+| SA-RG-78 | Agents | An agent works on its workspace's register and reads no other. | It follows from one register for each workspace. | An agent cannot check work against another register; a level of access for a second one would be needed. |
+| SA-RG-79 | What can be copied from | Any other register on the computer, whichever workspaces use it. | All of them are the person's own (SA-RG-45). | The list needs a rule for what may be read from where. |
+| SA-RG-80 | Relations between copied items | They are not copied, even when both ends are. | It keeps one rule for one item and for many; the person adds the relation afterwards. | Copying a group of items takes more steps than it should. |
+| SA-RG-81 | Items of the same name | A copy is always a new item, and the page says so before copying. | Two systems can share a name, and nothing is matched by name (R-149). | The person deletes the copy that was not wanted. |
+| SA-RG-82 | Choices made before | The stored choice of shown registers is deleted at start, without a message. | It names no content; the registers themselves stay and are listed in Settings. | None known. |
+
+### Open Questions
+
+None blocking.
+
+**Gaps:** None.
+
+## Amendment 2026-12-27 — Pictures of the register and new documents (Approved by the user 2026-12-27)
+
+| ID | Area | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|---|
+| SA-RG-83 | Which pictures | Those of targets and patterns. The maps, the radar and the roadmap keep **Save as PDF…** only. | The user named the target's diagram; the pattern's is drawn by the same part. | The other views need a drawing of their own for each format. |
+| SA-RG-84 | draw.io | The file is for working on outside ordin and is not read back. | A drawing holds no ids and cannot say which record a shape was. | Reading it back needs a rule for shapes that were added or renamed. |
+| SA-RG-85 | Paper | A PDF page larger than A4 is right for a large diagram. | It is read whole on a screen, and a printer can fit it to its paper. | On A4 paper its text is small; cutting would have to be offered as a choice. |
+| SA-ND-1 | Kinds | Text documents only. Word, Excel, PowerPoint and draw.io files are made in their own apps. | An empty file of those kinds cannot be opened. | Each kind needs a starting file that ordin ships and keeps up to date. |
+| SA-ND-2 | Folders in a name | A name with `/` is refused, although Visual Studio Code makes the folders. | **New folder…** is in the same menu, and in the own folder a folder is a group with its own rules. | The person makes the folder first. |
+
+### Open Questions
+
+None blocking.
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — Functions shown in a workspace (Approved by the user 2026-12-28)
+
+| ID | Area | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|---|
+| SA-FN-1 | Which functions | Architecture, Minutes, Email, Telegram and Slack. | The user named the register and "other functions such as minutes". These five are optional; the others hold what the person or an agent made, and would hide it. | Another is one more value of WS-FN-1 and a rule for when it is in use. |
+| SA-FN-2 | "Off by default" | It holds for every one of the five, in new workspaces. In workspaces that exist, what is in use starts on. | An update must not hide a person's work. | All five would have to start off, with a message that says where they are. |
+| SA-FN-3 | Something in use | A linked channel or a running recording has to be ended before its row can be hidden. | Hiding it would leave messages being read out of sight. | The tick would only hide, and the menu would have to say that work goes on. |
+| SA-FN-4 | Team workspaces | The choice is not shared with the team. | It says what one person wants to see. | It would be one more thing to sync, and one person's choice would change another's screen. |
+
+### Open Questions
+
+None blocking.
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — The register shared through a repository (SA-RG-86 to SA-RG-97) (ADR-151; approved by the user 2026-12-28)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. derivedFromHld: 0.99.41 (decision 149). SA-RG-86 and SA-RG-87 are the two assumptions the user has seen; the others are chosen here. Each may be overruled by the user.
+
+### Assumptions
+
+| ID | Area | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|---|
+| SA-RG-86 | Which repository | Any repository, by its own address; one shared register in each (*amended 2026-12-28 by the user*). The team workspace's own is suggested. The register has a folder of its own. | A register often serves several workspaces and teams. | One place only: the form loses its field. |
+| SA-RG-87 | When Ordin looks | On opening Architecture, before a publish, on **Get your team's changes**, and every 5 minutes while an architecture screen is in front. | It is soon enough for work of this kind and asks the host little. | Another time is one number; taking changes in unasked needs a new rule for the draft. |
+| SA-RG-88 | Attempts | 5, with waits of 0.2 to 1.6 s, and none begun after 3 minutes. | A team publishes a few times a day; five collisions in a row are not chance. | More attempts, or a longer wait. |
+| SA-RG-89 | A publish takes in others' changes first | What others published comes into the draft with a publish, also when it is then refused. | The conflicts are in front of the person at once, and what is checked is what will be there. | A publish that leaves the draft alone needs a second copy to check against. |
+| SA-RG-90 | Limits | A file up to 1 MiB, a register up to 50,000 items. | The largest item the rules allow is below 1 MiB; A-77 speaks of 25,000 items. | Higher limits have to be measured first. |
+| SA-RG-91 | State numbers | Each computer counts the states it has taken in. The screens show a date and never a number. | Git has no number that is the same for all, and the date is what a person can use. | A number in the folder would be one more thing two people can write at once. |
+| SA-RG-92 | Files changed by hand | They are allowed, and checked like everything else. | The folder is the team's own, and people will edit it. | A mark of who wrote a file would be needed, and could be forged. |
+| SA-RG-93 | A file that cannot be read | A publish of the same item replaces it, once the person has seen that it was left out. | A person who does not know Git must have a way out. | The item could not be published until someone repairs the file. |
+| SA-RG-94 | An emptied folder | It is reported and never read as a deletion of all items. | A wrong move in the repository must not empty every colleague's register. | A team that means it stops sharing and deletes the register in Ordin. |
+| SA-RG-95 | Who publishes | Whoever can write to the repository. The roles of the team server have no counterpart. | The host's own access rules decide, and there is one list of people to look after. | A list of roles in the folder could not be enforced. |
+| SA-RG-96 | The offer | It is one address for each team workspace, set by whoever connects or changes it. | A workspace has one register (SA-RG-77). | Several need a list and a choice when opening. |
+| SA-RG-97 | The code of the team server | It stays, built and tested, and is not in the default desktop until it is removed. | Its removal is a change of its own. | Removing it at once joins two large changes. |
+| SA-RG-98 | Copies of one repository (*added 2026-12-28, approved by the user 2026-12-28*) | The registers of a repository share one copy; a team workspace in it keeps its own. | The single copy of TeamKnowledgeService.md §J was never built. Changing where team workspaces keep theirs is a change of its own. | Some disk space is used twice, and the repository is fetched twice. |
+| SA-RG-99 | When a copy is tidied (*added 2026-12-28, approved by the user 2026-12-28*) | Above 100 packs or 5,000 loose objects, at most once in 24 hours. | 100 packs cost a few milliseconds, as measured; the limit for loose objects is not measured. | A constant changes. |
+
+### Open Questions
+
+None blocking.
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — Assumptions for gaps, tickets and regrouping (ADR-153)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. **derivedFromHld:** 0.99.42 (ADR-153, decision 150).
+
+| ID | Area | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|---|
+| SA-GR-01 | How a ticket is accepted | The label `ordin-accepted`, set by someone GitHub says may write. | GitHub records who set a label and what they may do; nothing of ordin's own has to be trusted. | Another sign in PRJ-TK-2 only. |
+| SA-GR-02 | New agents need tickets too | Publishing a new agent to a repository on GitHub needs an accepted ticket. Whoever may write there opens and accepts it in one step. | The user asked for a ticket for changing and evolving agents; one rule without exceptions is easier to know. | The check in AB-TK-1 is limited to existing parts. |
+| SA-GR-03 | Repositories on another host | No ticket; the pull request carries the text. | Refusing would stop publishing that works today. | Ticket methods for that host. |
+| SA-GR-04 | Same gap | Same repository, parts and cause; the person confirms it. | Two gaps of one skill can differ, and only a reader can tell. | One needless comment or ticket. |
+| SA-GR-05 | What a skill judges and which information it uses | Two optional metadata keys; what is not declared goes to the reviewer, and *cannot tell* counts as no. | No such field exists, and guessing would weaken the two safety rules. | More regroupings are refused than necessary until skills declare it. |
+| SA-GR-06 | Numbers | 3 gaps, 10 % of runs, 90 days; 5 runs watched; 30 days for a ticket and between moves. | Taken from the approved direction; to be looked at after first use. | Constants change. |
+| SA-GR-07 | A wrong result nobody mentions | It is not noticed, and the screen says so. | No signal exists. | None; stated. |
+| SA-GR-08 | The gate is in the build | A constant with a recorded result, not a setting. | A person cannot judge whether Ordin finds causes well enough. | It becomes a setting. |
+| SA-GR-09 | Test examples run as rehearsals | The rehearsal runner with two more expectations. | It exists, runs on made-up content and has fixed checks. | A runner of its own. |
+| SA-GR-10 | Backing up *My agents* | Not part of this. | A separate decision. | None here. |
+
+**Open questions:** none blocking.
+
+## Amendment 2026-12-30 — Assumptions for the import from LeanIX (ADR-154)
+
+> **Status:** Approved by the user 2026-12-30. **derivedFromHld:** 0.99.46 (ADR-154, decision 154).
+
+| ID | Area | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|---|
+| SA-CI-01 | Everything is read each time | Each import reads all Fact Sheets of the chosen types; there is no list of change marks. | Trial of 2026-12-30: 500 applications with eight relations in about 1 s. Marks save few requests and can miss a change. | A second way of reading for workspaces of many tens of thousands. |
+| SA-CI-02 | Page size | 500, halved when an answer is too large. | The trial returned pages of 100, 250 and 500 in full, all far below 8 MiB. A full page of 1,000 was not seen. | A constant changes. |
+| SA-CI-03 | Long relation lists | A list comes whole; `totalCount` in the page shows when it does not. | The longest list of the trial came whole. Longer ones were not seen, and `totalCount` was asked for on one Fact Sheet, not in a page. | The list is read apart (LXI-3 point 4); when LeanIX refuses `totalCount` in a page, the read ends with its message and nothing is written. |
+| SA-CI-04 | Dates of a relation | They are `activeFrom` and `activeUntil`. | LeanIX's usual names; not asked for in the trial. | LXI-3 point 3 reads without them, and relations come without dates. |
+| SA-CI-05 | Asking by id | `FilterInput.ids` returns the Fact Sheets with those ids. | The trial read that the field exists and its type; it was not used. | LXI-7 point 2: nothing is reported as gone, and the rest works. |
+| SA-CI-06 | Values of the two selections | `businessCriticality` and `technicalSuitability` have the four values of LXI-5. | LeanIX's usual values; three of each are in the recorded data model. | An unknown value is counted and the register's value stays. |
+| SA-CI-07 | After a conflict | Once the person has imported, the same difference is not asked about again; the item's card goes on naming it. | The user's decision of 2026-12-30: keep the person's value and show the difference. Asking at every import would bury new differences. | One more list in the preview. |
+| SA-CI-08 | Types ticked at first | Applications, business capabilities, IT components and interfaces; later, the types the register already has from LeanIX. | The kinds the planning views use most. | A constant changes. |
+| SA-CI-09 | Items that are archived in LeanIX | They are not in the answer and are therefore reported as gone. | LeanIX lists active Fact Sheets unless asked otherwise. | They are imported as active; the filter gains one entry. |
+| SA-CI-10 | Two registers, one LeanIX workspace | Allowed. Links belong to a register. | Nothing ties a workspace to one register. | None. |
+
+**Open questions:** none blocking.

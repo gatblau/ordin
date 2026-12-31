@@ -9,7 +9,7 @@ use ordin_types::domain::runs::ApprovalState;
 use ordin_types::wire::approval::{ApprovalPress, PressDecision};
 use ordin_types::{CodingTaskId, CrewRunId, PlaceId, RunId, WorkspaceId};
 
-use super::support::{fixture, read, worktree, write, Fixture};
+use super::support::{fixture, read, write, Fixture};
 use crate::{
     CommitWorkflowRun, Project, ProjectError, StartedTask, WorkflowBranchState, WorkflowCommitGate,
 };
@@ -36,7 +36,11 @@ async fn changed_task(f: &Fixture, project: &Project, name: &str) -> StartedTask
     let folder = f.service.place_folder(project.place_id).await.unwrap();
     let task = f.start_task(project, name).await;
     let text = read(&folder, RATES);
-    write(&worktree(&task.task), RATES, &format!("{text}// {name}\n"));
+    write(
+        &f.worktree(&task.task).await,
+        RATES,
+        &format!("{text}// {name}\n"),
+    );
     f.service
         .end_coding_run(task.task.id, RunId::new())
         .await
@@ -276,7 +280,7 @@ async fn bringing_a_branch_in_lists_its_task_for_review_again() {
         .unwrap();
 
     assert_eq!(review.task.id, task.task.id);
-    assert!(review.change_set.is_some());
+    assert!(!review.files.is_empty());
     let listed = f.service.review(project.id).await.unwrap();
     assert!(listed.iter().any(|r| r.task.id == task.task.id));
     assert!(f
@@ -475,8 +479,7 @@ async fn removing_a_branch_deletes_it_here_and_sets_its_task_aside() {
         .unwrap()
         .is_empty());
     let task = f.service.coding_task(task.task.id).await.unwrap();
-    assert_eq!(task.state, crate::CodingTaskState::SetAside);
-    assert!(!worktree(&task).exists());
+    assert_eq!(task.state, crate::CodingTaskState::Settled);
 }
 
 // Row: the engineer's working copy has the branch checked out → PROJ_BRANCH_IN_USE

@@ -13,6 +13,10 @@ use crate::error::JournalError;
 
 /// At most 8 SQLite connections per program (Internal Logic 1.1).
 const SQLITE_MAX_CONNECTIONS: u32 = 8;
+/// Connections of the decision lane: a second pool on the same file, used only by the Rules
+/// Engine's decisions and the tool-request rows they write (JA-DL-1).
+// spec: ordin-desktop/components/JournalAndArtefactStore#JA-DL-1
+pub(crate) const DECISION_LANE_CONNECTIONS: u32 = 2;
 /// A writer waits at most this long for the SQLite file's lock (Internal Logic 1.1).
 const SQLITE_BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 /// A PostgreSQL connection is waited for at most this long (Internal Logic 1.2).
@@ -147,6 +151,34 @@ impl Datastore {
                 pool.close().await;
             }
             Datastore::Postgres(pool) => pool.close().await,
+        }
+    }
+
+    /// JA-DL-1: a second, small pool on the same SQLite file, kept for the Rules Engine's decisions
+    /// so that other work holding every connection of the shared pool cannot delay them. The
+    /// file is in WAL mode, so the lane's readers never wait for the shared pool's writers. A
+    /// PostgreSQL datastore, an in-memory file, or a lane that cannot open answers `None`, and the
+    /// Journal then uses the datastore itself.
+    // spec: ordin-desktop/components/JournalAndArtefactStore#JA-DL-1
+    pub(crate) async fn open_decision_lane(&self) -> Option<Datastore> {
+        let Datastore::Sqlite(pool) = self else {
+            return None;
+        };
+        let options = (*pool.connect_options()).clone();
+        let file = options.get_filename().to_string_lossy().into_owned();
+        if file.is_empty() || file.contains(":memory:") || file.contains("mode=memory") {
+            return None;
+        }
+        match SqlitePoolOptions::new()
+            .max_connections(DECISION_LANE_CONNECTIONS)
+            .connect_with(options)
+            .await
+        {
+            Ok(lane) => Some(Datastore::Sqlite(lane)),
+            Err(_) => {
+                tracing::warn!(component = "journal", "journal.decision_lane.shared");
+                None
+            }
         }
     }
 

@@ -15,6 +15,8 @@
   import type { BackendState } from '../../store/backend-state.svelte';
   import type { SourcesRecordPolicy } from '../../service-api/types.gen';
   import ConfirmDialog from '../ConfirmDialog.svelte';
+  import IconButton from '../IconButton.svelte';
+  import SaveButtons from '../SaveButtons.svelte';
   import ErrorLine from '../ErrorLine.svelte';
   import { accountLine, KnowledgeAgentsModel } from './knowledge-agents.svelte';
 
@@ -93,7 +95,7 @@
             </span>
             <span class="row-actions">
               <button type="button" class="small" onclick={() => void model.openDetails(connection.connection_id)}>{t('knowledge-agents-details')}</button>
-              <button type="button" class="small" onclick={() => (model.confirmRemove = connection)}>{t('knowledge-agents-remove')}</button>
+              <IconButton icon="bin" label={t('knowledge-agents-remove')} onclick={() => (model.confirmRemove = connection)} />
             </span>
           </li>
         {/each}
@@ -120,7 +122,7 @@
           </p>
         {/if}
       {/each}
-      <button type="button" onclick={() => model.closeDetails()}>{t('card-close')}</button>
+      <IconButton icon="remove" label={t('card-close')} onclick={() => model.closeDetails()} />
     </aside>
   {:else if model.detailsError !== null}
     <ErrorLine error={model.detailsError} />
@@ -155,8 +157,7 @@
           {#if model.addressNotHttps}<p id={addressErrorId} class="invalid">{t('knowledge-agents-address-not-https')}</p>{/if}
           <ErrorLine error={model.connectError} onsignin={signInAt} />
           <div class="dialog-buttons">
-            <button type="submit" class="go" disabled={model.busy}>{t('knowledge-agents-connect-verb')}</button>
-            <button type="button" data-default="true" onclick={() => model.closeConnect()}>{t('confirm-cancel')}</button>
+            <SaveButtons verb={t('knowledge-agents-connect-verb')} blocked={model.busy} oncancel={() => model.closeConnect()} />
           </div>
         </form>
       {:else}

@@ -2,7 +2,7 @@
 
 **Git repositories are ordin's agent registry, and ordin is the tool for managing them.**
 
-Category: [Agents](README.md#agents) · Status: Designed
+Category: [Agents](README.md#agents) · Status: In ordin 0.2.1
 
 ## What you get
 
@@ -28,8 +28,8 @@ Category: [Agents](README.md#agents) · Status: Designed
 
 - If you can't publish to an agent's repository, you fix your own copy and can suggest the fix to its curators.
 - A new, empty repository gets the starting files every agent there needs.
-- [Lifecycles](lifecycles.md) also live in agent repositories.
+- [Lifecycles](lifecycles.md) also live in agent repositories. Running work through their stages isn't in ordin 0.2.1.
 
 ## See also
 
-[Agent library](agent-library.md) · [Agent maker](agent-maker.md) · [GitHub and GitLab](github-gitlab.md)
+[Agent library](agent-library.md) · [Agent builder](agent-maker.md) · [GitHub and GitLab](github-gitlab.md)

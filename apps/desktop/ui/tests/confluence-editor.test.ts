@@ -116,7 +116,7 @@ describe('SM-CE-4 — the editor', () => {
     input.value = 'javascript:alert(1)';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     flushSync();
-    (Array.from(target.querySelectorAll<HTMLButtonElement>('.md-link button')).find((b) => b.textContent === rawT('editor-link-apply')) as HTMLButtonElement).click();
+    (Array.from(target.querySelectorAll<HTMLButtonElement>('.md-link button')).find((b) => b.getAttribute('aria-label') === rawT('editor-link-apply')) as HTMLButtonElement).click();
     flushSync();
     expect(target.querySelector('.md-link [role="alert"]')?.textContent).toBe(rawT('editor-link-invalid'));
     expect(changes.join('')).not.toContain('javascript:');

@@ -20,12 +20,11 @@ import { uid } from './support/ids';
 beforeAll(loadWindowCatalogue);
 
 const task = (id: string, over: Record<string, unknown> = {}) => ({ id, request: `Request ${id}`, branch: `ordin/${id}`, new_problems: 0, state: 'ready_for_review', ...over });
-const entry = (id: string) => ({ id, file: `src/${id}.rs`, hunk: '@@ -1 +1 @@', state: 'pending' });
 
 describe('Changes waiting', () => {
   it('loads the review and the engineer\'s own changes', async () => {
     const { handle, transport } = await backendWith({
-      setup: (t) => t.on('projects.review', ok([{ task: task('a'), new_problems: [], change_set: { entries: [entry(uid('e1'))] } }])).on('projects.status', ok([{ path: 'README.md', status: 'modified' }])),
+      setup: (t) => t.on('projects.review', ok([{ task: task('a'), new_problems: [], files: [{ path: 'src/a.rs', status: 'modified', diff: '@@ -1 +1 @@' }] }])).on('projects.status', ok([{ path: 'README.md', status: 'modified' }])),
     });
     const c = new ChangesController(handle, PROJECT);
     await c.load();
@@ -34,31 +33,10 @@ describe('Changes waiting', () => {
     expect(c.own[0]?.path).toBe('README.md');
   });
 
-  it('accepting an entry sends the decision and reloads; a conflict is kept for the person', async () => {
-    const { handle, transport } = await backendWith({
-      setup: (t) => t.on('projects.review', ok([])).on('projects.status', ok([])).on('projects.decide_entry', ok({ kind: 'applied', file_version_id: 'v1' })),
-    });
-    const c = new ChangesController(handle, PROJECT);
-    await c.decide(uid('e1'), { kind: 'accept' });
-    expect(transport.sentOf('projects.decide_entry')[0]?.input).toEqual({ decision: { kind: 'accept' }, entry: uid('e1') });
-    expect(transport.commandsSent()).toContain('projects.review');
-    transport.on('projects.decide_entry', ok({ kind: 'conflict', agents: 'a', yours: 'b' }));
-    transport.sent.length = 0;
-    await c.decide(uid('e2'), { kind: 'accept' });
-    expect(c.conflicts[uid('e2')]).toEqual({ agents: 'a', yours: 'b' });
-    expect(transport.commandsSent()).toEqual(['projects.decide_entry']);
-  });
-
   // SM-CP-8 (amends SM-CG-5.3): Changes waiting no longer commits; the Commit pane does.
   // spec: ordin-desktop/components/ScreensModule#SM-CP-8
   it('SM-CP-8 — the controller no longer commits or pushes', () => {
     expect('commitAndPush' in ChangesController.prototype).toBe(false);
-  });
-
-  it('keeping one of several attempts sends keep_attempt', async () => {
-    const { handle, transport } = await backendWith({ setup: (t) => t.on('projects.keep_attempt', ok({})).on('projects.review', ok([])).on('projects.status', ok([])) });
-    expect(await new ChangesController(handle, PROJECT).keepAttempt(uid('a'))).toBe(true);
-    expect(transport.sentOf('projects.keep_attempt')[0]?.input).toEqual({ task: uid('a') });
   });
 });
 

@@ -29,3 +29,20 @@ target/local-build/windows | where make local-build-windows-remote puts the inst
 # Working plans under docs/wip/ are ignored by git, so a clean checkout lacks them. These stay.
 docs/wip/plan/12-confluence-page-editor.md | plan 12, cited as the source of approved amendments in ScreensModule.md and ServiceApi.md; docs/wip is not committed
 docs/features/steering-and-queueing.md | user page on steering and queueing a Copilot session, named as evidence in CopilotLocalAdapter.md and quoted in phase-6-audit.md, never written (plan 23 FU-003); remove when the page is written or the citation is dropped
+#
+# Removed with the memory component's standalone service (memory ADR-023, ordin decision 126, 2026-12-19).
+# The memory spec keeps the text that cites them as design history. These stay.
+memory/src/bench | tenancy benchmark harness folder, removed with the standalone service (memory ADR-023)
+memory/src/bench/ | tenancy benchmark harness, removed with the standalone service (memory ADR-023)
+memory/src/mcp | MCP edge folder, removed with the standalone service (memory ADR-023)
+memory/src/mcp/ | MCP edge and `memory-mcp` binary, removed with the standalone service (memory ADR-023)
+memory/src/shutdown.rs | HTTP server shutdown, removed with the standalone service (memory ADR-023)
+memory/src/store/surreal/ | SurrealDB store, removed (memory ADR-023)
+memory/migrations/ | SurrealQL migrations, removed with the SurrealDB store (memory ADR-023)
+memory/src/auth/jwks.rs | OIDC key cache, removed with the standalone service (memory ADR-023)
+memory/src/api/envelope.rs | HTTP edge response envelope, removed with the standalone service (memory ADR-023)
+memory/src/api/health.rs | HTTP edge health routes, removed with the standalone service (memory ADR-023)
+memory/src/api/openapi.rs | HTTP edge OpenAPI document, removed with the standalone service (memory ADR-023)
+memory/src/api/v1.rs | HTTP edge routes, removed with the standalone service (memory ADR-023)
+crates/ordin-register | Register Service crate named by Playbook §7.23 step 2 ahead of the build (ADR-151); remove when that step creates it
+crates/ordin-team-server | Team Server crate named by Playbook §7.23 step 5 ahead of the build (ADR-151); remove when that step creates it

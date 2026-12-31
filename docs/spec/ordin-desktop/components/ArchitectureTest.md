@@ -159,6 +159,7 @@ The table follows the 2B-3 amendment of January 2026 (decision 80): Journal edge
 |---|---|
 | `memory` | `ordin-memory-service` |
 | `sandboxd` | `ordin-sandbox` |
+| `fastembed` | `ordin-memory-service` (the patched copy in `third_party/fastembed`, ARCH-FE-1) |
 | `sandboxd-ipc` | `sandboxd` (internal to the embedded workspace; never a direct dependency of an ordin crate) |
 
 ### Fields of `cargo metadata --format-version 1` that are read
@@ -201,6 +202,7 @@ pub const ALLOWED: &[AllowedCrate] = &[ /* one entry per row of the table */ ];
 pub const EMBEDDED: &[(&str, &str)] = &[
     ("memory", "ordin-memory-service"),
     ("sandboxd", "ordin-sandbox"),
+    ("fastembed", "ordin-memory-service"),
     ("sandboxd-ipc", "sandboxd"),
 ];
 
@@ -804,3 +806,97 @@ Feature: Architecture rules for Source Access (ADR-115)
     When the Architecture Test runs
     Then it fails naming the edge as not in the allowed-dependency table
 ```
+
+## Amendment 2026-12-18 — crate rows (ARCH-LX-1) (ADR-148; Approved)
+
+> Approved by the user 2026-12-18. derivedFromHld: 0.99.18.
+| Crate | Phase | Programs | Direct dependencies |
+|---|---|---|---|
+| `ordin-leanix` | 2 | D | `ordin-identity` |
+| `ordin-leanix-service` | 5 | D | `ordin-leanix`, `ordin-mcp-front`, `ordin-approval`, `ordin-journal` |
+
+Both are `not yet built` until Playbook §7.22 steps 2 and 3.
+
+## Amendment 2026-12-22 — Register and team crates (ARCH-RG-1) (ADR-151; Approved)
+
+> Approved by the user 2026-12-22. The Team Knowledge Server parts were approved 2026-12-24, when G-TKN-1 closed. derivedFromHld: 0.99.22. ADR-151 (decision 128).
+
+- **ARCH-RG-1** The architecture test adds: `ordin-register` may depend on `ordin-types`, `ordin-journal`, `ordin-approval`, `ordin-mcp-front`, `ordin-server-connector` only; `ordin-team-server`, `ordin-register-runtime` and `ordin-team-knowledge-server` are never dependencies of the desktop program; `ordin-register-runtime` and `ordin-team-knowledge-server` depend on `ordin-team-server` and never the reverse; no screen reaches a register or team crate except through the Service API.
+
+```gherkin
+Feature: Architecture rules (ARCH-RG-1)
+
+  Scenario: Happy path — the allowed edges pass
+    Then the architecture test passes on the crates as specified
+
+  Scenario: Edge case — the desktop program never links the team server
+    Then apps/desktop has no path to ordin-team-server
+
+  Scenario: Error path — a forbidden edge fails the test
+    Given ordin-team-server made to depend on ordin-register-runtime
+    Then the architecture test fails naming that edge
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-22 — The patched fastembed is an embedded package (ARCH-FE-1) (Approved)
+
+> Approved by the user 2026-12-22 (plan 46, FU-003).
+
+- **ARCH-FE-1** `third_party/fastembed` is a path package, not a workspace member: the root `Cargo.toml` patches crates.io `fastembed` with it so that every ONNX Runtime session prefers the CPU (MemoryService.md MEM-MD-7). `EMBEDDED` gains the pair `("fastembed", "ordin-memory-service")`; `ordin-memory-service` is the only crate allowed to depend on it. Without the pair the test reports `ARCH_UNKNOWN_PATH_PACKAGE fastembed`.
+
+```gherkin
+Feature: The patched fastembed (ARCH-FE-1)
+
+  Scenario: Happy path — the memory service uses the patched fastembed
+    Then the architecture test passes on the crates as specified
+
+  Scenario: Error path — another crate depends on fastembed
+    Given ordin-knowledge made to depend on fastembed
+    Then the architecture test fails with ARCH_EMBEDDED_EDGE ordin-knowledge -> fastembed
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — Methods of another service with a guarded name (ARCH-RG-1) (approved by the user 2026-12-28)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. The person-only check reads method names and not types, so it took `RegisterService::adopt`, which gives the register of before its name at the start of the program, for `TeamKnowledgeService::adopt`.
+
+- **ARCH-RG-1** `check_sources` keeps a list of the calls that belong to another service: crate, file and method. It has one entry, `("ordin-desktop", "src/core.rs", "adopt")`. A call at a listed site is no violation; the same method in any other file, and any other guarded method in the listed file, is one as before. The names of the commands stay guarded in the listed file.
+
+```gherkin
+Feature: Methods of another service with a guarded name (ARCH-RG-1)
+  Scenario: Happy path — the register's own method at the start
+    Given apps/desktop/src/core.rs calls adopt
+    Then the architecture test passes
+  Scenario: Error path — another guarded method in the same file
+    Given apps/desktop/src/core.rs calls adopt_again
+    Then the report holds ARCH_PERSON_ONLY_CALLED
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-30 — LeanIX Import (ARCH-CI-1) (ADR-154)
+
+> **Status:** Approved by the user 2026-12-30. **derivedFromHld:** 0.99.46 (ADR-154, decision 154).
+
+- **ARCH-CI-1** One crate row is added. `ordin-register` and the two LeanIX crates keep their lists, so neither side depends on the other.
+
+| Crate | Phase | Programs | Direct dependencies |
+|---|---|---|---|
+| `ordin-leanix-import` | 6 | D | `ordin-leanix`, `ordin-register` |
+
+It is `not yet built` until Playbook §7.40 step 4.
+
+```gherkin
+Feature: LeanIX Import in the architecture test (ARCH-CI-1)
+  Scenario: Happy path — the two edges pass
+    Then the architecture test passes on the crates as specified
+  Scenario: Edge case — the server
+    Then apps/server has no path to ordin-leanix-import
+  Scenario: Error path — a shortcut
+    Given ordin-register made to depend on ordin-leanix
+    Then the architecture test fails naming that edge
+```
+
+**Gaps:** None.

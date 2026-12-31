@@ -13,6 +13,7 @@ mod model;
 mod service;
 mod sink;
 mod store;
+mod store_pg;
 mod validate;
 
 pub use error::{ApprovalError, ALL_CODES};

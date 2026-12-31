@@ -1,7 +1,7 @@
 //! Graph logic every storage applies identically (memory-store amendment January 2026, ADR-021): the
 //! entity-page cursor, the neighbour walk's selection rule, and the bookkeeping of which facts the
-//! graph and link runs reached and through what — so the SurrealDB store and the SQL storage differ
-//! only in the statements they issue (ADR-101: one behaviour on every backend).
+//! graph and link runs reached and through what — so SQLite and PostgreSQL differ only in the
+//! statements they issue (ADR-101: one behaviour on every backend).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -369,17 +369,6 @@ pub(crate) fn digest_ids(mut ids: Vec<String>) -> String {
     digest.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// The deterministic key of one `relationship_fact` row, so `link_fact` is an upsert and a replay
-/// reaches the same row.
-#[cfg_attr(not(feature = "surreal"), allow(dead_code))]
-pub(crate) fn link_row_key(relationship_id: &str, fact_id: &str, role: &str) -> String {
-    uuid::Uuid::new_v5(
-        &uuid::Uuid::NAMESPACE_OID,
-        format!("{relationship_id}\n{fact_id}\n{role}").as_bytes(),
-    )
-    .to_string()
-}
-
 /// Step 20f over any `MemoryStore`: follow `supersedes` back and `superseded_by` forward from the fact,
 /// each hop read-filtered, stopping at `limit` or a missing or unreadable link; oldest first.
 pub(crate) async fn versions_through<S: crate::types::ports::MemoryStore + ?Sized>(
@@ -511,44 +500,6 @@ pub(crate) fn check_triple_key(f: &Fact) -> Result<(), StoreError> {
         return Err(StoreError::Validation("triple".into()));
     }
     Ok(())
-}
-
-/// Take a stored row's triple fields out of it and build the fact's `TripleKey`; `None` when the row
-/// has no predicate (a passage, an earlier fact). Nulls of the two flags are dropped so the row
-/// decodes with the flags' defaults.
-#[cfg(feature = "surreal")]
-pub(crate) fn take_triple_key(
-    obj: &mut serde_json::Map<String, serde_json::Value>,
-) -> Option<crate::types::domain::TripleKey> {
-    let mut take = |k: &str| match obj.remove(k) {
-        Some(serde_json::Value::String(s)) => Some(s),
-        _ => None,
-    };
-    let subject_entity = take("subject_entity");
-    let predicate = take("predicate");
-    let object_kind = take("object_kind");
-    let object_value = take("object_value");
-    let object_unit = take("object_unit");
-    let object_entity = take("object_entity");
-    let author = take("author");
-    for flag in ["single_valued", "changed"] {
-        if obj.get(flag).is_some_and(|v| !v.is_boolean()) {
-            obj.remove(flag);
-        }
-    }
-    let predicate = predicate?;
-    Some(crate::types::domain::TripleKey {
-        subject_entity: subject_entity.unwrap_or_default(),
-        predicate,
-        object_kind: object_kind
-            .as_deref()
-            .and_then(crate::types::domain::ObjectKind::parse)
-            .unwrap_or_default(),
-        object_value: object_value.unwrap_or_default(),
-        object_unit,
-        object_entity,
-        author,
-    })
 }
 
 /// Step 20u's pair, ordered so that `fact_a < fact_b` in byte order; the same fact twice is refused.

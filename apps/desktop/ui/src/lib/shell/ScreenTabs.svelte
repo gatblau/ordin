@@ -28,6 +28,14 @@
   let menuEl = $state<HTMLElement | null>(null);
   let opener: HTMLElement | null = null;
 
+  // The row scrolls sideways when the tabs outgrow it, so the front tab is brought into view.
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-11
+  let row = $state<HTMLElement | null>(null);
+  $effect(() => {
+    void tabs.length;
+    if (front !== null) row?.querySelector('[role="tab"][aria-selected="true"]')?.parentElement?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  });
+
   function openMenu(key: string, x: number, y: number, from: HTMLElement | null): void {
     opener = from;
     menu = { key, x, y };
@@ -102,7 +110,7 @@
   }
 </script>
 
-<div class="screen-tabs" role="tablist" aria-orientation="horizontal">
+<div class="screen-tabs" bind:this={row} role="tablist" aria-orientation="horizontal">
   {#each tabs as tab, index (tab.key)}
     {@const close = t('screen-tab-close', { title: titleOf(tab) })}
     <!-- svelte-ignore a11y_no_static_element_interactions -->

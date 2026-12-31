@@ -7,12 +7,10 @@ use std::time::Duration;
 use ordin_types::{CodedError, RepairAction, RunId};
 use serde_json::json;
 
-use super::support::{
-    change_two_places, fixture, fixture_with, sh, start_request, worktree, write, NOBODY,
-};
+use super::support::{change_two_places, fixture, fixture_with, sh, start_request, write, NOBODY};
 use crate::error::ProjectError;
 use crate::service::lock;
-use crate::{CommandOrigin, EntryDecision, ProjectId};
+use crate::{ChangeSetEntryId, ChangeSetId, CodingTaskId, CommandOrigin, EntryDecision, ProjectId};
 
 fn assert_row(error: &ProjectError, code: &str, retryable: bool, repair: Option<RepairAction>) {
     assert_eq!(error.code(), code);
@@ -127,24 +125,6 @@ async fn proj_nothing_to_commit() {
 }
 
 #[tokio::test]
-async fn proj_undecided_changes_while_an_entry_waits() {
-    let f = fixture().await;
-    let (project, _) = f.project().await;
-    let started = f.start_task(&project, "waiting").await;
-    change_two_places(&worktree(&started.task));
-    f.service
-        .end_coding_run(started.task.id, RunId::new())
-        .await
-        .unwrap();
-    let error = f
-        .service
-        .commit(project.id, "No", None, None)
-        .await
-        .unwrap_err();
-    assert_row(&error, "PROJ_UNDECIDED_CHANGES", false, None);
-}
-
-#[tokio::test]
 async fn proj_branch_exists_when_the_name_is_taken() {
     let f = fixture().await;
     let (project, _) = f.project().await;
@@ -179,23 +159,6 @@ async fn proj_working_copy_dirty_when_a_switch_would_overwrite() {
 }
 
 #[tokio::test]
-async fn proj_too_many_attempts_above_the_cap() {
-    let f = fixture().await;
-    let (project, _) = f.project().await;
-    let group = crate::AttemptGroupId::new();
-    let mut narrow = super::support::settings();
-    narrow.max_attempts = 1;
-    f.settings.send(narrow).unwrap();
-    f.start_in_group(&project, "one", Some(group)).await;
-    let error = f
-        .service
-        .start_coding_task(start_request(&project, "two", Some(group)))
-        .await
-        .unwrap_err();
-    assert_row(&error, "PROJ_TOO_MANY_ATTEMPTS", false, None);
-}
-
-#[tokio::test]
 async fn proj_task_not_found_and_task_state_invalid() {
     let f = fixture().await;
     let (project, _) = f.project().await;
@@ -206,7 +169,7 @@ async fn proj_task_not_found_and_task_state_invalid() {
         .unwrap_err();
     assert_row(&error, "PROJ_TASK_NOT_FOUND", false, None);
     let started = f.start_task(&project, "once").await;
-    change_two_places(&worktree(&started.task));
+    change_two_places(&f.worktree(&started.task).await);
     f.service
         .end_coding_run(started.task.id, RunId::new())
         .await
@@ -217,74 +180,6 @@ async fn proj_task_not_found_and_task_state_invalid() {
         .await
         .unwrap_err();
     assert_row(&error, "PROJ_TASK_STATE_INVALID", false, None);
-}
-
-#[tokio::test]
-async fn proj_worktree_failed_when_the_folder_cannot_be_made_and_the_branch_goes() {
-    let f = fixture().await;
-    let (project, folder) = f.project().await;
-    let root = f.data_root.join("worktrees");
-    std::fs::create_dir_all(&root).unwrap();
-    std::fs::write(root.join(project.id.to_string()), "in the way").unwrap();
-    let error = f
-        .service
-        .start_coding_task(start_request(&project, "blocked", None))
-        .await
-        .unwrap_err();
-    assert_row(
-        &error,
-        "PROJ_WORKTREE_FAILED",
-        true,
-        Some(RepairAction::TryAgain),
-    );
-    let repo = git2::Repository::open(&folder).unwrap();
-    assert!(repo
-        .find_branch("ordin/blocked", git2::BranchType::Local)
-        .is_err());
-}
-
-#[tokio::test]
-async fn proj_entry_not_found_and_decision_invalid() {
-    let f = fixture().await;
-    let (project, folder) = f.project().await;
-    let error = f
-        .service
-        .decide_entry(crate::ChangeSetEntryId::new(), EntryDecision::Accept)
-        .await
-        .unwrap_err();
-    assert_row(&error, "PROJ_ENTRY_NOT_FOUND", false, None);
-
-    let started = f.start_task(&project, "stale").await;
-    change_two_places(&worktree(&started.task));
-    let set = f
-        .service
-        .end_coding_run(started.task.id, RunId::new())
-        .await
-        .unwrap();
-    // A hunk that no longer applies to the ancestor.
-    sqlx::query("UPDATE change_set_entries SET hunk = '@@ -1 +1 @@\n-nothing like this\n+x\n' WHERE id = ?1")
-        .bind(set.entries[0].id.to_string())
-        .execute(&f.service.pool)
-        .await
-        .unwrap();
-    let error = f
-        .service
-        .decide_entry(set.entries[0].id, EntryDecision::Accept)
-        .await
-        .unwrap_err();
-    assert_row(&error, "PROJ_DECISION_INVALID", false, None);
-    let _ = folder;
-    // A decided entry cannot be decided again.
-    f.service
-        .decide_entry(set.entries[1].id, EntryDecision::Reject)
-        .await
-        .unwrap();
-    let again = f
-        .service
-        .decide_entry(set.entries[1].id, EntryDecision::Accept)
-        .await
-        .unwrap_err();
-    assert_eq!(again.code(), "PROJ_DECISION_INVALID");
 }
 
 #[tokio::test]
@@ -565,11 +460,11 @@ async fn proj_datastore_unavailable_when_the_tables_cannot_be_reached() {
 async fn code_request_invalid_outside_its_length() {
     let f = fixture().await;
     let (project, _) = f.project().await;
-    let mut request = start_request(&project, "x", None);
+    let mut request = start_request(&project, "x");
     request.request = String::new();
     let empty = f.service.start_coding_task(request).await.unwrap_err();
     assert_row(&empty, "CODE_REQUEST_INVALID", false, None);
-    let mut request = start_request(&project, "x", None);
+    let mut request = start_request(&project, "x");
     request.request = "x".repeat(4001);
     let long = f.service.start_coding_task(request).await.unwrap_err();
     assert_eq!(long.code(), "CODE_REQUEST_INVALID");
@@ -584,13 +479,13 @@ async fn code_branch_invalid_when_no_name_can_be_made() {
     // `-2` takes the slug past 100 characters.
     let error = f
         .service
-        .start_coding_task(start_request(&project, &name, None))
+        .start_coding_task(start_request(&project, &name))
         .await
         .unwrap_err();
     assert_row(&error, "CODE_BRANCH_INVALID", false, None);
     let empty = f
         .service
-        .start_coding_task(start_request(&project, "", None))
+        .start_coding_task(start_request(&project, ""))
         .await
         .unwrap_err();
     assert_eq!(empty.code(), "CODE_BRANCH_INVALID");
@@ -604,110 +499,10 @@ async fn code_commit_invalid_when_the_base_is_not_forty_hex() {
     let mut task = started.task.clone();
     task.id = crate::CodingTaskId::new();
     task.base_commit = "not-a-commit".to_owned();
-    let error = crate::store::insert_task(&f.service.pool, &task, started.worktree_place_id)
+    let error = crate::store::insert_task(&f.service.pool, &task)
         .await
         .unwrap_err();
     assert_row(&error, "CODE_COMMIT_INVALID", false, None);
-}
-
-#[test]
-fn code_worktree_outside_root_when_the_path_leaves_the_data_root() {
-    use std::path::Path;
-    assert!(crate::git::under_root(
-        Path::new("/data/worktrees/a"),
-        Path::new("/data")
-    ));
-    assert!(!crate::git::under_root(
-        Path::new("/elsewhere/a"),
-        Path::new("/data")
-    ));
-    assert!(!crate::git::under_root(
-        Path::new("/data/../etc"),
-        Path::new("/data")
-    ));
-    assert_row(
-        &ProjectError::Invalid("CODE_WORKTREE_OUTSIDE_ROOT"),
-        "CODE_WORKTREE_OUTSIDE_ROOT",
-        false,
-        None,
-    );
-}
-
-#[tokio::test]
-async fn code_group_too_small_when_keeping_from_a_one_task_group() {
-    let f = fixture().await;
-    let (project, _) = f.project().await;
-    let alone = f
-        .start_in_group(&project, "alone", Some(crate::AttemptGroupId::new()))
-        .await;
-    let error = f.service.keep_attempt(alone.task.id).await.unwrap_err();
-    assert_row(&error, "CODE_GROUP_TOO_SMALL", false, None);
-    let no_group = f.start_task(&project, "no-group").await;
-    let error = f.service.keep_attempt(no_group.task.id).await.unwrap_err();
-    assert_eq!(error.code(), "CODE_GROUP_TOO_SMALL");
-}
-
-#[tokio::test]
-async fn cset_duplicate_for_a_second_change_set_of_a_task() {
-    let f = fixture().await;
-    let (project, _) = f.project().await;
-    let started = f.start_task(&project, "twice").await;
-    change_two_places(&worktree(&started.task));
-    let set = f
-        .service
-        .end_coding_run(started.task.id, RunId::new())
-        .await
-        .unwrap();
-    let mut again = set.clone();
-    again.id = crate::ChangeSetId::new();
-    let mut tx = f.service.pool.begin().await.unwrap();
-    let error = crate::store::insert_change_set(&mut tx, &again, &Default::default())
-        .await
-        .unwrap_err();
-    assert_row(&error, "CSET_DUPLICATE", false, None);
-}
-
-#[tokio::test]
-async fn cset_hunk_too_large_for_an_entry_over_one_mib() {
-    let f = fixture().await;
-    let (project, _) = f.project().await;
-    let started = f.start_task(&project, "large").await;
-    let set = crate::ChangeSet {
-        id: crate::ChangeSetId::new(),
-        coding_task_id: started.task.id,
-        run_id: RunId::new(),
-        project_id: project.id,
-        entries: vec![crate::ChangeSetEntry {
-            id: crate::ChangeSetEntryId::new(),
-            file: "a".to_owned(),
-            hunk: "x".repeat(crate::MAX_HUNK_BYTES + 1),
-            state: crate::ChangeEntryState::Pending,
-        }],
-        state: crate::ChangeSetState::InReview,
-        created_at: crate::Timestamp::now(),
-    };
-    let mut tx = f.service.pool.begin().await.unwrap();
-    let error = crate::store::insert_change_set(&mut tx, &set, &Default::default())
-        .await
-        .unwrap_err();
-    assert_row(&error, "CSET_HUNK_TOO_LARGE", false, None);
-}
-
-#[tokio::test]
-async fn cset_undecided_entries_guards_settling() {
-    let f = fixture().await;
-    let (project, _) = f.project().await;
-    let started = f.start_task(&project, "undecided").await;
-    change_two_places(&worktree(&started.task));
-    let set = f
-        .service
-        .end_coding_run(started.task.id, RunId::new())
-        .await
-        .unwrap();
-    let error = crate::store::settle_change_set(&f.service.pool, set.id)
-        .await
-        .unwrap_err();
-    assert_row(&error, "CSET_UNDECIDED_ENTRIES", false, None);
 }
 
 #[tokio::test]
@@ -835,10 +630,13 @@ fn every_code_of_the_enum_is_in_all_codes() {
         UndecidedChanges,
         BranchExists,
         WorkingCopyDirty,
-        TooManyAttempts,
         TaskNotFound,
         TaskStateInvalid,
-        WorktreeFailed,
+        DetachedHead,
+        BranchSwitchFailed,
+        BaseBranchMissing,
+        RunBranchMissing,
+        PathNotChanged,
         EntryNotFound,
         DecisionInvalid,
         CheckTimeout,
@@ -909,4 +707,206 @@ fn proj_clone_rows_have_their_code_and_retryability() {
         assert_row(&error, code, retryable, None);
         assert!(crate::ALL_CODES.contains(&code), "{code}");
     }
+}
+
+/// A change set an earlier version stored for `task`, its entries pending: new runs store none
+/// (ADR-136), so the rows that still guard one are provoked through such data.
+pub(super) async fn legacy_change_set(
+    f: &super::support::Fixture,
+    task: CodingTaskId,
+    project: ProjectId,
+    entries: &[(&str, &str)],
+) -> (ChangeSetId, Vec<ChangeSetEntryId>) {
+    let set = ChangeSetId::new();
+    sqlx::query(
+        "INSERT INTO change_sets (id, coding_task_id, run_id, project_id, state, created_at) \
+         VALUES (?1, ?2, ?3, ?4, 'in_review', ?5)",
+    )
+    .bind(set.to_string())
+    .bind(task.to_string())
+    .bind(RunId::new().to_string())
+    .bind(project.to_string())
+    .bind(crate::Timestamp::now().to_string())
+    .execute(&f.service.pool)
+    .await
+    .unwrap();
+    let mut ids = Vec::new();
+    for (position, (file, hunk)) in entries.iter().enumerate() {
+        let id = ChangeSetEntryId::new();
+        sqlx::query(
+            "INSERT INTO change_set_entries (id, change_set_id, position, file, hunk, state) \
+             VALUES (?1, ?2, ?3, ?4, ?5, 'pending')",
+        )
+        .bind(id.to_string())
+        .bind(set.to_string())
+        .bind(position as i64)
+        .bind(*file)
+        .bind(*hunk)
+        .execute(&f.service.pool)
+        .await
+        .unwrap();
+        ids.push(id);
+    }
+    (set, ids)
+}
+
+/// A run in review with a change on `src/rates.rs`.
+async fn run_in_review(
+    f: &super::support::Fixture,
+    project: &crate::Project,
+) -> crate::StartedTask {
+    let started = f.start_task(project, "in-review").await;
+    change_two_places(&f.worktree(&started.task).await);
+    f.service
+        .end_coding_run(started.task.id, RunId::new())
+        .await
+        .unwrap();
+    started
+}
+
+#[tokio::test]
+async fn proj_undecided_changes_while_a_legacy_entry_waits() {
+    let f = fixture().await;
+    let (project, folder) = f.project().await;
+    let started = run_in_review(&f, &project).await;
+    legacy_change_set(
+        &f,
+        started.task.id,
+        project.id,
+        &[("README.md", "@@ -1 +1 @@\n-hello\n+x\n")],
+    )
+    .await;
+    write(&folder, "README.md", "changed\n");
+    let error = f
+        .service
+        .commit(project.id, "No", None, None)
+        .await
+        .unwrap_err();
+    assert_row(&error, "PROJ_UNDECIDED_CHANGES", false, None);
+}
+
+#[tokio::test]
+async fn proj_entry_not_found_and_decision_invalid() {
+    let f = fixture().await;
+    let (project, _) = f.project().await;
+    let error = f
+        .service
+        .decide_entry(ChangeSetEntryId::new(), EntryDecision::Accept)
+        .await
+        .unwrap_err();
+    assert_row(&error, "PROJ_ENTRY_NOT_FOUND", false, None);
+
+    let started = run_in_review(&f, &project).await;
+    let (_, ids) = legacy_change_set(
+        &f,
+        started.task.id,
+        project.id,
+        &[
+            ("logo.bin", crate::BINARY_HUNK),
+            ("a.txt", "@@ -1 +1 @@\n-a\n+b\n"),
+        ],
+    )
+    .await;
+    // A whole-file entry's worktree is gone: it can only be rejected.
+    let error = f
+        .service
+        .decide_entry(ids[0], EntryDecision::Accept)
+        .await
+        .unwrap_err();
+    assert_row(&error, "PROJ_DECISION_INVALID", false, None);
+    // A decided entry cannot be decided again.
+    f.service
+        .decide_entry(ids[1], EntryDecision::Reject)
+        .await
+        .unwrap();
+    let again = f
+        .service
+        .decide_entry(ids[1], EntryDecision::Accept)
+        .await
+        .unwrap_err();
+    assert_eq!(again.code(), "PROJ_DECISION_INVALID");
+}
+
+#[tokio::test]
+async fn cset_undecided_entries_guards_settling() {
+    let f = fixture().await;
+    let (project, _) = f.project().await;
+    let started = run_in_review(&f, &project).await;
+    let (set, _) = legacy_change_set(
+        &f,
+        started.task.id,
+        project.id,
+        &[("a.txt", "@@ -1 +1 @@\n-a\n+b\n")],
+    )
+    .await;
+    let error = crate::store::settle_change_set(&f.service.pool, set)
+        .await
+        .unwrap_err();
+    assert_row(&error, "CSET_UNDECIDED_ENTRIES", false, None);
+}
+
+// spec: ordin-desktop/components/ProjectService#PRJ-FBR-2
+#[tokio::test]
+async fn proj_detached_head_when_no_branch_is_checked_out() {
+    let f = fixture().await;
+    let (project, folder) = f.project().await;
+    let repo = git2::Repository::open(&folder).unwrap();
+    let head = repo.head().unwrap().target().unwrap();
+    repo.set_head_detached(head).unwrap();
+    let error = f
+        .service
+        .start_coding_task(start_request(&project, "detached"))
+        .await
+        .unwrap_err();
+    assert_row(&error, "PROJ_DETACHED_HEAD", false, None);
+    assert!(repo
+        .find_branch("ordin/detached", git2::BranchType::Local)
+        .is_err());
+}
+
+#[test]
+fn proj_branch_switch_failed_is_retryable_with_try_again() {
+    assert_row(
+        &ProjectError::BranchSwitchFailed,
+        "PROJ_BRANCH_SWITCH_FAILED",
+        true,
+        Some(RepairAction::TryAgain),
+    );
+}
+
+// spec: ordin-desktop/components/ProjectService#PRJ-FBR-7
+#[tokio::test]
+async fn proj_base_branch_missing_when_the_base_was_deleted() {
+    let f = fixture().await;
+    let (project, folder) = f.project().await;
+    let started = run_in_review(&f, &project).await;
+    let repo = git2::Repository::open(&folder).unwrap();
+    repo.find_branch("main", git2::BranchType::Local)
+        .unwrap()
+        .delete()
+        .unwrap();
+    let error = f.service.merge_run(started.task.id).await.unwrap_err();
+    assert_row(&error, "PROJ_BASE_BRANCH_MISSING", false, None);
+    let error = f.service.discard_run(started.task.id).await.unwrap_err();
+    assert_eq!(error.code(), "PROJ_BASE_BRANCH_MISSING");
+    assert_eq!(
+        f.service.coding_task(started.task.id).await.unwrap().state,
+        crate::CodingTaskState::ReadyForReview
+    );
+}
+
+#[tokio::test]
+async fn proj_run_branch_missing_when_the_run_s_branch_was_deleted() {
+    let f = fixture().await;
+    let (project, _) = f.project().await;
+    let started = run_in_review(&f, &project).await;
+    f.service.switch_branch(project.id, "main").await.unwrap();
+    let folder = f.worktree(&started.task).await;
+    let repo = git2::Repository::open(&folder).unwrap();
+    repo.find_branch(&started.task.branch, git2::BranchType::Local)
+        .unwrap()
+        .delete()
+        .unwrap();
+    let error = f.service.merge_run(started.task.id).await.unwrap_err();
+    assert_row(&error, "PROJ_RUN_BRANCH_MISSING", false, None);
 }

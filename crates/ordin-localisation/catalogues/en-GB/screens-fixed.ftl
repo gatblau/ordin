@@ -209,6 +209,17 @@ knowledge-not-adopted-large = The file is too long to keep as a page.
 knowledge-not-adopted-header = The block at the top of the file can't be read.
 knowledge-not-adopted-other-workspace = It's a copy of a page that belongs to another workspace.
 
+## Knowledge: embedded pages and links while typing (ADR-152)
+
+knowledge-embed-from = From { $page }
+knowledge-embed-open = Open the page
+knowledge-embed-truncated = This part is too long to show here. Open the page to read the rest.
+knowledge-embed-section-missing = { $page } has no heading called { $section }
+knowledge-embed-repeated = { $page } is already shown above
+knowledge-embed-not-shown = { $page } isn't shown here. Open it to read it.
+knowledge-link-none = No page with that name
+knowledge-link-count = { $count } pages match
+
 ## Team knowledge (ADR-103, ADR-110)
 
 team-share-dialog-pick = Choose a folder in a GitHub or GitLab repository
@@ -242,7 +253,6 @@ team-get-outcome = Got { $facts ->
    *[other] { $pages } pages
  } from your team.
 team-nothing-to-share = Nothing new to share.
-team-waiting-review = Waiting for review in { $repository }
 team-held-for-check = { $count ->
     [one] { $count } fact waits for you to check it
    *[other] { $count } facts wait for you to check them
@@ -298,6 +308,8 @@ team-ws-preview-no-places = No places are linked yet.
 team-ws-preview-stays = Stays on this computer: { $names }
 team-ws-preview-agents = Agents
 team-ws-agent-access = { $agent }, which can { $access }
+team-ws-preview-architecture = The architecture of this workspace
+team-ws-preview-architecture-not = The architecture of this workspace is not included, because another workspace uses it too. You can share it afterwards under Architecture.
 team-ws-preview-knowledge = { $facts ->
     [one] 1 fact
    *[other] { $facts } facts
@@ -305,11 +317,17 @@ team-ws-preview-knowledge = { $facts ->
     [one] 1 page
    *[other] { $pages } pages
  }
+team-ws-preview-register = Architecture register: { $name }
 team-ws-preview-results = Results will be saved in { $place }
 team-ws-share-intro = Everyone who can open this folder can open this workspace with the same places and agents, see its results and see what each person did. Your conversations stay yours.
 team-ws-share-verb = Share
+team-ws-share-address = The address of a GitHub or GitLab repository
+team-ws-share-address-hint = Ordin keeps the workspace at the top of the repository. One repository holds one team workspace.
+team-ws-share-address-invalid = Paste the repository's address, such as https://github.com/team/space or git@github.com:team/space.git.
+team-ws-share-looking = Looking at the repository…
 team-ws-open-title = Open a team workspace
 team-ws-open-address = Paste the address of the team's folder from GitHub or GitLab
+team-ws-open-address-invalid = Paste the repository's address, such as git@github.com:team/space.git, or a folder's address as GitHub or GitLab shows it.
 team-ws-open-continue = Continue
 team-ws-open-name = Name on this computer
 team-ws-open-name-in-use = Another workspace already has this name. Choose another.
@@ -321,6 +339,10 @@ team-ws-agent-already-here = Already on this computer
 team-ws-agent-not-found = Not in your agent library, so it won't be added
 team-ws-open-intro = Opening links these places with your own sign-ins and gives these agents the access shown. Your conversations stay yours.
 team-ws-open-verb = Open
+# SM-TW-ER-1: a repository that holds no team workspace yet.
+team-ws-start-intro = This repository doesn't hold a team workspace yet. Start one here, and everyone who can open the repository can join it.
+team-ws-start-verb = Start team workspace
+team-ws-start-read-only = This repository doesn't hold a team workspace yet, and you can only read it. Ask someone who can change it to start one.
 team-ws-busy-opening = Opening the team workspace…
 team-ws-header = Team workspace: { $folder }
 team-ws-proposed = Waiting for your approval to share
@@ -350,10 +372,9 @@ team-ws-grant-allow = Allow
 team-ws-grant-decline = Don't allow
 team-ws-grant-allowed = Allowed. { $agent } can use what your team gave it.
 team-ws-grant-declined = Not allowed. Nothing changed on this computer.
-team-ws-activity-run = { $person } ran { $task } with { $agent }
+team-ws-activity-by = { $person } · { $agent }
 team-ws-activity-you = You
-team-ws-activity-untitled = a task
-team-ws-outcome-completed = Done
+team-ws-activity-untitled = A task
 team-ws-outcome-failed = Didn't finish
 team-ws-outcome-stopped = Stopped
 team-ws-result-not-here = Not on this computer yet. Get your team's memory and knowledge pages to bring it here.
@@ -363,12 +384,68 @@ team-ws-someone = Someone
 team-ws-says-it-was = (says it was { $person })
 team-ws-activity-more = Show earlier
 team-ws-activity-empty = Nothing done here yet. Tasks your team runs in this workspace appear here.
+# SM-TS-1 to SM-TS-3: a team workspace through a team server.
+team-ws-share-through = Share through
+team-ws-share-through-repository = The team's repository
+team-ws-share-through-server = A team server
+team-ws-pick-team = Choose a team
+team-ws-share-intro-server = Everyone in this team can open this workspace with the same places and agents, see its results and see what each person did. Your conversations stay yours.
+team-ws-open-from-server = Choose a workspace on a team server
+team-ws-open-address-or = Or paste the address of the team's folder from GitHub or GitLab
+team-ws-through-repository = Shared through the team's repository
+team-ws-through-server = Shared through the team server { $server }
+team-ws-move-to-server = Move to team server…
+team-ws-move-to-repository = Move to repository…
+team-ws-move-title = Move { $workspace }
+team-ws-move-to-server-body = Everything the team shares is copied to the team server, and your team's computers follow by themselves. The repository keeps its copy, with a note saying where the workspace went.
+team-ws-move-to-repository-body = Everything the team shares is copied to the repository, and your team's computers follow by themselves once they can open it. The team server keeps its copy, marked as moved.
+team-ws-move-verb = Move
+team-ws-moving = Moving the workspace…
+team-ws-moved = Moved. Your team's computers follow by themselves.
+team-server-team = { $team } · { $server }
+team-server-role-owner = { $team }: you are an owner
+team-server-role-member = { $team }: you are a member
+team-server-role-reader = { $team }: you can read
+knowledge-sources-open = Knowledge sources…
+knowledge-sources-title = Knowledge sources of { $team }
+knowledge-sources-intro = The team's server reads these places. Everyone in the team gets answers from all of them.
+knowledge-sources-none = There are no knowledge sources yet.
+knowledge-source-reading = Reading for the first time
+knowledge-source-ready = { $count ->
+    [one] 1 document
+   *[other] { $count } documents
+  }
+knowledge-source-refused = Can't be opened any more, so nothing from it is used in answers
+knowledge-source-unreachable = Not answering just now; answers use what was read before
+knowledge-source-left-out = { $count ->
+    [one] 1 document was left out
+   *[other] { $count } documents were left out
+  }
+knowledge-source-stated = { $person } said that everyone may read it, { $time }
+knowledge-source-add = Add a source…
+knowledge-source-add-title = Add a source for { $team }
+knowledge-source-add-verb = Add
+knowledge-source-kind = Kind
+knowledge-source-kind-git = Git repository
+knowledge-source-kind-confluence = Confluence space
+knowledge-source-git-address = Address of the repository, starting with https
+knowledge-source-git-branch = Branch
+knowledge-source-confluence-address = Address of the Confluence site, starting with https
+knowledge-source-confluence-space = Key of the space
+knowledge-source-credential = Name of the server's sign-in, if it is private
+knowledge-source-credential-hint = The person who runs the server adds the sign-in there and tells you its name.
+knowledge-source-everyone = Everyone in this team, now and later, may read all of it
+knowledge-source-remove = Remove…
+knowledge-source-remove-named = Remove { $source }…
+knowledge-source-remove-title = Remove { $source }?
+knowledge-source-remove-body = The team's server deletes everything it read from it. Nothing changes in the source itself.
+knowledge-source-remove-verb = Remove
 team-ws-leave = Leave the team workspace
 team-ws-leave-title = Leave { $workspace }?
 team-ws-leave-body = It stays on this computer as your own workspace, with everything in it. You stop sharing with the team and getting what they share. Nothing changes in the team's folder.
 team-ws-leave-verb = Leave
 team-ws-left = You left the team workspace. Everything is still here.
-team-ws-error-folder-taken = This folder already holds a team workspace. Open it with Open a team workspace… instead.
+team-ws-error-folder-taken = This repository already holds a team workspace. Open it with Open a team workspace… instead.
 team-ws-problem-results-no-access = You can't open the place where the team saves results, so your results stay on this computer.
 team-ws-problem-result-too-large = { $file } is too large to share; it stays on this computer.
 team-ws-problem-result-kept = A colleague saved a result with the same name, so both are kept; yours is now { $file }.
@@ -404,15 +481,12 @@ jira-item-bring-in = Bring in the new version
 engineering-editor-title = Code editor
 engineering-changes-title = Changes waiting
 engineering-terminal-title = Terminal
+engineering-terminal-tab = Terminal: { $repository }
 engineering-settings-title = Project settings
 engineering-save = Save
 engineering-editor-failed = The code editor couldn't open. Close this file and open it again; if it still fails, restart ordin.
 engineering-discard-edits = Discard my edits
-engineering-entry-accept = Accept
-engineering-entry-reject = Reject
-engineering-keep-this-one = Keep this one
 engineering-keep-yours = Keep mine
-engineering-use-the-agents = Use the agent's
 engineering-commit-message = Message for this commit
 engineering-commit-and-push = Commit and push
 engineering-check-remove = Remove
@@ -490,6 +564,7 @@ library-add = Add it
 library-adding = Adding { $agent }…
 library-added = { $agent } is added to this workspace. Tell Ordin to go ahead in the conversation.
 library-already-added = Added to this workspace.
+library-in-workspace = Added to this workspace
 library-unavailable = This agent can't be set up for this workspace.
 library-needs-approval = This agent needs approval in your shared settings before it can be added.
 library-unsafe = This agent could not be added safely.
@@ -608,12 +683,14 @@ editor-diagram-tip = Click to change the diagram's text
 editor-diagram-text = Diagram text
 # A linked Confluence page edited in its own format (SM-CE-7).
 editor-kept-piece = Confluence { $name }
+editor-diagram-unavailable = This diagram could not be shown here.
 doc-edit-not-exact = This page can't be edited here without changing parts of it. Edit it in Confluence.
 edit-not-saved-format = This page couldn't be saved as a Confluence page. Nothing was saved — undo the last change and try again.
 # Leaving the editor (amended January 2026, user decision): Done saves and goes back to reading; Cancel goes
 # back without saving, asking first when something was changed. Escape is Cancel.
 edit-done = Done
 edit-cancel = Cancel
+edit-saving = Saving…
 edit-discard-title = Discard your changes?
 edit-discard-verb = Discard
 edit-keep-editing = Keep editing
@@ -1143,6 +1220,7 @@ documents-row-changed-by = { $place } · changed { $date } by { $who }
 
 agents-choose-in-tree = Choose an agent under Agents in the side tree to see what it does.
 agent-page-what = What it does
+agent-page-comes-with = Comes with: { $names }
 agent-page-tasks = Recent tasks
 agent-page-no-tasks = It hasn't done any tasks in this workspace yet.
 agent-page-task-line = { $date } · { $state }
@@ -1151,6 +1229,44 @@ agent-page-no-choices = It has no choices to make.
 agent-page-choice-line = { $kind }: { $label }
 agent-page-choice-fixed = { $kind }: { $label } (set by its maker)
 agent-page-unknown = This agent is no longer in this workspace.
+
+## The Agent builder's interviews (amended 2026-12-16; user decision 2026-12-16; SM-AG-9, SM-AG-10)
+# spec: ordin-desktop/components/ScreensModule#SM-AG-9
+agent-page-interviews = Interviews
+agent-page-no-interviews = No interviews yet.
+agent-page-interview-line = { $title } · { $status } · { $date }
+agent-page-interview-interviewing = interviewing
+agent-page-interview-complete = complete
+agent-page-interview-stopped = stopped
+# spec: ordin-desktop/components/ScreensModule#SM-AB-15
+agent-page-interview-ready = Ready to add
+agent-page-interview-latest = Latest run: { $status }
+agent-page-runs = Runs
+agent-page-run-line = { $date } · { $id } · { $operation } · { $status }
+agent-page-run-open = Open
+agent-page-runs-show-all = Show all { $count }
+agent-page-runs-show-fewer = Show fewer
+agent-page-other-runs = Other runs
+agent-page-interview-section-empty = Nothing yet.
+agent-page-interview-section-identity = Identity
+agent-page-interview-section-responsibilities = Responsibilities
+agent-page-interview-section-triggers-and-inputs = Triggers and inputs
+agent-page-interview-section-outputs = Outputs
+agent-page-interview-section-decisions = Decisions
+agent-page-interview-section-tools-and-systems = Tools and systems
+agent-page-interview-section-hand-offs = Hand-offs
+agent-page-interview-section-rhythm = Rhythm
+agent-page-interview-section-success-measures = Success measures
+agent-page-interview-section-common-failures = Common failures
+agent-page-interview-section-vocabulary = Vocabulary
+agent-page-interview-section-voice = Voice
+agent-page-interview-section-check-commands = Check commands
+agent-page-interview-section-done-check = Done check
+agent-page-interview-section-references = References
+agent-page-interview-section-templates = Templates
+# spec: ordin-desktop/components/ScreensModule#SM-AG-10
+agent-page-interview-save = Save as file
+agent-page-interview-saved = Saved.
 
 ## Dashboards (amended January 2026; user decision; SM-DB-1 to SM-DB-4)
 
@@ -1167,6 +1283,8 @@ dashboard-refresh = Refresh
 dashboard-refresh-started = { $name } is being made again. It shows here when it's ready.
 dashboard-kept-on = Kept { $date }
 dashboard-as-of = As of { $time }
+# spec: ordin-desktop/components/ScreensModule#SM-TW-SY-9
+dashboard-refreshed-by = Refreshed by { $name }, as of { $time }
 dashboard-none-yet = No report has been made for this dashboard yet.
 dashboard-gone = This dashboard is no longer in this workspace.
 
@@ -1262,3 +1380,80 @@ workflow-history-summary = History · { $versions ->
     *[other] { $versions } versions
    }
 workflow-started = Started. Its progress is open.
+
+## A team workspace stays in step by itself (ScreensModule.md SM-TW-SY-1 to SM-TW-SY-8, ADR-141)
+team-sync-now = Sync with the team now
+team-sync-in-step = Synced with your team { $ago }
+team-sync-in-step-never = Not synced with your team yet
+team-sync-syncing = Syncing…
+team-sync-waiting-network = Waiting for the network
+team-sync-paused = Paused
+team-sync-push-refused = You can't add changes to this team's repository. Ask whoever manages it to let you make changes.
+team-docs-folder-joined = { $name } is now part of the team workspace.
+team-docs-folder-left-here = { $count ->
+        [one] One file stayed on this computer.
+       *[other] { $count } files stayed on this computer.
+    }
+team-docs-folder-dismiss = Dismiss
+team-sync-read-only = You can read this workspace; your changes stay on this computer
+team-sync-needs-approval = Team syncing is off.
+team-sync-keep-in-step = Turn on syncing
+team-sync-sign-in = Sign in again to sync with your team
+team-sync-pause = Pause syncing
+team-sync-resume = Resume syncing
+team-ws-copy-folder = Copy { $folder } for your team
+team-ws-copy-folder-size = { $files } files, { $size }
+team-ws-copy-folder-too-large = { $folder } is larger than 500 MB, so it stays on this computer.
+team-ws-copy-folder-some-stay = { $count } files are larger than 50 MB and stay on this computer.
+team-ws-folder-offer = { $folder } is on this computer only. Copy it for your team?
+team-ws-folder-copy = Copy to the team folder
+team-ws-folder-keep = Keep on this computer
+team-ws-register-offer = Your team shares an architecture register here: { $name }.
+team-ws-register-instead = This workspace uses { $now }. It will use { $name } instead. { $now } stays, in Settings.
+team-ws-register-use = Use it
+team-ws-register-not-now = Not now
+team-ws-problem-document-too-large = { $file } is too large to share; it stays on this computer.
+team-ws-problem-workflow-not-taken = The workflow { $name } couldn't be brought here; it's unchanged on this computer.
+team-ws-change-page-changed = changed the page
+team-ws-change-workflow-changed = changed the workflow
+team-ws-change-workflow-removed = removed the workflow
+team-ws-change-document-changed = changed the document
+team-ws-change-document-removed = removed the document
+team-ws-change-dashboard-changed = changed the dashboard
+team-ws-change-dashboard-removed = removed the dashboard
+team-ws-change-minutes-changed = changed the minutes
+team-ws-change-minutes-removed = removed the minutes
+team-ws-change-principles-changed = changed the principles and boundaries
+team-ws-change-register-changed = changed which architecture register the workspace uses
+
+# SM-AU-2, SM-AU-3, SM-AU-4, SM-AU-12, SM-AU-14 (amendments 2026-02-26 and 2026-12-13; Approved by the user).
+tree-principles = Principles…
+principles-title = Principles — { $workspace }
+principles-about = What Ordin should favour when it decides for you in this workspace.
+principles-about-register = Rules for your systems are under Architecture principles.
+principles-switch = Let Ordin decide using these principles
+principles-switch-guidelines = With no principles, Ordin uses its built-in guidelines.
+principles-team-shared = Your team shares these principles and boundaries. Whether Ordin decides for you stays your own choice.
+principles-list = Principles
+principles-list-hint = What Ordin should favour, most important first.
+boundaries-list = Boundaries
+boundaries-list-hint = What Ordin must never choose.
+principles-add = Add a principle
+boundaries-add = Add a boundary
+principles-move-up = Move up
+principles-move-down = Move down
+principles-remove = Remove
+principles-save = Save
+principles-leave = Save your changes to the principles?
+principles-discard = Discard
+principles-cancel = Cancel
+
+# An agent's LeanIX permission (SM-LX-2; ADR-148; Approved by the user).
+agent-leanix-access = LeanIX access…
+agent-leanix-access-title = LeanIX access for { $agent }
+agent-leanix-access-save = Save
+agent-leanix-none = No access
+agent-leanix-choice-read = Read LeanIX
+agent-leanix-choice-read-and-change = Read and ask to change LeanIX
+agent-leanix-read = LeanIX: read
+agent-leanix-read-and-change = LeanIX: read and ask to change

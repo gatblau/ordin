@@ -49,6 +49,8 @@ const STARTUP_KEPT: usize = 1_000;
 /// Longest conversation seed (2C `StartInput` limit).
 const MAX_SEED: usize = 16_384;
 /// Extra wait past the stop deadline for a run task to record its end.
+/// SUP-SA-3: the ends refused while a sub-agent runs before its sub-agents are cancelled.
+const END_REFUSALS_ALLOWED: u32 = 3;
 const RECORD_MARGIN: Duration = Duration::from_secs(5);
 
 /// A supervised run as `on_wake` reads it: id, adapter, handle, token.
@@ -76,6 +78,8 @@ pub(crate) enum Control {
     Snapshot(Option<RunEnd>),
     /// J.2: the run is still going after a sleep of this long.
     Woke(Duration),
+    /// SUP-SA-2: the run began or stopped waiting for its sub-agents; the timers are read again.
+    WaitingChanged,
 }
 
 /// How a run task begins.
@@ -104,6 +108,8 @@ pub(crate) struct Launch {
     pub only_servers: Option<Vec<String>>,
     /// `StartRun.started_by_person` (SA-SUP-INPUT-01).
     pub started_by_person: bool,
+    /// `StartRun.conversation` (SUP-DC-1): from the task; false for every other launch.
+    pub conversation: bool,
     pub scope_id: Option<ScopeId>,
     pub caller: ToolCaller,
     pub choice: LevelChoice,
@@ -142,6 +148,12 @@ pub(crate) struct Live {
     /// holds its local slot.
     // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-1
     pub coding: bool,
+    /// SUP-SA-2: the sub-agents the run waits for in an open `wait_for_sub_agents` call; 0 when
+    /// not waiting. The idle timer does not run while it is above 0.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-SA-2
+    pub waiting: u32,
+    /// SUP-SA-3: how many of the run's ends were refused because a sub-agent still ran.
+    pub end_refusals: u32,
 }
 
 #[derive(Default)]
@@ -181,6 +193,8 @@ pub struct SessionSupervisor {
     /// `stop_taking_runs` takes it exclusively, so no take is in flight once it returns (H.5).
     pub(crate) taking: tokio::sync::RwLock<()>,
     pub(crate) metrics: RwLock<Option<Arc<dyn MetricsSink>>>,
+    /// SUP-FBR-1: set by the program; without one every queued coding run is started again.
+    pub(crate) coding_claim: RwLock<Option<Arc<dyn crate::types::CodingTaskClaim>>>,
     /// Signalled whenever a run ends or a record stops executing.
     pub(crate) changed: Notify,
 }
@@ -193,6 +207,8 @@ pub(crate) struct Extra {
     pub queue: Option<QueueRun>,
     /// Agent profile: the record's run id, kept for the `runs` row (H.1).
     pub run_id: Option<RunId>,
+    /// `Task.conversation` of the task the run is for (SUP-DC-1).
+    pub conversation: bool,
 }
 
 pub(crate) fn adapter_ctx(correlation: &str, parent: &CancellationToken) -> AdapterContext {
@@ -232,6 +248,10 @@ impl SessionSupervisor {
                 (2, "task summary", include_str!("sql/sqlite_v2.sql")),
                 // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-6
                 (3, "run coding task", include_str!("sql/sqlite_v3.sql")),
+                // spec: ordin-desktop/components/SessionSupervisor#SUP-SA-1
+                (4, "task delegated by", include_str!("sql/sqlite_v4.sql")),
+                // spec: ordin-desktop/components/SessionSupervisor#SUP-DC-1
+                (5, "task conversation", include_str!("sql/sqlite_v5.sql")),
             ],
             postgres: &[
                 (1, "session supervisor", include_str!("sql/postgres_v1.sql")),
@@ -262,6 +282,7 @@ impl SessionSupervisor {
             not_taking: AtomicBool::new(false),
             taking: tokio::sync::RwLock::new(()),
             metrics: RwLock::new(None),
+            coding_claim: RwLock::new(None),
             changed: Notify::new(),
         })
     }
@@ -272,6 +293,14 @@ impl SessionSupervisor {
     pub fn set_metrics_sink(&self, sink: Arc<dyn MetricsSink>) {
         if let Ok(mut slot) = self.metrics.write() {
             *slot = Some(sink);
+        }
+    }
+
+    /// SUP-FBR-1: who keeps a re-queued run's coding task (the Project Service, set by the program).
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-FBR-1
+    pub fn set_coding_task_claim(&self, claim: Arc<dyn crate::types::CodingTaskClaim>) {
+        if let Ok(mut slot) = self.coding_claim.write() {
+            *slot = Some(claim);
         }
     }
 
@@ -341,16 +370,79 @@ impl SessionSupervisor {
         req: ordin_runtime_adapter::AskOnce,
         within: Duration,
     ) -> Result<ordin_runtime_adapter::AskAnswer, SupervisorError> {
-        let adapter = self.adapter(self.config.local_adapter)?;
+        let first = self.config.local_adapter;
+        let adapter = self.adapter(first)?;
         let ctx = AdapterContext {
             correlation_id: format!("ask:{workspace_id}"),
             deadline: std::time::Instant::now() + within,
             cancel: CancellationToken::new(),
         };
         // The adapter ends the harness at the deadline; this bound covers an adapter that does not.
-        match tokio::time::timeout(within, adapter.ask_once(&ctx, req)).await {
+        // One bound for both tries (SUP-ASK-6).
+        let both = async {
+            let error = match adapter.ask_once(&ctx, req.clone()).await {
+                Ok(answer) => return Ok(answer),
+                Err(error) => error,
+            };
+            self.ask_other(first, &ctx, req, error).await
+        };
+        match tokio::time::timeout(within, both).await {
             Ok(answer) => answer.map_err(SupervisorError::Adapter),
             Err(_) => Err(SupervisorError::Adapter(AdapterError::Deadline)),
+        }
+    }
+
+    /// SUP-ASK-6: when the first local harness cannot answer (`VerbNotOffered` or `SignedOut`), the
+    /// other local harness is asked once with the same context. When it is not registered, signed
+    /// out or does not offer Ask either, the first error stands; any other error of its own is
+    /// returned. Never logs the question or the answer.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-ASK-6
+    async fn ask_other(
+        &self,
+        first: AdapterKind,
+        ctx: &AdapterContext,
+        req: ordin_runtime_adapter::AskOnce,
+        error: AdapterError,
+    ) -> Result<ordin_runtime_adapter::AskAnswer, AdapterError> {
+        let cannot_answer = |error: &AdapterError| {
+            matches!(
+                error,
+                AdapterError::VerbNotOffered { .. } | AdapterError::SignedOut
+            )
+        };
+        if !cannot_answer(&error) {
+            return Err(error);
+        }
+        let other = match first {
+            AdapterKind::ClaudeLocal => AdapterKind::CopilotLocal,
+            AdapterKind::CopilotLocal => AdapterKind::ClaudeLocal,
+            _ => return Err(error),
+        };
+        let log = |outcome: &str| {
+            tracing::debug!(
+                from = ?first,
+                to = ?other,
+                outcome,
+                "supervisor.ask_fallback"
+            );
+        };
+        let Ok(second) = self.adapter(other) else {
+            log("not_installed");
+            return Err(error);
+        };
+        match second.ask_once(ctx, req).await {
+            Ok(answer) => {
+                log("answered");
+                Ok(answer)
+            }
+            Err(second_error) if cannot_answer(&second_error) => {
+                log("cannot_answer");
+                Err(error)
+            }
+            Err(second_error) => {
+                log("failed");
+                Err(second_error)
+            }
         }
     }
 
@@ -430,7 +522,7 @@ impl SessionSupervisor {
             "task:{target_key}:{}",
             task.command.as_deref().unwrap_or("free_text")
         );
-        self.start_run(StartRequest {
+        let req = StartRequest {
             origin: RunOrigin::Task { task_id: task.id },
             workspace_id: task.workspace_id,
             target,
@@ -445,8 +537,16 @@ impl SessionSupervisor {
             model_override: None,
             coding_task_id,
             only_servers: None,
-        })
-        .await
+        };
+        // spec: ordin-desktop/components/SessionSupervisor#SUP-DC-1
+        let extra = Extra {
+            conversation: task.conversation,
+            ..Extra::default()
+        };
+        let (row, launch) = self.prepare(req, extra).await?;
+        let run_id = row.run.id;
+        self.admit(launch);
+        Ok(run_id)
     }
 
     // ---- B. Runs
@@ -578,6 +678,7 @@ impl SessionSupervisor {
             coding_task_id: req.coding_task_id,
             only_servers: req.only_servers,
             started_by_person,
+            conversation: extra.conversation,
             scope_id: extra.scope_id,
             caller,
             choice,
@@ -612,6 +713,8 @@ impl SessionSupervisor {
             pending: None,
             conversation: matches!(launch.row.run.origin, RunOrigin::Conversation { .. }),
             coding: launch.coding_task_id.is_some(),
+            waiting: 0,
+            end_refusals: 0,
         };
         state.live.insert(run_id, live);
         // B.5: a local run waits in the FIFO while every local session is taken, or, for a coding
@@ -868,6 +971,10 @@ impl SessionSupervisor {
         self.ended_log(&row, None);
         self.host.run_ended(row.run.id).await;
         self.forget(row.run.id);
+        // SUP-SA-4, SUP-SA-5: a child never outlives its parent, after a restart too.
+        if state != RunState::Completed {
+            self.cancel_children(row.run.id).await;
+        }
         Ok(())
     }
 
@@ -887,6 +994,94 @@ impl SessionSupervisor {
             code,
             "sup_run_ended"
         );
+    }
+
+    // ---- Sub-agents (SUP-SA-1 to SUP-SA-5)
+
+    /// SUP-SA-1: the runs of tasks `run_id` delegated that are not yet in a final state.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-SA-1
+    pub async fn children(&self, run_id: RunId) -> Result<Vec<RunId>, SupervisorError> {
+        Ok(store::children(&self.datastore, run_id).await?)
+    }
+
+    /// SUP-SA-2: the run waits for `n` sub-agents in an open `wait_for_sub_agents` call; its idle
+    /// timer stops until `clear_waiting`.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-SA-2
+    pub fn set_waiting(&self, run_id: RunId, n: u32) {
+        self.mark_waiting(run_id, n);
+    }
+
+    /// SUP-SA-2: the run's `wait_for_sub_agents` call has returned.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-SA-2
+    pub fn clear_waiting(&self, run_id: RunId) {
+        self.mark_waiting(run_id, 0);
+    }
+
+    fn mark_waiting(&self, run_id: RunId, n: u32) {
+        let changed = {
+            let mut state = self.lock();
+            match state.live.get_mut(&run_id) {
+                Some(live) if live.waiting != n => {
+                    live.waiting = n;
+                    true
+                }
+                _ => false,
+            }
+        };
+        if changed {
+            self.send(run_id, Control::WaitingChanged);
+        }
+    }
+
+    /// SUP-SA-3: whether the run's turn may end, which is whether it has no live sub-agent. Each
+    /// refusal is counted; after 3 refused ends the live sub-agents are cancelled with reason
+    /// `parent_ended` and the end is allowed.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-SA-3
+    pub async fn end_allowed(&self, run_id: RunId) -> bool {
+        let live = match self.children(run_id).await {
+            Ok(children) => children,
+            // A child that cannot be read cannot hold the parent: the end goes ahead.
+            Err(_) => return true,
+        };
+        if live.is_empty() {
+            return true;
+        }
+        let refused = {
+            let mut state = self.lock();
+            match state.live.get_mut(&run_id) {
+                Some(entry) => {
+                    entry.end_refusals += 1;
+                    entry.end_refusals
+                }
+                None => END_REFUSALS_ALLOWED + 1,
+            }
+        };
+        if refused > END_REFUSALS_ALLOWED {
+            self.cancel_children(run_id).await;
+            return true;
+        }
+        false
+    }
+
+    /// SUP-SA-4: every live sub-agent run of `run_id`, and theirs, deepest first, is cancelled
+    /// with the journal entry `sup_run_cancelled { run_id, reason: "parent_ended" }`.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-SA-4
+    pub(crate) fn cancel_children(
+        &self,
+        run_id: RunId,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + '_>> {
+        Box::pin(async move {
+            let Ok(children) = self.children(run_id).await else {
+                return;
+            };
+            for child in children {
+                self.cancel_children(child).await;
+                crate::run::journal_parent_ended(self, child).await;
+                // A child that ended meanwhile, or is no longer known, needs nothing more; the
+                // journal entry above records the cancellation either way.
+                let _ = self.cancel(child).await;
+            }
+        })
     }
 
     // ---- F. Resume
@@ -1072,12 +1267,14 @@ impl SessionSupervisor {
             RunOrigin::Task { task_id } => store::task(&self.datastore, *task_id).await?,
             _ => None,
         };
+        let waiting_for_sub_agents = self.lock().live.get(&run_id).map_or(0, |l| l.waiting);
         Ok(RunView {
             run: row.run,
             startup,
             workspace_id: row.workspace_id,
             task,
             coding_task_id: row.coding_task_id,
+            waiting_for_sub_agents,
         })
     }
 
@@ -1318,6 +1515,16 @@ impl SessionSupervisor {
         let RunOrigin::Task { task_id } = row.run.origin else {
             return Ok(None);
         };
+        // SUP-FBR-1: a coding run starts again only while its coding task is still working.
+        // spec: ordin-desktop/components/SessionSupervisor#SUP-FBR-1
+        if let Some(coding) = row.coding_task_id {
+            let claim = self.coding_claim.read().ok().and_then(|c| c.clone());
+            if let Some(claim) = claim {
+                if !claim.claim(coding).await {
+                    return Ok(None);
+                }
+            }
+        }
         let Some(task) = store::task(&self.datastore, task_id).await? else {
             return Ok(None);
         };
@@ -1352,6 +1559,8 @@ impl SessionSupervisor {
             only_servers: None,
             // The task row keeps no `started_by_person` (SA-SUP-INPUT-01).
             started_by_person: false,
+            // spec: ordin-desktop/components/SessionSupervisor#SUP-DC-1
+            conversation: task.conversation,
             scope_id: None,
             caller: ToolCaller::Agent,
             choice,
@@ -1417,6 +1626,7 @@ impl SessionSupervisor {
             only_servers: None,
             // A re-attached run sends no first input (SA-SUP-INPUT-01).
             started_by_person: false,
+            conversation: false,
             scope_id: None,
             caller,
             choice: LevelChoice {
@@ -1461,6 +1671,8 @@ impl SessionSupervisor {
                 pending: None,
                 conversation: matches!(launch.row.run.origin, RunOrigin::Conversation { .. }),
                 coding: launch.coding_task_id.is_some(),
+                waiting: 0,
+                end_refusals: 0,
             },
         );
         self.spawn_locked(&mut state, launch);
@@ -1492,6 +1704,8 @@ impl SessionSupervisor {
                 conversation: matches!(row.run.origin, RunOrigin::Conversation { .. }),
                 // spec: ordin-desktop/components/SessionSupervisor#SUP-CODE-8
                 coding: row.coding_task_id.is_some(),
+                waiting: 0,
+                end_refusals: 0,
             },
         );
     }

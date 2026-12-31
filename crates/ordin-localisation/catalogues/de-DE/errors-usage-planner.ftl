@@ -9,4 +9,6 @@ error-usage-fixed-by-company = Ihre gemeinsamen Einstellungen legen das für Sie
 error-usage-journal-unavailable = ordin konnte Ihre Nutzung gerade nicht aufzeichnen. Versuchen Sie es gleich noch einmal.
 error-usage-level-unknown = ordin kennt diese Nutzungsstufe nicht. Wählen Sie eine aus der Liste.
 error-usage-not-answer-only = Nur Arbeit, die gerade eine Antwort gegeben hat, kann zur Wiederverwendung gespeichert werden, nicht Arbeit, die etwas geändert oder genehmigt hat.
+error-usage-ordin-level-not-allowed = ordin kann nicht starten, weil Ihre gemeinsamen Einstellungen die benötigte Modellstufe nicht erlauben.
+error-usage-ordin-model-unknown = ordin kann nicht starten, weil für die benötigte Stufe kein Modell bekannt ist.
 error-usage-store-unavailable = ordin konnte seine Nutzungseinstellungen nicht erreichen. Versuchen Sie es gleich noch einmal.

@@ -61,7 +61,7 @@ describe("A Confluence link row's document menu (SM-RL-5)", () => {
   // spec: ordin-desktop/components/ScreensModule#SM-RL-5
   it('Happy path — Ask, Add to knowledge and Add to memory, then Remove', async () => {
     await draw('cf');
-    expect(items()).toEqual(['Ask Ordin about this', 'Add to knowledge', 'Add to memory', 'Remove from this workspace…']);
+    expect(items()).toEqual(['Ask Ordin about this', 'Add to the wiki', 'Add to memory', 'Remove from this workspace…']);
   });
 
   it('Add to memory sends the page file, found at the working copy root', async () => {

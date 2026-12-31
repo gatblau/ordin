@@ -4,17 +4,14 @@
 
 use std::time::Duration;
 
-use ordin_types::{AttemptGroupId, ProjectId, RunId};
+use ordin_types::{ProjectId, RunId};
 use serde_json::json;
 
 use super::support::{
-    change_two_places, fixture, pin, read, repository, settings, sh, start_request, worktree, write,
+    change_two_places, fixture, pin, read, repository, settings, sh, start_request, write,
 };
 use crate::service::lock;
-use crate::{
-    ApprovedServers, ChangeEntryState, ChangeSetState, CodingTaskState, DecisionOutcome,
-    EntryDecision, LanguagePluginStatus, ProjectState,
-};
+use crate::{ApprovedServers, LanguagePluginStatus, ProjectState};
 
 #[tokio::test]
 async fn the_project_open_on_a_place_is_found_for_a_coding_task() {
@@ -36,7 +33,7 @@ async fn the_project_open_on_a_place_is_found_for_a_coding_task() {
 async fn edge_case_a_coding_task_s_run_is_told_apart_by_its_origin() {
     let f = fixture().await;
     let (project, _) = f.project().await;
-    let request = start_request(&project, "origin", None);
+    let request = start_request(&project, "origin");
     let origin = request.origin;
     f.service.start_coding_task(request).await.unwrap();
     assert!(f.service.is_coding_task_origin(origin).await.unwrap());
@@ -95,7 +92,7 @@ async fn edge_case_a_project_with_no_check_commands_runs_no_checks() {
     let f = fixture().await;
     let (project, _) = f.project().await;
     let started = f.start_task(&project, "rates-retry").await;
-    change_two_places(&worktree(&started.task));
+    change_two_places(&f.worktree(&started.task).await);
     f.service
         .end_coding_run(started.task.id, RunId::new())
         .await
@@ -103,239 +100,6 @@ async fn edge_case_a_project_with_no_check_commands_runs_no_checks() {
     let task = f.service.task_row(started.task.id).await.unwrap().task;
     assert_eq!(task.test_outcome, None);
     assert!(f.entries_of("check_run").await.is_empty());
-}
-
-#[tokio::test]
-async fn happy_path_a_coding_task_gets_its_own_worktree_and_branch() {
-    let f = fixture().await;
-    let (project, folder) = f.project().await;
-    let started = f.start_task(&project, "Rates retry").await;
-    let task = &started.task;
-    assert_eq!(task.branch, "ordin/rates-retry");
-    assert_eq!(task.base_branch, "main");
-    assert_eq!(task.state, CodingTaskState::Working);
-
-    let repo = git2::Repository::open(&folder).unwrap();
-    let head = repo.head().unwrap().peel_to_commit().unwrap().id();
-    assert_eq!(task.base_commit, head.to_string());
-    assert_eq!(
-        repo.refname_to_id("refs/heads/ordin/rates-retry").unwrap(),
-        head
-    );
-
-    let path = worktree(task);
-    assert!(path.starts_with(&f.data_root));
-    assert_eq!(read(&path, "src/rates.rs"), read(&folder, "src/rates.rs"));
-    assert!(path.ends_with(format!("worktrees/{}/{}", project.id, task.id)));
-    let place = f.files.place(started.worktree_place_id).await.unwrap();
-    assert_eq!(place.kind, ordin_files::PlaceKind::CodingTaskWorktree);
-    assert_eq!(place.friendly_name, "ordin/rates-retry");
-    assert!(f.service.status(project.id).await.unwrap().is_empty());
-    assert_eq!(f.entries_of("coding_task_started").await.len(), 1);
-}
-
-#[tokio::test]
-async fn happy_path_the_change_set_comes_from_the_worktree_diff() {
-    let f = fixture().await;
-    let (project, _) = f.project().await;
-    let started = f.start_task(&project, "rates-retry").await;
-    change_two_places(&worktree(&started.task));
-    let set = f
-        .service
-        .end_coding_run(started.task.id, RunId::new())
-        .await
-        .unwrap();
-    assert_eq!(set.state, ChangeSetState::InReview);
-    assert_eq!(set.entries.len(), 2);
-    assert!(set.entries.iter().all(|e| e.file == "src/rates.rs"));
-    assert!(set.entries[0].hunk.starts_with("@@ "));
-    assert!(set.entries[0].hunk.contains("+line two"));
-    let review = f.service.review(project.id).await.unwrap();
-    assert_eq!(review.len(), 1);
-    assert_eq!(review[0].task.state, CodingTaskState::ReadyForReview);
-    assert_eq!(review[0].change_set.as_ref().unwrap().entries.len(), 2);
-}
-
-#[tokio::test]
-async fn happy_path_accepting_an_entry_applies_it_to_the_engineer_s_working_copy() {
-    let f = fixture().await;
-    let (project, folder) = f.project().await;
-    let started = f.start_task(&project, "rates-retry").await;
-    change_two_places(&worktree(&started.task));
-    let set = f
-        .service
-        .end_coding_run(started.task.id, RunId::new())
-        .await
-        .unwrap();
-    let before = git2::Repository::open(&folder)
-        .unwrap()
-        .head()
-        .unwrap()
-        .target();
-
-    let outcome = f
-        .service
-        .decide_entry(set.entries[0].id, EntryDecision::Accept)
-        .await
-        .unwrap();
-    assert!(matches!(outcome, DecisionOutcome::Applied { .. }));
-    let text = read(&folder, "src/rates.rs");
-    assert!(text.contains("line two\n"));
-    assert!(!text.contains("line fifteen"), "only this hunk");
-    let version = f
-        .files
-        .current_version(project.place_id, "src/rates.rs")
-        .await
-        .unwrap();
-    assert!(version.is_some(), "recorded as a new version");
-    let after = git2::Repository::open(&folder)
-        .unwrap()
-        .head()
-        .unwrap()
-        .target();
-    assert_eq!(before, after, "nothing is committed");
-
-    // The second entry merges cleanly over the first.
-    f.service
-        .decide_entry(set.entries[1].id, EntryDecision::Accept)
-        .await
-        .unwrap();
-    let text = read(&folder, "src/rates.rs");
-    assert!(text.contains("line two\n") && text.contains("line fifteen\n"));
-}
-
-#[tokio::test]
-async fn error_path_the_engineer_changed_the_same_lines() {
-    let f = fixture().await;
-    let (project, folder) = f.project().await;
-    let started = f.start_task(&project, "rates-retry").await;
-    change_two_places(&worktree(&started.task));
-    let set = f
-        .service
-        .end_coding_run(started.task.id, RunId::new())
-        .await
-        .unwrap();
-    let mine = read(&folder, "src/rates.rs").replace("line 2\n", "line deux\n");
-    write(&folder, "src/rates.rs", &mine);
-
-    let outcome = f
-        .service
-        .decide_entry(set.entries[0].id, EntryDecision::Accept)
-        .await
-        .unwrap();
-    match outcome {
-        DecisionOutcome::Conflict { yours, agents } => {
-            assert!(yours.contains("line deux"), "{yours}");
-            assert!(agents.contains("line two"), "{agents}");
-        }
-        other => panic!("{other:?}"),
-    }
-    assert_eq!(
-        read(&folder, "src/rates.rs"),
-        mine,
-        "the working copy stays"
-    );
-    let stored = f.service.review(project.id).await.unwrap();
-    let entries = &stored[0].change_set.as_ref().unwrap().entries;
-    assert_eq!(entries[0].state, ChangeEntryState::Pending);
-
-    // The two ways out of a conflict.
-    f.service
-        .decide_entry(set.entries[0].id, EntryDecision::UseTheAgents)
-        .await
-        .unwrap();
-    assert!(read(&folder, "src/rates.rs").contains("line two\n"));
-    f.service
-        .decide_entry(set.entries[1].id, EntryDecision::KeepYours)
-        .await
-        .unwrap();
-    assert!(!read(&folder, "src/rates.rs").contains("line fifteen"));
-}
-
-#[tokio::test]
-async fn edge_case_the_last_decision_settles_and_cleans_up() {
-    let f = fixture().await;
-    let (project, folder) = f.project().await;
-    let started = f.start_task(&project, "rates-retry").await;
-    let path = worktree(&started.task);
-    change_two_places(&path);
-    let set = f
-        .service
-        .end_coding_run(started.task.id, RunId::new())
-        .await
-        .unwrap();
-    f.service
-        .decide_entry(set.entries[0].id, EntryDecision::Reject)
-        .await
-        .unwrap();
-    assert!(path.exists(), "one entry is still pending");
-    let last = f
-        .service
-        .decide_entry(set.entries[1].id, EntryDecision::Reject)
-        .await
-        .unwrap();
-    assert!(matches!(last, DecisionOutcome::Dropped));
-
-    let task = f.service.task_row(started.task.id).await.unwrap();
-    assert_eq!(task.task.state, CodingTaskState::Settled);
-    let stored = crate::store::change_set_of(&f.service.pool, started.task.id)
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(stored.state, ChangeSetState::Settled);
-    assert!(!path.exists());
-    let repo = git2::Repository::open(&folder).unwrap();
-    assert!(repo
-        .find_branch("ordin/rates-retry", git2::BranchType::Local)
-        .is_err());
-    assert_eq!(f.entries_of("coding_task_removed").await.len(), 1);
-    assert!(f.files.place(started.worktree_place_id).await.is_err());
-    assert_eq!(read(&folder, "src/rates.rs"), super::support::rates_file());
-}
-
-#[tokio::test]
-async fn edge_case_keeping_one_attempt_sets_the_others_aside() {
-    let f = fixture().await;
-    let (project, folder) = f.project().await;
-    let group = AttemptGroupId::new();
-    let first = f.start_in_group(&project, "attempt", Some(group)).await;
-    let second = f.start_in_group(&project, "attempt", Some(group)).await;
-    assert_eq!(second.task.branch, "ordin/attempt-2");
-
-    f.service.keep_attempt(first.task.id).await.unwrap();
-    let row = f.service.task_row(second.task.id).await.unwrap();
-    assert_eq!(row.task.state, CodingTaskState::SetAside);
-    assert!(!worktree(&second.task).exists());
-    let repo = git2::Repository::open(&folder).unwrap();
-    assert!(repo
-        .find_branch("ordin/attempt-2", git2::BranchType::Local)
-        .is_err());
-    assert!(repo
-        .find_branch("ordin/attempt", git2::BranchType::Local)
-        .is_ok());
-    assert_eq!(
-        f.service.task_row(first.task.id).await.unwrap().task.state,
-        CodingTaskState::Working
-    );
-    let kept = f.entries_of("attempt_kept").await;
-    assert_eq!(kept[0].data["task_id"], first.task.id.to_string());
-}
-
-#[tokio::test]
-async fn error_path_attempts_above_the_cap() {
-    let f = fixture().await;
-    let (project, _) = f.project().await;
-    let group = AttemptGroupId::new();
-    for n in 0..3 {
-        f.start_in_group(&project, &format!("try-{n}"), Some(group))
-            .await;
-    }
-    let error = f
-        .service
-        .start_coding_task(start_request(&project, "try-3", Some(group)))
-        .await
-        .unwrap_err();
-    assert_eq!(error.code(), "PROJ_TOO_MANY_ATTEMPTS");
 }
 
 #[tokio::test]
@@ -358,24 +122,6 @@ async fn happy_path_the_workspace_s_languages_come_from_its_projects() {
         .await
         .unwrap();
     assert!(empty.is_empty());
-}
-
-#[tokio::test]
-async fn error_path_commit_with_undecided_changes() {
-    let f = fixture().await;
-    let (project, _) = f.project().await;
-    let started = f.start_task(&project, "rates-retry").await;
-    change_two_places(&worktree(&started.task));
-    f.service
-        .end_coding_run(started.task.id, RunId::new())
-        .await
-        .unwrap();
-    let error = f
-        .service
-        .commit(project.id, "Change", None, None)
-        .await
-        .unwrap_err();
-    assert_eq!(error.code(), "PROJ_UNDECIDED_CHANGES");
 }
 
 #[tokio::test]
@@ -409,7 +155,7 @@ async fn happy_path_new_problems_compare_with_the_base_branch() {
         .await
         .unwrap();
     let started = f.start_task(&project, "rates").await;
-    let path = worktree(&started.task);
+    let path = f.worktree(&started.task).await;
     write(
         &path,
         "src/rates.rs",
@@ -565,234 +311,6 @@ async fn a_folder_with_no_repository_is_still_a_project() {
     assert_eq!(project.current_branch, None);
     let calls = f.registry.0.lock().unwrap().clone();
     assert_eq!(calls, ["github", "gitlab"]);
-}
-
-#[tokio::test]
-async fn an_unchanged_worktree_settles_with_no_change_set() {
-    let f = fixture().await;
-    let (project, _) = f.project().await;
-    let started = f.start_task(&project, "nothing").await;
-    let set = f
-        .service
-        .end_coding_run(started.task.id, RunId::new())
-        .await
-        .unwrap();
-    assert!(set.entries.is_empty());
-    let row = f.service.task_row(started.task.id).await.unwrap();
-    assert_eq!(row.task.state, CodingTaskState::Settled);
-    assert!(!worktree(&started.task).exists());
-    assert_eq!(f.count("SELECT COUNT(*) FROM change_sets").await, 0);
-}
-
-#[tokio::test]
-async fn untracked_binary_and_oversized_files_each_make_one_entry() {
-    let f = fixture().await;
-    let (project, folder) = f.project().await;
-    let started = f.start_task(&project, "files").await;
-    let path = worktree(&started.task);
-    write(&path, "src/new.rs", "fn new() {}\n");
-    std::fs::write(path.join("logo.bin"), [0u8, 159, 146, 150, 0, 1]).unwrap();
-    let big = "x\n".repeat(600_000);
-    write(&path, "big.txt", &big);
-    let set = f
-        .service
-        .end_coding_run(started.task.id, RunId::new())
-        .await
-        .unwrap();
-    let hunk_of = |file: &str| {
-        set.entries
-            .iter()
-            .find(|e| e.file == file)
-            .map(|e| e.hunk.clone())
-            .unwrap()
-    };
-    assert!(hunk_of("src/new.rs").contains("+fn new() {}"));
-    assert_eq!(hunk_of("logo.bin"), crate::BINARY_HUNK);
-    assert_eq!(hunk_of("big.txt"), crate::TOO_LARGE_HUNK);
-    let id_of = |file: &str| set.entries.iter().find(|e| e.file == file).unwrap().id;
-
-    f.service
-        .decide_entry(id_of("src/new.rs"), EntryDecision::Accept)
-        .await
-        .unwrap();
-    assert_eq!(read(&folder, "src/new.rs"), "fn new() {}\n");
-    f.service
-        .decide_entry(id_of("big.txt"), EntryDecision::Accept)
-        .await
-        .unwrap();
-    assert_eq!(read(&folder, "big.txt"), big);
-    let outcome = f
-        .service
-        .decide_entry(id_of("logo.bin"), EntryDecision::Accept)
-        .await
-        .unwrap();
-    assert!(matches!(outcome, DecisionOutcome::Applied { .. }));
-    assert_eq!(std::fs::read(folder.join("logo.bin")).unwrap().len(), 6);
-}
-
-#[tokio::test]
-async fn a_binary_file_the_engineer_changed_is_a_conflict() {
-    let f = fixture().await;
-    let (project, folder) = f.project().await;
-    std::fs::write(folder.join("logo.bin"), [0u8, 1]).unwrap();
-    let started = f.start_task(&project, "files").await;
-    std::fs::write(worktree(&started.task).join("logo.bin"), [0u8, 2, 3]).unwrap();
-    let set = f
-        .service
-        .end_coding_run(started.task.id, RunId::new())
-        .await
-        .unwrap();
-    let entry = set.entries[0].id;
-    let outcome = f
-        .service
-        .decide_entry(entry, EntryDecision::Accept)
-        .await
-        .unwrap();
-    assert!(matches!(outcome, DecisionOutcome::Conflict { .. }));
-    f.service
-        .decide_entry(entry, EntryDecision::UseTheAgents)
-        .await
-        .unwrap();
-    assert_eq!(std::fs::read(folder.join("logo.bin")).unwrap(), [0, 2, 3]);
-}
-
-/// A finished run whose only change is the binary `logo.bin`, in a folder `assets/`.
-async fn binary_entry(
-    f: &super::support::Fixture,
-    project: &crate::Project,
-) -> (std::path::PathBuf, ordin_types::ChangeSetEntryId) {
-    let started = f.start_task(project, "files").await;
-    let path = worktree(&started.task);
-    std::fs::create_dir_all(path.join("assets")).unwrap();
-    std::fs::write(path.join("assets/logo.bin"), BINARY).unwrap();
-    let set = f
-        .service
-        .end_coding_run(started.task.id, RunId::new())
-        .await
-        .unwrap();
-    assert_eq!(set.entries[0].hunk, crate::BINARY_HUNK);
-    (path, set.entries[0].id)
-}
-
-const BINARY: [u8; 6] = [0, 159, 146, 150, 0, 1];
-
-/// The entry cannot be applied, the engineer's copy stays as it was, and it can still be rejected.
-async fn assert_refused(
-    f: &super::support::Fixture,
-    folder: &std::path::Path,
-    entry: ordin_types::ChangeSetEntryId,
-) {
-    for decision in [EntryDecision::Accept, EntryDecision::UseTheAgents] {
-        let error = f.service.decide_entry(entry, decision).await.unwrap_err();
-        assert_eq!(error.code(), "PROJ_DECISION_INVALID");
-    }
-    assert!(!folder.join("assets/logo.bin").exists());
-    f.service
-        .decide_entry(entry, EntryDecision::Reject)
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
-async fn a_whole_file_entry_records_its_content_hash_and_a_hunk_does_not() {
-    let f = fixture().await;
-    let (project, _) = f.project().await;
-    let started = f.start_task(&project, "files").await;
-    let path = worktree(&started.task);
-    write(&path, "src/new.rs", "fn new() {}\n");
-    std::fs::write(path.join("logo.bin"), BINARY).unwrap();
-    write(&path, "big.txt", &"x\n".repeat(600_000));
-    f.service
-        .end_coding_run(started.task.id, RunId::new())
-        .await
-        .unwrap();
-    let recorded = "SELECT COUNT(*) FROM change_set_entries \
-                    WHERE content_hash IS NOT NULL AND hunk IN ('Binary file changed', \
-                    'too large to review here')";
-    assert_eq!(f.count(recorded).await, 2);
-    let hunks = "SELECT COUNT(*) FROM change_set_entries \
-                 WHERE content_hash IS NULL AND file = 'src/new.rs'";
-    assert_eq!(f.count(hunks).await, 1);
-}
-
-#[tokio::test]
-async fn a_binary_entry_whose_file_changed_after_capture_is_refused() {
-    let f = fixture().await;
-    let (project, folder) = f.project().await;
-    let (path, entry) = binary_entry(&f, &project).await;
-    std::fs::write(path.join("assets/logo.bin"), [0u8, 9, 9]).unwrap();
-    assert_refused(&f, &folder, entry).await;
-}
-
-#[tokio::test]
-async fn an_oversized_entry_whose_file_changed_after_capture_is_refused() {
-    let f = fixture().await;
-    let (project, folder) = f.project().await;
-    let started = f.start_task(&project, "files").await;
-    let path = worktree(&started.task);
-    write(&path, "big.txt", &"x\n".repeat(600_000));
-    let set = f
-        .service
-        .end_coding_run(started.task.id, RunId::new())
-        .await
-        .unwrap();
-    assert_eq!(set.entries[0].hunk, crate::TOO_LARGE_HUNK);
-    write(&path, "big.txt", &"y\n".repeat(600_000));
-    let error = f
-        .service
-        .decide_entry(set.entries[0].id, EntryDecision::Accept)
-        .await
-        .unwrap_err();
-    assert_eq!(error.code(), "PROJ_DECISION_INVALID");
-    assert!(!folder.join("big.txt").exists());
-}
-
-#[cfg(unix)]
-#[tokio::test]
-async fn a_binary_entry_replaced_by_a_link_to_the_same_bytes_is_refused() {
-    let f = fixture().await;
-    let (project, folder) = f.project().await;
-    let (path, entry) = binary_entry(&f, &project).await;
-    std::fs::rename(path.join("assets/logo.bin"), path.join("assets/copy.bin")).unwrap();
-    std::os::unix::fs::symlink("copy.bin", path.join("assets/logo.bin")).unwrap();
-    assert_refused(&f, &folder, entry).await;
-}
-
-#[cfg(unix)]
-#[tokio::test]
-async fn a_binary_entry_replaced_by_a_link_out_of_the_worktree_is_refused() {
-    let f = fixture().await;
-    let (project, folder) = f.project().await;
-    let (path, entry) = binary_entry(&f, &project).await;
-    let outside = f.dir.0.join("outside.bin");
-    std::fs::write(&outside, BINARY).unwrap();
-    std::fs::remove_file(path.join("assets/logo.bin")).unwrap();
-    std::os::unix::fs::symlink(&outside, path.join("assets/logo.bin")).unwrap();
-    assert_refused(&f, &folder, entry).await;
-}
-
-#[cfg(unix)]
-#[tokio::test]
-async fn a_binary_entry_behind_a_linked_folder_is_refused() {
-    let f = fixture().await;
-    let (project, folder) = f.project().await;
-    let (path, entry) = binary_entry(&f, &project).await;
-    std::fs::rename(path.join("assets"), path.join("moved")).unwrap();
-    std::os::unix::fs::symlink("moved", path.join("assets")).unwrap();
-    assert_refused(&f, &folder, entry).await;
-}
-
-#[tokio::test]
-async fn a_binary_entry_with_no_recorded_hash_is_refused() {
-    let f = fixture().await;
-    let (project, folder) = f.project().await;
-    let (_, entry) = binary_entry(&f, &project).await;
-    sqlx::query("UPDATE change_set_entries SET content_hash = NULL WHERE id = ?1")
-        .bind(entry.to_string())
-        .execute(f.store.sqlite().unwrap())
-        .await
-        .unwrap();
-    assert_refused(&f, &folder, entry).await;
 }
 
 #[tokio::test]
@@ -989,7 +507,7 @@ async fn a_failing_or_denied_task_check_is_a_failed_outcome() {
         .await
         .unwrap();
     let started = f.start_task(&project, "checks").await;
-    change_two_places(&worktree(&started.task));
+    change_two_places(&f.worktree(&started.task).await);
     f.service
         .end_coding_run(started.task.id, RunId::new())
         .await
@@ -1064,53 +582,6 @@ async fn a_profile_change_forces_the_ceiling_on_existing_rows() {
 }
 
 #[tokio::test]
-async fn crash_recovery_removes_the_worktrees_of_finished_tasks() {
-    let f = fixture().await;
-    let (project, folder) = f.project().await;
-    let started = f.start_task(&project, "left-behind").await;
-    crate::store::set_task_state(&f.service.pool, started.task.id, CodingTaskState::SetAside)
-        .await
-        .unwrap();
-    let working = f.start_task(&project, "still-working").await;
-    f.service.recover_worktrees().await;
-    assert!(!worktree(&started.task).exists());
-    assert!(worktree(&working.task).exists());
-    let repo = git2::Repository::open(&folder).unwrap();
-    assert!(repo
-        .find_branch("ordin/left-behind", git2::BranchType::Local)
-        .is_err());
-}
-
-#[tokio::test]
-async fn the_engineer_s_edit_marks_a_pending_entry_and_the_decision_clears_it() {
-    let f = fixture().await;
-    let (project, _) = f.project().await;
-    let started = f.start_task(&project, "marks").await;
-    change_two_places(&worktree(&started.task));
-    let set = f
-        .service
-        .end_coding_run(started.task.id, RunId::new())
-        .await
-        .unwrap();
-    let change = ordin_files::PlaceChange {
-        place_id: project.place_id,
-        path: "src/rates.rs".to_owned(),
-        change: ordin_files::PlaceChangeKind::Modified,
-        observed_at: crate::Timestamp::now(),
-        by_ordin: false,
-        version: None,
-        origin: None,
-    };
-    f.service.place_changed(&change).await.unwrap();
-    assert_eq!(lock(&f.service.marked_entries).len(), 2);
-    f.service
-        .decide_entry(set.entries[0].id, EntryDecision::Reject)
-        .await
-        .unwrap();
-    assert_eq!(lock(&f.service.marked_entries).len(), 1);
-}
-
-#[tokio::test]
 async fn the_project_turns_indexed_when_the_file_service_covers_it() {
     let f = fixture().await;
     let (project, _) = f.project().await;
@@ -1144,36 +615,6 @@ async fn a_task_of_another_project_is_not_a_place_for_a_check() {
         .await
         .unwrap_err();
     assert_eq!(error.code(), "PROJ_TASK_NOT_FOUND");
-}
-
-#[tokio::test]
-async fn an_entry_of_an_attempt_set_aside_can_no_longer_be_decided_or_hold_a_commit() {
-    let f = fixture().await;
-    let (project, folder) = f.project().await;
-    let group = AttemptGroupId::new();
-    let kept = f.start_in_group(&project, "attempt", Some(group)).await;
-    let other = f.start_in_group(&project, "attempt", Some(group)).await;
-    change_two_places(&worktree(&other.task));
-    let set = f
-        .service
-        .end_coding_run(other.task.id, RunId::new())
-        .await
-        .unwrap();
-    f.service.keep_attempt(kept.task.id).await.unwrap();
-    let error = f
-        .service
-        .decide_entry(set.entries[0].id, EntryDecision::Reject)
-        .await
-        .unwrap_err();
-    assert_eq!(error.code(), "PROJ_TASK_STATE_INVALID");
-    write(&folder, "README.md", "changed\n");
-    assert!(f
-        .service
-        .commit(project.id, "Free", None, None)
-        .await
-        .is_ok());
-    let again = f.service.keep_attempt(other.task.id).await.unwrap_err();
-    assert_eq!(again.code(), "PROJ_TASK_STATE_INVALID");
 }
 
 #[test]

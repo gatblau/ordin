@@ -6,6 +6,13 @@ use ordin_types::{CodedError, RepairAction};
 /// Every code the registry gives this crate. The ADR-110 and ADR-112 codes are owned here but not
 /// returned by the first build (ADR-121 item 9).
 pub const ALL_CODES: &[&str] = &[
+    // spec: ordin-desktop/components/TeamCarrier#TCAR_NOT_TEAM
+    "TCAR_MOVED",
+    "TCAR_NOT_OWNER",
+    "TCAR_NOT_TEAM",
+    "TCAR_READ_ONLY",
+    "TCAR_SAME_CARRIER",
+    "TCAR_UNREACHABLE",
     "TEAM_ADOPT_INVALID",
     "TEAM_ADOPT_NOT_READ_ITEM",
     "TEAM_ADOPT_PERSONAL_DATA",
@@ -49,15 +56,22 @@ pub const ALL_CODES: &[&str] = &[
     "TEAM_WORKSPACE_NOT_FOUND",
     "TEAM_WS_AGENT_NEEDS_IT",
     "TEAM_WS_AGENT_NOT_ADDED",
+    "TEAM_WS_AGENT_NOT_SHARED",
     "TEAM_WS_AGENT_PACK_MISSING",
     "TEAM_WS_AGENT_UNSAFE",
     "TEAM_WS_ALLOW_FAILED",
     "TEAM_WS_ALREADY_OPEN",
     "TEAM_WS_ALREADY_TEAM",
+    "TEAM_WS_DASHBOARD_NOT_TAKEN",
     "TEAM_WS_DESCRIPTION_UNREADABLE",
+    "TEAM_WS_DOCUMENT_TOO_LARGE",
     "TEAM_WS_FOLDER_TAKEN",
+    "TEAM_WS_FOLDER_TOO_LARGE",
     "TEAM_WS_FORMAT_NEWER",
     "TEAM_WS_GRANT_NOT_FOUND",
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-31
+    "TEAM_WS_MINUTES_NOT_FOUND",
+    "TEAM_WS_MINUTES_NOT_TAKEN",
     "TEAM_WS_NAME_IN_USE",
     "TEAM_WS_NOT_A_TEAM_WORKSPACE",
     "TEAM_WS_NOT_TEAM",
@@ -68,6 +82,8 @@ pub const ALL_CODES: &[&str] = &[
     "TEAM_WS_RESULT_KEPT",
     "TEAM_WS_RESULT_NOT_TAKEN",
     "TEAM_WS_RESULT_TOO_LARGE",
+    "TEAM_WS_SYNC_PAUSED",
+    "TEAM_WS_WORKFLOW_NOT_TAKEN",
 ];
 
 /// The codes the program's `TeamAgents` implementation returns for an `AddOutcome` that is not
@@ -85,6 +101,8 @@ pub struct TeamError {
     pub code: &'static str,
     pub retryable: bool,
     pub action: Option<RepairAction>,
+    /// Set only with `TEAM_WS_NOT_A_TEAM_WORKSPACE` from the open preview (TW-ER-2).
+    pub can_start: Option<bool>,
 }
 
 impl TeamError {
@@ -94,6 +112,7 @@ impl TeamError {
             code,
             retryable: false,
             action: None,
+            can_start: None,
         }
     }
 
@@ -104,14 +123,17 @@ impl TeamError {
                 code,
                 retryable: false,
                 action: Some(RepairAction::SignInAgain),
+                can_start: None,
             },
-            "TEAM_REMOTE_UNREACHABLE" | "TEAM_SHARE_RACE" | "TEAM_DATASTORE_UNAVAILABLE" => {
-                TeamError {
-                    code,
-                    retryable: true,
-                    action: Some(RepairAction::TryAgain),
-                }
-            }
+            "TEAM_REMOTE_UNREACHABLE"
+            | "TEAM_SHARE_RACE"
+            | "TEAM_DATASTORE_UNAVAILABLE"
+            | "TCAR_UNREACHABLE" => TeamError {
+                code,
+                retryable: true,
+                action: Some(RepairAction::TryAgain),
+                can_start: None,
+            },
             _ => TeamError::permanent(code),
         }
     }
@@ -122,6 +144,7 @@ impl TeamError {
             code,
             retryable,
             action: Some(RepairAction::TryAgain),
+            can_start: None,
         }
     }
 

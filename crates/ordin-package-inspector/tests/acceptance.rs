@@ -242,6 +242,68 @@ async fn edge_a_commands_argument_hint_reaches_the_agent_directory() {
     assert_eq!(task.argument_hint.as_deref(), Some("<suppliers> <quarter>"));
 }
 
+async fn directory_entry_of(composition: PartDef) -> (AgentDirectoryEntry, PackageModel) {
+    let f = Fixture::new().await;
+    let installed = install_composition(&f.dir.0, "a", composition, &[], no_policy());
+    let id = AgentInstanceId::new();
+    let workspace = WorkspaceId::new();
+    let outcome = f
+        .inspector
+        .inspect(&installed.request(id))
+        .await
+        .expect("inspect");
+    f.inspector
+        .set_workspaces(id, vec![workspace])
+        .await
+        .expect("set");
+    let mut directory = f.inspector.directory(workspace).await.expect("directory");
+    (directory.remove(0), outcome.model)
+}
+
+// Scenario: Happy path — description and use cases reach Ordin (PI-DIR-1)
+// spec: ordin-desktop/components/PackageInspector#PI-DIR-1
+#[tokio::test]
+async fn happy_path_description_and_use_cases_reach_ordin() {
+    let description = "Compares supplier quotes. It reads each quote. It writes a summary.";
+    let extra = "  useCases:\n    - title: Compare quotes\n      summary: Puts quotes side by side.\n    - title: Chase suppliers\n      summary: Writes reminder emails.\n";
+    let (entry, model) = directory_entry_of(composition_with("Buyer", description, extra)).await;
+    assert_eq!(entry.description, description);
+    assert_eq!(
+        entry.use_cases,
+        vec![
+            DirectoryUseCase {
+                title: "Compare quotes".into(),
+                summary: "Puts quotes side by side.".into(),
+            },
+            DirectoryUseCase {
+                title: "Chase suppliers".into(),
+                summary: "Writes reminder emails.".into(),
+            },
+        ]
+    );
+    // The model's own description, shown on screens, is still the first sentence.
+    assert_eq!(model.description, "Compares supplier quotes.");
+}
+
+// Scenario: Edge case — a long description is cut at a sentence end (PI-DIR-1)
+// spec: ordin-desktop/components/PackageInspector#PI-DIR-1
+#[tokio::test]
+async fn edge_a_long_description_is_cut_at_a_sentence_end() {
+    let description = "This sentence has exactly forty-nine characters. ".repeat(18);
+    assert!(description.trim().chars().count() >= 870);
+    let (entry, _) = directory_entry_of(composition_with("Buyer", description.trim(), "")).await;
+    assert!(entry.description.chars().count() <= 600);
+    assert!(entry.description.ends_with("characters."));
+}
+
+// Scenario: Edge case — no use cases (PI-DIR-1)
+// spec: ordin-desktop/components/PackageInspector#PI-DIR-1
+#[tokio::test]
+async fn edge_no_use_cases() {
+    let (entry, _) = directory_entry_of(composition()).await;
+    assert!(entry.use_cases.is_empty());
+}
+
 // Scenario: Happy path - the memory contract of an installed agent
 #[tokio::test]
 async fn happy_path_the_memory_contract_of_an_installed_agent() {
@@ -498,6 +560,56 @@ async fn happy_path_an_update_that_changes_nothing_the_agent_may_do() {
         .expect("candidate");
     assert!(compare_may_do(&outcome.may_do, &may_do(&model)).is_empty());
     assert_eq!(std::fs::read(f.model_file(id)).expect("model"), before);
+}
+
+// PI-WR-2: a version that starts reading web pages is a read the person is asked about.
+// spec: ordin-desktop/components/PackageInspector#PI-WR-2
+#[tokio::test]
+async fn edge_an_update_that_starts_reading_web_pages_is_a_change() {
+    let f = Fixture::new().await;
+    let installed = install(&f.dir.0, "installed", &[search_binding()], no_policy());
+    let id = AgentInstanceId::new();
+    let outcome = f
+        .inspector
+        .inspect(&installed.request(id))
+        .await
+        .expect("inspect");
+    let candidate = install(&f.dir.0, "candidate", &[search_binding()], no_policy());
+    let mut model = f
+        .inspector
+        .inspect_candidate(&candidate.request(id))
+        .await
+        .expect("candidate");
+    model.web_reading = true;
+    let changes = compare_may_do(&outcome.may_do, &may_do(&model));
+    assert_eq!(changes.len(), 1, "{changes:?}");
+    assert_eq!(changes[0].kind, MayDoChangeKind::ReadAdded);
+    assert_eq!(changes[0].name, WEB_PAGES);
+}
+
+// PI-WS-2: a version that starts searching the web is a read the person is asked about.
+// spec: ordin-desktop/components/PackageInspector#PI-WS-2
+#[tokio::test]
+async fn edge_an_update_that_starts_searching_the_web_is_a_change() {
+    let f = Fixture::new().await;
+    let installed = install(&f.dir.0, "installed", &[search_binding()], no_policy());
+    let id = AgentInstanceId::new();
+    let outcome = f
+        .inspector
+        .inspect(&installed.request(id))
+        .await
+        .expect("inspect");
+    let candidate = install(&f.dir.0, "candidate", &[search_binding()], no_policy());
+    let mut model = f
+        .inspector
+        .inspect_candidate(&candidate.request(id))
+        .await
+        .expect("candidate");
+    model.web_search = true;
+    let changes = compare_may_do(&outcome.may_do, &may_do(&model));
+    assert_eq!(changes.len(), 1, "{changes:?}");
+    assert_eq!(changes[0].kind, MayDoChangeKind::ReadAdded);
+    assert_eq!(changes[0].name, WEB_SEARCH);
 }
 
 // Scenario: Edge - an update that adds a connection

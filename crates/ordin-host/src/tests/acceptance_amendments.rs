@@ -195,7 +195,7 @@ impl ordin_organisation_profile::Clock for SystemTime {
     }
 }
 
-async fn real_localisation() -> Arc<ordin_localisation::Localisation> {
+pub(crate) async fn real_localisation() -> Arc<ordin_localisation::Localisation> {
     let profile = ordin_organisation_profile::OrganisationProfileService::start(
         ordin_organisation_profile::ProfileMode::NotUsed,
         ordin_organisation_profile::ProfileOptions {
@@ -557,6 +557,7 @@ fn recall_of(facts: Vec<FactView>) -> RecallResult {
             more_found_pending: false,
             unchecked_sources: false,
         },
+        team_unavailable: false,
     }
 }
 
@@ -1417,6 +1418,59 @@ async fn error_the_new_session_cannot_start() {
     assert_eq!(e.code(), "OH_SESSION_START_FAILED");
     assert!(w.row(a).await.current, "A is still current");
     assert!(!w.row(x).await.current, "X is still earlier");
+}
+
+// Scenario: Error case — Ordin's level is not allowed (OH-DR-9)
+// spec: ordin-desktop/components/OrdinHost#OH-DR-9
+// spec: ordin-desktop/components/OrdinHost#OH-DR-14
+#[tokio::test]
+async fn error_case_ordins_level_is_not_allowed() {
+    // A first message: no conversation run starts, and the refusal is permanent.
+    let f = fixture().await;
+    f.f.always("usage.choose_ordin", "USAGE_ORDIN_LEVEL_NOT_ALLOWED", false);
+    let e = f
+        .host
+        .send_message(f.ws, "Hello".to_owned(), vec![])
+        .await
+        .unwrap_err();
+    assert_eq!(e.code(), "OH_SESSION_START_FAILED");
+    assert!(!e.retryable());
+    assert!(f.supervisor.starts.lock().unwrap().is_empty());
+    // A workspace with a current conversation shows the message in it.
+    let w = world().await;
+    let x = w.earlier(w.ws, "started_fresh", None, &["Hello"]).await;
+    w.open().await;
+    let a = w.current_id().await.unwrap();
+    let starts = w.f.supervisor.starts.lock().unwrap().len();
+    w.f.f
+        .always("usage.choose_ordin", "USAGE_ORDIN_LEVEL_NOT_ALLOWED", false);
+    let e = w
+        .host
+        .continue_conversation(w.ws, x, vec![])
+        .await
+        .unwrap_err();
+    assert_eq!(e.code(), "OH_SESSION_START_FAILED");
+    assert_eq!(w.f.supervisor.starts.lock().unwrap().len(), starts);
+    assert!(
+        w.texts(a)
+            .await
+            .iter()
+            .any(|t| t
+                .starts_with("Ordin can't start: the model level it needs isn't available here.")),
+        "{:?}",
+        w.texts(a).await
+    );
+}
+
+// Scenario: Happy path — the person's plan setting does not lower Ordin (OH-DR-9)
+// spec: ordin-desktop/components/OrdinHost#OH-DR-9
+#[tokio::test]
+async fn happy_path_the_persons_plan_setting_does_not_lower_ordin() {
+    let f = fixture().await;
+    f.open().await;
+    let starts = f.supervisor.starts.lock().unwrap();
+    let level = starts[0].model_override.as_ref().map(|m| m.level);
+    assert_eq!(level, Some(ordin_types::wire::run::ModelLevel::MostCapable));
 }
 
 // Scenario: Error — datastore lost at the switch
@@ -3397,24 +3451,65 @@ async fn happy_path_the_ordin_hosts_provider_registers_on_the_desktop() {
 }
 
 // Scenario: Happy path — the published decide schema (OH-REC-4)
+// spec: ordin-desktop/components/OrdinHost#OH-REC-5
 #[tokio::test]
 async fn happy_path_the_published_decide_schema() {
     let w = world().await;
     let schema = published_schema(&w, "decide");
+    let favours = json!({"anyOf":[
+        {"type":"string","enum":["tie","not_relevant"]},
+        {"type":"object","additionalProperties":false,
+         "properties":{"option":{"type":"integer","minimum":1}},"required":["option"]}]});
     let expected = json!({"type":"object","additionalProperties":false,
-      "description":"kind = check needs kind, verdict, reason. kind = condition needs kind, path, reason. kind = question needs kind, answer.",
+      "description":"kind = check needs kind, verdict, reason. kind = condition needs kind, path, reason. kind = question needs kind, answer. kind = options needs kind, options, principles, guidelines, matters.",
       "properties":{
-        "kind":{"type":"string","enum":["check","condition","question"]},
+        "kind":{"type":"string","enum":["check","condition","question","options"]},
         "verdict":{"type":"string","enum":["carry_on","shortfall"]},
         "reason":{"type":"string"},
         "path":{"type":"string"},
-        "answer":{"type":"string"}},
+        "answer":{"type":"string"},
+        "options":{"type":"array","items":{"type":"object","additionalProperties":false,
+          "properties":{
+            "option":{"type":"integer","minimum":1},
+            "breaks_boundary":{"type":["integer","null"],"minimum":1},
+            "destructive":{"type":"boolean"},
+            "widens_scope":{"type":"boolean"}},
+          "required":["option","destructive","widens_scope"]}},
+        "principles":{"type":"array","items":{"type":"object","additionalProperties":false,
+          "properties":{"principle":{"type":"integer","minimum":1},"favours":favours.clone(),"reason":{"type":"string"}},
+          "required":["principle","favours","reason"]}},
+        "guidelines":{"type":"array","items":{"type":"object","additionalProperties":false,
+          "properties":{"guideline":{"type":"integer","minimum":1},"favours":favours,"reason":{"type":"string"}},
+          "required":["guideline","favours","reason"]}},
+        "matters":{"type":"boolean"}},
       "required":["kind"]});
     assert_eq!(schema, expected);
     assert_eq!(
         schema["properties"]["verdict"]["enum"].as_array().unwrap(),
         &enum_values::<crate::types::CheckVerdictArg>()
     );
+}
+
+// OH-REC-5: an options decision written with only the published fields parses, so the schema
+// names every field `DecideArgs::Options` requires (OH-DR-4).
+// spec: ordin-desktop/components/OrdinHost#OH-REC-5
+#[test]
+fn happy_path_an_options_decision_in_the_published_shape_parses() {
+    let args = json!({
+        "kind": "options",
+        "options": [
+            {"option": 1, "destructive": false, "widens_scope": false},
+            {"option": 2, "breaks_boundary": null, "destructive": true, "widens_scope": false}
+        ],
+        "principles": [{"principle": 1, "favours": {"option": 1}, "reason": "Cheaper."}],
+        "guidelines": [{"guideline": 1, "favours": "tie", "reason": "Both are reversible."}],
+        "matters": true
+    });
+    let parsed: crate::types::DecideArgs = serde_json::from_value(args).unwrap();
+    assert!(matches!(
+        parsed,
+        crate::types::DecideArgs::Options { matters: true, .. }
+    ));
 }
 
 // OH-REC-4 rule 2: the published change_setting schema, field for field.
@@ -3448,6 +3543,65 @@ async fn happy_path_the_published_change_setting_schema() {
         any[2]["enum"].as_array().unwrap(),
         &enum_values::<VoiceLength>()
     );
+}
+
+// Scenario: Error case — a brief without the person's words (OH-DR-8)
+// spec: ordin-desktop/components/OrdinHost#OH-DR-8
+// spec: ordin-desktop/components/OrdinHost#OH-DR-13
+#[tokio::test]
+async fn error_case_a_brief_without_the_persons_words() {
+    use ordin_mcp_front::ToolProvider;
+    let w = world().await;
+    let provider = w.host.tool_provider();
+    let agent = ordin_types::AgentInstanceId::new().to_string();
+    for brief in [
+        "Compare the three quotes.",
+        "Compare the three quotes.\nThe person's words:   ",
+        "The person's words are below.\nCompare them.",
+    ] {
+        let problem = provider
+            .check_arguments(
+                &ordin_key("delegate"),
+                &json!({"agent": agent, "brief": brief}),
+            )
+            .unwrap_err();
+        assert_eq!(problem.at, "/brief", "{brief}");
+        assert_eq!(
+            problem.reason,
+            "Quote the person's own words in the brief, after \"The person's words:\"."
+        );
+    }
+    assert!(w.f.supervisor.starts.lock().unwrap().is_empty());
+}
+
+// Scenario: Happy path — a quoting brief of up to 8,000 characters is accepted (OH-DR-8, CO-DR-7)
+// spec: ordin-desktop/components/OrdinHost#OH-DR-8
+// spec: ordin-desktop/components/CrewOrchestrator#CO-DR-7
+#[tokio::test]
+async fn happy_path_a_quoting_brief_up_to_8000_characters_is_accepted() {
+    use ordin_mcp_front::ToolProvider;
+    let w = world().await;
+    let provider = w.host.tool_provider();
+    let agent = ordin_types::AgentInstanceId::new().to_string();
+    let head = "Compare the three quotes.\nThe person's words: which supplier is cheapest?\n";
+    let long = format!("{head}{}", "x".repeat(8_000 - head.chars().count()));
+    assert_eq!(long.chars().count(), 8_000);
+    for brief in [head.to_owned(), long.clone()] {
+        provider
+            .check_arguments(
+                &ordin_key("delegate"),
+                &json!({"agent": agent, "brief": brief}),
+            )
+            .unwrap_or_else(|p| panic!("{p:?}"));
+    }
+    let over = format!("{long}x");
+    let problem = provider
+        .check_arguments(
+            &ordin_key("delegate"),
+            &json!({"agent": agent, "brief": over}),
+        )
+        .unwrap_err();
+    assert_eq!(problem.at, "/brief");
 }
 
 // Scenario: Happy path — a correct call is accepted as before (OH-REC-4)
@@ -3712,6 +3866,7 @@ async fn edge_case_a_form_ordin_shows_after_clear_is_an_ordinary_form() {
 // Scenario: Edge — a person's longest message reaches Ordin whole (OH-ANS-1, OH-ANS-2)
 // spec: ordin-desktop/components/OrdinHost#OH-ANS-1
 // spec: ordin-desktop/components/OrdinHost#OH-ANS-2
+// spec: ordin-desktop/components/OrdinHost#OH-ANS-4
 #[tokio::test]
 async fn edge_a_person_s_longest_message_reaches_ordin_whole() {
     let w = world().await;
@@ -3719,7 +3874,7 @@ async fn edge_a_person_s_longest_message_reaches_ordin_whole() {
     say(&w, "Hello").await;
     // A language line far over its 1,000 characters.
     set_active(&w, &"x".repeat(2_000));
-    let message = "m".repeat(8_000);
+    let message = "m".repeat(16_384);
     let attachments: Vec<ordin_types::wire::ContentRef> = (0..20)
         .map(|_| ordin_types::wire::ContentRef::PlaceFile {
             place_id: ordin_types::PlaceId::new(),
@@ -3748,6 +3903,23 @@ async fn edge_a_person_s_longest_message_reaches_ordin_whole() {
     let expected = format!("Attached: {}", "n".repeat(255));
     assert!(attached.iter().all(|l| **l == expected));
     assert!(turn.chars().count() <= ordin_runtime_adapter::MAX_ANSWER_CHARS);
+}
+
+// Scenario: Edge — the lines Ordin adds give way to the person's words (OH-ANS-5)
+// spec: ordin-desktop/components/OrdinHost#OH-ANS-5
+#[test]
+fn edge_added_lines_give_way_to_the_person_s_words() {
+    let max = ordin_runtime_adapter::MAX_ANSWER_CHARS;
+    let text = "m".repeat(max - 1_000);
+    let turn = crate::host::with_prefix_lines(&["a".repeat(600), "b".repeat(600)], &text);
+    assert_eq!(turn, format!("{}\n{text}", "a".repeat(600)));
+    // No room at all: the text alone, whole.
+    let full = "m".repeat(max);
+    assert_eq!(
+        crate::host::with_prefix_lines(&["a".to_owned()], &full),
+        full
+    );
+    assert_eq!(crate::host::with_prefix_lines(&[], "Hello"), "Hello");
 }
 
 // OH-DIR-1: the directory line is cut at a whole line (the turn itself is in tests/acceptance.rs).
@@ -3944,6 +4116,94 @@ async fn happy_the_working_state() {
         Some("idle"),
         "{events:?}"
     );
+}
+
+// Scenario: Happy path — Ordin's run waits for a sign-in, then goes on (OH-WK-4)
+// spec: ordin-desktop/components/OrdinHost#OH-WK-4
+#[tokio::test]
+async fn happy_the_working_line_says_what_ordins_run_waits_for() {
+    let w = world().await;
+    w.open().await;
+    w.settle().await;
+    let before = w.f.journal.events.lock().unwrap().len();
+    let supervisor = w.f.supervisor.clone();
+    w.f.supervisor.respond(Arc::new(move |run_id, _| {
+        let supervisor = supervisor.clone();
+        Box::pin(async move {
+            let tx = supervisor.runs.lock().unwrap().get(&run_id).cloned();
+            if let Some(tx) = tx {
+                for reason in [
+                    ordin_runtime_adapter::PauseReason::SignIn,
+                    ordin_runtime_adapter::PauseReason::Approval {
+                        approval_id: ordin_types::ApprovalId::new(),
+                    },
+                ] {
+                    let _ = tx.send(RunEvent::Paused { reason });
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                    let _ = tx.send(RunEvent::Resumed);
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+            }
+            Some("Done.".to_owned())
+        })
+    }));
+    say(&w, "Build the catalogue").await;
+    let turns: Vec<serde_json::Value> = w.f.journal.events.lock().unwrap()[before..]
+        .iter()
+        .filter(|(kind, data)| kind == "ordin_turn_changed" && data["workspace_id"] == json!(w.ws))
+        .map(|(_, data)| data.clone())
+        .collect();
+    let waits: Vec<(Option<&str>, Option<&str>)> = turns
+        .iter()
+        .filter(|d| d["state"] == "working")
+        .map(|d| (d["waiting"].as_str(), d["harness"].as_str()))
+        .collect();
+    assert!(
+        waits.contains(&(Some("sign_in"), Some("claude_code"))),
+        "{turns:?}"
+    );
+    assert!(waits.contains(&(Some("approval"), None)), "{turns:?}");
+    let sign_in = waits
+        .iter()
+        .position(|w| w.0 == Some("sign_in"))
+        .expect("the sign-in wait");
+    assert_eq!(waits[sign_in + 1], (None, None), "working again: {turns:?}");
+    let since: Vec<&str> = turns
+        .iter()
+        .filter(|d| d["state"] == "working")
+        .filter_map(|d| d["since"].as_str())
+        .collect();
+    assert!(since.windows(2).all(|p| p[0] == p[1]), "the same since");
+    assert_eq!(
+        turns.last().map(|d| d["state"].clone()),
+        Some(json!("idle"))
+    );
+}
+
+// OH-WK-4: a pause outside a turn emits nothing.
+// spec: ordin-desktop/components/OrdinHost#OH-WK-4
+#[tokio::test]
+async fn edge_a_wait_outside_a_turn_is_not_shown() {
+    let w = world().await;
+    w.open().await;
+    w.settle().await;
+    let before = turn_events(&w).len();
+    let runs: Vec<_> =
+        w.f.supervisor
+            .runs
+            .lock()
+            .unwrap()
+            .values()
+            .cloned()
+            .collect();
+    for tx in runs {
+        let _ = tx.send(RunEvent::Paused {
+            reason: ordin_runtime_adapter::PauseReason::SignIn,
+        });
+        let _ = tx.send(RunEvent::Resumed);
+    }
+    w.settle().await;
+    assert_eq!(turn_events(&w).len(), before);
 }
 
 // OH-WK-1: handing work to an agent names it; the phrase comes from the en-GB catalogue.
@@ -4355,4 +4615,158 @@ async fn error_a_conversation_that_cannot_be_deleted() {
         assert!(!e.retryable());
     }
     assert_eq!(w.states().await, before, "nothing was deleted");
+}
+
+// ================================================================ OH-PG-1 (plan 38 Phase 2)
+
+// Scenario: Happy path — the card appears when the task starts (OH-PG-1)
+// spec: ordin-desktop/components/OrdinHost#OH-PG-1
+#[tokio::test]
+async fn a_delegated_task_shows_its_progress_card_when_it_starts() {
+    let w = world().await;
+    w.open().await;
+    let checker = agent("Quote Checker");
+    w.f.inspector.agents.lock().unwrap().push(checker.clone());
+    let out = w
+        .tool(
+            "delegate",
+            json!({"agent": checker.agent_instance_id.to_string(), "brief": "Check the Borealis quote."}),
+        )
+        .await
+        .expect("the task starts");
+    let run_id = out.structured.as_ref().unwrap()["run_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    // The card is stored before the tool's result returns, so no wait is needed.
+    let bodies: Vec<String> = sqlx::query_scalar(
+        "SELECT body FROM ordin_blocks WHERE workspace_id = ? ORDER BY shown_at",
+    )
+    .bind(w.ws.to_string())
+    .fetch_all(&w.f.pool)
+    .await
+    .unwrap();
+    let cards: Vec<&String> = bodies
+        .iter()
+        .filter(|b| b.contains("\"plan_progress\"") && b.contains(&run_id))
+        .collect();
+    assert_eq!(cards.len(), 1, "one progress card for the run: {bodies:?}");
+}
+
+// ================================================================ OH-SIL-5 (plan 38 Phase 3)
+
+/// The Ordin messages saying work is still going, from the workspace's blocks.
+async fn still_working_messages(w: &W) -> Vec<String> {
+    let bodies: Vec<String> = sqlx::query_scalar("SELECT body FROM ordin_blocks")
+        .fetch_all(&w.f.pool)
+        .await
+        .unwrap();
+    bodies
+        .into_iter()
+        .filter(|b| b.contains("work is still going"))
+        .collect()
+}
+
+/// Delegates a task to "Quote Checker" and returns its run; the world's task script decides when it ends.
+async fn delegate_checker(w: &W) -> RunId {
+    let checker = agent("Quote Checker");
+    w.f.inspector.agents.lock().unwrap().push(checker.clone());
+    let out = w
+        .tool(
+            "delegate",
+            json!({"agent": checker.agent_instance_id.to_string(), "brief": "Check the Borealis quote."}),
+        )
+        .await
+        .expect("the task starts");
+    out.structured.as_ref().unwrap()["run_id"]
+        .as_str()
+        .unwrap()
+        .parse()
+        .unwrap()
+}
+
+/// Sends a message Ordin answers with no text, and waits for the turn to end.
+async fn empty_turn(w: &W) {
+    w.f.supervisor.respond(reply_with(""));
+    let _ = w
+        .host
+        .send_message(w.ws, "How is the quote going?".to_owned(), vec![])
+        .await;
+    w.settle().await;
+}
+
+// Scenario: Happy path — a delegated task is still running (OH-SIL-5)
+// spec: ordin-desktop/components/OrdinHost#OH-SIL-5
+#[tokio::test]
+async fn a_turn_without_an_answer_names_the_task_still_running() {
+    let w = world().await;
+    w.open().await;
+    w.settle().await;
+    // The task keeps running for the length of the test.
+    *w.sup.script.lock().unwrap() = Arc::new(|_, _| {
+        Box::pin(async {
+            tokio::time::sleep(Duration::from_secs(30)).await;
+            None
+        })
+    });
+    delegate_checker(&w).await;
+    empty_turn(&w).await;
+    let mut shown = Vec::new();
+    for _ in 0..100 {
+        shown = still_working_messages(&w).await;
+        if !shown.is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(shown.len(), 1, "one message: {shown:?}");
+    assert!(shown[0].contains("Quote Checker"), "{shown:?}");
+    assert_eq!(no_answer_messages(&w).await, 0, "no \"send it again\"");
+}
+
+// Scenario: Edge case — nothing is still running (OH-SIL-5)
+// spec: ordin-desktop/components/OrdinHost#OH-SIL-5
+#[tokio::test]
+async fn a_turn_without_an_answer_and_no_task_running_keeps_the_old_message() {
+    let w = world().await;
+    w.open().await;
+    w.settle().await;
+    empty_turn(&w).await;
+    assert_eq!(no_answer_messages_after(&w, 1).await, 1);
+    assert!(still_working_messages(&w).await.is_empty());
+}
+
+// Scenario: Edge case — the delegated task has ended (OH-SIL-5)
+// spec: ordin-desktop/components/OrdinHost#OH-SIL-5
+#[tokio::test]
+async fn a_task_that_ended_is_no_longer_named() {
+    let w = world().await;
+    w.open().await;
+    w.settle().await;
+    // The world's script ends the task at once, completed.
+    delegate_checker(&w).await;
+    assert!(
+        eventually(|| lock_following_empty(&w)).await,
+        "the run is no longer followed"
+    );
+    empty_turn(&w).await;
+    assert_eq!(no_answer_messages_after(&w, 1).await, 1);
+    assert!(still_working_messages(&w).await.is_empty());
+}
+
+fn lock_following_empty(w: &W) -> bool {
+    w.host.state.lock().unwrap().following.is_empty()
+}
+
+// OH-SIL-5: the en-GB words of the message.
+// spec: ordin-desktop/components/OrdinHost#OH-SIL-5
+#[tokio::test]
+async fn the_catalogue_carries_the_still_working_message() {
+    let w = world().await;
+    assert_eq!(
+        w.loc.message(&LocMessage::TurnNoAnswerStillWorking {
+            agents: "Designer".to_owned()
+        }),
+        "I lost track of this reply, but work is still going: \u{2068}Designer\u{2069}. I'll tell you here when it finishes."
+    );
 }

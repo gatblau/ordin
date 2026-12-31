@@ -43,7 +43,10 @@ const COMMAND_TOOL: &str = "command";
 const SEE_THE_COMMAND: &str = "See the command";
 
 const NOT_OFFERED: &str = "the tool is not offered in this run";
-const NO_COMMANDS: &str = "this agent may not run commands";
+/// D.5.3's deny reason names the way that works: both sandbox tools, since the shell guest is
+/// in the default build (Sandbox.md SBX-SAVE-4).
+// spec: ordin-desktop/components/RulesEngine#RE-RUN-1
+const NO_COMMANDS: &str = "Commands do not run on this computer. Run scripts with the sandbox tools (python_sandbox, shell_sandbox); they read this workspace's folders and save with saveTo.";
 const REJECTED: &str = "the person rejected this action";
 const APPROVAL_DOWN: &str = "waiting for the person's approval could not start";
 const MALFORMED: &str = "the tool call is not well formed";
@@ -417,6 +420,7 @@ impl RulesEngine {
 
     /// D.5–D.9. `Err` carries a fail-closed denial.
     #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::result_large_err)] // a decision, not an error: boxing it would only move the copy
     async fn checks(
         &self,
         call: &ToolCall,
@@ -516,23 +520,32 @@ impl RulesEngine {
                 }
                 None => None,
             };
-            let allowed = path
-                .and_then(|p| policy::absolute(Some(&set.folder), &p))
-                .is_some_and(|p| {
-                    self.path_allowed(
+            let writes = policy::is_write_tool(tool);
+            let absolute = path.and_then(|p| policy::absolute(Some(&set.folder), &p));
+            let allowed = absolute.as_ref().is_some_and(|p| {
+                self.path_allowed(
+                    set,
+                    Some(facts.workspace_id),
+                    facts.crew_charter_id,
+                    p,
+                    writes,
+                )
+            });
+            if !allowed {
+                let reason = absolute.as_ref().map_or(FOLDER_REASON, |p| {
+                    self.folder_reason(
                         set,
                         Some(facts.workspace_id),
                         facts.crew_charter_id,
-                        &p,
-                        policy::is_write_tool(tool),
+                        p,
+                        writes,
                     )
                 });
-            if !allowed {
                 return Ok((
                     Decided::deny(
                         RuleSource::AppFolderPolicy,
                         "app.folder_grant",
-                        FOLDER_REASON,
+                        reason,
                         None,
                     ),
                     None,
@@ -874,6 +887,7 @@ impl RulesEngine {
 
     /// D.6a (RE-TA-4): an allow when the run holds a task approval for this key.
     // spec: ordin-desktop/components/RulesEngine#RE-TA-4
+    #[allow(clippy::result_large_err)] // a decision, not an error: boxing it would only move the copy
     async fn approved_for_task(
         &self,
         pool: &SqlitePool,
@@ -896,12 +910,18 @@ impl RulesEngine {
         }))
     }
 
+    #[allow(clippy::result_large_err)] // a decision, not an error: boxing it would only move the copy
     async fn approved_once(&self, approval: &str) -> Result<Once, Decided> {
         let unavailable =
             || fail_closed("app.approval", APPROVAL_DOWN, codes::APPROVAL_UNAVAILABLE);
         let id = ApprovalId::parse(approval)
             .map_err(|_| fail_closed("app.internal", INTERNAL, codes::STATE_UNAVAILABLE))?;
-        let record = self.approvals.get(id).await.map_err(|_| unavailable())?;
+        // spec: ordin-desktop/components/ApprovalService#AS-DL-1
+        let record = self
+            .approvals
+            .get_for_decision(id)
+            .await
+            .map_err(|_| unavailable())?;
         let pool = self
             .pool()
             .map_err(|_| fail_closed("app.internal", INTERNAL, codes::STATE_UNAVAILABLE))?;
@@ -1172,7 +1192,8 @@ impl RulesEngine {
             // spec: ordin-desktop/components/RulesEngine#RE-TA-2
             for_task: asking.task_key.is_some(),
         };
-        let card = match self.approvals.request(request).await {
+        // spec: ordin-desktop/components/ApprovalService#AS-DL-1
+        let card = match self.approvals.request_for_decision(request).await {
             Ok(card) => card,
             Err(_) => {
                 return fail_closed("app.approval", APPROVAL_DOWN, codes::APPROVAL_UNAVAILABLE)
@@ -1235,7 +1256,8 @@ impl RulesEngine {
                 store::mark_used(pool, &approval_id.to_string()).await?;
                 // RE-TA-3: a task approval read after the wait; a failed read only loses the
                 // wider approval, never this call.
-                match self.approvals.get(approval_id).await {
+                // spec: ordin-desktop/components/ApprovalService#AS-DL-1
+                match self.approvals.get_for_decision(approval_id).await {
                     Ok(record) if record.approved_for == ApprovedFor::Task => {
                         keep_task_approval(pool, &approval_id.to_string()).await
                     }

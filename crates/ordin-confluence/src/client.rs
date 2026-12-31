@@ -397,10 +397,13 @@ impl Transport {
     /// Whether a test's seam is in place.
     fn seamed(&self) -> bool {
         #[cfg(any(test, feature = "test-support"))]
-        if lock(&self.seam).is_some() {
-            return true;
+        {
+            lock(&self.seam).is_some()
         }
-        false
+        #[cfg(not(any(test, feature = "test-support")))]
+        {
+            false
+        }
     }
 
     /// The company site, without a trailing `/`. `None` in the settings is `CONF_NOT_CONFIGURED`.

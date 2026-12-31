@@ -12,6 +12,7 @@ use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
 use ordin_command_bridge::CommandBridge;
+use ordin_service_api::ServiceEvent;
 use ordin_types::CodedError;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::{
@@ -294,6 +295,8 @@ fn install_logging(logs: &std::path::Path) {
             .location()
             .map(|l| format!("{}:{}", l.file(), l.line()))
             .unwrap_or_default();
+        // Straight to disk first: the log writer is buffered and dies with the process.
+        crate::flight::panic(&location);
         tracing::error!(component = "desktop", location = location.as_str(), "panic");
         default_hook(info);
     }));
@@ -321,11 +324,15 @@ fn features() -> Vec<&'static str> {
         ("hosted-agents", cfg!(feature = "hosted-agents")),
         ("journeys", cfg!(feature = "journeys")),
         ("knowledge-agents", cfg!(feature = "knowledge-agents")),
+        ("leanix", cfg!(feature = "leanix")),
         ("mail", cfg!(feature = "mail")),
         ("minutes", cfg!(feature = "minutes")),
+        ("register", cfg!(feature = "register")),
         ("sandbox", cfg!(feature = "sandbox")),
         ("slack", cfg!(feature = "slack")),
         ("team-knowledge", cfg!(feature = "team-knowledge")),
+        ("team-memory", cfg!(feature = "team-memory")),
+        ("team-workspace", cfg!(feature = "team-workspace")),
         ("telegram", cfg!(feature = "telegram")),
     ]
     .into_iter()
@@ -357,12 +364,18 @@ fn inputs(app: &AppHandle, shell: Arc<TauriShell>) -> Result<CoreInputs, StartEr
     let installation_id = uuid::Uuid::now_v7();
     let paths = DesktopPaths::new(data_root, &exe_dir, &installation_id.to_string());
     paths.prepare()?;
+    // The flight recorder opens before logging so a panic while logging starts is still marked.
+    let previous = crate::flight::open(&paths.data_root, env!("CARGO_PKG_VERSION"));
+    crate::flight::register_sandbox_marks();
     install_logging(&paths.logs);
     tracing::info!(
         component = "desktop",
         features = features().join(",").as_str(),
         "start"
     );
+    if let Some(previous) = &previous {
+        crate::flight::report(previous);
+    }
     let resources = path.resource_dir().unwrap_or_else(|_| exe_dir.clone());
     // spec: ordin-desktop/components/OrdinDesktop#DSK-MD-2
     let models = crate::memory_models::models_input(
@@ -398,6 +411,11 @@ fn inputs(app: &AppHandle, shell: Arc<TauriShell>) -> Result<CoreInputs, StartEr
         folder_revealer: Some(opener),
         updater: Some(Arc::new(TauriUpdater::new(app.clone()))),
         shell: Some(shell),
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-LX-2
+        #[cfg(feature = "leanix")]
+        leanix_window: Some(Arc::new(crate::leanix_window::LeanixSignInWindow::new(
+            Arc::new(crate::leanix_tauri::TauriHost::new(app.clone())),
+        ))),
         paths,
     })
 }
@@ -584,6 +602,32 @@ fn spawn_notifier(app: &AppHandle, core: &Arc<Core>, preferences: PathBuf) {
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
             };
+            // HS-TW-3 / HS-TW-SY-1: a change to *Needs you* or to a workspace of this computer may bring
+            // a team row; *Needs you* is read and each new row raises one notice.
+            // spec: ordin-desktop/components/HomeAndSearch#HS-TW-SY-1
+            if env.backend == local
+                && matches!(
+                    env.event,
+                    ServiceEvent::NeedsYouChanged { .. } | ServiceEvent::WorkspaceChanged { .. }
+                )
+            {
+                if let Some(reader) = core.modules.journal_reader.clone() {
+                    let (app, core, notifier, preferences) = (
+                        app.clone(),
+                        core.clone(),
+                        notifier.clone(),
+                        preferences.clone(),
+                    );
+                    tauri::async_runtime::spawn(async move {
+                        let Ok(items) = reader.waiting_items().await else {
+                            return;
+                        };
+                        for notice in notifier.needs_you_rows(&items) {
+                            show_notice(&app, &core, &notifier, &preferences, notice).await;
+                        }
+                    });
+                }
+            }
             let connector = core.modules.connector.clone();
             let Some(notice) = notifier.notice(&env, |backend| {
                 connector.as_ref().and_then(|c| c.display_name(backend))
@@ -597,46 +641,55 @@ fn spawn_notifier(app: &AppHandle, core: &Arc<Core>, preferences: PathBuf) {
                 preferences.clone(),
             );
             tauri::async_runtime::spawn(async move {
-                if notice.approval.is_some() {
-                    tokio::time::sleep(std::time::Duration::from_millis(
-                        notifier::APPROVAL_HOLD_MS,
-                    ))
-                    .await;
-                    if !notifier.still_pending(&notice) {
-                        return;
-                    }
-                }
-                let prefs = preferences.read().notifications;
-                if !notifier::should_show(notice.kind, &prefs, window_in_front(&app)) {
-                    return;
-                }
-                let (title, body) = notice_text(&core, &notice);
-                let shown = app
-                    .notification()
-                    .builder()
-                    .title(title)
-                    .body(body)
-                    .show()
-                    .is_ok();
-                if shown {
-                    notifier.shown(&notice);
-                } else {
-                    tracing::warn!(
-                        component = "desktop",
-                        code = crate::error::NOTIFY_FAILED,
-                        kind = notice.kind.log_name(),
-                        "notification_failed"
-                    );
-                }
-                tracing::info!(
-                    component = "desktop",
-                    kind = notice.kind.log_name(),
-                    shown,
-                    "notification"
-                );
+                show_notice(&app, &core, &notifier, &preferences, notice).await;
             });
         }
     });
+}
+
+/// Step 7.2–7.4: holds an approval, then shows `notice` when its switch is on and the window is not in
+/// front; a refusal by the operating system is logged `DSK_NOTIFY_FAILED` and not retried.
+async fn show_notice(
+    app: &AppHandle,
+    core: &Arc<Core>,
+    notifier: &Arc<Notifier>,
+    preferences: &Arc<crate::prefs::Preferences>,
+    notice: notifier::Notice,
+) {
+    if notice.approval.is_some() {
+        tokio::time::sleep(std::time::Duration::from_millis(notifier::APPROVAL_HOLD_MS)).await;
+        if !notifier.still_pending(&notice) {
+            return;
+        }
+    }
+    let prefs = preferences.read().notifications;
+    if !notifier::should_show(notice.kind, &prefs, window_in_front(app)) {
+        return;
+    }
+    let (title, body) = notice_text(core, &notice);
+    let shown = app
+        .notification()
+        .builder()
+        .title(title)
+        .body(body)
+        .show()
+        .is_ok();
+    if shown {
+        notifier.shown(&notice);
+    } else {
+        tracing::warn!(
+            component = "desktop",
+            code = crate::error::NOTIFY_FAILED,
+            kind = notice.kind.log_name(),
+            "notification_failed"
+        );
+    }
+    tracing::info!(
+        component = "desktop",
+        kind = notice.kind.log_name(),
+        shown,
+        "notification"
+    );
 }
 
 /// The notifier of this run, for the focus that opens the last notice's item (step 7.5).
@@ -705,6 +758,10 @@ fn notice_text(core: &Core, notice: &notifier::Notice) -> (String, String) {
                 MessageArgs::new().with("coordinator", ArgValue::Text(coordinator)),
             ),
             question.clone(),
+        ),
+        notifier::Words::NeedsYou { title } => (
+            title.clone(),
+            text(id::NOTIFICATION_APPROVAL_BODY, MessageArgs::new()),
         ),
     };
     let body = match &notice.server {
@@ -821,6 +878,9 @@ pub fn run() {
                 api.prevent_exit();
                 shell.quit(QuitTrigger::OperatingSystemEnding);
             }
+            // DSK-LX-2 step 9: the LeanIX window is closed before the program exits.
+            #[cfg(feature = "leanix")]
+            RunEvent::Exit => crate::leanix_tauri::close_on_shutdown(_app),
             _ => {}
         }
     });

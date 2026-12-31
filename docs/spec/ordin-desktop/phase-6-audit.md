@@ -419,3 +419,788 @@ Scope: WorkspaceService.md WS-GR-1 to WS-GR-13, FileService.md FS-GR-1 to FS-GR-
 | Gaps | None |
 
 **Passed.** Approved by the user 2026-02-28 ("approved, run /breakdown"): WS-GR, FS-GR, SVC-GR, SM-GR, W-GR and EH-GR promoted with HLD revision 0.81.0.
+
+## Audit 2026-12-11 — Ordin drives agents for the person (CO-DR, OH-DR, UP-OR, WS-DR, DSK-DR, PI-DIR)
+
+Scope: CrewOrchestrator.md CO-DR-1 to CO-DR-9, OrdinHost.md OH-DR-1 to OH-DR-12, UsagePlanner.md UP-OR-1 to UP-OR-5, WorkspaceService.md WS-DR-1 to WS-DR-2, OrdinDesktop.md DSK-DR-1, PackageInspector.md PI-DIR-1 to PI-DIR-2, Playbook §7.19; HLD revision 0.98.0 (ADR-140, G52, changelog). Source: RFC 30.
+
+| Check | Result |
+|---|---|
+| Every rule of ADR-140 has an assertion | Pass (1 WS-DR-1, DSK-DR-1, OH-DR-1; 2 OH-DR-2/3, CO-DR-1; 3 CO-DR-2/3; 4 CO-DR-3 step 5; 5 OH-DR-6; 6 CO-DR-5, OH-DR-6.1; 7 CO-DR-4, OH-DR-6; 8 OH-DR-8/10, CO-DR-7; 9 OH-DR-10/11, existing `save_workflow` and **Start**; 10 OH-DR-10/11; 11 UP-OR-1 to 3, OH-DR-9; 12 PI-DIR-1/2) |
+| RFC 30 acceptance criteria traced | Pass (1–3 OH-DR-11 evals; 4 PI-DIR + eval; 5 eval and OH-DR-8; 6 OH-DR-8 + eval; 7–9 CO-DR and OH-DR-6 scenarios; 10 CO-DR-5; 11 CO-DR-4 via `journal.list_entries`; 12 eval; 13 UP-OR + OH-DR-9; 14 PB-DR-3) |
+| Every error path has a code and a test scenario | Pass (USAGE_ORDIN_LEVEL_NOT_ALLOWED, USAGE_ORDIN_MODEL_UNKNOWN, OH_INPUT_INVALID at /brief, OH_SESSION_START_FAILED, the new asked-person reasons) |
+| Schema change | None (ADR-128's unbuilt tables only change their default reading, WS-DR-1) |
+| Safety exclusions kept | Pass (CO-DR-1, OH-DR-7: approvals, Rules Engine, actions leaving the company, *Ask me*, guardrails) |
+| Identifiers cited exist or are introduced here | Pass (read in code: `choose`, `model_for`, `table_level`, `start_ordin_run`, `following`, `directory_text`, `first_sentence`, `UseCase`, `FIXED_INSTRUCTIONS_VERSION`; new names listed in OH-DR-G2 and declared in each Public Interface) |
+| Document paths resolve | Pass (`make doc-ref-check` script: 0 dangling; `decision_guidelines.yaml` allowlisted ahead of the build) |
+| Banned phrases | Pass (two found and reworded) |
+| Locales | Pass (OH-DR-5, OH-DR-9 name catalogue keys for all four locales) |
+| UX check: §4 menus and one main action; UX-A14 | Pass (no new screen, menu or button; one message block per single-task choice; the plan keeps one **Start**) |
+| derivedFromHld matches the HLD revision (0.98.0) | Pass |
+| HLD changelog line present for revision 0.98.0 | Pass |
+| Gaps | One, **UP-OR-G1** (Ordin's level, RFC 30 question 1, left open by the user): blocks the UP-OR and OH-DR-9 Playbook steps only |
+
+### Verdict
+
+**Passed.** Approved by the user 2026-12-11 ("approve, most capable, run /breakdown"). UP-OR-G1 closed: Ordin's level is most capable.
+
+## Audit 2026-12-12 — A team workspace stays in step by itself (TW-SY, PSH-SY, WS-SY, SVC-TW-SY, W-SY, SM-TW-SY, VD-SY, DSK-TW-SY, HS-TW-SY, OH-TW-SY, EH-SY)
+
+Scope: TeamKnowledgeService.md TW-SY-1 to TW-SY-14 (SA-TEAM-SY-01 to SA-TEAM-SY-08), PushService.md PSH-SY-1 to PSH-SY-4, WorkspaceService.md WS-SY-1 to WS-SY-7, ServiceApi.md SVC-TW-SY-1 to SVC-TW-SY-4, 2C wire W-SY-1 and W-SY-2, ScreensModule.md SM-TW-SY-1 to SM-TW-SY-8, VisualDesign.md VD-SY-1, OrdinDesktop.md DSK-TW-SY-1 to DSK-TW-SY-3, HomeAndSearch.md HS-TW-SY-1, OrdinHost.md OH-TW-SY-1, ErrorHandling.md EH-SY-1, Playbook §7.20; HLD revision 0.99.0 (ADR-141).
+
+| Check | Result |
+|---|---|
+| Every rule of ADR-141 has an assertion | Pass, except item 1 *Agents* (1 workflows TW-SY-1/2, documents TW-SY-9, WS-SY; places and repositories unchanged; agents → G-SY-1. 2 TW-SY-6, TW-SY-7, PSH-SY-4. 3 TW-SY-3, TW-SY-13, DSK-TW-SY-2. 4 TW-SY-5, PSH-SY-1 to 3, TW-SY-10, SM-TW-SY-3. 5 SM-TW-SY-1, SM-TW-SY-2, VD-SY-1. 6 TW-SY-12, HS-TW-SY-1) |
+| Every entity has a complete data model with types and constraints | Pass (TK step 5, Push step 4, Workspace step 8; `TeamDocumentsFolderFile`, `TeamSyncStatus`, `TeamFolderOffer`, `LocalFolderSurvey`, `TeamDocumentFile`) |
+| Every action has inputs, outputs, numbered steps and errors | Pass |
+| No banned phrases | Pass (one noun use of "process" reworded) |
+| ≥3 Gherkin scenarios (happy, edge, error) per touched component | Pass (TK 12, Push 5, Workspace 4, Service API 4, Screens 6, Desktop 3, Home and Search 2 plus HS-TW's, Ordin Host 3) |
+| Error table with ≥2 rows per touched component | Pass (Home and Search, Ordin Host, VisualDesign add no code: their failures are their callers' rows) |
+| Every new client-visible code is in the registry with its retryability | Pass (enumerated from the amendments: `TEAM_WS_SYNC_PAUSED`, `TEAM_WS_FOLDER_TOO_LARGE`, `TEAM_WS_DOCUMENT_TOO_LARGE`, `TEAM_WS_WORKFLOW_NOT_TAKEN`, `PUSH_REVIEW_REQUIRED`, `WS_FOLDER_TOO_LARGE`, `WS_DOCUMENTS_FOLDER_NOT_FOUND`, all in EH-SY-1; no code is emitted by source yet) |
+| Every cross-component interaction documented on both sides | Pass (TK↔Push TW-SY-5/PSH-SY-1 to 3; TK↔Workspace TW-SY-9/WS-SY; TK↔Ordin Host through the program DSK-TW-SY-1/OH-TW-SY-1; TK↔Home and Search TK *Called by*/HS-TW-SY-1; Screens↔Service API SM-TW-SY/SVC-TW-SY) |
+| Build order is a DAG | Pass (§7.20 PB-SY-2: registry and wire → Push → Workspace → Team Knowledge → Service API → Home and Search → program → screens) |
+| Configuration values listed with value and owner | Pass (TK *Configuration (additions)*; no environment variable) |
+| Each spec self-contained | Pass (types copied into each consuming spec's section) |
+| Assumptions register complete; open questions blocking only where they block | Pass (SA-TEAM-SY-01 to 08; OQ-SY-1 blocks G-SY-1 only; OQ-SY-2, OQ-SY-3 non-blocking with recommendations) |
+| Security for every entry point | Pass (three new commands person-only, SVC-TW-SY-3; all five local only; standing approval checked by the Push Service before each send, PSH-SY-1) |
+| Performance stated | Pass (300 s cycle, 120 s batching, 10 s quit bound, 5,000 files per get) |
+| Locale | Pass (en-GB; strings named for the four catalogues) |
+| Destructive schema changes surface rollback | Pass (all three steps additive; new file kinds get their own table instead of rebuilding `team_workspace_files`' `CHECK`) |
+| `derivedFromHld` present and equal to 0.99.0 | Pass for every touched component header and amendment; the cross-cutting headers keep 0.92.0 with 0.99.0 in the amendment line, as earlier amendments did |
+| No ADR-shaped paragraph in a spec | Pass |
+| Glossary terms in the HLD glossary | **Fail** — "standing approval" and "team documents folder" are used by the specs and absent from the HLD glossary (HLD-impact finding H-SY-1) |
+| HLD changelog line for revision 0.99.0 | Pass (`99-changelog.md`) |
+| Identifiers cited exist or are introduced here | Pass (read this session: the OrdinHost `workflows.*` rows and steps 20, 24–26, `WorkflowSummary`; FileService `list_folder`, `read_file`, `store_fetched`, `rename_place`, `remove_place`, `move_to_bin`, `current_version`, `FileVersionOrigin`; Push §I, `ApprovalRecord.proposal`; `gitops.rs` `push_refspec`, `classify_message`; `EventKind` wire names; `ICON_NAMES`; the four catalogue folders. New names declared in each Public Interface) |
+| Document paths resolve | Pass (`make doc-ref-check`: 5334 anchors, 1316 paths, 0 dangling) |
+| UX check: §4 menus and one main action; UX-A14 | Pass (Pause/Resume in the ⋯ menus; one icon main action; the folder offer has two words actions on one line) |
+| Gaps | One, **G-SY-1** (agent definitions in the team folder): blocks Playbook §7.20 step 9 only |
+
+### Verdict
+
+**Fail on two items, not promotable yet:** the glossary item (H-SY-1, an HLD edit for the user to approve) and G-SY-1 (OQ-SY-1, a user decision). Everything else passes; Playbook §7.20 steps 1 to 8 do not depend on either.
+
+## Re-run 2026-12-12 — A team workspace stays in step by itself, after the user's decisions (TW-SY, CAT-TA, PSH-SY, WS-SY, SVC-TW-SY, W-SY, SM-TW-SY, VD-SY, DSK-TW-SY, HS-TW-SY, OH-TW-SY, EH-SY)
+
+Scope: as the audit above, plus TeamKnowledgeService.md TW-SY-15, CatalogueService.md CAT-TA-1 to CAT-TA-5 and OrdinDesktop.md DSK-TW-SY-4; HLD revision 0.99.1 (ADR-141 amendment note, glossary, 02, 03, 04, 08, 11 §5.31a). Source: the user's decisions of 2026-12-12 ("yes to all recommendations"): OQ-SY-1 (the team folder's `agents/` is an agent source), OQ-SY-2 (both same-name results kept), OQ-SY-3 (a copied folder's link is replaced by the team copy).
+
+| Check (failed before) | Result |
+|---|---|
+| Glossary terms in the HLD glossary | Pass — "Standing approval" and "Team documents folder" added to `00-overview.md` (revision 0.99.1) |
+| Gaps | Pass — G-SY-1 closed by CAT-TA-1 to CAT-TA-5, TW-SY-15 and DSK-TW-SY-4; no gap in any amendment |
+| Every rule of ADR-141 has an assertion | Pass — item 1 *Agents* now TW-SY-15, CAT-TA-2, CAT-TA-4 |
+
+| Check (re-checked for the new rows) | Result |
+|---|---|
+| Data model, actions, errors | Pass (`TeamAgentFolder`, `TeamAgentFiles`, `TeamAgentSource`, `AgentFiles`; `team_sync_files.kind` gains `agent` in the same, still unapplied, step 5) |
+| Gherkin ≥3 per component | Pass (Catalogue 4; TK 14) |
+| New codes in the registry | Pass (`TEAM_WS_AGENT_NOT_SHARED`, `CAT_PART_UNREADABLE`, `CAT_AGENT_TOO_LARGE` added to EH-SY-1) |
+| Both sides documented | Pass (TK `TeamAgents` additions ↔ DSK-TW-SY-4 ↔ CAT-TA-5 *Callers*) |
+| Build order | Pass (§7.20 step 9: Catalogue, then TK TW-SY-15 and DSK-TW-SY-4) |
+| Open Questions | None (OQ-SY-1 to OQ-SY-3 decided) |
+| Identifiers cited exist or are introduced here | Pass (read: `Part { file_path, commit, uses }`, `PartFiles`, `AgentFormat { Ordin, Apm }`, `RepositorySource { Profile, Person }`, `fetch_now`, `find_part`, `repository_by_ref`, `PackageCatalogue::agent_identity`, `PartKind`'s `WorkspaceProfile`) |
+| Banned phrases | Pass |
+| `derivedFromHld` equals the HLD revision (0.99.1) | Pass in every touched header and amendment |
+| HLD changelog line for 0.99.1; README and overview show 0.99.1 | Pass |
+| Document paths resolve | Pass (`make doc-ref-check`: 5334 anchors, 1316 paths, 0 dangling) |
+
+### Verdict
+
+**Passed.** Approved by the user 2026-12-12 ("yes to all recommendations, then run /breakdown"): the ADR-141 amendments are promoted with HLD revision 0.99.1. Playbook §7.20 has no blocked step.
+
+## Re-run 2026-12-14 — The agent builder and the direct conversation (AB, OH-DC, AM-DC, CHK-DC, CHK-RN, SVC-AB, SM-AB, EH-AB, SA-AB, §7.21)
+
+Scope: AuthoringService.md AB-1 to AB-24; OrdinHost.md OH-DC-1 to OH-DC-9; AgentModel.md AM-DC-1 to AM-DC-3; Checker.md CHK-DC-1, CHK-RN-1; ServiceApi.md SVC-AB-1 to SVC-AB-4; ScreensModule.md SM-AB-1 to SM-AB-6; ErrorHandling.md EH-AB-1; phase-1-analysis.md SA-AB-1 to SA-AB-8; Playbook §7.21; HLD revision 0.99.15 (ADR-142, glossary, sequence). Source: RFC 32 and the user's decisions of 2026-12-14. Also covered: the removal of every mention of a previous product from the design and the specs.
+
+| Check | Result |
+|---|---|
+| Every entity has a complete data model | Pass (`descriptions`, `description_items`, `description_confirmations`, `builder_runs`, `builder_verdicts`, `builder_waivers`, `ordin_held`, `ordin_messages` rebuilt) |
+| Every action has inputs, outputs, steps and errors | Pass (AB-1 to AB-24, OH-DC-1 to OH-DC-8) |
+| No banned phrases | Pass (searched in the added text) |
+| ≥3 Gherkin scenarios per component touched | Pass (Authoring 13, Ordin Host 6, Agent Model 3, Checker 3, Service API 3, Screens 3) |
+| Error table ≥2 rows | Pass (Authoring 10 rows, Ordin Host 5; the Agent Model, Checker, Service API and Screens amendments add one refusal each to components whose tables already hold ≥2 rows) |
+| Every emitted code is in the registry, enumerated from the specs (no source yet) | Pass: the 7 `AUTHR_*` and 3 `OH_*` codes the amendments emit are all in EH-AB-1 with retryability; `AM_FIELD_SHAPE_INVALID` and `OH_INPUT_INVALID`, `OH_DEPENDENCY_FAILED` are existing codes |
+| Both sides of every interaction | Pass (`add_reviewer_run` OH-DC-8 ↔ AB-19; `PersonTurnSource` OH-DC-6 ↔ AB-6, AB-9; `conversation: direct` AM-DC-1 ↔ OH-DC-1, CHK-DC-1, AB-23; commands AB ↔ SVC-AB-1, SVC-AB-2 ↔ SM-AB-2, SM-AB-5, SM-AB-6) |
+| Build order is a DAG | Pass (the trait `PersonTurnSource` is owned by the Ordin Host, which the Authoring Service already depends on; §7.21 orders names → model → authoring → host → API and screens → agents → acceptance) |
+| Every config value and variable listed | Pass (`authoring.builder.round_cap`, `authoring.description.max_lines`, `authoring.description.max_references` with types and defaults in AB Shared Context; `ORDIN_TRACE_TERMS_FILE`, a build-check variable, in §7.21 step 8 with type, default and owner) |
+| Each spec self-contained | Pass |
+| Assumptions complete; open questions blocking only | Pass (SA-AB-1 to SA-AB-8; no open question) |
+| Example I/O for non-trivial logic | Pass (AB Example; OH-DC by its Gherkin with concrete text) |
+| Shared types | Pass (all new types are owned by one component and copied into the Service API's generated views; none is a 2C type) |
+| Security per entry point | Pass (tools offered per agent instance; `ordin.return_to_ordin` person-only; `person_turn` computed by the host) |
+| Performance targets | Pass (AB 200 ms p95 and 5 s p95; OH-DC 20 ms p95) |
+| Locale en-GB | Pass |
+| Destructive schema changes have rollback notes | Pass (`ordin_messages` rebuild is forward-only, stated) |
+| `derivedFromHld` on every amendment | Pass (0.99.15) |
+| No ADR-shaped paragraph in a spec | Pass (the decision is ADR-142) |
+| Glossary terms in the HLD glossary | Pass (five terms added to 00-overview at 0.99.15; "Role description" renamed there) |
+| `derivedFromHld` equals the HLD revision | Pass (0.99.15) |
+| Changelog line for 0.99.15; README and overview at 0.99.15 | Pass |
+| Gaps | Pass (None in every amendment) |
+| No mention of a previous product, its owner or its marketplace in `docs/` | Pass (search returns nothing) |
+| Document paths resolve | Pass (`make doc-ref-check`: 5966 anchors, 1336 paths, 0 dangling) |
+
+### Verdict
+
+**Passed; approved by the user 2026-12-14**, promoting every amendment above and ADR-142 from Draft to Approved. Code and test data still use the earlier reader's names until Playbook §7.21 step 1 runs.
+
+## Audit 2026-12-18 — LeanIX (LeanixAdapter, LeanixService, ID-LX, JR-LX, SVC-LX, SM-LX, DSK-LX, ARCH-LX, EH-LX, DM-LX, SA-LX, §7.22)
+
+*For LeanixAdapter, LeanixService, ID-LX-2, ID-LX-3, SM-LX-1, the `leanix.connect` row of SVC-LX-1, the codes of EH-LX-1, SA-LX-1 to SA-LX-8 and §7.22, this audit is replaced by the audit of ADR-149 below; it is kept as the record of HLD revision 0.99.18.*
+
+Scope: the staged files in this folder; HLD revision 0.99.18 . 
+
+| Check | Result |
+|---|---|
+| Every entity has a complete data model | Pass (`leanix_grants`, `leanix_changes` with types, checks, indexes and state machine; the adapter keeps no tables; Journal kind list widened) |
+| Every action has inputs, outputs, steps and errors | Pass (adapter §1–§6; service §1–§8; ID-LX-2, ID-LX-3; JR-LX-1; SVC-LX-1 table; SM-LX-1 to SM-LX-4) |
+| No banned phrases | Pass (searched every staged file; none found) |
+| ≥3 Gherkin scenarios per component touched | Pass (Adapter 12, Service 10, Identity 3, Journal 3, Service API 3, Screens 3, Desktop 3) |
+| Error table ≥2 rows | Pass (Adapter 15, Service 15; Identity adds 4 to an existing table) |
+| Every emitted code is in the registry, enumerated from the specs (no source yet) | Pass: every `LEANIX_*` and `LXS_*` string in `components/` and `addenda/` is in EH-LX-1 with retryability, 15 and 14 codes respectively, found by a search of the staged files checked against the table. The `CRED_*`, `MCP_ARGUMENTS_INVALID`, `SRV_BAD_CURSOR` and `SVC_NOT_IN_THIS_VERSION` codes are existing ones |
+| Both sides of every interaction | Pass (Adapter ↔ Identity: `leanix_access`, `save_leanix_token`, `report_refused` in both specs; Service ↔ Adapter: *Called by* tables; Service ↔ Approval Service: `request`, `get`, `approval_decided`; Service ↔ Journal: JR-LX-1; Service ↔ desktop: DSK-LX-1 lists `start`, `tool_provider`, `workspace_removed`, `shutdown`; Service ↔ Service API: SVC-LX-1) |
+| Build order is a DAG | Pass (Adapter phase 2 → Identity phase 1; Service phase 5 → phases 1, 2 and 4; no edge into either crate) |
+| Every config value and variable listed | Pass (adapter and service constants with values; no environment variable or profile key in either crate; test variables `LEANIX_LIVE_TESTS`, `LEANIX_REGION_HOST`, `LEANIX_TENANT_HOST`, `LEANIX_API_TOKEN` in §7.22 step 6 with type, default and owner) |
+| Each spec self-contained | Pass (the service copies the adapter, MCP Front, Approval Service and Journal types it uses) |
+| Assumptions complete; open questions blocking only | Pass (SA-LX-1 to SA-LX-8, each checked by §7.22 step 1 or covered by a safe failure; no open question) |
+| Example I/O for non-trivial logic | Pass (adapter: GraphQL document, result and relation patch; service: the full card for a three-part change) |
+| Shared types | Pass (new types are owned by one crate each and copied into the service; none is a 2C type) |
+| Security per entry point | Pass (tools offered per permission per workspace; writes only from an approval; `leanix.connect` is sensitive input; no token in logs, errors, tables or results; fixed GraphQL documents with pattern-checked names) |
+| Performance targets | Pass (adapter ≤ 20 ms p95 overhead; `offer` ≤ 50 ms p95; tool ≤ 30 ms p95 overhead) |
+| Locale en-GB | Pass |
+| Destructive schema changes have rollback notes | Pass (JR-LX-1 widens a list, existing rows unaffected; `leanix_service` v1 adds tables only) |
+| `derivedFromHld` on every amendment | Pass (0.99.18 in every staged spec and amendment) |
+| No ADR-shaped paragraph in a spec | Pass (the decision and its alternatives are ADR-148; each spec's *Approach* keeps only component-level choices) |
+| Glossary terms in the HLD glossary | Pass (LeanIX, Fact Sheet, LeanIX change, LeanIX permission) |
+| `derivedFromHld` equals the HLD revision | Pass (0.99.18) |
+| Changelog line for 0.99.18 | Pass |
+| Gaps | Pass (None in every staged spec; the undocumented vendor shapes are assumptions with a verification step, not gaps) |
+| No vendor beyond LeanIX named; no vendor help link | Pass  |
+| Document paths resolve | To run: `make doc-ref-check` after the files land; every path cited in the staged specs was read in this session |
+
+### Verdict
+
+**Passed; approved by the user 2026-12-18** ("approve all, use 0.99.18"), promoting every amendment above and ADR-148 from Draft to Approved.
+
+## Audit 2026-12-18 — LeanIX sign-in window and check-only runs (LeanixAdapter, LeanixService, ID-LX-5 to ID-LX-8, SM-LX-5, SVC-LX-2, DSK-LX-2, EH-LX-2, SA-LX-1 to SA-LX-11, phase 2 note, §7.22)
+
+Scope: the files changed for ADR-149; HLD revision 0.99.19. Unchanged and still Approved: ID-LX-1, SM-LX-2 to SM-LX-4, JR-LX-1, ARCH-LX-1, DM-LX-1, DSK-LX-1 steps 2 to 5.
+
+| Check | Result |
+|---|---|
+| Every entity has a complete data model | Pass (no new table; the adapter keeps the pass in memory only; Identity's LeanIX row with no secret is fixed in ID-LX-5 and ID-LX-7; `leanix_service` tables unchanged) |
+| Every action has inputs, outputs, steps and errors | Pass (adapter §1 to §8, address parsing, connect, sign in again, hidden renewal, check-only runs; service §5 step 6 and §8; ID-LX-5, ID-LX-6; SVC-LX-2 table; SM-LX-5; DSK-LX-2 steps 1 to 6) |
+| No banned phrases | Pass (searched the added lines of every changed file and both rewritten specs; one "handled" found and replaced) |
+| ≥3 Gherkin scenarios per component touched | Pass (Adapter 20, Service 13, Identity 3 added, Screens 4 added, Service API 3 added, Desktop 4 added) |
+| Error table ≥2 rows | Pass (Adapter 17 rows, Service 16; Identity adds 4) |
+| Every emitted code is in the registry | Pass: every `LEANIX_*` and `LXS_*` string in `components/` is in EH-LX-1 or EH-LX-2, 17 and 15 codes; `LEANIX_TOKEN_REFUSED` is withdrawn and no component emits it. `LEANIX_HOST` is a pattern name, not a code |
+| Both sides of every interaction | Pass (Adapter ↔ Identity: `leanix_access`, `leanix_address`, `save_leanix_address`, `report_refused` in both specs; Adapter ↔ desktop: `SignInWindow` in LeanixAdapter.md and DSK-LX-2; Service ↔ Adapter: `connect`, `sign_in_again`, `check_create_fact_sheet`, `check_update_fact_sheet` in both; Service ↔ Service API: SVC-LX-2) |
+| Build order is a DAG | Pass (no crate edge added; `SignInWindow` is a module-owned interface the program implements, ADR-100) |
+| Every config value and variable listed | Pass (adapter constants with values; no environment variable in either crate; the live-test variables of the earlier §7.22 step 6 are removed with the live test) |
+| Each spec self-contained | Pass (the service copies the adapter types it uses, the new ones included; the adapter copies Identity's) |
+| Assumptions complete; open questions | Pass with one gap: SA-LX-1 to SA-LX-11, each tied to a fixture or to §7.22 step 1. G-DSK-LX-1 (how the window reads the pass) is a Gap of DSK-LX-2 only, settled by §7.22 step 1 before any build step |
+| Example I/O for non-trivial logic | Pass (address parse example; the full card with its check-only run and the refused-check result) |
+| Shared types | Pass (new types owned by one crate each; none is a 2C type) |
+| Security per entry point | Pass (the pass is in memory only, redacted in `Debug`, absent from logs, errors, tables, journal and results, with a scenario for each; the window gets no ordin IPC; no LeanIX command input is sensitive; requests go only to the checked host; the window is shown only from **Connect LeanIX** or **Sign in again**) |
+| Performance targets | Pass (adapter ≤ 20 ms p95 overhead; at most one hidden reload for any number of concurrent calls, ≤ 30 s; `offer` ≤ 50 ms p95) |
+| Locale en-GB | Pass |
+| Destructive schema changes have rollback notes | Pass (none; no LeanIX row was ever stored under ID-LX-2) |
+| `derivedFromHld` on every amendment | Pass (0.99.19 on every new amendment and both rewritten specs) |
+| No ADR-shaped paragraph in a spec | Pass (the decision and its alternatives are ADR-149; *Approach* keeps component-level choices only) |
+| Glossary terms in the HLD glossary | Pass (LeanIX sign-in window, LeanIX pass, Check-only run added) |
+| Changelog line for 0.99.19 | Pass |
+| No RFC or plan cited by a spec | Pass |
+| No real organisation, workspace or host name | Pass (examples use `xx-1.leanix.net` and `AcmeWs`) |
+| No person-facing text says "company" | Pass (SM-LX-5, EH-LX-2 sentences) |
+| No LeanIX API token, `apitoken`, `-svc` host or `mtm` exchange left | Pass for LeanIX: the search finds ADR-148's superseded decision 1 and ADR-149 only for LeanIX; it also matches Jira's and Atlassian's `ApiToken` names, which are not LeanIX. The 0.99.18 audit above keeps its historical rows |
+| Document paths resolve | Pass (`make doc-ref-check`: 9 dangling, all present before this change; none new) |
+| Gaps | **Open: G-DSK-LX-1** in OrdinDesktop.md DSK-LX-2. Every other changed spec has none |
+
+### Verdict
+
+**Passed with one gap; approved by the user 2026-12-19**, promoting every amendment above, both rewritten specs and ADR-149 from Draft to Approved. DSK-LX-2 is Approved but must not go to code generation until gap G-DSK-LX-1 is closed by Playbook §7.22 step 1. Every check passes. DSK-LX-2 carries G-DSK-LX-1 and must not be consumed by `codegen` until §7.22 step 1 closes it; every other amendment and both rewritten specs may be promoted from Draft to Approved by the user. ADR-149 awaits the same approval.
+
+### Note 2026-12-21 (ADR-150; HLD 0.99.21; Approved by the user 2026-12-21)
+
+This note changes no verdict above and is not a new audit. The amendments of ADR-150 have not been audited; the user approved them on 2026-12-21; their own Phase 6 pass is still to run, before Playbook §7.22 step 2. Where the audit above names ids and gaps that ADR-150 changes:
+
+- **G-DSK-LX-1** (the row *Gaps* and the verdict) is closed in OrdinDesktop.md DSK-LX-2 by the spike of 2026-12-19 to 2026-12-21, and DSK-LX-2 is no longer held back from `codegen` for it. A smaller gap, G-DSK-LX-2 (the reserved host name and fragment format), does not block it. A new gap, **G-LX-1** (the values and required headers of the renewal request), is open in LeanixAdapter.md §5 step 2 and closes at Playbook §7.22 step 2a.
+- **SA-LX-1 to SA-LX-11** (the row *Assumptions complete*) become SA-LX-1 to SA-LX-12: SA-LX-2 and SA-LX-10 amended, SA-LX-9 and SA-LX-11 held, SA-LX-12 added.
+- The rows that say the pass is "in memory only" (*Every entity has a complete data model*, *Security per entry point*) no longer hold as written: the adapter also writes both passes back to the sign-in window's own page storage (ADR-150 decision 2).
+- The row *No LeanIX API token, `apitoken`, `-svc` host or `mtm` exchange left* no longer holds as written: LeanixAdapter.md names `/services/mtm/v1/oauth2/token` as the renewal request's path (SA-LX-12). It is the page's own renewal request, not the API-token exchange of ADR-148 decision 1, which stays withdrawn.
+- The two rows that name the earlier renewal step (*Every action has inputs, outputs, steps and errors*, and *Performance targets*) refer to the step that LeanixAdapter.md §5 now replaces with renewal by request.
+
+## Audit 2026-12-21 — LeanIX renewal by request (ADR-150; LeanixAdapter, LeanixService, ID-LX-7, ID-LX-8, DSK-LX-2, SM-LX-5, SA-LX-1 to SA-LX-12, §7.22 step 2a)
+
+Scope: the changes of 899e6ea1 (ADR-150, HLD 0.99.21) and a552253b (the §7.22 step 2a result, closing G-LX-1). This is the Phase 6 pass the note above left to run.
+
+| Check | Result |
+|---|---|
+| Every entity has a complete data model | Pass (no new table; the two passes live in the adapter's memory and in the sign-in window's own page storage under the page's two keys, ADR-150 decision 2; nothing in Ordin's database, settings or logs) |
+| Every action has inputs, outputs, steps and errors | Pass (LeanixAdapter.md §5 steps 1 to 7: read stored passes, the renewal request with its values, answer cases, store, refusal; DSK-LX-2 `read_stored`, `store_passes`, `clear_storage`) |
+| No banned phrases | Pass (the added lines were searched; "processes" names web-view helper processes, a noun) |
+| ≥3 Gherkin scenarios per component touched | Pass (Adapter 28, Service 13; renewal by request, rotation, write-back, restart and refusal each have a scenario) |
+| Error table ≥2 rows | Pass (Adapter 17 rows, Service 16) |
+| Every emitted code is in the registry | Pass: every `LEANIX_*` and `LXS_*` code in the two specs is in ErrorHandling.md EH-LX-1 or EH-LX-2. `LEANIX_HOST` is a pattern name, not a code. `LEANIX_TOKEN_REFUSED` stays withdrawn |
+| Both sides of every interaction | Pass (`read_stored`, `store_passes`, `clear_storage`, `sign_in` appear in LeanixAdapter.md and in OrdinDesktop.md DSK-LX-2) |
+| Build order is a DAG | Pass (no crate edge added) |
+| Every config value and variable listed | Pass (`RENEWAL_PATH`, `RENEWAL_FIELDS` with their values, `RENEW_MARGIN`, `RENEW_TIMEOUT`; no environment variable) |
+| Each spec self-contained | Pass |
+| Assumptions complete; open questions | Pass (SA-LX-1 to SA-LX-12 each held or amended; SA-LX-12 fully verified by §7.22 step 2a) |
+| Example I/O for non-trivial logic | Pass (renewal request and reply in §5; scenario values) |
+| Shared types | Pass (none added) |
+| Security per entry point | Pass (neither pass nor the renewal form appears in a log, error, journal, row, setting or tool result; writes only to the window's own storage, removed on Disconnect; no cookie; only the checked host) |
+| Performance targets | Pass (at most one renewal request for any number of concurrent calls; `RENEW_TIMEOUT` 30 s) |
+| Locale en-GB | Pass |
+| Destructive schema changes have rollback notes | Pass (none) |
+| `derivedFromHld` on every amendment | Pass (0.99.21 on LeanixAdapter.md, LeanixService.md and the ADR-150 amendments of ID-LX, DSK-LX-2, SM-LX-5) |
+| No ADR-shaped paragraph in a spec | Pass (the decisions are ADR-150) |
+| Glossary terms in the HLD glossary | Pass (LeanIX pass and LeanIX sign-in window reworded; LeanIX renewal pass added) |
+| Changelog line for 0.99.21 | Pass |
+| No RFC or plan cited by a spec | Pass |
+| No real organisation, workspace or host name | Pass (only `xx-1.leanix.net` and `AcmeWs`) |
+| No person-facing text says "company" | Pass (the matches are HLD design prose of earlier revisions, not person-facing text) |
+| No LeanIX API token or token exchange left | Pass: `/services/mtm/v1/oauth2/token` is the page's own renewal request (SA-LX-12), not ADR-148's withdrawn API-token exchange |
+| Document paths resolve | Pass (`make doc-ref-check`: 9 dangling, all present before this change; none LeanIX) |
+| Scenarios match the step 2a result | Pass after fix: the scenario "the renewal request has the page's shape and no cookie" first named the four fields without their values or the header rule; it now checks `client_id` `local`, `grant_type` `refresh_token`, `workspace` `AcmeWs`, and no header beyond Content-Type, as §5 step 2 states |
+| Gaps | Pass: G-LX-1 closed; G-DSK-LX-2 (reserved signal host name) open and not blocking |
+
+### Verdict
+
+**Passed; approved by the user 2026-12-21.** The one failing row (the renewal-shape scenario) was fixed in LeanixAdapter.md and re-checked. §7.22 step 2 (the adapter, renewal included) may go to code generation.
+
+## Audit 2026-12-22 — Architecture register and team server (RegisterService, RegisterRuntime, TeamServer, TeamCarrier, TeamKnowledgeServer, RAPI-TS, SC-TS, SRV-TS, DSK-RG, SVC-RG, SVC-TS, SM-RG, SM-TS, MS-TS, TW-TC, ST-TS, ARCH-RG, EH-RG, DM-RG, CFG-TS, SA-RG, SA-TS, §7.23)
+
+> derivedFromHld: 0.99.22. ADR-151 (decision 128). Run by `/spec` on RFC 35's change, 2026-12-22.
+
+| Item | Result |
+|---|---|
+| Every entity has a complete data model | Pass (`register_*` SQLite tables; `team_core`, `team_workspace`, `team_memory`, `register_runtime`, `team_knowledge` PostgreSQL schemas; `team_carriers`; types in ST-TS-1) |
+| Every action has inputs, outputs, numbered steps and errors | Pass |
+| No banned phrases | Pass (searched the new files and every added line; remaining hits are identifiers: the core type `process`, "in-process") |
+| ≥3 Gherkin scenarios per component (happy, edge, error) | Pass |
+| Error table ≥2 rows per component | Pass |
+| Every emitted code is in the registry, enumerated from the specs (no source yet) | Pass: the 45 distinct `RGS_`, `RRT_`, `TSRV_`, `TCAR_`, `TKN_` strings found by a search of `components/` are each a row of EH-RG-1 with retryability; `CONN_*`, `SVC_NOT_IN_THIS_VERSION` and `KQ_*` are existing codes |
+| Both sides of every interaction | Pass (Register Service ↔ Approval Service: `request`, `withdraw`, `approval_decided`; ↔ Server Connector: SC-TS-1, `send_command`; ↔ Register Runtime: `register_shared.*` in both; Team Server ↔ Remote API: RAPI-TS-1 to RAPI-TS-3 and its Shared Context; Team Carrier ↔ Team Knowledge Service: TW-TC-1; ↔ Team Server: `team_sync.*` in both; Memory Service ↔ Team Server: MS-TS-1 and `team_memory.search`; desktop wiring DSK-RG-1; Service API SVC-RG-1, SVC-TS-1) |
+| Build order is a DAG | Pass (phase-2 amendment: every new edge to an earlier phase) |
+| Every config value listed with type, default, required, owner | Pass (CFG-TS-1; Register Service constants in its spec) |
+| Every spec self-contained | Pass (types copied into each Shared Context; ST-TS-1 owns them) |
+| Assumptions complete; open questions truly blocking only | Pass (SA-RG-1 to SA-RG-8, SA-TS-1 to SA-TS-8; RFC questions 1, 2 and 4 settled as SA-TS-3, SA-TS-1, SA-TS-2; question 3 is C-117) |
+| Example I/O for non-trivial components | Pass |
+| Shared types defined once and copied | Pass (ST-TS-1) |
+| Security for every entry point | Pass (register tool, Service API, Remote API team modules, setup commands, MCP endpoint) |
+| Performance targets for latency-sensitive components | Pass |
+| Active locale (en-GB) | Pass |
+| Destructive schema changes surface rollback | Pass (none destructive; all additive, forward-only) |
+| `derivedFromHld` on every spec and amendment | Pass (0.99.22) |
+| No ADR-shaped paragraph in a spec body | Pass (promoted as ADR-151) |
+| Every glossary term in the HLD glossary | Pass (17 terms, 00-overview) |
+| `derivedFromHld` matches the HLD revision | Pass (0.99.22) |
+| Revision bump has a changelog line | Pass (99-changelog 2026-12-22) |
+| `make doc-ref-check` | Pass (0 dangling; three crate paths ahead of the build allow-listed with removal conditions) |
+
+### Gaps
+
+- **G-RGS-1** — the full relation catalogue; closed by Playbook §7.23 step 1 before any register code.
+- **G-TKN-1** — front door trust for pairing-signed members (C-117); TeamKnowledgeServer.md stays Draft and §7.23 step 8 is blocked until it is closed.
+
+### Verdict
+
+**Passed with two gaps; awaiting the user's approval.** Every new spec and amendment is Draft. RegisterService.md is Approved-ready once G-RGS-1 is closed; TeamKnowledgeServer.md stays Draft until G-TKN-1 is closed. ADR-151 and HLD revision 0.99.22 await the user's review.
+
+## Audit 2026-12-22 (catch-up) — DR-8 planning views (RegisterService, RegisterRuntime, SM-RG-2 and SM-RG-5 to SM-RG-7, EH-RG-1, DM-RG-1, ST-TS-1, SA-RG-7 and SA-RG-9 to SA-RG-12, §7.23)
+
+> derivedFromHld: 0.99.23. ADR-151 note of 2026-12-22 (DR-8). Run by `/spec` as a catch-up on the register design's decision DR-8 and RFC 35's criterion 9; the items below are those the change touches, and every other item of the audit above is unchanged.
+
+| Item | Result |
+|---|---|
+| Every entity has a complete data model | Pass (`register_items` gains eight typed columns with their checks and two partial indexes; `register_runtime.item_versions` gains `recorded_at`; `Criticality`, `RadarRing`, `RadarQuadrant`, `MaturityLevel` and the ten `Element` fields in ST-TS-1 and both Shared Contexts) |
+| Every action has inputs, outputs, numbered steps and errors | Pass (Internal Logic 5 and 15; the report table gives parameters, answers and limits for all ten reports) |
+| No banned phrases | Pass (searched every added line; the only hits are the identifier `process` of the core type and the fixed scale name "L4 Managed") |
+| ≥3 Gherkin scenarios per component, happy, edge, error | Pass (RegisterService.md: 14 added scenarios, covering the core field errors, L0 against empty, the relation kinds, radar, roadmap, maturity gap, dependency impact limits and single points of failure, landscape measures and duplication; RegisterRuntime.md: 2 added; ScreensModule.md: 5 added) |
+| Error table ≥2 rows per component | Pass |
+| Every emitted code is in the registry | Pass: the four new `RGS_` codes (`RGS_CORE_FIELD_VALUE`, `RGS_CORE_FIELD_NOT_FOR_TYPE`, `RGS_DATE_RANGE`, `RGS_REPORT_PARAM`) are rows of EH-RG-1 with a person-facing sentence each; the registry rises by 4 |
+| RFC 35 criterion 1 (model, planning fields, undeclared type or field refused) traced | Pass (RegisterService.md happy path and the core field outline) |
+| RFC 35 criterion 9 (twelve widgets; radar, roadmap, maturity, dependency map, landscape measure and duplication sub-bullets) traced | Pass (ScreensModule.md scenarios and the RegisterService.md report scenarios, one per sub-bullet) |
+| DR-8 fields, scale, kinds, dependency-kinds rule, widgets, measures and five reports each have a spec row | Pass (core fields: Shared Context and step 5; scale: `MaturityLevel`; kinds and rule: Shared Context catalogue paragraph; widgets: SM-RG-5; measures: SM-RG-6 and `landscape`; reports: report table and step 15) |
+| UX check against 11 §4 and UX-A14 | Pass (SM-RG-7: one main action stays Publish, choices are header fields, the one element action is in the card's ⋯ menu, no meaning by colour alone) |
+| Assumptions complete; open questions truly blocking only | Pass (SA-RG-9 to SA-RG-11 are assumptions; SA-RG-12 and the direction of `consumed_by` are user decisions of 22 Dec 2026) |
+| `derivedFromHld` matches the HLD revision | Pass for the changed specs (0.99.23); specs the change did not touch keep 0.99.22 |
+| Revision bump has a changelog line | Pass (99-changelog 2026-12-22, revision 0.99.23) |
+| Every glossary term in the HLD glossary | Pass (7 terms added to 00-overview) |
+| Destructive schema changes surface rollback | Pass (columns are part of the unreleased first migration of a new module; forward-only) |
+| `make doc-ref-check` | see the run recorded in the hand-off |
+
+### Gaps
+
+- **G-RGS-1** — the full relation catalogue; the twelve entries named in RegisterService.md are settled and the rest is closed by Playbook §7.23 step 1.
+- **G-RGS-2** — settled by the user on 22 Dec 2026 (the consuming application depends on the interface); no longer open.
+- **G-TKN-1** — unchanged.
+
+### Verdict
+
+**Passed with two gaps. Approved by the user 2026-12-22 in part:** ADR-151 with its DR-8 note, RegisterRuntime.md, TeamServer.md, TeamCarrier.md and every RFC 35 amendment to an existing spec except the Team Knowledge Server parts. **Still Draft:** RegisterService.md and Playbook §7.23, because each lists G-RGS-1 (the full relation catalogue, scheduled in §7.23 step 1) and plan mode forbids promoting a component spec with an open gap; TeamKnowledgeServer.md and the Team Knowledge Server parts of the amendments, because G-TKN-1 is open.
+
+## Audit 2026-12-22 (catalogue) — the full relation catalogue (RegisterService.md Shared Context, RegisterRuntime.md, EH-RG-1, SA-RG-13 to SA-RG-17, §7.23 step 1)
+
+> derivedFromHld: 0.99.23. Run by `/spec` after the user's decision to write G-RGS-1 now.
+
+| Item | Result |
+|---|---|
+| Every core type has at least one allowed relation | Pass (all 12 appear in the 26-row table; the list is in *Shared Context*) |
+| The 12 settled rows are unchanged, with `consumed_by` and the three dependency kinds as stated | Pass (rows 1 to 12) |
+| Every added row has a dated assumption the user can overrule | Pass (rows 13 to 26 are SA-RG-13 to SA-RG-16; the cardinality rules are SA-RG-17) |
+| Refusal rule for a disallowed pair | Pass (`RGS_RELATION_NOT_ALLOWED`, already in EH-RG-1; new `RGS_RELATION_CARDINALITY` row and sentence added to EH-RG-1) |
+| Table-driven scenarios | Pass (26 accepted rows, 6 refused pairs, 4 cardinality cases in RegisterService.md; 5 rows in RegisterRuntime.md) |
+| Nothing invented outside the 12 types; no kind added to the dependency kinds | Pass |
+| `make doc-ref-check` | see the run recorded in the hand-off |
+
+### Gaps
+
+- **G-TKN-1** — unchanged (front door trust for pairing-signed members, C-117).
+
+### Verdict
+
+**Passed with one gap.** G-RGS-1 and G-RGS-2 are settled, so RegisterService.md is promoted to Approved by the user 2026-12-22. Playbook §7.23 stays Draft because it still lists G-TKN-1, which blocks its step 8. TeamKnowledgeServer.md and the Team Knowledge Server parts of the amendments stay Draft.
+
+**Note 2026-12-24:** G-TKN-1 is closed by the user's decision (ADR-151 note of 2026-12-24) and TeamKnowledgeServer.md is Approved. The passages above record the state at their own dates.
+
+## Re-run 2026-12-14 — Knowledge pages alongside a Markdown note app (KS-OB, SVC-KOB, SM-KN-OB, §7.24)
+
+Scope: KnowledgeService.md KS-OB-1 to KS-OB-9; ServiceApi.md SVC-KOB-1; ScreensModule.md SM-KN-OB-1 to SM-KN-OB-7; phase-5-playbook.md §7.24; HLD ADR-152, UX-A112, revision 0.99.27.
+
+| Check | Result |
+|---|---|
+| Every entity has a complete data model | Pass (`EmbedView`, `EmbedState`, `LinkTarget`, `HeadingView` with every field; no table added, KS-OB-9) |
+| Every action has inputs, outputs, steps and errors | Pass (KS-OB-1 seven numbered steps; KS-OB-5 seven; KS-OB-6; SM-KN-OB-4 to SM-KN-OB-6) |
+| No banned phrases | Pass (searched in the added text) |
+| ≥3 Gherkin scenarios per component touched | Pass (Knowledge 10, Service API 3, Screens 9) |
+| Error table ≥2 rows | Pass (Knowledge 4 rows; Screens 2; the Service API amendment adds no code to a table that already holds ≥2 rows) |
+| Every emitted code is in the registry, enumerated from the specs (no source yet) | Pass: the amendments emit `KNOW_WORKSPACE_NOT_FOUND`, `KNOW_PAGE_NOT_FOUND`, `KNOW_PAGE_REMOVED` and `SVC_INPUT_INVALID`, each found once in ErrorHandling.md's registry; no new code |
+| Both sides of every interaction | Pass (`link_targets`, `page_headings` KS-OB-5, KS-OB-6 ↔ SVC-KOB-1 ↔ SM-KN-OB-4 to SM-KN-OB-6; `PageView.embeds` KS-OB-1 ↔ SVC-KOB-1 ↔ SM-KN-OB-1, SM-KN-OB-2) |
+| Build order is a DAG | Pass (§7.24: vault → service → API → screens → acceptance) |
+| Every config value and variable listed | Pass (six constants with values in KS-OB Shared Context; no environment variable) |
+| Each spec self-contained | Pass |
+| Assumptions complete; open questions blocking only | Pass (RFC 33's four assumptions are settled in ADR-152 items 1–3 and the KS-OB constants; no open question) |
+| Example I/O for non-trivial logic | Pass (KS-OB Example) |
+| Shared types | Pass (new types owned by the Knowledge Service and generated into the Service API's views; none is a 2C type) |
+| Security per entry point | Pass (both commands are reads scoped to one workspace; removed pages and other workspaces excluded, KS-OB-4, KS-OB-5 step 3; agents get no embeds) |
+| Performance targets | Pass (`link_targets` p95 ≤ 50 ms over 500 pages; `knowledge.get` with embeds p95 ≤ 150 ms) |
+| Locale en-GB | Pass |
+| Destructive schema changes have rollback notes | Not applicable (no schema change) |
+| `derivedFromHld` on every amendment | Pass (0.99.27) |
+| No ADR-shaped paragraph in a spec | Pass (the decision is ADR-152) |
+| Glossary terms in the HLD glossary | Pass (no new term; on screen "From [page]", UX-A112) |
+| `derivedFromHld` equals the HLD revision | Pass (0.99.27) |
+| Changelog line for 0.99.27; README and overview at 0.99.27 | Pass |
+| Gaps | Pass (None in every amendment) |
+| Document paths resolve | Pass for this change: `testdata/conformance/knowledge-obsidian-vault` allowlisted until §7.24 step 1. `make doc-ref-check` reports 2 dangling paths from before this change, both to an uncommitted working note (AuthoringService.md, OrdinHost.md) |
+
+### Verdict
+
+**Passed; approved by the user 2026-12-14** ("approve, run /breakdown"): promoted KS-OB-1 to KS-OB-9, SVC-KOB-1, SM-KN-OB-1 to SM-KN-OB-7, §7.24, ADR-152 and UX-A112 from Draft to Approved.
+
+## Audit 2026-12-26 — Targets and patterns (ST-TP, RGS-TP, RRT-TP, SVC-RG-3, SVC-RG-4, SM-RG-16 to SM-RG-20, EH-RG-2, DM-RG-2, SA-RG-23 to SA-RG-33, §7.25)
+
+> derivedFromHld: 0.99.30. ADR-151 note of 2026-12-26 on targets and patterns. Run by `/spec`; the items below are those the change touches.
+
+| Item | Result |
+|---|---|
+| Every entity has a complete data model | Pass (six record types with limits in ST-TP-1; three SQLite and two PostgreSQL tables) |
+| Every action has inputs, outputs, steps and errors | Pass (RGS-TP-3 to RGS-TP-8, RGS-TP-14; RRT-TP-1 to RRT-TP-6) |
+| No banned phrases | Pass (every added line searched) |
+| At least three scenarios per amendment: happy, edge, error | Pass (all eight amendments that carry scenarios) |
+| Error tables of two rows or more | Pass (RegisterService.md nine rows, RegisterRuntime.md three) |
+| Every code used has a registry row | Pass (22 codes in the added text: 13 exist in ErrorHandling.md and the source registry, 9 are EH-RG-2) |
+| Cross-component contracts stated on both sides | Pass (`pull_planning`: RGS-TP-14 and RRT-TP-4; planning commands: SVC-RG-3 and SM-RG-16 to SM-RG-20; agreed target: RGS-TP-7 and RRT-TP-3) |
+| Build order is a valid DAG | Pass (no new crate or dependency) |
+| Configuration values | Not applicable (none added) |
+| Self-contained | Pass (the types are copied into RegisterService.md) |
+| Assumptions complete; open questions blocking only | Pass (SA-RG-23 to SA-RG-33; none open) |
+| Example input and output | Pass (RegisterService.md, `target_gap`) |
+| Security for every entry point | Pass (register tool, Service API, Remote API) |
+| Performance targets | Pass (`target_gap` and `pattern_check` locally, `target_gap` on the shared tier) |
+| Active locale (en-GB) | Pass |
+| Destructive schema changes | Pass (none; both steps are additive). The SQLite step was run on a new database after steps 1 and 2 and its check on parents refused both wrong rows. The PostgreSQL step has not been run; §7.25 step 5 runs it |
+| `derivedFromHld` on every amendment and equal to the HLD revision | Pass (0.99.30) |
+| No ADR-shaped paragraph in a spec body | Pass (the alternatives are in the ADR-151 note) |
+| Every glossary term in the HLD glossary | Pass (eight terms) |
+| Revision bump has a changelog line | Pass |
+| Every acceptance criterion of the change request traced | Pass (all 25: links, targets, gap report, patterns, publishing and access, migration, screens and speed) |
+| `make doc-ref-check` | Pass (0 dangling) |
+
+### Gaps
+
+None.
+
+### Verdict
+
+**Passed; approved by the user 2026-12-26** ("approve the drafts, then run /breakdown on the RFC"): promoted every amendment above, §7.25, the ADR-151 note and UX-A115 to Approved.
+
+## Audit 2026-12-26 — Pictures, order, files and set-up of the register (ST-TP-3, ST-TP-4, RGS-TP-15 to RGS-TP-18, RGS-IO-1 to RGS-IO-6, RRT-TP-7, RRT-TP-8, SVC-RG-5, SVC-RG-6, DSK-RG-3 to DSK-RG-6, SM-RG-21 to SM-RG-30, SM-IB-1, EH-RG-3, DM-RG-3, SA-RG-34 to SA-RG-44, §7.26)
+
+> derivedFromHld: 0.99.31. Decisions 134 and 135. Run by `/spec` rules; the items below are those the change touches.
+
+| Item | Result |
+|---|---|
+| Every entity has a complete data model | Pass (`PatternLink`, `Block`, `Place`, `RegisterDocument`, the import and deletion types, each with limits) |
+| Every action has inputs, outputs, steps and errors | Pass (RGS-TP-15 to RGS-TP-17, RGS-IO-1 to RGS-IO-6, DSK-RG-3 to DSK-RG-5) |
+| No banned phrases | Pass (every added line searched) |
+| At least three scenarios per amendment: happy, edge, error | Pass (all nine amendments that carry scenarios) |
+| Error tables of two rows or more | Pass (RegisterService.md five, RegisterRuntime.md two, OrdinDesktop.md four) |
+| Every code used has a registry row | Pass (five new in EH-RG-3) |
+| Cross-component contracts stated on both sides | Pass (file and PDF commands: RGS-IO, SVC-RG-5, DSK-RG-3 to DSK-RG-5, SM-RG-28 and SM-RG-29; circle rule: RGS-TP-16 and RRT-TP-7) |
+| Build order is a valid DAG | Pass (no new crate or dependency) |
+| Example input and output | Pass (`target_view`; the JSON parses) |
+| Security for every entry point | Pass (the file is untrusted input; nothing new for an agent but one report and one record kind) |
+| Performance targets | Pass (RegisterService.md, OrdinDesktop.md DSK-RG-5, SM-RG-30) |
+| Destructive changes | Pass (no schema change to released tables; deleting many is counted, confirmed and a draft) |
+| Table text | Pass for SQLite (run: a link with a pattern is accepted, one without is refused). The PostgreSQL text has not been run; §7.26 step 4 runs it |
+| UX guidelines | Pass (§4 menus and one main action; UX-A14, UX-A57, UX-A59; §3 amended by UX-A117) |
+| `derivedFromHld` on every amendment and equal to the HLD revision | Pass (0.99.31) |
+| Every glossary term in the HLD glossary | Pass (four terms) |
+| Revision bump has a changelog line | Pass |
+| Every point the user raised is traced | Pass (pattern SM-RG-21, SM-RG-22; Save and Cancel SM-IB-1; target SM-RG-23; trend line SM-RG-26; extra fields and team SM-RG-27; export, import, delete SM-RG-28; PDF SM-RG-29; order and grouping SM-RG-25; in every desktop DSK-RG-6) |
+| `make doc-ref-check` | Pass (0 dangling) |
+
+### Gaps
+
+None.
+
+### Verdict
+
+**Passed.** Approved by the user 2026-12-26.
+
+## Audit 2026-12-26 — LeanIX in every desktop, and the minutes settings without a workspace (DSK-LX-3, SVC-MIN-ST-1, MIN-ST-1, SM-MIN-ST-1)
+
+| Item | Result |
+|---|---|
+| Every action has inputs, outputs, steps and errors | Pass (`MinutesStatusInput`; two error rows in SVC-MIN-ST-1) |
+| Happy, edge and error scenarios | Pass for DSK-LX-3 (all three); SVC-MIN-ST-1 and SM-MIN-ST-1 have the happy case, which is the edge case of no workspace, and an error path; MIN-ST-1 adds no failure of its own |
+| Every code used has a registry row | Pass (none new) |
+| Cross-component contracts stated on both sides | Pass (`minutes.status`: MIN-ST-1, SVC-MIN-ST-1, SM-MIN-ST-1, WIRE-MIN-6) |
+| `derivedFromHld` equal to the HLD revision | Pass (0.99.32) |
+| Revision bump has a changelog line | Pass |
+
+### Verdict
+
+**Passed.** Approved by the user 2026-12-26 ("yes to both, update the specs and build").
+
+## Audit 2026-12-26 — Named registers (ST-RG-1, RGS-NR-1 to RGS-NR-9, SVC-RG-7, SVC-RG-8, DSK-RG-7, DSK-RG-8, SM-RG-31 to SM-RG-37, EH-RG-4, DM-RG-4)
+
+| Item | Result |
+|---|---|
+| Every entity has a complete data model | Pass (`RegisterAt`, `RegisterSummary`, `RegisterContents`, `WorkspaceRegisters`, `CopyWhat`, `Copied`; tables in migration 4) |
+| Every action has inputs, outputs, steps and errors | Pass (RGS-NR-1 to RGS-NR-9; every variant of `RegisterAt` against every need) |
+| At least three scenarios per amendment: happy, edge, error | Pass (all seven amendments that carry scenarios) |
+| Error tables of two rows or more | Pass (RegisterService.md seven, ServiceApi.md two, OrdinDesktop.md two) |
+| Every code used has a registry row | Pass (six new in EH-RG-4; the others are in EH-RG-1 to EH-RG-3) |
+| Cross-component contracts stated on both sides | Pass (`at`: ST-RG-1, RGS-NR-2, SVC-RG-7; `adopt` and `workspace_removed`: RGS-NR-9, DSK-RG-7, DSK-RG-8; `register-first-name`: DSK-RG-7, SA-RG-54) |
+| Build order is a valid DAG | Pass (no new crate or dependency) |
+| Example input and output | Pass (the tool's search; the JSON parses) |
+| Security for every entry point | Pass (one gate; a hidden register and a missing one give the same answer) |
+| Performance targets | Pass (RegisterService.md, SM-RG rules) |
+| Destructive changes | Pass (rule 12b; rollback stated; deleting a register is counted, named and confirmed) |
+| Table text | Pass for SQLite: run on a copy of the sample register of 118 items and 24 planning records, and on an empty one. Every row and every body kept, integrity and references without a finding, search as before; one id in two registers accepted; a relation across registers, a second main register and a team used twice refused. Connector links, conflicts and a connected team had no rows there: §7.27 step 1 tests them |
+| UX guidelines | Pass (§4 one main action and menus; UX-A14, UX-A57, UX-A59, UX-A117; §10 no meaning by place or colour alone) |
+| `derivedFromHld` on every amendment and equal to the HLD revision | Pass (0.99.33) |
+| Every new term in the HLD glossary | Pass (Main register, Shown register) |
+| Revision bump has a changelog line | Pass |
+| Every acceptance criterion of the change is traced | Pass (checked one by one, 1 to 19). One reading: "every item is marked" is a frame with the name around a drawing, and the name in each item's accessible name, tooltip and table row (SA-RG-50) |
+
+### Gaps
+
+None.
+
+### Verdict
+
+**Passed.** Approved by the user 2026-12-26.
+
+## Audit 2026-12-26 — An agent's write changes what it sends (RGS-PU-1 to RGS-PU-7)
+
+| Item | Result |
+|---|---|
+| Every entity has a complete data model | Pass (none is new; no table or wire type changes) |
+| Every action has inputs, outputs, steps and errors | Pass (`upsert` and `upsert_planning`; existing item, new item, `null`, and each list and object field) |
+| At least three scenarios per amendment: happy, edge, error | Pass |
+| Error tables of two rows or more | Pass (five) |
+| Every code used has a registry row | Pass (none is new) |
+| Cross-component contracts stated on both sides | Pass (the Service API's writes are unchanged: RGS-PU-6, SVC-RG-3) |
+| Build order is a valid DAG | Pass (§7.28 after §7.26 and before §7.27) |
+| Example input and output | Pass (the JSON parses) |
+| Security for every entry point | Pass (the route sets the actor; the person-only rules compare with the stored record) |
+| Performance targets | Pass (no more rows read than today) |
+| Destructive changes | Pass (none; the change removes one, the clearing of fields not sent) |
+| HLD impact | Pass: none. How a known component does its job changes, not its shape: no component, interface, term or decision of the HLD is new, so its revision stays |
+| `derivedFromHld` on every amendment and equal to the HLD revision | Pass (0.99.33) |
+
+### Gaps
+
+None.
+
+### Verdict
+
+**Passed.** Approved by the user 2026-12-26.
+
+## Audit 2026-12-27 — Architecture principles (ST-AP-1, ST-AP-2, RGS-AP-1 to RGS-AP-12, RRT-AP-1 to RRT-AP-4, SVC-RG-9, SM-RG-38 to SM-RG-44, EH-RG-5, DM-RG-5)
+
+| Item | Result |
+|---|---|
+| Every entity has a complete data model | Pass (`Principle`, `PrincipleAssessment`, `PrincipleException`, `AppliesTo`, `Clash`; both tables) |
+| Every action has inputs, outputs, steps and errors | Pass (create, change, agree, assess, accept, delete, copy, import, resolve, report) |
+| No banned phrase | Pass (searched) |
+| At least three scenarios per amendment: happy, edge, error | Pass (all seven amendments that carry scenarios) |
+| Error tables of two rows or more | Pass (RegisterService.md ten, RegisterRuntime.md three, ServiceApi.md two) |
+| Every code used has a registry row | Pass (four new in EH-RG-5; the others are present). No source exists yet to list codes from; repeated after the build |
+| Cross-component contracts stated on both sides | Pass (wording lock: RGS-AP-3, RRT-AP-2; report: RGS-AP-9, RRT-AP-4, SM-RG-40; `principles` and copying: RGS-AP-12, SVC-RG-9, SM-RG-43) |
+| Build order is a valid DAG | Pass (no new crate or dependency) |
+| Configuration values | Pass (none is new) |
+| Assumptions complete, open questions blocking only | Pass (SA-RG-58 to SA-RG-69; none open) |
+| Example input and output | Pass (the JSON parses) |
+| Shared types defined once and copied into the consuming spec | Pass (ST-AP-1, copied in RegisterService.md) |
+| Security for every entry point | Pass (the route sets the actor; record text is data for a model) |
+| Performance targets | Pass (RGS-AP, RRT-AP, SM-RG-38 to SM-RG-44) |
+| Destructive changes | Pass (rule 12a on SQLite, rollback stated; no value is lost on PostgreSQL) |
+| Table text | Pass. SQLite: run on 5,000 invented rows of all seven kinds in two registers, with versions and conflicts: rows equal, integrity and references without a finding; a failure at the end left the rows as they were. PostgreSQL 18.6: run on 500 invented rows of one kind; count equal, a principle without a parent accepted, an assessment without one refused. §7.29 step 1 repeats both with every kind through the program's own migration code |
+| UX guidelines | Pass (§4 one main action and menus; UX-A14, UX-A57, UX-A117; §10 no meaning by colour alone) |
+| Every acceptance criterion of the change is traced | Pass (checked one by one, 1 to 21) |
+| In line with decisions 140 and 141, approved after the draft | Pass after three changes: a principle is added and copied as SM-RG-50 and SM-RG-52 say, `copy` follows RGS-OR-4, and SM-RG-44 follows the switch of SM-RG-45. Migration step 5 is still free |
+| No decision hidden in a spec | Pass (in the ADR-151 note of 2026-12-27) |
+| `derivedFromHld` equal to the HLD revision; new terms in the glossary; changelog line | Pass (0.99.37; four terms; decision 139) |
+
+### Gaps
+
+None.
+
+### Verdict
+
+**Passed.** Approved by the user 2026-12-27.
+
+## Audit 2026-12-27 (2) — The register's switch (RGS-SW-1 to RGS-SW-3, DSK-RG-9, DSK-RG-10, SVC-RG-10, SM-RG-45 to SM-RG-48)
+
+| Item | Result |
+|---|---|
+| Every entity has a complete data model | Pass (one field in `preferences.json`; no table) |
+| Every action has inputs, outputs, steps and errors | Pass (`set_enabled`, `enabled`; the setting read and changed; the start) |
+| At least three scenarios per amendment: happy, edge, error | Pass |
+| Error tables of two rows or more | Pass (four) |
+| Every code used has a registry row | Pass (none is new: `RGS_PERMISSION`, `RGS_STORE`, `DSK_PREFERENCE_VALUE_INVALID`, `DSK_PREFERENCES_WRITE_FAILED`, `SVC_INPUT_INVALID`) |
+| Cross-component contracts stated on both sides | Pass (`set_enabled`: RGS-SW-2, DSK-RG-9, DSK-RG-10; the section and key: SVC-RG-10, DSK-RG-9, SM-RG-45) |
+| Build order is a valid DAG | Pass (§7.30 after §7.27; no new dependency) |
+| Assumptions complete, open questions blocking only | Pass (SA-RG-70 to SA-RG-76; none open) |
+| Example input and output | Pass (the JSON parses) |
+| Security for every entry point | Pass (the switch only takes away; off until the program says otherwise) |
+| Performance targets | Pass (no database read while off; one read of the setting for each backend) |
+| Destructive changes | Pass (none; what is lost is a waiting request to publish and a half-typed form, both stated) |
+| UX guidelines | Pass (§4 one main action; UX-A14; no question before a step that can be undone) |
+| `derivedFromHld` equal to the HLD revision; changelog line | Pass (0.99.35; decision 140, UX-A120, the note under ADR-151 and the changelog line are in the design) |
+
+### Gaps
+
+None.
+
+### Verdict
+
+**Passed.** Approved by the user 2026-12-27.
+
+## Audit 2026-12-27 (3) — One register for each workspace (ST-RG-2, RGS-OR-1 to RGS-OR-5, SVC-RG-11, SM-RG-49 to SM-RG-53, EH-RG-6)
+
+| Item | Result |
+|---|---|
+| Every entity has a complete data model | Pass (no new table; `register_workspaces` keeps its columns, RGS-OR-3) |
+| Every action has inputs, outputs, steps and errors | Pass (`set_workspace`, `copy`; both rows of `RegisterAt` against every need) |
+| At least three scenarios per amendment: happy, edge, error | Pass |
+| Error tables of two rows or more | Pass (RegisterService.md, ServiceApi.md, ScreensModule.md, ErrorHandling.md) |
+| Every code used has a registry row | Pass (none is new; three sentences change, EH-RG-6) |
+| Cross-component contracts stated on both sides | Pass (`RegisterAt`: ST-RG-2, RGS-OR-1, SVC-RG-11; `copy`: RGS-OR-4, SVC-RG-11, SM-RG-52) |
+| Every approved rule that names a shown register is answered | Pass (SM-RG-31, SM-RG-33 to SM-RG-37; RGS-NR-2 to RGS-NR-6; SVC-RG-7, SVC-RG-8; EH-RG-4; SA-RG-47, SA-RG-48, SA-RG-50) |
+| Build order is a valid DAG | Pass (§7.31 after §7.27 steps 1 to 7 and §7.30) |
+| Assumptions complete, open questions blocking only | Pass (SA-RG-77 to SA-RG-82; none open) |
+| Example input and output | Pass (the JSON parses) |
+| Security for every entry point | Pass (an agent loses reach and gains none; an argument that names a register is refused) |
+| Performance targets | Pass (100 elements copied in under 2 s at p95) |
+| Destructive changes | Pass (only the stored choice of shown registers is deleted; no register and no item) |
+| UX guidelines | Pass (§4 one main action, **Copy**; UX-A14; no question before a step that can be undone) |
+| `derivedFromHld` equal to the HLD revision; changelog line | Pass (0.99.36; decision 141, UX-A121, the note under ADR-151 and the changelog line are in the design) |
+
+### Gaps
+
+None.
+
+### Verdict
+
+**Passed.** Approved by the user 2026-12-27.
+
+## Audit 2026-12-27 — Pictures of the register and new documents (DSK-RG-11, DSK-RG-12, SVC-RG-12, SM-RG-54 to SM-RG-56; FS-ND-1 to FS-ND-3, SVC-ND-1, EH-ND-1, SM-ND-1 to SM-ND-4)
+
+| Check | Result |
+|---|---|
+| Every action has inputs, outputs, steps and errors | Pass (`files.save_picture`, `files.create_document`) |
+| At least three scenarios per amendment: happy, edge, error | Pass, but for DSK-RG-11 and DSK-RG-12, which share four |
+| Every code used has a registry row | Pass (one is new: EH-ND-1; the others are in `error_registry/table.rs`) |
+| Cross-component contracts stated on both sides | Pass (DSK-RG-12 with SVC-RG-12 and SM-RG-55; FS-ND-1 with SVC-ND-1 and SM-ND-1) |
+| Build order is a valid DAG | Pass (§7.32 after §7.31; §7.33 on its own) |
+| Assumptions complete, open questions blocking only | Pass (SA-RG-83 to SA-RG-85, SA-ND-1, SA-ND-2; none open) |
+| Security for every entry point | Pass (both commands are Local, and no agent reaches them) |
+| Destructive changes | Pass (none; nothing is overwritten) |
+| UX guidelines | Pass (§4 acts in the ⋯ menu; the enlarge button is a view control like zoom; UX-A14) |
+| `derivedFromHld` equal to the HLD revision; changelog line | Pass (0.99.38; decisions 142 and 143, UX-A122, UX-A123, the note under ADR-151 and the changelog line are in the design) |
+
+### Gaps
+
+None.
+
+### Verdict
+
+**Passed.** Approved by the user 2026-12-27. The sentence of `RGS_PRINCIPLE_EXCEPTION` (EH-RG-5) was reworded the same day, because EH-SEN-2 bans the word "exception".
+
+## Audit 2026-12-28 — Functions shown in a workspace, and the architecture screens after the smoke test (WS-FN-1 to WS-FN-4, DM-WS-1, RGS-SW-4 to RGS-SW-6, DSK-FN-1, DSK-FN-2, SVC-FN-1, SVC-FN-2, EH-FN-1, SM-FN-1 to SM-FN-4, SM-RG-57 to SM-RG-61)
+
+| Check | Result |
+|---|---|
+| Every action has inputs, outputs, steps and errors | Pass |
+| At least three scenarios per amendment: happy, edge, error | Pass, but for DM-WS-1 and EH-FN-1, which are covered by WS-FN and DSK-FN |
+| Every code used has a registry row | Pass (one is new: `WS_FUNCTION_IN_USE`, EH-FN-1) |
+| Cross-component contracts stated on both sides | Pass (WS-FN with SVC-FN and DSK-FN; RGS-SW-4 with DSK-FN-1 and DSK-FN-2) |
+| Every approved rule that names the register's switch is answered | Pass (RGS-SW-1 to RGS-SW-3, DSK-RG-9, DSK-RG-10, SVC-RG-10, SM-RG-45 to SM-RG-48, SM-RG-4, SM-RG-44) |
+| Build order is a valid DAG | Pass (§7.34, then §7.35) |
+| Security for every entry point | Pass (both commands are Local; no agent reaches them; the register tool is offered in fewer places, never more) |
+| Destructive changes | Pass (two tables are added; no row is deleted; waiting publish cards are withdrawn, as today) |
+| UX guidelines | Pass (§4 acts in the ⋯ menu; one main action; UX-A14) |
+| `derivedFromHld` equal to the HLD revision; changelog line | Pass (0.99.39) |
+
+### Gaps
+
+None.
+
+### Verdict
+
+**Passed.** Approved by the user 2026-12-28.
+
+## Audit 2026-12-28 — Icon buttons throughout, saved views on one page, Knowledge as one row, functions that start shown (WS-FN-5, DM-WS-2, SVC-FN-3, DSK-RG-13, DSK-FN-3, SM-IB-2, SM-FN-5, SM-KG-1 to SM-KG-3, SM-RG-62)
+
+| Check | Result |
+|---|---|
+| Every action has inputs, outputs, steps and errors | Pass |
+| At least three scenarios per amendment: happy, edge, error | Pass, but for DM-WS-2, which is covered by WS-FN-5 |
+| Every code used has a registry row | Pass (none is new) |
+| Cross-component contracts stated on both sides | Pass (WS-FN-5 with SVC-FN-3, DSK-FN-3 and SM-FN-5) |
+| Build order is a valid DAG | Pass (§7.36 after §7.35) |
+| Security for every entry point | Pass (no new command; hiding gives and takes no access) |
+| Destructive changes | Pass (one table is made again with every row kept; the way back is stated) |
+| UX guidelines | Pass (§3 as amended, UX-A126 to UX-A128) |
+| `derivedFromHld` equal to the HLD revision; changelog line | Pass (0.99.40) |
+
+### Gaps
+
+None.
+
+### Verdict
+
+**Passed.** For the user's approval with the test app.
+
+## Audit 2026-12-28 — The register shared through a repository (ST-RG-3, EH-RG-7, DM-RG-6, RGS-GS-1 to RGS-GS-17, TW-RG-1 to TW-RG-5, PSH-RG-1, SVC-RG-13, DSK-RG-14 to DSK-RG-16, SM-RG-63 to SM-RG-68)
+
+> Branch: update of existing specs, from the user's decisions of 2026-12-28. derivedFromHld: 0.99.41 (decision 149).
+
+| Check | Result |
+|---|---|
+| Every entity has a data model with types and limits | Pass (ST-RG-3; the folder in RGS-GS-2; five tables in DM-RG-6; one table in TW-RG) |
+| Every action has inputs, outputs, steps and errors | Pass |
+| No banned phrase in the added lines | Pass (searched) |
+| At least three scenarios per amendment: happy, edge, error | Pass |
+| Error tables with two rows or more | Pass |
+| Every code the source emits has a registry row, counted from the source | Pass (`ordin-register` 43, `ordin-push` 39, `ordin-team-knowledge` 70; none missing). The 17 new codes are in EH-RG-7, each with its retryability |
+| Cross-component contracts stated on both sides | Pass (RGS-GS with TW-RG-2, PSH-RG-1 and DSK-RG-15; TW-RG-5 with SM-RG-68; SVC-RG-13 with each owner) |
+| Build order is a valid DAG | Pass (§7.37 steps 1 to 7; no new dependency between crates) |
+| Configuration | Pass (no new value; three build switches change their default in DSK-RG-14: `team-memory` is off, and with it `team-workspace`) |
+| Security for every entry point | Pass (all eight commands are Local and the person's own; no agent reaches them; repository content is checked data; sign-ins stay in the keychain) |
+| Performance stated | Pass (RegisterService.md and TeamKnowledgeService.md, to be measured in §7.37 step 7) |
+| Destructive changes and the way back | Pass (DM-RG-6 drops nothing; what it deletes is named). Its SQL was run on SQLite after steps 1 to 5 with items in every state: a connected register became unconnected with its content kept, another was unchanged, and both database checks found nothing |
+| UX guidelines | Pass (§4 one main action and acts in the ⋯ menu; UX-A14; §10) |
+| No hidden decision in a spec; glossary; `derivedFromHld` equal to the HLD revision; changelog line | Pass (ADR-151 note; Shared copy and Left-out item; 0.99.41) |
+| References | Pass (`make doc-ref-check`, no dangling reference) |
+
+**What only the build can show.** The times of §7.37 step 7, and how each host words the refusal of a direct change; PSH-RG-1 does not read the words.
+
+### Gaps
+
+None.
+
+### Verdict
+
+**Passed.** Approved by the user 2026-12-28.
+
+### Addition of 2026-12-28 — tidying the copies, and a correction (TW-TD-1 to TW-TD-3, TW-RG-1)
+
+- **Defect found and put right:** TW-RG-1 relied on one copy and one lock for each repository (§J). The code keeps one for each team workspace, and §J is not built. TW-RG-1, its scenario and SA-RG-98 now say what is there.
+- **TW-TD-1 to TW-TD-3:** trigger, steps, failures, log and scenarios are stated; every step was run through `git2` 0.21.0 on Linux and Windows but for a fetch during the tidying, stopping half-way, a full disk and the lock, which are for the build to prove. No table, no code for the person and no design rule changes, so the design revision stays 0.99.41.
+- **Gaps:** none. **Verdict: passed.** Approved by the user 2026-12-28.
+
+### Addition of 2026-12-28 — the folder of a register (RGS-GS-4, TW-RG-2)
+
+- **Defect found and put right:** an address without a folder could mean a register at the top of a repository, a place that ST-RG-3 cannot write down. By the user's decision of 2026-12-28 a register is always in a folder named `architecture-register`. RGS-GS-4 point 1 and TW-RG-2 point 1 say so, with a scenario.
+- **Amended the same day:** sharing a register takes a repository's own address only, as sharing a workspace does (SM-TW-RA-2). RGS-GS-4 point 1, TW-RG-2 point 1, SM-RG-63 point 2, SA-RG-86 and the sentence of `RGS_SHARED_ADDRESS` say so.
+- **Gaps:** none. **Verdict: passed.**
+
+### Addition of 2026-12-28 — principles easier to find (SM-RG-69, SM-RG-70)
+
+- Trigger, place, order, what is left out, both tiers, the failure and the scenarios are stated. No table, command, code for the person or design rule changes, so the design revision stays the same.
+- **Gaps:** none. **Verdict: passed.** The wording and look are for the user's approval with the test app.
+
+## Audit of 2026-12-28 — Gaps, tickets and regrouping (revision 0.99.42, ADR-153)
+
+> **derivedFromHld:** 0.99.42. Scope: the amendments named SI-GR, AB-TK, AB-GR, AB-EX, CHK-GR, AM-GR, CAT-GR, PKG-GR, PRJ-TK, OH-GR, OH-DIR-3, OH-WD-1, SVC-GR, SM-GR, SM-WD-1, D-GR, EH-GR, DM-GR, SA-GR and playbook §7.39.
+
+| Item | Result |
+|---|---|
+| Data models with types and limits | Pass — tickets, regroup_workflows, si_problems, si_gaps, si_run_counts, si_suggestions, four added columns |
+| Inputs, outputs, steps and errors of every action | Pass |
+| No banned phrase | Pass (searched) |
+| Three or more scenarios and two or more error rows for each component | Pass; AM-GR, OH-DIR and SVC-GR use existing codes |
+| Every code in the registry and in the retryability column | Pass after a fix — 11 new codes (EH-GR-1), and 12 of Self Improvement that the registry had lacked since ADR-127 (EH-GR-2). `CAT_LOCAL_AGENT_INVALID`, an older code, is in the registry of the code but not in ErrorHandling.md; it is left as found. Stop reasons are states, not codes |
+| Both sides of every interaction | Pass — listed as counterparts in each section |
+| Build order without a loop | Pass — Self Improvement moves after the Authoring Service; signals go through the journal; tickets and test runs through ports |
+| Settings and variables | Pass — no variable added; one range corrected |
+| Assumptions, open questions | Pass — SA-GR-01 to SA-GR-10; none blocking |
+| Security of every entry | Pass — screens only; tickets are data; three grouping rules without waiver |
+| Speed | Pass |
+| Destructive schema change | None |
+| Pins and changelog | Pass — 0.99.42 in every section and in 99-changelog.md |
+| New terms in the glossary | Pass — six |
+
+**Defects found in approved specs and put right:** the marker line of a report was written in two ways (SelfImprovement.md step 12, ProjectService.md PRJ-SI-1); the range of *Keep records for* differed between SelfImprovement.md and ScreensModule.md SM-SI-1; a list of agents that changes during a conversation can lose the last ones (OH-DIR-3; found by reading, not reproduced).
+
+**What only the build can show.** The answers to playbook §7.39 step 1, and whether Ordin passes the evaluation of causes.
+
+**Gaps:** none. **Verdict: passed.** Approved by the user 2026-12-28.
+
+## Audit of 2026-12-30 — Import from LeanIX (revision 0.99.46, ADR-154)
+
+> **derivedFromHld:** 0.99.46. Scope: LeanixImport.md and the amendments named RGS-CI, LXA-BR, SVC-CI, DSK-CI, SM-CI, ARCH-CI, EH-CI, DM-CI, SA-CI and playbook §7.40.
+
+| Item | Result |
+|---|---|
+| Data models with types and limits | Pass — one added column (DM-CI-1); the shapes of LXI, LXA-BR and RGS-CI-1 to RGS-CI-9 with their limits |
+| Inputs, outputs, steps and errors of every action | Pass |
+| No banned phrase | Pass (searched) |
+| Three or more scenarios and two or more error rows for each component | Pass |
+| Every code in the registry and in the retryability column | Pass — 5 new codes (EH-CI-1). Nothing is built yet, so the codes were listed from the rules of the specs; the `RGS_`, `LEANIX_` and `SVC_` codes they name were each looked up in ErrorHandling.md |
+| Both sides of every interaction | Pass — listed as counterparts in each section |
+| Build order without a loop | Pass — phase 6 on phases 2 and 5; no existing crate gains an edge |
+| Settings and variables | Pass — none added |
+| Each spec stands alone | Pass — LeanixImport.md copies the shapes it uses |
+| Assumptions, open questions | Pass — SA-CI-01 to SA-CI-10; none blocking |
+| Examples | Pass — LeanixImport.md and RGS-CI |
+| Security of every entry | Pass — the person's commands only; text from LeanIX is data; reads only |
+| Speed | Pass — 10 s for the preview and 10 s for the import at 5,000 elements and 20,000 relations |
+| Locale | Pass |
+| Destructive schema change | None |
+| Decisions in the design, not in a spec | Pass — ADR-154 |
+| Pins and changelog | Pass — 0.99.46 in every section and in 99-changelog.md |
+| New terms in the glossary | Pass — two |
+
+**Compared with the code.** Relation directions, value names, draft states and the worked-out id were read in `crates/ordin-types/src/domain/register.rs`, `crates/ordin-types/src/domain/register/rules.rs` and `crates/ordin-register/src/store.rs`. The defects listed in RGS-CI were found by reading, not by running.
+
+**What only a real workspace can show.** SA-CI-03 to SA-CI-06, answered by playbook §7.40 step 7. Each has a way out that writes nothing wrong.
+
+**Gaps:** none. **Verdict: passed.** Approved by the user 2026-12-30.

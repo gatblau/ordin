@@ -18,9 +18,10 @@ fn phase_one(
 
 /// Every registration of this build, in registration order.
 ///
-/// The crates behind the switches `mail`, `slack`, `authoring`, `handover` and `telegram` export no
-/// `migrations()` yet (their Playbook steps are not built), so a build with those switches registers
-/// nothing for them; `team-knowledge` registers module `team_knowledge` (Step 74's first build).
+/// The crates behind the switches `mail`, `slack`, `handover` and `telegram` export no `migrations()`
+/// yet (their Playbook steps are not built), so a build with those switches registers nothing for
+/// them; `team-knowledge` registers module `team_knowledge` (Step 74's first build) and `authoring`
+/// module `authoring` (AuthoringService.md AB-1).
 pub fn registrations() -> Vec<ModuleMigrations> {
     #[allow(unused_mut)]
     let mut all = vec![
@@ -49,6 +50,9 @@ pub fn registrations() -> Vec<ModuleMigrations> {
         ordin_hook_relay::HookRelay::migrations(),
         ordin_crew_orchestrator::CrewOrchestrator::migrations(),
         ordin_memory_service::MemoryService::migrations(),
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-1
+        #[cfg(feature = "register")]
+        ordin_register::RegisterService::migrations(),
         ordin_craft_toolkit::CraftToolkit::migrations(),
         ordin_confluence::ConfluenceAdapter::migrations(),
         ordin_projects::ProjectService::migrations(),
@@ -63,6 +67,13 @@ pub fn registrations() -> Vec<ModuleMigrations> {
     ];
     #[cfg(feature = "team-knowledge")]
     all.push(ordin_team_knowledge::TeamKnowledgeService::migrations());
+    // spec: ordin-desktop/components/AuthoringService#AB-1
+    #[cfg(feature = "authoring")]
+    all.push(ordin_authoring::migrations());
+    // Module `leanix_service`, after the always-built owners as the other switches' modules are.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-LX-1
+    #[cfg(feature = "leanix")]
+    all.push(ordin_leanix_service::LeanixService::migrations());
     all
 }
 

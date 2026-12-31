@@ -311,7 +311,7 @@ sequenceDiagram
 - **Trigger:** an engineer asks an agent for a change in an open project.
 - **Result:** the accepted changes are in the working tree, and committed and pushed by the engineer. Rejected changes are reverted. Every edit, check and decision is in the journal.
 - **Error posture:**
-  - A check command fails: the output goes to the agent, whose loop decides whether to try again within its limits (AgentWright's run-until-check loop stops at its round or time limit, or on the same failure twice).
+  - A check command fails: the output goes to the agent, whose loop decides whether to try again within its limits (the run-until-check loop stops at its round or time limit, or on the same failure twice).
   - The working tree changed under the agent (the engineer edited the same file): the change review shows both, and the agent's change is not applied over the engineer's unless the engineer chooses **Use the agent's** for that part.
   - The push is refused (no permission, or the remote moved on): the engineer is told plainly and the commit stays local.
   - A GitHub operation kind with approval switched off runs without asking; it is still journalled, and the engineer sees it in the project's activity. Kinds the organisation profile marks as always approved cannot be switched off.
@@ -1222,7 +1222,7 @@ sequenceDiagram
         P->>SH: answer, in words or with a button
     end
     AM->>AU: role write-up (structured fields, never files)
-    AU->>CS: gap check on the write-up, read against the role-dossier contract
+    AU->>CS: gap check on the write-up, read against the role-description contract
     CS-->>AU: parts to reuse, gaps to draft
     OH->>AU: run the Foundry on the write-up (ordin's action)
     AU->>CK: generate the files from the fields, apply the wording rules, check
@@ -1921,6 +1921,7 @@ sequenceDiagram
 ```
 
 - **Trigger:** the person chooses **Share Ordin's memory and knowledge pages with your team** in a Team Knowledge workspace.
+- *Amended in revision 0.99.1 (ADR-141):* in a team workspace nobody presses **Share** or **Get**: the same steps run by themselves (a get at start, on opening, every 5 minutes and before every share; a share 2 minutes after the last change and at quit), with no card once the standing approval is given, or at once from **Sync with the team now**.
 - **Result:** every new, changed and removed fact and page since the last share is in the team folder as one commit, or in one review request; facts awaiting the person's check stay on the computer.
 - **Rules:**
   - The card names the repository and folder and gives counts; it uses no Git word, and says that what is shared stays in the repository's history.
@@ -2406,6 +2407,253 @@ sequenceDiagram
 
 Trigger: the person chooses **Try it here** on a suggestion. Flow: Screens → Self Improvement → Package Catalogue `apply_local_change` (Checker) → runs → Self Improvement scores after 5 runs → `trial_ended` → card: **Raise an issue** (Approval Service → Project Service → GitHub issue) or **Back to the original** (Package Catalogue `reset_to_installed`). Error posture: a failed check refuses the trial; a failed reset leaves the agent marked, with a retry.
 
+### Sequence: From a gap to a change (*added in revision 0.99.42, ADR-153*)
+
+Trigger: a check ends in *shortfall*, the person corrects or rejects a result, no agent fits a request, or two agents read the same documents one after the other; self improvement is on.
+
+```mermaid
+sequenceDiagram
+    participant H as Ordin Host
+    participant SI as Self Improvement
+    participant P as Person
+    participant A as Authoring Service
+    participant G as Agent repository
+    H->>SI: signal (run, agent, kind of work)
+    SI->>H: triage request (quiet turn in the same workspace)
+    H-->>SI: cause, skill, finding in general words
+    SI->>SI: content check, counts, thresholds (fixed code)
+    alt a wish, a missing thing or not clear
+        SI-->>P: nothing, or one short question
+    else a skill or a grouping, seen often enough
+        SI->>P: one card with cause, counts, remedy
+        P->>A: prepare the change
+        alt part of My agents
+            A->>A: builder run, checks, test examples
+            A->>G: one commit that names its change record
+        else part of a shared repository
+            A->>P: full text of the ticket, and who can read it
+            P->>G: ticket (approval card)
+            G-->>A: accepted by someone who may change the repository
+            A->>G: pull request that names the ticket
+        end
+    end
+    SI->>SI: watch the next five runs, offer to undo
+```
+
+Error posture: a triage that fails or times out records the gap as *not clear* and is not repeated; a finding that fails the content check is dropped and its counts are kept; a ticket whose acceptance cannot be verified counts as not accepted; a regrouping that fails for one agent or one workflow changes nothing.
+
 ### Sequence: Add a repository from GitHub (*added in revision 0.79.0, ADR-129*)
 
 Trigger: the person chooses **A code repository on GitHub** in *Add to this workspace*. Flow: Screens → Service API `projects.remote_branches` → Project Service lists the remote's branches (anonymous first, then the person's GitHub sign-in) → the person picks the branch and, optionally, another folder → `projects.start_clone` → Project Service downloads into a hidden partial folder, then renames it into place and records it → Screens poll `projects.clone_progress` → `workspaces.add_link` as a code repository → *Added*. Error posture: any failure or Stop removes the partial folder and links nothing; sign-in needed sends the person to Settings › Sign-ins. On removal: `projects.clone_removal_facts` → keep (default) or `projects.delete_downloaded_copy` to the bin, refused while another workspace links the folder.
+
+### Sequence: Interview the person and build an agent (*added in revision 0.99.15, ADR-142*)
+
+Trigger: the person asks Ordin to make an agent, or to interview them about their role. Flow:
+
+1. Ordin offers the agent builder and, on the person's yes, hands the conversation to it (Ordin Host). The conversation shows one sentence naming the agent builder and the return action. The journal records the hand-over.
+2. The agent builder asks one question per turn. Each answer goes through the authoring tools to the Authoring Service, which files it under its section, recomputes every section's state (missing, partial, complete) and names the next section to ask about. A section is complete only after the person confirms a read-back. Ordin does not answer any question.
+3. The person may pause at any turn. The description is saved in the workspace; a later conversation resumes it, and the Authoring Service recomputes the states from the saved description.
+4. When every required section is complete, the builder reviewer reads the description cold, in its own read-only session. The agent builder asks the person one plain question per finding, for at most two rounds.
+5. On the person's **Build it**, the Authoring Service opens a builder run. Each round: the agent builder drafts parts as structured fields; fixed code writes them and runs the deterministic checks; the builder reviewer judges every part and the whole agent. Failed parts are redrafted in the next round with the reviewer's feedback.
+6. The run ends when every part passes, or stops on the round cap, a criterion failing twice in a row, or a missing fact. The Authoring Service renders the run report.
+7. The person returns to Ordin, or the agent builder hands back when the run ends. Ordin receives a summary and references, and reports the result. Publishing follows ADR-084 unchanged.
+
+Failure branches: the person refuses an answer twice → the interview stops with the open questions listed and nothing is built; a description that contradicts itself about authority → the build stops with both statements quoted; the reviewer cannot start → the run stops and says so, and no part is accepted without a verdict.
+
+### Sequence: Connect LeanIX and keep its pass fresh (*added in revision 0.99.19, ADR-149*)
+
+**Trigger:** the person presses **Connect LeanIX** with their LeanIX page address, or a LeanIX call finds the pass within five minutes of its end, or a LeanIX call finds Ordin holding no pass after a restart. **Result:** Ordin holds a fresh LeanIX pass and renewal pass and LeanIX shows as connected. **Error posture:** an address that fails the check opens no window; a renewal that LeanIX refuses marks LeanIX as needing sign-in, and the window is shown only when the person presses **Sign in again**; a renewal that cannot reach LeanIX is tried again by the next call. *Amended in revision 0.99.21 (ADR-150): renewal is a request Ordin sends, not a reload (C-115 settled).*
+
+```mermaid
+sequenceDiagram
+    participant P as Person
+    participant UI as Settings › LeanIX
+    participant LS as LeanIX Service
+    participant LA as LeanIX Adapter
+    participant W as LeanIX sign-in window
+    participant ID as Identity
+    participant LX as LeanIX
+    P->>UI: address, Connect LeanIX
+    UI->>LS: leanix.connect(address)
+    LS->>LA: connect(address)
+    LA->>LA: check HTTPS, *.leanix.net, workspace segment
+    LA->>W: show the LeanIX page
+    P->>W: signs in (organisation sign-in included)
+    W-->>LA: pass (Bearer JWT, exp) and renewal pass, from the page
+    LA->>LX: one read of the workspace with the pass
+    LA->>ID: keep the address (no secret)
+    LA-->>UI: connected to the workspace
+    Note over LA,LX: later, five minutes before exp
+    LA->>LX: renewal request with the renewal pass (no window, no cookie)
+    LX-->>LA: new pass and new renewal pass, or a refusal
+    LA->>W: write both passes into the window's page storage
+    LA->>ID: refusal: mark LeanIX as needing sign-in
+    Note over LA,W: after a restart of Ordin
+    LA->>W: load the page hidden and read the stored passes (no sign-in)
+```
+
+### Sequence: Change LeanIX with the person's approval (*added in revision 0.99.18, ADR-148*)
+
+**Trigger:** an agent the person allowed to ask for LeanIX changes, or Ordin, calls a LeanIX change tool. **Result:** the change is applied once in LeanIX after the person approves, or nothing is sent. **Error posture:** a change whose outcome is unknown is never sent again; the person is told to check LeanIX.
+
+```mermaid
+sequenceDiagram
+    participant A as Agent
+    participant MF as MCP Front
+    participant LS as LeanIX Service
+    participant LA as LeanIX Adapter
+    participant AP as Approval Service
+    participant P as Person
+    participant LX as LeanIX
+    A->>MF: leanix_change_fact_sheet(id, changes)
+    MF->>LS: call (after the Rules Engine allows the tool)
+    LS->>LA: read the Fact Sheet (name, rev, current lifecycle)
+    LA->>LX: GraphQL query
+    LS->>LA: check the change (revision 0.99.19, ADR-149)
+    LA->>LX: GraphQL mutation with validateOnly true (nothing saved)
+    LX-->>LA: accepted, or errors (LeanIX's reason goes to the agent; no card)
+    LS->>AP: request card ("Change Customer Analytics in LeanIX?", removed phases named)
+    LS-->>A: change_id, waiting_for_you
+    AP->>P: approval card
+    P->>AP: Change in LeanIX
+    AP-->>LS: approval_decided (journal event)
+    LS->>LS: begin external action leanix_change
+    LS->>LA: update_fact_sheet(id, rev, patches)
+    LA->>LX: GraphQL mutation without validateOnly (once)
+    LX-->>LA: factSheet { id rev }
+    LS->>LS: confirm external action; change applied
+```
+
+### Sequence: Publish register changes (*added in revision 0.99.22, ADR-151*)
+
+**Trigger:** the person presses **Publish** in the register view, or an agent at the top register level calls `register` with `publish`. **Result:** the chosen local changes become one new revision of the team's shared register and the items turn *clean*, or nothing is published. **Error posture:** a stale base revision refuses the whole change set and lists the conflicting items; an agent's publish sends nothing until its card is approved, and an edit of the draft before approval withdraws the card.
+
+```mermaid
+sequenceDiagram
+    actor P as Person
+    participant A as Agent
+    participant RS as Register Service
+    participant AP as Approval Service
+    participant SC as Server Connector
+    participant TS as Team Server (Remote API)
+    participant RR as Register Runtime
+    A->>RS: register publish (items, message)
+    RS->>AP: card listing the exact change set
+    P->>AP: Approve
+    AP-->>RS: approval_decided (approved)
+    Note over P,RS: the person's own Publish skips the card
+    RS->>SC: change set (items with base revisions, author, message)
+    SC->>TS: POST /v1/register_shared/publish
+    TS->>RR: apply in one transaction
+    alt every base revision current
+        RR-->>TS: new revision
+        TS-->>SC: revision
+        TS--)SC: team_revision event to connected members
+        RS->>RS: items clean at the new revision
+    else any base revision stale
+        RR-->>TS: refused, conflicts listed, nothing changed
+        TS-->>SC: conflicts
+        RS-->>A: conflicts
+    end
+```
+
+### Sequence: Publish the register to a repository (*added in revision 0.99.41, ADR-151, decision 149; approved by the user 2026-12-28; replaces the one above, which holds for the deprecated team server*)
+
+**Trigger:** the person presses **Publish**, or an agent's publish card is approved. **Result:** the chosen changes are one commit on the team's branch and the items turn *clean*, or nothing is published. **Error posture:** an item that others changed is refused and becomes *conflicting*; a branch that moved is tried again from the start, at most 5 times; a push whose outcome is not known is looked up before anything else is sent; nothing is ever forced.
+
+```mermaid
+sequenceDiagram
+    actor P as Person
+    participant RS as Register Service
+    participant TKS as Team Knowledge Service
+    participant PS as Push Service
+    participant G as Repository
+    P->>RS: Publish (items, message)
+    loop at most 5 attempts
+        RS->>TKS: fetch the place
+        TKS->>G: fetch
+        RS->>RS: check what is new, take it into the draft
+        alt a chosen item is in conflict or breaks a rule
+            RS-->>P: refused, items named, nothing sent
+        else
+            RS->>TKS: one commit, one file for each item
+            RS->>PS: send the commit
+            PS->>G: push, never forced
+            alt arrived
+                PS-->>RS: ok
+                RS-->>P: published, items clean
+            else the branch moved
+                PS-->>RS: moved, begin again
+            else outcome not known
+                RS->>TKS: fetch, is the commit in the branch?
+            end
+        end
+    end
+```
+
+### Sequence: Share through a team server and receive by the feed (*added in revision 0.99.22, ADR-151*)
+
+**Trigger:** a member's desktop shares a workspace item, a memory fact or a knowledge page of a server-carried team workspace. **Result:** every connected member's desktop holds the shared item within 5 seconds on a local network. **Error posture:** later share wins; the replaced version is kept as an earlier version and listed in Team activity; a desktop that was away catches up from its last team revision.
+
+```mermaid
+sequenceDiagram
+    participant D1 as Desktop 1 (Team Carrier)
+    participant TS as Team Server
+    participant D2 as Desktop 2 (Team Carrier)
+    D1->>TS: change set (item, content, base revision)
+    TS->>TS: apply, later share wins, record team revision and Team activity
+    TS-->>D1: team revision
+    TS--)D2: team_revision event
+    D2->>TS: pull from its last team revision
+    TS-->>D2: changed items
+    D2->>D2: apply under the same policy
+```
+
+### Sequence: Answer from team knowledge with on-demand refresh (*added in revision 0.99.22, ADR-151*)
+
+**Trigger:** the Knowledge Query Client of a member's desktop asks the team server a question. **Result:** a merged, ranked, sourced answer within 1 s, with **More found** until 5 s. **Error posture:** a source that cannot be checked is answered from the current graph and named as not refreshed; a document with a restriction of its own, and every document of a source that refuses the server, is withheld.
+
+```mermaid
+sequenceDiagram
+    participant KQC as Knowledge Query Client
+    participant TKN as Team Knowledge Server
+    participant SRC as Team source
+    KQC->>TKN: question (team, deadline)
+    TKN->>SRC: latest commit or modified time of the sources in scope
+    alt unchanged
+        TKN-->>KQC: answer from the graph
+    else changed
+        TKN->>SRC: read the changed documents only
+        TKN-->>KQC: answer by 1 s from the current graph
+        TKN--)KQC: More found (until 5 s)
+    end
+```
+
+### Sequence: Fill the register from LeanIX (*added in revision 0.99.46, ADR-154, decision 154; Approved by the user 2026-12-30*)
+
+**Trigger:** the person chooses **Import from LeanIX…** in the register's menu. **Result:** the chosen items are in the person's draft, or nothing is written. **Error posture:** a stop, a lost connection or an ended sign-in while reading leaves the register as it was; a register that changed after the preview is read again; what is missing in LeanIX is deleted only when the person ticks it.
+
+```mermaid
+sequenceDiagram
+    actor P as Person
+    participant LI as LeanIX Import
+    participant LA as LeanIX Adapter
+    participant LX as LeanIX
+    participant RS as Register Service
+    P->>LI: kinds of items, Read LeanIX
+    loop each kind, page by page
+        LI->>LA: next page
+        LA->>LX: read, with the person's sign-in
+        LX-->>LI: items and relations
+    end
+    LI->>RS: rows
+    RS->>RS: compare field by field with the draft and the last import
+    RS-->>P: new, changed, different in both, gone, left out
+    alt the person confirms
+        P->>RS: Import, with the choices made
+        RS->>RS: write all in one step
+        RS-->>P: what came in and what was kept
+    else the person leaves
+        Note over P,RS: nothing is written
+    end
+```

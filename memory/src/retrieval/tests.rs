@@ -1,6 +1,6 @@
 //! Unit tests for the C6 ranking, gating, and cursor arithmetic (table-driven where ≥3 cases share a
 //! path). The end-to-end pipeline (embed → stage-1 → rerank → recency → gate → page → freshness) is
-//! covered by `tests/features/retrieval.feature` against the real store + wiremock providers.
+//! covered by the retrieval cases of `tests/storage_conformance.rs` on SQLite and PostgreSQL.
 
 use super::*;
 
@@ -96,7 +96,7 @@ fn keyword_terms_tokenises_lowercases_dedupes() {
 /// C6 step 4′ (ADR-020): one search per sub-query in request order — `vec` with its vector, `lex` with
 /// its keyword terms — the first weighted 2.0 and the others 1.0, after one embedding call carrying
 /// only the `vec` texts; a request with no `vec` sub-query embeds nothing.
-#[cfg(feature = "surreal")]
+#[cfg(feature = "sql")]
 #[tokio::test]
 async fn the_stage_one_query_carries_one_search_per_sub_query_the_first_weighted_double() {
     use std::sync::{Arc, Mutex};
@@ -126,9 +126,7 @@ async fn the_stage_one_query_carries_one_search_per_sub_query_the_first_weighted
         }
     }
 
-    let store = crate::store::surreal::Store::new_in_memory(4)
-        .await
-        .unwrap();
+    let (store, _db) = crate::store::sql::test_support::sqlite_storage(4).await;
     let embedder = Arc::new(Embedder::default());
     let engine = RetrievalEngine::new(
         Arc::new(store),

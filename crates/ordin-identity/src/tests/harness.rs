@@ -242,10 +242,23 @@ impl Harness {
             redirect: Some(mock.uri()),
         };
         crate::config::check_config(&config, true).expect("config");
-        match IdentityService::start(config, Some(pool), store, http).await {
+        match IdentityService::start(config, Some(pool.into()), store, http).await {
             Ok(service) => service,
             Err(e) => panic!("start: {e}"),
         }
+    }
+
+    /// The program started again on the same database and secret store (start-up step A.4 runs).
+    pub async fn restarted(&self) -> IdentityService {
+        Self::build(
+            &Setup::default(),
+            &self.dir,
+            self.pool.clone(),
+            &self.mock,
+            &self.browser,
+            &self.keychain,
+        )
+        .await
     }
 
     /// Writes a credential as a completed sign-in would (C.10), for tests that start signed in.

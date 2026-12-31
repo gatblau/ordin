@@ -8,6 +8,7 @@
 // open per workspace (Data Model, `ordin.view.tabs`).
 import type { Component } from 'svelte';
 
+import type { WorkspaceFunction } from '../service-api/types.gen';
 import type { BackendState } from '../store/backend-state.svelte';
 
 export interface ScreenProps {
@@ -22,7 +23,13 @@ export interface ScreenDef {
   id: string;
   /** Message id of the tab title when the opener gives no text title. */
   titleId: string;
+  /** Title message ids of the instances that are screens of their own (`register:radar`), by instance. */
+  // spec: ordin-desktop/components/ScreensModule#SM-RG-11
+  instanceTitles?: Readonly<Record<string, string>>;
   component: Component<ScreenProps>;
+  /** The function the screen belongs to; it is drawn only in a workspace that shows it. */
+  // spec: ordin-desktop/components/ScreensModule#SM-FN-3
+  function?: WorkspaceFunction;
   /** Commands the screen sends; the screen is offered only when the backend answers every one (SM-UP-1). */
   commands?: readonly string[];
 }
@@ -50,6 +57,8 @@ export const SCREEN_IDS = {
   crew: 'crew',
   // spec: ordin-desktop/components/ScreensModule#SM-TW-8
   teamActivity: 'team-activity',
+  // spec: ordin-desktop/components/ScreensModule#SM-AU-3
+  principles: 'principles',
 } as const;
 
 /** Title message ids of the fixed screens, used by the placeholder until a module registers the real one. */
@@ -67,13 +76,14 @@ export const FIXED_TITLES: Readonly<Record<string, string>> = {
   [SCREEN_IDS.telegram]: 'tree-telegram',
   [SCREEN_IDS.slack]: 'tree-slack',
   [SCREEN_IDS.running]: 'tree-running',
-  [SCREEN_IDS.knowledge]: 'tree-knowledge',
+  [SCREEN_IDS.knowledge]: 'tree-wiki',
   [SCREEN_IDS.memory]: 'tree-memory',
   [SCREEN_IDS.approval]: 'screen-approval',
   [SCREEN_IDS.document]: 'screen-document',
   [SCREEN_IDS.run]: 'screen-run',
   [SCREEN_IDS.crew]: 'screen-crew',
   [SCREEN_IDS.teamActivity]: 'screen-team-activity',
+  [SCREEN_IDS.principles]: 'tree-principles',
 };
 
 const registry = new Map<string, ScreenDef>();
@@ -100,10 +110,11 @@ export function registeredScreens(): ScreenDef[] {
   return [...registry.values()];
 }
 
-/** The message id of a screen's title: the registered one, else the fixed one, else `null`. */
+/** The message id of a screen's title: the instance's own, else the registered one, else the fixed one, else `null`. */
 export function titleIdOf(key: string): string | null {
-  const id = parseKey(key).id;
-  return registry.get(id)?.titleId ?? FIXED_TITLES[id] ?? null;
+  const { id, instance } = parseKey(key);
+  const def = registry.get(id);
+  return (instance === null ? undefined : def?.instanceTitles?.[instance]) ?? def?.titleId ?? FIXED_TITLES[id] ?? null;
 }
 
 /** Test support: clears the registry. */

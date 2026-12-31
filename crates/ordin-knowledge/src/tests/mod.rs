@@ -10,11 +10,14 @@ pub(crate) mod logs;
 pub(crate) mod rig;
 
 mod agent_write;
+mod embeds;
 mod errors;
 mod forget;
+mod link_targets;
 mod links;
 mod okf;
 mod pages;
 mod passages;
 mod subject;
 mod team;
+mod vault;

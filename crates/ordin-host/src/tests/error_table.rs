@@ -110,20 +110,21 @@ async fn oh_workspace_unknown() {
     assert_eq!(e.message(), "This workspace isn't here any more.");
 }
 
-// Message empty or over 8,000 characters.
+// Message empty or over 16,384 characters.
+// spec: ordin-desktop/components/OrdinHost#OH-ANS-4
 #[tokio::test]
 async fn oh_message_invalid() {
     let f = fixture().await;
-    for text in [String::new(), "x".repeat(8_001)] {
+    for text in [String::new(), "x".repeat(16_385)] {
         let e = f.host.send_message(f.ws, text, vec![]).await.unwrap_err();
         assert_eq!(e.code(), "OH_MESSAGE_INVALID");
         assert!(!e.retryable());
         assert_eq!(e.message(), "That message is too long; send it in parts.");
     }
-    // 8,000 characters is accepted.
+    // 16,384 characters is accepted.
     f.open().await;
     f.host
-        .send_message(f.ws, "x".repeat(8_000), vec![])
+        .send_message(f.ws, "x".repeat(16_384), vec![])
         .await
         .unwrap();
 }
@@ -743,9 +744,11 @@ async fn oh_path_unknown() {
     assert!(e.message.contains("yes, no"), "{}", e.message);
 }
 
-// Remote agent in a workflow draft.
+// An agent the workspace does not hold, named by a bare id: OH-WF-4 refuses it as input, since the
+// directory holds installed agents only and a remote agent's key cannot be told from an unknown one.
+// spec: ordin-desktop/components/OrdinHost#OH-WF-4
 #[tokio::test]
-async fn oh_remote_agent_in_workflow() {
+async fn oh_unknown_agent_key_in_workflow() {
     let f = fixture().await;
     f.open().await;
     let e = assert_tool(
@@ -758,10 +761,15 @@ async fn oh_remote_agent_in_workflow() {
             }),
         )
         .await,
-        "OH_REMOTE_AGENT_IN_WORKFLOW",
+        "OH_INPUT_INVALID",
         false,
     );
-    assert_eq!(e.message, "Workflows name agents from the library only.");
+    assert!(
+        e.message
+            .starts_with("agent must be a key from this workspace"),
+        "{}",
+        e.message
+    );
 }
 
 // `show` block refused by the catalogue check.
@@ -818,6 +826,33 @@ async fn pkg_instance_not_ready_at_delegate() {
         "PKG_INSTANCE_NOT_READY",
         false,
     );
+    assert!(f.supervisor.tasks.lock().unwrap().is_empty());
+}
+
+// OH-DLG-4: an agent whose update waits is named to Ordin, with what the person does; nothing starts.
+#[tokio::test]
+async fn pkg_instance_not_ready_while_an_update_waits_says_so() {
+    let f = fixture().await;
+    f.open().await;
+    let a = agent("Reader");
+    f.inspector.agents.lock().unwrap().push(a.clone());
+    f.f.always("catalogue.ensure_ready", "PKG_INSTANCE_NOT_READY", false);
+    f.catalogue
+        .update_waits
+        .lock()
+        .unwrap()
+        .push(a.agent_instance_id);
+    let e = assert_tool(
+        f.tool(
+            "delegate",
+            json!({ "agent": a.agent_instance_id.to_string(), "brief": "Read it" }),
+        )
+        .await,
+        "PKG_INSTANCE_NOT_READY",
+        false,
+    );
+    assert!(e.message.contains("Reader's update is waiting"), "{e:?}");
+    assert!(e.message.contains("press Update"), "{e:?}");
     assert!(f.supervisor.tasks.lock().unwrap().is_empty());
 }
 
@@ -1048,10 +1083,14 @@ async fn coding_task_cannot_start() {
         .lock()
         .unwrap()
         .insert(place, (ordin_types::ProjectId::new(), true));
-    f.f.always("projects.start_coding_task", "CODE_WORKTREE_FAILED", false);
+    f.f.always(
+        "projects.start_coding_task",
+        "PROJ_BRANCH_SWITCH_FAILED",
+        false,
+    );
     assert_tool(
         f.tool("delegate", json!({ "agent": a.agent_instance_id.to_string(), "brief": "Fix it", "code_in": "acme/app" })).await,
-        "CODE_WORKTREE_FAILED",
+        "PROJ_BRANCH_SWITCH_FAILED",
         false,
     );
     assert!(f.supervisor.tasks.lock().unwrap().is_empty());
@@ -2747,6 +2786,7 @@ async fn wider_recall_without_answers_is_not_an_error() {
         links: vec![],
         wider: vec![],
         order: vec![],
+        team_unavailable: false,
         wider_status: ordin_memory_service::WiderStatus {
             asked: true,
             reason: ordin_memory_service::WiderReason::Failed,

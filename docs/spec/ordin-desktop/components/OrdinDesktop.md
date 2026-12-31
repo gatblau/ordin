@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-103) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (ADR-115) · amended January 2026 (ADR-072) · amended 2026-01-10 (as-built readings) · amended January 2026 (FU-087, FU-126: write attribution at start, `SessionSetup.paused`; Approved by the user 2026-01-10) · amended January 2026 (Phase 11 reconciliation, SPEC-GAP-3, 5, 7–24; Approved by the user 2026-01-10, OQ-REC-1 to 5 open) · amended January 2026 (bundled agents and the inputs of a local session, closing OQ-REC-5 and OQ-REC-2; Approved by the user 2026-01-10, OQ-REC-6 and OQ-REC-8 open) · amended January 2026 (follow-ups of 2026-01-10: attachments for every run, closing OQ-REC-7; SPEC-GAP-25, 26, 27; OQ-REC-9 resolved; Approved by the user 2026-01-10) · amended January 2026 (Phase 11 follow-ups: SPEC-GAP-28 to 35, FU-138 program side, DSK-REC-33 to DSK-REC-41; Approved by the user 2026-01-10) · amended January 2026 (OQ-REC-10 and OQ-REC-11 resolved, DSK-REC-39 amended, the sources of `workspaces.tree`, DSK-REC-42 to DSK-REC-44; Approved by the user 2026-01-10, OQ-REC-12 and OQ-REC-13 open) · amended January 2026 (OQ-REC-12 resolved, the tree's running items, DSK-REC-45; Approved by the user 2026-01-10, "proceed with recommendations", OQ-REC-13 open) · amended 2026-01-28 (the memory models download on first use, DSK-MD-1 to DSK-MD-12; Approved by the user 2026-01-28) · amended 2026-01-29 (the Knowledge Service's background task at start, DSK-KS-1; Approved by the user 2026-01-29) · amended January 2026 (a team workspace's wiring and team knowledge on by default, DSK-TW-1 to DSK-TW-3, ADR-121; Approved by the user January 2026) · amended January 2026 (the Package Catalogue's notices loop at start, DSK-PKG-1; user decision) · amended January 2026 (the support file holds the last 3 days of logs, DSK-LOG-5; the bundled catalogue is re-read when its contents change, DSK-REC-39a; `app.open_web_page`, DSK-WEB-1; user decision) · amended January 2026 (user decision: Claude Code found by the Setup Assistant's rule, DSK-CC-1; the page `claude_code_install`, DSK-WEB-1; no sentence sends the person to IT, DSK-IT-1) · amended 2026-02-02 (ADR-123: the Copilot CLI is the person's own install; Approved by the user 2026-02-02) · amended 2026-02-11 (missing memory models offered at start, the document agent's memory, DSK-MD-15, DSK-MD-16; user decision) · amended 2026-02-11 (default memory rules, DSK-MEM-2, DSK-MEM-3; user decision) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.92.0
+> **derivedFromHld:** 0.99.13
 > **Crate:** `apps/desktop` (Tauri; package `ordin-desktop`, binary `ordin`) · **Build phase:** 12 · **Programs:** D
 > **Dependencies:** every module listed for D
 
@@ -688,6 +688,7 @@ The approval notification for a server's card reads, in en-GB: title "Northwind 
     | 3.29 | `ordin-craft-toolkit` (5) | `CraftToolkit::new(CraftDeps { journal, registry: MCP Front, rules, files, profile, http, data_root, platform, definitions })` | `register(craft.tool_provider())` |
     | 3.30 | `ordin-confluence` (5) | `ConfluenceAdapter::new(ConfluenceDeps { journal, identity, approvals, files, http, settings, word_to_markdown })` | `journal.subscribe(confluence.event_sink())` |
     | 3.30a | `ordin-jira` (5) | `JiraAdapter::new(JiraDeps { journal, identity, http })` (amended January 2026, ADR-106) | — (no tables, no event sink) |
+    | 3.30b | `ordin-leanix`, `ordin-leanix-service` (feature `leanix`; DSK-LX-1) | `LeanixAdapter::new(LeanixAdapterDeps { identity, window, http })`, then `LeanixService::start(LeanixServiceDeps { adapter, approvals, journal, registry, program: Desktop, agent_names })` | `register(leanix.tool_provider())` (by the step after the row) |
     | 3.31 | `ordin-projects` (5) | `ProjectService::new(ProjectDeps { journal, tool_registry: MCP Front, files, rules, identity, installer: <ServerInstaller> (*late-bound*), streams: <StreamSink> (*late-bound*), settings, data_root })` | `register(projects.tool_provider())` |
     | 3.32 | `ordin-claude-adapter` (5) | `ClaudeLocalAdapter::new(ClaudeAdapterConfig { claude_path, hook_program, app_data_root, profile: Desktop, sign_in: <person's own sign-in>, stop_deadline: 10 s, … }, MCP Front, Hook Relay, Rules Engine, <SessionSetupSource>, None)` | `session_supervisor.register_adapter(claude)` |
     | 3.33 | `ordin-copilot-adapter` (5) | `CopilotLocalAdapter::new(CopilotAdapterConfig { cli_path: copilot_cli, … }, <CopilotPort>, MCP Front, Hook Relay, Rules Engine, Identity, <SessionSetupSource>)` | `register_adapter(copilot)` |
@@ -1982,7 +1983,7 @@ A failure in steps 1 to 4 fails the whole setup, so the run ends `failed` as for
 
 ### Open Questions
 
-- **OQ-REC-6** *The identifiers of the two bundled agents (blocks the build with no switch on: Ordin's conversation).* The Package Catalogue reads each bundled agent from the bundled catalogue by its WorkspaceProfile identifier (PKG-REC-1). The bundled catalogue folder is not in this repository, and no document names Ordin's own agent as a WorkspaceProfile: ADR-027 describes Ordin as "an agent package built with AgentWright". The agent maker's identifier is taken as `urn:ordin:default:workspaces:advisor`, from ADR-083's path `models/@default/workspaces/advisor` and the glossary example of a WorkspaceProfile; it is not read from the folder that ships. **The maintainer must supply:** (1) the `metadata.id` of Ordin's own WorkspaceProfile in the bundled catalogue, in the form `urn:ordin:<publisher>:workspaces:<slug>` (AgentModel.md identifier grammar); (2) confirmation that this part, and the advisor workspace under the identifier above, are in the bundled catalogue the release ships, offered and passing their checks; (3) if Ordin's agent is not yet a part of the bundled catalogue, that part itself. **Recommendation:** supply (1) and (3) as one change to the bundled catalogue; the spec then needs only the one constant filled in. Until then `bundled_instance(BundledAgent::Ordin, …)` answers `PKG_BUNDLED_AGENT_MISSING` and Ordin's conversation does not start; the agent maker is not blocked if (2) holds for it. **Status 2026-01-10:** open; waits for the maintainer. **Resolved 2026-01-10 (identifier):** the user supplied `urn:ordin:default:workspaces:coordinator` as Ordin's own WorkspaceProfile identifier. Still to confirm by the maintainer: that this entry exists in the bundled catalogue the release ships, offered and passing its checks (point 2 above); otherwise `PKG_BUNDLED_AGENT_MISSING` stands.
+- **OQ-REC-6** *The identifiers of the two bundled agents (blocks the build with no switch on: Ordin's conversation).* The Package Catalogue reads each bundled agent from the bundled catalogue by its WorkspaceProfile identifier (PKG-REC-1). The bundled catalogue folder is not in this repository, and no document names Ordin's own agent as a WorkspaceProfile: ADR-027 describes Ordin as "an agent package bundled with the application". The agent maker's identifier is taken as `urn:ordin:default:workspaces:advisor`, from ADR-083's path `models/@default/workspaces/advisor` and the glossary example of a WorkspaceProfile; it is not read from the folder that ships. **The maintainer must supply:** (1) the `metadata.id` of Ordin's own WorkspaceProfile in the bundled catalogue, in the form `urn:ordin:<publisher>:workspaces:<slug>` (AgentModel.md identifier grammar); (2) confirmation that this part, and the advisor workspace under the identifier above, are in the bundled catalogue the release ships, offered and passing their checks; (3) if Ordin's agent is not yet a part of the bundled catalogue, that part itself. **Recommendation:** supply (1) and (3) as one change to the bundled catalogue; the spec then needs only the one constant filled in. Until then `bundled_instance(BundledAgent::Ordin, …)` answers `PKG_BUNDLED_AGENT_MISSING` and Ordin's conversation does not start; the agent maker is not blocked if (2) holds for it. **Status 2026-01-10:** open; waits for the maintainer. **Resolved 2026-01-10 (identifier):** the user supplied `urn:ordin:default:workspaces:coordinator` as Ordin's own WorkspaceProfile identifier. Still to confirm by the maintainer: that this entry exists in the bundled catalogue the release ships, offered and passing its checks (point 2 above); otherwise `PKG_BUNDLED_AGENT_MISSING` stands. **Amended 2026-12-23 (Approved):** the agent maker is the agent builder, `urn:ordin:default:workspaces:agent-builder` (PackageCatalogue.md PKG-AB-1, user decision 2026-12-23); the `advisor` identifier above was never in a shipped catalogue.
 - **OQ-REC-7** *Attachments of runs that are not tasks.* `StartRequest.attachments` is filled for tasks and for crew rounds (their input artefacts), but the `SessionSetupSource` receives only `run_id` and `agent_instance_id`, and the Session Supervisor keeps the attachments only in the task row. Options: (a) both adapters' `SessionSetupSource::session_setup` gains the start request's attachments as a third argument, `attachments: &[ArtefactId]`, copied from `StartRun.attachments`, and DSK-REC-26 step 1 reads that list for every origin (a change to `ClaudeLocalAdapter.md`, `CopilotLocalAdapter.md` and both programs); (b) keep the task row as the only source; a crew member then reads its inputs through its tools (the brief already names each input's location, CrewOrchestrator.md step 2). **Recommendation:** (a): the start request already carries the list for every origin, and one added argument is cheaper than members that cannot read the documents the crew was given. Blocks only crew members' direct access to their input documents; tasks work now. **Resolved 2026-01-10:** the user chose (a), crew members receive the documents they are given as attachments, not only tasks; specified as DSK-REC-29 with ClaudeLocalAdapter.md CLA-REC-2 and CopilotLocalAdapter.md CPA-REC-1 (Approved by the user 2026-01-10).
 - **OQ-REC-8** *Package-declared tool servers.* To start a server a package declares, three things are missing: the program and arguments to run (`McpServerDecl` has neither), a trust decision on that program (today only ordin's trusted, pinned programs run outside the sandbox, ADR-037), and the credential card of SA-CRED-01. Options: (a) the Agent Model's `McpServerDecl` gains `command` and `args`, the Checker's trust policy decides on the program, and an owner (the Identity and Credentials service is the candidate) gains the SA-CRED-01 card; (b) packages never start their own programs on the desktop, and an agent's tool servers are always ordin's own. **Recommendation:** decide (a) or (b) before any agent repository publishes an agent that relies on its own server; until then the limit of DSK-REC-28 holds. A yes to (a) is a change to four component specs; (b) closes the question with no build work. Blocks agents whose work depends on a server their package declares. **Status 2026-01-10:** open; the user accepted the recommendation: (a) or (b) is decided before any agent repository publishes an agent that depends on its own server.
 
@@ -2622,7 +2623,7 @@ Feature: Missing memory models are offered at start (DSK-MD-15)
 
 - **DSK-MEM-2 Default rules.** In `SupervisorHost::run_starting`, an agent instance whose package declares no memory part (`memory_contract` → `None`) gets `AgentMemoryRules { retains: [], excludes: ["secrets"], max_age_days: Some(365), store_location: "local" }` instead of none: any class may be kept except `secrets`, for 365 days. A memory part replaces the defaults entirely. A failure setting them is logged `desktop.memory_rules_failed { code }` as for a declared part, and the run starts.
 - **DSK-MEM-3 The brief asks.** The bundled coordinator's System Role (`ordin-agents`, `workspaces/coordinator/system-role.md`, "Handing work to an agent") adds a fifth part to every brief whose work reads documents: keep the documents' facts, decisions and open questions in memory, one claim each, with the document they came from. Ordin does not write the agent's facts itself; it recalls them to answer.
-- **DSK-PLAN-1 The brief asks for a plan when the work has stages** *(amended February 2026, the user's review of the progress card: "Actions taken so far" gives no sense of how far along the work is; user decision: Ordin decides whether a plan is needed from the request)*. The bundled coordinator's System Role ("Handing work to an agent") adds a sixth part to a brief whose work has more than one stage — it reads several documents, reads and then writes, compares, drafts, or is something the person expects to take minutes: "Plan first: state 3 to 7 steps in the person's words with `plan`, then mark each step now when you start it and done when it is finished." A brief for one question about one document has no such part. The agent's steps then reach the progress card through the MCP Front's `plan` tool (MCP-PLAN-START, MCP-PLAN-REMIND), whatever its harness. *Status: Approved by the user, February 2026 ("approve phase 3 as written, build it"). Source: plan 10 Phase 3.*
+- **DSK-PLAN-1 The brief asks for a plan when the work has stages** *(amended February 2026, the user's review of the progress card: "Actions taken so far" gives no sense of how far along the work is; user decision: Ordin decides whether a plan is needed from the request)*. The bundled coordinator's System Role ("Handing work to an agent") adds a sixth part to a brief whose work has more than one stage — it reads several documents, reads and then writes, compares, drafts, or is something the person expects to take minutes: "Plan first: state 3 to 7 steps in the person's words with `plan`, then mark each step now when you start it and done when it is finished." A brief for one question about one document has no such part. The agent's steps then reach the progress card through the MCP Front's `plan` tool (MCP-PLAN-START, MCP-PLAN-REMIND), whatever its harness. *Status: Approved by the user, February 2026 ("approve phase 3 as written, build it"). Source: plan 10 Phase 3.* *(Amended 2026-12-08: the Ordin Host now adds the sentence to every task it starts, OrdinHost.md OH-PLF-2; this rule stays for Ordin's own briefs.)*
 
 ```gherkin
 Feature: Default memory rules (DSK-MEM-2)
@@ -3865,3 +3866,867 @@ Scenario: Edge — the main Applications folder is not writable and holds an old
   When the person chooses Move ordin
   Then the copy is ~/Applications/ordin.app and the older copy in /Applications is left in place
 ```
+
+## Amendment 2026-12-11 — The app's switch starts on (DSK-DR-1) (ADR-140; Approved 2026-12-11)
+
+> **Status:** Approved by the user 2026-12-11 ("approve, most capable, run /breakdown"). Source: RFC 30, HLD ADR-140 item 1 (revision 0.98.0). **derivedFromHld:** 0.98.0. Amends DSK-AU-1 and DSK-AU-3 (not yet built).
+
+- **DSK-DR-1** `AutonomyPreferences::default()` is `enabled: true`. A preferences file without the `autonomy` key, a new install and an upgrade read `enabled: true`. A file holding `enabled: false` keeps it. DSK-AU-3's refusal of `workspaces.set_autonomy { on: true }` while the app's switch is off is kept.
+
+```gherkin
+Feature: The app's switch starts on (DSK-DR-1)
+  Scenario: A new install answers for the person
+    Given no preferences file
+    When the program starts
+    Then set_autonomy_enabled(true) is called before the first crew can start
+  Scenario: A person's off is kept
+    Given the preferences file holds autonomy.enabled false
+    When the program starts
+    Then set_autonomy_enabled(false) is called
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-12 — A team workspace stays in step by itself (DSK-TW-SY-1 to DSK-TW-SY-4) (TeamKnowledgeService.md TW-SY-1 to TW-SY-15; ADR-141; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("yes to all recommendations, then run /breakdown"), after the Phase 6 audit of 2026-12-12 passed; ADR-141 approved 2026-12-12 ("approve, run /spec"). **derivedFromHld:** 0.99.1. Amends DSK-TW-2, DSK-TW-3 and step 10.3; every other rule stays in force.
+>
+> Evidence read: DSK-TW-1 to DSK-TW-3 (row 3.41a, the hub-trait table); step 10 (*Quit*: 10.3 runs `Core::shutdown`, which closes the Command Bridge, stops sessions, shuts services down and cancels the core's shutdown token, which stops the Team Knowledge Service's `run`); OrdinHost.md `workflows.list`, `workflows.export`, `workflows.import`, `workflows.save`, `workflows.remove` (steps 20, 24, 25, 26); `ordin_types::yaml::read_restricted` (OrdinHost.md step 26.2).
+
+- **DSK-TW-SY-1 Delegations added** (row 3.41a):
+
+  | Trait (owner) | Methods → implementation | Row |
+  |---|---|---|
+  | `TeamWorkspaces` (Team Knowledge Service), additions | `survey_local_folder`, `copy_local_folder`, `make_team_documents_folder`, `team_documents_folders`, `unsent_documents`, `read_document`, `store_team_document`, `remove_team_document`, `mark_documents_sent` → the Workspace Service's methods of the same names (WorkspaceService.md WS-SY-1 to WS-SY-5), one for one | 3.41a |
+  | `TeamWorkflows` (Team Knowledge Service), new | `list` → the Ordin Host's `workflows.list(ws)`, every page, keeping entries whose `latest_version` is `Some`; `export(workflow, version)` → `workflows.export(workflow, version)`'s `yaml`; `take` first reads the file as OrdinHost.md step 26.2 does: `read_restricted::<serde_json::Value>(&yaml, 262_144)`, `format` > 3 → `WFF_FORMAT_NEWER`, format 3 → `serde_json::from_value::<WorkflowFile>` (a failure → `WFF_FILE_MALFORMED`); then `take(ws, None, …)` → `workflows.import(ws, "team.workflow.yaml", yaml)` for its `workflow_id`, then `workflows.save(workflow_id, None, file, note)`; `take(ws, Some(id), …)` → `workflows.save(id, Some(<latest_version>), file, note)`; formats 1 and 2 → `WFF_FORMAT_UNSUPPORTED` (a team folder holds only what OrdinHost.md step 25 writes, format 3); `remove(id)` → `workflows.remove(id, true)` | 3.41a |
+  | `TeamPush` (Team Knowledge Service), additions | `propose_team_sync` → `PushService::propose_team_sync`; `publish_result_standing` → `PushService::publish_copy_standing` (PushService.md PSH-SY-2, PSH-SY-3) | 3.41a |
+
+  `TeamKnowledgeDeps` gains `workflows` with this implementation.
+- **DSK-TW-SY-2 Quit shares first.** Step 10.3 gains one item before `command_bridge.close()`: `team_knowledge.share_before_quit(Duration::from_secs(10))`, awaited. It does not run for `QuitReason::OperatingSystemEnding` (step 10.5), where the system may stop ordin part-way; the changes are then shared by the first cycle after the next start. The smoke-test bound of Playbook §7.3 (quitting with nothing running ends within 3 s) holds when no team workspace has a change waiting; with one waiting, quitting takes at most 10 s more.
+- **DSK-TW-SY-4 The team folder's agents** (TeamKnowledgeService.md TW-SY-15; CatalogueService.md CAT-TA-1 to CAT-TA-5). `TeamAgents` additions (row 3.41a): `add_team_source(f)` → `CatalogueService::add_team_source(TeamAgentSource { host, repository, branch, folder })`; `remove_team_source(f)` → `CatalogueService::remove_team_source`; `refresh_team_source(f)` → `repository_by_ref(<its Address>)` then `fetch_now(Some(id))`; `find_in_team_source(f, id, version)` → `repository_by_ref(<its Address>)` (`None` → `NotInYourRepositories`) then `find_part(repo, PartKind::WorkspaceProfile, id, Some(version))`, else with `None` (`Ok` → `Available`, `Err` → `NotInYourRepositories`); `agent_files(ws, agent)` → `PackageCatalogue::agent_identity(agent)` then `repository_by_ref` and `find_part` for its part, then `CatalogueService::agent_files(part_id)`, its `AgentFormat` written `"ordin"` or `"apm"`. `add_agent` for an agent found in the team source uses that part id, as DSK-TW-2's `add_agent` does.
+- **DSK-TW-SY-3 Commands.** `DesktopServiceApi` (row 3.48) answers the five commands of ServiceApi.md SVC-TW-SY-1 over the module: `team_knowledge.sync_now` → `TeamKnowledgeService::sync_now`, `pause_sync`, `resume_sync`, `keep_in_step`, `copy_folder` likewise.
+
+```gherkin
+Feature: Desktop program — a team workspace stays in step (DSK-TW-SY)
+
+  Scenario: Happy path — a change waiting is shared on quit (DSK-TW-SY-2)
+    Given team workspace W has a change marked 20 seconds ago and its standing approval is approved
+    When the person quits ordin
+    Then share_before_quit runs before the Command Bridge closes
+    And the program exits within 10 seconds more than without the change
+
+  Scenario: Edge case — the operating system ends the session (DSK-TW-SY-2)
+    Given team workspace W has a change waiting
+    When the operating system ends the session
+    Then share_before_quit is not called
+
+  Scenario: Happy path — a colleague's workflow becomes a new workflow (DSK-TW-SY-1)
+    When TeamWorkflows::take is called with no existing workflow and a format 3 file "Clause check"
+    Then workflows.import and workflows.save run and the workflow is saved as version 1
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-12 — Dashboards for the team folder (DSK-TW-SY-5) (ADR-141 revision 0.99.2; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("option 3, amend the design and spec"). **derivedFromHld:** 0.99.2. Source: ADR-141 as amended in revision 0.99.2 (decision 105): a team workspace's dashboards travel in the team folder with what makes them and their newest report, a colleague sees the numbers with their sources and who refreshed them, and the one sync card says the numbers are shared.
+
+- **DSK-TW-SY-5 `TeamDashboards`.** The program implements TeamKnowledgeService.md's `TeamDashboards` over the Journal: `list` → `list_dashboards(ws)` with each dashboard's newest report as a `TeamReport` (JA-TD-3; a report made here gets `refreshed_by` empty, which the Team Knowledge Service fills with the person's login, TW-SY-16 step 2); `keep` → `keep_team_dashboard`; `remove` → `remove_dashboard`. A `JournalError` → `TeamDashboardError { code, retryable }`. `dashboards.export`'s `newest_dashboard_report` (DSK-DBX-1) reads the newest report by JA-TD-3.
+
+## Amendment 2026-12-12 — Answering a dashboard's newest report (DSK-TW-SY-6) (ServiceApi.md SVC-TW-SY-5; JournalAndArtefactStore.md JA-TD-3; ADR-141 revision 0.99.2; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("yes to all three", closing SPEC-GAP-46 and SPEC-GAP-47 found by plan 42 Phase 10). **derivedFromHld:** 0.99.2. Source: ADR-141 as amended in revision 0.99.2 (decision 105): a colleague sees a dashboard's numbers with who refreshed them, and the later share wins with the earlier change listed. Additive; every other rule stays in force.
+
+- **DSK-TW-SY-6 `dashboards.newest_report`.** The program answers it with the report DSK-TW-SY-5's `newest_dashboard_report` reads (JA-TD-3): a report of a refresh here → `NewestReport { .., refreshed_by: null }`; the team report → `refreshed_by` its login; neither → `{ report: null }`. The dashboard not found → `JRNL_NOT_FOUND`; any other `JournalError` → its code, as every Journal read is answered.
+
+## Amendment 2026-12-14 — Minutes for the team folder (DSK-TW-SY-6) (decision 119, revision 0.99.13; TeamKnowledgeService.md TW-SY-31, TW-SY-32; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("yes, add items 1 to 4 and minutes"). **derivedFromHld:** 0.99.13.
+
+- **DSK-TW-SY-6 `TeamMinutes`.** The program implements TeamKnowledgeService.md's `TeamMinutes` over the Journal, in every build: `list` → every page of `list_minutes(ws)` with each minutes' title, source, source name, body, kept and edited times; `keep(ws, None, file)` → `keep_minutes` with the file's title, source, source name and body (no recording, no run); `keep(ws, Some(id), file)` → `update_minutes_body` with the file's body at the stored revision; `remove` → `remove_minutes`. A `JournalError` → `TeamMinutesError { code, retryable }`.
+
+## Amendment 2026-12-15 — The reviewer is not bundled; the builder in builds for the test feed (DSK-SA-1, DSK-SA-2) (ADR-143; Approved)
+
+> **Status:** Approved by the user 2026-12-15 ("apply recommendations"). **derivedFromHld:** 0.99.16. Amends DSK-REC-24a. Counterparts: PackageCatalogue.md PKG-SA-6; phase-5-playbook.md PB-SA-1.
+
+- **DSK-SA-1** `bundled_agents()` is `[Ordin]`, plus `AgentMaker` with the `authoring` switch; `BuilderReviewer` is no longer in it. The authoring row gives the host no reviewer instance.
+- **DSK-SA-2** *(amended 2026-12-31, decision 158)* Every release build, for the test feed and for the real feed, has the `authoring` switch on (phase-5-playbook.md PB-SA-1). A build without the switch can't open saved data written by a build with it: the Journal answers `JRNL_SCHEMA_NEWER` for the module `authoring`.
+
+**Gaps:** None.
+
+## Amendment 2026-12-16 — Web reading for an agent that declares it (DSK-WR-1) (ADR-144; Approved 2026-12-16)
+
+- **DSK-WR-1 `SessionSetup.web_reading`.** After `shell_allowed` (DSK-REC-27), the program sets `setup.web_reading` to the agent's `PackageModel.web_reading` (PackageInspector.md PI-WR-1), read with `inspector.model(agent_instance_id)`. A failed read is `false`, logged `web_reading_unread` at `warn` with `run_id` and `code`; the session still starts, without web reading.
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| The model read for `web_reading` fails | `Ok`; `web_reading = false` | logged `web_reading_unread` | the session runs without web reading |
+
+```gherkin
+Feature: Web reading at session start (DSK-WR-1)
+  Scenario: Happy path — the agent builder
+    Given an installed agent whose model has web_reading true
+    When its session is set up
+    Then SessionSetup.web_reading is true
+  Scenario: Edge — an agent that does not declare it
+    Given an installed agent whose model has web_reading false
+    Then SessionSetup.web_reading is false
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-16 — Web search for an agent that declares it (DSK-WS-1) (ADR-146; Approved by the user 2026-12-16)
+
+- **DSK-WS-1 `SessionSetup.web_search`.** Read with `web_reading` (DSK-WR-1) from the same `inspector.model(agent_instance_id)`: the program sets `setup.web_search` to the agent's `PackageModel.web_search` (PackageInspector.md PI-WS-1). A failed read is `false` for both, logged `web_reading_unread` at `warn` with `run_id` and `code`; the session still starts, without web tools.
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| The model read fails | `Ok`; `web_reading = false`, `web_search = false` | logged `web_reading_unread` | the session runs without web tools |
+
+```gherkin
+Feature: Web search at session start (DSK-WS-1)
+  Scenario: Happy path — an agent that searches
+    Given an installed agent whose model has web_search true
+    When its session is set up
+    Then SessionSetup.web_search is true
+  Scenario: Edge — an agent that does not declare it
+    Given an installed agent whose model has web_search false
+    Then SessionSetup.web_search is false
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-17 — The memory watchdog (DSK-MW-1 to DSK-MW-9) (ADR-147; Approved by the user 2026-12-17, "approve all three, build it")
+
+Module `apps/desktop/src/memory_watch.rs`, started in step 4 with the core's shutdown token when the Session Supervisor and the Journal are constructed. 1 GiB = 1,073,741,824 bytes; "MB" in logs and on screen is 1,048,576 bytes.
+
+- **DSK-MW-1 Reading.** Every `SAMPLE_EVERY` (10 s) the watchdog asks its `Sampler` for one `Reading { own_pid, physical_bytes, processes: Vec<ProcessReading { pid, parent, name, bytes }> }`: Ordin's own process and every descendant. `bytes` is the footprint: macOS `proc_pid_rusage(RUSAGE_INFO_V2).ri_phys_footprint`, descendants found with `proc_listchildpids`; Windows `GetProcessMemoryInfo` `PrivateUsage`, descendants from a `CreateToolhelp32Snapshot` parent map; Linux `/proc/<pid>/statm` resident pages, descendants from `/proc/<pid>/stat`. `physical_bytes` is `hw.memsize`, `GlobalMemoryStatusEx.ullTotalPhys` or `_SC_PHYS_PAGES × page size`. A process that cannot be read is left out; a reading of none at all is skipped and logged `memory.unreadable` at most once per hour. `name` is the executable's file name only: any folder before the last `/` or `\` is removed and it is cut to 64 characters. Nothing is logged while the total is below `HIGH_BYTES`. The webview on macOS is a system service, not Ordin's child, and is not counted.
+- **DSK-MW-2 Sessions.** An agent harness adapter registers its CLI's process id with `ordin_types::process_labels::register(pid, run_id, agent)` when it spawns it (Claude Code: `agent` is the session's `plugin_name`). Each descendant belongs to the session of its nearest registered ancestor. A *unit* is one session with every process under it, or one other direct descendant of Ordin with every process under it. Labels of processes no longer read are forgotten.
+- **DSK-MW-3 Log at 2 GiB.** `HIGH_BYTES` = 2 GiB, `STEP_BYTES` = 2 GiB. When the total reaches the next level (first `HIGH_BYTES`), one `memory.high` is logged at `warn` with `total_mb`, `level_mb`, `rate_mb_per_min` (growth since the previous `memory.high`, 0 for the first), `processes` (JSON array, largest first, at most 40: `{ name, pid, mb, run_id?, agent? }`) and `counters` (DSK-MW-4); the next level is the multiple of `STEP_BYTES` above the total. A single process at 2 GiB is covered: the total includes it. When the total falls below `HIGH_BYTES` every level, the snapshot and the banner are re-armed.
+- **DSK-MW-4 Counters.** `{ sessions_running, tasks_alive, log_events_60s: { <event name>: count } }`: the Session Supervisor's running local sessions, the tokio runtime's alive tasks, and the names of the log events of the last 60 s with their counts from an in-memory ring kept by a tracing layer (at most 20,000 entries, at most 50 names reported, most frequent first). Only event names are kept, never their fields.
+- **DSK-MW-5 Snapshot at 4 GiB.** `SNAPSHOT_BYTES` = 4 GiB. Once per climb, `memory-<YYYYMMDDTHHMMSSZ>.json` is written to the logs folder: `{ "format": 1, "time", "total_mb", "physical_mb", "allocator": "system", "processes", "counters" }` as DSK-MW-3. At most the 5 newest snapshot files are kept; older ones are deleted. A failed write is logged `memory.snapshot_failed` with `io_kind` and the watchdog carries on. DSK-LOG-5's support file appends, after the log lines, one record `{ "record": "memory_snapshot", "file", "snapshot" }` per snapshot file (files over 1 MB or not JSON: `{ "record": "memory_snapshot_unreadable", "file" }`).
+- **DSK-MW-6 Protect.** The protect level is `min(PROTECT_CAP_BYTES = 6 GiB, physical / 2)`. Once per climb past it, the program appends the event `memory_alert` (ServiceApi.md SVC-MW-1) with `level: high` naming the largest unit: `kind: agent_session` with `run_id` and `agent`, `kind: helper` with `name`, or `kind: ordin` when Ordin's own process is larger than every unit. When the total falls below the protect level after an alert, `memory_alert { level: clear }` is appended.
+- **DSK-MW-7 Critical.** At a total of `CRITICAL_SHARE` = 75 % of `physical_bytes`, the watchdog stops the largest unit: a session through `SessionSupervisor::cancel(run_id)` (the `runs.stop` path), any other unit by ending its root process (SIGKILL; `TerminateProcess` on Windows). Ordin's own process id is never ended, and a process id not in the reading is never ended. It logs `memory.critical_stopped` at `warn` with `pid`, `name`, `mb`, `run_id?`, `agent?` and appends `memory_alert { level: critical_stopped }` with the same unit. After a stop, the next stop waits until a later reading is still critical (at most one stop per reading). When only Ordin's own process is left, nothing is stopped and `memory.critical_nothing_to_stop` is logged once per climb.
+- **DSK-MW-8 Injectable.** `Watch::new(Rules, sampler, counters, stopper, events)`; `Rules::default()` holds the values above; tests pass a fake sampler, a fake stopper and a recording event sink. `Watch::step()` handles one reading.
+- **DSK-MW-9 Release the memory models (amended 2026-12-17, user decision).** Once per climb, at the first critical reading (DSK-MW-7) and before any unit is stopped, the watchdog calls `Stopper::release_models()` on a blocking thread and logs `memory.models_released { released }` at `warn`. The program's stopper calls `ordin_memory_service::release_models()`, which drops the loaded embedding and reranking models of every memory service in the process (MemoryService.md MEM-MD-7). A model whose lock a running call holds is skipped (`try_lock`, never waiting; an ONNX Runtime call cannot be interrupted) and is dropped later by the idle check. The next recall or remember loads the model again. Releasing happens again only after the total falls below `HIGH_BYTES`. Reason: on 2026-12-17 Ordin's own process grew past 30 GB after the models loaded for a recall, and with nothing else to stop the watchdog could only log.
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| No process can be read | reading skipped | logged `memory.unreadable` (once an hour) | — |
+| The snapshot cannot be written | watchdog continues | logged `memory.snapshot_failed { io_kind }` | — |
+| Stopping a run fails | watchdog continues | logged `memory.stop_failed { run_id }` | — |
+| The largest unit is Ordin itself at critical | nothing stopped | logged `memory.critical_nothing_to_stop` | — |
+| No model is loaded, or every loaded one is in use | nothing released | logged `memory.models_released { released: false }` | — |
+| The `memory_alert` append fails | watchdog continues | logged `memory.event_failed` | — |
+
+```gherkin
+Feature: The memory watchdog (DSK-MW-1 to DSK-MW-8)
+  Scenario: Happy path — quiet while normal
+    Given Ordin and its sessions use 300 MB
+    Then nothing is logged
+  Scenario: Happy path — one warning per 2 GiB step
+    When the total rises through 2.1, 2.5 and 4.2 GiB
+    Then memory.high is logged twice, at the 2 GiB and 4 GiB levels
+  Scenario: Happy path — the snapshot is written once and saved for support
+    When the total passes 4 GiB twice in one climb
+    Then one memory-<time>.json is in the logs folder
+    And the support file holds a memory_snapshot record for it
+  Scenario: Edge — the banner at the protect level
+    Given a computer with 8 GiB
+    When an agent session takes the total past 4 GiB
+    Then memory_alert level high names that session's agent and run
+  Scenario: Error — critical stops the largest session, never Ordin
+    Given a computer with 8 GiB and Ordin itself at 1 GiB
+    When a session reaches 6 GiB
+    Then that run is stopped and memory.critical_stopped is logged
+    And Ordin's own process is never ended
+  Scenario: Edge — names carry no folders
+    Given a process named "/Users/ann/secret/claude"
+    Then logs and snapshots name it "claude"
+  Scenario: Happy path — critical releases the memory models first
+    Given a computer with 8 GiB and a session taking the total past 6 GiB
+    When the reading is critical
+    Then the memory models are released and memory.models_released is logged
+    And then the session is stopped
+    And a later critical reading in the same climb does not release them again
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-23 — The first memory warning at 3 GiB (DSK-MW-3a) (user decision 2026-12-23; Approved by the user 2026-12-23)
+
+- **DSK-MW-3a The first level.** Replaces `HIGH_BYTES` = 2 GiB in DSK-MW-3 with `HIGH_BYTES` = 3 GiB. `STEP_BYTES` stays 2 GiB, so the levels are 3 GiB, then every multiple of 2 GiB above the total (4, 6, 8 GiB). Re-arming happens when the total falls below 3 GiB. DSK-MW-5, DSK-MW-6, DSK-MW-7 and DSK-MW-9 are unchanged; DSK-MW-9's "below `HIGH_BYTES`" now means below 3 GiB.
+- **Reason.** Meeting minutes is on by default, and loading its transcription model is ordinary use. On Windows, 2026-12-23, `ordin.exe` stepped from 157 MB to about 2.1 GB (working set) in four seconds when transcription began, stayed flat, and fell back to 155 MB when it ended; the watchdog counted 2,536 MB for `ordin.exe` and 2,732 MB in total. At 2 GiB every person who records a meeting gets a warning about normal use. 3 GiB sits above that peak; a leak still passes it.
+
+```gherkin
+Feature: The first memory warning at 3 GiB (DSK-MW-3a)
+  Scenario: Happy path — meeting minutes at its normal peak logs nothing
+    When the total rises to 2.7 GiB and stays there
+    Then memory.high is not logged
+  Scenario: Happy path — one warning at 3 GiB, the next at 4 GiB
+    When the total rises through 3.1, 3.5 and 4.2 GiB
+    Then memory.high is logged twice, at the 3 GiB and 4 GiB levels
+  Scenario: Edge — re-armed below 3 GiB
+    Given memory.high was logged at 3 GiB
+    When the total falls to 2.5 GiB and rises to 3.2 GiB
+    Then memory.high is logged again at the 3 GiB level
+```
+
+## Amendment 2026-12-18 — Open a web link from Markdown text in the browser (DSK-OL-1, DSK-OL-2) (user decision 2026-12-18; Approved by the user 2026-12-18)
+
+> **Status:** Approved by the user 2026-12-18 (web links in the Markdown text Ordin draws are explicit and clickable). Counterpart: ScreensModule.md SM-WBL-1 to SM-WBL-3. Every section above stays in force except where this amendment changes it.
+>
+> Evidence read: `apps/desktop/src/service_api.rs` (`app_open_slack_link`, `app_open_web_page`, `files_show_in_folder`, the dispatch arms); `apps/desktop/src/window.rs` (`Opener`, whose `UrlOpener::open` calls `tauri-plugin-opener`'s `open_url`, passed in `CoreInputs` as `url_opener`); `crates/ordin-service-api/src/catalogue/rows.rs` and `catalogue/mod.rs` (`PERSON_ONLY_COMMANDS`); DSK-WEB-1 and DSK-SIF-1 (person-only commands and their refusals).
+
+- **DSK-OL-1 `app.open_link`.** A person-only command (in `PERSON_ONLY_COMMANDS`), scope `Local`, effect Change, budget *interactive*, input `{ "url" }`, answer `{}`. The Service API refuses the input with `SVC_INPUT_INVALID` at `/input/url` unless `url` is at most 2,048 bytes, parses as an absolute URL, has the scheme `http` or `https` and has a host (`ordin_service_api::commands::is_web_link`). The program checks the same rule again before opening anything; an address that fails it is refused with `DSK_LINK_REFUSED`, logged `warn` `link_refused`, and nothing is opened. A passing address is opened once in the person's default browser through the existing `UrlOpener` port (`Opener`, `tauri-plugin-opener` `open_url`), never inside Ordin's window.
+- **DSK-OL-2 Refusals and logging.** When the operating system does not open the browser, the answer is `CRED_BROWSER_FAILED` (retryable, action `try_again`), logged `warn` `link_open_failed` with the address's host only. No log line carries the full address, its path or its query. Without a `UrlOpener` (a program built with no window) the answer is the module's `not_wired` refusal, as for `app.open_web_page`.
+
+```gherkin
+Feature: Open a web link in the browser (DSK-OL)
+
+  Scenario: Happy path — a web address opens once in the browser (DSK-OL-1)
+    When app.open_link { url: "https://www.thoughtworks.com/radar/faq" } is called
+    Then the opener is called once with that address and the answer is {}
+
+  Scenario: Error — another kind of address is refused (DSK-OL-1)
+    When app.open_link is called with "javascript:alert(1)", "file:///etc/passwd" or "docs/a.md"
+    Then it fails and the opener is not called
+
+  Scenario: Error — the browser does not open (DSK-OL-2)
+    Given the opener returns an error
+    Then it fails with CRED_BROWSER_FAILED and the log line holds the host, never the address
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-18 — Wiring LeanIX (DSK-LX-1) (ADR-148; Approved; step 1 amended by DSK-LX-2, ADR-149)
+
+> Approved by the user 2026-12-18. derivedFromHld: 0.99.18. ADR-148. **Amended 2026-12-22 (plan 45 FU-008 catch-up; Approved by the user 2026-12-22):** the start-up table of Internal Logic step 3 gains row 3.30b, after row 3.30a (Jira), for the LeanIX Adapter and then the LeanIX Service; `CoreInputs.leanix_window` carries the shell's sign-in window, and `NoSignInWindow` stands in when none is given.
+
+- **DSK-LX-1** With Cargo feature `leanix` (added to the §9 switch list), the desktop program does the following:
+  1. Builds `LeanixAdapter::new` with Identity and the shared HTTP client.
+  2. Registers `LeanixService::migrations()` with the Journal's registry.
+  3. Starts `LeanixService::start` after the Approval Service, and registers `tool_provider()` with the MCP Front.
+  4. Routes the seven `leanix.*` commands to the service.
+  5. Calls `LeanixService::workspace_removed` when the Workspace Service removes a workspace, beside `MinutesService::workspace_removed`.
+  6. Calls `shutdown` in the graceful-shutdown order before the Journal closes.
+
+  Without the feature, none of these crates is built and no LeanIX entry is drawn.
+
+  **Row number and window (2026-12-22).** The start-up table of Internal Logic step 3 numbers this wiring **3.30b**: the row builds the LeanIX Adapter (step 1), then starts the LeanIX Service (step 3), after row 3.30a (Jira) and before row 3.31; `tool_provider()` is registered with the MCP Front by the step after the row. With feature `leanix`, `CoreInputs` carries `leanix_window: Option<Arc<dyn ordin_leanix::SignInWindow>>`, the window of DSK-LX-2 that the shell makes. When it is `None` (the program started without a shell window, as in the tests), step 1 passes `NoSignInWindow` instead: its `sign_in`, `read_stored`, `store_passes` and `clear_storage` each answer `WindowError::Unavailable`, so `leanix.connect` answers `LEANIX_WINDOW_UNAVAILABLE` and no pass is read.
+
+```gherkin
+Feature: LeanIX wiring (DSK-LX-1)
+
+  Scenario: Happy path — a build with leanix offers the server
+    Given a desktop built with the leanix feature and a connected workspace
+    When an Ordin session starts
+    Then the MCP Front lists server "leanix" with 9 tools
+
+  Scenario: Edge case — a build without leanix
+    Given a desktop built without the leanix feature
+    Then the binary links neither ordin-leanix nor ordin-leanix-service
+
+  Scenario: Error path — removing a workspace removes its LeanIX rows
+    Given workspace W with one grant and two changes
+    When W is removed
+    Then leanix.access for W answers an empty list
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-18 — The LeanIX sign-in window (DSK-LX-2) (ADR-149; Approved; amended 2026-12-21 by ADR-150, Approved 2026-12-21)
+
+> Approved by the user 2026-12-19; **amended 2026-12-21 (ADR-150; Approved by the user 2026-12-21)**. derivedFromHld: 0.99.21. ADR-149, ADR-150; LeanixAdapter.md `SignInWindow`. Amends DSK-LX-1 step 1. The amendment replaces the earlier reload-based method of the window with `read_stored` and `store_passes`, states the way chosen for each system and closes Gap G-DSK-LX-1 with the outcome of the spike of 2026-12-19 to 2026-12-21 (macOS against the live LeanIX page; Windows against a stand-in page). One new Gap, G-DSK-LX-2, is smaller and does not block `codegen`.
+
+- **DSK-LX-2** With Cargo feature `leanix`, the desktop program implements `ordin_leanix::SignInWindow` and passes it to `LeanixAdapter::new` in `LeanixAdapterDeps.window` (DSK-LX-1 step 1 now builds the adapter with Identity, this window and the shared HTTP client). The implementation:
+  1. Makes at most one window, label `leanix-sign-in`, with `WebviewWindowBuilder` as the main window is made (Internal Logic step 6), pointed at the `page_url` the adapter passes. Title "Sign in to LeanIX", 900 × 720, centred on the main window. No Tauri command and no `ordin` IPC is offered to this window: the window's label is in no capability file, so the LeanIX page can call nothing in ordin (on Windows the web view refuses Tauri IPC from the remote LeanIX page in any case, which is why step 3 reports by navigation).
+  2. **Storage kept apart.** The window is built with its own web-view profile, `profile_identifier` set to a fixed 16-byte value of ordin's, so its storage is separate from the main window's. The storage survives a restart of ordin, so the passes of §5 can be read again (ADR-150 decision 2). The storage is removed with `AppHandle::remove_profile` (step 8).
+  3. **How the window reads the pass (macOS WKWebView and Windows WebView2, the same method).** The window adds an initialisation script to the page (`initialization_script`). The script reads the pass from the `authorization: Bearer` header of the page's own `fetch` and XHR requests, and reads both stored passes from the page's `localStorage` under the keys `lxAccessToken:<workspace>` (the pass; claims `exp`, `instanceUrl`, `iss`, `jti`, `lxTokenType`, `principal`, `region`, `sub`; life 3,600 s) and `lxRefreshToken:<workspace>` (the renewal pass; claims `exp`, `iss`, `jti`, `lxTokenType`; life 1,209,600 s straight after sign-in and 86,400 s after each renewal), where `<workspace>` is the workspace name of the address. *(Amended 2026-12-31 by DSK-LX-4: the name comes from the page.)* The script reports what it read by navigating the window to a reserved address on a host ending in `.invalid` (G-DSK-LX-2), with the values in the fragment. The window's `on_navigation` handler reads the fragment and cancels the navigation, so the page never leaves LeanIX and no request is made. The values are not logged.
+  4. `sign_in`: shows and focuses the window; answers `CapturedPasses` when both the pass and the renewal pass have been read from the loaded page, then closes the window; answers `ClosedByPerson` when the person closes it, `TimedOut` after the timeout (and closes it), `Unavailable` when the window cannot be made or the page does not load.
+  5. `read_stored`: loads the page in the window with it never shown (made hidden, or kept hidden when it exists) and answers the two passes the page has stored, read as in step 3. It answers `TimedOut` after the timeout and `Unavailable` as above, and also `Unavailable` when the page holds no stored passes (the storage was removed or the page signed itself out). It never shows or focuses the window, whatever the page does, organisation sign-in pages included. It does not reload to renew: a reload does not renew the pass.
+  6. `store_passes`: with the window hidden, runs a script in the page that writes the pass under `lxAccessToken:<workspace>` and the renewal pass under `lxRefreshToken:<workspace>` in the page's `localStorage`, the two keys of step 3. It answers `Ok(())` once the script has read both entries back unchanged; a window that cannot be made or a script that cannot run → `Unavailable`; the timeout → `TimedOut`. The values are never logged and the script is built by the program with the values escaped as JSON string literals, never by joining text.
+  7. **Showing the sign-in navigates, never reloads.** After a sign-out, LeanIX leaves the window on its blank sign-out page; `sign_in` therefore navigates the window to the `page_url` and does not reload the current page.
+  8. `clear_storage`: closes the window when open and removes its web-view profile with `AppHandle::remove_profile`; a failure → `Unavailable`. Removal is retried up to 5 times, 3 s apart, because on Windows a lock from a web-view helper process may not yet be released.
+  9. **Windows lock.** WebView2 helper processes left by a program that did not close its windows keep the profile locked, and the next start fails with error 0x800700AA ("The requested resource is in use"). The program closes the LeanIX window when it shuts down. Creating the window is retried up to 5 times, 3 s apart; after the fifth failure the call answers `Unavailable`.
+  10. **User agent.** The program never changes the window's user agent. The first sign-in in the window's fresh storage may make the person's organisation email them about a sign-in from a new device, because the fresh storage holds no device cookie; Settings › LeanIX tells the person (ScreensModule.md SM-LX-5).
+  11. Never logs, stores or sends anywhere the passes it reads, apart from step 6 and the adapter's cache; hands them to the adapter as `CapturedPasses` and keeps no copy.
+
+```gherkin
+Feature: The LeanIX sign-in window (DSK-LX-2)
+
+  Scenario: Happy path — the window is shown for sign-in and closed after it
+    Given a desktop built with leanix
+    When the adapter calls sign_in with "https://xx-1.leanix.net/AcmeWs/"
+    Then a window labelled "leanix-sign-in" is shown at that address
+    And after the page holds both passes the window is closed and the passes are answered
+
+  Scenario: Happy path — the passes are read from the page's storage and reported by navigation
+    Given the page's local storage holds "lxAccessToken:AcmeWs" and "lxRefreshToken:AcmeWs"
+    When the initialisation script runs
+    Then the window's on_navigation handler receives a navigation to the reserved address
+    And the navigation is cancelled and the page stays on LeanIX
+
+  Scenario: Edge case — a stored read is never shown
+    When the adapter calls read_stored
+    Then the window "leanix-sign-in" is never visible during the call
+
+  Scenario: Happy path — written passes are read back after a restart
+    When the adapter calls store_passes with a pass and a renewal pass and the program restarts
+    And the adapter calls read_stored
+    Then the same pass and renewal pass are answered and no sign-in is asked
+
+  Scenario: Edge case — the window with no stored passes answers Unavailable
+    Given the page's local storage holds neither key
+    When the adapter calls read_stored
+    Then the result is Unavailable
+
+  Scenario: Edge case — sign-in after a sign-out navigates and does not reload
+    Given the window is on LeanIX's sign-out page
+    When the adapter calls sign_in
+    Then the window navigates to "https://xx-1.leanix.net/AcmeWs/"
+
+  Scenario: Error path — the LeanIX page cannot call ordin
+    Given the window "leanix-sign-in" is open
+    When its page calls any ordin command
+    Then the call is refused by the capability check
+
+  Scenario: Happy path — disconnecting removes the stored sign-in
+    When the adapter calls clear_storage and then sign_in
+    Then the LeanIX page asks the person to sign in again
+
+  Scenario: Edge case — on Windows a locked profile is retried
+    Given creating the window fails 3 times with "The requested resource is in use"
+    When the adapter calls read_stored
+    Then window creation is attempted 4 times, 3 s apart, and the fourth succeeds
+
+  Scenario: Error path — the program never changes the user agent
+    When the window is made
+    Then no user agent is set on it
+
+  Scenario: Edge case — the window is closed at shutdown
+    Given the window "leanix-sign-in" exists
+    When the program shuts down
+    Then the window is closed before the program exits
+```
+
+### Gaps
+
+- **G-DSK-LX-1 — Closed 2026-12-21 (ADR-150).** How the window reads the pass, and whether the window behaves the same on macOS and Windows. Outcome of the spike of 2026-12-19 to 2026-12-21 (SA-LX-10, C-115): an initialisation script reads the pass from the page's own `fetch` and XHR `authorization: Bearer` headers and from `localStorage`, and reports by navigating to a reserved `.invalid` address that `on_navigation` reads and cancels; it works on macOS against the live page and on Windows against a stand-in page. A separate profile keeps storage apart, survives a restart and is removed with `AppHandle::remove_profile`. A reload of the page does not renew the pass, so steps 3 to 9 above replace the earlier reload-based method.
+- **G-DSK-LX-2 — The reserved host name and the fragment format of the report.** The method of step 3 needs a navigation address on a host ending in `.invalid` and a fragment that carries the values. The exact host name and the fragment's layout are chosen when DSK-LX-2 is built and are not given here; any name ending in `.invalid` works, because the window cancels the navigation before any name lookup. Not blocking: the choice changes no other spec.
+- **G-DSK-LX-1 — How the window reads the pass, and whether the window behaves the same on macOS and Windows.** Unverified (SA-LX-10, C-115). Candidates: the `authorization` header of the page's own requests to `/services/`; the page's own storage; a script the window runs in the page. Also unverified: whether a never-shown window loads the page and runs the organisation sign-in redirect on both system web views, and how each web view keeps one window's storage apart from the main window's and removes it. Settled by Playbook §7.22 step 1 (spike, macOS and Windows), whose outcome amends this item before §7.22 step 2. The adapter's contract does not depend on the answer.
+
+## Amendment 2026-12-22 — Register and team server wiring (DSK-RG-1) (ADR-151; Approved)
+
+> Approved by the user 2026-12-22. derivedFromHld: 0.99.22. ADR-151 (decision 128).
+
+- **DSK-RG-1** Under `register`, the desktop program constructs the Register Service after the MCP Front, the Approval Service, the Journal and the Server Connector, registers its migrations, calls `start`, adds `tool_provider()` to the MCP Front, and routes `team_revision` events for a team the register is connected to into `pull` when the register view is open (otherwise the status shows "Newer shared revision"). Under `team-workspace`, it constructs the team server carrier with the Server Connector and gives `Carriers` to the Team Knowledge Service. Shutdown stops the Register Service with the other modules, 2 s.
+
+```gherkin
+Feature: Desktop wiring (DSK-RG)
+
+  Scenario: Happy path — the register tool is offered to Ordin
+    Given a desktop built with register
+    Then Ordin's session is offered the tool register
+
+  Scenario: Edge case — a build without the switch
+    Given a desktop built without register
+    Then no register tool is offered and register.* answers SVC_NOT_IN_THIS_VERSION
+
+  Scenario: Error path — the register store fails to migrate
+    When the register migration fails
+    Then the desktop starts without the register and Diagnostics names RGS_STORE
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-24 — Where the Register Service is built (DSK-RG-2) (ADR-151)
+
+> **Status: Approved by the user 2026-12-25.** derivedFromHld: 0.99.26. These assertions state what was built where the text above was silent; none changes what it says.
+
+- **DSK-RG-2 — the start order.** The Register Service has row 3.41b: it is built after the Minutes Service.
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — The register file and the PDF on this computer (DSK-RG-3 to DSK-RG-5) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.31 (decision 134, ADR-151 note of 2026-12-26 on pictures, files and order). Counterparts: ServiceApi.md SVC-RG-5 and SVC-RG-6; RegisterService.md RGS-IO-1 to RGS-IO-3.
+
+- **DSK-RG-3 Export.** `register.export` calls `export_file`, opens the save dialog with `<file_name>.ordin-register.json` proposed, and writes the bytes to the chosen path atomically, as `files.save_export` does. The register is read before the dialog opens, so the file holds the register as it was when the person asked.
+- **DSK-RG-4 Import.** `register.read_import` opens the file chooser titled `register-import-pick` with one filter, `json`. It refuses a file over 64 MiB by its size, before reading it, with `RGS_IMPORT_UNREADABLE`, and passes the bytes to `read_import`. `register.apply_import` needs no dialog. The chosen path is not kept.
+- **DSK-RG-5 PDF.** `register.save_pdf` writes the document with the PDF writer of DSK-DBX-1, then opens the save dialog with `<file_name>.pdf` proposed. No crate is added.
+  - The first page starts with the title and the `as_of` line. Each section starts with its heading. The page number stands at the foot of every page.
+  - Pages are A4 portrait. A drawing wider than it is tall has a landscape page of its own.
+  - A drawing is scaled to fit its page, never enlarged. When its smallest text would come out under 6 points it is cut into as many pages, left to right and then down, as keep it at 6 points or more, each naming its part ("2 of 4").
+  - `says` is written under the drawing, so nothing is told by the drawing alone.
+  - The six tones are fixed light colours with dark text and outline, readable when printed in grey.
+  - A character outside the standard fonts' encoding is shown as `?`, as in every PDF ordin writes.
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| A dialog is cancelled | `Err(permanent)` | `DSK_DIALOG_CANCELLED` | as for `files.save_export` |
+| The file chooser cannot open | `Err(retryable)` | `DSK_PICKER_UNAVAILABLE` | as for `app.pick_folder` |
+| The file cannot be written | `Err(retryable)` | `DSK_SAVE_COPY_FAILED` | as for `files.save_export` |
+| The chosen file is over 64 MiB or cannot be read | `Err(permanent)` | `RGS_IMPORT_UNREADABLE` | the sentence of EH-RG-3 |
+
+```gherkin
+Feature: The register file and the PDF on this computer (DSK-RG-3 to DSK-RG-5)
+  Scenario: Happy path — a PDF opens
+    Given a document with a text, a table of 200 rows and a drawing wider than tall
+    When it is saved
+    Then the PDF opens, the table's column names repeat on each of its pages, and the drawing is on a landscape page
+  Scenario: Edge case — a very wide drawing
+    Given a drawing whose text would be 3 points high on one page
+    Then it is cut into pages that name their part, and no text is under 6 points
+  Scenario: Error path — the dialog is cancelled
+    When the person cancels the save dialog
+    Then DSK_DIALOG_CANCELLED is returned and no file is written
+```
+
+- **Security:** nothing of the register, a file name or a path is logged. The PDF holds no script, link or attachment.
+- **Performance:** a document of 100 tables and 50 drawings is written within 5 s.
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — The register and the team functions are in every desktop (DSK-RG-6) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.31 (decision 135). Replaces, for these switches, the rule of DSK-UP-1 and DSK-TW-1 that every other switch stays off by default.
+
+- **DSK-RG-6 On by default.** *(The list also holds `leanix` from DSK-LX-3, below.)* `apps/desktop/Cargo.toml` reads `default = ["team-knowledge", "minutes", "copilot", "sandbox", "register", "team-memory"]`; `team-memory` turns on `team-workspace`. The switches stay, so a build can still leave them out by name, and such a build answers their commands with `SVC_NOT_IN_THIS_VERSION`. The server's switches do not change.
+  - A desktop that has joined no team keeps its register on this computer, sends nothing to a team server for it, and shows no team entry except where a team is joined or connected.
+  - Access to a team's data is decided by its team server from the paired desktop's key and the person's role, never by the build.
+
+```gherkin
+Feature: The register and the team functions in every desktop (DSK-RG-6)
+  Scenario: Happy path — a default build
+    Given a desktop built with the default switches
+    Then register.status and the team commands are answered, and Architecture is in the workspace tree
+  Scenario: Edge case — no team joined
+    Given that desktop on a computer paired with no team server
+    When the person edits the register
+    Then no request leaves the computer for it, and Pull from the team server is not shown
+  Scenario: Error path — a person who is not a member
+    When a desktop asks a team server for a team its person does not belong to
+    Then the team server refuses, whatever switches the desktop was built with
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — LeanIX is in every desktop (DSK-LX-3) (ADR-148; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.32 (decision 136). Amends DSK-RG-6 (the list of default switches) and, for this switch, the rule of DSK-UP-1 that every other switch stays off by default.
+
+- **DSK-LX-3 On by default.** `apps/desktop/Cargo.toml` reads `default = ["team-knowledge", "minutes", "copilot", "sandbox", "register", "team-memory", "leanix"]`. The switch stays, so a build can still leave LeanIX out by name; DSK-LX-1's scenario for such a build is kept.
+  - A person who has not connected LeanIX sees one more section in Settings, **LeanIX**, and nothing else changes: no agent holds a LeanIX permission and no request goes to LeanIX until the person signs in there.
+  - The start line of the log names every switch that is on, `leanix`, `register`, `team-memory` and `team-workspace` among them.
+
+```gherkin
+Feature: LeanIX in every desktop (DSK-LX-3)
+  Scenario: Happy path — a default build
+    Given a desktop built with the default switches
+    Then leanix.status is answered and Settings shows LeanIX
+  Scenario: Edge case — never connected
+    Given that desktop and a person who has not signed in to LeanIX
+    When ordin starts
+    Then leanix.status answers not connected and no request leaves the computer for LeanIX
+  Scenario: Error path — a build without the switch
+    When leanix.status is sent to a desktop built without leanix
+    Then the answer is SVC_NOT_IN_THIS_VERSION
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — The first named register and removed workspaces (DSK-RG-7, DSK-RG-8) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.33 (decision 138, ADR-151 note of 2026-12-26 on named registers). Counterparts: RegisterService.md RGS-NR-4, RGS-NR-7, RGS-NR-9.
+
+- **DSK-RG-7 The register of before.** At each start, after the Register Service has started and before the window can send a command, the program calls `adopt` with the text `register-first-name` in the person's language and the ids of every workspace, those in the bin included. When `adopt` fails, the failure is logged with its code and the start goes on: Architecture then asks which register a workspace uses, the one of before is among them, and the next start tries again.
+- **DSK-RG-8 A workspace that is gone.** `workspaces.delete_from_bin` and `workspaces.empty_bin` call `workspace_removed` for each workspace they remove, beside the calls of DSK-MIN-1 and DSK-LX-1. It deletes the workspace's choice and its agents' levels, and no register. Moving a workspace to the bin changes nothing.
+- DSK-RG-1's `team_revision` events go to the Register Service as before, which finds the register connected to that team. DSK-RG-3 proposes the file name the screen sends, which holds the register's name (ScreensModule.md SM-RG-36).
+
+| Condition | Result | Retried |
+|---|---|---|
+| `adopt` fails | Logged; the start goes on | At the next start |
+| `workspace_removed` fails | Logged; the workspace is removed all the same | No |
+
+```gherkin
+Feature: The first named register and removed workspaces (DSK-RG-7, DSK-RG-8)
+  Scenario: Happy path — after the update
+    Given an ordin with a used register and three workspaces, one of them in the bin
+    When the new version starts
+    Then each of the three has the register as its main one
+  Scenario: Edge case — a second start
+    Given a workspace added since, with no choice
+    When ordin starts again
+    Then that workspace still has none
+  Scenario: Error path — a removed workspace
+    Given a workspace that is the only one to use a register
+    When it is deleted from the bin
+    Then the register is listed, with no workspace
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-27 — The register's switch on this computer (DSK-RG-9, DSK-RG-10) (ADR-151)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.35 (decision 140, ADR-151 note of 2026-12-27 on the register's switch, UX-A120). Amends DSK-RG-6: the build switch stays on by default, and what the person sees is now also decided by this setting. Counterparts: RegisterService.md RGS-SW-1 to RGS-SW-3; ServiceApi.md SVC-RG-10; ScreensModule.md SM-RG-45 to SM-RG-48.
+
+- **DSK-RG-9 The setting.** `DesktopPreferences` gains `#[serde(default)] pub register: RegisterPreferences { enabled: Option<bool> }` (`deny_unknown_fields`; `Default` = `None`, not decided yet). Its key is `REGISTER_KEY = "register.enabled"`, owned by this file.
+  1. `settings.get { section: "architecture_register" }` answers one setting, `register.enabled`, with the value in force, never `null`.
+  2. `settings.change` accepts a JSON boolean; anything else → `DSK_PREFERENCE_VALUE_INVALID`. It writes the file as for the other keys, then calls `set_enabled(value)` and then `tools_changed("register")` on the MCP Front, so that open sessions gain or lose the tool without a restart. When `set_enabled` fails, the failure is logged with its code and the change is answered as done, because the register is off all the same (RGS-SW-2).
+  3. In a build without the switch `register`, the section answers no setting and a change of the key → `SVC_INPUT_INVALID`.
+- **DSK-RG-10 The value at first.** At start, after the Register Service has started and before the window can send a command:
+  1. A stored value is used.
+  2. With no stored value, the value is true when `list` answers at least one register, and false when it answers none. It is then stored, so it is decided once: deleting the last register later does not switch the register off, and neither does a team server switch it on.
+  3. When `list` fails, the value is true for this run and is not stored; the next start decides. When the preferences file exists and cannot be read, the value is decided as in 2 and is not stored.
+  4. The program then calls `set_enabled` and, when the value is true, `tools_changed("register")`. A session resumed earlier in the start is offered the tool from then on.
+
+| Condition | Code | Retryable |
+|---|---|---|
+| `register.enabled` given a value that is not a boolean | `DSK_PREFERENCE_VALUE_INVALID` | No |
+| The preferences file cannot be written on a change | `DSK_PREFERENCES_WRITE_FAILED`; the value in force does not change | Yes |
+| The preferences file cannot be written at the first start | Logged with `DSK_PREFERENCES_WRITE_FAILED`; the value is used for this run | At the next start |
+
+```gherkin
+Feature: The register's switch on this computer (DSK-RG-9, DSK-RG-10)
+  Scenario Outline: Happy path — the value at first
+    Given preferences.json holds no register.enabled and the computer holds <registers> registers
+    When ordin starts
+    Then register.enabled is <value> and is stored
+    Examples:
+      | registers | value |
+      | 0         | false |
+      | 1         | true  |
+  Scenario: Happy path — no restart
+    Given an open session of an agent with the level Read
+    When settings.change sets register.enabled to false, and later to true
+    Then the session loses the tool, and later has it again
+  Scenario: Edge case — the last register is deleted
+    Given register.enabled is stored as true and the last register is deleted
+    When ordin starts again
+    Then register.enabled is true
+  Scenario: Edge case — the registers cannot be read at the first start
+    Given list fails
+    When ordin starts
+    Then the register is on for this run and nothing is stored
+  Scenario: Error path — a value that is not a boolean
+    When settings.change sets register.enabled to "yes"
+    Then DSK_PREFERENCE_VALUE_INVALID is returned and the file is unchanged
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-27 — Large drawings in a PDF, and saving a picture (DSK-RG-11, DSK-RG-12) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.38 (decision 142, UX-A122). Source: the user's report of 2026-12-27 that a target's diagram is cut in the PDF, and the request to save it as a picture. DSK-RG-11 replaces the third point of DSK-RG-5 on scaling; the rest of DSK-RG-5 stays. Counterpart: ScreensModule.md SM-RG-55.
+
+- **DSK-RG-11 A drawing takes the sheet it needs.**
+  1. A drawing is scaled to fit its page and never enlarged. When its smallest text would come out under 6 points on A4, it has a page of its own on the smallest of A3, A2, A1 and A0 that keeps it at 6 points or more. What comes before and after it stays on A4.
+  2. Only when A0 is not enough is it cut into as many A0 pages, left to right and then down, as keep its text at 6 points, each naming its part ("2 of 4").
+  3. The name of a part holds no direction marks, so no `?` stands around its numbers.
+- **DSK-RG-12 `files.save_picture`** `{ file_name, png_b64 }` → `SavedCopy`, scope Local, budget `WaitsForPerson`. It checks `file_name` as `files.save_export` does, decodes the bytes, refuses what does not start with the PNG signature, opens the save dialog with the name proposed, and writes the bytes. The body may be 27 MiB, for a picture of at most 20 MiB.
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| The bytes are no PNG or not base64 | `Err(permanent)` | `SVC_INPUT_INVALID` | `field: png_b64` |
+| The body is over its limit | `Err(permanent)` | `SVC_BODY_TOO_LARGE` | as for `files.save_export` |
+| The dialog is cancelled, cannot open, or the file cannot be written | as for `files.save_export` | as for `files.save_export` | as for `files.save_export` |
+
+```gherkin
+Feature: Large drawings in a PDF, and saving a picture (DSK-RG-11, DSK-RG-12)
+  Scenario: Happy path — a target of eleven rows
+    Given a drawing whose text would be 5 points high on A4
+    When the document is saved as a PDF
+    Then the drawing is whole on one A3 page, and the pages around it are A4
+  Scenario: Edge case — too large for A0
+    Given a drawing of 19,500 by 60 units
+    Then it is cut into A0 pages that name their part, and no text is under 6 points
+  Scenario: Happy path — a picture is written
+    When files.save_picture is sent with a PNG and a place is chosen
+    Then the file holds exactly those bytes
+  Scenario: Error path — something else than a PNG
+    When png_b64 holds the bytes of a script
+    Then SVC_INPUT_INVALID is returned, and no dialog opens
+```
+
+- **Security:** no agent can call `files.save_picture`; the person chooses the place in the dialog; neither the name nor the path is logged.
+- **Performance:** a picture of 20 MiB is written within 1 s after the place is chosen.
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — The functions of a workspace in the program (DSK-FN-1, DSK-FN-2) (decision 145; Approved)
+
+> **Status:** Approved by the user 2026-12-28. derivedFromHld: 0.99.39. Replaces DSK-RG-9 and DSK-RG-10. Counterparts: WorkspaceService.md WS-FN-1 to WS-FN-4; RegisterService.md RGS-SW-4 to RGS-SW-6.
+
+- **DSK-FN-1 At start,** after the services have started and before the window can send a command:
+  1. For each workspace of `undecided_functions()` the program decides what is in use. Architecture: the workspace has a register, and the stored `register.enabled` is not false. Minutes: it has kept minutes or a recording on this computer; jobs are read later in the start. Email: it has a link. Telegram, Slack: an agent of the workspace has access to a linked chat or channel, because the links themselves are held on the server. It then calls `decide_functions`.
+  2. When one of these reads fails, that workspace is not decided in this run, shows all five, and is decided at the next start.
+  3. It gives the Register Service the value of each workspace, then calls `tools_changed("register")`.
+  4. The field `register.enabled` of `preferences.json` is still read, for item 1 only, and is no longer written. `settings.get` and `settings.change` no longer have the key.
+- **DSK-FN-2 On a change** (`workspaces.set_function`):
+  1. Switching off is refused with `WS_FUNCTION_IN_USE` while the function works in this workspace. Minutes: a recording or a job that is not finished. Email, Telegram, Slack: a link. Architecture is never refused.
+  2. The row is written. For Architecture the program then calls `set_enabled_in` and `tools_changed("register")`, so that open sessions gain or lose the tool without a restart.
+  3. While Minutes is off, Ordin is not offered `list_minutes`, `read_minutes`, `read_minutes_transcript`, `edit_minutes`, `import_minutes` and `export_minutes` in this workspace. `transcribe_recording` and the three tools for its jobs stay, because they are for a file given in the conversation.
+
+| Condition | Code | Retryable |
+|---|---|---|
+| The function works in this workspace | `WS_FUNCTION_IN_USE`; nothing changes | No |
+| The row cannot be written | `WS_DATASTORE_UNAVAILABLE`; the value in force does not change | Yes |
+| `set_enabled_in` fails after the row is written | Logged with its code; answered as done (RGS-SW-6) | — |
+
+```gherkin
+Feature: The functions of a workspace in the program (DSK-FN-1, DSK-FN-2)
+  Scenario: Happy path — the update hides nothing that is used
+    Given a workspace with a register and minutes and one with neither, and register.enabled is true
+    When the program starts for the first time after the update
+    Then the first shows Architecture and Minutes and the second shows none of the five
+  Scenario: Edge case — the register was switched off for the computer
+    Given register.enabled is false and a workspace has a register
+    When the program starts for the first time after the update
+    Then the workspace does not show Architecture and its register is kept
+  Scenario: Error path — a mailbox is linked
+    Given a workspace with an email link
+    When Email is switched off there
+    Then WS_FUNCTION_IN_USE is returned and Email is still shown
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — A drawing stays with its title and table; Agents and Dashboards hidden (DSK-RG-13, DSK-FN-3) (decisions 146, 147)
+
+> **Status:** Built at the user's request of 2026-12-28; for the user's approval with the test app. derivedFromHld: 0.99.40. DSK-RG-13 replaces the second point of DSK-RG-5 and point 1 of DSK-RG-11; the rest of both stays. DSK-FN-3 adds to DSK-FN-2.
+
+- **DSK-RG-13 Title, drawing and table together.**
+  1. A drawing stands under the title, the heading and the texts that come before it, on the same page. What follows it continues below it on that page.
+  2. A drawing is scaled to fit and never enlarged. The page is A4 portrait when the drawing's smallest text comes out at 7.5 points or more, or when landscape would not make it larger; else A4 landscape. When neither keeps 6 points, it is the smallest of A3, A2, A1 and A0 that does. Only when A0 is not enough is the drawing cut, as in point 2 of DSK-RG-11.
+  3. A later drawing stays on the page in hand when it can be read there at 7.5 points; else it begins a page, and its heading and texts go with it. No heading is the last thing on a page.
+- **DSK-FN-3 Agents, Dashboards and Knowledge.** Each can be hidden at any time, also while an agent runs. Hiding ends nothing: agents, their tasks and their access stay, Ordin can still use and make agents and dashboards, and **Running now** shows what runs. While Knowledge is hidden Ordin still remembers, reads and writes facts and pages, and agents keep their access to them.
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| As DSK-RG-5, DSK-RG-11 and DSK-FN-2 | as there | as there | as there |
+
+```gherkin
+Feature: A drawing with its title and table (DSK-RG-13), Agents and Dashboards hidden (DSK-FN-3)
+  Scenario: Happy path — the application portfolio
+    Given a title, a drawing of 510 by 480 units and a table of four rows
+    Then the PDF has one page, A4 portrait, with all three
+  Scenario: Edge case — a wide roadmap
+    Given a drawing of 1,050 by 200 units
+    Then its page is A4 landscape and holds the title and what follows
+  Scenario: Error path — the dialog is cancelled
+    When the person cancels the save dialog
+    Then DSK_DIALOG_CANCELLED is returned and no file is written
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — The register shared through a repository, and the team server left out (DSK-RG-14 to DSK-RG-16) (ADR-151; approved by the user 2026-12-28)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. derivedFromHld: 0.99.41 (decision 149, ADR-151 note of 2026-12-28 on sharing through a repository). DSK-RG-14 amends DSK-RG-6 and the list of DSK-LX-3; DSK-RG-15 replaces what DSK-RG-1 says about `team_revision` in a build without `team-workspace`. Counterparts: RegisterService.md RGS-GS-1 to RGS-GS-17; TeamKnowledgeService.md TW-RG-1 to TW-RG-5; PushService.md PSH-RG-1; ServiceApi.md SVC-RG-13. Evidence read: `apps/desktop/Cargo.toml` (default switches; `team-memory` turns on `team-workspace`), `Makefile` (`check` and `test`).
+
+- **DSK-RG-14 The default switches.** `apps/desktop/Cargo.toml` reads `default = ["team-knowledge", "minutes", "copilot", "sandbox", "register", "leanix"]`. `team-memory` and `team-workspace` stay as switches until the team server is removed, and are off. Sharing of memory and workspaces through a repository is in `team-knowledge` and does not change.
+  1. The greeting then has no group `team`, so no screen offers a team server (SM-RG-67), and `register.connect_team` and the `team` commands answer `SVC_NOT_IN_THIS_VERSION`.
+  2. A team workspace that was carried by a team server stays an ordinary workspace on this computer with what it holds. No team has installed one (user, 2026-12-28), so nothing is moved.
+- **DSK-RG-15 Joining the two services.** With `register` and `team-knowledge`, the program implements the Register Service's `SharedFolders` and hands it over with `set_shared_folders` after both services are made and before the Register Service starts (row 3.41b, after row 3.41a).
+  1. `place`, `access`, `fetch`, `list`, `read`, `contains`, `history` and `in_use` call `repo_place` to `repos_in_use`. `commit` calls `repo_commit` and keeps the path of the copy for `push`, which calls `PushService::push_commit`; `settle` calls `settle_commit`. No rule about the register is in the program.
+  2. Failures become:
+
+| From | `SharedFolderError` |
+|---|---|
+| `TEAM_LINK_NOT_SUITABLE` | `Address` |
+| `TEAM_SIGN_IN_NEEDED`, `PUSH_SIGN_IN_NEEDED` | `SignIn` |
+| `TEAM_NO_ACCESS` | `NoAccess` |
+| `PUSH_FORBIDDEN` | `ReadOnly` |
+| `TEAM_REMOTE_UNREACHABLE`, `PUSH_ORIGIN_UNREACHABLE` | `Unreachable` |
+| `PUSH_ORIGIN_CHANGED` | `Moved` |
+| `PUSH_REVIEW_REQUIRED` | `Refused` |
+| `PUSH_OUTCOME_UNKNOWN` | `Unknown` |
+| any other code | `Local`, logged with the code |
+
+  3. A build with `register` and without `team-knowledge` hands nothing over. The register is then the local one alone, and the commands of SVC-RG-13 answer `SVC_NOT_IN_THIS_VERSION`.
+  4. The program sets `register_offered` of a workspace's status to false when the workspace's register has the place that is named (TW-RG-5).
+  5. After a successful `register.publish` or `register.pull`, `workspace_changed` is sent for each workspace that uses the register, so open screens read again.
+  6. Sends that are not settled (RGS-GS-12) are settled in the background after the start. The start never waits for the network.
+- **DSK-RG-16 What the gate builds.** The team server's code is built and tested until it is removed: `make check` and `make test` name `ordin-desktop` with `team-memory` in runs of their own, beside the default and the one with no switches, and keep the run of the server's team profile.
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| `set_shared_folders` called twice, or after the start | the first stays; logged as an error | — | — |
+| A command of the register's sharing in a build without `team-knowledge` | `Err(permanent)` | `SVC_NOT_IN_THIS_VERSION` | as today |
+
+```gherkin
+Feature: The register shared through a repository, in the program (DSK-RG-14 to DSK-RG-16)
+  Scenario: Happy path — two programs
+    Given two programs with their own data folders and one repository in a local folder
+    When the first publishes and the second pulls
+    Then the second holds what the first published
+  Scenario: Happy path — a default build has no team server
+    Then the greeting has no group team, and Git team workspaces open, share and sync as before
+  Scenario: Edge case — no network at the start
+    Given a publish whose outcome is not known
+    When the program starts without a network
+    Then the window opens within its usual time and the register can be read and edited
+  Scenario: Error path — a build without team-knowledge
+    When register.connect_folder is called
+    Then SVC_NOT_IN_THIS_VERSION is returned
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-30 — Architecture is ready once it is shown (DSK-RG-17) (ADR-151)
+
+> **Status:** Decided by the user 2026-12-30 ("yes, build all four improvements") after the smoke test; wording and details are for the user's approval with the test app. derivedFromHld: 0.99.43 (decision 151, UX-A132). Adds to DSK-FN-2. Counterpart: RegisterService.md RGS-FR-1.
+
+- **DSK-RG-17** When **Architecture** is switched on in a workspace, `make_first` of the Register Service runs before the command answers. A failure is logged as `register.first_not_made`; the switch is on all the same, and the page of SM-RG-32 asks. The program implements `FirstRegisterName`: the workspace's name, or none while `team_workspace.register_offered` is true or the workspace is not known. At start nothing is made.
+
+```gherkin
+Feature: Architecture is ready once it is shown (DSK-RG-17)
+  Scenario: Happy path
+    When Architecture is switched on in the workspace Payments
+    Then it uses an empty register Payments
+  Scenario: Edge case — hidden and shown again
+    Then it uses the same register
+  Scenario: Edge case — the team offers one
+    Then no register is made
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-30 — The architecture of a team workspace is shared with it (DSK-RG-18) (ADR-151)
+
+> **Status:** Decided by the user 2026-12-30 ("yes, share it automatically and keep Publish") after the smoke test; wording and details are for the user's approval with the test app. derivedFromHld: 0.99.44 (decision 152, UX-A133). Counterparts: TeamKnowledgeService.md TW-RG-6, TW-RG-7; ScreensModule.md SM-RG-74.
+
+- **DSK-RG-18** The program connects the register of a team workspace to the workspace's own repository, with what `register.connect_folder` does, and names it in the workspace.
+  1. It does so when all of these hold: the workspace is a team workspace and not only proposed; the person may write in its repository; **Architecture** is shown; the team names no register; the register is used in no other workspace, those archived or in the bin included; it is shared nowhere else, a team server included; sharing was not stopped (TW-RG-6).
+  2. It looks at the start, on each `workspace_changed` and `register_workspace_set`, when a function is shown or hidden, and every 5 minutes.
+  3. *Replaced by DSK-RG-19, 2026-12-30:* connecting sends nothing itself; what is there is then sent as DSK-RG-19 says.
+  4. A failure is logged as `register.not_shared_with_team` and tried again after 5 minutes.
+  5. `team_workspace.register_waits` is true while item 1 holds and no attempt has failed. When it is false and the register is on this computer only, the person is asked (SM-RG-73).
+  6. `register.stop_sharing` marks the place as declined in each team workspace that names it, so that item 1 no longer holds there.
+
+```gherkin
+Feature: The architecture of a team workspace is shared with it (DSK-RG-18)
+  Scenario: Happy path — shared with the workspace
+    Given a team workspace with Architecture and one element
+    Then its register is connected to the workspace's repository and named in the workspace, and nothing was sent
+    When the person publishes
+    Then a colleague who opens the workspace is offered the register, with the element
+  Scenario: Edge case — sharing was stopped
+    Then it is not connected again
+  Scenario: Edge case — another workspace uses it
+    Then it is not connected, and register_waits is false
+  Scenario: Error path — the repository cannot be reached
+    Then register_waits is false, and it is tried again after 5 minutes
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-30 — The architecture is kept in step (DSK-RG-19) (ADR-151)
+
+> **Status:** Decided by the user 2026-12-30 ("the sync should be seamless in the same way as the sync of the rest of the workspace items"), which replaces "keep Publish" for team workspaces; wording and details are for the user's approval with the test app. derivedFromHld: 0.99.45 (decision 153, UX-A134). Replaces DSK-RG-18 item 3. Counterparts: RegisterService.md RGS-GS-18; TeamKnowledgeService.md TW-RG-8; ScreensModule.md SM-RG-75.
+
+- **DSK-RG-19** The program keeps the register of each team workspace in step with the team when it is in the workspace's own repository and **Architecture** is shown (RGS-GS-18).
+  1. **When.** At the start, every 300 seconds and at **Sync with the team now**: it gets, and sends what waits. 120 seconds after the last change of the register: the same. While a change is younger than 120 seconds, a turn of the 300 seconds only gets.
+  2. **As the workspace.** Paused → nothing. The person may only read, or has not approved syncing → it only gets. `set_in_step` names the registers that both get and send, and those of a person who may only read.
+  3. **It comes by itself.** When the team names a register in the workspace's own repository, the workspace uses none and the person has not declined it, the program takes it as `team_knowledge.accept_register` does, and `register_offered` is false meanwhile. When that fails it is offered, and tried again after 5 minutes. A workspace that uses a register of its own is still asked.
+  4. **At the end of the program** what waits is sent, beside the workspace's own last share and within its 10 seconds.
+  5. A run that fails is logged as `register.not_in_step`, and the next turn tries again.
+
+```gherkin
+Feature: The architecture is kept in step (DSK-RG-19)
+  Scenario: Happy path — two people
+    Given Ana's team workspace with Architecture and one element
+    Then the element is sent without a press
+    When Ben opens the workspace
+    Then Ben has the element without being asked
+    And what Ben adds comes to Ana
+  Scenario: Edge case — syncing is paused
+    Then a change stays here, and goes when syncing is resumed
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-30 — Joining LeanIX and the register (DSK-CI-1) (ADR-154)
+
+> **Status:** Approved by the user 2026-12-30. **derivedFromHld:** 0.99.46 (ADR-154, decision 154). Counterparts: LeanixImport.md; ServiceApi.md SVC-CI-1.
+
+- **DSK-CI-1** With `register` and `leanix`, both on by default (DSK-RG-14), the program makes `LeanixImport::new(adapter, register)` after the Register Service has started, with the one LeanIX Adapter of row 3.30b, and answers the five commands of SVC-CI-1 with it. At shutdown it calls `stop` before the Journal closes. The crate has no table, no background work and no tool provider. Without either switch the crate is not built.
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| A command in a build without a switch | `Err(permanent)` | `SVC_NOT_IN_THIS_VERSION` | as today |
+| Ordin is closed while a read is under way | the read ends | `LXI_STOPPED` | none; nothing was written |
+
+```gherkin
+Feature: Joining LeanIX and the register (DSK-CI-1)
+  Scenario: Happy path — one sign-in
+    Given LeanIX is connected in Settings
+    Then the import reads with that sign-in and opens no window
+  Scenario: Edge case — a build without leanix
+    Then the program has no path to ordin-leanix-import and the register works as before
+  Scenario: Error path — closed while reading
+    When Ordin is closed during a read and started again
+    Then the register is as it was and nothing is being read
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-30 — The switch that offers the agent builder (DSK-SA-3) (Approved 2026-12-30)
+
+> **Status:** Approved by the user 2026-12-30. Source: user decision 2026-12-30 ("add from the library"), decision 155. **Mode:** greenfield. **derivedFromHld:** 0.99.47. Extends DSK-SA-1 and DSK-SA-2. Counterparts: PackageCatalogue.md PKG-AB-2; AuthoringService.md AB-19b.
+
+- **DSK-SA-3 One switch.** The program's `authoring` switch also turns on `ordin-package-catalogue/authoring`, so the agent builder is offered exactly in the builds that hold its tools. `follow_builders` follows the Package Catalogue's notices beside the workspaces' openings (AB-19b). DSK-SA-2 says which builds have the switch on.
+
+| Condition | Handling |
+|---|---|
+| A build without `authoring` | the agent builder is not offered (PKG-AB-2), and no notices are followed for it |
+
+```gherkin
+Feature: One switch for the agent builder (DSK-SA-3)
+  Scenario: Happy path — a build with authoring
+    Then the agent builder can be added and its tools are served
+  Scenario: Edge case — a build without authoring
+    Then adding the agent builder is refused with PKG_AGENT_NOT_OFFERED
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-31 — The sign-in window finds the workspace in the page (DSK-LX-4) (Approved 2026-12-31)
+
+> **Status:** Approved by the user 2026-12-31 ("can you ensure that this does not happen again?", and the request to bring the documentation up to date before the release). Source: a sign-in on a Mac ended with ordin still waiting, because the address in the browser held no workspace name. **Mode:** code-evidence. **derivedFromHld:** 0.99.50. Amends DSK-LX-2 steps 3 to 5. Counterparts: LeanixAdapter.md LXA-WS-1 to LXA-WS-4; phase-1-analysis.md SA-LX-1, SA-LX-9.
+
+- **DSK-LX-4 The page names the workspace.**
+  1. The script of DSK-LX-2 step 3 collects the passes of every workspace the page's `localStorage` holds, by the two keys `lxAccessToken:<workspace>` and `lxRefreshToken:<workspace>`. It does not take the name from the address.
+  2. It reports the passes of the workspace the address names, compared without case. When the address names none, or the page holds none for that name, it reports the workspace whose pass the page itself sends in its `authorization: Bearer` header.
+  3. The report carries the workspace's name as the page writes it, beside the two passes; `CapturedPasses.workspace` holds it.
+  4. `sign_in` passes over a pass that has ended, so **Sign in again** waits for the new one.
+  5. When the page has sent a pass for 20 seconds (`UNREAD_AFTER_MS`) and holds no passes the script can read, the window closes and `sign_in` answers `WindowError::Unreadable`.
+  6. The script makes no report while a page is loading, because WebKit stops loading a page that is sent to the reserved address before it has loaded: the first report waits for the load event, at most 10 seconds (`LOAD_WAIT_MS`).
+
+| Condition | Handling |
+|---|---|
+| The page is signed in and its passes can't be read for 20 s | the window closes; `WindowError::Unreadable`, which the adapter turns into `LEANIX_SIGN_IN_FAILED` |
+
+```gherkin
+Feature: The sign-in window finds the workspace in the page (DSK-LX-4)
+  Scenario: Happy path — an address without a workspace name
+    Given the adapter calls sign_in with "https://xx-1.leanix.net/"
+    And after the sign-in the page holds "lxAccessToken:AcmeWs" and "lxRefreshToken:AcmeWs" and sends that pass
+    Then the passes are answered with workspace "AcmeWs" and the window is closed
+  Scenario: Edge case — the page keeps passes of two workspaces
+    Given the address names neither
+    Then the passes of the workspace whose pass the page sends are answered
+  Scenario: Edge case — an ended pass is still in the page
+    When Sign in again opens the window
+    Then the ended pass is not answered and the window waits for a new one
+  Scenario: Error path — the page keeps its passes in a way ordin can't read
+    Given the page has sent a pass for 20 seconds
+    Then the window closes and sign_in answers Unreadable
+```
+
+**Gaps:** None.

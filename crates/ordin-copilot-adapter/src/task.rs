@@ -17,7 +17,7 @@ use crate::adapter::Inner;
 use crate::error::Failure;
 use crate::gate::{classify, ServerNames};
 use crate::port::{CopilotEvent, PortErrorKind};
-use crate::progress::{plain_line, WAITING_FOR_APPROVAL};
+use crate::progress::{plain_line, start_line, text_line, WAITING_FOR_APPROVAL};
 use crate::run::{
     cut, lock, run_log, Run, RunCommand, MAX_FINAL_MESSAGE, MAX_SERVICE_MESSAGE, MAX_TURN_TEXT,
 };
@@ -352,7 +352,19 @@ impl Task {
         self.run.touch();
         match event {
             CopilotEvent::SessionStarted => run_log!(info, self.run, "copilot.session.started"),
-            CopilotEvent::AssistantText { .. } | CopilotEvent::ToolStarted { .. } => {}
+            // CPA-NOW-1, CPA-NOW-2: what the run is doing now, before a call and as it writes.
+            // spec: ordin-desktop/components/CopilotLocalAdapter#CPA-NOW-1
+            // spec: ordin-desktop/components/CopilotLocalAdapter#CPA-NOW-2
+            CopilotEvent::ToolStarted { tool, path } => {
+                if let Some(line) = start_line(&tool, path.as_deref()) {
+                    self.run.emit_new_progress(line, self.tool_calls);
+                }
+            }
+            CopilotEvent::AssistantText { text } => {
+                if let Some(line) = text_line(&text) {
+                    self.run.emit_new_progress(line, self.tool_calls);
+                }
+            }
             CopilotEvent::ToolFinished { tool, .. } => {
                 self.tool_calls += 1;
                 self.tool_calls_since_usage += 1;

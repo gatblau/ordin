@@ -305,6 +305,8 @@ pub struct TestProvider {
     pub closed: Mutex<Vec<RunId>>,
     pub tokens: Mutex<Vec<CancellationToken>>,
     pub check_fn: Mutex<Option<Box<CheckFn>>>,
+    /// The servers it names to be launched although they offer nothing yet.
+    pub ahead: Mutex<Vec<ServerName>>,
 }
 
 type CheckFn = dyn Fn(&Value) -> Result<(), ArgumentProblem> + Send + Sync;
@@ -362,6 +364,7 @@ impl TestProvider {
             closed: Mutex::new(Vec::new()),
             tokens: Mutex::new(Vec::new()),
             check_fn: Mutex::new(None),
+            ahead: Mutex::new(Vec::new()),
         })
     }
 
@@ -406,6 +409,9 @@ impl ToolProvider for TestProvider {
     }
     fn server_prefix(&self) -> Option<&'static str> {
         self.prefix
+    }
+    fn launched_ahead(&self, _grant: &SessionGrant) -> Vec<ServerName> {
+        self.ahead.lock().unwrap().clone()
     }
     async fn offer(&self, grant: &SessionGrant) -> Result<Vec<ToolKey>, ToolFailure> {
         let delay = *self.offer_delay.lock().unwrap();
@@ -1011,6 +1017,22 @@ pub fn text_of(answer: &Value) -> String {
         .as_str()
         .unwrap_or("")
         .to_owned()
+}
+
+/// The text before the structured part the MCP Front folds in (MCP-WIRE-TEXT).
+pub fn words_of(answer: &Value) -> String {
+    let text = text_of(answer);
+    match text.rsplit_once("\n\n") {
+        Some((words, json)) if serde_json::from_str::<Value>(json).is_ok() => words.to_owned(),
+        _ => text,
+    }
+}
+
+/// The structured part folded into the text after a blank line (MCP-WIRE-TEXT).
+pub fn structured_of(answer: &Value) -> Value {
+    let text = text_of(answer);
+    let json = text.rsplit_once("\n\n").map_or(text.as_str(), |(_, j)| j);
+    serde_json::from_str(json).unwrap_or(Value::Null)
 }
 
 pub fn is_error(answer: &Value) -> bool {

@@ -123,6 +123,10 @@
   {#if view !== null && runId !== null}
     <h2 id="run-screen-heading">{agentName ?? t('screen-run')}</h2>
     <p class="state">{t(stateMessageId(view.run.state))}</p>
+    <!-- SessionSupervisor.md SUP-SA-2: a run waiting inside its turn for its own agents. -->
+    {#if (view.waiting_for_sub_agents ?? 0) > 0}
+      <p class="waiting">{t('run-screen-waiting-sub-agents', { n: view.waiting_for_sub_agents ?? 0 })}</p>
+    {/if}
     {#if summary !== null && brief !== null}
       <p class="asked one-line" id="run-screen-asked">{t('run-screen-asked', { brief: summary })}</p>
       <button type="button" class="small request-toggle" aria-expanded={requestOpen} aria-controls="run-screen-request" onclick={() => (requestOpen = !requestOpen)}>

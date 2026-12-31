@@ -55,7 +55,7 @@ async fn background() -> (Rig, ordin_types::AgentInstanceId) {
 }
 
 /// Shares W as a team workspace and approves the card.
-async fn shared() -> (
+pub(super) async fn shared() -> (
     Rig,
     ordin_types::AgentInstanceId,
     ordin_push::TeamShareProposal,
@@ -63,7 +63,12 @@ async fn shared() -> (
     let (rig, analyst) = background().await;
     let status = rig
         .service
-        .share_workspace(rig.ws, rig.choice(), TeamResultsChoice::TeamFolder {})
+        .share_workspace(
+            rig.ws,
+            rig.choice(),
+            TeamResultsChoice::TeamFolder {},
+            vec![],
+        )
         .await
         .expect("share");
     assert_eq!(status.busy, Some(TeamBusy::Sharing));
@@ -73,13 +78,19 @@ async fn shared() -> (
     (rig, analyst, p)
 }
 
+/// A team workspace made before the amendment of 2026-12-12: no standing approval, so a card per share
+/// (SA-TEAM-SY-02; the Data Model's rollback note).
+pub(super) async fn before_standing_approvals(rig: &Rig) {
+    rig.service.set_sync_approval(rig.ws, None).await.unwrap();
+}
+
 fn description(host: &Host) -> TeamWorkspaceFile {
     files::parse_description(&host.file(files::DESCRIPTION_FILE).expect("description"))
         .expect("readable")
 }
 
 /// Priya's computer opens the team workspace W shared from Asha's.
-async fn opened_by_priya(asha: &Rig) -> (Rig, ordin_types::WorkspaceId) {
+pub(super) async fn opened_by_priya(asha: &Rig) -> (Rig, ordin_types::WorkspaceId) {
     let priya = asha.colleague("priya-shah", "Priya Shah").await;
     priya
         .agents
@@ -98,6 +109,9 @@ async fn opened_by_priya(asha: &Rig) -> (Rig, ordin_types::WorkspaceId) {
         .await
         .expect("open");
     let ws = opened.workspace_id;
+    // TW-BG-1: the reply comes before the places are linked.
+    assert_eq!(opened.status.busy, Some(TeamBusy::Opening));
+    assert!(opened.status.binding.is_none(), "no binding at reply time");
     for _ in 0..400 {
         if priya.service.busy(ws).is_none() {
             break;
@@ -111,18 +125,16 @@ async fn opened_by_priya(asha: &Rig) -> (Rig, ordin_types::WorkspaceId) {
 #[tokio::test]
 async fn happy_path_sharing_a_workspace_as_a_team_workspace() {
     let (rig, analyst, p) = shared().await;
+    // TW-SY-5 step 2 (amendment 2026-12-12): the first share asks for the standing approval.
     assert_eq!(
         p.card.question,
-        "Share Q3 supplier review as a team workspace with acme/supplier-team?"
+        "Keep Q3 supplier review in step with your team in acme/supplier-team?"
     );
+    assert_eq!(p.card.verb, "Keep in step");
     let l = labels(&p);
-    assert!(l.contains(&"Places: Contracts".to_owned()), "{l:?}");
-    assert!(
-        l.contains(&"Stays on this computer: Notes".to_owned()),
-        "{l:?}"
-    );
-    assert!(
-        l.contains(&"Agents: Supplier analyst (can read and change Contracts)".to_owned()),
+    assert_eq!(
+        l.last().map(String::as_str),
+        Some("Knowledge, architecture, agents, workflows, dashboards, copied documents and results, from now on"),
         "{l:?}"
     );
     let d = description(&rig.host);
@@ -243,6 +255,13 @@ async fn edge_a_place_this_person_cannot_open_is_left_out() {
         .await
         .unwrap();
     let ws = opened.workspace_id;
+    assert_eq!(opened.status.busy, Some(TeamBusy::Opening));
+    for _ in 0..400 {
+        if sam.service.busy(ws).is_none() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+    }
     assert!(sam
         .workspaces
         .links_of(ws)
@@ -260,7 +279,8 @@ async fn edge_a_place_this_person_cannot_open_is_left_out() {
             .all(|(p, _)| *p == results),
         "no access to Contracts"
     );
-    let tw = opened.status.team_workspace.unwrap();
+    let status = sam.service.status(ws).await.unwrap();
+    let tw = status.team_workspace.unwrap();
     assert!(tw
         .places
         .iter()
@@ -271,6 +291,7 @@ async fn edge_a_place_this_person_cannot_open_is_left_out() {
 #[tokio::test]
 async fn happy_path_a_run_adds_one_activity_entry_with_no_conversation_text() {
     let (rig, analyst, _) = shared().await;
+    before_standing_approvals(&rig).await;
     let run = RunId::new();
     rig.workspaces.write_result(
         rig.ws,
@@ -640,7 +661,8 @@ async fn error_a_newer_description_format() {
     let (rig, _, _) = shared().await;
     let mut value: serde_json::Value =
         serde_json::from_slice(&rig.host.file(files::DESCRIPTION_FILE).unwrap()).unwrap();
-    value["format"] = serde_json::json!(2);
+    // TW-SY-29: format 2 carries the principles, so a newer format is 3.
+    value["format"] = serde_json::json!(3);
     rig.host.commit(
         &[(files::DESCRIPTION_FILE, Some(&files::render(&value)))],
         "Priya",
@@ -692,7 +714,12 @@ async fn error_a_description_carrying_a_credential() {
 async fn happy_path_the_results_grant_is_made_before_the_description_is_rendered() {
     let (rig, analyst) = background().await;
     rig.service
-        .share_workspace(rig.ws, rig.choice(), TeamResultsChoice::TeamFolder {})
+        .share_workspace(
+            rig.ws,
+            rig.choice(),
+            TeamResultsChoice::TeamFolder {},
+            vec![],
+        )
         .await
         .unwrap();
     rig.wait_idle().await;
@@ -742,7 +769,12 @@ async fn happy_path_a_confluence_space_link_is_shared_and_opened() {
         "Procurement",
     );
     rig.service
-        .share_workspace(rig.ws, rig.choice(), TeamResultsChoice::TeamFolder {})
+        .share_workspace(
+            rig.ws,
+            rig.choice(),
+            TeamResultsChoice::TeamFolder {},
+            vec![],
+        )
         .await
         .unwrap();
     rig.wait_idle().await;
@@ -980,6 +1012,7 @@ async fn error_row_results_not_suitable() {
             TeamResultsChoice::Link {
                 source_link_id: notes.id,
             },
+            vec![],
         )
         .await
         .unwrap_err();
@@ -1017,7 +1050,12 @@ async fn error_row_the_allowed_access_cannot_be_given() {
     let (rig, _) = background().await;
     rig.workspaces.state.lock().unwrap().fail_set_grant = true;
     rig.service
-        .share_workspace(rig.ws, rig.choice(), TeamResultsChoice::TeamFolder {})
+        .share_workspace(
+            rig.ws,
+            rig.choice(),
+            TeamResultsChoice::TeamFolder {},
+            vec![],
+        )
         .await
         .unwrap();
     rig.wait_idle().await;
@@ -1058,6 +1096,7 @@ async fn error_row_an_agent_of_a_grant_cannot_be_added() {
 #[tokio::test]
 async fn error_row_a_result_larger_than_50_mib_stays_here() {
     let (rig, analyst, _) = shared().await;
+    before_standing_approvals(&rig).await;
     let run = RunId::new();
     rig.workspaces.write_result(
         rig.ws,
@@ -1189,7 +1228,12 @@ async fn error_row_this_person_cannot_open_the_results_place() {
 async fn share_what_weve_learned_refused_while_the_first_share_waits() {
     let (rig, _) = background().await;
     rig.service
-        .share_workspace(rig.ws, rig.choice(), TeamResultsChoice::TeamFolder {})
+        .share_workspace(
+            rig.ws,
+            rig.choice(),
+            TeamResultsChoice::TeamFolder {},
+            vec![],
+        )
         .await
         .unwrap();
     rig.wait_idle().await;
@@ -1203,10 +1247,10 @@ async fn share_what_weve_learned_refused_while_the_first_share_waits() {
 // ---- amended January 2026 (user decision): Change… after sharing, results to SharePoint and
 // Confluence, the GitHub login ----
 
-const RESULTS_SP: &str = "graph:drives/d1/items/f1";
+pub(super) const RESULTS_SP: &str = "graph:drives/d1/items/f1";
 const RESULTS_PAGE: &str = "confluence:page/4001";
 
-fn sharepoint_folder() -> ordin_workspaces::LinkLocation {
+pub(super) fn sharepoint_folder() -> ordin_workspaces::LinkLocation {
     ordin_workspaces::LinkLocation::Sharepoint {
         location: ordin_workspaces::SharePointLocation {
             site_id: "s1".into(),
@@ -1241,6 +1285,7 @@ async fn results_at(
     location: ordin_workspaces::LinkLocation,
 ) -> (Rig, ordin_types::AgentInstanceId) {
     let (rig, analyst, _) = shared().await;
+    before_standing_approvals(&rig).await;
     let link = rig
         .workspaces
         .link(rig.ws, kind, origin, "Supplier results");
@@ -1262,7 +1307,7 @@ async fn results_at(
     (rig, analyst)
 }
 
-async fn run_writing(rig: &Rig, analyst: ordin_types::AgentInstanceId, path: &str) {
+pub(super) async fn run_writing(rig: &Rig, analyst: ordin_types::AgentInstanceId, path: &str) {
     let run = RunId::new();
     rig.workspaces
         .write_result(rig.ws, path, b"# Comparison\n", Some(run));
@@ -1511,7 +1556,12 @@ async fn happy_path_a_persons_name_is_their_github_login() {
         .unwrap()
         .github_login = Some("asha-gh".into());
     rig.service
-        .share_workspace(rig.ws, rig.choice(), TeamResultsChoice::TeamFolder {})
+        .share_workspace(
+            rig.ws,
+            rig.choice(),
+            TeamResultsChoice::TeamFolder {},
+            vec![],
+        )
         .await
         .expect("share");
     rig.wait_idle().await;
@@ -1558,5 +1608,168 @@ async fn error_no_github_login_and_no_named_sign_in() {
             .unwrap_err()
             .code,
         "TEAM_SIGN_IN_NEEDED"
+    );
+}
+
+// Scenario: Happy path — an address naming only the repository opens its default branch (TW-RA-1)
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-RA-1
+#[tokio::test]
+async fn happy_path_an_empty_branch_opens_the_default_branch() {
+    let (asha, _, _) = shared().await;
+    let priya = asha.colleague("priya-shah", "Priya Shah").await;
+    let preview = priya
+        .service
+        .workspace_open_preview(asha.host.url(), String::new(), FOLDER.into())
+        .await
+        .unwrap();
+    assert_eq!(preview.places[0].display_name, "Contracts");
+}
+
+// Scenario: Happy path — a repository's own address shares at its top, on its default branch (TW-RA-2)
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-RA-2
+#[tokio::test]
+async fn a_repository_address_shares_at_the_top_of_the_default_branch() {
+    let rig = Rig::new().await;
+    let whole = || TeamFolderChoice::NewFolder {
+        url: rig.host.url(),
+        branch: String::new(),
+        path: String::new(),
+    };
+    let links = rig.workspaces.links_of(rig.ws).len();
+    let preview = rig
+        .service
+        .workspace_share_preview(rig.ws, whole())
+        .await
+        .unwrap();
+    assert!(
+        !preview.folder_name.contains(FOLDER),
+        "{}",
+        preview.folder_name
+    );
+    assert_eq!(
+        rig.workspaces.links_of(rig.ws).len(),
+        links,
+        "a look adds nothing"
+    );
+    let chosen = rig.service.whole_repository(rig.ws, whole()).await.unwrap();
+    assert!(
+        matches!(chosen, TeamFolderChoice::NewFolder { branch, path, .. } if branch == "main" && path.is_empty())
+    );
+}
+
+// Scenario: Edge case — the folder is a link of the workspace already (TW-RA-2)
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-RA-2
+#[tokio::test]
+async fn a_folder_that_is_linked_already_is_not_linked_twice() {
+    let rig = Rig::new().await;
+    let chosen = rig
+        .service
+        .whole_repository(
+            rig.ws,
+            TeamFolderChoice::NewFolder {
+                url: rig.host.url(),
+                branch: String::new(),
+                path: FOLDER.into(),
+            },
+        )
+        .await
+        .unwrap();
+    assert!(
+        matches!(chosen, TeamFolderChoice::Link { source_link_id } if source_link_id == rig.link.id)
+    );
+}
+
+// Scenario: TW-BG a second press while opening finds the same workspace
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-BG-4
+#[tokio::test]
+async fn a_second_press_while_opening_finds_the_same_workspace() {
+    let (asha, _, _) = shared().await;
+    let sam = asha.colleague("sam-okafor", "Sam").await;
+    let hold = std::sync::Arc::new(tokio::sync::Notify::new());
+    crate::service::lock(&sam.service.seams).hold_start = Some(hold.clone());
+    let before = sam.workspaces.state.lock().unwrap().workspaces.len();
+    let first = sam
+        .service
+        .open_workspace(asha.host.url(), "main".into(), FOLDER.into(), "Q3".into())
+        .await
+        .expect("open");
+    assert_eq!(first.status.busy, Some(TeamBusy::Opening));
+    assert!(
+        sam.workspaces.links_of(first.workspace_id).is_empty(),
+        "no places linked at reply time"
+    );
+    let again = sam
+        .service
+        .open_workspace(
+            asha.host.url(),
+            "main".into(),
+            FOLDER.into(),
+            "Other".into(),
+        )
+        .await
+        .expect("the same workspace");
+    assert_eq!(again.workspace_id, first.workspace_id);
+    assert_eq!(
+        sam.workspaces.state.lock().unwrap().workspaces.len(),
+        before + 1,
+        "no second workspace"
+    );
+    hold.notify_one();
+    for _ in 0..400 {
+        if sam.service.busy(first.workspace_id).is_none() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+    }
+    let status = sam.service.status(first.workspace_id).await.unwrap();
+    assert!(status.binding.is_some(), "Team Knowledge is on after idle");
+    assert_eq!(status.last_error, None);
+}
+
+// SA-TEAM-TW-04, amended 2026-12-15: an entry recorded with no title takes the title the run now gives,
+// once at start; an entry that has a title is left as it is.
+#[tokio::test]
+async fn an_untitled_entry_takes_the_runs_title_once_at_start() {
+    let (rig, analyst, _) = shared().await;
+    let (untitled, titled) = (RunId::new(), RunId::new());
+    let mut facts = run_facts(rig.ws, analyst, "unused");
+    facts.task_title = None;
+    rig.runs.runs.lock().unwrap().insert(untitled, facts);
+    rig.runs
+        .runs
+        .lock()
+        .unwrap()
+        .insert(titled, run_facts(rig.ws, analyst, "Compare documents"));
+    rig.service.record_run(untitled).await;
+    rig.service.record_run(titled).await;
+    let before = rig.service.activity(rig.ws, None).await.unwrap();
+    assert_eq!(before.items.iter().filter(|e| e.task.is_none()).count(), 1);
+
+    rig.runs.runs.lock().unwrap().insert(
+        untitled,
+        run_facts(rig.ws, analyst, "Summarise the March minutes"),
+    );
+    rig.runs
+        .runs
+        .lock()
+        .unwrap()
+        .insert(titled, run_facts(rig.ws, analyst, "Something else"));
+    rig.service.fill_untitled_activity().await;
+    let mut tasks: Vec<_> = rig
+        .service
+        .activity(rig.ws, None)
+        .await
+        .unwrap()
+        .items
+        .into_iter()
+        .map(|e| e.task)
+        .collect();
+    tasks.sort();
+    assert_eq!(
+        tasks,
+        vec![
+            Some("Compare documents".to_owned()),
+            Some("Summarise the March minutes".to_owned())
+        ]
     );
 }

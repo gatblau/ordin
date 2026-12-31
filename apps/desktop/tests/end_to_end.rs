@@ -48,7 +48,7 @@ use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, Request, Respond, ResponseTemplate};
 
 /// The Claude Code version this job holds the program to (the harness job's).
-const PINNED: &str = "2.1.316";
+const PINNED: &str = "2.1.323";
 const FAKE_KEY: &str = "sk-ant-not-a-real-key";
 /// The ten model files (OrdinDesktop.md DSK-MD-1).
 const MODEL_FILES: [&str; 10] = ordin_desktop::memory_models::MODEL_FILES;
@@ -136,8 +136,10 @@ fn claude_wrapper(dir: &Path, stand_in: &str) -> PathBuf {
 fn hook_beside_the_program(exe_dir: &Path) {
     let exe = std::env::current_exe().expect("this test's path");
     let profile_dir = exe
-        .parent()
-        .and_then(Path::parent)
+        .ancestors()
+        // Cargo keeps tests under `build` since 1.101 and under `deps` before.
+        .skip_while(|d| !d.ends_with("build") && !d.ends_with("deps"))
+        .nth(1)
         .expect("target/<profile>")
         .to_path_buf();
     let target_dir = profile_dir.parent().expect("the target folder");
@@ -686,7 +688,7 @@ fn step(n: u32, name: &str, started: Instant) {
 // ---------------------------------------------------------------------------------------------
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "end-to-end job: needs Claude Code 2.1.316 and the memory models"]
+#[ignore = "end-to-end job: needs Claude Code 2.1.323 and the memory models"]
 async fn a_person_goes_through_the_r1_journeys_end_to_end() {
     let _ = tracing_subscriber::fmt()
         .with_writer(std::io::stderr)
@@ -765,6 +767,8 @@ async fn a_person_goes_through_the_r1_journeys_end_to_end() {
         folder_revealer: None,
         updater: Some(Arc::new(FeedUpdater { http })),
         shell: None,
+        #[cfg(feature = "leanix")]
+        leanix_window: None,
     };
 
     // 1. First start.

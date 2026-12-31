@@ -1,0 +1,4 @@
+{
+  "code": 500,
+  "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)\nError details logged with unique identifier exmpl001"
+}

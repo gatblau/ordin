@@ -210,7 +210,7 @@ pub struct StartRun {
     /// The hosted agent's scope (agent profile); absent elsewhere.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scope_id: Option<ScopeId>,
-    /// The coding task whose worktree the session works in (Project Service); absent otherwise.
+    /// The coding task whose feature branch the session works on, in the project folder (Project Service; ADR-136); absent otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub coding_task_id: Option<CodingTaskId>,
     /// True only when the input is the person's own (SA-RA-INPUT-01); set by the Session
@@ -895,3 +895,23 @@ Feature: One question with no tools (RA-ASK)
 ### Gaps
 
 None (the flags of RA-ASK-4 and RA-ASK-5 are an assumption with a named spike, SA-ASK-01).
+
+## Amendment 2026-12-16 — A run that is a conversation with the person (RA-DC-1) (ADR-142; user decision 2026-12-16; Approved 2026-12-16)
+
+- **RA-DC-1 `StartRun.conversation`.** `StartRun` gains `conversation: bool`, serialised only when true and read as false when absent. When true, the run behaves as Ordin's conversation run does in every local adapter: a turn that ends with nothing outstanding emits `Paused { Person { question } }` with the turn's last text as `question`, never `Ended`, and `resume_with_decision(Answer { text })` sends the person's text as the next turn of the same harness session. The run ends only when it is cancelled, fails or reaches a limit. Remote adapters ignore it. `caller` is unchanged: the run stays `Agent`, so its tools, grants and rules are the agent's own. *(Found on macOS, 2026-12-16: the agent builder held the conversation, asked its first question, and its turn ended; the adapter ended the run as Completed because only Ordin's own run was a conversation, so the conversation returned to Ordin, which asked the same question again.)*
+
+## Amendment 2026-12-30 — A longer answer (RA-ANS-2) (Approved 2026-12-30)
+
+> **Status:** Approved by the user 2026-12-30 ("raise the message limit and fix clear too"). Source: decision 156. **Mode:** greenfield. **derivedFromHld:** 0.99.48. Amends RA-ANS-1. Counterpart: phase-2c-shared-types-wire.md WIRE-ANS-2.
+
+- **RA-ANS-2** `check_resume` accepts an `Answer.text` of 1–32,768 characters (`MAX_ANSWER_CHARS`); no text, or more, is `RA_INPUT_TOO_LARGE` at `decision.text`. Every adapter uses the same constant.
+
+```gherkin
+Feature: A longer answer (RA-ANS-2)
+  Scenario: Happy path — an answer of 32,768 characters
+    Then it is accepted
+  Scenario: Error path — an answer of 32,769 characters
+    Then the answer is RA_INPUT_TOO_LARGE at decision.text
+```
+
+**Gaps:** None.

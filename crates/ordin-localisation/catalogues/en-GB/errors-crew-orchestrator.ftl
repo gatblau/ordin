@@ -1,8 +1,10 @@
 # Crew orchestrator error sentences.
 error-crew-budget-exceeded = This crew has used up its allowance of AI calls.
 error-crew-charter-invalid = The crew's brief isn't valid or its plan doesn't fit. Review the brief and try again.
+error-crew-choice-invalid = That choice can't be used. Pick a different option, or write your own in 1 to 500 characters.
 error-crew-coordinator-unavailable = ordin couldn't be reached to coordinate the crew, even after a second try. Try again later.
 error-crew-coordinator-unusable = ordin's answer to the crew couldn't be used. Try again.
+error-crew-decision-closed = This step has finished, so the decision can't be changed.
 error-crew-ended = This crew has already finished.
 error-crew-end-reason-too-long = The reason for ending is too long. Keep it under 500 characters.
 error-crew-guardrail-refused = A safety rule stopped the crew from handing that job on.

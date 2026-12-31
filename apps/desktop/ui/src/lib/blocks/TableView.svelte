@@ -7,6 +7,7 @@
   import type { Cell, ContentRef, ReportPartSource, TableColumn } from '../service-api/types.gen';
   import type { BackendState } from '../store/backend-state.svelte';
   import RefPreview from './RefPreview.svelte';
+  import IconButton from '../views/IconButton.svelte';
   import { refName } from './refs';
   import SourceLine from './SourceLine.svelte';
   import { arrangeRows, cellText, visibleWindow, type SortDirection } from './table-model';
@@ -86,7 +87,7 @@
   {#if opened !== null}
     <div class="opened">
       <RefPreview {backend} reference={opened} />
-      <button type="button" onclick={() => (opened = null)}>{t('block-close-preview')}</button>
+      <IconButton icon="remove" label={t('block-close-preview')} onclick={() => (opened = null)} />
     </div>
   {/if}
 </div>

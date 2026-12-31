@@ -153,6 +153,7 @@ impl PackageCatalogue {
             request,
             plan,
             check_run_id,
+            parent: None,
         };
         let installed = self.install_new(spec).await?;
         tracing::info!(

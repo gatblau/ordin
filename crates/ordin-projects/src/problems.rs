@@ -1,7 +1,7 @@
 //! New problems (ADR-054, SA-LSP-03; Internal Logic 6).
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -99,30 +99,16 @@ fn identity(diagnostic: &Diagnostic, symbols: &Value) -> (String, String, String
     )
 }
 
-/// Reads the files, waits for the server and returns each file's diagnostics with its symbols.
-async fn collect(
+/// Each file's diagnostics with its symbols, read after the server settles.
+async fn read_back(
     instance: &Arc<Instance>,
-    language: &str,
-    files: &[String],
-    settle: Duration,
-    limit: Duration,
+    uris: &[(String, String)],
     request: Duration,
 ) -> Result<BTreeMap<String, (Vec<Diagnostic>, Value)>, ProjectError> {
-    let mut uris = Vec::new();
-    for file in files {
-        let path = instance.root.join(file);
-        let uri = uri_of(&path);
-        // A file the task deleted has nothing to open.
-        if let Ok(text) = tokio::fs::read_to_string(&path).await {
-            instance.open_document(&uri, language, &text)?;
-            uris.push((file.clone(), uri));
-        }
-    }
-    instance.settled(settle, limit).await;
     let mut out = BTreeMap::new();
     for (file, uri) in uris {
         let diagnostics: Vec<Diagnostic> = instance
-            .diagnostics_of(&uri)
+            .diagnostics_of(uri)
             .iter()
             .map(diagnostic_of)
             .collect();
@@ -133,42 +119,76 @@ async fn collect(
                 request,
             )
             .await?;
-        out.insert(file, (diagnostics, symbols));
+        out.insert(file.clone(), (diagnostics, symbols));
     }
     Ok(out)
 }
 
-impl ProjectService {
-    fn base_worktree_path(&self, row: &TaskRow) -> PathBuf {
-        self.data_root()
-            .join("worktrees")
-            .join(row.task.project_id.to_string())
-            .join(format!("base-{}", row.task.id))
-    }
-
-    /// Removes the task's base worktree when there is one.
-    pub(crate) async fn remove_base_worktree(
-        &self,
-        folder: &Path,
-        row: &TaskRow,
-    ) -> Result<(), ProjectError> {
-        let path = self.base_worktree_path(row);
-        if !path.exists() {
-            return Ok(());
+/// PRJ-FBR-13: in the one instance on the project folder, each changed file is opened with its text
+/// at the base commit, read back, then changed to its text now and read back again. A file new
+/// on the branch has no base reading; a file the branch deleted has nothing to read now.
+// spec: ordin-desktop/components/ProjectService#PRJ-FBR-13
+async fn collect_both(
+    instance: &Arc<Instance>,
+    language: &str,
+    files: &[(String, Option<String>)],
+    timing: (Duration, Duration, Duration),
+) -> Result<
+    (
+        BTreeMap<String, (Vec<Diagnostic>, Value)>,
+        BTreeMap<String, (Vec<Diagnostic>, Value)>,
+    ),
+    ProjectError,
+> {
+    let (settle, limit, request) = timing;
+    let mut at_base = Vec::new();
+    let mut now = Vec::new();
+    for (file, base_text) in files {
+        let path = instance.root.join(file);
+        let uri = uri_of(&path);
+        let current = tokio::fs::read_to_string(&path).await.ok();
+        let first = base_text.as_deref().or(current.as_deref());
+        let Some(first) = first else {
+            continue;
+        };
+        instance.open_document(&uri, language, first)?;
+        if base_text.is_some() {
+            at_base.push((file.clone(), uri.clone()));
         }
-        let (source, name) = (folder.to_path_buf(), format!("base-{}", row.task.id));
-        git::blocking(move || git::remove_worktree(&source, &name, &path, None)).await
+        if current.is_some() {
+            now.push((file.clone(), uri, current));
+        }
     }
+    instance.settled(settle, limit).await;
+    let in_base = read_back(instance, &at_base, request).await?;
+    let mut uris = Vec::new();
+    for (file, uri, text) in now {
+        if let Some(text) = text {
+            instance.notify(
+                "textDocument/didChange",
+                json!({
+                    "textDocument": {"uri": uri, "version": 2},
+                    "contentChanges": [{"text": text}],
+                }),
+            )?;
+        }
+        uris.push((file, uri));
+    }
+    instance.settled(settle, limit).await;
+    let in_task = read_back(instance, &uris, request).await?;
+    Ok((in_task, in_base))
+}
 
-    /// The new problems of one language, comparing the task's worktree with its base.
+impl ProjectService {
+    /// The new problems of one language: the files now against the same files at the base.
     async fn language_problems(
         &self,
         row: &TaskRow,
         language: &str,
         files: &[String],
-        base: &Path,
+        folder: &Path,
     ) -> Result<Vec<Problem>, ProjectError> {
-        let (settle, limit, request) = {
+        let timing = {
             let tunables = lock(&self.tunables);
             (
                 tunables.diagnostics_settle,
@@ -176,19 +196,22 @@ impl ProjectService {
                 tunables.lsp_request_timeout,
             )
         };
-        let worktree = PathBuf::from(&row.task.worktree_path);
-        let task_key = InstanceKey::Task(row.task.id, language.to_owned());
-        let task = self.instance(task_key, &worktree, language).await?;
-        let base_key = InstanceKey::Base(row.task.id, language.to_owned());
-        let base_instance = self.instance(base_key.clone(), base, language).await?;
-        let found = async {
-            let in_task = collect(&task, language, files, settle, limit, request).await?;
-            let in_base = collect(&base_instance, language, files, settle, limit, request).await?;
-            Ok::<_, ProjectError>((in_task, in_base))
+        let mut pairs = Vec::new();
+        for file in files {
+            let (path, commit, name) = (
+                folder.to_path_buf(),
+                row.task.base_commit.clone(),
+                file.clone(),
+            );
+            let base = git::blocking(move || git::optional_file_at(&path, &commit, &name)).await?;
+            pairs.push((
+                file.clone(),
+                base.map(|bytes| String::from_utf8_lossy(&bytes).into_owned()),
+            ));
         }
-        .await;
-        self.stop_instance(&base_key).await;
-        let (in_task, in_base) = found?;
+        let key = InstanceKey::Task(row.task.id, language.to_owned());
+        let instance = self.instance(key, folder, language).await?;
+        let (in_task, in_base) = collect_both(&instance, language, &pairs, timing).await?;
         let mut problems = Vec::new();
         for (file, (diagnostics, symbols)) in in_task {
             let known: Vec<_> = in_base
@@ -272,22 +295,11 @@ impl ProjectService {
         row: &TaskRow,
         by_language: &BTreeMap<&str, Vec<String>>,
     ) -> Result<(Vec<Problem>, bool), ProjectError> {
-        let project = store::project(&self.pool, row.task.project_id)
-            .await?
-            .ok_or(ProjectError::NotFound)?;
-        let folder = self.place_folder(project.project.place_id).await?;
-        let base = self.base_worktree_path(row);
-        let (source, name, commit, path) = (
-            folder.clone(),
-            format!("base-{}", row.task.id),
-            row.task.base_commit.clone(),
-            base.clone(),
-        );
-        git::blocking(move || git::add_base_worktree(&source, &name, &commit, &path)).await?;
+        let folder = self.task_folder(row).await?;
         let mut problems = Vec::new();
         let mut failed = false;
         for (language, files) in by_language {
-            match self.language_problems(row, language, files, &base).await {
+            match self.language_problems(row, language, files, &folder).await {
                 Ok(found) => problems.extend(found),
                 Err(error) => {
                     failed = true;
@@ -295,7 +307,6 @@ impl ProjectService {
                 }
             }
         }
-        self.remove_base_worktree(&folder, row).await?;
         Ok((problems, failed))
     }
 }

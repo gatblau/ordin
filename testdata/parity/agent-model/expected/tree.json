@@ -195,7 +195,7 @@
     },
     {
       "authoredKind": "journey",
-      "contentDigest": "499838b4e3a22aab547c8f55322d2f975f574f6ddbe6690d2d6b1022974fe001",
+      "contentDigest": "4c8244973a481e4d55f8fd44c3e6804f5b8125cd87e9bd51dc1149fa23e4c2b9",
       "files": [
         "delivery.yaml"
       ],
@@ -225,7 +225,7 @@
                   "when": "changes asked for"
                 }
               ],
-              "produces": "urn:ordin:default:output-contracts:role-dossier",
+              "produces": "urn:ordin:default:output-contracts:role-description",
               "role": "designer",
               "sendsBackTo": [],
               "slackChannel": {
@@ -330,15 +330,15 @@
     },
     {
       "authoredKind": "output-contract",
-      "contentDigest": "a79b85693fd52009328084ab6ee8d50d40400bff89fbc07bf0486119921f77a6",
+      "contentDigest": "32adeadad8f3891ea407940d52424e4129ec56da3f48a1a75d6e778bf8c08b2e",
       "files": [
-        "role-dossier.yaml"
+        "role-description.yaml"
       ],
-      "id": "urn:ordin:default:output-contracts:role-dossier",
+      "id": "urn:ordin:default:output-contracts:role-description",
       "kind": "OutputContract",
-      "manifestPath": "models/@default/output-contracts/role-dossier.yaml",
-      "name": "Role dossier",
-      "placedAt": "models/@default/output-contracts/role-dossier.yaml",
+      "manifestPath": "models/@default/output-contracts/role-description.yaml",
+      "name": "Role description",
+      "placedAt": "models/@default/output-contracts/role-description.yaml",
       "readers": {
         "outputContract": [
           {
@@ -366,7 +366,7 @@
       },
       "references": [],
       "rendersUnchanged": true,
-      "slug": "role-dossier",
+      "slug": "role-description",
       "status": "approved",
       "version": "1.0.0"
     },
@@ -551,9 +551,7 @@
       "kind": "OperatingMode",
       "manifestPath": "models/@default/rules/modes/review.yaml",
       "name": "Review",
-      "placedAt": {
-        "error": "AM_NO_FILE_CONVENTION"
-      },
+      "placedAt": "models/@default/rules/modes/review.md",
       "readers": {},
       "references": [
         [
@@ -613,9 +611,7 @@
       "kind": "ToolBinding",
       "manifestPath": "models/@default/tool-bindings/mail.yaml",
       "name": "Mail",
-      "placedAt": {
-        "error": "AM_NO_FILE_CONVENTION"
-      },
+      "placedAt": "models/@default/tool-bindings/mail.yaml",
       "readers": {
         "toolBindings": [
           {
@@ -650,7 +646,7 @@
         ]
       },
       "references": [],
-      "rendersUnchanged": false,
+      "rendersUnchanged": true,
       "slug": "mail",
       "status": "approved",
       "version": "1.0.0"
@@ -743,7 +739,7 @@
     },
     {
       "authoredKind": "workspace-profile",
-      "contentDigest": "3e5cca329da83969246a1e58ee1ad953bc5ab58853813b8d7e33dc8b1c01ad43",
+      "contentDigest": "b35e6df173a84b8cf929a59288fc854dfb5914a46b249903d89222b992d2083d",
       "files": [
         "workspace-profile.yaml"
       ],
@@ -856,7 +852,7 @@
         ],
         [
           "outputContracts",
-          "urn:ordin:default:output-contracts:role-dossier"
+          "urn:ordin:default:output-contracts:role-description"
         ],
         [
           "systemRole",

@@ -217,7 +217,6 @@ fn project_settings() -> ProjectSettings {
     ProjectSettings {
         language_servers,
         always_approved_kinds: vec!["merge".to_owned()],
-        max_attempts: 3,
         gitlab_host: "gitlab.acme.co.uk".to_owned(),
         profile_version: "1".to_owned(),
     }
@@ -564,6 +563,15 @@ impl GithubAccess for StubGithub {
         Err(GithubError::HostNotSupported)
     }
 
+    async fn delete_branch(
+        &self,
+        _host: &str,
+        _repository: &str,
+        _branch: &str,
+    ) -> Result<(), GithubError> {
+        Err(GithubError::HostNotSupported)
+    }
+
     async fn reviewers(
         &self,
         host: &str,
@@ -764,7 +772,7 @@ impl Stack {
             Some(maker) => {
                 install_maker(&data, &pool, maker).await;
                 ProfileMode::Read {
-                    pool: pool.clone(),
+                    pool: pool.clone().into(),
                     data_root: data.clone(),
                     http: reqwest::Client::builder()
                         .no_proxy()
@@ -839,10 +847,12 @@ impl Stack {
         let gateway = MockServer::start().await;
         let key_file = dir.path().join("secrets.key");
         std::fs::write(&key_file, STANDARD.encode([7u8; 32])).expect("key file");
-        let seeding =
-            IdentityService::new(identity_config(dir.path(), &key_file), Some(pool.clone()))
-                .await
-                .expect("identity");
+        let seeding = IdentityService::new(
+            identity_config(dir.path(), &key_file),
+            Some(pool.clone().into()),
+        )
+        .await
+        .expect("identity");
         seed(
             &pool,
             &seeding,
@@ -862,9 +872,12 @@ impl Stack {
         seed(&pool, &seeding, "github", "github.com", &[]).await;
         drop(seeding);
         let identity = Arc::new(
-            IdentityService::new(identity_config(dir.path(), &key_file), Some(pool.clone()))
-                .await
-                .expect("identity with the sign-ins"),
+            IdentityService::new(
+                identity_config(dir.path(), &key_file),
+                Some(pool.clone().into()),
+            )
+            .await
+            .expect("identity with the sign-ins"),
         );
         let sharepoint = Arc::new(
             SharePointAdapter::new(SharePointDeps {
@@ -908,6 +921,7 @@ impl Stack {
             streams: Arc::new(NullSink),
             settings: project_settings_rx,
             data_root: data.clone(),
+            http: reqwest::Client::new(),
         })
         .await
         .expect("project service");
@@ -1752,6 +1766,7 @@ pub fn share_proposal(
         title: "Team knowledge from Asha Patel: 12 new facts".to_owned(),
         body: "Shared from ordin after approval".to_owned(),
         card: card_text("Share what you've learned with acme/supplier-team?"),
+        standing: None,
     }
 }
 

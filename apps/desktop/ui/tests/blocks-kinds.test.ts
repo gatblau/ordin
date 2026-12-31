@@ -1,7 +1,7 @@
 // One test per block kind, each using the kind's JSON example from 2C §7 (a kind with no example in 2C is
 // built from its Rust definition, and says so). Rendering is server-side with no DOM: what a component
 // reads in an effect (a command's reply) is not drawn here; those paths are tested through their helpers.
-import { blockTitle, plainLine } from '../src/lib/blocks/titles';
+import { blockTitle, plainLine, titleRepeatsBody } from '../src/lib/blocks/titles';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import BlockBody from '../src/lib/blocks/BlockBody.svelte';
@@ -75,20 +75,24 @@ describe('one test per block kind (2C §7 JSON examples)', () => {
   });
 
   // SM-RES-1: what an agent said at the end of its task is its own Markdown, drawn formatted.
-  it('result — a produced result draws the agent\'s final message formatted, with no marks and no link', () => {
+  // A web link is a link with its address shown (SM-WBL-1, amended 2026-12-18).
+  it('result — a produced result draws the agent\'s final message formatted, with no marks and its web link shown', () => {
     const out = draw({ kind: 'result', of: 'produced', run_id: RUN, summary: '# Summary\n\n**Done.** Two points:\n\n- the quotes\n- the terms\n\nSee [rates](https://example.com/rates).', items: [] });
     expect(out).toMatch(/<strong[^>]*>Done\.<\/strong>/);
     expect(out).toMatch(/<li[^>]*>(?:<!--[^>]*-->)*the quotes(?:<!--[^>]*-->)*<\/li>/);
     expect(text(out)).not.toContain('**');
     expect(text(out)).not.toContain('# Summary');
-    expect(out).not.toMatch(/<a\b/);
+    expect(text(out)).toContain('rates (https://example.com/rates)');
   });
 
-  it('message — a link in Ordin\'s text is drawn as its words, never as a link', () => {
-    const out = draw({ kind: 'message', text: 'See [the rates page](https://example.com/rates).', attachments: [] });
-    expect(text(out)).toContain('the rates page');
-    expect(out).not.toMatch(/<a\b/);
-    expect(out).not.toContain('https://example.com/rates');
+  // spec: ordin-desktop/components/ScreensModule#SM-WBL-1
+  it('message — a web link in Ordin\'s text is a link showing its address; any other link is its words only', () => {
+    const out = draw({ kind: 'message', text: 'See [the rates page](https://example.com/rates) and [notes](docs/notes.md).', attachments: [] });
+    expect(text(out)).toContain('the rates page (https://example.com/rates)');
+    expect(out.match(/<a\b/g)).toHaveLength(1);
+    expect(out).toMatch(/rel="noopener noreferrer"/);
+    expect(text(out)).toContain('notes');
+    expect(out).not.toContain('docs/notes.md');
   });
 
   it('question — choices as buttons and a box for an answer in words when allow_other', () => {
@@ -361,16 +365,24 @@ describe('one test per block kind (2C §7 JSON examples)', () => {
     expect(out).toMatch(/type="checkbox"/);
   });
 
+  // spec: ordin-desktop/components/ScreensModule#SM-AU-5
+  it('choice — the note with what Ordin chose and why (SM-AU-5; Choose differently in tests/choice-note.test.ts)', () => {
+    const out = draw({ kind: 'choice', can_change: false, chosen: 'Kestrel', crew_run_id: RUN, decision_id: '0192a1c2-3344-7556-8677-8899aabbccde', deciding_principle: null, member_name: 'Analyst', question: 'Which supplier first?', reason: 'Lowest rate.', rejected: ['Acme'] });
+    expect(text(out)).toContain('Ordin chose Kestrel for Analyst');
+    expect(text(out)).toContain('Not chosen: Acme');
+    expect(out).toMatch(/role="note"/);
+  });
+
   it('every kind of 2C §7 has a component test above, and the drawing side knows exactly those kinds', () => {
     expect([...KNOWN_KINDS].sort()).toEqual(
-      ['access', 'agent_library', 'agent_proposal', 'changes', 'chart', 'crew_plan', 'document', 'documents', 'email', 'email_list', 'form', 'key_figures', 'knowledge', 'memory', 'message', 'plan_progress', 'preview', 'question', 'report', 'result', 'slack_list', 'table', 'telegram_list'].sort(),
+      ['access', 'agent_library', 'agent_proposal', 'changes', 'chart', 'choice', 'crew_plan', 'document', 'documents', 'email', 'email_list', 'form', 'key_figures', 'knowledge', 'memory', 'message', 'plan_progress', 'preview', 'question', 'report', 'result', 'slack_list', 'table', 'telegram_list'].sort(),
     );
   });
 });
 
 describe('where each kind appears (step 6)', () => {
   const cases: Array<[Block['kind'] | 'result-offer', 'full' | 'card']> = [
-    ['message', 'full'], ['question', 'full'], ['result-offer', 'full'], ['access', 'full'],
+    ['message', 'full'], ['question', 'full'], ['result-offer', 'full'], ['access', 'full'], ['choice', 'full'],
     ['form', 'card'], ['documents', 'card'], ['table', 'card'], ['chart', 'card'], ['report', 'card'], ['plan_progress', 'card'], ['memory', 'card'], ['knowledge', 'card'], ['crew_plan', 'card'],
   ];
   it.each(cases)('%s is drawn %s in the conversation', (kind, where) => {
@@ -482,7 +494,7 @@ describe('Happy path — progress in three layers', () => {
     expect(text(out)).toMatch(/○ next Write the summary/);
     expect(text(out)).toContain('12 of 40');
     expect(out).toMatch(/aria-expanded="false"[^>]*>Show what happened/);
-    expect(a.local.runs.get(run)?.progressLines).toEqual([{ kind: 'plan_changed', plan_version: 1 }, { kind: 'line', line: 'Read 12 of 40 quotes' }]);
+    expect(a.local.runs.get(run)?.progressLines).toEqual([{ kind: 'plan_changed', plan_version: 1, seq: 1 }, { kind: 'line', line: 'Read 12 of 40 quotes', seq: 2 }]);
   });
 });
 
@@ -530,5 +542,16 @@ describe('block titles from Markdown text (SM-MSG-1, SM-RES-1)', () => {
   it('Happy path — a message, a produced result and a question carry plain titles', () => {
     expect(blockTitle({ kind: 'message', text: '**Done.** All of it.\n\n- one', attachments: [] } as never)).toBe('Done. All of it.');
     expect(blockTitle({ kind: 'result', of: 'produced', run_id: 'r', summary: '# Summary\n\nText', items: [] } as never)).toBe('Summary');
+  });
+});
+
+describe('RCA 02 H4: a long reply\'s first sentence is seen once on its screen', () => {
+  it('hides the cut title above a text that opens with it, and keeps other titles', () => {
+    const summary = "I couldn't save the Markdown file, so the result is below. The docs folder isn't in the folder ordin gave me.";
+    const result = { kind: 'result', of: 'produced', run_id: 'r', summary, items: [] } as never;
+    expect(blockTitle(result).endsWith('…')).toBe(true);
+    expect(titleRepeatsBody(result)).toBe(true);
+    expect(titleRepeatsBody({ kind: 'message', text: summary, attachments: [] } as never)).toBe(true);
+    expect(titleRepeatsBody({ kind: 'table', title: 'Rates', columns: [], rows: [] } as never)).toBe(false);
   });
 });

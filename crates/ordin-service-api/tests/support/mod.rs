@@ -193,5 +193,11 @@ pub fn module_error(code: &str) -> ServiceError {
         action: None,
         reference: None,
         held_by_run: None,
+        can_start: None,
+        oldest: None,
+        moved_to: None,
+        sha256: None,
+        conflicts: None,
+        items: None,
     }
 }

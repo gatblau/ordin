@@ -1,8 +1,8 @@
 # SPEC: MCP Front
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-113; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (a block announced by id is kept for `ordin.block`, SA-MCP-BLOCK-01 to 04; approved by the user on 2026-01-10)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-113; promoted to Approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended 2026-01-10 (a block announced by id is kept for `ordin.block`, SA-MCP-BLOCK-01 to 04; approved by the user on 2026-01-10) · amended 2026-12-09 (user decision: plan refusals name the step in progress, `MCP_PLAN_STEP_CLOSED`; Approved by the user 2026-12-09)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.92.0
+> **derivedFromHld:** 0.99.2
 > **Crate:** `ordin-mcp-front` · **Build phase:** 4 · **Programs:** D P A
 > **Dependencies:** Rules Engine, Journal, Service API
 
@@ -748,7 +748,7 @@ MCP methods the core answers on a ready connection:
 | `notifications/initialized` | none |
 | `ping` | `{}` |
 | `tools/list` | `{"tools": [{"name", "description", "inputSchema"}, …]}` — only this server's tools offered to this session, sorted by name |
-| `tools/call` | `{"content": [{"type": "text", "text": "…"}], "structuredContent": {…} (only when present), "isError": <bool>}` |
+| `tools/call` | `{"content": [{"type": "text", "text": "…"}], "isError": <bool>}` — never `structuredContent` (MCP-WIRE-TEXT) |
 | `notifications/cancelled` | cancels the named in-flight call; no answer |
 | any other method | JSON-RPC error `-32601` "method not found" |
 | a line that is not JSON | JSON-RPC error `-32700` "parse error", id `null` |
@@ -819,7 +819,7 @@ A `plan` call and its answer on the `work` connection:
 
 ```json
 {"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"plan","arguments":{"action":"state","steps":["Read the supplier quotes","Compare the Q3 rates","Write the summary"]}}}
-{"jsonrpc":"2.0","id":7,"result":{"content":[{"type":"text","text":"Plan noted: 3 steps. Mark each step now when you start it and done when it is finished (plan action mark), so the person can follow your progress."}],"structuredContent":{"plan_version":1},"isError":false}}
+{"jsonrpc":"2.0","id":7,"result":{"content":[{"type":"text","text":"Plan noted: 3 steps. Mark each step now when you start it and done when it is finished (plan action mark), so the person can follow your progress.\n\n{\"plan_version\":1}"}],"isError":false}}
 ```
 
 A wrong call:
@@ -892,7 +892,7 @@ A wrong call:
     - `Err(ToolFailure)` → result with the provider's `code` and `message`, `is_error = true`.
     - a provider panic is caught at the task boundary → `MCP_PROVIDER_PANICKED`, text "The tool failed." Log `error` with `provider_id`.
     - `Ok(ToolOutput)` → step 19.
-19. **Output limit.** If `only_needed_parts` is on and the text exceeds `trim_above_chars`: keep the first `trim_keep_chars` characters (cut at the last line break before it when one exists within the final 1,000 characters), store the remainder in the session's rest store under `rest:<uuidv7>` (evicting oldest entries above `max_rest_bytes_per_session`), and append one line: `[Cut short. Call read_rest with reference "rest:<id>" and from <offset> to read on.]`. Independently, a text above `max_output_bytes` is cut to that size at a character boundary with the line `[Cut at 4 MiB.]`, logged `warn` `mcp_front.output_truncated`.
+19. **Output limit.** First, **MCP-WIRE-TEXT**: when the provider's output (or failure) carries a structured part, it is folded into the text the model reads — left as it is when the text already equals the structured part's compact JSON, the JSON alone when the text is empty, otherwise the text, a blank line, and the JSON. The bridge never sends `structuredContent`: Claude Code shows the model only `structuredContent` when it is present, so the text (a document's words, the plan guidance, a Git command's output) never reached the agent. `ToolCallResult.structured` stays for in-process callers. *(Amended 2026-12-12, user decision.)* Then, if `only_needed_parts` is on and the text exceeds `trim_above_chars`: keep the first `trim_keep_chars` characters (cut at the last line break before it when one exists within the final 1,000 characters), store the remainder in the session's rest store under `rest:<uuidv7>` (evicting oldest entries above `max_rest_bytes_per_session`), and append one line: `[Cut short. Call read_rest with reference "rest:<id>" and from <offset> to read on.]`. Independently, a text above `max_output_bytes` is cut to that size at a character boundary with the line `[Cut at 4 MiB.]`, logged `warn` `mcp_front.output_truncated`.
 20. **Outcome.** For a call allowed in step 17 (directly or after approval): `rules.record_outcome(tool_request_id, executed)` (interaction I-3), `executed = true` when `provider.call` was invoked, `false` when the call was cancelled before it. `record_outcome` returns nothing; the Rules Engine logs its own failures. Refusals in steps 14–17 record nothing here (14–16 have no tool request; a denied or unapproved request is closed by the Rules Engine).
 21. Log `info` `mcp_front.call` {`run_id`, `call_id`, `server`, `tool`, `via`, `outcome` (`ok`, `denied`, `rejected`, `awaiting_approval`, `invalid`, `not_offered`, `timeout`, `cancelled`, `failed`), `code`, `duration_ms`, `arguments_digest` (SHA-256 hex of the canonical JSON), `output_chars`}. Never the arguments or the output. Open the span `ordin.tool_call` (Telemetry's name and fields) with `tool` = the tool name, `origin = "ordin_mcp_front"`, `outcome` (`allowed` for `ok`; `refused` for `denied`, `rejected`, `invalid`, `not_offered`; `paused` for `awaiting_approval`; `failed` for `timeout`, `failed`, `cancelled`) and `control` = the deciding rule's id or `none`. In the agent profile call `metrics.call_finished(server, outcome, seconds)` with `Answered` for `ok`, `Refused` for `denied`, `rejected`, `awaiting_approval`, `invalid`, `not_offered`, `Failed` for `timeout`, `failed`, and `Cancelled` for `cancelled`.
 22. **Progress.** Each `ProgressSink::report(done, total)`: if `total` is present and `done > total`, drop the report and log `debug`. Otherwise (a) when the call carried a progress token, send `notifications/progress`; (b) at most once per second per call, and always for the last report, emit `ServiceEvent::RunProgress { run_id, progress: RunProgress { line: <ToolSpec.plain cut to 160 characters>, count: Some(ProgressCount { done, total }) } }` with `journal.append_event(EventKind::RunProgress.as_str(), event.to_journal_data())` (interaction I-4). An append error is logged `error` `mcp_front.journal_failed` and the call goes on.
@@ -909,7 +909,7 @@ A wrong call:
     0. No resolver bound → the call fails as step 25.1 (`MCP_REF_RESOLVER_NOT_BOUND`). `blocks.check_plan_tool(&raw_arguments, run_id, refs.as_ref())` (interaction I-5) applies the Service API's rules: 3–7 steps of 1–80 characters (`BLOCK_PLAN_INVALID`), at most 20 plan versions (`BLOCK_PLAN_TOO_MANY_VERSIONS`), a mark position within the current plan (`BLOCK_PLAN_POSITION_INVALID`). Any rejection fails the call with that code and the rejection's reason.
     1. `State { steps }`: `journal.state_plan(run_id, steps → PlannedStep { line, came_from: StepSource::AgentsPlan })` (interaction I-7) returns the new plan's `RunStep`s; the new `plan_version` is their `plan_version`; the Journal emits `plan_changed`. A plan stated after another tool call is accepted (ADR-068 asks the agent to state it first; the progress screen shows what was seen either way).
        A `journal.state_plan` error fails the call, retryable, with `MCP_JOURNAL_FAILED`, the text "The plan could not be saved; try again." and log `error` `mcp_front.journal_failed`; so does any `journal.mark_step` error other than `RSTEP_IMMUTABLE`.
-    2. `Mark { position, mark }`: no plan yet → `MCP_PLAN_NOT_STATED`; `mark = now` while another step is `now` → `MCP_PLAN_ONE_NOW`, text "Mark step <p> done or skipped first."; otherwise `journal.mark_step(run_id, position as u32, mark as StepMark)` (interaction I-8; it acts on the highest plan version and emits `step_marked`). A Journal refusal `RSTEP_IMMUTABLE` is answered as `MCP_PLAN_ONE_NOW`.
+    2. `Mark { position, mark }`: no plan yet → `MCP_PLAN_NOT_STATED`; `mark = now` while another step `<n>` is `now` → `MCP_PLAN_ONE_NOW`, text "Step <n> is in progress: mark it done or skipped first.", where `<n>` is the step that is `now`, never `<p>`; otherwise `journal.mark_step(run_id, position as u32, mark as StepMark)` (interaction I-8; it acts on the highest plan version and emits `step_marked`). A step may go from `next` straight to `done` (JournalAndArtefactStore.md `mark_step`). A Journal refusal `RSTEP_IMMUTABLE` for any other reason is answered as `MCP_PLAN_STEP_CLOSED`, text "Step <p> is already done or skipped, or the task has ended; it cannot be marked again." *(Amended 2026-12-09, user decision: the earlier text named the step being marked, so the agent was told to do what had just been refused.)*
     3. The tracker (current version, step count, which step is `now`) is held in the session state and rebuilt from `journal.current_plan(run_id)` (interaction I-9; an empty list means no plan) when a session is opened for a run that already has a plan (a resumed run).
 27. `read_rest`: reference absent from the session's store (never issued, evicted, or another session's) → `MCP_REST_UNKNOWN`, text "That reference has expired; ask for the document again."; `from` beyond the end → `MCP_REST_OFFSET_INVALID`, text "That offset is past the end (<n> characters)."; `from` before the first character the store kept (only the remainder after the trimmed answer is stored, at the offset `<b>` where the answer stopped) → `MCP_REST_OFFSET_INVALID`, text "That offset is before the part kept (it starts at <b>).". A `from` equal to the end is accepted and returns no characters and `[End.]`. Otherwise return up to `trim_keep_chars` characters from `from`, plus a final line `[Next: from <n>]` or `[End.]`.
 
@@ -971,7 +971,8 @@ In-process API errors (`McpError`) and tool-call results (`ToolCallResult.is_err
 | A 21st plan version | `isError` | `BLOCK_PLAN_TOO_MANY_VERSIONS` | text "This run already has 20 plans; mark the current one." |
 | `plan` mark with no plan | `isError` | `MCP_PLAN_NOT_STATED` | text "State your steps first with plan(action: \"state\")." |
 | `plan` mark position outside the plan | `isError` | `BLOCK_PLAN_POSITION_INVALID` | text "The plan has <n> steps." plus the correct form |
-| `plan` marks a second step `now` | `isError` | `MCP_PLAN_ONE_NOW` | text "Mark step <p> done or skipped first." |
+| `plan` marks a second step `now` | `isError` | `MCP_PLAN_ONE_NOW` | text "Step <n> is in progress: mark it done or skipped first." (`<n>` is the step that is `now`) |
+| `plan` marks a step that is done or skipped, or the run has ended | `isError` | `MCP_PLAN_STEP_CLOSED` | text "Step <p> is already done or skipped, or the task has ended; it cannot be marked again." |
 | `read_rest` reference unknown or evicted | `isError` | `MCP_REST_UNKNOWN` | text "That reference has expired; ask for the document again." |
 | `read_rest` offset beyond the end, or before the part kept | `isError` | `MCP_REST_OFFSET_INVALID` | text "That offset is past the end (<n> characters)."; before the part kept, "That offset is before the part kept (it starts at <b>)." |
 | Journal write fails after a call | answer unchanged | `MCP_JOURNAL_FAILED` | log only (`error`) |
@@ -1054,6 +1055,18 @@ Feature: MCP Front
     When tools/call plan is sent with {"action":"mark","position":1,"mark":"now"}
     And tools/call plan is sent with {"action":"mark","position":2,"mark":"now"}
     Then the second answer has code MCP_PLAN_ONE_NOW
+    And its text is "Step 1 is in progress: mark it done or skipped first."
+
+  Scenario: Happy path — steps go straight to done
+    Given a stated plan of 6 steps with step 1 now
+    When tools/call plan marks step 1 done, step 3 done, step 5 done and step 6 skipped
+    Then every answer is accepted
+    And no step is now
+
+  Scenario: Error — a done step is marked again
+    Given step 3 of the plan is done
+    When tools/call plan is sent with {"action":"mark","position":3,"mark":"now"}
+    Then the answer has code MCP_PLAN_STEP_CLOSED
 
   Scenario: Edge — a report with one failing part is shown without it
     Given the block check rejects /parts/1/content/source of a 3-part report
@@ -1557,3 +1570,70 @@ None.
 
 None.
 
+
+## Amendment 2026-12-07 — A coding run's session is granted the project folder (MCP-FBR-1) (ADR-136; plan 34 Phase 1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed"). Source: ADR-136 item 1 (a coding run works in the linked repository's own folder, on a feature branch). Evidence read: SA-RECON-01; `SessionGrant.coding_task_id` and `ToolCallContext.coding_task_id` above; ProjectService.md PRJ-FBR-2; `crates/ordin-mcp-front/src/types.rs` (`SessionGrant`), `crates/ordin-mcp-front/src/provider.rs`, `crates/ordin-mcp-front/src/call.rs`.
+>
+> Every section above stays in force except where MCP-FBR-1 names what it changes.
+
+- **MCP-FBR-1 The granted place.** `SessionGrant.coding_task_id` and `ToolCallContext.coding_task_id` keep their names and types. What they reach changes: a session whose `coding_task_id` is `Some(t)` is granted the place of `t`'s project (`StartedTask.place_id`, ProjectService.md PRJ-FBR-1), read and change, as its only place in that repository; no `coding_task_worktree` place exists for it. A provider that resolves a path for a coding task (the Project Service's `code` and `checks` tools) resolves it against that project folder. A session whose task is `waiting` (PRJ-FBR-3) is never started, so no grant names a waiting task.
+
+```gherkin
+  Scenario: A coding run's session reaches the repository's own folder (MCP-FBR-1)
+    Given a coding task on project "ping" whose place is "/Users/asha/src/ping"
+    When its session calls the code tool's definition with path "main.go"
+    Then the path is resolved under "/Users/asha/src/ping"
+```
+
+### Gaps
+
+None.
+
+
+## Amendment 2026-12-27 — A server that is started before it offers a tool (MCP-LS-1 to MCP-LS-4) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.35. Source: OrdinDesktop.md DSK-RG-9 item 2 ("open sessions gain or lose the tool without a restart"), which SA-RECON-02 does not allow for a session that was opened while the architecture register was switched off. Evidence read: SA-RECON-02 and *Internal Logic* C 5 and C2 7a above; `crates/ordin-mcp-front/src/front.rs` (`open_session`), `crates/ordin-mcp-front/src/provider.rs` (`ToolProvider`), `crates/ordin-register/src/provider.rs` (`offer`), `crates/ordin-copilot-adapter/src/session.rs`.
+>
+> Every section above stays in force except where an item below names what it changes.
+
+- **MCP-LS-1 Named ahead.** `ToolProvider` gains one method with a default, so no other provider changes:
+  ```rust
+  /// Servers to launch for this session although they offer it no tool yet, because one may be offered
+  /// while the session is open. Must not block. Default: none.
+  fn launched_ahead(&self, _grant: &SessionGrant) -> Vec<ServerName> {
+      Vec::new()
+  }
+  ```
+- **MCP-LS-2 Launch.** Amends *Internal Logic* C 5.5. `SessionMcpConfig` holds one `McpServerLaunch` for each server with at least one offered tool and for each server its provider names in `launched_ahead`, each server once, sorted by server name. `launched_ahead` is read after `offer` succeeded. A name the provider neither claimed at registration nor lists under its prefix is dropped and logged `warn` `mcp_front.offer_ignored` {`provider_id`, `server`}. `offered_tools` and `tool_count` count offered tools only.
+- **MCP-LS-3 While it offers nothing.** The bridge handshake accepts the server, because it is among the session's launched servers. `tools/list` answers `{"tools": []}`. A `tools/call` on it → `MCP_TOOL_NOT_OFFERED`. `tools_changed(server)` then adds its tools and sends `notifications/tools/list_changed`, as C2 7a says for every launched server. SA-RECON-02 is unchanged for a server that was not launched.
+- **MCP-LS-4 Who uses it.** The Register Service's provider names the server `register` while the register is switched off (RegisterService.md RGS-SW-1), except for a session whose caller is `ToolCaller::HostedAgent`, which never has the tool. While the register is switched on it names none. No other provider names a server. A Copilot session reads its tools once, when it is created, so it is offered the tool at its next session.
+
+| Failure | Code | Outcome |
+|---|---|---|
+| `launched_ahead` names a server of another provider | none; `mcp_front.offer_ignored` is logged | The session opens without that server |
+| A call reaches the server before it offers a tool | `MCP_TOOL_NOT_OFFERED` | The harness gets the refusal; the provider is not called |
+| `offer` fails after `tools_changed` | none; `mcp_front.tools_changed_failed` is logged | The server stays launched and offers no tool |
+
+```gherkin
+Feature: A server that is started before it offers a tool (MCP-LS-1 to MCP-LS-4)
+  Scenario: Happy path — the register is switched on during a conversation
+    Given a Claude Code session opened while the register was switched off
+    When the person switches the register on
+    Then the session receives notifications/tools/list_changed and its next tools/list holds the tool "register"
+  Scenario: Edge case — nothing is offered yet
+    Given the same session before the switch
+    When its harness asks the server "register" for tools/list
+    Then the answer is an empty list, and offered_tools does not name "register"
+  Scenario: Edge case — an agent without access
+    Given a session of an agent with no access to the register, opened while the register was switched off
+    When the person switches the register on
+    Then the session is offered no tool of the server "register"
+  Scenario: Error path — a name that is not the provider's own
+    When a provider names a server that another provider claimed
+    Then the session opens without it and mcp_front.offer_ignored is logged
+```
+
+### Gaps
+
+None.

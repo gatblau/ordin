@@ -88,10 +88,7 @@ async fn each_event_is_logged_with_its_fields_and_never_with_card_text() {
         .unwrap();
 
     // A failing emit is logged under its own event and code.
-    sqlx::query("DROP TABLE journal_events")
-        .execute(f.pool())
-        .await
-        .unwrap();
+    f.execute("DROP TABLE journal_events").await;
     f.service.request(request()).await.unwrap();
 
     let all = lines(&buffer);

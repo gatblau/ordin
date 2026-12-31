@@ -78,7 +78,25 @@ macro_rules! no_rules {
     )*};
 }
 
+/// `crews.choose_differently` (SVC-AU-2): the person changes a choice Ordin made. Desktop backend
+/// only. The orchestrator checks the choice (`CREW_CHOICE_INVALID`), so this input has no rules.
+// spec: ordin-desktop/components/ServiceApi#SVC-AU-2
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct CrewsChooseDifferentlyInput {
+    pub crew_run_id: CrewRunId,
+    pub decision_id: DecisionId,
+    pub choice: ChangedChoice,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct CrewsChooseDifferentlyResult {
+    pub delivered: ChangeDelivery,
+}
+
 no_rules!(
+    CrewsChooseDifferentlyInput,
     CrewsGetInput,
     CrewsStopInput,
     CrewsContinueInput,
@@ -86,6 +104,25 @@ no_rules!(
     CrewsDiscardPlanInput,
     CrewsCharterInput
 );
+
+/// The person's changed choice for a decision Ordin made (W-AU-4, SVC-AU-2): one of the offered
+/// options, 1-based, or their own words (1–500 characters).
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-AU-4
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ChangedChoice {
+    Option { option: u8 },
+    Other { text: String },
+}
+
+/// How a changed choice reached the member (W-AU-4, SVC-AU-2).
+// spec: ordin-desktop/phase-2c-shared-types-wire#W-AU-4
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ChangeDelivery {
+    Told,
+    StepRedone,
+}
 
 #[cfg(test)]
 mod tests {

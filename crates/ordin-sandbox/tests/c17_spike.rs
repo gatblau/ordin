@@ -96,6 +96,7 @@ fn request(run_id: &str) -> RunRequest {
         workspace_id: "ws".into(),
         run_id: Some(run_id.into()),
         files: None,
+        guest: Default::default(),
     }
 }
 

@@ -172,7 +172,7 @@ describe('Replace token… (SM-NS-2.11, SVC-CONF-TOKEN-2)', () => {
     row = draw();
     expect(row).toContain('id="signin-confluence-replace"');
     expect(text(row)).toContain('Paste a new API token for acme.atlassian.net.');
-    expect(text(row)).toContain('Save token');
+    expect(row).toContain('aria-label="Save token"');
     expect(text(row)).not.toContain('Replace token…');
     expect(text(row)).not.toContain('Your Confluence site');
     expect(text(row)).not.toContain('The email address you sign in to Atlassian with');

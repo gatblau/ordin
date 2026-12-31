@@ -25,6 +25,7 @@
 #![deny(unsafe_code)]
 
 mod adapter;
+mod ask;
 mod cli;
 mod config;
 mod env;
@@ -47,7 +48,7 @@ pub use adapter::CopilotLocalAdapter;
 pub use cli::CliCopilotPort;
 pub use config::{
     CopilotAdapterConfig, CopilotCli, CopilotCliSource, CopilotSessionSetup, PackageMcpServer,
-    SessionSetupError, SessionSetupSource, C48_SERVER_SIGN_IN_CONFIRMED,
+    SessionSetupError, SessionSetupSource, C48_SERVER_SIGN_IN_CONFIRMED, SA_ASK_02_CONFIRMED,
 };
 pub use error::{CopilotAdapterError, ALL_CODES};
 pub use port::{

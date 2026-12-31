@@ -61,6 +61,10 @@ tree-telegram = Telegram
 tree-slack = Slack
 tree-running = Running now
 tree-knowledge = Knowledge
+tree-wiki = Wiki
+tree-knowledge-group-show = Show Wiki and Memory
+tree-knowledge-group-hide = Hide Wiki and Memory
+tree-knowledge-old = A page may be out of date
 # SM-KT-2: the unfolded Knowledge row.
 tree-knowledge-show = Show the pages
 tree-knowledge-hide = Hide the pages
@@ -75,7 +79,7 @@ tree-team-activity = Team activity
 tree-share = Share with your team…
 tree-shared = Shared with your team
 # A document's or folder's ⋯ menu (amended January 2026, user decision): each asks Ordin in the conversation.
-tree-add-to-knowledge = Add to knowledge
+tree-add-to-knowledge = Add to the wiki
 tree-add-to-memory = Add to memory
 tree-ask-text-knowledge = Write a knowledge page from “{ $title }”.
 tree-ask-text-memory = Add the facts in “{ $title }” to memory.
@@ -86,6 +90,7 @@ screen-approval = Approval
 screen-document = Document
 screen-run = Progress
 run-screen-asked = Asked: { $brief }
+run-screen-waiting-sub-agents = Waiting for { $n } of its own agents to finish.
 run-screen-show-all = Show all
 run-screen-show-less = Show less
 run-screen-show-request = Show full request
@@ -142,6 +147,8 @@ screen-unknown = Page
 needs-you-team-grant = { $person } added { $agent } — allow it?
 needs-you-team-grant-unconfirmed = Someone added { $agent } — allow it? (says it was { $person })
 needs-you-team-grant-gone = This was already answered.
+# HS-TW-SY-1: a team workspace's expired sign-in, waiting in Needs you.
+needs-you-team-sync-sign-in = Sign in again so { $workspace } keeps in step with your team
 
 conv-needs-you = Needs you
 # A turn that ended with no reply (ScreensModule.md SM-RF-1).
@@ -149,6 +156,61 @@ conv-turn-failed = Ordin couldn't get an answer this time. Try again; if it happ
 conv-header-conversation = Conversation
 conv-resize = Resize the conversation
 conv-send = Send
+conv-message-too-long = This message has { NUMBER($count) } characters. The most is { NUMBER($max) }. Shorten it, or send it in parts.
+# SM-AB-1: above an agent's message when its name is not known.
+conv-agent-speaker = Agent
+# SM-AB-2: the bar above the message box while an agent holds the conversation.
+conv-talking-to = Talking to { $agent }
+conv-back-to-ordin = Back to { $coordinator }
+# SM-AB-3: the message box while an agent holds the conversation.
+conv-answer-agent = Answer { $agent }…
+# SM-AB-5: a builder run.
+builder-run-title = Building an agent
+builder-run-round = Round { $round } of { $cap }
+builder-run-status-drafting = Drafting
+builder-run-status-reviewing = Being checked
+builder-run-status-passed = Passed
+builder-run-status-stopped = Stopped
+builder-run-status-abandoned = Abandoned
+builder-stop-round-cap = Every round is used and some checks still fail.
+builder-stop-repeated-failure = The same check failed twice in a row.
+builder-stop-missing-fact = It needs a fact only you can give.
+builder-stop-reviewer-unavailable = The reviewer didn't answer in time.
+builder-stop-person-refused = You chose not to go on.
+builder-stop-incomplete-description = The description isn't finished yet.
+builder-stop-authority-conflict = The description says two different things about what the agent may do.
+builder-run-verdicts = Checks
+builder-verdict-pass = Passes
+builder-verdict-fail = Fails
+builder-run-failing = Still failing
+builder-run-waived = Waived
+builder-waive = Waive
+builder-waive-title = Waive this check?
+builder-waive-body = The agent will be accepted without it.
+builder-run-read-report = Read the report
+builder-run-report = Report
+# SM-AB-6: an improve run's proposal.
+builder-proposals = Proposed changes
+builder-proposal-applied = Applied
+builder-proposal-cannot = Can't be done: { $reason }
+builder-apply-ticked = Apply the ticked changes
+# SM-AB-11: a passed build or fix is added to My agents.
+builder-add-to-my-agents = Add to my agents
+builder-run-newer = A newer run, { $run }, has passed. Add the agent from that run.
+builder-adding = Adding it to My agents…
+builder-added = { $agent } is in My agents and in this workspace.
+builder-added-finish = { $agent } is in My agents. Finish adding it on its page.
+# SM-AB-14: Show in folder on a run whose folder is not on disk yet.
+builder-run-folder-missing = This run's folder isn't there yet. It appears once the builder writes the agent's first files.
+# SM-AB-5: the agent builder's runs under its node in the tree, each opening its run screen.
+builder-runs = Builder runs
+builder-operation-build = Build an agent
+builder-operation-build-skill = Build an ability
+builder-operation-review = Review an agent
+builder-operation-fix = Fix an agent
+builder-operation-import = Bring in an agent
+builder-operation-improve = Improve an agent
+builder-operation-add-skill = Add an ability
 # SM-CV-1: read before the person's own message in the conversation (screen readers).
 conv-you-said = You said
 conv-summarise = Summarise
@@ -162,6 +224,11 @@ ordin-working = Ordin is working…
 ordin-working-for = Ordin is working… { $seconds } s
 # $doing is one of the ordin-doing-* phrases (OrdinHost.md OH-WK-1).
 ordin-working-doing = Ordin is { $doing }… { $seconds } s
+# SM-WK-4: what Ordin's run waits for, in place of the working line.
+ordin-waiting-sign-in = Waiting for you to sign in to { $harness }
+ordin-waiting-sign-in-action = Sign in
+ordin-waiting-approval = Waiting for your approval in Needs you
+ordin-waiting-elsewhere = Waiting for the decision in Slack
 # Shown when new items arrive while the person has scrolled up to read (SM-SCR-1).
 conv-jump-newest = New messages ↓
 conv-tab-close = Close tab · the conversation is kept
@@ -188,7 +255,9 @@ home-new = new
 
 confirm-cancel = Cancel
 confirm-clear-title = Clear this conversation?
-confirm-clear-body = Ordin forgets what was said here and starts a new conversation. This one stays readable in Earlier conversations. Summarise instead keeps this conversation going.
+confirm-clear-body = Ordin forgets what was said here and starts a new conversation. This one stays readable in Earlier conversations. Summarise instead keeps this conversation going. What you typed in the message box is removed.
+confirm-clear-box-title = Clear what you typed?
+confirm-clear-box-body = There are no messages here to clear. What you typed in the message box is removed.
 
 quit-title = Quit { $product }?
 quit-body = { $count } agents are still working. They stop now; what they have written so far is kept.
@@ -306,6 +375,10 @@ move-keep-both = Keep both
 move-done = Moved { $name } to { $folder }.
 # Folders in the tree (ScreensModule.md SM-FO-13)
 folder-open = Open
+# A new document in the tree (SM-ND-1, SM-ND-2)
+doc-new = New document…
+doc-new-name = Name of the new document in { $folder }
+doc-new-creates = Creates { $name }
 folder-new = New folder…
 folder-new-title = New folder in { $folder }
 folder-create = Create
@@ -333,7 +406,7 @@ files-add-here = Add here
 files-added = Added { $count } files to { $folder }.
 add-copy-files = Copy files from this computer…
 knowledge-new-page = New page…
-knowledge-new-title = New knowledge page
+knowledge-new-title = New wiki page
 knowledge-folder = Folder
 knowledge-folder-top = Top level
 knowledge-folder-change = Change…
@@ -369,6 +442,13 @@ ws-rename = Rename…
 ws-rename-field = New name for the workspace
 ws-rename-verb = Rename
 ws-renamed = Renamed the workspace to “{ $name }”.
+ws-show-heading = Show in this workspace
+ws-show-here = Only on this computer
+ws-show-minutes-busy = A recording or a file is being worked on
+ws-show-connected = Connected. Disconnect it first.
+ws-show-knowledge-hidden = Ordin still remembers, and still uses what is in it.
+function-not-shown = { $name } is not shown in this workspace.
+function-show = Show it
 ws-archive = Archive
 ws-archived = Archived “{ $name }”. It's under Archived, below your workspaces.
 ws-restore = Restore
@@ -484,9 +564,6 @@ code-check-question = Does the code match the documents in this workspace?
 
 ## Coding runs and workflows that commit (ScreensModule.md SM-CG-7 to SM-CG-9)
 run-group-heading = { $request }
-changes-also-changed-by = Also changed by { $run }
-changes-keep-accepted = Keep the accepted one
-changes-use-this = Use this one
 code-settings = Code settings…
 code-settings-commit = Workflows may commit to their own branch in { $repository }
 code-settings-commit-title = Let workflows commit in { $repository }?
@@ -508,3 +585,28 @@ changes-remove-branch = Remove branch…
 changes-remove-branch-title = Remove the branch { $branch }?
 changes-remove-branch-body = Its commits are removed from this computer. Nothing on GitHub or GitLab changes.
 changes-remove-branch-verb = Remove branch
+# SM-FBR-1 to SM-FBR-8: a coding run on a feature branch, watched live and finished from Changes waiting (ADR-136).
+editor-changed-on-disk = This file changed on disk.
+editor-reload = Reload
+editor-reload-confirm = Reload the file? Your unsaved edits are lost.
+changes-run-branch = On { $branch }, from { $base }
+changes-run-interrupted = Interrupted — what it did so far is kept.
+changes-undo = Undo this change
+changes-merge = Merge into { $base }
+changes-discard = Discard
+changes-discard-confirm = Discard everything on { $branch }? This can't be undone.
+changes-discard-yours = Your edits to { $files } go too.
+changes-merge-conflict = These files changed on both sides. Resolve them, then commit from the Commit pane.
+changes-wait-for-run = Waits until { $run } finishes.
+code-tree-changed-both = Changed by you and the agent
+agent-runs-waiting = Starts when { $run } finishes
+approval-place-branch = { $repository } (branch { $branch })
+commit-pane-title-branch = Commit on { $branch }
+# The memory banner (ScreensModule.md SM-MW-1; ADR-147).
+memory-high-agent = Ordin is using a lot of memory ({ $total } MB). Most of it is the agent { $agent } ({ $mb } MB).
+memory-high-helper = Ordin is using a lot of memory ({ $total } MB). Most of it is a program Ordin started, { $name } ({ $mb } MB). If it keeps growing, Ordin stops it before your computer runs out of memory.
+memory-high-ordin = Ordin is using a lot of memory ({ $total } MB). Quitting and opening Ordin again frees it.
+memory-stopped-agent = Your computer was running out of memory, so Ordin stopped the agent { $agent } ({ $mb } MB).
+memory-stopped-helper = Your computer was running out of memory, so Ordin stopped { $name } ({ $mb } MB).
+memory-stop-agent = Stop the agent
+memory-hide = Hide

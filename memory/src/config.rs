@@ -5,7 +5,6 @@
 //! The §2D variable table is the authoritative key list. A `Config` carries one typed field per key.
 
 use std::collections::HashMap;
-use std::net::SocketAddr;
 
 use thiserror::Error;
 
@@ -30,13 +29,6 @@ pub enum ConfigError {
 pub enum QueueBackend {
     Store,
     Nats,
-}
-
-/// Embedded storage backend.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum StoreBackend {
-    SurrealKv,
-    Rocksdb,
 }
 
 /// Operational log level.
@@ -95,30 +87,6 @@ impl std::fmt::Display for Secret {
 /// Typed configuration — one field per §2D key. Held immutable behind an `Arc` after load.
 #[derive(Clone, Debug)]
 pub struct Config {
-    // --- C8 HTTP ---
-    pub http_addr: SocketAddr,
-    // --- C10 MCP edge ---
-    pub mcp_http_addr: SocketAddr,
-    pub mcp_path: String,
-    // --- C1 store ---
-    pub store_path: String,
-    pub store_remote_url: Option<String>,
-    /// Root username for a secured remote store; signin fires only when both user and pass are set (FU-019).
-    pub store_remote_user: Option<String>,
-    /// Root password for a secured remote store (redacted in logs).
-    pub store_remote_pass: Option<Secret>,
-    pub store_backend: StoreBackend,
-    // --- C3 auth ---
-    pub oidc_issuer: String,
-    pub oidc_audience: String,
-    pub oidc_subject_claim: String,
-    pub oidc_teams_claim: String,
-    pub oidc_tenant_claim: String,
-    /// Claim carrying the calling service / client identity (`MEMORY_OIDC_CLIENT_CLAIM`).
-    pub oidc_client_claim: String,
-    /// Claim carrying write authority by fact class (`MEMORY_OIDC_AUTHORITY_CLAIM`).
-    pub oidc_authority_claim: String,
-    pub jwks_refresh_secs: u32,
     // --- C4/C6 embedding ---
     pub embed_url: String,
     pub embed_api_key: Secret,
@@ -267,51 +235,10 @@ impl Config {
     /// validation logic is unit-testable without touching the filesystem.
     fn from_source(src: &Source) -> Result<Config, ConfigError> {
         // --- required keys (X6 Shared Context) ---
-        let oidc_issuer = src.required("MEMORY_OIDC_ISSUER")?;
-        let oidc_audience = src.required("MEMORY_OIDC_AUDIENCE")?;
         let embed_url = src.required("MEMORY_EMBED_URL")?;
         let embed_api_key = Secret::new(src.required("MEMORY_EMBED_API_KEY")?);
         let rerank_url = src.required("MEMORY_RERANK_URL")?;
         let rerank_api_key = Secret::new(src.required("MEMORY_RERANK_API_KEY")?);
-
-        // --- C8 HTTP ---
-        let http_addr_raw = src.get_or("MEMORY_HTTP_ADDR", "0.0.0.0:8080");
-        let http_addr: SocketAddr = parse_field("MEMORY_HTTP_ADDR", &http_addr_raw)?;
-
-        // --- C10 MCP edge ---
-        let mcp_http_addr_raw = src.get_or("MEMORY_MCP_HTTP_ADDR", "0.0.0.0:8081");
-        let mcp_http_addr: SocketAddr = parse_field("MEMORY_MCP_HTTP_ADDR", &mcp_http_addr_raw)?;
-        let mcp_path = src.get_or("MEMORY_MCP_PATH", "/mcp");
-
-        // --- C1 store ---
-        let store_path = src.get_or("MEMORY_STORE_PATH", "./data/recall.db");
-        let store_remote_url = src.get("MEMORY_STORE_REMOTE_URL");
-        let store_remote_user = src.get("MEMORY_STORE_REMOTE_USER");
-        let store_remote_pass = src.get("MEMORY_STORE_REMOTE_PASS").map(Secret::new);
-        // Both-or-neither (FU-019): a half-set credential is a misconfiguration, never a silent
-        // unauthenticated connect to a server the operator believes is secured.
-        if store_remote_user.is_some() != store_remote_pass.is_some() {
-            return Err(ConfigError::Invalid(
-                "MEMORY_STORE_REMOTE_USER/MEMORY_STORE_REMOTE_PASS".into(),
-            ));
-        }
-        let store_backend = match src.get_or("MEMORY_STORE_BACKEND", "surrealkv").as_str() {
-            "surrealkv" => StoreBackend::SurrealKv,
-            "rocksdb" => StoreBackend::Rocksdb,
-            _ => return Err(ConfigError::Invalid("MEMORY_STORE_BACKEND".into())),
-        };
-
-        // --- C3 auth ---
-        let oidc_subject_claim = src.get_or("MEMORY_OIDC_SUBJECT_CLAIM", "sub");
-        let oidc_teams_claim = src.get_or("MEMORY_OIDC_TEAMS_CLAIM", "groups");
-        let oidc_tenant_claim = src.get_or("MEMORY_OIDC_TENANT_CLAIM", "tenant");
-        let oidc_client_claim = src.get_or("MEMORY_OIDC_CLIENT_CLAIM", "azp");
-        let oidc_authority_claim =
-            src.get_or("MEMORY_OIDC_AUTHORITY_CLAIM", "memory_fact_authority");
-        let jwks_refresh_secs = parse_field(
-            "MEMORY_JWKS_REFRESH_SECS",
-            &src.get_or("MEMORY_JWKS_REFRESH_SECS", "3600"),
-        )?;
 
         // --- C4/C6 embedding ---
         let embed_dim: u32 =
@@ -565,22 +492,6 @@ impl Config {
 
         Ok(Config {
             memory_profile,
-            http_addr,
-            mcp_http_addr,
-            mcp_path,
-            store_path,
-            store_remote_url,
-            store_remote_user,
-            store_remote_pass,
-            store_backend,
-            oidc_issuer,
-            oidc_audience,
-            oidc_subject_claim,
-            oidc_teams_claim,
-            oidc_tenant_claim,
-            oidc_client_claim,
-            oidc_authority_claim,
-            jwks_refresh_secs,
             embed_url,
             embed_api_key,
             embed_dim,
@@ -660,8 +571,6 @@ mod tests {
     fn minimal_file() -> HashMap<String, String> {
         let mut m = HashMap::new();
         for (k, v) in [
-            ("MEMORY_OIDC_ISSUER", "https://issuer.example"),
-            ("MEMORY_OIDC_AUDIENCE", "memory"),
             ("MEMORY_EMBED_URL", "https://embed.example"),
             ("MEMORY_EMBED_API_KEY", "secret-embed"),
             ("MEMORY_RERANK_URL", "https://rerank.example"),
@@ -800,18 +709,6 @@ mod tests {
         let cfg = Config::from_source(&Source { file }).unwrap();
         assert_eq!(cfg.queue_backend, QueueBackend::Nats);
         assert_eq!(cfg.queue_nats_url.as_deref(), Some("nats://localhost:4222"));
-    }
-
-    #[test]
-    fn invalid_store_backend_rejected() {
-        let _g = ENV_GUARD.lock().unwrap();
-        let mut file = minimal_file();
-        file.insert("MEMORY_STORE_BACKEND".to_string(), "lmdb".to_string());
-        let err = Config::from_source(&Source { file }).unwrap_err();
-        assert_eq!(
-            err,
-            ConfigError::Invalid("MEMORY_STORE_BACKEND".to_string())
-        );
     }
 
     #[test]

@@ -39,18 +39,31 @@ check:
 ## Run every check except the tests, in order, stopping at the first failure. CI runs this.
 ci:
 	cargo deny check licenses advisories sources
+	# The sandbox daemon has a lock file and a policy of its own.
+	$(MAKE) -C sandbox/sandbox-host deny
 	cd $(SCREENS) && npx license-checker-rseidelsohn --production --excludePrivatePackages --onlyAllow "MIT;Apache-2.0;BSD-3-Clause;ISC;0BSD;Apache-2.0 OR MIT;(MPL-2.0 OR Apache-2.0)"
 	cd $(SCREENS) && npm audit --omit=dev
 	cargo fmt --check
 	$(MAKE) doc-ref-check
+	$(MAKE) no-trace-check
 	$(MAKE) release-test
 	$(MAKE) desktop-build-inputs
 	cargo clippy --workspace -- -D warnings
 	# The same with the minutes switch on: whisper.cpp needs CMake and Clang (plan 07 Phase 9, FU-007).
-	cargo clippy --workspace --features ordin-desktop/minutes -- -D warnings
+	# And the agent builder, which every release build has (PB-SA-1).
+	cargo clippy --workspace --features ordin-desktop/minutes,ordin-desktop/authoring -- -D warnings
+	# The desktop's tests with its default switches, the register and the team server among them (OrdinDesktop.md
+	# DSK-RG-6), then a desktop with none; and the server program's team profile (OrdinServer.md SRV-TS-1).
+	cargo clippy -p ordin-desktop -p ordin-server-connector --features ordin-desktop/authoring --tests -- -D warnings
+	cargo clippy -p ordin-desktop --no-default-features -- -D warnings
+	# And with the team server, until it is removed (DSK-RG-16).
+	cargo clippy -p ordin-desktop --features team-memory --tests -- -D warnings
+	cargo clippy -p ordin-server -p ordin-remote-api -p ordin-team-server -p ordin-register-runtime -p ordin-team-knowledge-server --features ordin-server/team-profile --tests -- -D warnings
 	cargo run -p ordin-service-api --bin ordin-service-api-gen -- check $(SCREENS)
-	# The minutes build writes the same three files plus minutes.gen.ts and minutes.schema.gen.json (plan 07 FU-015).
-	cargo run -p ordin-service-api --features minutes --bin ordin-service-api-gen -- check $(SCREENS)
+	# The minutes build writes the same three files plus minutes.gen.ts and minutes.schema.gen.json (plan 07 FU-015);
+	# with authoring, authoring.gen.ts and authoring.schema.gen.json too (ServiceApi.md SVC-AB-1); with register,
+	# register.gen.ts and register.schema.gen.json (SVC-RG-1).
+	cargo run -p ordin-service-api --features minutes,authoring,register,team-workspace --bin ordin-service-api-gen -- check $(SCREENS)
 	cd $(SCREENS) && npx svelte-check
 	$(MAKE) ui-contract-check
 
@@ -62,8 +75,8 @@ UI_REQUESTS := $(CURDIR)/target/ui-requests
 ui-contract-check:
 	rm -rf $(UI_REQUESTS)
 	cd $(SCREENS) && ORDIN_UI_REQUESTS_DIR=$(UI_REQUESTS) npx vitest run
-	# With the minutes rows: the screens send them to a backend that answers the group (plan 07 FU-015).
-	cargo run -q -p ordin-service-api --features minutes --bin ordin-service-api-check-requests -- $(UI_REQUESTS) $(SCREENS)/tests/support/refused-on-purpose.txt
+	# With the minutes and agent builder rows: the screens send them to a backend that answers them (plan 07 FU-015).
+	cargo run -q -p ordin-service-api --features minutes,authoring,register,team-workspace --bin ordin-service-api-check-requests -- $(UI_REQUESTS) $(SCREENS)/tests/support/refused-on-purpose.txt
 
 .PHONY: first-start-check
 ## Start the real core on an empty data root with the agents the release bundles
@@ -72,7 +85,7 @@ ui-contract-check:
 ## apps/desktop/tests/fixtures/first-start-expected.txt (plan 04, safety net C). The check-secrets switch keeps
 ## secrets in an encrypted file, so the Sandbox starts with no keychain (OrdinDesktop.md DSK-CHK-3).
 first-start-check:
-	cargo test -p ordin-desktop --features check-secrets --test first_start -- --ignored --nocapture
+	cargo test -p ordin-desktop --features check-secrets,authoring --test first_start -- --ignored --nocapture
 
 .PHONY: journeys-windows
 ## Build COMMIT (default HEAD) on the Windows build machine with the test-only journeys switch and run
@@ -127,6 +140,13 @@ desktop-build-inputs-windows:
 doc-ref-check:
 	scripts/check-doc-refs.sh
 
+.PHONY: no-trace-check
+## Check that no term from the private list named by ORDIN_TRACE_TERMS_FILE appears in this repository
+## or in ordin-agents (plan 44 Phase 8). Skipped with a notice when the variable is unset.
+no-trace-check:
+	scripts/test-check-no-trace.sh
+	scripts/check-no-trace.sh
+
 .PHONY: doc-date-check
 ## Check that no document in docs/ or README.md is dated later than the commit that holds it, in every commit.
 doc-date-check:
@@ -136,8 +156,17 @@ doc-date-check:
 ## Run the workspace tests. Local only: CI does not run them.
 test:
 	cargo test --workspace
-	# The crates the minutes switch changes, built with it on (plan 07 Phase 9).
-	cargo test -p ordin-desktop -p ordin-host -p ordin-service-api -p ordin-dictation -p ordin-minutes -p ordin-obs --features ordin-desktop/minutes
+	# The crates the minutes and agent builder switches change, with both on, as every release build has them (PB-SA-1).
+	cargo test -p ordin-desktop -p ordin-host -p ordin-service-api -p ordin-dictation -p ordin-minutes -p ordin-obs --features ordin-desktop/minutes,ordin-desktop/authoring
+	# The agent builder offered as an agent to add, as release builds have it (PKG-AB-2).
+	cargo test -p ordin-package-catalogue --features authoring
+	# A desktop with no switch on (DSK-RG-6), and the server program's team profile (SRV-TS-1). The register and the
+	# team server are in the workspace run above: they are on by default. Eight tests at a time: each starts the whole
+	# program, and more of them together pass a limit of 1,024 open files.
+	cargo test -p ordin-desktop --no-default-features -- --test-threads=8
+	# And with the team server, until it is removed (DSK-RG-16).
+	cargo test -p ordin-desktop --features team-memory -- --test-threads=8
+	cargo test -p ordin-server -p ordin-remote-api -p ordin-team-server -p ordin-register-runtime -p ordin-team-knowledge-server --features ordin-server/team-profile
 
 .PHONY: harness-test
 ## Run the harness test job against the real Claude Code at the pinned version. Not in `check`:
@@ -168,7 +197,7 @@ memory-model-test:
 # computer; no CI job builds, signs or publishes. Each takes VERSION=<version>. release-build and
 # release-publish need TAURI_SIGNING_PRIVATE_KEY (a file path) and TAURI_SIGNING_PRIVATE_KEY_PASSWORD
 # (see release/README.md).
-.PHONY: release publish release-check release-build release-build-windows release-build-windows-remote release-publish release-full release-test release-key-keychain memory-models gate-record
+.PHONY: release publish release-check release-build release-build-windows release-build-windows-remote release-publish release-full release-test release-key-keychain memory-models gate-record release-checks
 ## Asks once for the update key's password, checks it, then release-build and release-publish. PUBLISH=0 stops after the build.
 release:
 	scripts/release/release.sh
@@ -177,6 +206,11 @@ release:
 ## Builds nothing. Needs VERSION=<version>; RELEASE_CHANNEL=test is the default.
 publish:
 	BUILD=0 scripts/release/release.sh
+
+## Every check a release needs, in one command from the Mac: the gate on the test server and the Windows
+## journeys at the same time, then both records shared with origin and the test server. See scripts/release/checks.sh.
+release-checks:
+	scripts/release/checks.sh
 
 ## Step 1: the gate. Builds nothing, so it needs no key. By default it checks the record that `make check`
 ## passed on this commit (gate-record); RELEASE_GATE=local runs `make check` here instead.

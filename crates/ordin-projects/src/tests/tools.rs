@@ -19,7 +19,7 @@ use tokio_util::sync::CancellationToken;
 // The stand-ins are shell scripts, so the tests that use them run on Unix only.
 #[cfg(unix)]
 use super::standin::{hosts, hosts_with, point_tools};
-use super::support::{fixture, sh, worktree, write, Fixture};
+use super::support::{fixture, sh, write, Fixture};
 #[cfg(unix)]
 use super::support::{GITHUB_TOKEN, GITLAB_TOKEN, NOBODY};
 use crate::lsp::InstanceKey;
@@ -331,7 +331,11 @@ async fn until_c_33_is_confirmed_the_code_tools_are_unavailable() {
     let listing = call(&f, Some(started.task.id), "code", "symbols", json!({})).await;
     assert_eq!(listing.unwrap_err().code, "PROJ_LSP_UNAVAILABLE");
     let run = RunId::new();
-    write(&worktree(&started.task), "src/rates.rs", "// ERROR x\n");
+    write(
+        &f.worktree(&started.task).await,
+        "src/rates.rs",
+        "// ERROR x\n",
+    );
     f.service
         .end_coding_run(started.task.id, run)
         .await
@@ -349,7 +353,7 @@ async fn the_code_tools_read_through_the_server_once_a_language_is_confirmed() {
     f.service.reconcile_settings().await.unwrap();
     let (project, _) = f.project().await;
     let started = f.start_task(&project, "tools").await;
-    let root = worktree(&started.task);
+    let root = f.worktree(&started.task).await;
     write(&root, "src/rates.rs", "fn fetch() {\n// ERROR x\n}\n");
     let task = Some(started.task.id);
     let at = json!({"path": "src/rates.rs", "line": 1, "character": 2});
@@ -551,7 +555,7 @@ async fn run_check_runs_a_declared_check_in_the_worktree_without_a_card() {
     let printed = PathBuf::from(body["output"].as_str().unwrap().trim());
     assert_eq!(
         std::fs::canonicalize(printed).unwrap(),
-        std::fs::canonicalize(worktree(&started.task)).unwrap()
+        std::fs::canonicalize(f.worktree(&started.task).await).unwrap()
     );
     assert_eq!(f.entries_of("check_run").await.len(), 1);
     let no_task = call(&f, None, "checks", "run_check", json!({"command": sh::PWD})).await;
@@ -578,7 +582,7 @@ async fn run_check_waits_for_the_person_on_an_undeclared_command_and_runs_it_onc
     let f = fixture().await;
     let (project, _) = f.project().await;
     let started = f.start_task(&project, "tools").await;
-    let root = worktree(&started.task);
+    let root = f.worktree(&started.task).await;
     let ctx = session(&f, started.task.id, Authority::SystemChanging, &[]).await;
     let (reply, ()) = tokio::join!(run_check(&f, ctx, sh::MAKE_RAN), async {
         let record = card(&f).await;
@@ -594,7 +598,7 @@ async fn run_check_runs_nothing_when_the_person_rejects_the_command() {
     let f = fixture().await;
     let (project, _) = f.project().await;
     let started = f.start_task(&project, "tools").await;
-    let root = worktree(&started.task);
+    let root = f.worktree(&started.task).await;
     let ctx = session(&f, started.task.id, Authority::SystemChanging, &[]).await;
     let (reply, ()) = tokio::join!(run_check(&f, ctx, "touch ran"), async {
         press(&f, card(&f).await, PressDecision::Reject).await;
@@ -612,7 +616,7 @@ async fn run_check_times_out_when_nobody_answers_and_runs_nothing() {
     lock(&f.service.tunables).check_timeout = Duration::from_millis(100);
     let reply = run_check(&f, ctx, "touch ran").await;
     assert_eq!(reply.unwrap_err().code, "PROJ_CHECK_TIMEOUT");
-    assert!(!worktree(&started.task).join("ran").exists());
+    assert!(!f.worktree(&started.task).await.join("ran").exists());
     assert!(f.entries_of("check_run").await.is_empty());
 }
 
@@ -628,7 +632,7 @@ async fn run_check_refuses_an_agent_without_the_authority_to_run_commands() {
     let ctx = session(&f, started.task.id, Authority::DocumentOnly, &[]).await;
     let reply = run_check(&f, ctx, "touch ran").await;
     assert_eq!(reply.unwrap_err().code, "PROJ_CHECK_DENIED");
-    assert!(!worktree(&started.task).join("ran").exists());
+    assert!(!f.worktree(&started.task).await.join("ran").exists());
 }
 
 #[tokio::test]
@@ -643,7 +647,7 @@ async fn run_check_refuses_a_verb_the_agent_s_policy_prohibits_even_as_a_declare
     let ctx = session(&f, started.task.id, Authority::SystemChanging, &["touch"]).await;
     let reply = run_check(&f, ctx, "touch ran").await;
     assert_eq!(reply.unwrap_err().code, "PROJ_CHECK_DENIED");
-    assert!(!worktree(&started.task).join("ran").exists());
+    assert!(!f.worktree(&started.task).await.join("ran").exists());
 }
 
 #[tokio::test]
@@ -658,7 +662,7 @@ async fn run_check_refuses_a_run_the_rules_engine_does_not_know() {
     let ctx = context(f.workspace, Some(started.task.id));
     let reply = run_check(&f, ctx, "touch ran").await;
     assert_eq!(reply.unwrap_err().code, "PROJ_CHECK_DENIED");
-    assert!(!worktree(&started.task).join("ran").exists());
+    assert!(!f.worktree(&started.task).await.join("ran").exists());
 }
 
 #[tokio::test]
@@ -674,7 +678,7 @@ async fn run_check_refuses_a_task_of_a_closed_project() {
     f.service.close_project(project.id).await.unwrap();
     let reply = run_check(&f, ctx, "touch ran").await;
     assert_eq!(reply.unwrap_err().code, "PROJ_NOT_FOUND");
-    assert!(!worktree(&started.task).join("ran").exists());
+    assert!(!f.worktree(&started.task).await.join("ran").exists());
 }
 
 // Unix only: the stand-in tool is a shell script.
@@ -738,10 +742,10 @@ async fn glab_gets_the_company_host_and_its_own_token() {
 // Unix only: the stand-in tool is a shell script.
 #[cfg(unix)]
 #[tokio::test]
-async fn gh_runs_in_the_coding_task_s_worktree() {
+async fn gh_runs_in_the_coding_task_s_project_folder() {
     let h = hosts().await;
     let f = &h.fixture;
-    let (project, _) = f.project().await;
+    let (project, folder) = f.project().await;
     let started = f.start_task(&project, "gh").await;
     let reply = call(
         f,
@@ -753,7 +757,7 @@ async fn gh_runs_in_the_coding_task_s_worktree() {
     .await
     .unwrap();
     assert!(
-        reply.text.contains(&started.task.worktree_path),
+        reply.text.contains(folder.to_str().unwrap()),
         "{}",
         reply.text
     );
@@ -1177,7 +1181,7 @@ async fn code_no_server_may_read_is_marked_unchecked_not_clean() {
         .unwrap();
     let started = f.start_task(&project, "tools").await;
     write(
-        &worktree(&started.task),
+        &f.worktree(&started.task).await,
         "src/rates.rs",
         "fn fetch() {\n// ERROR new\n}\n",
     );
@@ -1197,7 +1201,11 @@ async fn code_of_a_language_not_confirmed_for_worktrees_is_marked_unchecked() {
     f.service.reconcile_settings().await.unwrap();
     let (project, _) = f.project().await;
     let started = f.start_task(&project, "tools").await;
-    write(&worktree(&started.task), "src/rates.rs", "fn fetch() {}\n");
+    write(
+        &f.worktree(&started.task).await,
+        "src/rates.rs",
+        "fn fetch() {}\n",
+    );
     f.service
         .end_coding_run(started.task.id, RunId::new())
         .await
@@ -1211,7 +1219,7 @@ async fn a_change_with_no_code_is_not_marked_unchecked() {
     let f = fixture().await;
     let (project, _) = f.project().await;
     let started = f.start_task(&project, "tools").await;
-    write(&worktree(&started.task), "README.md", "changed\n");
+    write(&f.worktree(&started.task).await, "README.md", "changed\n");
     f.service
         .end_coding_run(started.task.id, RunId::new())
         .await
@@ -1229,7 +1237,11 @@ async fn code_a_server_read_is_not_marked_unchecked() {
     f.service.reconcile_settings().await.unwrap();
     let (project, _) = f.project().await;
     let started = f.start_task(&project, "tools").await;
-    write(&worktree(&started.task), "src/rates.rs", "fn fetch() {}\n");
+    write(
+        &f.worktree(&started.task).await,
+        "src/rates.rs",
+        "fn fetch() {}\n",
+    );
     f.service
         .end_coding_run(started.task.id, RunId::new())
         .await

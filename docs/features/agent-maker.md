@@ -1,30 +1,28 @@
-# Agent maker
+# Agent builder
 
-**When no agent fits, ordin makes one with you, in plain words.**
+**When no agent fits, the agent builder makes one with you, in plain words.**
 
-Category: [Agents](README.md#agents) · Status: Designed
+Category: [Agents](README.md#agents) · Status: In ordin 0.2.1
 
 ## What you get
 
-- A draft agent, built one question at a time.
-- Reuse of parts of existing agents where they fit, and a note when other people asked for something similar.
-- A rehearsal against test situations, with a result such as "4 of 5 situations passed".
+- An agent that interviews you about a role or a duty, one question at a time.
+- A new agent or ability built from your answers, with an independent reviewer checking every part.
+- Fixing, reviewing and improving agents you already have, and bringing in agents made elsewhere.
+- The interviews listed on the agent builder's page, each one saveable as a file.
 
 ## How it works
 
-1. The agent maker drafts the agent with you.
-2. ordin writes the files, checks them with fixed rules and rehearses the agent.
-3. You try it on your own before anyone else sees it.
-4. You publish it as a pull request, and the merge on GitHub is the publication.
+1. Add the **Agent builder** to your workspace from the [agent library](agent-library.md).
+2. Say what you need. Ordin hands the conversation to the agent builder. **Back to Ordin** takes it back.
+3. It builds the agent in rounds and shows what passes and what still fails.
+4. When a build passes, choose **Add to my agents**. The agent is added to My agents and to the workspace.
 
 ## You stay in charge
 
-- A reviewing model's opinion is shown, but it never passes or fails anything.
-- You follow the review from the draft, and answer requested changes with the agent maker's help.
-
-## Good to know
-
-- No business user sees a file, a version or a technical choice.
+- Nothing is shared by adding an agent to My agents.
+- To share it, choose **Publish…** and pick an [agent repository](agent-repositories.md) you can publish to. The change goes for review first.
+- You can waive a failing check. ordin asks you once before it does.
 
 ## See also
 

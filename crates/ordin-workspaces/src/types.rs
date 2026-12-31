@@ -213,3 +213,20 @@ pub struct ConfluencePublishing {
     /// The grantees whose grants turn automatic publishing off; empty when `automatic` is `On`.
     pub turned_off_by: Vec<ordin_types::domain::places::Grantee>,
 }
+
+/// A workspace's principles and boundaries, in the person's order, and its own autonomy switch.
+// spec: ordin-desktop/components/WorkspaceService#WS-PR-1
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct WorkspacePrinciples {
+    pub workspace_id: WorkspaceId,
+    /// 0–20, each 1–300 characters.
+    pub principles: Vec<String>,
+    /// 0–20, each 1–300 characters.
+    pub boundaries: Vec<String>,
+    /// On by default, with or without principles (WS-DR-1).
+    // spec: ordin-desktop/components/WorkspaceService#WS-DR-1
+    pub autonomy_on: bool,
+    /// `None` until first saved.
+    pub changed_at: Option<Timestamp>,
+}

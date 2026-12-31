@@ -12,8 +12,9 @@ use crate::policy::PolicyEngine;
 use crate::runtime::{CapabilityBundle, Limits, SandboxRuntime, RUNTIME_LIMIT_EXIT};
 use crate::session::SessionManager;
 use crate::types::{
-    AuthMode, CallSummary, CapabilityHandle, ClientIdentity, DryRunResult, InteractionRequired,
-    Principal, ResolvedCapability, RunRequest, RunResult, SessionHandle,
+    AuthMode, CallSummary, CapabilityHandle, CapabilityKind, ClientIdentity, DryRunResult,
+    GuestKind, InteractionRequired, Principal, ResolvedCapability, RunRequest, RunResult,
+    SessionHandle,
 };
 use crate::workdir::{WorkDir, WorkDirError, WorkLimits};
 
@@ -58,6 +59,21 @@ pub trait CapabilityMinter: Send + Sync {
         client_label: &str,
         caps: &[ResolvedCapability],
     ) -> Vec<CapabilityHandle>;
+
+    /// As `mint_caps`, naming the guest the handles serve (SG-C11-1). The default ignores
+    /// the guest, so an existing minter keeps working and its calls audit as Python.
+    // spec: shell-guest/phase-3-components#SG-C11-1
+    fn mint_caps_for(
+        &self,
+        principal: &Principal,
+        run_id: &str,
+        client_label: &str,
+        guest: GuestKind,
+        caps: &[ResolvedCapability],
+    ) -> Vec<CapabilityHandle> {
+        let _ = guest;
+        self.mint_caps(principal, run_id, client_label, caps)
+    }
 }
 
 impl CapabilityMinter for crate::broker::IdentityBroker {
@@ -69,6 +85,24 @@ impl CapabilityMinter for crate::broker::IdentityBroker {
         caps: &[ResolvedCapability],
     ) -> Vec<CapabilityHandle> {
         crate::broker::IdentityBroker::mint_caps(self, principal, run_id, client_label, caps)
+    }
+
+    fn mint_caps_for(
+        &self,
+        principal: &Principal,
+        run_id: &str,
+        client_label: &str,
+        guest: GuestKind,
+        caps: &[ResolvedCapability],
+    ) -> Vec<CapabilityHandle> {
+        crate::broker::IdentityBroker::mint_caps_for(
+            self,
+            principal,
+            run_id,
+            client_label,
+            guest,
+            caps,
+        )
     }
 }
 
@@ -92,6 +126,8 @@ pub enum ControllerError {
     RateLimited,
     /// The run's working folder could not be prepared or reported (C19, ADR-041).
     WorkDir(WorkDirError),
+    /// The request names a guest this daemon does not offer (SG-C13-2).
+    GuestUnavailable,
 }
 
 impl ControllerError {
@@ -101,6 +137,7 @@ impl ControllerError {
             ControllerError::InteractionDenied => "INTERACTION_DENIED",
             ControllerError::RateLimited => "RATE_LIMITED",
             ControllerError::WorkDir(e) => e.code(),
+            ControllerError::GuestUnavailable => "GUEST_UNAVAILABLE",
         }
     }
 }
@@ -117,6 +154,8 @@ pub struct SandboxController {
     interactor: Arc<dyn Interactor>,
     minter: Arc<dyn CapabilityMinter>,
     runtime: Arc<SandboxRuntime>,
+    /// The shell guest's runtime (ADR-043); `None` when the shell guest is not offered.
+    shell_runtime: Option<Arc<SandboxRuntime>>,
     sessions: Arc<SessionManager>,
     creds: Arc<dyn IdTokenSink>,
     issuer: String,
@@ -140,11 +179,19 @@ impl SandboxController {
             interactor,
             minter,
             runtime,
+            shell_runtime: None,
             sessions,
             creds,
             issuer,
             limits,
         }
+    }
+
+    /// Offers the shell guest through `runtime` (SG-C13-1).
+    // spec: shell-guest/phase-3-components#SG-C13-1
+    pub fn with_shell_runtime(mut self, runtime: Arc<SandboxRuntime>) -> SandboxController {
+        self.shell_runtime = Some(runtime);
+        self
     }
 
     /// Orchestrate one run. Returns a `DryRunResult` when `req.dry_run`, else a
@@ -154,6 +201,17 @@ impl SandboxController {
         req: RunRequest,
         session: SessionHandle,
     ) -> Result<RunOutcome, ControllerError> {
+        // 0. Choose the guest (SG-C13-2): a guest this daemon does not offer is refused
+        //    before any folder, consent or sign-in.
+        // spec: shell-guest/phase-3-components#SG-C13-2
+        let runtime = match req.guest {
+            GuestKind::Python => self.runtime.clone(),
+            GuestKind::Shell => self
+                .shell_runtime
+                .clone()
+                .ok_or(ControllerError::GuestUnavailable)?,
+        };
+
         // 1. Resolve every requested capability (unknown → CAP_UNKNOWN).
         let mut resolved: Vec<ResolvedCapability> =
             Vec::with_capacity(req.requested_capabilities.len());
@@ -260,9 +318,14 @@ impl SandboxController {
         // Server-minted run correlator — never client-asserted — bound into every cap so
         // the audit trail can group this run's calls; the client label travels as a hint.
         let run_id = mint_run_id();
-        let handles =
-            self.minter
-                .mint_caps(&principal, &run_id, &session.client.client_label, &resolved);
+        // spec: shell-guest/phase-3-components#SG-C13-4
+        let handles = self.minter.mint_caps_for(
+            &principal,
+            &run_id,
+            &session.client.client_label,
+            req.guest,
+            &resolved,
+        );
         let mut mappings = HashMap::new();
         for (cap, handle) in resolved.iter().zip(handles.iter()) {
             mappings.insert(cap.id.clone(), handle.cap_id);
@@ -270,9 +333,16 @@ impl SandboxController {
         let bundle = CapabilityBundle { mappings };
 
         // 6. Execute on the runtime (C12); redact token-shaped strings from output.
-        let mut result = self
-            .runtime
-            .run_in(&req.code, &bundle, &self.limits, work.as_ref())
+        //    A shell run's stdin starts with the header line naming the granted capabilities
+        //    (SG-C13-3, SG-AS-8); the guest reads exactly that first line as the header.
+        let code = match req.guest {
+            GuestKind::Python => std::borrow::Cow::Borrowed(req.code.as_str()),
+            GuestKind::Shell => {
+                std::borrow::Cow::Owned(format!("{}\n{}", shell_header(&resolved), req.code))
+            }
+        };
+        let mut result = runtime
+            .run_in(&code, &bundle, &self.limits, work.as_ref())
             .await;
         result.stdout = redact(&result.stdout);
         result.stderr = redact(&result.stderr);
@@ -329,6 +399,28 @@ impl SandboxController {
             _ => Err(ControllerError::InteractionDenied),
         }
     }
+}
+
+/// The shell guest's header line (SG-AS-8): `#!shsandbox-header {"v":1,"caps":[…]}`.
+// spec: shell-guest/phase-3-components#SG-C13-3
+pub fn shell_header(caps: &[ResolvedCapability]) -> String {
+    let caps: Vec<serde_json::Value> = caps
+        .iter()
+        .map(|c| {
+            serde_json::json!({
+                "name": c.id,
+                "host": c.host,
+                "kind": match c.kind {
+                    CapabilityKind::Rest => "rest",
+                    CapabilityKind::Mcp => "mcp",
+                },
+            })
+        })
+        .collect();
+    format!(
+        "#!shsandbox-header {}",
+        serde_json::json!({ "v": 1, "caps": caps })
+    )
 }
 
 /// Mint a 128-bit server-side run correlation id (hex). Server-derived, never

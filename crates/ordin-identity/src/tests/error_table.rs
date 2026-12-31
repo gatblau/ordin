@@ -100,7 +100,7 @@ async fn config_invalid() {
         SecretBackendConfig::OsKeychain,
         &dir,
     );
-    let result = IdentityService::new(keychain_on_server, Some(pool)).await;
+    let result = IdentityService::new(keychain_on_server, Some(pool.into())).await;
     assert_error(result.map(|_| ()), "CRED_CONFIG_INVALID", false, None);
     let no_pool = config(Program::Desktop, SecretBackendConfig::OsKeychain, &dir);
     let result = IdentityService::new(no_pool, None).await;
@@ -142,8 +142,11 @@ async fn secret_key_invalid() {
         key_source: KeySource::KeyFile(key),
     };
     let pool = migrated_pool(&dir).await;
-    let result =
-        IdentityService::new(config(Program::PersonalServer, backend, &dir), Some(pool)).await;
+    let result = IdentityService::new(
+        config(Program::PersonalServer, backend, &dir),
+        Some(pool.into()),
+    )
+    .await;
     assert_error(result.map(|_| ()), "CRED_SECRET_KEY_INVALID", false, None);
 }
 
@@ -157,8 +160,11 @@ async fn systemd_creds_failed() {
         key_source: KeySource::SystemdCredential(credential),
     };
     let pool = migrated_pool(&dir).await;
-    let result =
-        IdentityService::new(config(Program::PersonalServer, backend, &dir), Some(pool)).await;
+    let result = IdentityService::new(
+        config(Program::PersonalServer, backend, &dir),
+        Some(pool.into()),
+    )
+    .await;
     assert_error(result.map(|_| ()), "CRED_SYSTEMD_CREDS_FAILED", false, None);
 }
 
@@ -176,8 +182,11 @@ async fn secret_store_corrupt() {
         key_source: KeySource::KeyFile(key_file(&dir, [1u8; 32])),
     };
     let pool = migrated_pool(&dir).await;
-    let result =
-        IdentityService::new(config(Program::PersonalServer, backend, &dir), Some(pool)).await;
+    let result = IdentityService::new(
+        config(Program::PersonalServer, backend, &dir),
+        Some(pool.into()),
+    )
+    .await;
     assert_error(result.map(|_| ()), "CRED_SECRET_STORE_CORRUPT", false, None);
 }
 

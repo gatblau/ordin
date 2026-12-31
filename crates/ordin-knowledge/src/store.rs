@@ -9,12 +9,19 @@ use ordin_types::wire::knowledge_query::{PageStatus, PageTier};
 use ordin_types::{KnowledgePageId, PlaceId, WorkspaceId};
 use serde::{Deserialize, Serialize};
 use sqlx::sqlite::SqliteRow;
-use sqlx::{Row, SqliteConnection};
+use sqlx::{Row, Sqlite, SqliteConnection, SqlitePool, Transaction};
 
 use crate::error::KnowledgeError;
 use crate::names::name_key;
 
 pub(crate) type Conn = SqliteConnection;
+
+/// A transaction that will write. `BEGIN IMMEDIATE` takes the write lock at once, waiting its turn for
+/// it: these transactions read before they write, and SQLite refuses to turn a read into a write, without
+/// waiting, while another module of the desktop writes to the same file.
+pub(crate) async fn begin(pool: &SqlitePool) -> Result<Transaction<'static, Sqlite>, sqlx::Error> {
+    pool.begin_with("BEGIN IMMEDIATE").await
+}
 
 /// One element of the `sources` column: 2C `KnowledgeSource` plus the members ADR-112 adds,
 /// absent in rows written before step 6 (SA-OKF-05).

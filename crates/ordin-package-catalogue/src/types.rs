@@ -58,6 +58,28 @@ pub struct AddPreview {
     pub uses: Vec<UsesItem>,
     pub asks: Vec<PendingPackChoice>,
     pub available: Availability,
+    /// The sub-agents adding the agent would add with it (PKG-SA-2).
+    // spec: ordin-desktop/components/PackageCatalogue#PKG-SA-2
+    pub sub_agents: Vec<PreviewSubAgent>,
+}
+
+/// One sub-agent an add would add (PKG-SA-2): its `as` and its display name.
+// spec: ordin-desktop/components/PackageCatalogue#PKG-SA-2
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub struct PreviewSubAgent {
+    pub name: String,
+    pub display_name: String,
+}
+
+/// One direct sub-agent of an installed agent (PKG-SA-5).
+// spec: ordin-desktop/components/PackageCatalogue#PKG-SA-5
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub struct InstalledSubAgent {
+    pub name: String,
+    pub display_name: String,
+    pub agent_instance_id: AgentInstanceId,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -92,6 +114,9 @@ pub enum AddOutcome {
 #[serde(rename_all = "snake_case")]
 pub struct InstalledAgent {
     pub instance: AgentInstance,
+    /// The agent's identifier (`WorkspaceProfile` part), as a library entry names it (PKG-AI-1).
+    // spec: ordin-desktop/components/PackageCatalogue#PKG-AI-1
+    pub agent_identifier: String,
     pub workspaces: Vec<WorkspaceId>,
     pub tasks: Vec<String>,
     pub uses: Vec<UsesItem>,
@@ -100,6 +125,10 @@ pub struct InstalledAgent {
     /// One per entry of `PackageModel.tasks`, in the same order (PKG-TF-1).
     // spec: ordin-desktop/components/PackageCatalogue#PKG-TF-1
     pub task_forms: Vec<TaskForm>,
+    /// The direct sub-agents (PKG-SA-5); empty for an agent with none, and for a sub-agent read
+    /// with no sub-agents of its own.
+    // spec: ordin-desktop/components/PackageCatalogue#PKG-SA-5
+    pub sub_agents: Vec<InstalledSubAgent>,
 }
 
 /// A task's form (ADR-119 items 2 and 3).
@@ -306,6 +335,7 @@ pub enum AgentNotice {
 /// One of the agents bundled with the application (ADR-027, ADR-083).
 // spec: ordin-desktop/components/PackageCatalogue#PKG-REC-1
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+// spec: ordin-desktop/components/PackageCatalogue#PKG-SA-6
 pub enum BundledAgent {
     Ordin,
     AgentMaker,
@@ -329,7 +359,8 @@ impl BundledAgent {
         match self {
             // Ordin's own WorkspaceProfile identifier, supplied by the user (OrdinDesktop.md OQ-REC-6).
             BundledAgent::Ordin => Some("urn:ordin:default:workspaces:coordinator"),
-            BundledAgent::AgentMaker => Some("urn:ordin:default:workspaces:advisor"),
+            // spec: ordin-desktop/components/PackageCatalogue#PKG-AB-1
+            BundledAgent::AgentMaker => Some("urn:ordin:default:workspaces:agent-builder"),
         }
     }
 
@@ -342,13 +373,21 @@ impl BundledAgent {
     }
 }
 
-/// Whether a catalogue part is one of ordin's own two agents (Ordin, the agent maker): the bundled
-/// catalogue's part with a `BundledAgent` identifier. They are never added to a workspace and never
-/// offered as agents to add (PKG-OWN-1).
+/// The agents never added to a workspace and never offered as agents to add: Ordin, and in a build
+/// without the `authoring` switch the agent builder, whose tools that build does not hold.
+// spec: ordin-desktop/components/PackageCatalogue#PKG-AB-2
+const OWN_AGENTS: &[BundledAgent] = if cfg!(feature = "authoring") {
+    &[BundledAgent::Ordin]
+} else {
+    &[BundledAgent::Ordin, BundledAgent::AgentMaker]
+};
+
+/// Whether a catalogue part is one of ordin's own agents (`OWN_AGENTS`): the bundled catalogue's part
+/// with that identifier (PKG-OWN-1).
 // spec: ordin-desktop/components/PackageCatalogue#PKG-OWN-1
 pub fn is_own_agent(repository: ordin_types::AgentRepositoryId, identifier: &str) -> bool {
     repository == ordin_resolver::model::BUNDLED_REPOSITORY_ID
-        && [BundledAgent::Ordin, BundledAgent::AgentMaker]
+        && OWN_AGENTS
             .iter()
             .any(|a| a.identifier() == Some(identifier))
 }

@@ -19,6 +19,14 @@ const SWITCHES: &[(&str, bool)] = &[
     ("knowledge-agents", cfg!(feature = "knowledge-agents")),
     // spec: ordin-desktop/components/OrdinDesktop#DSK-MIN-1
     ("minutes", cfg!(feature = "minutes")),
+    // spec: ordin-desktop/components/ServiceApi#SVC-LX-1
+    ("leanix", cfg!(feature = "leanix")),
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-1
+    ("register", cfg!(feature = "register")),
+    // The desktop answers the three local rows of `team`; the remote rows sent to it are refused with
+    // the same code, as only a team server answers them.
+    // spec: ordin-desktop/components/ServiceApi#SVC-TS-1
+    ("team-workspace", cfg!(feature = "team-workspace")),
 ];
 
 /// Whether this build has the build switch `switch` (a key of `GROUPS_BY_SWITCH`).
@@ -116,6 +124,59 @@ mod tests {
         })
         .expect_err("refused before any module is called");
         assert_eq!(refusal.code, "SVC_NOT_IN_THIS_VERSION");
+    }
+
+    // Scenario: Edge case — a build without the switch (SVC-LX-1)
+    // spec: ordin-desktop/components/ServiceApi#SVC-LX-1
+    #[cfg(not(feature = "leanix"))]
+    #[test]
+    fn edge_case_leanix_status_in_a_build_without_leanix() {
+        let backend = BackendId::new();
+        let body = json!({
+            "api_version": {"major": 1, "minor": 0},
+            "request_id": CommandRequestId::new(),
+            "command": "leanix.status",
+            "backend": backend,
+            "input": {},
+        })
+        .to_string();
+        let refusal = accept(&Incoming {
+            body: body.as_bytes(),
+            routed_name: "leanix.status",
+            origin: CallOrigin::LocalScreens,
+            this_backend: backend,
+            groups: groups(),
+        })
+        .expect_err("refused before any module is called");
+        assert_eq!(refusal.code, "SVC_NOT_IN_THIS_VERSION");
+    }
+
+    // Scenario: Happy path — a default build
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-6
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-LX-3
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-14
+    #[test]
+    fn the_default_switches_hold_the_register_and_leanix_and_no_team_server() {
+        let manifest = include_str!("../Cargo.toml");
+        let line = |key: &str| {
+            manifest
+                .lines()
+                .find(|l| l.starts_with(&format!("{key} = [")))
+                .unwrap_or_default()
+                .to_owned()
+        };
+        assert_eq!(
+            line("default"),
+            r#"default = ["team-knowledge", "minutes", "copilot", "sandbox", "register", "leanix"]"#
+        );
+        assert_eq!(line("team-memory"), r#"team-memory = ["team-workspace"]"#);
+        for (switch, group) in [
+            ("register", "register"),
+            ("team-workspace", "team"),
+            ("leanix", "leanix"),
+        ] {
+            assert_eq!(groups().contains(&group), switch_on(switch), "{group}");
+        }
     }
 
     #[test]

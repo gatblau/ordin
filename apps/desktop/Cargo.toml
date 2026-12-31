@@ -1,6 +1,6 @@
 [package]
 name = "ordin-desktop"
-version = "0.2.0"
+version = "0.2.1"
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
@@ -14,19 +14,28 @@ name = "ordin"
 path = "src/main.rs"
 
 # Build switches (OrdinDesktop.md amendment January 2026, DSK-UP-1; Playbook §9). `team-knowledge` (DSK-TW-1)
-# and `minutes` (DSK-MIN-6) are on by default, and so are `copilot` and `sandbox` (Release 2); every other switch is off by
-# default, and a shipped version's manifest lists the switches its release turns on.
+# and `minutes` (DSK-MIN-6) are on by default, and so are `copilot` and `sandbox` (Release 2), `register`
+# (DSK-RG-6) and `leanix` (DSK-LX-3). `team-memory`, which turns on `team-workspace`, is the team server's: it is
+# off, and built and tested until the team server is removed (DSK-RG-14, DSK-RG-16). A shipped version's manifest lists the switches its release turns on.
 [features]
-default = ["team-knowledge", "minutes", "copilot", "sandbox"]
+# spec: ordin-desktop/components/OrdinDesktop#DSK-RG-6
+# spec: ordin-desktop/components/OrdinDesktop#DSK-LX-3
+# spec: ordin-desktop/components/OrdinDesktop#DSK-RG-14
+default = ["team-knowledge", "minutes", "copilot", "sandbox", "register", "leanix"]
 sandbox = ["dep:ordin-sandbox"]
 dictation = ["dep:ordin-dictation"]
 copilot = ["dep:ordin-copilot-adapter"]
 slack = ["dep:ordin-slack-service", "dep:ordin-slack-thread-adapter"]
 mail = ["dep:ordin-mail"]
 team-knowledge = ["dep:ordin-team-knowledge"]
-authoring = ["dep:ordin-authoring"]
+# spec: ordin-desktop/components/OrdinDesktop#DSK-SA-3
+authoring = ["dep:ordin-authoring", "ordin-host/authoring", "ordin-package-catalogue/authoring", "ordin-service-api/authoring"]
 handover = ["mail", "slack", "dep:ordin-handover"]
 telegram = ["dep:ordin-telegram-adapter", "dep:ordin-telegram-service"]
+# LeanIX as an agent tool (OrdinDesktop.md DSK-LX-1, ADR-148), on by default (DSK-LX-3), and with `register` the
+# import into the architecture register (DSK-CI-1).
+# spec: ordin-desktop/components/OrdinDesktop#DSK-CI-1
+leanix = ["dep:ordin-leanix", "dep:ordin-leanix-import", "dep:ordin-leanix-service", "dep:secrecy"]
 hosted-agents = ["dep:ordin-hosted-agent-adapter"]
 # Row 3.13a only; `ordin-knowledge-query-client` stays a normal dependency (the Memory Service needs it).
 knowledge-agents = []
@@ -41,10 +50,19 @@ journeys = ["ordin-confluence/test-support", "ordin-sharepoint/test-support", "o
 # root instead of the keychain, for `make first-start-check` in a container with no keychain. Never named by a release
 # or local build.
 check-secrets = []
+# The architecture register (OrdinDesktop.md DSK-RG-1): the Register Service, its `register` tool and the
+# `register.*` commands (ServiceApi.md SVC-RG-1).
+register = ["dep:ordin-register", "ordin-service-api/register"]
+# Team workspaces through a team server (OrdinDesktop.md DSK-RG-1): the team server carrier and the three local
+# `team.*` commands (ServiceApi.md SVC-TS-1).
+team-workspace = ["team-knowledge", "ordin-service-api/team-workspace", "ordin-server-connector/team-workspace"]
+# Recall also searches the team's shared facts (MemoryService.md MS-TS-1).
+team-memory = ["team-workspace"]
 
 [dependencies]
 ordin-types = { workspace = true }
 ordin-service-api = { workspace = true }
+ordin-register = { workspace = true, optional = true }
 ordin-runtime-adapter = { workspace = true }
 ordin-journal = { workspace = true }
 ordin-organisation-profile = { workspace = true }
@@ -98,9 +116,15 @@ ordin-authoring = { workspace = true, optional = true }
 ordin-handover = { workspace = true, optional = true }
 ordin-telegram-adapter = { workspace = true, optional = true }
 ordin-telegram-service = { workspace = true, optional = true }
+ordin-leanix = { workspace = true, optional = true }
+ordin-leanix-import = { workspace = true, optional = true }
+ordin-leanix-service = { workspace = true, optional = true }
+secrecy = { workspace = true, optional = true }
 ordin-hosted-agent-adapter = { workspace = true, optional = true }
 async-trait = { workspace = true }
 chrono = { workspace = true }
+# The flight recorder's signal marks (flight.rs).
+libc = { workspace = true }
 http = { workspace = true }
 reqwest = { workspace = true }
 serde = { workspace = true }
@@ -112,6 +136,8 @@ tokio-util = { workspace = true }
 tracing = { workspace = true }
 # Step 2's log files (A-09): `log_files::subscriber` builds on every platform, so it is tested on Linux.
 tracing-appender = { workspace = true }
+# DSK-MW-4: the memory watchdog's ring of recent log event names is a tracing layer.
+tracing-subscriber = { workspace = true }
 uuid = { workspace = true }
 # SVC-SCR-1's preview and `files.download`'s bytes.
 base64 = { workspace = true }
@@ -140,6 +166,16 @@ sys-locale = { workspace = true }
 whoami = { workspace = true }
 url = { workspace = true }
 
+# DSK-MW-1: the memory watchdog's process list, footprints and physical memory on Windows.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+  "Win32_Foundation",
+  "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_ProcessStatus",
+  "Win32_System_SystemInformation",
+  "Win32_System_Threading",
+] }
+
 # The memory models download's stand-in host (DSK-MD Gherkin: no test reaches the network).
 [dev-dependencies]
 wiremock = { workspace = true }
@@ -153,6 +189,15 @@ ordin-setup = { workspace = true, features = ["test-support"] }
 ordin-confluence = { workspace = true, features = ["test-support"] }
 # spec: ordin-desktop/components/ProjectService#PROJ-SEAM-3
 ordin-projects = { workspace = true, features = ["test-support"] }
+# Two programs that share a register through a repository (`shared_register_tests.rs`): a stand-in
+# sign-in, and a folder of bare repositories in place of the host.
+# spec: ordin-desktop/components/OrdinDesktop#DSK-RG-15
+ordin-identity = { workspace = true, features = ["test-support"] }
+ordin-team-knowledge = { workspace = true, features = ["test-support"] }
+git2 = { workspace = true }
+# The LeanIX wiring's tests (DSK-LX-1, SVC-LX-2) reach a `wiremock` LeanIX through the adapter's
+# `FakeSignInWindow` and base-address override, compiled only with `test-support`.
+ordin-leanix = { workspace = true, features = ["test-support"] }
 tracing-subscriber = { workspace = true }
 # DSK-KS-1's test reads the page's memory-index columns in the Journal's SQLite datastore.
 sqlx = { workspace = true }

@@ -9,9 +9,7 @@ pub const ALL_CODES: &[&str] = &[
     "CODE_BASE_INVALID",
     "CODE_BRANCH_INVALID",
     "CODE_COMMIT_INVALID",
-    "CODE_GROUP_TOO_SMALL",
     "CODE_REQUEST_INVALID",
-    "CODE_WORKTREE_OUTSIDE_ROOT",
     "CSET_DUPLICATE",
     "CSET_HUNK_TOO_LARGE",
     "CSET_UNDECIDED_ENTRIES",
@@ -27,9 +25,11 @@ pub const ALL_CODES: &[&str] = &[
     "LANG_DUPLICATE",
     "LANG_SERVER_NOT_APPROVED",
     "LANG_SETTINGS_INVALID",
+    "PROJ_BASE_BRANCH_MISSING",
     "PROJ_BRANCH_EXISTS",
     "PROJ_BRANCH_IN_USE",
     "PROJ_BRANCH_MISMATCH",
+    "PROJ_BRANCH_SWITCH_FAILED",
     "PROJ_CHECKS_INVALID",
     "PROJ_CHECK_DENIED",
     "PROJ_CHECK_TIMEOUT",
@@ -46,6 +46,7 @@ pub const ALL_CODES: &[&str] = &[
     "PROJ_CLONE_UNKNOWN",
     "PROJ_DATASTORE_UNAVAILABLE",
     "PROJ_DECISION_INVALID",
+    "PROJ_DETACHED_HEAD",
     "PROJ_ENTRY_NOT_FOUND",
     "PROJ_FILES_FAILED",
     "PROJ_GIT_FAILED",
@@ -65,6 +66,7 @@ pub const ALL_CODES: &[&str] = &[
     "PROJ_RATE_LIMITED",
     "PROJ_REMOTE_UNREACHABLE",
     "PROJ_REMOVE_NOT_CONFIRMED",
+    "PROJ_RUN_BRANCH_MISSING",
     "PROJ_SERVER_CHECK_FAILED",
     "PROJ_SERVER_INSTALL_FAILED",
     "PROJ_SERVER_NOT_FOUND",
@@ -73,14 +75,12 @@ pub const ALL_CODES: &[&str] = &[
     "PROJ_TASK_NOT_FOUND",
     "PROJ_TASK_STATE_INVALID",
     "PROJ_TERMINAL_FAILED",
-    "PROJ_TOO_MANY_ATTEMPTS",
     "PROJ_TOO_MANY_FOLLOWED",
     "PROJ_UNDECIDED_CHANGES",
     "PROJ_WORKFLOW_BRANCH_NOT_FOUND",
     "PROJ_WORKFLOW_CHECKS_FAILED",
     "PROJ_WORKFLOW_COMMIT_OFF",
     "PROJ_WORKING_COPY_DIRTY",
-    "PROJ_WORKTREE_FAILED",
 ];
 
 /// Every failure of the Project Service. `Display` is the code alone, except `Invalid`, whose text
@@ -115,14 +115,24 @@ pub enum ProjectError {
     BranchExists,
     #[error("PROJ_WORKING_COPY_DIRTY")]
     WorkingCopyDirty,
-    #[error("PROJ_TOO_MANY_ATTEMPTS")]
-    TooManyAttempts,
     #[error("PROJ_TASK_NOT_FOUND")]
     TaskNotFound,
     #[error("PROJ_TASK_STATE_INVALID")]
     TaskStateInvalid,
-    #[error("PROJ_WORKTREE_FAILED")]
-    WorktreeFailed,
+    /// The repository has no branch checked out (PRJ-FBR-2).
+    // spec: ordin-desktop/components/ProjectService#PRJ-FBR-2
+    #[error("PROJ_DETACHED_HEAD")]
+    DetachedHead,
+    /// The feature branch could not be made or checked out; the folder is unchanged (PRJ-FBR-2).
+    #[error("PROJ_BRANCH_SWITCH_FAILED")]
+    BranchSwitchFailed,
+    /// The branch a run started from is gone (PRJ-FBR-7, PRJ-FBR-9).
+    // spec: ordin-desktop/components/ProjectService#PRJ-FBR-7
+    #[error("PROJ_BASE_BRANCH_MISSING")]
+    BaseBranchMissing,
+    /// The run's own branch is gone (PRJ-FBR-7).
+    #[error("PROJ_RUN_BRANCH_MISSING")]
+    RunBranchMissing,
     #[error("PROJ_ENTRY_NOT_FOUND")]
     EntryNotFound,
     #[error("PROJ_DECISION_INVALID")]
@@ -228,10 +238,12 @@ impl ProjectError {
             ProjectError::PathNotChanged => "PROJ_PATH_NOT_CHANGED",
             ProjectError::BranchExists => "PROJ_BRANCH_EXISTS",
             ProjectError::WorkingCopyDirty => "PROJ_WORKING_COPY_DIRTY",
-            ProjectError::TooManyAttempts => "PROJ_TOO_MANY_ATTEMPTS",
             ProjectError::TaskNotFound => "PROJ_TASK_NOT_FOUND",
             ProjectError::TaskStateInvalid => "PROJ_TASK_STATE_INVALID",
-            ProjectError::WorktreeFailed => "PROJ_WORKTREE_FAILED",
+            ProjectError::DetachedHead => "PROJ_DETACHED_HEAD",
+            ProjectError::BranchSwitchFailed => "PROJ_BRANCH_SWITCH_FAILED",
+            ProjectError::BaseBranchMissing => "PROJ_BASE_BRANCH_MISSING",
+            ProjectError::RunBranchMissing => "PROJ_RUN_BRANCH_MISSING",
             ProjectError::EntryNotFound => "PROJ_ENTRY_NOT_FOUND",
             ProjectError::DecisionInvalid => "PROJ_DECISION_INVALID",
             ProjectError::CheckDenied { .. } => "PROJ_CHECK_DENIED",
@@ -278,7 +290,7 @@ impl ProjectError {
             ProjectError::RemoteUnreachable
                 | ProjectError::RateLimited
                 | ProjectError::PushRefused
-                | ProjectError::WorktreeFailed
+                | ProjectError::BranchSwitchFailed
                 | ProjectError::LspUnavailable
                 | ProjectError::ServerInstallFailed
                 | ProjectError::IdeStartFailed
@@ -306,7 +318,7 @@ impl CodedError for ProjectError {
             ProjectError::SignInNeeded => Some(RepairAction::SignInAgain),
             ProjectError::RemoteUnreachable
             | ProjectError::PushRefused
-            | ProjectError::WorktreeFailed
+            | ProjectError::BranchSwitchFailed
             | ProjectError::IdeStartFailed
             | ProjectError::TerminalFailed
             | ProjectError::FilesFailed

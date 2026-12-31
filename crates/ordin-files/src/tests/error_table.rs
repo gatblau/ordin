@@ -1359,6 +1359,7 @@ fn x4_every_code_is_registered_to_this_crate() {
         FileError::FolderPlaceRefused,
         FileError::FolderTooDeep,
         FileError::FolderKept,
+        FileError::NewKindUnsupported,
         FileError::FolderNotEmpty,
         FileError::FolderTooLarge { files: 5_001 },
         FileError::Invalid("FVER_VERSION_GAP"),

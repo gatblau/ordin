@@ -45,6 +45,10 @@ minutes-stop = Stoppen
 minutes-ready = Das Protokoll von { $title } ist fertig.
 
 minutes-kept-on = Erstellt aus { $source } am { $date }
+minutes-share-with-team = Mit dem Team teilen
+minutes-share-with-team-hint = Ihr Team erhält dieses Protokoll. Die Aufnahme bleibt auf diesem Computer.
+minutes-shared-with-team = Mit Ihrem Team geteilt.
+minutes-not-shared-with-team = Nicht mehr mit Ihrem Team geteilt.
 minutes-save = Speichern
 minutes-saved = Protokoll gespeichert.
 minutes-reopen = Erneut öffnen

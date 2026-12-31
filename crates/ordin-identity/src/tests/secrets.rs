@@ -27,7 +27,7 @@ fn server(dir: &std::path::Path, key_source: KeySource) -> IdentityConfig {
 async fn open(dir: &std::path::Path, key: [u8; 32]) -> Result<IdentityService, crate::CredError> {
     let pool = migrated_pool(dir).await;
     let source = KeySource::KeyFile(key_file(dir, key));
-    IdentityService::new(server(dir, source), Some(pool)).await
+    IdentityService::new(server(dir, source), Some(pool.into())).await
 }
 
 // Scenario: Happy path — encrypted secrets file on a server
@@ -144,7 +144,7 @@ async fn error_systemd_credential_cannot_be_decrypted() {
     let pool = migrated_pool(&dir).await;
     let result = IdentityService::new(
         server(&dir, KeySource::SystemdCredential(credential)),
-        Some(pool),
+        Some(pool.into()),
     )
     .await;
     assert_eq!(code_of(result), "CRED_SYSTEMD_CREDS_FAILED");

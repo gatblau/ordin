@@ -11,6 +11,7 @@ const PACKAGE: &str = "ordin-projects";
 const RETRYABLE: &[&str] = &[
     "GH_RATE_LIMITED",
     "GH_UNREACHABLE",
+    "PROJ_BRANCH_SWITCH_FAILED",
     "PROJ_CLONE_BUSY",
     "PROJ_DATASTORE_UNAVAILABLE",
     "PROJ_FILES_FAILED",
@@ -22,14 +23,14 @@ const RETRYABLE: &[&str] = &[
     "PROJ_SERVER_CHECK_FAILED",
     "PROJ_SERVER_INSTALL_FAILED",
     "PROJ_TERMINAL_FAILED",
-    "PROJ_WORKTREE_FAILED",
 ];
 
 #[test]
 fn every_code_of_this_crate_is_registered_under_a_prefix_it_owns() {
     // 63 with the eleven PROJ_CLONE_ codes (ProjectService.md PRJ-CL); 67 with the four of PRJ-LSF;
     // 68 with CODE_BASE_INVALID (PRJ-WFC-1); 74 with the six workflow-branch codes (PRJ-CG-8); 75 with
-    // PATH_NOT_CHANGED (PRJ-CP-1).
+    // PATH_NOT_CHANGED (PRJ-CP-1); still 75 after ADR-136 swapped four worktree and attempt codes for
+    // four feature-branch codes (EH-FBR-1).
     assert_eq!(ALL_CODES.len(), 75);
     for code in ALL_CODES {
         let entry = lookup(code).unwrap_or_else(|| panic!("{code} is not registered"));

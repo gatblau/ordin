@@ -327,6 +327,7 @@ async fn kq_config_invalid() {
     let journal = open_journal(&dir).await;
     // Person mode with no Identity.
     let person = KnowledgeQueryClient::new(KnowledgeClientDeps {
+        team_servers: None,
         journal: Arc::clone(&journal),
         identity: None,
         http: reqwest::Client::new(),
@@ -340,6 +341,7 @@ async fn kq_config_invalid() {
     assert!(matches!(person, Err(KqError::ConfigInvalid)));
     // Proxies with no service token.
     let agent = KnowledgeQueryClient::new(KnowledgeClientDeps {
+        team_servers: None,
         journal: Arc::clone(&journal),
         identity: None,
         http: reqwest::Client::new(),
@@ -351,6 +353,7 @@ async fn kq_config_invalid() {
     assert!(matches!(agent, Err(KqError::ConfigInvalid)));
     // No proxies and no service token is allowed (AgentConfiguration SA-ACFG-KA-02).
     let none = KnowledgeQueryClient::new(KnowledgeClientDeps {
+        team_servers: None,
         journal,
         identity: None,
         http: reqwest::Client::new(),

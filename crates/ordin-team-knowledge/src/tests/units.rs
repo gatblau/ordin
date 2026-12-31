@@ -100,8 +100,8 @@ fn a_description_is_read_strictly() {
         file
     );
     assert_eq!(
-        files::parse_description(ok.replace("\"format\":1", "\"format\":2").as_bytes()),
-        Err(Some(2))
+        files::parse_description(ok.replace("\"format\":1", "\"format\":3").as_bytes()),
+        Err(Some(3))
     );
     assert_eq!(
         files::parse_description(

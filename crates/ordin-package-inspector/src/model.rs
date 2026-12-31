@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use ordin_agent_model::{MemoryContract, PartKind, PartRef};
+use ordin_agent_model::{ConversationStyle, MemoryContract, PartKind, PartRef};
 use ordin_types::domain::agents::Authority;
 use ordin_types::time::Timestamp;
 use ordin_types::AgentInstanceId;
@@ -191,8 +191,42 @@ pub struct PackageModel {
     /// The Memory part's contract, when the agent has a Memory part (SA-CLOSE-05).
     #[serde(default)]
     pub memory: Option<MemoryContract>,
+    /// The agent directory's description: the manifest's whole description, at most 600
+    /// characters cut at a sentence end. Empty in models stored before PI-DIR-1, which fall
+    /// back to `description`.
+    // spec: ordin-desktop/components/PackageInspector#PI-DIR-1
+    #[serde(default)]
+    pub directory_description: String,
+    /// The manifest's use cases for the agent directory, at most 8 (PI-DIR-1).
+    #[serde(default)]
+    pub use_cases: Vec<DirectoryUseCase>,
+    /// The WorkspaceProfile's `conversation` (AM-DC-1): `Direct` when the agent holds the
+    /// workspace's conversation when Ordin hands it over (OrdinHost.md OH-DC-1). Absent in models
+    /// stored before it, and left out when `Mediated`, which reads the same.
+    // spec: ordin-desktop/components/OrdinHost#OH-DC-1
+    #[serde(default, skip_serializing_if = "is_mediated")]
+    pub conversation: ConversationStyle,
+    /// The WorkspaceProfile's `webReading` (AgentModel.md AM-WR-1): the agent's sessions may read
+    /// web pages. Absent in models stored before it, and left out when `false`.
+    // spec: ordin-desktop/components/PackageInspector#PI-WR-1
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub web_reading: bool,
+    /// The WorkspaceProfile's `webSearch` (AgentModel.md AM-WS-1): the agent's sessions may search
+    /// the web. Absent in models stored before it, and left out when `false`.
+    // spec: ordin-desktop/components/PackageInspector#PI-WS-1
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub web_search: bool,
     pub parts: Vec<PartLine>,
     pub inspected_at: Timestamp,
+}
+
+/// One use case of an agent directory entry: title at most 80 characters, summary at most 200.
+// spec: ordin-desktop/components/PackageInspector#PI-DIR-1
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct DirectoryUseCase {
+    pub title: String,
+    pub summary: String,
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
@@ -252,7 +286,10 @@ pub struct MayDoChange {
 pub struct AgentDirectoryEntry {
     pub agent_instance_id: AgentInstanceId,
     pub display_name: String,
+    /// The manifest's whole description, at most 600 characters cut at a sentence end.
     pub description: String,
+    /// What the agent is for, at most 8, in manifest order.
+    pub use_cases: Vec<DirectoryUseCase>,
     pub plugin_name: Option<String>,
     /// Each with `session_name`, the name the session accepts.
     pub tasks: Vec<TaskEntry>,
@@ -359,4 +396,8 @@ pub struct RuleSetReloadFailure {
 /// The kinds a person can see as "Skill" or "Capability" in the directory.
 pub(crate) fn is_ability(kind: PartKind) -> bool {
     matches!(kind, PartKind::Skill | PartKind::Capability)
+}
+
+fn is_mediated(style: &ConversationStyle) -> bool {
+    *style == ConversationStyle::Mediated
 }

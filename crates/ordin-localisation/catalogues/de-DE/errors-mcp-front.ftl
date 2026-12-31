@@ -23,6 +23,7 @@ error-mcp-not-started = Die Verbindung des Assistenten läuft noch nicht. Versuc
 error-mcp-output-truncated = Das Ergebnis war zu lang, daher wird nur der erste Teil angezeigt.
 error-mcp-plan-not-stated = Ein Schritt kann erst markiert werden, wenn ein Plan geschrieben wurde. Schreiben Sie zuerst den Plan.
 error-mcp-plan-one-now = Es kann immer nur ein Schritt als aktuell markiert werden.
+error-mcp-plan-step-closed = Dieser Schritt ist bereits erledigt oder übersprungen, oder die Aufgabe ist beendet; er kann nicht erneut markiert werden.
 error-mcp-provider-duplicate = Diese Quelle von Aktionen wurde bereits hinzugefügt.
 error-mcp-provider-failed = Eine Quelle von Aktionen hat nicht rechtzeitig geantwortet, daher fehlen dort möglicherweise Aktionen. Versuchen Sie es gleich noch einmal.
 error-mcp-provider-panicked = Eine Quelle von Aktionen hat mitten in der Arbeit aufgehört zu funktionieren. Versuchen Sie es erneut.

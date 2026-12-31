@@ -9,16 +9,31 @@ publish.workspace = true
 # The twenty `minutes` rows and their types (ServiceApi.md SVC-MIN-3); turned on by the desktop's
 # `minutes` switch. Without it the catalogue, `schema.gen.json` and `types.gen.ts` hold none of them.
 minutes = []
+# The agent builder's six `authoring.*` rows and `ordin.return_to_ordin` with their types (ServiceApi.md
+# SVC-AB-1, SVC-AB-2); turned on by the desktop's `authoring` switch. Without it the catalogue,
+# `schema.gen.json` and `types.gen.ts` hold none of them.
+authoring = []
+# The seventeen `register` rows and their types (ServiceApi.md SVC-RG-1); turned on by the desktop's
+# `register` switch. Without it the catalogue, `schema.gen.json` and `types.gen.ts` hold none of them.
+register = []
+# The thirteen rows of the remote modules `team`, `team_sync` and `team_memory` and their types
+# (ServiceApi.md SVC-TS-1); turned on by the server's `team-profile` switch. Without it the catalogue,
+# `schema.gen.json` and `types.gen.ts` hold none of them.
+team-workspace = []
 
 [dependencies]
 ordin-types = { workspace = true, features = ["schema"] }
 async-trait = { workspace = true }
+# The dates of `register.history` (SVC-RG-1).
+chrono = { workspace = true }
 # `catch_unwind` on the command future and the bounded concurrent reference checks (Internal Logic 3, 10.4).
 futures = { workspace = true }
 schemars = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 serde_path_to_error = { workspace = true }
+# The agent builder's description and run identifiers (`commands::builder`).
+uuid = { workspace = true, features = ["serde"] }
 thiserror = { workspace = true }
 # `tokio::time::timeout_at` around each command (Internal Logic 3) and the 2 s bound per reference (10.4).
 tokio = { workspace = true }

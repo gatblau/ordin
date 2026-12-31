@@ -2,12 +2,13 @@
 
 **A workspace is a named home for one piece of work, such as "Q3 supplier review".**
 
-Category: [Everyday use](README.md#everyday-use) · Status: Built, not yet released. Handovers come later
+Category: [Everyday use](README.md#everyday-use) · Status: In ordin 0.2.1. Handovers aren't in it
 
 ## What you get
 
 - Everything for one piece of work in one place: files, linked documents, agents, conversations and results.
-- A tree that shows your documents, code and handovers, with documents someone else changed marked until you look.
+- A tree that shows your documents, code and architecture, with documents someone else changed marked until you look.
+- Share it with your team as a [team workspace](team-knowledge.md).
 - Each document opens on a short page: what it is, its state, **Open in [app]** and **Ask Ordin about this**.
 
 ## How it works

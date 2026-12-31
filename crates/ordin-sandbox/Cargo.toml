@@ -8,8 +8,8 @@ build = "build.rs"
 
 [features]
 default = []
-# The shell and JavaScript guests and run environment variables (Sandbox.md SH-3, SH-4);
-# off until the `sandboxd` change lands.
+# The JavaScript guest and run environment variables (Sandbox.md SH-3, SH-4); off until the
+# `sandboxd` change lands. The shell guest is in the default build (SBX-SAVE-4).
 extra-guests = []
 
 [dependencies]

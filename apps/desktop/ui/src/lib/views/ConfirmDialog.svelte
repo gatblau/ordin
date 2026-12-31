@@ -14,6 +14,8 @@
     /** Removes, discards or stops something: the verb is then never the default button. Default true. */
     destructive?: boolean;
     initialFocus?: 'heading' | 'cancel';
+    /** Keeps the verb disabled, for example until the person has typed what it asks for. */
+    blocked?: boolean;
     onconfirm: () => void;
     oncancel: () => void;
     /** The words of the button that goes back (default Cancel; **Keep editing** when leaving an editor). */
@@ -22,7 +24,7 @@
     children?: Snippet;
   }
 
-  let { title, body, verb, destructive = true, initialFocus = 'heading', onconfirm, oncancel, cancelLabel, children }: Props = $props();
+  let { title, body, verb, destructive = true, initialFocus = 'heading', blocked = false, onconfirm, oncancel, cancelLabel, children }: Props = $props();
 
   const headingId = `confirm-${Math.random().toString(36).slice(2, 10)}`;
   let root = $state<HTMLElement | null>(null);
@@ -62,7 +64,7 @@
     {@render children?.()}
     <!-- The verb first, then Cancel (scene `removeWs`); the default button keeps its plain look. -->
     <div class="dialog-buttons">
-      <button type="button" class:danger={destructive} class:go={!destructive} data-default={destructive ? undefined : 'true'} onclick={onconfirm}>
+      <button type="button" class:danger={destructive} class:go={!destructive} data-default={destructive ? undefined : 'true'} disabled={blocked} onclick={onconfirm}>
         {verb}
       </button>
       <button type="button" bind:this={cancelButton} data-default={destructive ? 'true' : undefined} onclick={oncancel}>

@@ -2,7 +2,7 @@
 //! continue, read, take-over requests, recovery and the pruning hook.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
 use ordin_approval::ApprovalService;
@@ -17,7 +17,7 @@ use ordin_types::common::AgentRef;
 use ordin_types::domain::runs::{CrewCharter, CrewPauseReason, CrewRun, CrewRunState, Round};
 use ordin_types::time::Timestamp;
 use ordin_types::wire::events::EventKind;
-use ordin_types::{CrewRunId, RunId, WorkspaceId};
+use ordin_types::{CrewRunId, DecisionId, RunId, WorkspaceId};
 use ordin_usage_planner::UsagePlanner;
 use sqlx::SqlitePool;
 use tracing::Instrument;
@@ -28,7 +28,8 @@ use crate::guard::{lower_guardrails, validate_charter, Counters, MAX_END_REASON}
 use crate::plan::{check_plan, problem_code};
 use crate::store::{self, StoredCrew};
 use crate::types::{
-    Coordinator, CrewHost, CrewInput, CrewMode, CrewStart, PlanCheck, PlanProblem, StepOutcome,
+    ChangeDelivery, ChangedChoice, Coordinator, CrewHost, CrewInput, CrewMode, CrewStart,
+    PlanCheck, PlanProblem, StepOutcome,
 };
 
 /// The module name: the crate name without `ordin-`, hyphens as underscores.
@@ -48,6 +49,8 @@ pub(crate) struct Inner {
     pub(crate) profile: Arc<OrganisationProfileService>,
     pub(crate) host: Arc<dyn CrewHost>,
     pub(crate) live: Mutex<HashMap<CrewRunId, Arc<Live>>>,
+    /// The running drivers, for `choose_differently` (CO-AU-9). Weak: the driver owns itself.
+    pub(crate) crews: Mutex<HashMap<CrewRunId, Weak<Crew>>>,
 }
 
 impl Inner {
@@ -114,6 +117,7 @@ impl CrewOrchestrator {
                 profile,
                 host,
                 live: Mutex::new(HashMap::new()),
+                crews: Mutex::new(HashMap::new()),
             }),
         })
     }
@@ -277,6 +281,7 @@ impl CrewOrchestrator {
         let id = crew.id;
         let crew = Arc::new(crew);
         lock(&self.inner.live).insert(id, crew.live.clone());
+        lock(&self.inner.crews).insert(id, Arc::downgrade(&crew));
         let span = tracing::info_span!(target: "ordin_crew_orchestrator", "crew", crew_run_id = id.to_string().as_str());
         tokio::spawn(
             async move {
@@ -314,6 +319,23 @@ impl CrewOrchestrator {
             None => self.end_without_driver(stored).await?,
         }
         Ok(())
+    }
+
+    /// **Choose differently** on a choice Ordin made (CO-AU-9): the member is told, or its step is
+    /// redone with the person's choice (CO-AU-10). Called by: the program for Service API
+    /// `crews.choose_differently` (OrdinDesktop.md DSK-AU-3).
+    // spec: ordin-desktop/components/CrewOrchestrator#CO-AU-9
+    pub async fn choose_differently(
+        &self,
+        crew_run_id: CrewRunId,
+        decision_id: DecisionId,
+        choice: ChangedChoice,
+    ) -> Result<ChangeDelivery, CrewError> {
+        let crew = lock(&self.inner.crews)
+            .get(&crew_run_id)
+            .and_then(Weak::upgrade)
+            .ok_or(CrewError::NotFound)?;
+        crew.choose_differently(decision_id, choice).await
     }
 
     /// A crew with no driver (paused by a restart) is ended here, with no coordinator to tell.

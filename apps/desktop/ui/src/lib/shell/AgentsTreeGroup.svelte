@@ -15,6 +15,11 @@
   // spec: ordin-desktop/components/ScreensModule#SM-AG-6
   // spec: ordin-desktop/components/ScreensModule#SM-AT-1
   // spec: ordin-desktop/components/ScreensModule#SM-AT-2
+  //
+  // Amended 2026-12-17 (SM-AB-15, amends SM-AB-8): builder runs are not tasks, so the agent builder's node
+  // lists only its task forms; its runs are listed on its page under the interview each builds from.
+  //
+  // spec: ordin-desktop/components/ScreensModule#SM-AB-15
   import { answers } from '../backend/groups';
   import type { ServiceError } from '../backend/backend';
   import { t } from '../i18n/fluent';
@@ -51,6 +56,8 @@
   const canRemove = $derived(answers(backend, 'agents.remove'));
   const canMadeOf = $derived(answers(backend, 'agents.installed_files'));
   const canStart = $derived(answers(backend, 'runs.start_task'));
+  /** The rows under an agent's node: its task forms. */
+  const childCount = (agent: InstalledAgent): number => (agent.task_forms ?? []).length;
 
   async function load(): Promise<void> {
     const out = await backend.handle.call('agents.list', { workspace_id: workspaceId });
@@ -141,7 +148,7 @@
       {#each agents as agent (agent.instance.id)}
         {@const id = agent.instance.id}
         {@const name = agent.instance.display_name}
-        <div role="treeitem" aria-selected="false" tabindex="-1" class="tree-leaf" aria-expanded={(agent.task_forms ?? []).length > 0 ? tasksOpen.includes(id) : undefined}>
+        <div role="treeitem" aria-selected="false" tabindex="-1" class="tree-leaf" aria-expanded={childCount(agent) > 0 ? tasksOpen.includes(id) : undefined}>
           <div class="tree-line">
             <button type="button" class="tree-row leaf tree-agent" onclick={() => toggleTasks(agent)} oncontextmenu={(e) => { if (!(canMadeOf || canRemove)) return; e.preventDefault(); menuFor = id; }}><span class="icon-tile" data-tint="agent"><Icon name="agent" /></span><span class="tree-agent-name">{name}</span></button>
             {#if canMadeOf || canRemove}

@@ -58,6 +58,18 @@ struct Candidate {
     body: String,
     uses: Vec<PartId>,
     lifecycle: Option<(String, LifecycleDraft)>,
+    /// The Checker's own words for the finding that withheld the part, when one did.
+    detail: Option<String>,
+}
+
+/// True for a WorkspaceProfile whose `metadata.usage` is `sub-agent-only` (AM-SA-2).
+// spec: ordin-desktop/components/CatalogueService#CAT-SA-1
+fn is_sub_agent_only(model: &ModelPart) -> bool {
+    model.kind == PartKind::WorkspaceProfile
+        && model
+            .manifest
+            .workspace_profile()
+            .is_ok_and(|p| p.usage == ordin_agent_model::AgentUsage::SubAgentOnly)
 }
 
 impl Candidate {
@@ -73,6 +85,14 @@ impl Candidate {
         if self.offered {
             self.offered = false;
             self.reason = Some(reason.to_owned());
+        }
+    }
+
+    /// As `mark`, keeping the Checker's reason for the person (CAT-MY-5).
+    fn mark_because(&mut self, reason: &str, detail: &str) {
+        if self.offered {
+            self.mark(reason);
+            self.detail = (!detail.trim().is_empty()).then(|| detail.to_owned());
         }
     }
 }
@@ -142,6 +162,27 @@ impl CatalogueService {
 
         // §D1 and the read of the tree.
         let files = match from {
+            // spec: ordin-desktop/components/CatalogueService#CAT-TA-6
+            // A team row reads `<folder>/agents/<format>/` only, as the root of its tree; its
+            // clone is never checked out, since nothing publishes from it (CAT-TA-1).
+            TreeFrom::Commit(ref sha) if row.team_folder.is_some() => {
+                let clone = PathBuf::from(&row.clone_path);
+                let (sha, prefix) = (sha.clone(), row.tree_prefix());
+                let read = tokio::task::spawn_blocking(move || {
+                    git::read_commit_subtree(&clone, &sha, &prefix)
+                })
+                .await
+                .map_err(|e| CatalogueError::fetch_failed(e.to_string()))?;
+                match read {
+                    Ok(files) => files,
+                    Err(TreeFailure::TooLarge) => {
+                        return Ok(IngestEnd::Refused("CAT_REPOSITORY_TOO_LARGE".to_owned()))
+                    }
+                    Err(TreeFailure::Other(message)) => {
+                        return Err(CatalogueError::fetch_failed(message))
+                    }
+                }
+            }
             TreeFrom::Commit(ref sha) => {
                 let clone = PathBuf::from(&row.clone_path);
                 let (branch, sha) = (row.protected_branch.clone(), sha.clone());
@@ -182,6 +223,26 @@ impl CatalogueService {
                 files
             }
         };
+
+        // spec: ordin-desktop/components/CatalogueService#CAT-TA-6
+        // A team row whose format folder is absent is ingested as empty: no parts,
+        // `format_version` '', no error and not CAT_FORMAT_CHANGED.
+        // spec: ordin-desktop/components/CatalogueService#CAT-MY-2
+        // *My agents* before its first agent is empty in the same way.
+        if (row.team_folder.is_some() || crate::local::is_local(row)) && files.is_empty() {
+            self.write_commit(row, commit, git_backed, "", &[], &[])
+                .await?;
+            self.notify(CatalogueNotice::RepositoryUpdated {
+                agent_repository_id: row.id,
+                commit: commit.to_owned(),
+                newly_withdrawn: Vec::new(),
+            });
+            return Ok(IngestEnd::Ingested {
+                offered: 0,
+                not_offered: 0,
+                health: Vec::new(),
+            });
+        }
 
         // §D2: the withdrawn list.
         let list: Vec<FileEntry> = if row.is_bundled() {
@@ -338,6 +399,7 @@ impl CatalogueService {
                 body,
                 uses: Vec::new(),
                 lifecycle: None,
+                detail: None,
                 model,
             };
             if status_error
@@ -432,7 +494,7 @@ impl CatalogueService {
             match &finding.part_identifier {
                 Some(id) => {
                     for candidate in candidates.iter_mut().filter(|c| c.identifier() == id) {
-                        candidate.mark(&finding.code);
+                        candidate.mark_because(&finding.code, &finding.detail);
                     }
                 }
                 None => return Ok(IngestEnd::Refused("CAT_CHECK_FAILED".to_owned())),
@@ -499,10 +561,14 @@ impl CatalogueService {
                 .push(at);
             by_id.entry(c.identifier().to_owned()).or_default().push(at);
         }
-        let in_commit = |pool: &[usize], candidates: &[Candidate]| -> Option<usize> {
+        // CAT-MY-6: a draft part may use a draft part of the same commit (a builder run writes every
+        // part as a draft); a part that is not a draft may not depend on one.
+        // spec: ordin-desktop/components/CatalogueService#CAT-MY-6
+        let in_commit = |from: usize, pool: &[usize], candidates: &[Candidate]| -> Option<usize> {
+            let drafts_allowed = candidates[from].status == PartStatus::Draft;
             pool.iter()
                 .copied()
-                .filter(|&at| candidates[at].status != PartStatus::Draft)
+                .filter(|&at| drafts_allowed || candidates[at].status != PartStatus::Draft)
                 .max_by(|&a, &b| {
                     crate::db::version_order(candidates[a].version(), candidates[b].version())
                 })
@@ -521,7 +587,7 @@ impl CatalogueService {
                     let kinds: BTreeSet<PartKind> =
                         pool.iter().map(|&p| candidates[p].model.kind).collect();
                     if kinds.len() == 1 {
-                        if let Some(target) = in_commit(&pool, &candidates) {
+                        if let Some(target) = in_commit(at, &pool, &candidates) {
                             edges.push((at, Edge::Local(target)));
                             continue;
                         }
@@ -542,7 +608,14 @@ impl CatalogueService {
                 part_id: candidates[*at].id,
                 reference: id.clone(),
             });
-            candidates[*at].mark("BROKEN_BORROWED_REFERENCE");
+            // CAT-MY-7: the reason names the reference, so a refused add says what is missing.
+            // spec: ordin-desktop/components/CatalogueService#CAT-MY-7
+            candidates[*at].mark_because(
+                "BROKEN_BORROWED_REFERENCE",
+                &format!(
+                    "it names {id}, which is not an offered part here or in any repository ordin reads"
+                ),
+            );
         }
         for (at, id, other) in &shared {
             health.push(HealthLine::SharedIdentifier {
@@ -602,6 +675,24 @@ impl CatalogueService {
                 return Err(error);
             }
         };
+        // CAT-MY-5: what withheld each part, kept for the caller that added it.
+        // spec: ordin-desktop/components/CatalogueService#CAT-MY-5
+        let withheld: Vec<crate::service::Withheld> = candidates
+            .iter()
+            .filter(|c| !c.offered)
+            .map(|c| crate::service::Withheld {
+                kind: c.model.kind,
+                identifier: c.identifier().to_owned(),
+                name: c.model.manifest.metadata.name.clone(),
+                reason: c.reason.clone().unwrap_or_default(),
+                detail: c.detail.clone(),
+            })
+            .collect();
+        self.inner
+            .withheld
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .insert(row.id, withheld);
         // §D9.
         self.notify(CatalogueNotice::RepositoryUpdated {
             agent_repository_id: row.id,
@@ -711,11 +802,11 @@ impl CatalogueService {
             .await?;
             sqlx::query(
                 "INSERT INTO part_index (part_id, at_head, offered, not_offered_reason, summary, area, \
-                 audience, publisher, files) VALUES (?1,1,?2,?3,?4,?5,?6,?7,?8) \
+                 audience, publisher, files, sub_agent_only) VALUES (?1,1,?2,?3,?4,?5,?6,?7,?8,?9) \
                  ON CONFLICT(part_id) DO UPDATE SET at_head = 1, offered = excluded.offered, \
                  not_offered_reason = excluded.not_offered_reason, summary = excluded.summary, \
                  area = excluded.area, audience = excluded.audience, publisher = excluded.publisher, \
-                 files = excluded.files",
+                 files = excluded.files, sub_agent_only = excluded.sub_agent_only",
             )
             .bind(c.id.to_string())
             .bind(c.offered as i64)
@@ -725,6 +816,8 @@ impl CatalogueService {
             .bind(json(&c.audience))
             .bind(&c.publisher)
             .bind(json(&c.files))
+            // spec: ordin-desktop/components/CatalogueService#CAT-SA-1
+            .bind(is_sub_agent_only(&c.model) as i64)
             .execute(&mut *tx)
             .await?;
             if c.offered {

@@ -23,6 +23,16 @@ pub struct Task {
     pub attached_artefacts: Vec<ArtefactId>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub run_again_of: Option<TaskId>,
+    /// The run that delegated this task to a sub-agent (SessionSupervisor.md SUP-SA-1); absent on
+    /// every earlier task.
+    // spec: ordin-desktop/components/SessionSupervisor#SUP-SA-1
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delegated_by: Option<RunId>,
+    /// The task of a held conversation: its run talks with the person turn by turn (D-DC-1);
+    /// false on every other task and every task stored before it.
+    // spec: ordin-desktop/phase-2c-shared-types-domain#D-DC-1
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub conversation: bool,
     pub requested_at: Timestamp,
     /// What was asked, in one line of at most 80 characters in the person's language (SUP-ASK-4).
     /// Absent on every task stored before it, so earlier tasks read as before.
@@ -304,6 +314,9 @@ pub enum ExternalActionKind {
     TelegramPost,
     PullRequestOpened,
     HandoverWritten,
+    /// A LeanIX Fact Sheet or report change sent after the person's approval (ADR-148).
+    // spec: ordin-desktop/components/JournalAndArtefactStore#JR-LX-1
+    LeanixChange,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

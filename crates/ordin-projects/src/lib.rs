@@ -1,8 +1,7 @@
 //! The Project Service (ProjectService.md): software engineering in workspaces that link a code
-//! repository. It opens a repository folder as a **project**; runs each **coding task** in its own
-//! git worktree on a local branch `ordin/<task>` under the application data root, derives the
-//! task's **change set** from that worktree and applies the entries the engineer accepts with a
-//! three-way merge; runs **check commands** under the Rules Engine; serves the MCP servers `code`,
+//! repository. It opens a repository folder as a **project**; runs each **coding task** on a local
+//! branch `ordin/<task>` in the repository's own folder, commits the run's changes there, and lets the
+//! person undo a file, merge the branch into its base or discard it (ADR-136); runs **check commands** under the Rules Engine; serves the MCP servers `code`,
 //! `github`, `gitlab` and `checks` through the MCP Front; starts the **language servers** the
 //! organisation approves and relays the Language Server Protocol to the code editor; finds installed
 //! **IDEs**; gives the engineer a **terminal** no agent can reach; performs the engineer's commit and
@@ -19,9 +18,8 @@
 //!   items find.
 //! - **C-32**: the detection table of Internal Logic 12 is used, and an IDE whose start fails is
 //!   dropped from the list with a log entry.
-//! - **C-33**: no language is confirmed for worktrees, so change review counts no new problem and
-//!   the `code` tools return `PROJ_LSP_UNAVAILABLE`, until a language is listed in
-//!   [`WORKTREE_CONFIRMED_LANGUAGES`].
+//! - **C-33**: only the languages listed in [`WORKTREE_CONFIRMED_LANGUAGES`] are checked for new
+//!   problems and served by the `code` tools; the list keeps its earlier name (PRJ-FBR-13).
 //! - **C-92**: every uncertain host reply is read as [`BranchReviewStatus::CannotTell`].
 #![forbid(unsafe_code)]
 
@@ -72,15 +70,15 @@ pub use ordin_types::domain::{
 pub use ordin_types::num::Sha256Hex;
 pub use ordin_types::time::Timestamp;
 pub use ordin_types::{
-    AgentInstanceId, AttemptGroupId, ChangeSetEntryId, ChangeSetId, CodingTaskId, FileVersionId,
-    PlaceId, ProjectId, RunId, TaskId, WorkspaceId,
+    AgentInstanceId, ChangeSetEntryId, ChangeSetId, CodingTaskId, FileVersionId, PlaceId,
+    ProjectId, RunId, TaskId, WorkspaceId,
 };
 pub use service::{ProjectDeps, ProjectService};
 pub use types::{
-    ApprovedServers, BranchReviewRules, BranchReviewStatus, BranchWithFiles, CloneId,
+    ApprovedServers, BranchFile, BranchReviewRules, BranchReviewStatus, BranchWithFiles, CloneId,
     CloneProgress, CloneRemovalFacts, CloneState, CommitSummary, CommitWorkflowRun,
-    DecisionOutcome, EditorSession, EntryDecision, EntryOverlap, GitCredential, GitToken,
-    GithubAccess, GithubPerson, Ide, OpenPullRequest, Problem, ProjectCheckResult,
+    DecisionOutcome, EditorSession, EntryDecision, GitCredential, GitToken, GithubAccess,
+    GithubPerson, Ide, MergeOutcome, OpenPullRequest, Problem, ProjectCheckResult,
     ProjectFetchOutcome, ProjectSettings, PullRequestView, PushOutcome, RemoteBranchState,
     RemoteBranches, RepoFile, RepoFolderRef, RepoPermission, RepositoryOriginChange, ReviewComment,
     ReviewDecision, ReviewRequest, ReviewTask, ReviewVerdict, ServerInstaller, ServerLaunch,
@@ -154,8 +152,8 @@ pub const OPERATION_KINDS: [&str; 12] = [
     "release",
     "close",
 ];
-/// The languages whose servers are confirmed to work in a worktree (C-33, passed 2026-12-06 for Go,
-/// Rust and TypeScript, `tests/spike_c33.rs`). Until a language
+/// The languages whose servers were confirmed with Ordin (C-33, passed 2026-12-06 for Go, Rust and
+/// TypeScript, `tests/spike_c33.rs`); the name is kept from when runs worked in worktrees. Until a language
 /// is listed, change review shows no "new problems" line for it and the `code` tools return
 /// `PROJ_LSP_UNAVAILABLE` for it.
 // spec: ordin-desktop/components/ProjectService#C-33

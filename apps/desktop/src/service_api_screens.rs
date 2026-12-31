@@ -262,7 +262,11 @@ impl DesktopServiceApi {
     }
 
     /// The save dialog with `file_name` proposed, then an atomic write of `bytes`.
-    async fn save_bytes(&self, file_name: &str, bytes: &[u8]) -> Result<SavedCopy, ServiceError> {
+    pub(super) async fn save_bytes(
+        &self,
+        file_name: &str,
+        bytes: &[u8],
+    ) -> Result<SavedCopy, ServiceError> {
         let shell = self.handle(&self.modules.shell)?;
         let path = shell
             .save_path(file_name)

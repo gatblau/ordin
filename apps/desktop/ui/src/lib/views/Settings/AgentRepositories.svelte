@@ -16,6 +16,8 @@
   import { makeKey } from '../../shell/screens';
   import type { BackendState } from '../../store/backend-state.svelte';
   import ConfirmDialog from '../ConfirmDialog.svelte';
+  import IconButton from '../IconButton.svelte';
+  import SaveButtons from '../SaveButtons.svelte';
   import ErrorLine from '../ErrorLine.svelte';
   import { appOrNull } from '../fixed/util';
   import { NAME_MAX, ReposModel, validName } from './repos-model.svelte';
@@ -94,18 +96,20 @@
       {#each model.items as row (row.repository.id)}
         <li class="list-row" data-repository={row.repository.id}>
           <span class="grow">
-            <b class="name">{row.repository.display_name}</b>
+            <!-- spec: ordin-desktop/components/CatalogueService#CAT-MY-1
+            -->
+            <b class="name">{row.repository.source === 'local' ? t('catalogue-my-agents') : row.repository.display_name}</b>
             <small>
-              {hostWords(row.repository.host)}{#if codeLinked}<span class="format">{t(formatId(row.repository.format))}</span> · {/if}<span class="count-line">{t('settings-repos-agent-count', { count: row.agent_count })}</span>{#if row.set_by_company} · <span class="tag">{t('settings-repos-locked')}</span>{/if}
+              {#if row.repository.source !== 'local'}{hostWords(row.repository.host)}{/if}{#if codeLinked}<span class="format">{t(formatId(row.repository.format))}</span> · {/if}<span class="count-line">{t('settings-repos-agent-count', { count: row.agent_count })}</span>{#if row.set_by_company} · <span class="tag">{t('settings-repos-locked')}</span>{/if}
             </small>
           </span>
           <span class="row-actions">
             {#if row.repository.person_can_publish && front !== null}
               <button type="button" class="small" onclick={() => showParts(row.repository.id)}>{t('settings-repos-show-parts')}</button>
             {/if}
-            {#if !row.set_by_company}
-              <button type="button" class="small" onclick={() => model.startRename(row)}>{t('settings-repos-rename')}</button>
-              <button type="button" class="small" onclick={() => (model.removing = row)}>{t('settings-repos-remove')}</button>
+            {#if !row.set_by_company && row.repository.source !== 'local'}
+              <IconButton icon="edit" label={t('settings-repos-rename')} onclick={() => model.startRename(row)} />
+              <IconButton icon="bin" label={t('settings-repos-remove')} onclick={() => (model.removing = row)} />
             {/if}
           </span>
         </li>
@@ -135,8 +139,7 @@
           <input type="text" bind:value={model.renameText} maxlength={NAME_MAX} autocomplete="off" />
         </label>
         <div class="dialog-buttons">
-          <button type="submit" class="go" disabled={!validName(model.renameText)}>{t('settings-repos-rename-verb')}</button>
-          <button type="button" data-default="true" onclick={() => (model.renaming = null)}>{t('confirm-cancel')}</button>
+          <SaveButtons verb={t('settings-repos-rename-verb')} blocked={!validName(model.renameText)} oncancel={() => (model.renaming = null)} />
         </div>
       </form>
     </div>
@@ -171,9 +174,10 @@
         <ErrorLine error={model.dialogError} />
         <div class="dialog-buttons">
           {#if model.probe !== null}
-            <button type="submit" data-default="true" disabled={!validName(model.name)}>{t('settings-repos-add-verb')}</button>
+            <SaveButtons verb={t('settings-repos-add-verb')} blocked={!validName(model.name)} oncancel={() => model.closeAdd()} />
+          {:else}
+            <IconButton icon="remove" label={t('confirm-cancel')} onclick={() => model.closeAdd()} />
           {/if}
-          <button type="button" onclick={() => model.closeAdd()}>{t('confirm-cancel')}</button>
         </div>
       </form>
     </div>

@@ -7,7 +7,7 @@
   import ErrorLine from '../views/ErrorLine.svelte';
   import BlockBody from './BlockBody.svelte';
   import { isKnownKind } from './types';
-  import { blockTitle } from './titles';
+  import { blockTitle, titleRepeatsBody } from './titles';
 
   let { backend, workspaceId, instance }: ScreenProps = $props();
 
@@ -32,7 +32,8 @@
 
 <section class="block-screen">
   {#if block !== null && workspaceId !== null && instance !== null && isKnownKind(block.kind)}
-    <h2 tabindex="-1">{blockTitle(block)}</h2>
+    <!-- RCA 02 H4: a title cut from the text's first line is not drawn above that text a second time. -->
+    <h2 tabindex="-1" class:visually-hidden={titleRepeatsBody(block)}>{blockTitle(block)}</h2>
     <BlockBody {backend} {workspaceId} blockId={instance} {block} />
   {:else if error === null}
     <p>{t('block-cannot-show')}</p>

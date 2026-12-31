@@ -166,6 +166,18 @@ impl FakeFiles {
         )
     }
 
+    /// Another app writes a file that need not be text, such as an image.
+    pub fn external_write_bytes(&self, place: PlaceId, path: &str, bytes: &[u8]) -> FileVersion {
+        let mut s = lock(&self.state);
+        Self::push_version(
+            &mut s,
+            place,
+            path,
+            bytes.to_vec(),
+            FileVersionOrigin::Person,
+        )
+    }
+
     pub fn external_remove(&self, place: PlaceId, path: &str) {
         if let Some(e) = lock(&self.state).files.get_mut(&(place, path.to_owned())) {
             e.1 = false;

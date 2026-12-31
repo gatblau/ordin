@@ -159,6 +159,10 @@ pub struct CoreInputs {
     /// The window shell's dialogs, quit flow and appearance event (row 3.48); none without a
     /// window.
     pub shell: Option<Arc<dyn crate::shell::Shell>>,
+    /// The LeanIX sign-in window (DSK-LX-2); none without the shell, and the row then uses
+    /// `crate::leanix::NoSignInWindow`.
+    #[cfg(feature = "leanix")]
+    pub leanix_window: Option<Arc<dyn ordin_leanix::SignInWindow>>,
 }
 
 /// One `Arc` per constructed module, in construction order.
@@ -177,6 +181,9 @@ pub struct Modules {
     pub sharepoint: Option<Arc<SharePointAdapter>>,
     pub usage: Option<Arc<UsagePlanner>>,
     pub connector: Option<Arc<ServerConnector>>,
+    /// The Team Carrier's way to the team servers (DSK-RG-1), fed from step 4.
+    #[cfg(feature = "team-workspace")]
+    pub team_servers: Option<Arc<crate::hosts_team_server::DesktopTeamServers>>,
     pub rules: Option<Arc<RulesEngine>>,
     pub brand: Option<Arc<Brand>>,
     pub checker: Option<Arc<Checker>>,
@@ -196,6 +203,16 @@ pub struct Modules {
     pub craft: Option<Arc<CraftToolkit>>,
     pub confluence: Option<Arc<ConfluenceAdapter>>,
     pub jira: Option<Arc<JiraAdapter>>,
+    /// Row 3.30b, behind `leanix` (DSK-LX-1).
+    #[cfg(feature = "leanix")]
+    pub leanix: Option<Arc<ordin_leanix_service::LeanixService>>,
+    /// The one LeanIX Adapter of row 3.30b.
+    #[cfg(feature = "leanix")]
+    pub leanix_adapter: Option<Arc<ordin_leanix::LeanixAdapter>>,
+    /// Behind `leanix` and `register`, built with the Register Service.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-CI-1
+    #[cfg(all(feature = "leanix", feature = "register"))]
+    pub leanix_import: Option<Arc<ordin_leanix_import::LeanixImport>>,
     pub projects: Option<Arc<ProjectService>>,
     pub claude: Option<Arc<ClaudeLocalAdapter>>,
     /// Row 3.33, behind `copilot`.
@@ -216,6 +233,12 @@ pub struct Modules {
     pub obs: Option<Arc<ordin_obs::ObsRecorder>>,
     #[cfg(feature = "minutes")]
     pub minutes: Option<Arc<ordin_minutes::MinutesService>>,
+    /// Behind `register` (DSK-RG-1).
+    #[cfg(feature = "register")]
+    pub register: Option<ordin_register::RegisterService>,
+    /// Row 3.44, behind `authoring` (plan 44 FU-007).
+    #[cfg(feature = "authoring")]
+    pub authoring: Option<crate::hosts_authoring::AuthoringModules>,
     pub ordin_host: Option<Arc<OrdinHost>>,
     /// The one `RefResolver`: `OrdinHostDeps.refs` (row 3.41) and `bind_ref_resolver`.
     pub refs: Option<Arc<DesktopRefResolver>>,
@@ -339,8 +362,11 @@ pub fn check_attribution(relay: &HookRelay) -> Result<(), StartError> {
 
 /// The MCP server names the desktop's providers claim, before the MCP Front has started (row 3.14,
 /// *chosen here*): the names of RulesConfig's list whose providers this build constructs, and the
-/// Project Service's four (`crates/ordin-projects/src/tools.rs`).
-fn ordin_servers() -> Vec<String> {
+/// Project Service's four (`crates/ordin-projects/src/tools.rs`), the File Service's `documents`, and
+/// with their switches the Authoring Service's `authoring`, the Register Service's `register` and the
+/// LeanIX Service's `leanix`. A server that is missing here asks the person before each call, as a
+/// package's tool does.
+pub(crate) fn ordin_servers() -> Vec<String> {
     #[allow(unused_mut)]
     let mut names = vec![
         "ordin",
@@ -351,6 +377,7 @@ fn ordin_servers() -> Vec<String> {
         "gitlab",
         "checks",
         "knowledge",
+        "documents",
     ];
     #[cfg(feature = "sandbox")]
     names.push("sandbox");
@@ -360,6 +387,17 @@ fn ordin_servers() -> Vec<String> {
     names.push("telegram");
     #[cfg(feature = "slack")]
     names.push("slack");
+    // The Authoring Service's server, so the agent builder and its reviewer use their own tools
+    // without asking the person (RulesEngine.md D.3; found on macOS 2026-12-16).
+    #[cfg(feature = "authoring")]
+    names.push("authoring");
+    // An agent edits the draft at the level the person gave it; asking to publish has its own card
+    // (found on macOS 2026-12-29).
+    #[cfg(feature = "register")]
+    names.push("register");
+    // Every change to LeanIX has its own card.
+    #[cfg(feature = "leanix")]
+    names.push("leanix");
     names.into_iter().map(str::to_owned).collect()
 }
 
@@ -493,7 +531,7 @@ impl ModuleRunner {
         };
         let profile = OrganisationProfileService::start(
             ProfileMode::Read {
-                pool,
+                pool: pool.into(),
                 data_root: self.data_root(),
                 http: self.inputs.http.clone(),
                 build_defaults: self.inputs.installer_defaults.clone(),
@@ -562,7 +600,7 @@ impl ModuleRunner {
                 http: self.inputs.http.clone(),
                 browser: self.inputs.browser.clone(),
             },
-            pool,
+            pool.map(Into::into),
         )
         .await
         .map_err(failed(row))?;
@@ -970,6 +1008,36 @@ impl ModuleRunner {
         Ok(())
     }
 
+    /// The Knowledge Query Client over the connected team servers. A workspace has no connections of its
+    /// own in this build, so no person's sign-in is ever asked for.
+    // spec: ordin-desktop/components/TeamKnowledgeServer#TKN-BD-7
+    #[cfg(feature = "team-workspace")]
+    fn team_knowledge_client(
+        &self,
+        row: Row,
+    ) -> Result<Arc<ordin_knowledge_query_client::KnowledgeQueryClient>, StartError> {
+        use ordin_knowledge_query_client::{
+            CompanySignIn, KnowledgeClientDeps, KnowledgeClientMode, KnowledgeQueryClient,
+        };
+        let client = KnowledgeQueryClient::new(KnowledgeClientDeps {
+            journal: self.journal(row)?,
+            identity: Some(earlier(&self.modules.identity, row)?),
+            http: self.inputs.http.clone(),
+            mode: KnowledgeClientMode::Person {
+                sign_in: CompanySignIn {
+                    issuer: String::new(),
+                    client_id: String::new(),
+                },
+            },
+            team_servers: Some(Arc::new(crate::hosts_team_server::TeamQuestions(earlier(
+                &self.modules.connector,
+                row,
+            )?))),
+        })
+        .map_err(failed(row))?;
+        Ok(Arc::new(client))
+    }
+
     /// Row 3.28 (SPEC-GAP-14).
     async fn memory_row(&mut self) -> Result<(), StartError> {
         let row = Row::MemoryService;
@@ -1001,6 +1069,8 @@ impl ModuleRunner {
             );
         }
         let memory = Arc::new(memory);
+        #[cfg(feature = "team-workspace")]
+        memory.set_knowledge_client(self.team_knowledge_client(row)?);
         let _ = self.late.memory.set(memory.clone());
         // spec: ordin-desktop/components/OrdinDesktop#DSK-MD-4
         let models = crate::memory_models::MemoryModels::start(crate::memory_models::ModelsDeps {
@@ -1084,6 +1154,29 @@ impl ModuleRunner {
         Ok(())
     }
 
+    /// Row 3.30b (DSK-LX-1): the LeanIX Adapter over Identity, the shell's sign-in window and the
+    /// shared client, then the LeanIX Service, after the Approval Service (row 3.4) and before the
+    /// MCP Front starts.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-LX-1
+    #[cfg(feature = "leanix")]
+    async fn leanix_row(&mut self) -> Result<(), StartError> {
+        let row = Row::Leanix;
+        let (adapter, service) = crate::leanix::start(crate::leanix::LeanixRowDeps {
+            identity: earlier(&self.modules.identity, row)?,
+            approvals: earlier(&self.modules.approval, row)?,
+            journal: (*self.journal(row)?).clone(),
+            mcp_front: earlier(&self.modules.mcp_front, row)?,
+            inspector: earlier(&self.modules.inspector, row)?,
+            window: self.inputs.leanix_window.clone(),
+            http: self.inputs.http.clone(),
+        })
+        .await
+        .map_err(failed(row))?;
+        self.modules.leanix_adapter = Some(adapter);
+        self.modules.leanix = Some(service);
+        Ok(())
+    }
+
     /// Row 3.31, with the late-bound `ServerInstaller` (3.43) and `StreamSink` (3.49).
     async fn projects_row(&mut self) -> Result<(), StartError> {
         let row = Row::Projects;
@@ -1099,6 +1192,7 @@ impl ModuleRunner {
             streams: Arc::new(BridgeStreams::new(self.late.clone())),
             settings: project_settings(&*earlier(&self.modules.profile, row)?),
             data_root: self.data_root(),
+            http: self.inputs.http.clone(),
         })
         .await
         .map_err(failed(row))?;
@@ -1376,8 +1470,21 @@ impl ModuleRunner {
         let journal = self.journal(row)?;
         let packages = earlier(&self.modules.packages, row)?;
         let projects = earlier(&self.modules.projects, row)?;
+        #[cfg(feature = "team-workspace")]
+        let team_servers = crate::hosts_team_server::DesktopTeamServers::new(earlier(
+            &self.modules.connector,
+            row,
+        )?);
         let service = ordin_team_knowledge::TeamKnowledgeService::new(
             ordin_team_knowledge::TeamKnowledgeDeps {
+                // spec: ordin-desktop/components/OrdinDesktop#DSK-TW-SY-5
+                dashboards: Arc::new(DesktopTeamDashboards {
+                    journal: journal.clone(),
+                }),
+                // spec: ordin-desktop/components/OrdinDesktop#DSK-TW-SY-6
+                minutes: Arc::new(DesktopTeamMinutes {
+                    journal: journal.clone(),
+                }),
                 journal,
                 memory: Arc::new(DesktopTeamMemory {
                     memory: earlier(&self.modules.memory, row)?,
@@ -1406,9 +1513,31 @@ impl ModuleRunner {
                     packages,
                     inspector: earlier(&self.modules.inspector, row)?,
                 }),
+                // spec: ordin-desktop/components/OrdinDesktop#DSK-TW-SY-1
+                workflows: Arc::new(DesktopTeamWorkflows {
+                    host: earlier(&self.modules.ordin_host, row)?,
+                }),
+                // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-1
+                #[cfg(feature = "team-workspace")]
+                servers: Some(team_servers.clone()),
+                #[cfg(not(feature = "team-workspace"))]
+                servers: None,
                 clones_dir: self.data_root().join("team-knowledge"),
             },
         );
+        let _ = self.late.team_knowledge.set(service.clone());
+        #[cfg(feature = "team-workspace")]
+        {
+            earlier(&self.modules.catalogue, row)?.install_team_mirrors(Arc::new(
+                crate::hosts_team_server::DesktopTeamMirrors(Arc::downgrade(&service)),
+            ));
+            self.modules.team_servers = Some(team_servers);
+        }
+        // spec: ordin-desktop/components/MemoryService#MS-TS-1
+        #[cfg(feature = "team-memory")]
+        earlier(&self.modules.memory, row)?.set_team_memory(Arc::new(
+            ordin_team_knowledge::SharedTeamMemory::new(&service),
+        ));
         self.modules.team_knowledge = Some(service);
         Ok(())
     }
@@ -1436,6 +1565,74 @@ impl ModuleRunner {
             earlier(&self.modules.identity, row)?,
             earlier(&self.modules.localisation, row)?,
         ));
+        Ok(())
+    }
+
+    /// Row 3.44 (plan 44 FU-007): the Authoring Service's interviews and builder runs over the
+    /// Journal's SQLite datastore, and its `authoring` tool provider, registered with the MCP Front
+    /// before `start` (step `RegisterProvider(Authoring)`). The bundled builder reviewer's fixed
+    /// instance is given to the Ordin Host (OH-DC-8) and the provider; the installed agent builders
+    /// are found by their identifier.
+    // spec: ordin-desktop/components/OrdinHost#OH-DC-8
+    #[cfg(feature = "authoring")]
+    fn authoring_row(&mut self) -> Result<(), StartError> {
+        use crate::hosts_authoring::*;
+        let row = Row::Authoring;
+        let refused = || StartError::ModuleFailed {
+            module: row.module(),
+            code: START_FAILED.to_owned(),
+        };
+        let journal = self.journal(row)?;
+        let pool = self.datastore(row)?.sqlite().cloned().ok_or_else(refused)?;
+        let host = earlier(&self.modules.ordin_host, row)?;
+        let workspaces = earlier(&self.modules.workspaces, row)?;
+        let packages = earlier(&self.modules.packages, row)?;
+        let folders = DesktopResultsFolders::new();
+        folders.follow(workspaces.clone(), earlier(&self.modules.files, row)?);
+        // spec: ordin-desktop/components/AuthoringService#AB-12d
+        let limits = ordin_authoring::AuthoringLimits::default();
+        let interviews = Arc::new(ordin_authoring::Interviews::new(
+            pool.clone(),
+            limits,
+            folders.clone(),
+        ));
+        let runs = ordin_authoring::BuilderRuns::new(ordin_authoring::BuilderRunsDeps {
+            pool,
+            interviews: interviews.clone(),
+            folders,
+            model: Arc::new(ordin_agent_model::FieldModel),
+            formats: Arc::new(ordin_format_plugins::FormatPlugins::builtin()),
+            checks: Arc::new(DesktopPartChecks {
+                checker: earlier(&self.modules.checker, row)?,
+            }),
+            vocabulary: Arc::new(DesktopStartingVocabulary {
+                catalogue: earlier(&self.modules.catalogue, row)?,
+            }),
+            limits,
+            // spec: ordin-desktop/components/AuthoringService#AB-MY-1
+            local_agents: Arc::new(DesktopLocalAgents {
+                catalogue: earlier(&self.modules.catalogue, row)?,
+                packages: packages.clone(),
+                projects: earlier(&self.modules.projects, row)?,
+                localisation: earlier(&self.modules.localisation, row)?,
+            }),
+            reviewer_timeout: ordin_authoring::AuthoringLimits::REVIEWER_TIMEOUT,
+        })
+        .map_err(|_| refused())?;
+        let provider = Arc::new(ordin_authoring::AuthoringToolProvider::new(
+            interviews.clone(),
+            host.clone(),
+            journal,
+            runs.clone(),
+        ));
+        // DSK-SA-1: the authoring row gives the host no reviewer instance.
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-SA-1
+        follow_builders(provider.clone(), packages, workspaces);
+        self.modules.authoring = Some(AuthoringModules {
+            interviews,
+            runs,
+            provider,
+        });
         Ok(())
     }
 
@@ -1469,6 +1666,39 @@ impl ModuleRunner {
             },
         ));
         self.modules.minutes = Some(service);
+        Ok(())
+    }
+
+    /// DSK-RG-1: the Register Service over the Journal, the Approval Service and the Server
+    /// Connector. `start` runs at step 4.
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-1
+    #[cfg(feature = "register")]
+    fn register_row(&mut self) -> Result<(), StartError> {
+        let row = Row::Register;
+        let service = ordin_register::RegisterService::new(
+            (*self.journal(row)?).clone(),
+            earlier(&self.modules.approval, row)?,
+            earlier(&self.modules.connector, row)?,
+        )
+        .map_err(|e| StartError::ModuleFailed {
+            module: row.module(),
+            code: ordin_types::CodedError::code(&e).to_owned(),
+        })?;
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-RG-15
+        #[cfg(feature = "team-knowledge")]
+        service.set_shared_folders(Arc::new(crate::shared_folders::RepositoryFolders::new(
+            earlier(&self.modules.team_knowledge, row)?,
+            earlier(&self.modules.push, row)?,
+        )));
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-CI-1
+        #[cfg(feature = "leanix")]
+        {
+            self.modules.leanix_import = Some(Arc::new(ordin_leanix_import::LeanixImport::new(
+                earlier(&self.modules.leanix_adapter, row)?,
+                Arc::new(service.clone()),
+            )));
+        }
+        self.modules.register = Some(service);
         Ok(())
     }
 
@@ -1523,6 +1753,10 @@ impl ModuleRunner {
                 coordinator_turn_timeout: Duration::from_secs(10 * 60),
                 repository_check_period: Duration::from_secs(15 * 60),
                 max_waiting_messages: 5,
+                // spec: ordin-desktop/components/OrdinHost#OH-RUN-1
+                sandbox_offered: cfg!(feature = "sandbox"),
+                // spec: ordin-desktop/components/OrdinHost#OH-AF-1
+                agents_dir: Some(self.data_root().join(ordin_agent_folders::AGENTS_DIR)),
             },
             host_policy(
                 &snapshot.document,
@@ -1548,6 +1782,14 @@ impl ModuleRunner {
             },
         )
         .map_err(failed(row))?;
+        // DSK-AU-2: the app's autonomy switch as saved, before the first crew can start.
+        // spec: ordin-desktop/components/OrdinDesktop#DSK-AU-2
+        host.set_autonomy_enabled(
+            crate::prefs::Preferences::new(self.inputs.paths.preferences.clone())
+                .read()
+                .autonomy
+                .enabled,
+        );
         journal.register_prune_participant(host.prune_participant());
         let _ = self.late.ordin_host.set(host.clone());
         self.modules.refs = Some(refs);
@@ -1687,6 +1929,12 @@ impl ModuleRunner {
                 Row::Projects,
                 earlier(&self.modules.projects, Row::Projects)?.tool_provider(),
             ),
+            // spec: ordin-desktop/components/OrdinDesktop#DSK-LX-1
+            #[cfg(feature = "leanix")]
+            Provider::Leanix => (
+                Row::Leanix,
+                earlier(&self.modules.leanix, Row::Leanix)?.tool_provider(),
+            ),
             Provider::Knowledge => (
                 Row::Knowledge,
                 earlier(&self.modules.knowledge, Row::Knowledge)?.tool_provider(),
@@ -1694,6 +1942,18 @@ impl ModuleRunner {
             Provider::OrdinHost => (
                 Row::OrdinHost,
                 earlier(&self.modules.ordin_host, Row::OrdinHost)?.tool_provider(),
+            ),
+            // spec: ordin-desktop/components/AuthoringService#SA-RECON-06
+            #[cfg(feature = "authoring")]
+            Provider::Authoring => (
+                Row::Authoring,
+                earlier(&self.modules.authoring, Row::Authoring)?.provider
+                    as Arc<dyn ordin_mcp_front::ToolProvider>,
+            ),
+            #[cfg(feature = "register")]
+            Provider::Register => (
+                Row::Register,
+                earlier(&self.modules.register, Row::Register)?.tool_provider(),
             ),
             #[allow(unreachable_patterns)]
             _ => {
@@ -1807,6 +2067,10 @@ impl ModuleRunner {
                 resolver: self.modules.resolver.clone(),
                 sharepoint: self.modules.sharepoint.clone(),
                 jira: self.modules.jira.clone(),
+                #[cfg(feature = "leanix")]
+                leanix: self.modules.leanix.clone(),
+                #[cfg(all(feature = "leanix", feature = "register"))]
+                leanix_import: self.modules.leanix_import.clone(),
                 supervisor: self.modules.supervisor.clone(),
                 usage: self.modules.usage.clone(),
                 workspaces: self.modules.workspaces.clone(),
@@ -1822,6 +2086,15 @@ impl ModuleRunner {
                 team_knowledge: self.modules.team_knowledge.clone(),
                 #[cfg(feature = "minutes")]
                 minutes: self.modules.minutes.clone(),
+                #[cfg(feature = "register")]
+                register: self.modules.register.clone(),
+                tools: self
+                    .modules
+                    .mcp_front
+                    .clone()
+                    .map(|front| front as Arc<dyn ordin_mcp_front::ToolRegistry>),
+                #[cfg(feature = "authoring")]
+                authoring: self.modules.authoring.clone(),
             },
             sentences.clone(),
         );
@@ -1893,6 +2166,8 @@ impl StepRunner for ModuleRunner {
                 Row::CraftToolkit => self.craft_row().await,
                 Row::Confluence => self.confluence_row(),
                 Row::Jira => self.jira_row(),
+                #[cfg(feature = "leanix")]
+                Row::Leanix => self.leanix_row().await,
                 Row::Projects => self.projects_row().await,
                 Row::ClaudeAdapter => self.claude_row(),
                 #[cfg(feature = "copilot")]
@@ -1916,6 +2191,10 @@ impl StepRunner for ModuleRunner {
                 Row::ObsRecorder => self.obs_row(),
                 #[cfg(feature = "minutes")]
                 Row::Minutes => self.minutes_row(),
+                #[cfg(feature = "register")]
+                Row::Register => self.register_row(),
+                #[cfg(feature = "authoring")]
+                Row::Authoring => self.authoring_row(),
                 Row::HomeSearch => self.home_row().await,
                 Row::Setup => self.setup_row(),
                 Row::ServiceApi => self.service_api_row(),
@@ -2091,5 +2370,19 @@ mod journeys {
                 request_timeout: None,
             },
         )
+    }
+}
+
+#[cfg(test)]
+mod ordin_servers_tests {
+    // RulesEngine.md D.3: every server the desktop's providers serve is ordin's, so its tools never
+    // ask as a package's would. With the `authoring` switch that includes the Authoring Service's.
+    #[test]
+    fn the_authoring_server_is_ordins_when_the_switch_is_on() {
+        let names = super::ordin_servers();
+        assert_eq!(
+            names.iter().any(|n| n == "authoring"),
+            cfg!(feature = "authoring")
+        );
     }
 }

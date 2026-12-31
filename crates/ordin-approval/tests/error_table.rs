@@ -566,10 +566,7 @@ async fn store_read_or_write_fails() {
 async fn journal_emit_fails_twice() {
     let f = fixture().await;
     // Dropping the Journal's event table makes every append fail; the approval still succeeds.
-    sqlx::query("DROP TABLE journal_events")
-        .execute(f.pool())
-        .await
-        .unwrap();
+    f.execute("DROP TABLE journal_events").await;
     let card = f
         .service
         .request(request())

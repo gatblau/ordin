@@ -300,6 +300,8 @@ settings-repos-remove = Remove…
 settings-repos-remove-title = Remove { $name }?
 settings-repos-remove-body = ordin stops reading this agent repository. You can add it again later.
 settings-repos-remove-verb = Remove
+# CAT-MY-1: the person's own agent repository on this computer.
+catalogue-my-agents = My agents
 settings-repos-add = Add an agent repository…
 settings-repos-add-address = The agent repository's web address
 settings-repos-add-look = Look it up
@@ -421,8 +423,8 @@ signin-gitlab-save = Save token
 signin-github-paste-token = Paste a GitHub personal access token
 signin-github-token-why = This copy of ordin connects to GitHub with a token you make yourself. You don't need anyone's permission.
 signin-github-token-step-1 = On GitHub, open Settings, then Developer settings, then Personal access tokens, and choose Fine-grained tokens.
-signin-github-token-step-2 = Generate a new token. Under Repository access choose the repositories ordin may use: your agent library and the repositories that hold your documents.
-signin-github-token-step-3 = Under Repository permissions set Contents to Read and write and Pull requests to Read and write, so ordin can read and publish your documents and agents and follow reviews of your drafts. Then generate the token and paste it here.
+signin-github-token-step-2 = Generate a new token. Under Repository access choose the repositories ordin may use: your agent library, the repositories that hold your documents, and your team's shared workspaces.
+signin-github-token-step-3 = Under Repository permissions, set both of these to Read and write: Contents, and Pull requests. ordin needs both to read and publish your documents and agents and to follow reviews of your drafts. Then generate the token and paste it here.
 signin-github-open-token-page = Open GitHub's token page
 signin-github-token-hint = ordin checks the token with GitHub before keeping it in this computer's keychain.
 signin-github-token-empty = Paste a token first.
@@ -724,3 +726,44 @@ settings-agents-effort-max = Highest
 # SM-FE-1.2 (amendment 2026-02-12; Approved by the user).
 settings-memory-group-forget = Forget
 settings-memory-forget-all = Forget everything in every workspace…
+
+# SM-AU-1, SM-AU-11, SM-AU-14 (amendments 2026-02-26 and 2026-12-13; Approved by the user).
+settings-autonomy = Autonomous decisions
+settings-autonomy-switch = Let Ordin decide agents' questions using a workspace's principles
+settings-autonomy-never = Ordin never decides approvals, actions that reach people outside your email domain, or questions a workflow asks you.
+
+# Settings › LeanIX (SM-LX-4, SM-LX-5; ADR-149, ADR-150; Approved by the user).
+settings-section-leanix = LeanIX
+settings-section-architecture-register = Architecture registers
+settings-leanix-address = LeanIX address
+settings-leanix-address-placeholder = https://xx-1.leanix.net/AcmeWs/dashboard
+settings-leanix-address-hint = Copy the address of any LeanIX page you use in your browser.
+settings-leanix-first-connect = Your organisation may email you that a new app signed in to LeanIX. That's Ordin's sign-in window.
+settings-leanix-intro = Ordin opens LeanIX in a window so you can sign in as you do in your browser. Ordin never shows your LeanIX pass or gives it to an agent, uses LeanIX only for the tools you allow, and every change waits for your approval.
+settings-leanix-connect = Connect LeanIX
+settings-leanix-waiting = Waiting for you to sign in…
+settings-leanix-waiting-line = Sign in to LeanIX in the window that opened.
+settings-leanix-connected = Connected to { $workspace }
+settings-leanix-sign-in-ended = Your LeanIX sign-in has ended. Sign in again to carry on.
+settings-leanix-sign-in-again = Sign in again
+settings-leanix-disconnect = Disconnect…
+settings-leanix-disconnect-title = Disconnect LeanIX?
+settings-leanix-disconnect-body = Agents lose the LeanIX tools until you connect again, and Ordin forgets your LeanIX sign-in on this computer.
+settings-leanix-disconnect-verb = Disconnect
+settings-leanix-recent-changes = Recent changes
+settings-leanix-no-changes = No changes yet.
+settings-leanix-change-row = { $what } · { $state }
+settings-leanix-change-kind-create-fact-sheet = Create { $name }
+settings-leanix-change-kind-change-fact-sheet = Change { $name }
+settings-leanix-change-kind-copy-report = Copy { $name }
+settings-leanix-change-state-waiting-for-you = Waiting for you
+settings-leanix-change-state-applying = Applying
+settings-leanix-change-state-applied = Applied
+settings-leanix-change-state-rejected = Rejected
+settings-leanix-change-state-expired = Expired
+settings-leanix-change-state-refused = Refused
+settings-leanix-change-state-not-sent = Not sent
+settings-leanix-change-state-unknown-outcome = Not known
+settings-leanix-change-refused = LeanIX didn't accept this change.
+settings-leanix-change-unknown = ordin can't tell whether LeanIX made this change. Check it in LeanIX before asking again.
+settings-leanix-try-again = Try again

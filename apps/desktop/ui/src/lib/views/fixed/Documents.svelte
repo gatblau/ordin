@@ -14,6 +14,8 @@
   // one screen per place, switched to the folder asked for). SM-FO-11: the folder shown is read again when it
   // changes.
   // spec: ordin-desktop/components/ScreensModule#SM-FO-2
+  // SM-ND-1: the list's ⋯ menu holds **New document…** for the folder shown, in a place that may be changed.
+  // spec: ordin-desktop/components/ScreensModule#SM-ND-1
   import { onMount } from 'svelte';
 
   import { formatDate } from '../../format/intl';
@@ -31,7 +33,11 @@
   import { openScreen } from '../../shell/open-item';
   import { makeKey, SCREEN_IDS } from '../../shell/screens';
   import { isOwnFolder } from '../../shell/own-folder';
-  import { changedHere, documentsFolder, documentsFolderKey } from '../../shell/folders.svelte';
+  import { documentRoots, FolderActions } from '../../shell/folder-actions.svelte';
+  import { changedHere, documentsFolder, documentsFolderKey, newDocument, newDocumentIn, newDocumentScope, type FolderTarget } from '../../shell/folders.svelte';
+  import NewDocumentRow from '../../shell/NewDocumentRow.svelte';
+  import { TeamDocuments } from '../../shell/team-documents.svelte';
+  import { offersTeamWorkspace } from './team-workspace.svelte';
 
   let { backend, workspaceId, instance }: ScreenProps = $props();
   let folder = $state('');
@@ -71,6 +77,31 @@
     }
     if (instance === null) void (overview.searched === '' ? overview.load() : overview.search(overview.searched));
   });
+
+  // svelte-ignore state_referenced_locally
+  const folders = new FolderActions(backend, app, workspaceId ?? '');
+  /** This place, when documents may be made in it: the own folder, a This computer folder or a team documents folder. */
+  let root = $state<FolderTarget | null>(null);
+  onMount(async () => {
+    if (instance === null || workspaceId === null || !folders.canCreateDocumentIn(instance, '')) return;
+    root = (await documentRoots(backend, workspaceId)).find((r) => r.placeId === instance) ?? null;
+    if (root !== null || !offersTeamWorkspace(backend, 'team_knowledge.status')) return;
+    const team = new TeamDocuments(backend.handle, workspaceId);
+    await team.load();
+    const found = team.folders.find((f) => f.place_id === instance);
+    if (found !== undefined) root = { placeId: instance, folder: '', name: found.name };
+  });
+  let menuOpen = $state(false);
+  let more = $state<HTMLButtonElement | null>(null);
+  const drafting = $derived(instance === null ? null : newDocumentIn('screen', newDocumentScope(backend.id, workspaceId ?? ''), instance, folder));
+  function startDocument(): void {
+    menuOpen = false;
+    if (root === null) return;
+    newDocument.at = { where: 'screen', scope: newDocumentScope(backend.id, workspaceId ?? ''), target: { placeId: root.placeId, folder, name: folder.replace(/\/+$/, '').split('/').pop() || root.name } };
+  }
+  function focusFirst(node: HTMLElement): void {
+    node.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+  }
 
   // A folder row opens the folder; a file row (the only one with a date) opens its document page (SM-NS-4).
   function open(row: { id: string; title: string; detail?: string | undefined }): void {
@@ -120,8 +151,21 @@
   </section>
 {:else}
   <!-- A folder row changes `folder`; the list is drawn again for it, since it loads only when it opens. -->
+  {#snippet menu()}
+    <button type="button" class="md-tool" aria-haspopup="menu" aria-expanded={menuOpen} aria-label={t('more-actions-for', { name: t('tree-documents') })} title={t('more-actions-tip')} bind:this={more} onclick={() => (menuOpen = !menuOpen)}><Icon name="more" /></button>
+    {#if menuOpen}
+      <div role="menu" tabindex="-1" class="tree-menu-list" aria-label={t('tree-node-menu', { name: t('tree-documents') })} use:focusFirst onkeydown={(e) => { if (e.key === 'Escape') { e.preventDefault(); menuOpen = false; more?.focus(); } }}>
+        <button type="button" role="menuitem" onclick={startDocument}><Icon name="page" />{t('doc-new')}</button>
+      </div>
+    {/if}
+  {/snippet}
+  {#snippet lead()}
+    {#if drafting !== null && workspaceId !== null}<NewDocumentRow {backend} {workspaceId} at={drafting} onescape={() => more?.focus()} />{/if}
+  {/snippet}
   {#key `${folder}\n${reread}`}
     <LoadedList
+      menu={root !== null && folders.canCreateDocumentIn(instance, folder) ? menu : undefined}
+      lead={drafting === null ? undefined : lead}
       {backend}
       {workspaceId}
       heading={t('tree-documents')}

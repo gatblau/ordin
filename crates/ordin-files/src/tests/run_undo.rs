@@ -527,3 +527,59 @@ async fn pruning_keeps_the_version_a_change_names_and_drops_old_records() {
     assert_eq!(fx.service.run_changes(run, 50).await.unwrap().total, 0);
     assert!(fx.service.read_version(named).await.is_err());
 }
+
+// A `saveTo` write is one of the run's changes: an edited file is listed as changed, a new one is
+// listed too, and Undo puts the edited file back (SBX-SAVE-2 with FS-UR-1).
+// spec: ordin-desktop/components/Sandbox#SBX-SAVE-2
+// spec: ordin-desktop/components/FileService#FS-UR-1
+#[tokio::test]
+async fn a_save_to_write_is_recorded_as_the_runs_change() {
+    let fx = fixture().await;
+    let place = place_with_history(&fx, PlaceKind::WorkspaceFolder).await;
+    let agent = AgentInstanceId::new();
+    let workspace_id = WorkspaceId::new();
+    fx.service
+        .publish_grants(
+            workspace_id,
+            vec![FolderGrant {
+                id: FolderGrantId::new(),
+                workspace_id,
+                grantee: Grantee::AgentInstance {
+                    agent_instance_id: agent,
+                },
+                place_id: place.id,
+                access: FolderAccess::ReadAndChange,
+                granted_at: Timestamp::now(),
+            }],
+        )
+        .await
+        .unwrap();
+    let run = RunId::new();
+    let write = |path: &str, bytes: &[u8]| crate::WriteVersion {
+        place_id: place.id,
+        path: path.to_owned(),
+        bytes: bytes.to_vec(),
+        origin: FileVersionOrigin::Run {
+            run_id: run,
+            tool: "python_sandbox".to_owned(),
+        },
+        expected_hash: None,
+    };
+    fx.service
+        .write_for_agent(agent, workspace_id, write("a.md", b"a by the script"))
+        .await
+        .unwrap();
+    fx.service
+        .write_for_agent(agent, workspace_id, write("charts/chart.png", b"PNG"))
+        .await
+        .unwrap();
+    let listed = fx.service.run_changes(run, 50).await.unwrap();
+    assert_eq!(listed.total, 2, "{listed:?}");
+    assert_eq!(kind_of(&listed, "a.md"), RunChangeKind::Changed);
+    assert!(listed.changes.iter().any(|c| c.path == "charts/chart.png"));
+    fx.service.undo_run(run).await.unwrap();
+    assert_eq!(
+        std::fs::read(fx.root(&place).join("a.md")).unwrap(),
+        b"a two"
+    );
+}

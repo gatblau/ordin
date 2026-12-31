@@ -22,6 +22,7 @@ pub mod log;
 pub mod num;
 pub mod paging;
 pub mod paths;
+pub mod process_labels;
 pub mod session;
 pub mod text;
 pub mod time;

@@ -1,8 +1,8 @@
 # SPEC: App Shell, Block Renderer (drawing side) · amended January 2026 (user decision; Approved by the user January 2026): one what-you-see editor wherever a person writes Markdown — the document editor, a knowledge page's body and an adopted page's body (SM-NS-4.6, the Edit of the ADR-104 amendment's item 3, SM-NS-13); an email draft keeps a plain text box
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-103) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-108; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (the dictation type is `DictationAvailability`) · amended January 2026 (ADR-115) · amended January 2026 (ADR-072) · amended January 2026 (FU-089, FU-127; approved by the user 2026-01-10) · amended January 2026 (FU-135, FU-136, FU-142; approved by the user 2026-01-10) · amended January 2026 (run-state message ids; Approved by the user 2026-01-10) · amended January 2026 (`confluencePublishing` wired to `workspaces.confluence_publishing`, SM-SF-10, closing G-SF-3; Approved by the user 2026-01-10) · amended January 2026 (screens wired to the commands of Phase 11, SM-WR-1 to SM-WR-10; Approved by the user 2026-01-10) · amended January 2026 (OQ-WR-1, OQ-WR-2 and OQ-WR-3 resolved, SM-WR-11 to SM-WR-14; Approved by the user 2026-01-10) · amended January 2026 (the crew plan's words and Start, SM-WR-15, closing SPEC-GAP-4 now that ServiceApi.md G-SCR-1 is closed; Approved by the user 2026-01-10, "proceed with recommendations") · amended January 2026 (ADR-116; promoted to Approved by the user January 2026) · amended January 2026 (ADR-117, icons; promoted to Approved by the user January 2026) · amended 2026-01-28 (the memory models download on first use, SM-MD-1 to SM-MD-6; Approved by the user 2026-01-28) · amended 2026-01-29 (the labels of a crew run's states, SM-RS-6 and SM-RS-7; Approved 2026-01-29, user decision: complete the high and medium follow-ups) · amended 2026-01-29 (the second-install step's words, SM-FS-8; Approved 2026-01-29, user decision: complete the high and medium follow-ups) · amended January 2026 (a task's form opens from the tree, SM-AT-2 and SM-TF-1 to SM-TF-8, ADR-119; Approved by the user January 2026) · amended January 2026 (ADR-118, ADR-120: facts as triples, words, conflicts, passages and the memory diagram; Approved by the user January 2026) · amended January 2026 (a team workspace: share and open dialogs, the access card, Team activity, Leave, SM-TW-1 to SM-TW-12, ADR-121; Approved by the user January 2026) · amended January 2026 (the screen is called Memory and its Words tab Kinds of fact, SM-SF-25; user decision) · amended January 2026 (the support note names the logs, SM-NS-3; a kind of fact named by a kind of note, SM-SF-26; the walk-through's web pages and server address, G-SW-1 and G-SW-3 closed; user decision) · amended January 2026 (Install Claude Code and Check again on first start, SM-FS-9; no sentence sends the person to IT; user decision) · amended January 2026 (user decision; Approved by the user January 2026): one way into sharing, the **Share** link on the workspace's tree row (SM-TW-13); knowledge-only sharing is no longer offered on its own, a workspace with nothing shared shows one pointer line (SM-TK-2) and a workspace that shares its knowledge only is offered **Share the whole workspace** (SM-TW-14) · amended January 2026 (user decision; Approved by the user January 2026) (Skip, Dismiss and Not now on what waits, SM-DIS-1) · amended January 2026 (user decision; Approved by the user January 2026): actions in menus, content in panes — sharing moves into the workspace's ⋯ menu and the row keeps a team icon (SM-TW-1, SM-TW-13); a document's actions move into its ⋯ menu in the tree and the document page shows its name, location and preview (SM-NS-4, SM-RL-4, SM-ASK-1); a PDF is drawn with pdf.js (SM-PDF-1) · amended January 2026 (user decision; Approved by the user January 2026) (the Facts list at scale and topics of things: SM-SF-4, SM-SF-12, SM-SF-27) · amended 2026-02-02 (ADR-123: the Copilot CLI is the person's own install; Approved by the user 2026-02-02) · amended 2026-02-25 (Mermaid diagrams drawn in Markdown, SM-MM-1 to SM-MM-10; Approved by the user 2026-02-25) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-02-28 (a code repository from GitHub, SM-CL-1 to SM-CL-9; Approved) · amended 2026-02-28 (Documents as one filing tree, SM-LF-1 to SM-LF-10, replacing SM-OF-1; Approved) · amended 2026-02-28 (the Documents tree as groups, SM-GR-1 to SM-GR-8, ADR-130; Approved) · amended 2026-02-28 (a group without a folder: no Move to…, dragging or Publish this folder automatically…; its Documents screen shows no files, SM-GR-4; user decision 2026-02-28) · amended 2026-12-06 (the Code group, coding runs and workflows that commit, SM-CG-1 to SM-CG-9; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-132, ADR-133: dragging on macOS, a refusal naming its task, the task's summary; SM-DND-1 to SM-DND-5, SM-LIVE-1 to SM-LIVE-3, SM-RS-10; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-134: Settings › Code shows each language helper's health and installs a missing one, SM-LHS-1 to SM-LHS-7; Approved by the user 2026-12-06)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-102) · amended January 2026 (ADR-103) · amended January 2026 (ADR-104; promoted to Approved by the user January 2026) · amended January 2026 (ADR-106; promoted to Approved by the user January 2026) · amended January 2026 (ADR-108; promoted to Approved by the user January 2026) · amended January 2026 (ADR-109; promoted to Approved by the user January 2026) · amended January 2026 (ADR-110; promoted to Approved by the user January 2026) · amended January 2026 (ADR-111; promoted to Approved by the user January 2026) · amended January 2026 (ADR-112, ADR-113; promoted to Approved by the user January 2026) · amended January 2026 (ADR-114; promoted to Approved by the user January 2026) · amended January 2026 (the dictation type is `DictationAvailability`) · amended January 2026 (ADR-115) · amended January 2026 (ADR-072) · amended January 2026 (FU-089, FU-127; approved by the user 2026-01-10) · amended January 2026 (FU-135, FU-136, FU-142; approved by the user 2026-01-10) · amended January 2026 (run-state message ids; Approved by the user 2026-01-10) · amended January 2026 (`confluencePublishing` wired to `workspaces.confluence_publishing`, SM-SF-10, closing G-SF-3; Approved by the user 2026-01-10) · amended January 2026 (screens wired to the commands of Phase 11, SM-WR-1 to SM-WR-10; Approved by the user 2026-01-10) · amended January 2026 (OQ-WR-1, OQ-WR-2 and OQ-WR-3 resolved, SM-WR-11 to SM-WR-14; Approved by the user 2026-01-10) · amended January 2026 (the crew plan's words and Start, SM-WR-15, closing SPEC-GAP-4 now that ServiceApi.md G-SCR-1 is closed; Approved by the user 2026-01-10, "proceed with recommendations") · amended January 2026 (ADR-116; promoted to Approved by the user January 2026) · amended January 2026 (ADR-117, icons; promoted to Approved by the user January 2026) · amended 2026-01-28 (the memory models download on first use, SM-MD-1 to SM-MD-6; Approved by the user 2026-01-28) · amended 2026-01-29 (the labels of a crew run's states, SM-RS-6 and SM-RS-7; Approved 2026-01-29, user decision: complete the high and medium follow-ups) · amended 2026-01-29 (the second-install step's words, SM-FS-8; Approved 2026-01-29, user decision: complete the high and medium follow-ups) · amended January 2026 (a task's form opens from the tree, SM-AT-2 and SM-TF-1 to SM-TF-8, ADR-119; Approved by the user January 2026) · amended January 2026 (ADR-118, ADR-120: facts as triples, words, conflicts, passages and the memory diagram; Approved by the user January 2026) · amended January 2026 (a team workspace: share and open dialogs, the access card, Team activity, Leave, SM-TW-1 to SM-TW-12, ADR-121; Approved by the user January 2026) · amended January 2026 (the screen is called Memory and its Words tab Kinds of fact, SM-SF-25; user decision) · amended January 2026 (the support note names the logs, SM-NS-3; a kind of fact named by a kind of note, SM-SF-26; the walk-through's web pages and server address, G-SW-1 and G-SW-3 closed; user decision) · amended January 2026 (Install Claude Code and Check again on first start, SM-FS-9; no sentence sends the person to IT; user decision) · amended January 2026 (user decision; Approved by the user January 2026): one way into sharing, the **Share** link on the workspace's tree row (SM-TW-13); knowledge-only sharing is no longer offered on its own, a workspace with nothing shared shows one pointer line (SM-TK-2) and a workspace that shares its knowledge only is offered **Share the whole workspace** (SM-TW-14) · amended January 2026 (user decision; Approved by the user January 2026) (Skip, Dismiss and Not now on what waits, SM-DIS-1) · amended January 2026 (user decision; Approved by the user January 2026): actions in menus, content in panes — sharing moves into the workspace's ⋯ menu and the row keeps a team icon (SM-TW-1, SM-TW-13); a document's actions move into its ⋯ menu in the tree and the document page shows its name, location and preview (SM-NS-4, SM-RL-4, SM-ASK-1); a PDF is drawn with pdf.js (SM-PDF-1) · amended January 2026 (user decision; Approved by the user January 2026) (the Facts list at scale and topics of things: SM-SF-4, SM-SF-12, SM-SF-27) · amended 2026-02-02 (ADR-123: the Copilot CLI is the person's own install; Approved by the user 2026-02-02) · amended 2026-02-25 (Mermaid diagrams drawn in Markdown, SM-MM-1 to SM-MM-10; Approved by the user 2026-02-25) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26) · amended 2026-02-28 (a code repository from GitHub, SM-CL-1 to SM-CL-9; Approved) · amended 2026-02-28 (Documents as one filing tree, SM-LF-1 to SM-LF-10, replacing SM-OF-1; Approved) · amended 2026-02-28 (the Documents tree as groups, SM-GR-1 to SM-GR-8, ADR-130; Approved) · amended 2026-02-28 (a group without a folder: no Move to…, dragging or Publish this folder automatically…; its Documents screen shows no files, SM-GR-4; user decision 2026-02-28) · amended 2026-12-06 (the Code group, coding runs and workflows that commit, SM-CG-1 to SM-CG-9; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-132, ADR-133: dragging on macOS, a refusal naming its task, the task's summary; SM-DND-1 to SM-DND-5, SM-LIVE-1 to SM-LIVE-3, SM-RS-10; Approved by the user 2026-12-06) · amended 2026-12-06 (ADR-134: Settings › Code shows each language helper's health and installs a missing one, SM-LHS-1 to SM-LHS-7; Approved by the user 2026-12-06) · amended 2026-12-08 (diagrams on a Confluence page drawn in the editor, SM-CE-DG-1 to SM-CE-DG-7; Approved by the user 2026-12-08) · amended 2026-12-13 (the autonomy screens follow ADR-140, SM-AU-11 to SM-AU-14; Approved by the user 2026-12-13) · amended 2026-12-14 (syncing is controlled from the workspace's ⋯ menu, SM-TW-SY-15, decision 116; Approved by the user 2026-12-14) · amended 2026-12-14 (the Principles screen of a team workspace says what is shared, SM-AU-18, decision 118; Approved by the user 2026-12-14)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.92.0
+> **derivedFromHld:** 0.99.13
 > **Crate:** `apps/desktop/ui/` (screens module, TypeScript; npm package `@ordin/screens`, private) · **Build phase:** 12 · **Programs:** D
 > **Dependencies:** Service API (generated TypeScript types)
 
@@ -913,15 +913,17 @@ The generated types `TeamKnowledgeStatus`, `TeamKnowledgeBinding`, `TeamAvailabl
 3. **Team knowledge panel** (under the header, one line each, shown only when it applies):
    - `busy` → one progress line in place of the panel's buttons: `team-busy-checking`, `team-busy-getting` or `team-busy-sharing`; **Get your team's memory and knowledge pages** (`team-get`) and **Share Ordin's memory and knowledge pages with your team** (`team-share`) are disabled while it shows (labels *amended January 2026 (user decision; Approved by the user January 2026)*, SM-TK-1). `team_knowledge.check_now`, `team_knowledge.get` and `team_knowledge.share` answer at once with the status (`busy` set); the screen draws that status and waits for `workspace_changed`.
    - `last_error` → its owner's sentence with its action through `ErrorLine` (**Try again** re-sends the command that failed; **Sign in again** opens the sign-in), until the next status without it.
-   - `available` → `team-available` with the counts and up to five names, and **Get your team's memory and knowledge pages** (`team-get`, `team_knowledge.get`); when `last_get` arrives the line is replaced by the new status, which no longer carries those items.
-   - **Share Ordin's memory and knowledge pages with your team** (`team-share`) → `team_knowledge.share`; when `last_share` arrives, the card it raised is an ordinary approval card (step 7, drawn unchanged), also listed in *Needs you*. When `share_unavailable` is set the button is disabled and its sentence (for `TEAM_READ_ONLY`: "You can read this team's knowledge but not add to it.") is shown beside it, tied by `aria-describedby`. `TEAM_NOTHING_TO_SHARE` in `last_error` is drawn as `team-nothing-to-share`, not as an error.
-   - `waiting_for_review` → `team-waiting-review` with **Open the review** (the request's address, through the system browser as other external links are opened).
+   - `available` → `team-available` with the counts and up to five names, and **Get your team's memory and knowledge pages** (`team-get`, `team_knowledge.get`); when `last_get` arrives the line is replaced by the new status, which no longer carries those items. *(Superseded for a team workspace by SM-TW-SY-1, 2026-12-12, ADR-141)*
+   - **Share Ordin's memory and knowledge pages with your team** (`team-share`) → `team_knowledge.share`; when `last_share` arrives, the card it raised is an ordinary approval card (step 7, drawn unchanged), also listed in *Needs you*. When `share_unavailable` is set the button is disabled and its sentence (for `TEAM_READ_ONLY`: "You can read this team's knowledge but not add to it.") is shown beside it, tied by `aria-describedby`. `TEAM_NOTHING_TO_SHARE` in `last_error` is drawn as `team-nothing-to-share`, not as an error. *(Superseded for a team workspace by SM-TW-SY-1, 2026-12-12, ADR-141)*
+   - `waiting_for_review` → `team-waiting-review` with **Open the review** (the request's address, through the system browser as other external links are opened). *(Superseded for a team workspace by SM-TW-SY-2, 2026-12-12, ADR-141)*
    - `held_for_check > 0` → `team-held-for-check`; choosing it opens What Ordin remembers for the workspace filtered to the facts waiting for a check, each with **Keep it** (`memory.keep_checked { id }`) and **Forget** (`memory.forget { id }`).
    - `problems` non-empty → a **Not taken in** list (`team-not-taken-title`), one row per problem with `team-not-taken-file` or `team-not-taken-fact`.
    - `folder_large` → `team-folder-large`.
    - **SM-TK-1 Memory and knowledge pages travel together** (*amended January 2026 (user decision; Approved by the user January 2026)*). The share and get verbs name both: `team-share` and `team-get`. Under the share verb, while the workspace has an own folder and is not a team workspace (`team_workspace` absent), the panel shows `team-share-what` in secondary text. Its words follow what one share carries (TeamKnowledgeService §E steps 3–4): every fact, entity, source reference, relationship and term of the workspace, and every knowledge page; a source travels as its reference (`origin_ref`), never as the document's content; conversations are not exported. A team workspace says what it shares in its own share dialog (SM-TW-2), so the line is not drawn there. The sentences that named the old verb follow it: `team-ws-result-not-here` and `team-ws-problem-result-not-taken`.
    - **SM-TK-2 One line where nothing is shared** (*amended January 2026 (user decision; Approved by the user January 2026)*; it replaces the invitation on the Knowledge screen, `team-share-invite`). Memory and Knowledge draw the same panel; the Knowledge screen no longer passes `invite`. While the status has no `binding`, no entry in `folders` and no `team_workspace`, the panel is one line, `team-share-from-tree` ("Share this workspace from the side tree to work on it with your team."), with no button, and **Get your team's memory and knowledge pages** is not drawn; the line is drawn only for the local backend when it answers `team_knowledge.share_workspace` (SM-UP-1, SM-TW-12), and nothing is drawn otherwise. **Get your team's memory and knowledge pages** and the `team-shared-by` marks stay for a workspace that shares (a team workspace, or one that shares its knowledge only, SM-TW-14). The panel's section is named `team-panel-label`. The line `team-share-from-tree` is removed: while nothing of the workspace is shared the panel draws nothing at all, and sharing stays offered on the side tree's workspace row (SM-TW-13) (amended January 2026; user decision; Approved by the user January 2026).
    - **SM-TK-3 What a share or get carried** (*amended January 2026 (user decision; Approved by the user January 2026)*). When the person presses `team-share`, or `team-get` of the own folder, the panel keeps the `last_share` or `last_get` it had. The first status that arrives afterwards with `busy` cleared, no `last_error` and a different report draws one line: after a share `team-share-outcome`, after a get `team-get-outcome`, with `facts` = `new_facts + changed_facts` and `pages` = `new_pages + changed_pages` of the report's `counts`; the same sentence is announced politely. Removed items appear on the approval card only; a report with no new or changed item, a failed command, and a get of another team's folder (`folder_id` set; `last_get` reports the own folder) draw no line. A share is not sent until its approval card is approved (step 7), so the share line says it waits for approval. The line is replaced by the next share or get the person starts and is not kept across a reopening of the screen. No command or wire type changes: the counts are `ShareProposed.counts` and `GetReport.counts` of TeamKnowledgeService.md.
+   - **SM-TK-4 The panel's tools and its ⋯ menu** (*Amended 2026-12-12, user decision: the panel's actions follow 11 §3 and §4, icon buttons and one ⋯ menu in place of a row of buttons in words; Approved by the user 2026-12-12*). The panel's one main action, **Share Ordin's memory and knowledge pages with your team** (`team-share`), stays a button in words. Its other actions are drawn in one row at the end of the panel as icon buttons in the tree-row icon style (`tree-action`), each with its verb as accessible name and tooltip (11 §3, UX-A87): **Describe this folder…** (`team-describe`, icon `edit`, when step 4 offers it), **Check how well ordin finds this knowledge** (`team-check-recall`, icon `search`, while the workspace has an own folder or reads one; disabled while busy) and **Read another team's knowledge…** (`team-read-another`, icon `plus`, when step 3 offers it), then **More actions** (icon `more`, accessible name `more-actions-for` with `team-panel-label`, tooltip `more-actions-tip`, `aria-haspopup="menu"`). The ⋯ menu (`tree-menu-list`, Escape closes it, the first item takes focus) lists the same actions in words with their icons, then, as its last item and in the danger style, **Leave the team workspace** (`team-ws-leave`, icon `remove`, SM-TW-10) in a team workspace or **Stop sharing with the team** (`team-stop`, icon `stop`, step 4 below) otherwise; neither is drawn outside the menu. Every action opens what it opened before; no command changes. *(Superseded for a team workspace by SM-TW-SY-1, 2026-12-12, ADR-141)*
+   - **SM-TK-5 Only what is answered; a tool's section closes again** (*Amended 2026-12-12, user decision after the smoke test: "Check how well ordin finds this knowledge" did nothing, and a section opened by a tool could not be closed*). A tool of SM-TK-4 is drawn, in the tool row and in the ⋯ menu, only when its command is answered: **Describe this folder…** (`team_knowledge.set_description`), **Check how well ordin finds this knowledge** (`team_knowledge.check_recall`) and **Read another team's knowledge…** (`team_knowledge.add_read_folder`). No program of this release answers these three (the desktop serves the own folder only), so none of them is drawn; a recall report already in the status is still drawn. The ⋯ menu is drawn whenever **Leave the team workspace** or **Stop sharing with the team** applies. The icon buttons of **Describe this folder…** and **Read another team's knowledge…** carry `aria-expanded` and toggle their section: a second press closes it, as do **Cancel** and Escape inside it.
 4. **Stop sharing with the team** opens a confirmation (`team-stop-confirm`, verb `team-stop-verb`, **Cancel** first in focus); confirming sends `team_knowledge.turn_off`.
 5. **Who shared it.** In What Ordin remembers and in the knowledge page list and page screen, an item that came from a colleague shows `team-shared-by` with the sharer's name and the date in the person's locale; a page that cites files only on the sharer's computer also shows `team-cites-their-files`.
 6. A workspace on a connected server shows the same header, panel and dialog through the Remote API; nothing differs on screen. (*amended January 2026 (user decision; Approved by the user January 2026)*: no dialog turns knowledge-only sharing on, and the pointer line of SM-TK-2 is not drawn there, SM-TW-12; a server workspace that shares its knowledge shows its header and panel as before.)
@@ -1558,15 +1560,15 @@ New messages (en-GB; *chosen here*; ids follow the `team-*` pattern; `[…]` are
    - `folder_large` → `team-folder-large`;
    - **Stop reading** (`team-stop-reading`) only when `may_stop`; it opens a confirmation (`team-stop-reading-confirm`, **Cancel** first in focus) and sends `team_knowledge.stop_reading { ws, folder_id }`. A folder set by the company with `may_stop` false shows no **Stop reading** and no explanation beyond its tag.
    `workspace_large` → `team-workspace-large` once, under the list.
-3. **Read another team's knowledge…** (`team-read-another`), in the panel and the **⋯** menu, shown only when the workspace has an own folder. The dialog is the *Share knowledge with a team…* dialog's two choices (a linked folder, or the folder's web address split by the same rule, any folder depth), with `team-read-dialog-intro` above the verb **Start reading**, which sends `team_knowledge.add_read_folder { ws, choice }`. Refusals under the fields through `ErrorLine`: `TEAM_LINK_NOT_SUITABLE`, `TEAM_NO_ACCESS`, `TEAM_SIGN_IN_NEEDED`, `TEAM_REMOTE_UNREACHABLE`, `TEAM_FORMAT_NEWER`, `TEAM_FOLDER_ALREADY_READ`, `TEAM_FOLDER_IS_OWN`, `TEAM_READ_LIMIT`.
-4. **Describe this folder…** (`team-describe`), on the own folder only, when its access is read-write: a list of the own folder's `descriptions` (the folder itself first, then each sub-folder given) with one text field each (1–500 characters, `team-describe-help` below), **Save** sending `team_knowledge.set_description { ws, path, text }`; an emptied field sends `text: null`.
+3. **Read another team's knowledge…** (`team-read-another`), in the panel and the **⋯** menu (*Amended 2026-12-12, user decision: in the panel as an icon button and in the panel's ⋯ menu in words, SM-TK-4*), shown only when the workspace has an own folder. The dialog is the *Share knowledge with a team…* dialog's two choices (a linked folder, or the folder's web address split by the same rule, any folder depth), with `team-read-dialog-intro` above the verb **Start reading**, which sends `team_knowledge.add_read_folder { ws, choice }`. Refusals under the fields through `ErrorLine`: `TEAM_LINK_NOT_SUITABLE`, `TEAM_NO_ACCESS`, `TEAM_SIGN_IN_NEEDED`, `TEAM_REMOTE_UNREACHABLE`, `TEAM_FORMAT_NEWER`, `TEAM_FOLDER_ALREADY_READ`, `TEAM_FOLDER_IS_OWN`, `TEAM_READ_LIMIT`.
+4. **Describe this folder…** (`team-describe`) (*Amended 2026-12-12, user decision: an icon button in the panel's tool row and an item of its ⋯ menu, SM-TK-4*), on the own folder only, when its access is read-write: a list of the own folder's `descriptions` (the folder itself first, then each sub-folder given) with one text field each (1–500 characters, `team-describe-help` below), **Save** sending `team_knowledge.set_description { ws, path, text }`; an emptied field sends `text: null`.
 5. **Where a fact or page came from.** In What Ordin remembers, in recall results shown in a conversation, and in the page list and page screen:
    - an item with `folder` shows `team-from-folder` and, when `set_by_company`, the `team-set-by-company` tag; `folder_description` is the line's tooltip and its accessible description;
    - an item with `adopted_from` shows `team-adopted-from`;
    - an item with `adoption_mark` shows `team-changed-at-source` or `team-removed-at-source` as a notice with **Adopt again** (opens the Adopt dialog of step 6 on the source's current text, sending `team_knowledge.adopt_again`) and **Keep as it is** (`team_knowledge.keep_as_is { ws, item }`); with `removed_at_source` only **Keep as it is** is offered.
    The page list draws `from_other_teams` under a heading per folder name, after the workspace's own pages. A read page (`read_only`) opens without **Edit**, **Remove**, **Copy to another workspace** or **Publish to Confluence**, and shows `team-read-only-page` with **Adopt into [own folder]…**.
 6. **Adopt into [own folder]…** (`team-adopt`) is offered on every fact or page with `folder` set, when the workspace has an own folder with read-write access (otherwise not shown). It opens a dialog titled `team-adopt-title` with `team-adopt-from`, the text in an editable field (a fact's statement; a page's title and body), `team-adopt-help`, **Cancel** and **Adopt** (`team-adopt-verb`). **Adopt** sends `team_knowledge.adopt { ws, item, edit }`, with `edit` carrying only the fields the person changed (none → `edit: null`). On success the dialog closes and `team-adopted` is announced (polite live region). A refusal stays in the dialog as one sentence through `ErrorLine` (`TEAM_ADOPT_PERSONAL_DATA`, `TEAM_ADOPT_REFUSED`, `TEAM_ADOPT_INVALID`, `TEAM_ADOPT_NOT_READ_ITEM`), the text kept so the person can change it and try again. Adopting is only ever this dialog: no conversation, block or card adopts.
-7. **Check how well ordin finds this knowledge** (`team-check-recall`), in the panel's **⋯**: sends `team_knowledge.check_recall { ws }`; while `busy` is `checking_recall` the line `team-busy-checking-recall` shows; `last_recall_check` is drawn one line per folder as `team-recall-result` (`percent` = `recall_at_5_permille / 10`, rounded; `checks` as reported), or `team-recall-no-checks` when `folders` is empty.
+7. **Check how well ordin finds this knowledge** (`team-check-recall`), in the panel's **⋯** (*Amended 2026-12-12, user decision: also an icon button in the panel's tool row, SM-TK-4*): sends `team_knowledge.check_recall { ws }`; while `busy` is `checking_recall` the line `team-busy-checking-recall` shows; `last_recall_check` is drawn one line per folder as `team-recall-result` (`percent` = `recall_at_5_permille / 10`, rounded; `checks` as reported), or `team-recall-no-checks` when `folders` is empty.
 8. On a connected server's workspace the same lines and dialogs are drawn through the Remote API.
 
 ### Error Table (rows added)
@@ -4664,7 +4666,7 @@ None.
   A preview refused with `PKG_ALREADY_ADDED` draws `library-already-added` and no action; any other refusal is the error line with **Try again**. **Ask Ordin about this agent** (`block-ask-about-agent`) is drawn for every chosen agent.
 - **SM-AL-3 Add it.** **Add it** sends `agents.add` with the same input as the preview. While it is in flight the action reads `library-adding` with the agent's name and is disabled. `ready` → `library-added` with the agent's name, and the action is gone; `pack_missing`, `needs_it_approval` and `unsafe` → the sentence SM-AL-2 gives for each, and the action is gone; a refusal → the error line, and **Add it** stays. The agent then appears on the Agents screen; Ordin reads the change at the person's next message ("Agent directory changed", OrdinHost.md step 4).
 - **SM-AL-5 The proposal's screen is the library.** An `agent_proposal` block's screen draws Ordin's `reason`, then the agent library of SM-AL-1 with the block's `agent` as its instance, so **Open** on the card in the conversation shows the proposed agent chosen with **Add it** at once, with no second **Open**. *(Found on Windows: the block's screen drew the proposal and its own **Open**, one step more than step 9's table, which places the block on "the agent library screen with the agent chosen".)*
-- **SM-AL-6 Ordin's own agents are not listed.** The library leaves out ordin's own agents: an entry whose part is in the bundled catalogue (`agent_repository_id` `01900000-0000-7000-8000-000000000001`) with the identifier `urn:ordin:default:workspaces:coordinator` (Ordin) or `urn:ordin:default:workspaces:advisor` (the agent maker), as PackageCatalogue.md PKG-OWN-1 refuses them. *(Found on Windows: the library listed Ordin itself as an agent to add.)*
+- **SM-AL-6 Ordin's own agents are not listed.** The library leaves out ordin's own agents: an entry whose part is in the bundled catalogue (`agent_repository_id` `01900000-0000-7000-8000-000000000001`) with the identifier `urn:ordin:default:workspaces:coordinator` (Ordin) or `urn:ordin:default:workspaces:agent-builder` (the agent maker, PackageCatalogue.md PKG-AB-1), as PackageCatalogue.md PKG-OWN-1 refuses them. *(Found on Windows: the library listed Ordin itself as an agent to add.)*
 - **SM-AL-4 No IT actions.** The library screen offers no **Ask IT** and no **Send to IT** (user decision, January 2026: every feature is self-service). An agent the company's trust policy does not allow, or one that failed its safety check, is shown with its one sentence and no action.
 
 | id | en-GB |
@@ -4983,6 +4985,7 @@ None.
 
 - **SM-MSG-1 Ordin's messages are formatted** *(amended January 2026)*. Step 6's row `message` reads: for an item whose author is `ordin` or `system`, the text is drawn through `MarkdownView` (headings, bold, italics, inline code, bulleted and numbered lists, quotes, code blocks, rules; a link is drawn as its words, never as a link; no HTML is ever produced, so markup in the text is shown as text); for an item whose author is `person`, the text is drawn as today, paragraphs split on blank lines, so what the person typed is shown as typed. Attachments stay one-line cards. Step 6's rule "text through Svelte text interpolation only" holds: `MarkdownView` draws every piece of text by interpolation.
 - **SM-WK-1 The working line** *(amended January 2026)*. Step 4.4 handles `ordin_turn_changed {workspace_id, state, doing?, since}` (OrdinHost.md OH-WK-1): the store keeps, per workspace, `ordinWorking: { since, doing? } | null` — set on `working`, cleared on `idle`, and cleared when a `block_shown` from Ordin arrives for that workspace or the backend reloads (step 5). While it is set, the conversation draws one line below its last item, never as an item and never stored: `ordin-working` ("Ordin is working…"); after 10 s of `since`, `ordin-working-for` ("Ordin is working… { $seconds } s"); with `doing`, `ordin-working-doing` ("Ordin is { $doing }… { $seconds } s"). The line has `role="status"` and `aria-live="polite"`, and its seconds are updated once a second. The message box stays usable: a message sent meanwhile is queued as today (OrdinHost step 4).
+- **SM-WK-3 What Ordin is doing now.** *(Amended 2026-12-12, user decision: "show what ordin is doing at every step" — before this, the line named only Ordin's own tools, so most of its work, such as reading a document, showed nothing.)* The store keeps `now` from `ordin_turn_changed` (ServiceApi.md SVC-WK-3) beside `doing` in `ordinWorking`. While it is set, the conversation draws a second line under the working line, `progress-doing` ("Doing: { $line }", the words a run's progress card uses), on one line cut with an ellipsis. It carries no `role` or `aria-live`, as it changes with every step; the working line above stays the one announced. It goes with the working line.
 - **SM-FB-1 Feedback within a second** *(amended January 2026)*. Every action of the person that waits on the backend for more than one second shows, within one second of the action, what is happening, on the control or in the place the result will appear; and every failure says what failed and what the person can do next (ErrorHandling.md). The places this release covers: a message sent to Ordin (SM-WK-1); adding an agent (the library's **Adding { $agent }…**, unchanged); the one-time memory download (SM-MD-3, unchanged); a task Ordin hands to an agent, from its start to its end (OrdinHost.md OH-DLG-2 and OH-RC-1). A new screen or action is checked against this rule before it is approved.
 - **SM-SCR-1 The conversation follows the newest item** *(amended January 2026)*. When the person sends a message, the conversation scrolls so the person's message and the working line are in view. When a new item or the working line appears and the conversation was scrolled to its end (its bottom within 48 px of the end) before it appeared, it scrolls to the new end; when the person had scrolled up to read, it does not move, and a button `conv-jump-newest` ("New messages ↓") appears at the bottom of the panel, which scrolls to the end and goes away. Scrolling respects `prefers-reduced-motion` (no smooth scrolling then).
 - **SM-CL-1 Items cannot be closed** *(amended January 2026; replaces the earlier "Close only where it helps")*. No item in the conversation carries **Close**, is folded to a one-line "· closed" form, or is counted or listed as closed. The conversation panel draws no **Show again**, **Show closed items** or **Close finished items**; the strings `conv-show-closed`, `conv-close-finished`, `card-show-again` and `card-closed`, the view preference `ordin.view.closed`, the `closed` flag of a conversation item and the commands `ordin.close_item`, `ordin.show_item` and `ordin.close_finished` do not exist. `card-close` stays: other screens use it. *Status: Approved by the user, January 2026 ("I do not like show again, show closed items and the button to hide answers, this is confusing as should be removed"; "Close finished": yes; "Close and Reopen gone from the backend": yes). Source: plan 05 Phase 9.*
@@ -5641,11 +5644,12 @@ None.
 - **SM-TW-8 The Team activity screen.** Registered as `team-activity` (`SCREEN_IDS.teamActivity`, title id `screen-team-activity`, commands `team_knowledge.activity` and `team_knowledge.pending_grants`). Top to bottom: the access cards (SM-TW-6); then the entries of `team_knowledge.activity { ws }`, newest first, each one line with its time in the person's locale:
   - `run` → `team-ws-activity-run` (`person` = `by`, or `team-ws-activity-you` when `mine` and `by` is absent, or `team-ws-someone` with `team-ws-says-it-was` at the end of the line when `by_confirmed` is false; `task`, or `team-ws-activity-untitled` when `task` is null; `agent`), then the outcome as a tag (`team-ws-outcome-completed`, `team-ws-outcome-failed`, `team-ws-outcome-stopped`, told by text, never colour alone), then each result's `name` as a link that opens its `file` as any document of the workspace opens (the `document` screen); a result with `file` absent is plain text with `team-ws-result-not-here` as its tooltip and accessible description;
   - `replaced` → `team-ws-activity-replaced` with `person` = `by`, `other` = `replaced_by` and `subject`; an unconfirmed `by` or `replaced_by` is drawn as `team-ws-someone`, each followed by its own `team-ws-says-it-was`;
+  *Amended 2026-12-15 (user decision): a `run` entry leads with what was asked. The line is `task` (or `team-ws-activity-untitled` when `task` is null), then in muted text `team-ws-activity-by` with `person` and `agent` (the same `person` rule as above, its `team-ws-says-it-was` note after it), then its time. The outcome tag is drawn for `failed` and `stopped` only; a `completed` run carries no tag, so `team-ws-outcome-completed` is removed. Results are drawn as above. `team-ws-activity-run` is removed. `replaced` entries are unchanged.*
   Activity lists task runs and replaced changes only (ADR-121 items 5 and 6); a setting someone changed is not an entry.
   - an entry of this computer not yet shared (`mine`, `by` absent) carries `team-ws-activity-not-shared`.
   At most 50 entries are drawn; **Show earlier** (`team-ws-activity-more`) sends the next page with `cursor`. None → `team-ws-activity-empty`. The screen reads both commands again on `workspace_changed` for the workspace. A workspace that stops being a team workspace closes the screen.
 - **SM-TW-9 No conversation text in activity.** The screen draws only the fields of `TeamActivityView`; it never fetches or shows a run's conversation, inputs or approvals from an activity entry.
-- **SM-TW-10 Leave the team workspace** (`team-ws-leave`, icon `stop`). In a team workspace the ⋯ menu shows it in place of **Stop sharing with the team**. It asks with `ConfirmDialog` (`team-ws-leave-title` with the workspace's name, `team-ws-leave-body`, verb `team-ws-leave-verb`, **Cancel** first in focus); confirming sends `team_knowledge.leave_workspace { ws }` and announces `team-ws-left`. `TEAM_SHARE_PENDING` is drawn through `ErrorLine`.
+- **SM-TW-10 Leave the team workspace** (`team-ws-leave`, icon `stop`; *Amended 2026-12-12, user decision: icon `remove`, as in the workspace's ⋯ menu, and drawn only in the panel's ⋯ menu, SM-TK-4*). In a team workspace the ⋯ menu shows it in place of **Stop sharing with the team**. It asks with `ConfirmDialog` (`team-ws-leave-title` with the workspace's name, `team-ws-leave-body`, verb `team-ws-leave-verb`, **Cancel** first in focus); confirming sends `team_knowledge.leave_workspace { ws }` and announces `team-ws-left`. `TEAM_SHARE_PENDING` is drawn through `ErrorLine`.
 - **SM-TW-11 The status's last error** (adds to SM-CU-10). `last_error` `TEAM_WS_FOLDER_TAKEN` → `team-ws-error-folder-taken`; `TEAM_WS_RESULTS_NO_ACCESS` and `TEAM_WS_RESULT_TOO_LARGE` arrive as `problems` and are drawn in the **Not taken in** list as `team-ws-problem-results-no-access` and `team-ws-problem-result-too-large` (with `file`); `TEAM_WS_RESULT_KEPT` → `team-ws-problem-result-kept` (with the new name); `TEAM_WS_RESULT_NOT_TAKEN` → `team-ws-problem-result-not-taken`; `TEAM_WS_DESCRIPTION_UNREADABLE` and `TEAM_WS_FORMAT_NEWER` as problems → `team-ws-problem-description` and `team-ws-problem-format-newer`; `TEAM_WS_NAME_IN_USE` as a problem → `team-ws-problem-name-in-use`. Any other code keeps SM-CU-10's rule.
 - **SM-TW-12 Not on a connected server** (ADR-121 item 9: "Team workspaces are not offered through a personal server's Remote API"). The ten commands are local only (ServiceApi.md SVC-TW-1), so for a workspace on a connected server none of SM-TW-1 to SM-TW-11 is drawn: no **Share as a team workspace…** and no **Share** link or **Shared** mark on the tree row (*amended January 2026 (user decision; Approved by the user January 2026)*, SM-TW-13; *amended January 2026 (user decision; Approved by the user January 2026): no sharing entry in the row's ⋯ menu and no team icon*), no **Team activity** row, no access card; **Open a team workspace…** is offered for the local backend only. Its team knowledge panel stays as the Team knowledge amendment draws it.
 - **SM-TW-13 Sharing from the workspace's ⋯ menu** (*amended January 2026 (user decision; Approved by the user January 2026); replaces the Share link on the tree row, below*). Actions on a workspace live in its ⋯ menu (also opened by a right-click on the row), never as controls on the row (11-ux-guidelines.md §4, "Actions in menus, content in panes"). For a workspace of the local backend that answers `team_knowledge.status` and `team_knowledge.share_workspace` (SM-UP-1, SM-TW-12), the row reads `team_knowledge.status` when it is drawn and again on every `workspace_changed` for the workspace, and once the status is read the row's ⋯ menu holds, before **Rename…**: while the status has no `team_workspace`, **Share with your team…** (`tree-share`, icon `publish`), which opens the share dialog of SM-TW-2 (for a workspace that shares its knowledge already, with the folder fixed to its own, SM-TW-14); with a `team_workspace`, **Shared with your team** (`tree-shared`, icon `crew`, `aria-expanded`), which shows under the row `team-ws-header` and `team-ws-shared-with` with `header_line` (Escape closes it), and **Leave the team workspace** (`team-ws-leave`, icon `remove`), which asks as SM-TW-10 does. A team workspace's row draws a small team icon (`crew`) after the waiting count; it is not a control, and its accessible name is `tree-shared` ("Shared with your team"). The row has no Share link and no Shared mark; `tree-share-name` and `tree-shared-name` are removed. **Open a team workspace…** (SM-TW-3) is unchanged.
@@ -5719,10 +5723,9 @@ In `crates/ordin-localisation/catalogues/en-GB/screens-fixed.ftl`:
 | `team-ws-grant-decline` | Don't allow |
 | `team-ws-grant-allowed` | Allowed. { $agent } can use what your team gave it. |
 | `team-ws-grant-declined` | Not allowed. Nothing changed on this computer. |
-| `team-ws-activity-run` | { $person } ran { $task } with { $agent } |
+| `team-ws-activity-by` | { $person } · { $agent } (*added 2026-12-15, user decision; replaces `team-ws-activity-run`, SM-TW-8*) |
 | `team-ws-activity-you` | You |
-| `team-ws-activity-untitled` | a task |
-| `team-ws-outcome-completed` | Done |
+| `team-ws-activity-untitled` | A task (*amended 2026-12-15, user decision: it now starts the line*) |
 | `team-ws-outcome-failed` | Didn't finish |
 | `team-ws-outcome-stopped` | Stopped |
 | `team-ws-result-not-here` | Not on this computer yet. Get your team's memory and knowledge pages to bring it here. (*amended January 2026 (user decision; Approved by the user January 2026)*, SM-TK-1) |
@@ -6546,7 +6549,7 @@ Feature: The agent layout follows the work (SM-WL-1 to SM-WL-4)
 
 - **SM-AG-6 Agents in the side tree.** The tree's **Agents** row (SM-AT-1) opens and closes the list of the workspace's agents and opens no screen of its own; its ⋯ menu keeps **Browse the agent library**. An agent row opens `agents:<agent instance id>` with the agent's `display_name` as the tab title, and shows its tasks under it as SM-AT-2 says; its ⋯ menu keeps **What it's made of** and **Remove…**. The side tree is the one list of agents: the screen `agents` with no instance draws only `agents-choose-in-tree`.
 - **SM-AG-7 What the page holds.** The screen `agents:<agent instance id>` sends `agents.get`, `agents.made_of { detail: "business_user" }` and, when the backend answers it, `runs.list { workspace_id }`, again on each `workspace_changed`. It draws the agent's name as heading; `agent-page-what` with `what_it_does`; a waiting update as SM-AG-2 (with **Update** and **Not now**, the person's decision); `agent-page-tasks` with the agent's own runs (`agent.agent_instance_id` = this agent), newest by `queued_at` first, at most 5, each `agent-page-task-line` (date and SM-RS-1 state label) opening its run screen, or `agent-page-no-tasks`; `agent-page-choices` with one line per `InstalledAgent.uses` item, `agent-page-choice-line` with the kind's plain words and the label, `agent-page-choice-fixed` when it is not changeable, or `agent-page-no-choices`; then SM-FA-1's folder access and Check it (SM-WR-9). An `agents.get` refusal draws its sentence. Changing a choice is not offered here (G-AG-1).
-- **SM-AG-8 Actions in the page's ⋯ menu.** **Show the installed files** (SM-WR-14, when the workspace links code and the backend answers `agents.installed_files`) and **Remove [agent]…** (SM-AG-1) are items of the ⋯ menu beside the heading; the menu is not drawn when it would be empty. After a removal the page's tab closes and the tree reads its agents again. **Browse the agent library** is not drawn on this page.
+- **SM-AG-8 Actions in the page's ⋯ menu.** **Show the installed files** (SM-WR-14, when the workspace links code and the backend answers `agents.installed_files`), **LeanIX access…** (SM-LX-2, only in builds with `leanix`, while LeanIX is connected and the backend answers `leanix.set_access`; amended 2026-12-22, user decision) and **Remove [agent]…** (SM-AG-1) are items of the ⋯ menu beside the heading; the menu is not drawn when it would be empty. After a removal the page's tab closes and the tree reads its agents again. **Browse the agent library** is not drawn on this page.
 
 ### Keep as dashboard
 
@@ -9818,3 +9821,2340 @@ Feature: The run strip in a workspace with code (SM-RST-1 to SM-RST-6)
 
 - **G-RST-1.** Open. SM-WL-3's number of changes waiting per line still waits on G-WL-3 (`HomeRow` carries no count).
 - **G-RST-2.** Open. "Starts when one finishes" at three coding runs, and "Also changed by [run]" on a line (UX-A94), need the row to say it is a coding run and what it overlaps; `HomeRow` carries neither. Not in this amendment.
+
+## Amendment 2026-12-07 — The terminal fills its pane and is named after its repository (SM-TFIT-1 to SM-TFIT-3) (ProjectService.md PRJ-TERM-1, PRJ-TERM-2; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("approve"). Source: user smoke test 2026-12-07: the terminal stays a small block in its pane, also with Focus on this screen (SM-WL-4) on. Evidence read: `apps/desktop/ui/src/lib/views/engineering/Terminal.svelte` (xterm.js opened with no size, so 80 × 24; `term.onResize` → `projects.terminal_resize` wired but never triggered; `.terminal-host { min-block-size: 240px }`). Every other rule stays in force.
+
+- **SM-TFIT-1 Fill.** The `terminal` screen's terminal takes the whole width and height its screen gives it, less the heading and the error line. Its columns and rows are computed with `@xterm/addon-fit` 0.11.0 (MIT, released with `@xterm/xterm` 6.0.0; loaded with xterm.js on first use) when the terminal opens, so `projects.terminal_open` carries the fitted `cols` and `rows`.
+- **SM-TFIT-2 Refit.** Whenever the terminal's box changes size (a `ResizeObserver` on it: the window, a pane's divider, Focus on this screen, the conversation folding), the terminal is refitted at most once per animation frame; a changed size sends `projects.terminal_resize { terminal, cols, rows }`. A box of zero width or height (a hidden tab) is not fitted.
+- **SM-TFIT-3 The tab names its repository.** A `terminal:<project id>` tab, whatever opened it (SM-CG-1, SM-CG-2, SM-TM-1 to SM-TM-3, SM-MK-4), is titled `engineering-terminal-tab` ("Terminal: { $repository }"), where `repository` is the project's `Project.display_name` read with `projects.get { project_id }` when the screen opens. Until the read answers, and when it is refused, the tab keeps `engineering-terminal-title` ("Terminal"). The screen's heading takes the same text.
+
+### Acceptance Criteria (Gherkin) — added scenarios
+
+```gherkin
+  Scenario: The terminal fills its pane and follows its size (SM-TFIT-1, SM-TFIT-2)
+    Given a terminal screen is open
+    When Focus on this screen is turned on
+    Then the terminal's columns and rows grow to fill the larger pane
+    And projects.terminal_resize is sent with the new size
+
+  Scenario: Edge — a hidden terminal is not resized (SM-TFIT-2)
+    Given a terminal screen is open behind another tab
+    When the window is resized
+    Then no projects.terminal_resize is sent for it
+
+  Scenario: The terminal tab names its repository (SM-TFIT-3)
+    Given a workspace links the repository "ordin"
+    When Open terminal is chosen on its row
+    Then the tab reads "Terminal: ordin"
+```
+
+| Message id | en-GB |
+|---|---|
+| `engineering-terminal-tab` | Terminal: { $repository } |
+
+## Amendment 2026-12-07 — A repository's address opens a team workspace; the library marks agents already added (SM-TW-RA-1, SM-AL-7) (TeamKnowledgeService.md TW-RA-1; ServiceApi.md SVC-TW-RA-1, SVC-AI-1; UX guidelines §10; amends SM-TW-3, SM-AL-1, SM-AL-2; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed with recommendations"). Source: user smoke test 2026-12-07. Every other rule stays in force.
+
+- **SM-TW-RA-1 A repository's address (amends SM-TW-3).** The address field of **Open a team workspace…** also takes a repository's own address as its clone button shows it: `git@<host>:<owner>/<name>(.git)?` or `https://<host>/<owner>/<name>(.git)?`. It is sent as `{ url, branch: "", path: "" }`: the repository's top folder on its default branch. A folder's address (SM-TW-2's rule) is tried first. Any other text → `team-ws-open-address-invalid`, which names both forms with an example; the share dialogs keep `team-share-dialog-address-invalid`.
+- **SM-AL-7 Agents already added (amends SM-AL-1, SM-AL-2).** When the library opens, and after **Add it** succeeds, it reads `agents.list { workspace_id }`; an entry whose `part.part.identifier` equals the `agent_identifier` of an agent in the list whose status is not `removed` is *added*. An added row draws a tick (icon `check`) and the words `library-in-workspace` ("Added to this workspace") under its summary, and a 3 px edge in `--color-done` on its leading side; the colour is never the only mark (11 §10). When an added agent is chosen, its detail draws the same tick and words where **Add it** would be, and no **Add it**. A refused `agents.list` marks nothing; SM-AL-2's `PKG_ALREADY_ADDED` line still covers that case.
+
+| Message id | en-GB |
+|---|---|
+| `team-ws-open-address-invalid` | Paste the repository's address, such as git@github.com:team/space.git, or a folder's address as GitHub or GitLab shows it. |
+| `library-in-workspace` | Added to this workspace |
+
+```gherkin
+  Scenario: A repository's SSH address opens the team workspace (SM-TW-RA-1)
+    When "git@github.com:gatblau/team-space.git" is pasted and Continue chosen
+    Then workspace_open_preview is sent with url "git@github.com:gatblau/team-space", an empty branch and an empty path
+
+  Scenario: An agent already in the workspace is marked in the library (SM-AL-7)
+    Given the workspace has the Document agent
+    When the agent library opens
+    Then the Document agent's row shows a tick and "Added to this workspace"
+    And choosing it offers no Add it
+```
+
+## Amendment 2026-12-28 — A workspace is shared in a repository, not in a folder (SM-TW-RA-2) (TeamKnowledgeService.md TW-RA-2; ServiceApi.md SVC-TW-RA-2; ADR-121; amends SM-TW-2, SM-TW-RA-1; decided by the user 2026-12-28)
+
+> **Status:** Decided by the user 2026-12-28; the wording is for the user's approval with the test app. Source: The user's smoke test of 2026-12-28: `https://github.com/gatblau/team-space.git` left **Share** disabled. User decision 2026-12-28: "the share dialog must only accept the repo address, the location of the folders is by convention". Every other rule stays in force.
+
+- **SM-TW-RA-2 The share dialog takes a repository's address only.** Where the workspace shares nothing yet, step one of SM-TW-2 is one field, `team-ws-share-address`, with `team-ws-share-address-hint` under it. There is no list of linked folders.
+  1. The field takes the two forms of SM-TW-RA-1. They are sent as `{ url, branch: "", path: "" }`.
+  2. The repository is looked at (`team_knowledge.workspace_share_preview`) 600 ms after the last key when the text is such an address, and at once when the person leaves the field. The same address is not looked at twice. Meanwhile the status line says `team-ws-share-looking`.
+  3. When the text no longer names the repository that was looked at, the preview goes and **Share** is disabled.
+  4. Any other text, a folder's address too, → `team-ws-share-address-invalid` when the person leaves the field, and nothing is sent.
+  5. A workspace that shares knowledge already keeps its own folder, as SM-TW-2 says. **Open a team workspace…** still takes a folder's address, for team workspaces that were shared in one.
+
+| Message id | en-GB |
+|---|---|
+| `team-ws-share-address` | The address of a GitHub or GitLab repository |
+| `team-ws-share-address-hint` | Ordin keeps the workspace at the top of the repository. One repository holds one team workspace. |
+| `team-ws-share-address-invalid` | Paste the repository's address, such as https://github.com/team/space or git@github.com:team/space.git. |
+| `team-ws-share-looking` | Looking at the repository… |
+| `team-ws-error-folder-taken` | This repository already holds a team workspace. Open it with Open a team workspace… instead. |
+
+```gherkin
+  Scenario: Happy path — a pasted address is looked at without leaving the field (SM-TW-RA-2)
+    When "https://github.com/acme/supplier-team.git" is pasted and 600 ms pass
+    Then workspace_share_preview is sent once with url "https://github.com/acme/supplier-team", an empty branch and an empty path
+    And Share is offered with the preview
+
+  Scenario: Error path — an address that is not a repository's (SM-TW-RA-2)
+    When "https://github.com/acme/supplier-team/tree/main/knowledge" is entered and the field is left
+    Then the dialog asks for the repository's address and nothing is sent
+```
+
+## Amendment 2026-12-07 — Each repository is removed from its own row (SM-CG-RM-1) (amends SM-CG-1, SM-CG-2; UX guidelines §4; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 (smoke-test report: "it tries to remove the first one. also there does not seem to be a remove repo link on the context menu for each repo"). Every other rule stays in force.
+
+- **SM-CG-RM-1** A repository row's ⋯ and right-click menu ends, after **Copy path**, with a separator and **Remove from this workspace…** (`tree-remove-link`), which asks and removes *that* repository's link as SM-CG-1's item did. The **Code** group's menu draws **Remove from this workspace…** only while the group holds exactly one repository; with two or more it draws none, so no item acts on a repository the person did not point at.
+
+```gherkin
+  Scenario: Removing one of two repositories (SM-CG-RM-1)
+    Given the workspace links the repositories "supplier-portal" and "billing"
+    When the Code menu opens
+    Then it offers no Remove
+    When Remove from this workspace… is chosen on the "billing" row and confirmed
+    Then only the "billing" link is removed
+```
+
+## Amendment 2026-12-07 — Watching a coding run live and finishing it from Changes waiting (SM-FBR-1 to SM-FBR-8) (ADR-136; plan 34 Phase 1; Approved 2026-12-07)
+
+> **Status:** Approved by the user 2026-12-07 ("proceed"). Source: ADR-136 items 2 to 5 and OQ-136-1 (attempts withdrawn). Evidence read: SM-SF-2; SM-CG-3; SM-CG-8.4 (overlap marks); SM-CP-8; SM-CT-3; SM-CT-7 (the repository row already names the branch checked out); SM-RST-1 to SM-RST-6; step 7 (approval cards); ProjectService.md PRJ-FBR-1 to PRJ-FBR-14; ServiceApi.md SVC-FBR-1; `apps/desktop/ui/src/lib/views/engineering/changes.svelte.ts` (`projects.keep_attempt`), `ChangesWaiting.svelte`.
+>
+> **Withdrawn by this amendment** (kept above as history only): the side-by-side attempts and **Keep this one** (`engineering-keep-this-one`), wherever SM-SF-2, SM-CP-8 and the Engineering views name them; per-entry **Accept**, **Reject**, **Keep mine** and **Use the agent's** for a coding run's changes (they stay only for change sets of runs that started before this amendment, SVC-FBR-2); SM-CG-8.4's overlap marks (two runs never change one repository at once). Every other section stays in force except where an item below names what it changes.
+
+- **SM-FBR-1 The tree and editor follow the run.** While a coding run works, the Code tree, its Git marks (SM-CT-3) and the Commit pane refresh from the File Service's change events for the project's place, as they do for the person's own saves: a file the agent creates appears, a changed file takes its mark, within one second of the write. The repository row's branch (SM-CT-7) reads `ordin/<task>` while the run's branch is checked out.
+- **SM-FBR-2 Changed on disk.** An open code editor whose file changes on disk reloads it when the editor has no unsaved edits, keeping the caret's line. With unsaved edits it keeps them and draws, above the text, the line `editor-changed-on-disk` ("This file changed on disk.") with **Reload** (`editor-reload`, discards the unsaved edits after a confirmation) and **Keep mine** (`engineering-keep-yours`, hides the line; a later save is checked by `expected_hash` as today).
+- **SM-FBR-3 Changes waiting for a run.** Each run in `ready_for_review` or `merging` (`ReviewTask`) draws a group: the agent, the request, `changes-run-branch` ("On { $branch }, from { $base }"), the test outcome, the problems line of SM-SF-2, then one row per `BranchFile` with its status mark and its diff (Monaco's diff editor, as today). A file in `both_changed` carries the existing "changed by you and the agent" mark. An interrupted run (`interrupted`) draws `changes-run-interrupted` ("Interrupted — what it did so far is kept.").
+- **SM-FBR-4 The actions.** Each file row has **Undo this change** (`changes-undo`, `projects.undo_change`). The group has **Merge into { $base }** (`changes-merge`, the main action, `projects.merge_run`) and **Discard** (`changes-discard`, `projects.discard_run`) after a confirmation `changes-discard-confirm` ("Discard everything on { $branch }? This can't be undone.") which, when `both_changed` is not empty, adds `changes-discard-yours` ("Your edits to { $files } go too."). A `Conflict` result draws `changes-merge-conflict` ("These files changed on both sides. Resolve them, then commit from the Commit pane.") with one row per file opening it in the editor, and the group shows **Discard** only, which aborts the merge. While another run of the repository is working, the three actions are drawn disabled with the hint `changes-wait-for-run` ("Waits until { $run } finishes.").
+- **SM-FBR-5 A run that waits.** A run line in the run strip (SM-RST-3) whose run is waiting draws `agent-runs-waiting` ("Starts when { $run } finishes") in place of its progress.
+- **SM-FBR-6 The approval card names the repository.** An approval card for a coding run's command draws its place line as `approval-place-branch` ("{ $repository } (branch { $branch })") instead of a folder path.
+- **SM-FBR-7 Words.** `editor-changed-on-disk`, `editor-reload`, `changes-run-branch`, `changes-run-interrupted`, `changes-undo`, `changes-merge`, `changes-discard`, `changes-discard-confirm`, `changes-discard-yours`, `changes-merge-conflict`, `changes-wait-for-run`, `agent-runs-waiting`, `approval-place-branch`, `code-tree-changed-both` ("Changed by you and the agent"), `editor-reload-confirm` ("Reload the file? Your unsaved edits are lost.") and `commit-pane-title-branch` ("Commit on { $branch }") are added to `screens.ftl` in every catalogue; `engineering-keep-this-one` is removed from every catalogue.
+- **SM-FBR-8 Commit pane heading.** The Commit pane's heading names the branch checked out (`commit-pane-title-branch`, "Commit on { $branch }"; `commit-pane-title` when no branch is known), so a person committing during a run sees it goes on `ordin/<task>` (plan 34 RISK-001).
+
+```gherkin
+Feature: A coding run on a feature branch (SM-FBR-1 to SM-FBR-6)
+
+  Scenario: A file the agent writes appears in the tree (SM-FBR-1)
+    Given a coding run working in the repository "ping"
+    When the agent creates "main.go"
+    Then the Code tree shows "main.go" with the new-file mark within one second
+    And the repository row reads "ordin/ping-pong"
+
+  Scenario: An editor with unsaved edits keeps them (SM-FBR-2)
+    Given "main.go" is open with unsaved edits
+    When the agent writes "main.go"
+    Then the editor keeps the edits and shows "This file changed on disk."
+
+  Scenario: Merge from Changes waiting (SM-FBR-4)
+    Given a run ready for review on "ordin/ping-pong" from "main"
+    When the person chooses "Merge into main"
+    Then projects.merge_run is called and the group leaves Changes waiting
+    And the repository row reads "main"
+
+  Scenario: A second run waits (SM-FBR-5)
+    Given a run "Ping pong" working in "ping" and a second run waiting behind it
+    Then the second line reads "Starts when Ping pong finishes"
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-08 — Diagrams on a Confluence page are drawn in the editor (SM-CE-DG-1 to SM-CE-DG-7) (amends SM-CE-2, SM-CE-4; Approved 2026-12-08)
+
+> **Status:** Approved by the user 2026-12-08 ("add all the discussed fixes"). Source: the person noticed that Mermaid and draw.io diagrams on a Confluence page do not draw in the Confluence editor, while Mermaid draws in the markdown editor. **derivedFromHld:** 0.96.0.
+>
+> Evidence read: a page's storage format supplied by the person (2026-12-08): every Mermaid diagram is `<ac:structured-macro ac:name="mermaid-cloud" …>` with only `<ac:parameter ac:name="filename">` and `<ac:parameter ac:name="revision">`, no body; the page's attachment folder holds one file per diagram named exactly as `filename` (`asxcd fve`, `asxxsaxsxs`), no extension. `apps/desktop/ui/src/lib/editor/confluence-storage.ts` (`splitStorage`: a macro is a `kept` part; `keptReading` draws a kept part as its words, so a `mermaid-cloud` macro shows its two parameter values); `apps/desktop/ui/src/lib/blocks/mermaid.ts` (`drawDiagram`); `apps/desktop/ui/src/lib/blocks/DiagramView.svelte` (the draw.io viewer, `xml` and `pages`); `files.preview` (`Preview` kinds `text` and `diagram`); `crates/ordin-confluence/src/read.rs` (a page is `<title>.confluence.xhtml` beside the folder its child pages and attachments sit in); `crates/ordin-confluence/src/wire.rs` (`path_title`: `/` becomes `∕`).
+
+- **SM-CE-DG-1 Which parts are diagrams.** A kept part (SM-CE-2) is a **diagram part** when its top element is `ac:structured-macro` and its `ac:name`, ignoring case, is `mermaid-cloud` or another name beginning `mermaid` (a Mermaid diagram), or is `drawio` or `inc-drawio` (a draw.io diagram). Its **diagram name** is the value of its `ac:parameter` named `filename`, else `diagramName`, else `name`, trimmed. A macro with no such parameter stays an ordinary kept part.
+- **SM-CE-DG-2 Where the diagram is.** The diagram's file is the page's attachment of that name: in the page's place, the path of the page without its `.confluence.xhtml` suffix, then `/`, then the diagram name with every `/` replaced by `∕` (as the working copy names attachments). It is read with `files.preview(place_id, path)`. For a draw.io diagram, when no file has the bare name, the same name followed by `.drawio`, then by `.png`, is tried in that order.
+- **SM-CE-DG-3 A Mermaid diagram.** When the preview is `text`, the diagram text is: the text itself when it does not begin with `{`; otherwise, when it is a JSON object, the first string value, searched depth first, whose first word is a Mermaid diagram keyword (`graph`, `flowchart`, `sequenceDiagram`, `classDiagram`, `stateDiagram`, `stateDiagram-v2`, `erDiagram`, `journey`, `gantt`, `pie`, `mindmap`, `timeline`, `gitGraph`, `quadrantChart`, `requirementDiagram`, `C4Context`, `block-beta`, `sankey-beta`, `xychart-beta`) or a `%%{` directive. That text is drawn with `drawDiagram` as SM-MM-6 draws a markdown diagram. *Amended 2026-12-08 to what was built:* the editor draws the figure only, with no "Show the source" switch of its own (a Markdown diagram has none in the editor either: SM-MM-3 to SM-MM-7 draw a figure and the editor opens a text box); the reading view keeps the page's own "Show the source".
+- **SM-CE-DG-4 A draw.io diagram.** A `diagram` preview is drawn by `DiagramView` with its `xml` and `pages`. A `text` preview whose text begins, after spaces, with `<mxfile` is drawn by `DiagramView` with that text as `xml` and, as `pages`, the `name` of each `<diagram>` element in order ("Page <n>" when one has none). An `image` preview (the `.png` of SM-CE-DG-2) is shown as the image.
+- **SM-CE-DG-5 Still a kept part.** A diagram part is drawn in the editor's locked block in place of `keptReading`'s words, stays an atom that cannot be edited, and is written back as its exact slice (SM-CE-5); SM-CE-3's exactness check is unchanged. Changing the diagram is done in Confluence.
+- **SM-CE-DG-6 When it cannot be drawn.** No file found, a preview error, no diagram text found (SM-CE-DG-3), or a draw failure → the block is drawn as today (its words) with the line "This diagram could not be shown here." (`editor-diagram-unavailable`), and the page still opens. Nothing is logged with the diagram's name or text; `debug` `screens.confluence_diagram` {kind: `mermaid` | `drawio`, outcome: `drawn` | `no_file` | `no_text` | `failed`}.
+- **SM-CE-DG-7 The reading view.** The page's reading view (SM-CE-4's page before **Edit**) draws diagram parts by the same rules.
+
+### Error Table (additions)
+
+| Condition | Result | Shown |
+|---|---|---|
+| The attachment is not in the working copy | The macro's words, and the line | "This diagram could not be shown here." |
+| The file holds no Mermaid text | As above | as above |
+| `drawDiagram` or the draw.io viewer fails | As above | as above |
+
+```gherkin
+Feature: Diagrams on a Confluence page are drawn in the editor (SM-CE-DG)
+
+  Scenario: Happy path — a Mermaid diagram kept as an attachment
+    Given a page holds a mermaid-cloud macro with filename "asxxsaxsxs"
+    And the page's folder holds the file "asxxsaxsxs" starting "flowchart LR"
+    When the page opens in the editor
+    Then the diagram is drawn where the macro is
+    And saving the page writes the macro back unchanged
+
+  Scenario: Edge — the add-on keeps the text in JSON
+    Given the file "asxxsaxsxs" is {"diagram":"graph TD; A-->B","version":3}
+    When the page opens in the editor
+    Then "graph TD; A-->B" is drawn
+
+  Scenario: Happy path — a draw.io diagram
+    Given a page holds a drawio macro with diagramName "Flow"
+    And the page's folder holds "Flow" starting "<mxfile"
+    When the page opens in the editor
+    Then the draw.io viewer draws it with one tab per page
+
+  Scenario: Error — the attachment is missing
+    Given the page's folder has no file named as the macro's filename
+    When the page opens
+    Then the macro's words are shown with "This diagram could not be shown here."
+```
+
+### Assumptions
+
+- **SA-CE-DG-01** draw.io's Confluence macro is named `drawio` (or `inc-drawio` for an included diagram) and names its diagram with `diagramName`, its attachment named as that value, sometimes with `.drawio`; this is the add-on's published storage form, not yet seen on the person's pages. SM-CE-DG-2's three tries and SM-CE-DG-6's fallback keep a different form from breaking the page; a sample page confirms or corrects it.
+- **SA-CE-DG-02** A `mermaid-cloud` attachment holds the diagram as plain Mermaid text or as a JSON object holding it; SM-CE-DG-3 reads either. The person's own check of one file confirms which.
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-11 — Start a team workspace in a repository that holds none (SM-TW-ER-1) (TeamKnowledgeService.md TW-ER-1 to TW-ER-6; Approved 2026-12-11)
+
+> **Status:** Approved by the user 2026-12-11. Source: user smoke test and decision 2026-12-11. Amends SM-TW-3.
+
+- **SM-TW-ER-1** When `workspace_open_preview` refuses with `TEAM_WS_NOT_A_TEAM_WORKSPACE` and `can_start: true`, the **Open a team workspace…** dialog does not show the refusal as an error.
+  - It shows `team-ws-start-intro`: "This repository doesn't hold a team workspace yet. Start one here, and everyone who can open the repository can join it."
+  - It shows the name field `team-ws-open-name`, filled with the repository's name.
+  - Its one main action is **Start team workspace** (`team-ws-start-verb`), which sends `team_knowledge.start_workspace { url, branch, path, name }`.
+  - The share card that follows is TW-A's.
+  - With `can_start: false`, the dialog shows `team-ws-start-read-only`: "This repository doesn't hold a team workspace yet, and you can only read it. Ask someone who can change it to start one."
+  - The new strings go in every catalogue (11-ux-guidelines.md §4: one main action per dialog).
+
+## Amendment 2026-12-11 — Progress shows everything so far, for a crew too (SM-PG-6, SM-PG-7) (plan 38 Phase 2; ServiceApi.md SVC-PG-1; OrdinHost.md OH-PG-1; Approved by the user 2026-12-11)
+
+> Evidence read: `apps/desktop/ui/src/lib/store/backend-state.svelte.ts:282-308` (`run_progress`, `plan_changed` and `step_marked` applied from live events only) and `:385-390` (`#patchRun`, the only writer of a `RunView`); `apps/desktop/ui/src/lib/blocks/kinds/PlanProgress.svelte:34-53` (steps, lines and count read from `run` only; a `crew_run` subject draws its state alone); `apps/desktop/ui/src/lib/views/RunScreen.svelte:141`; `crates/ordin-types/src/domain/runs.rs:481-490` (`Round.member_runs`); `crates/ordin-service-api/src/commands/crews.rs:19-22` (`CrewsGetResult { crew_run, rounds }`). From the 2026-12-11 smoke test: the progress pane stayed empty while work went on.
+
+- **SM-PG-6 A progress card starts from what the run has already done.** When a `plan_progress` card or the run screen for run R is drawn and the store's `RunView` for R has no `seeded` mark, the card sends `runs.get { run_id: R }` once. When the reply carries `progress` (ServiceApi.md SVC-PG-1), the store writes R's `progressLines` from `progress.lines`, `count` from `progress.count`, `plan` from `progress.plan_version` and `progress.steps` (none when `plan_version` is `None`), `state` from `run.state`, `startedAt` from `run.started_at`, and `endedAt` from `run.ended_at`. It then sets `seeded` and keeps `progress.last_seq` as R's `seededTo`. A live `run_progress`, `plan_changed` or `step_marked` event for R whose `seq` is at or below `seededTo` is ignored, so no line is drawn twice. Live events received before the reply are kept and drawn after the seeded lines. A refused `runs.get`, or one with no `progress`, sets `seeded` and draws what live events give, as before. `RunView` gains `seeded: boolean` (default `false`) and `seededTo: number` (default `0`).
+- **SM-PG-7 A crew's progress card shows each member at work.** The `plan_progress` card of a crew run C sends `crews.get { crew_run_id: C }` when it is drawn, and again on each `crew_round_changed` event for C. Under the crew's state line it draws one row per run in the newest round's `member_runs`, in that order. Each row has the agent's display name (from `agents.get` for an agent instance, as SM-RS-1 names a run), the member's state word, and its *Now* sentence. The *Now* sentence is the `now` step's line, else the newest progress line, else nothing. Each member run is seeded by SM-PG-6 and then follows live events. A row opens that run's screen on **Review**. A crew with no round yet draws its state line alone, as before. A refused `crews.get` draws the error line with **Try again** below the state line. The row's line uses the new string `progress-member-now` = "{ $agent }: { $sentence }", added to every catalogue.
+
+```gherkin
+Feature: Progress shows everything so far (SM-PG-6, SM-PG-7)
+
+  Scenario: Happy path — a card opened mid-run shows earlier lines
+    Given run R has journalled 12 progress lines and a 4-step plan before the window saw any event for R
+    When the person chooses Show progress for R
+    Then the card shows R's plan with its marks and, under Show what happened, the 12 lines
+    And a new progress line for R appears once, after them
+
+  Scenario: Edge case — the reply arrives after a live event
+    Given the card for R has sent runs.get
+    And a live run_progress for R with seq 40 arrives before the reply
+    When the reply arrives with last_seq 39
+    Then the seeded lines are drawn first and the seq-40 line after them
+
+  Scenario: Error — runs.get is refused
+    Given runs.get for R is refused
+    When the card for R is drawn
+    Then it draws what live events give, and no error line for the seeding
+
+  Scenario: Happy path — a crew's card shows its members
+    Given crew run C's newest round has member runs M1 and M2, both running
+    When the card for C is drawn
+    Then it shows a row for each with the agent's name, "Working" and its Now sentence
+
+  Scenario: Edge case — a new round
+    Given the card for C is drawn
+    When crew_round_changed for C arrives
+    Then the card re-reads crews.get and shows the new round's members
+```
+
+## Amendment 2026-12-12 — A team workspace stays in step by itself: the sync button, its status line, Pause syncing and the folder offer (SM-TW-SY-1 to SM-TW-SY-8) (TeamKnowledgeService.md TW-SY-1 to TW-SY-15; ServiceApi.md SVC-TW-SY-1 to SVC-TW-SY-4; ADR-141; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("yes to all recommendations, then run /breakdown"), after the Phase 6 audit of 2026-12-12 passed; ADR-141 approved 2026-12-12 ("approve, run /spec"). **derivedFromHld:** 0.99.1. Source: ADR-141 items 4, 5 and 6, and item 1's offer of local folders. Superseded in place for a team workspace: step 3's `available` and **Share Ordin's memory and knowledge pages with your team** bullets, its `waiting_for_review` bullet, and SM-TK-4's one main action in words. A workspace that shares its knowledge only (SM-TW-14) keeps them all. Every other rule stays in force, including the three rules of SM-TW (no Git word; the sentence, never the code; what is shared is said before it is shared) and SM-TK-5 (a control is drawn only when its command is answered, SM-UP-1).
+>
+> Evidence read: step 3 and SM-TK-1 to SM-TK-5 (the team panel, drawn in Memory and Knowledge; its tool row of icon buttons in the `tree-action` style with **More actions**); SM-TW-2 (the share dialog), SM-TW-5, SM-TW-10, SM-TW-12, SM-TW-13 (the workspace's ⋯ menu on its tree row), SM-TW-ER-1; `apps/desktop/ui/src/lib/icons/sprite.ts` (`ICON_NAMES`, last entry `lang-svelte`; no icon means sync); `crates/ordin-localisation/catalogues/` (`de-DE`, `en-GB`, `es-ES`, `fr-FR`; the team strings in `screens-fixed.ftl`, for example `team-busy-sharing`, `team-ws-proposed`, `team-ws-leave`); `cross-cutting/VisualDesign.md` V8.
+
+- **SM-TW-SY-1 The sync button.** In a team workspace (`team_workspace` present, state `team`) the team panel draws no **Share Ordin's memory and knowledge pages with your team** (`team-share`) and no **Get your team's memory and knowledge pages** (`team-get`), as buttons or as menu items (ADR-141 item 5). The tool row of SM-TK-4 starts with one icon button, **Sync with the team now** (`team-sync-now`, icon `sync`, VisualDesign.md VD-SY-1), with its words as accessible name and tooltip, which sends `team_knowledge.sync_now { ws }`; it is disabled while `busy` is set or `sync.state` is `paused`, and drawn only when the backend answers `team_knowledge.sync_now`. The panel's ⋯ menu lists it first, in words with its icon. With no word button left, the panel has no main action in words: its one main action is this icon button (11 §4: one main action).
+- **SM-TW-SY-2 One status line** beside the sync button, polite live region, drawn from `team_workspace.sync`:
+
+  | `sync.state` | Line |
+  |---|---|
+  | `in_step` | `team-sync-in-step` with `ago` = `last_synced_at` as relative time in the person's locale ("2 min ago"); `team-sync-in-step-never` when `last_synced_at` is null |
+  | `syncing` | `team-sync-syncing` |
+  | `waiting_for_network` | `team-sync-waiting-network` |
+  | `paused` | `team-sync-paused` |
+  | `waiting_for_review` | `team-sync-review`, with **Open the review** (`team-waiting-review`'s action, opening `waiting_for_review`'s address in the system browser) |
+  | `read_only` | `team-sync-read-only` |
+  | `needs_approval` | `team-sync-needs-approval`, with **Keep in step with the team…** (`team-sync-keep-in-step`) sending `team_knowledge.keep_in_step { ws }`, drawn when no sync card waits; once sent, the line reads `team-sync-approval-waiting` |
+  | `sign_in_needed` | `team-sync-sign-in`, with **Sign in again** (the sign-in action of `ErrorLine` for `TEAM_SIGN_IN_NEEDED`) |
+
+  The relative time is re-drawn every 60 s while the panel shows. The busy lines of step 3 (`team-busy-checking`, `team-busy-getting`, `team-busy-sharing`) are not drawn in a team workspace; `syncing` covers them. `last_error` codes that TW-SY-12 does not set keep their `ErrorLine` under the status line.
+- **SM-TW-SY-3 Pause syncing and Resume syncing.** The workspace's ⋯ menu on its tree row (SM-TW-13), for a team workspace, holds after **Shared with your team** either **Pause syncing** (`team-sync-pause`, icon `stop`), which sends `team_knowledge.pause_sync { ws }`, or, while `sync.state` is `paused`, **Resume syncing** (`team-sync-resume`, icon `play`), which sends `team_knowledge.resume_sync { ws }`. The team panel's ⋯ menu holds the same item before **Leave the team workspace**. No confirmation: both are undone by the other.
+- **SM-TW-SY-4 The share dialog offers local folders** (adds to SM-TW-2). Where SM-TW-2 lists *Stays on this computer*, each entry of the preview's `local_folders` becomes one row with a checkbox, unchecked, labelled `team-ws-copy-folder` with the folder's name and `team-ws-copy-folder-size` (files and size in the person's locale). A folder with `folder_too_large` has no checkbox and shows `team-ws-copy-folder-too-large`. A folder with `too_large_count > 0` shows `team-ws-copy-folder-some-stay` with the count and, in a disclosure, up to 20 names. **Share** sends the checked ids as `copy_folders`. The dialog's card line that says what will be shared (SM-TW-2) adds "copied documents" when any box is checked.
+- **SM-TW-SY-5 A folder linked later is offered once.** For each `team_workspace.folders_offered` entry the team panel draws one line, `team-ws-folder-offer` with the folder's name, size and, when `too_large_count > 0`, `team-ws-copy-folder-some-stay`; with two actions: **Copy to the team folder** (`team-ws-folder-copy`, sending `team_knowledge.copy_folder { ws, source_link_id, copy: true }`) and **Keep on this computer** (`team-ws-folder-keep`, `copy: false`). With `folder_too_large`, the line is `team-ws-copy-folder-too-large` and only **Keep on this computer** is drawn. A refusal is drawn under the line with `ErrorLine`.
+- **SM-TW-SY-6 The card.** The standing card (TeamKnowledgeService.md TW-SY-5 step 1) is an ordinary approval card (step 7), drawn unchanged, also listed in *Needs you*. `team-ws-proposed` (SM-TW-4) keeps its words while the first share's card waits.
+- **SM-TW-SY-7 Problems.** `TEAM_WS_DOCUMENT_TOO_LARGE` and `TEAM_WS_WORKFLOW_NOT_TAKEN` arrive as `problems` and are drawn in the **Not taken in** list as `team-ws-problem-document-too-large` (with `file`) and `team-ws-problem-workflow-not-taken` (with `name`, the file stem when no name is known). `TEAM_WS_SYNC_PAUSED` and `TEAM_WS_FOLDER_TOO_LARGE` are drawn by `ErrorLine` with their owner's sentence.
+- **SM-TW-SY-8 Activity words** (adds to SM-TW-8). A `replaced` entry whose `change` is `page_changed`, `workflow_changed`, `workflow_removed`, `document_changed` or `document_removed` is drawn with `team-ws-activity-replaced` as every `replaced` entry is; the `change` value selects the Fluent variant of its verb (`team-ws-change-page-changed`, `team-ws-change-workflow-changed`, `team-ws-change-workflow-removed`, `team-ws-change-document-changed`, `team-ws-change-document-removed`).
+
+### Strings added
+
+In `crates/ordin-localisation/catalogues/en-GB/screens-fixed.ftl`, and translated in `de-DE`, `es-ES` and `fr-FR` in the same change (11-ux-guidelines.md §4; no sentence names a company):
+
+| Id | en-GB |
+|---|---|
+| `team-sync-now` | Sync with the team now |
+| `team-sync-in-step` | In step with your team, { $ago } |
+| `team-sync-in-step-never` | Not synced with your team yet |
+| `team-sync-syncing` | Syncing… |
+| `team-sync-waiting-network` | Waiting for the network |
+| `team-sync-paused` | Paused |
+| `team-sync-review` | Your team's repository asks for a review before changes arrive |
+| `team-sync-read-only` | You can read this workspace; your changes stay on this computer |
+| `team-sync-needs-approval` | This workspace isn't kept in step with your team yet. |
+| `team-sync-keep-in-step` | Keep in step with the team… |
+| `team-sync-approval-waiting` | Waiting for your approval in Needs you |
+| `team-sync-sign-in` | Sign in again to keep this workspace in step with your team |
+| `team-sync-pause` | Pause syncing |
+| `team-sync-resume` | Resume syncing |
+| `team-ws-copy-folder` | Copy { $folder } for your team |
+| `team-ws-copy-folder-size` | { $files } files, { $size } |
+| `team-ws-copy-folder-too-large` | { $folder } is larger than 500 MB, so it stays on this computer. |
+| `team-ws-copy-folder-some-stay` | { $count } files are larger than 50 MB and stay on this computer. |
+| `team-ws-folder-offer` | { $folder } is on this computer only. Copy it for your team? |
+| `team-ws-folder-copy` | Copy to the team folder |
+| `team-ws-folder-keep` | Keep on this computer |
+| `team-ws-problem-document-too-large` | { $file } is too large to share; it stays on this computer. |
+| `team-ws-problem-workflow-not-taken` | The workflow { $name } couldn't be brought here; it's unchanged on this computer. |
+| `team-ws-change-page-changed` | changed the page |
+| `team-ws-change-workflow-changed` | changed the workflow |
+| `team-ws-change-workflow-removed` | removed the workflow |
+| `team-ws-change-document-changed` | changed the document |
+| `team-ws-change-document-removed` | removed the document |
+
+The existing no-Git-words test covers every `team-sync-*` id and the new `team-ws-*` ids.
+
+```gherkin
+Feature: Screens — a team workspace stays in step (SM-TW-SY)
+
+  Scenario: Happy path — the sync button replaces the word buttons (SM-TW-SY-1)
+    Given team workspace W's status has sync state in_step, last synced 2 minutes ago
+    When the Knowledge pane of W is drawn
+    Then it shows the icon button "Sync with the team now" and the line "In step with your team, 2 min ago"
+    And no "Share Ordin's memory and knowledge pages with your team" or "Get your team's memory and knowledge pages" button is drawn
+
+  Scenario: Happy path — pressing the sync button (SM-TW-SY-1)
+    When the person presses "Sync with the team now"
+    Then team_knowledge.sync_now is sent and the line reads "Syncing…"
+
+  Scenario: Edge case — paused (SM-TW-SY-2, SM-TW-SY-3)
+    Given W's sync state is paused
+    When the workspace's ⋯ menu is opened
+    Then it holds "Resume syncing" and the sync button is disabled with the line "Paused"
+
+  Scenario: Edge case — a knowledge-only workspace keeps its buttons (SM-TW-SY-1)
+    Given workspace V shares its knowledge only
+    When V's Knowledge pane is drawn
+    Then "Share Ordin's memory and knowledge pages with your team" is drawn and no sync button
+
+  Scenario: Error — read-only (SM-TW-SY-2)
+    Given W's sync state is read_only
+    Then the line reads "You can read this workspace; your changes stay on this computer"
+
+  Scenario: Happy path — a folder linked later is offered (SM-TW-SY-5)
+    Given W's status offers the local folder "Contracts" with 3 files of 3 MB
+    When the person presses "Copy to the team folder"
+    Then team_knowledge.copy_folder is sent with copy true
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-12 — A dashboard got from the team (SM-TW-SY-9) (ADR-141 revision 0.99.2; 11 §5.31a; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("option 3, amend the design and spec"). **derivedFromHld:** 0.99.2. Source: ADR-141 as amended in revision 0.99.2 (decision 105): a team workspace's dashboards travel in the team folder with what makes them and their newest report, a colleague sees the numbers with their sources and who refreshed them, and the one sync card says the numbers are shared.
+
+- **SM-TW-SY-9 A got dashboard's screen.** SM-DB-4 draws the newest report (JournalAndArtefactStore.md JA-TD-3). When that is a team report, the line under the heading is `dashboard-refreshed-by` ("Refreshed by { $name }, as of { $time }") in place of `dashboard-as-of`, and each part keeps **Where these numbers come from** with its sources. **Refresh** is unchanged: it runs on this computer with the person's own sign-ins. The string is added to `screens-fixed.ftl` in the four catalogues. The sync card's text is the Team Knowledge Service's (TW-SY-18); the screens draw it as any card.
+
+## Amendment 2026-12-12 — The "Refreshed by" line reads the newest report, and a dashboard's replaced entry (SM-TW-SY-10, SM-TW-SY-11) (ServiceApi.md SVC-TW-SY-5; TeamKnowledgeService.md TW-SY-20; ADR-141 revision 0.99.2; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("yes to all three", closing SPEC-GAP-46 and SPEC-GAP-47 found by plan 42 Phase 10). **derivedFromHld:** 0.99.2. Source: ADR-141 as amended in revision 0.99.2 (decision 105): a colleague sees a dashboard's numbers with who refreshed them, and the later share wins with the earlier change listed. Additive; every other rule stays in force.
+
+- **SM-TW-SY-10 Where SM-TW-SY-9 reads the report.** When the backend answers `dashboards.newest_report`, SM-DB-4 reads the report it draws from that command, again on each `workspace_changed`, in place of `reports.list` and `reports.get`. `refreshed_by` set → the line is `dashboard-refreshed-by` with `name` = `refreshed_by` and `time` = `as_of`; null → `dashboard-as-of`, as before. `report: null` → `dashboard-none-yet`; `JRNL_NOT_FOUND` → `dashboard-gone`. When the backend does not answer the command, SM-DB-4 reads as before.
+- **SM-TW-SY-11 A dashboard's replaced entry** (adds to SM-TW-SY-8). A `replaced` entry whose `change` is `dashboard_changed` or `dashboard_removed` is drawn with `team-ws-activity-replaced`, its verb `team-ws-change-dashboard-changed` ("changed the dashboard") or `team-ws-change-dashboard-removed` ("removed the dashboard"), added to `screens-fixed.ftl` in the four catalogues.
+
+```gherkin
+Feature: Screens — a got dashboard's line and its replaced entry (SM-TW-SY-10, SM-TW-SY-11)
+
+  Scenario: Happy path — a got dashboard says who refreshed it (SM-TW-SY-10)
+    Given dashboards.newest_report answers a report as of 14:05 refreshed by "alice"
+    When the dashboard's screen is drawn
+    Then the line under the heading reads "Refreshed by alice, as of 14:05" and no "as of" line is drawn
+
+  Scenario: Happy path — a dashboard refreshed here (SM-TW-SY-10)
+    Given dashboards.newest_report answers a report with refreshed_by null
+    When the dashboard's screen is drawn
+    Then the line is dashboard-as-of
+
+  Scenario: Edge case — an older backend (SM-TW-SY-10)
+    Given the backend does not answer dashboards.newest_report
+    When the dashboard's screen is drawn
+    Then it reads reports.list and reports.get as SM-DB-4 says
+
+  Scenario: Happy path — a dashboard's replaced entry (SM-TW-SY-11)
+    Given Team activity holds a replaced entry with change dashboard_changed, subject "Supplier spend"
+    When Team activity is drawn
+    Then the entry reads with the verb "changed the dashboard"
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-13 — The autonomy screens follow ADR-140 (SM-AU-11 to SM-AU-14) (ADR-140; Approved)
+
+> **Status:** Approved by the user 2026-12-13 ("yes, amend the spec and carry on"). Source: HLD ADR-140 (on by default; a workspace with no principles is decided by Ordin's built-in guidelines) and its counterparts OrdinDesktop.md DSK-DR-1 and WorkspaceService.md WS-DR-1 and WS-DR-2; the standing rule that person-facing text names no company. **derivedFromHld:** 0.99.4. Amends SM-AU-1, SM-AU-3, SM-AU-10, the Error Table row for `WS_AUTONOMY_NEEDS_PRINCIPLE` and the scenario "Error case — the switch needs a principle". Every other rule of the 2026-02-26 amendment stays in force.
+
+- **SM-AU-11 The app's switch shows the stored setting (amends SM-AU-1).** The switch **Let Ordin decide agents' questions using a workspace's principles** shows the value `settings.get` returns for `autonomy.enabled`, which is `true` on a new install and after an upgrade (DSK-DR-1). The word "(off)" in SM-AU-1 is withdrawn. The line under the switch reads "Ordin never decides approvals, actions that reach people outside your email domain, or questions a workflow asks you."
+- **SM-AU-12 A workspace's switch is never disabled (amends SM-AU-3 item 1).** The switch **Let Ordin decide using these principles** is enabled whatever the *Principles* list holds. While the list is empty, the hint under it reads "With no principles, Ordin uses its built-in guidelines." (WS-DR-2). A save that empties *Principles* leaves the switch as it was; SM-AU-3's sentence "After a save that empties *Principles*, the switch shows off" is withdrawn.
+- **SM-AU-13 Error Table.** The row "The switch is turned on with no principle (`WS_AUTONOMY_NEEDS_PRINCIPLE`)" is withdrawn, because WS-DR-2 withdrew the code. `workspaces.set_autonomy` refused for any other reason shows the refusal's message under the switch and returns the switch to its stored value.
+- **SM-AU-14 Catalogue (amends SM-AU-10).** `screens-settings.ftl`: `settings-autonomy-never` "Ordin never decides approvals, actions that reach people outside your email domain, or questions a workflow asks you." `screens-fixed.ftl`: `principles-switch-needs` is replaced by `principles-switch-guidelines` "With no principles, Ordin uses its built-in guidelines." Every key is present in en-GB, de-DE, es-ES and fr-FR.
+
+### Error Table (rows changed)
+
+| Condition | Person sees | Log |
+|---|---|---|
+| `workspaces.set_autonomy` refused (any code) | The refusal's message under the switch; the switch returns to its stored value | — |
+
+### Gherkin Acceptance Criteria
+
+```gherkin
+Feature: The autonomy screens follow ADR-140 (SM-AU-11 to SM-AU-14)
+
+  Scenario: Happy path — the app's switch starts on (SM-AU-11)
+    Given a new install
+    When Settings › Autonomous decisions is opened
+    Then the switch is on
+
+  Scenario: Happy path — a workspace with no principles can be switched on (SM-AU-12)
+    Given the Principles list is empty
+    Then the switch is enabled with "With no principles, Ordin uses its built-in guidelines."
+    When the switch is turned on
+    Then "workspaces.set_autonomy" is sent with on true
+
+  Scenario: Error case — a refusal puts the switch back (SM-AU-13)
+    Given "workspaces.set_autonomy" is refused with "WS_DATASTORE_UNAVAILABLE"
+    When the switch is turned on
+    Then the switch shows its stored value and the refusal's message under it
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-13 — Choose differently sends the option's place (SM-AU-15) (amends SM-AU-6; ServiceApi.md SVC-AU-CH-1; ADR-128; Approved)
+
+> **Status:** Approved by the user 2026-12-13 ("yes, record the positions and start phase 20"). **derivedFromHld:** 0.99.4. Source: ADR-128. Amends SM-AU-6 only; every other rule stays in force.
+
+- **SM-AU-15** Picking a rejected option under **Choose differently** sends `crews.choose_differently` with `choice` `{ kind: "option", option }`, where `option` is that label's entry in the block's `rejected_options` (ServiceApi.md SVC-AU-CH-1). When the block has no `rejected_options` (stored before SVC-AU-CH-1), the label is sent as `{ kind: "other", text: <label> }`. **Something else…** sends `{ kind: "other", text }` as before.
+
+```gherkin
+Feature: Choose differently sends the option's place (SM-AU-15)
+
+  Scenario: Happy path — a picked option is sent by its place
+    Given a choice block with rejected ["Acme", "Northwind"] and rejected_options [1, 3]
+    When the person picks "Acme" under Choose differently
+    Then crews.choose_differently is sent with choice { kind: "option", option: 1 }
+
+  Scenario: Edge case — an older block sends the label
+    Given a choice block with rejected ["Acme", "Northwind"] and no rejected_options
+    When the person picks "Northwind"
+    Then crews.choose_differently is sent with choice { kind: "other", text: "Northwind" }
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-13 — The principles screen's close guard and a datastore refusal (SM-AU-16, SM-AU-17) (amends SM-AU-4 and the Error Table row for `WS_DATASTORE_UNAVAILABLE`; ADR-128; Approved)
+
+> **Status:** Approved by the user 2026-12-13 (plan 41 Phase 20 spec catch-up). **derivedFromHld:** 0.99.4. Source: ADR-128. Amends SM-AU-4 and one Error Table row of the 2026-02-26 amendment; every other rule stays in force.
+>
+> Evidence read: `apps/desktop/ui/src/lib/shell/screen-area.svelte.ts` (`guardClose`, `forceClose`, and `close` and `closeMany` asking the guard); `apps/desktop/ui/src/lib/views/principles/PrinciplesScreen.svelte`; the screens have no log of their own (no `screens.*` log line is written from the screens' code).
+
+- **SM-AU-16 The close guard (amends SM-AU-4).** `ScreenAreaState` keeps one guard per tab key. `guardClose(key, guard)` sets it, and `guardClose(key, null)` removes it. `close` and `closeMany` ask a tab's guard first: when it returns `false`, the tab stays open and the screen draws its own question (SM-AU-4's **Save**, **Discard** and **Cancel**). `forceClose(scope, key)` removes the guard and closes the tab, used after **Discard**, or after **Save** succeeds. The principles screen sets its guard while something differs from what is stored, and removes it when it closes.
+- **SM-AU-17 A datastore refusal (amends the Error Table row for `WS_DATASTORE_UNAVAILABLE`).** Saving refused with `WS_DATASTORE_UNAVAILABLE` shows the refusal's own catalogue sentence once, after both lists, because it concerns neither list, and **Save** stays enabled. The fixed text "Couldn't save. Try again." and the log line `screens.principles_not_saved` are withdrawn: the backend's sentence already says what happened, and the screens write no log of their own.
+
+### Error Table (rows changed)
+
+| Condition | Person sees | Log |
+|---|---|---|
+| Saving fails with `WS_DATASTORE_UNAVAILABLE` | The refusal's catalogue sentence after both lists; **Save** still enabled | — |
+
+```gherkin
+Feature: The principles screen's close guard and a datastore refusal (SM-AU-16, SM-AU-17)
+
+  Scenario: Happy path — closing with changes asks first (SM-AU-16)
+    Given the principles screen holds an unsaved principle
+    When its tab is closed
+    Then the tab stays open and "Save your changes to the principles?" is shown
+    When Discard is chosen
+    Then the tab closes
+
+  Scenario: Error case — the store is unavailable (SM-AU-17)
+    Given "workspaces.set_principles" is refused with "WS_DATASTORE_UNAVAILABLE"
+    When Save is pressed
+    Then the refusal's sentence is shown after both lists and Save stays enabled
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-13 — The working line says what Ordin waits for; the message box grows (SM-WK-4, SM-MB-1) (decisions 109 and 111; amends SM-WK-1 and SM-WK-3; Approved)
+
+> **Status:** Approved by the user 2026-12-13 ("yes to both, fix them now"; the growing message box approved the same day). Source: HLD revision 0.99.6, decisions 109 and 111. **derivedFromHld:** 0.99.6. Counterparts: ServiceApi.md SVC-WK-4, OrdinHost.md OH-WK-4. Evidence read: `apps/desktop/ui/src/lib/shell/ConversationPanel.svelte` (the working line), `apps/desktop/ui/src/lib/shell/MessageBox.svelte`.
+
+- **SM-WK-4 A wait replaces the working line.** The store keeps `waiting` and `harness` from `ordin_turn_changed` in `ordinWorking`. While `waiting` is set, the working line reads, with no seconds: `ordin-waiting-sign-in` ("Waiting for you to sign in to { $harness }", the harness's name from `harness-claude-code` or `harness-copilot`), `ordin-waiting-approval` ("Waiting for your approval in Needs you") or `ordin-waiting-elsewhere` ("Waiting for the decision in Slack"); it keeps `role="status"` and `aria-live="polite"`. Its seconds stop. Under it, in place of the SM-WK-3 line, a `sign_in` wait draws one button, `ordin-waiting-sign-in-action` ("Sign in"), which calls `setup.sign_in_harness { harness }`; a refusal shows under it as an error line (ErrorHandling.md). Approval and Slack waits draw no button: the card is in Needs you or in Slack. A `working` event with no `waiting` brings back the working line and its seconds by itself.
+- **SM-MB-1 The message box grows.** The conversation's message box starts at one line. As the person types or pastes, it grows one line at a time up to the smaller of 12 lines and 40% of the conversation pane's height; beyond that it scrolls inside. The conversation above gives up the room; the caret stays in view. After a message is sent and the box is emptied it goes back to one line. The keys stay as they are: Enter adds a line, Ctrl+Enter or ⌘+Enter sends, as does **Send**. The box keeps its label and its focus.
+
+```gherkin
+Feature: The working line says what Ordin waits for (SM-WK-4)
+
+  Scenario: Happy path — a sign-in wait
+    Given the working line shows "Ordin is working… 30 s"
+    When ordin_turn_changed working arrives with waiting "sign_in" and harness "claude_code"
+    Then the line reads "Waiting for you to sign in to Claude Code" with no seconds
+    And a "Sign in" button calls setup.sign_in_harness with harness "claude_code"
+    When ordin_turn_changed working arrives with no waiting
+    Then the line reads "Ordin is working… <seconds> s" and the button is gone
+
+  Scenario: Edge case — an approval wait
+    When ordin_turn_changed working arrives with waiting "approval"
+    Then the line reads "Waiting for your approval in Needs you" and no button is drawn
+
+Feature: The message box grows (SM-MB-1)
+
+  Scenario: Happy path — a long message
+    Given the conversation pane is 1000 px tall and a line is 20 px
+    When the person types 30 lines
+    Then the box is 12 lines tall and scrolls inside
+    When the message is sent
+    Then the box is one line tall again
+```
+
+
+## Amendment 2026-12-13 — Open the review (SM-TW-SY-12) (ServiceApi.md SVC-TW-SY-6; decision 112; Approved)
+
+> **Status:** Approved by the user 2026-12-13 ("yes, add the sync fixes to phase 20"). **derivedFromHld:** 0.99.6. Closes SPEC-GAP-44.
+
+- **SM-TW-SY-12** When `sync.state` is `waiting_for_review`, the status line of SM-TW-SY-2 ends with **Open the review** (`team-sync-open-review`; es "Abrir la revisión"), which sends `team_knowledge.open_review { ws }`; a refusal shows as the panel's error line. `needs_approval` keeps its **Keep in step with the team…** button, and it now shows even while a review waits (TW-SY-21).
+
+## Amendment 2026-12-14 — The sync status line under the workspace row (SM-TW-SY-13) (decision 113, revision 0.99.7; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("move the sync status line … to show once in the workspace area"). **derivedFromHld:** 0.99.7. Source: decision 113, ADR-141 item 7. Amends SM-TW-SY-2 (where the line is drawn, and its words) and SM-TW-SY-12 (where **Open the review** is); retires `team-sync-approval-waiting`.
+
+- **SM-TW-SY-13** The status line of SM-TW-SY-2 is drawn once, under the team workspace's row in the side tree (`WorkspaceShareMark`, part `panels`), as a polite live region (`role=status`), redrawn every 60 s. The Team panel of the Knowledge and Memory pages no longer draws it; its sync button and ⋯ menu stay. One action follows the line, per state: `needs_approval` → **Turn on syncing** (`team-sync-keep-in-step`, sends `team_knowledge.keep_in_step`, no card follows); `waiting_for_review` → **Open the review** (SM-TW-SY-12); `sign_in_needed` → **Sign in again** (Settings › Sign-ins). Words (en-GB; es-ES, fr-FR, de-DE likewise): `team-sync-in-step` "Synced with your team { $ago }", `team-sync-needs-approval` "Team syncing is off.", `team-sync-keep-in-step` "Turn on syncing", `team-sync-sign-in` "Sign in again to sync with your team". No line contains "kept in step" (UX guidelines §4: one main action, plain words).
+
+```gherkin
+Feature: The sync status line under the workspace row (SM-TW-SY-13)
+
+  Scenario: Happy path — one line
+    Given W is a team workspace synced 2 minutes ago
+    Then the side tree shows "Synced with your team 2 min ago" under W's row
+    And the Knowledge and Memory pages show no sync status line
+
+  Scenario: Edge case — syncing is off
+    Given W's sync state is needs_approval
+    When the person presses "Turn on syncing"
+    Then team_knowledge.keep_in_step is sent and no card waits in Needs you
+```
+
+## Amendment 2026-12-14 — No review, a refused push said plainly (SM-TW-SY-14) (decision 114, revision 0.99.8; TeamKnowledgeService.md TW-SY-25; ServiceApi.md SVC-TW-SY-7; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("I do not want PRs created by ordin, all changes should go into the main branch"). **derivedFromHld:** 0.99.8. Source: decision 114, ADR-141 item 8. Retires SM-TW-SY-12 and the `waiting_for_review` action of SM-TW-SY-13; retires `team-sync-review`, `team-sync-open-review` and `team-waiting-review`.
+
+- **SM-TW-SY-14** `sync.state` `push_refused` draws `team-sync-push-refused` on the status line of SM-TW-SY-13 with no action: en-GB "You can't add changes to this team's repository. Ask whoever manages it to let you make changes."; es-ES "No puedes añadir cambios al repositorio de este equipo. Pide a quien lo administra que te deje hacer cambios."; fr-FR "Vous ne pouvez pas ajouter de modifications au dépôt de cette équipe. Demandez à la personne qui le gère de vous autoriser à faire des modifications."; de-DE "Sie können dem Repository dieses Teams keine Änderungen hinzufügen. Bitten Sie die verantwortliche Person, Ihnen Änderungen zu erlauben.". Like every `team-sync-*` message it names no Git term (branch, push, pull request). **Open the review**, `team_knowledge.open_review`, and the Team panel's "Waiting for review" line are removed.
+
+```gherkin
+Feature: A refused push said plainly (SM-TW-SY-14)
+
+  Scenario: Error — the host refuses the push
+    Given W's sync state is push_refused
+    Then the side tree shows "You can't add changes to this team's repository. Ask whoever manages it to let you make changes." under W's row
+    And no Open the review button is shown
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-14 — Syncing is controlled from the workspace's menu (SM-TW-SY-15) (decision 116, revision 0.99.10; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("yes, move them to the workspace menu"). **derivedFromHld:** 0.99.10. Source: decision 116. Retires the Team panel's sync button and its ⋯ menu items of SM-TW-SY-1 and SM-TW-SY-3; the workspace-row items of SM-TW-SY-3 stay.
+
+- **SM-TW-SY-15** For a team workspace (`team_workspace` present, state `team`), the workspace's ⋯ menu on its tree row (SM-TW-13), and its right-click menu, hold after **Shared with your team**:
+  1. **Sync with the team now** (`team-sync-now`, icon `sync`), which sends `team_knowledge.sync_now { ws }`; drawn only when the backend answers `team_knowledge.sync_now`. It is disabled, with the status line's own words as its tooltip, while: `busy` is set or `sync.state` is `syncing` (`team-sync-syncing`); `sync.state` is `paused` (`team-sync-paused`); `sign_in_needed` (`team-sync-sign-in`); `push_refused` (`team-sync-push-refused`); `needs_approval` (`team-sync-needs-approval`). In every other state it is enabled.
+  2. **Pause syncing** or **Resume syncing**, as SM-TW-SY-3 states.
+  The Team panel of the Knowledge and Memory pages draws no sync button and no **Sync with the team now**, **Pause syncing** or **Resume syncing** item; it keeps its share and get outcomes (SM-TK-3), the folder offers (SM-TW-SY-5) and **Leave the team workspace**. No new message is added: every word above is already in `screens-fixed.ftl` in the four catalogues.
+
+```gherkin
+Feature: Syncing is controlled from the workspace's menu (SM-TW-SY-15)
+
+  Scenario: Happy path — sync from the workspace menu
+    Given W is a team workspace whose sync state is in_step
+    When the person opens W's ⋯ menu in the side tree and chooses "Sync with the team now"
+    Then team_knowledge.sync_now is sent for W
+
+  Scenario: Edge case — syncing is paused
+    Given W's sync state is paused
+    When the person opens W's ⋯ menu
+    Then "Sync with the team now" is disabled with the tooltip "Paused"
+    And "Resume syncing" is offered
+
+  Scenario: Edge case — the pages keep no sync controls
+    Given W is a team workspace
+    When the person opens W's Memory page
+    Then the Team panel shows no "Sync with the team now" button or menu item
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-14 — A copied folder stays in sight (SM-TW-SY-16) (decision 117, revision 0.99.11; TeamKnowledgeService.md TW-SY-28; ServiceApi.md SVC-TW-SY-8; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("yes, add both documents fixes"). **derivedFromHld:** 0.99.11. Source: decision 117, ADR-141 item 9. Closes the gap that SM-RL-1 and SM-LF-1 drew no row for a team documents folder (WorkspaceService.md WS-SY-1). UX check (`docs/design/ordin-desktop/11-ux-guidelines.md` §4, UX-A14): no new pane, dialog or main action; a team documents folder row looks and acts as a This computer folder's link row, with the folder icon. Evidence read: `apps/desktop/ui/src/lib/shell/DocumentsTreeGroup.svelte`.
+
+- **SM-TW-SY-16 The team documents folders in Documents.** In the Documents group of a workspace tree (`DocumentsTreeGroup.svelte`), when the backend answers `team_knowledge.status`, the group reads it on first drawing and again on `workspace_changed` for that workspace. While `team_workspace` is present:
+  1. **Rows.** When the Documents row is unfolded, one row per `documents_folders` entry is drawn after the links of the top level, in the order given, at the depth of a top-level link row, with icon `folder` and the entry's `name`. Its main action opens the Documents screen of its place (`makeKey(SCREEN_IDS.documents, place_id)`, titled with `name`) and unfolds or folds the place's folders and documents under it (SM-RL-3). Its ⋯ menu and right-click menu hold the root items of SM-FO-1 for its place (**Open**, **New folder…**, **Add files…**, Show in Finder), each drawn as SM-FO-1 states. A team documents folder row is not removable, cannot be moved and takes no dragged link; it takes dropped items as a This computer folder's root does (SM-MV-4).
+  2. **The line that says so.** For each `folders_copied` entry this computer has not put away, one line is drawn under the Documents row, folded or not, in a polite live region: `team-docs-folder-joined` with `name`, followed, when `left_here` is above 0, by `team-docs-folder-left-here` with `count`, and a **Dismiss** button (`team-docs-folder-dismiss`). **Dismiss** puts that line away on this computer: the key `{workspace_id}:{key}` is remembered in browser storage; when storage cannot be read or written, the line stays away until the window is reloaded. No command is sent.
+  3. While `team_workspace` is absent, or the status is answered with an error, neither rows nor lines are drawn and nothing else in the group changes.
+- Messages (four catalogues, `screens-fixed.ftl`):
+  - `team-docs-folder-joined` = `{ $name } is now part of the team workspace.`
+  - `team-docs-folder-left-here` = `{ $count -> [one] One file stayed on this computer. *[other] { $count } files stayed on this computer. }`
+  - `team-docs-folder-dismiss` = `Dismiss`
+
+### Error Table (no new code)
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| `team_knowledge.status` answers an error | no team rows or lines; the rest of Documents unchanged | none | — |
+| Browser storage cannot be read or written | a dismissed line stays away until the window is reloaded | none | — |
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: A copied folder stays in sight (SM-TW-SY-16)
+
+  Scenario: Happy path — the team copy is a row in Documents
+    Given W is a team workspace whose status lists the documents folder "neuralx-miniso"
+    When the person unfolds W's Documents
+    Then a row "neuralx-miniso" is drawn
+    And choosing it opens the Documents screen of its place
+
+  Scenario: Happy path — the copy is said in plain words
+    Given W's status lists "neuralx-miniso" as copied today with left_here 0
+    When W's tree is drawn
+    Then the line "neuralx-miniso is now part of the team workspace." is shown under Documents
+    And no count of files left behind is shown
+
+  Scenario: Edge case — files stayed on this computer
+    Given W's status lists "neuralx-miniso" as copied with left_here 3
+    When W's tree is drawn
+    Then the line ends with "3 files stayed on this computer."
+
+  Scenario: Edge case — the line is put away
+    Given the line for "neuralx-miniso" is shown
+    When the person presses "Dismiss"
+    Then the line is no longer shown for W
+    And no command is sent
+
+  Scenario: Edge case — not a team workspace
+    Given W's status has no team_workspace
+    When the person unfolds W's Documents
+    Then no team documents folder row and no line are drawn
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-14 — The Principles screen says what the team shares (SM-AU-18) (decision 118, revision 0.99.12; TeamKnowledgeService.md TW-SY-29, TW-SY-30; WorkspaceService.md WS-PR-8; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("yes, share the principles and keep the switch personal", then "boundaries must be shared too, same rules as principles"). **derivedFromHld:** 0.99.12. Source: decision 118, ADR-141 item 10. Additive to SM-AU-3; every other rule stays in force.
+
+- **SM-AU-18 A team workspace's Principles screen says what is shared.**
+  1. When the Principles screen opens on a local backend, it reads `team_knowledge.status { ws }` once. While the answer's `team_workspace` is present with `state: "team"`, one line is drawn under the switch, before *Principles*: "Your team shares these principles and boundaries. Whether Ordin decides for you stays your own choice." (`principles-team-shared`).
+  2. For any other workspace, for a server's backend, or when the status read fails, the line is absent and the screen is as SM-AU-3 says.
+  3. A list replaced from the team (TeamKnowledgeService.md TW-SY-30) reaches the open screen through the existing `workspace_changed` reload; unsaved rows are kept as SM-AU-4 says.
+  4. Team activity draws `change: "principles_changed"` with the verb `team-ws-change-principles-changed` "changed the principles and boundaries" (SM-TW-SY-8).
+  5. Catalogue: `screens-fixed.ftl` gains `principles-team-shared` and `team-ws-change-principles-changed`, both in en-GB, de-DE, es-ES and fr-FR. Neither names a company.
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Screens — the Principles screen of a team workspace (SM-AU-18)
+
+  Scenario: Happy path — a team workspace says the lists are shared
+    Given the workspace W is a team workspace that syncs
+    When the person opens Principles for W
+    Then the line "Your team shares these principles and boundaries. Whether Ordin decides for you stays your own choice." is shown under the switch
+
+  Scenario: Edge case — a workspace of one person
+    Given the workspace W is not a team workspace
+    When the person opens Principles for W
+    Then no line about the team is shown
+```
+
+## Amendment 2026-12-14 — Minutes shared one meeting at a time (SM-TW-SY-17) (decision 119, revision 0.99.13; TeamKnowledgeService.md TW-SY-31; ServiceApi.md SVC-TW-SY-9; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("yes, add items 1 to 4 and minutes"). **derivedFromHld:** 0.99.13. Additive to SM-MIN-8.
+
+- **SM-TW-SY-17 Share with the team, per meeting.** On a minutes page (SM-MIN-8), after the line `minutes-kept-on`, the page calls `team_knowledge.minutes_shared { workspace_id }` with the minutes' workspace. When it answers (a team workspace), one checkbox is drawn: **Share with the team** (`minutes-share-with-team`), checked when the minutes' id is in `minutes_ids`, unchecked by default, with the hint `minutes-share-with-team-hint` ("Your team gets these minutes. The recording stays on this computer."). Changing it calls `team_knowledge.share_minutes { workspace_id, minutes_id, shared }`; while the call runs the box is disabled; on success the screen reader hears `minutes-shared-with-team` or `minutes-not-shared-with-team`; an error is shown with `ErrorLine` under the box and the box returns to its earlier state. Any error of `minutes_shared` (not a team workspace, or the build answers no such command) draws no box. The tree row and its menu are unchanged.
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Screens — minutes shared one meeting at a time (SM-TW-SY-17)
+
+  Scenario: Happy path — sharing one meeting
+    Given a minutes page of a team workspace whose minutes are not shared
+    Then "Share with the team" is shown unchecked
+    When the person checks it
+    Then team_knowledge.share_minutes is called with shared true
+
+  Scenario: Edge case — not a team workspace
+    Given a minutes page of a workspace that is not a team workspace
+    Then no "Share with the team" box is shown
+
+  Scenario: Error case — the change is refused
+    Given team_knowledge.share_minutes answers an error
+    When the person checks the box
+    Then the error is shown and the box is unchecked again
+```
+
+
+## Amendment 2026-12-14 — Talking to the agent builder; its descriptions and runs (SM-AB-1 to SM-AB-6) (ADR-142; Approved)
+
+> **Status:** Draft, 2026-12-14; Approved by the user 2026-12-14. Source: RFC 32, HLD ADR-142 (revision 0.99.15). **Mode:** greenfield. **derivedFromHld:** 0.99.15. Follows the UX guidelines (`docs/design/ordin-desktop/11-ux-guidelines.md` §4: one main action per screen). Counterparts: ServiceApi.md SVC-AB-1 to SVC-AB-4.
+
+- **SM-AB-1 Who is speaking.** In the conversation panel a message with author `agent` shows the agent's name above it, in place of "Ordin", and the agent's icon. Ordin's and the person's messages are unchanged.
+- **SM-AB-2 The held bar.** While `conversation_held_changed` names an agent, a bar above the message box reads "Talking to { $agent }" with one button, **Back to Ordin**, which calls `ordin.return_to_ordin`. The bar disappears when the event carries no name.
+- **SM-AB-3 The message box placeholder** reads "Answer { $agent }…" while held, else as today.
+- **SM-AB-4 Descriptions.** The workspace's Documents tree shows saved role and duty descriptions under its results folder as ordinary files; opening one shows its sections, each with a state mark (missing, partly filled, complete).
+- **SM-AB-5 A builder run.** A builder run opens as a task screen showing round *n of cap*, each part with its latest verdict, and — when stopped — the stop reason in plain words and the failing items. The one main action is **Read the report**; a failing criterion offers **Waive** in its ⋯ menu, which asks once "Waive this check? The agent will be accepted without it." before calling `authoring.waive`.
+- **SM-AB-6 Proposals.** An improve run's proposal lists its entries with a tick each; the main action **Apply the ticked changes** calls `authoring.accept_proposal`.
+
+All new strings are localised in the four catalogues (en-GB, de-DE, es-ES, fr-FR). Nothing here mentions a company.
+
+```gherkin
+Feature: SM-AB
+  Scenario: Happy path — the held bar
+    Given the agent builder holds the conversation
+    Then the bar reads "Talking to Agent builder" with a Back to Ordin button
+  Scenario: Edge — return
+    When the person presses Back to Ordin
+    Then ordin.return_to_ordin is called and the bar disappears
+  Scenario: Error — waive confirmation declined
+    Given a stopped run with a failing criterion
+    When the person chooses Waive and declines the question
+    Then authoring.waive is not called
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-15 — The held bar after a reload; where a builder run is opened (SM-AB-7, SM-AB-8) (ADR-142; Approved)
+
+> **Status:** Approved, 2026-12-15. **Mode:** code-evidence. **derivedFromHld:** 0.99.15. Follows the UX guidelines (`docs/design/ordin-desktop/11-ux-guidelines.md` §4: UX-A14, every node has its own actions; UX-A15, choosing opens a screen). Counterparts: ServiceApi.md SVC-AB-1, SVC-AB-5.
+
+- **SM-AB-7 The held bar after a reload (amends SM-AB-2).** Each time a workspace's conversation is read (`ordin.read_conversation`, step 5 of SM-CC-4), the screens also call `ordin.held_conversation` for the workspace: an `agent_name` draws the held bar and the placeholder of SM-AB-3 at once; none removes them. A backend that does not answer the command leaves the bar as the events set it.
+- **SM-AB-8 Where a builder run is opened (completes SM-AB-5).** A builder run is a task of the agent builder. In the workspace tree, under the node of an installed agent whose identifier is `urn:ordin:default:workspaces:agent-builder`, after its task forms, one row per builder run of the workspace (`authoring.builder_runs`, read when the node opens and whenever the workspace changes), drawn with the task icon as "<operation> · <status>" (`builder-run-row`; the operation in plain words, `builder-operation-<operation>`, and the status, `builder-run-status-<status>`). Choosing a row opens the run's screen `builder-run:<run id>` (SM-AB-5) and brings it to the front; it writes nothing to the conversation. No other agent's node reads builder runs.
+
+All new strings are localised in the four catalogues (en-GB, de-DE, es-ES, fr-FR). A skill is called an "ability" in person-facing text, as everywhere in the screens.
+
+```gherkin
+Feature: SM-AB-7, SM-AB-8
+  Scenario: Happy path — the bar after a reload
+    Given the agent builder holds the conversation
+    When the conversation is drawn again after the window reloads
+    Then the bar reads "Talking to Agent builder" before any event arrives
+  Scenario: Happy path — a run from the tree
+    Given the workspace has a stopped build run
+    When the person opens the agent builder's node and chooses "Build an agent · Stopped"
+    Then the run's screen opens in front
+  Scenario: Edge — another agent
+    When the person opens another agent's node
+    Then no builder run is read or drawn
+```
+
+**Gaps:** SM-AB-4's state marks on a saved description are not drawn: a saved description is a Markdown file in the Documents tree, and no command maps that file back to its description's sections. Open until a command does.
+
+## Amendment 2026-12-16 — The chosen agent's action sits in its own row (SM-AL-8) (UX guidelines §4; amends SM-AL-2, SM-AL-7; user decision 2026-12-16; Approved 2026-12-16)
+
+- **SM-AL-8 The chosen row carries the action (amends SM-AL-2, SM-AL-7).** The chosen agent's detail is drawn inside its own row of the list, not as a separate section below the list, and does not repeat what the row already shows (the name, the summary, `library-from`). The row draws **Add it** (SM-AL-3) at its trailing edge when the agent is not added and `available` allows it; an added agent draws no **Add it** (its row already carries SM-AL-7's tick and words). Under the row's own lines the chosen row draws, in this order and only when it applies: `library-uses`, the `library-already-added` line, the sentence for an `available` that allows no action, the outcome line of SM-AL-3, the preview's error line, the add's error line, and **Ask Ordin about this agent**. An agent chosen anywhere in a long list therefore has its action beside it, never below the end of the list. *(Found on macOS, 2026-12-16: with a long list, choosing an agent near the top left **Add it** out of sight below the list, and the detail repeated the row.)*
+
+```gherkin
+  Scenario: The chosen agent's Add it is in its row (SM-AL-8)
+    Given the library lists three agents, none added
+    When the person chooses the first
+    Then the first row draws "Add it" and the other rows draw none
+    And the screen draws no second copy of the first agent's summary
+```
+
+## Amendment 2026-12-16 — The Agent builder's interviews on its page (SM-AG-9, SM-AG-10) (user decision 2026-12-16; Approved 2026-12-16)
+
+> **Status:** Approved, 2026-12-16 (user decision 2026-12-16). **Mode:** code-evidence. Follows the UX guidelines (`docs/design/ordin-desktop/11-ux-guidelines.md` §4). Counterparts: ServiceApi.md SVC-AB-1, SVC-AB-6, SVC-AB-7.
+
+- **SM-AG-9 The Interviews section (amends SM-AG-7).** On the page of an installed agent whose identifier is `urn:ordin:default:workspaces:agent-builder`, and on no other agent's page, a section headed "Interviews" (`agent-page-interviews`) lists the workspace's interviews (`authoring.descriptions`), latest first by `updated_at`, read when the page opens and whenever the workspace changes. Each line reads "<title> · <status> · <date>" (`agent-page-interview-line`; the status in words, `agent-page-interview-<interviewing|complete|stopped>`; the date as dates are drawn elsewhere). A line whose interview has a builder run still drafting or reviewing (`authoring.builder_runs`, matched by SVC-AB-6's `description`) also reads "Build not finished" (`agent-page-interview-unfinished`). With none, the section reads "No interviews yet." (`agent-page-no-interviews`). Choosing a line shows the interview in place under it (`authoring.description`): one heading per section (`agent-page-interview-section-<key>`), each current item (not superseded) as a bullet, and "Nothing yet." (`agent-page-interview-section-empty`) for a section with none; choosing the line again closes it. The section is drawn only when the backend answers `authoring.descriptions`; the unfinished mark only when it also answers `authoring.builder_runs`.
+- **SM-AG-10 Save as file.** An open interview draws **Save as file** (`agent-page-interview-save`) when the backend is this computer's and answers `authoring.save_description`. It calls `authoring.save_description { workspace_id, description_id }` (SVC-AB-7); on success the screen announces "Saved." (`agent-page-interview-saved`); a cancelled dialog (`DSK_DIALOG_CANCELLED`) shows nothing; any other error is drawn as an error line under the interview.
+
+All new strings are localised in the four catalogues (en-GB, de-DE, es-ES, fr-FR).
+
+```gherkin
+Feature: SM-AG-9, SM-AG-10
+  Scenario: Happy path — the builder's page lists its interviews
+    Given the workspace holds the interviews "Supplier chaser" and "Invoice checker"
+    When the person opens the Agent builder's page
+    Then the section "Interviews" lists both, the latest first
+  Scenario: Edge — another agent's page
+    When the person opens another agent's page
+    Then no interview is read or drawn
+  Scenario: Edge — none
+    Then the section reads "No interviews yet."
+  Scenario: Happy path — read in place
+    When the person chooses "Supplier chaser"
+    Then its sections and items are shown under the line
+  Scenario: Happy path — saved
+    When the person chooses "Save as file" and picks a file
+    Then "Saved." is announced
+  Scenario: Edge — cancelled
+    When the person cancels the save dialog
+    Then nothing is shown
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-16 — A passed run's main action is Add to my agents (SM-AB-11 to SM-AB-13) (ADR-145; Approved by the user 2026-12-16)
+
+- **SM-AB-11 Add to my agents.** On a builder run's screen (SM-AB-5) whose operation is `build` or `fix` and status `passed`, the one main action is **Add to my agents** (`builder-add-to-my-agents`); **Read the report** moves to the ⋯ menu. While it runs, a quiet status line (`builder-adding`). On success the line reads "<agent> is in My agents and in this workspace." (`builder-added`) with **Open** (opens the agent's page); with `instance: None`, "<agent> is in My agents. Finish adding it on its page." (`builder-added-finish`) with **Open**. A refusal draws its sentence under the button. Pressing it again after a later fix run offers the update as for any agent.
+- **SM-AB-12 Publish….** The run's ⋯ menu has **Publish…** (`builder-publish`): it lists the agent repositories the person can publish to; choosing one calls `authoring.import_run` and opens the draft (`agent-draft:<id>`), whose **Publish** is unchanged. With none, the menu item opens a sentence "To publish, add an agent repository you can publish to." (`builder-publish-none`) with **Open Settings** (Settings › Agent repositories).
+- **SM-AB-13 Open folder.** The run's ⋯ menu has **Show in folder** (`builder-show-folder`), which reveals the run's folder (`files.show_in_folder`).
+- One main action per screen and menus for the rest (UX guidelines §4).
+
+
+## Amendment 2026-12-17 — Show in folder on every run (SM-AB-14) (UX guidelines §4; amends SM-AB-13; user decision 2026-12-17; Approved 2026-12-17)
+
+- **SM-AB-14 Show in folder on every run.** Every builder run's screen (SM-AB-5, SM-AB-6), whatever its status, keeps its one main action and has a ⋯ menu with **Show in folder** (`show-in-finder` on macOS, `show-in-folder` elsewhere), which calls `authoring.show_run_folder` (SVC-AB-10). **Read the report** is in the same menu whenever it is not the main action. A run whose folder is not on disk yet draws "This run's folder isn't there yet. It appears once the builder writes the agent's first files." (`builder-run-folder-missing`) under the actions; any other refusal draws its sentence there.
+
+
+## Amendment 2026-12-17 — Builder runs on the Agent builder's page, not in the tree (SM-AB-15) (UX guidelines §4: UX-A14; amends SM-AB-8 and SM-AG-9; user decision 2026-12-17; Approved 2026-12-17)
+
+The person, on seeing builder runs listed under the Agent builder in the side tree among its tasks: "they are not tasks and should not be there".
+
+- **SM-AB-15 Where builder runs are listed (amends SM-AB-8, SM-AG-9).** The workspace tree draws no builder runs: the agent builder's node lists its task forms only, and the tree does not read `authoring.builder_runs`. The runs are listed on the Agent builder's page, in its Interviews section (SM-AG-9), from the same `authoring.builder_runs` read: under each interview line, the runs whose `description` is that interview, newest first by `updated_at`, each line reading "<date and time> · <operation> · <status>" (`agent-page-run-line`; the date with the time as dates are drawn elsewhere, the operation `builder-operation-<operation>`, the status `builder-run-status-<status>`) followed by **Open** (`agent-page-run-open`), which opens the run's screen `builder-run:<run id>` (SM-AB-5) and brings it to the front. An interview with more than 3 runs shows the latest 3 and **Show all <n>** (`agent-page-runs-show-all`), which shows them all and becomes **Show fewer** (`agent-page-runs-show-fewer`). Runs with no `description` are listed the same way after the interviews under the heading "Other runs" (`agent-page-other-runs`). The "Build not finished" mark of SM-AG-9 is replaced by the outcome of the interview's latest run: a `build` or `fix` run with status `passed` reads "Ready to add" (`agent-page-interview-ready`); any other reads "Latest run: <status>" (`agent-page-interview-latest`); an interview with no run carries no mark. The page keeps its one main action; **Open** is a quiet link on each line.
+
+All new strings are localised in the four catalogues (en-GB, de-DE, es-ES, fr-FR).
+
+```gherkin
+Feature: SM-AB-15
+  Scenario: Happy path — runs under their interview
+    Given an interview with a stopped build run and a later passed fix run
+    When the Agent builder's page is drawn
+    Then the interview reads "Ready to add" and lists the fix run before the build run, each with Open
+  Scenario: Happy path — Open
+    When the person chooses Open on a run
+    Then the run's screen opens in front
+  Scenario: Edge — more than three runs
+    Given an interview with four runs
+    Then three are listed with "Show all 4", and choosing it lists all four
+  Scenario: Edge — a run with no interview
+    Then it is listed under "Other runs"
+  Scenario: Edge — the tree
+    When the agent builder's node is opened in the side tree
+    Then no builder run is listed and no builder runs are read
+```
+
+## Amendment 2026-12-17 — Only the newest passed run offers Add to my agents (SM-AB-16) (amends SM-AB-11 and SM-AB-15; user decision 2026-12-17; Approved 2026-12-17)
+
+The person pressed **Add to my agents** on an older passed build, not on the newer fix, and Ordin tried to install the older, faulty files.
+
+- **SM-AB-16 The newest passed run is the one to add (amends SM-AB-11, SM-AB-15).** Runs are grouped as SM-AB-15 lists them: the runs of one interview, and the runs with no `description` ("Other runs"), which carry no agent identity in `authoring.builder_runs` and so form one group. In each group, only the newest passed `build` or `fix` run — by `updated_at`, then id — is the one to add. On the Agent builder's page, each run line reads "<date and time> · <short id> · <operation> · <status>" (`agent-page-run-line`), the short id being the first 8 characters of the run's id, and only the run to add is followed by "Ready to add" (`agent-page-interview-ready`); an older passed run shows its status only. The run's screen (SM-AB-5) reads `authoring.builder_runs` for its workspace: when a newer passed `build` or `fix` of the same group exists, **Add to my agents** is not offered, the main action is **Read the report**, and the line "A newer run, <short id>, has passed. Add the agent from that run." (`builder-run-newer`) is drawn under the status. A failed read leaves the screen as SM-AB-11 draws it; the service refuses an older run's add in any case (AuthoringService AB-MY-5).
+
+All new and changed strings are localised in the four catalogues (en-GB, de-DE, es-ES, fr-FR).
+
+```gherkin
+Feature: SM-AB-16
+  Scenario: Happy path — only the newest passed run is ready to add
+    Given an interview with a passed build run and a later passed fix run
+    When the Agent builder's page is drawn
+    Then each run line shows its short id, and only the fix run reads "Ready to add"
+  Scenario: Edge — the older run's screen
+    When the build run's screen is opened
+    Then Add to my agents is not offered and the screen names the fix run's short id
+  Scenario: Error — an older run's add is refused by the service
+    When the add is asked for the build run anyway
+    Then Ordin says a newer run has passed, naming its short id, and nothing is added
+```
+
+## Amendment 2026-12-17 — The person's message shows the moment it is sent (SM-CV-5) (amends SM-CV-1; user report 2026-12-17; Approved 2026-12-17)
+
+The person, on sending after a long break: "when I type a prompt the prompt does not immediately appear in the conversation window, instead 'ordin is working...' is shown and after a while the prompt appears". After a break, Ordin summarises the earlier conversation before it records the person's message (OrdinHost.md OH-BRK-1), and SM-CV-1 drew the person's bubble only from that record.
+
+- **SM-CV-5 The sent message shows at once (amends SM-CV-1).** When `ordin.send_message` answers `accepted: true`, the sent text is drawn at once at the end of the conversation items, above the working line, as the person's bubble exactly as SM-CV-1 draws it (`conv-pending-message`). Messages sent before Ordin records them are each drawn, in the order sent. Each one goes when Ordin's record of it is drawn: the n-th waiting message goes once n more of the person's `message` items have been drawn than when the first of them was sent, so no text is drawn twice. All of them go when another conversation tab is shown or the conversation is cleared. A send that is refused or fails draws nothing.
+
+```gherkin
+Feature: SM-CV-5
+  Scenario: Happy path — the message shows before Ordin records it
+    When the person sends "Where were we?" and Ordin accepts it
+    Then the conversation shows that text as the person's bubble at once
+    When Ordin's record of the message is drawn
+    Then the text is shown once
+
+  Scenario: Edge case — two messages sent quickly
+    When the person sends "First" and then "Second" before Ordin records either
+    Then both show, "First" above "Second"
+
+  Scenario: Error case — a refused send shows nothing
+    When the person sends "Hello" and Ordin refuses it
+    Then no bubble for "Hello" is drawn
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-17 — The memory banner (SM-MW-1) (ADR-147; UX guidelines §4 one main action; Approved by the user 2026-12-17)
+
+- **SM-MW-1 The memory banner.** Drawn above every screen, beside the recording indicator, from the local backend's last `memory_alert` (ServiceApi.md SVC-MW-1); `clear` removes it, as does **Hide**. It takes no focus and is announced once (`role="status"`). Words by `level` and `unit.kind`:
+  - `high`, `agent_session`: `memory-high-agent` "Ordin is using a lot of memory ({ $total } MB). Most of it is the agent { $agent } ({ $mb } MB)." Main action **Stop the agent** (`memory-stop-agent`) calls `runs.stop { run_id }`; a refusal shows under the banner with ErrorLine.
+  - `high`, `helper`: `memory-high-helper` "Ordin is using a lot of memory ({ $total } MB). Most of it is a program Ordin started, { $name } ({ $mb } MB). If it keeps growing, Ordin stops it before your computer runs out of memory." No stop button.
+  - `high`, `ordin`: `memory-high-ordin` "Ordin is using a lot of memory ({ $total } MB). Quitting and opening Ordin again frees it." No stop button; Ordin is never stopped from the banner.
+  - `critical_stopped`, `agent_session`: `memory-stopped-agent` "Your computer was running out of memory, so Ordin stopped the agent { $agent } ({ $mb } MB)."
+  - `critical_stopped`, `helper`: `memory-stopped-helper` "Your computer was running out of memory, so Ordin stopped { $name } ({ $mb } MB)."
+  - **Hide** (`memory-hide`) on every form. Strings in en-GB, es-ES, de-DE and fr-FR.
+
+```gherkin
+Feature: SM-MW-1
+  Scenario: Happy path — stop the growing agent
+    When memory_alert level high names the agent "Researcher"
+    Then the banner names "Researcher" and Stop the agent calls runs.stop with its run
+  Scenario: Edge — a helper has no stop button
+    When memory_alert level high names the program "node"
+    Then the banner names "node" and shows no stop button
+  Scenario: Error — the stop is refused
+    When runs.stop is refused
+    Then the refusal shows under the banner and the banner stays
+  Scenario: Edge — clear removes it
+    When memory_alert level clear arrives
+    Then no banner is drawn
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-18 — Web links in Markdown text are links that show where they go (SM-WBL-1 to SM-WBL-3) (amends *Rules from the HLD the module enforces on screen*, SM-KN-1 and **Where a link goes**; user decision 2026-12-18; Approved 2026-12-18)
+
+The person decided that a web link in text Ordin draws must be explicit and followable. A knowledge page's source cell `[Technology Radar FAQ](https://www.thoughtworks.com/radar/faq)` was drawn as "Technology Radar FAQ" alone, with no way to see or open the address.
+
+This amendment replaces, **for web links only**, the sentence "links are only `ContentRef`s, never URLs (2C §7)" in *Rules from the HLD the module enforces on screen*; the sentences of **Where a link goes** (secscan F3) "A link is still never an element the person can follow (2C §7). Outside an approval's content view a link is drawn as its words only, as before."; and, in SM-KN-1, "a web address … is drawn as its words only (**Where a link goes**), opens nothing". Every other link keeps those rules unchanged.
+
+- **SM-WBL-1 A web link shows where it goes.** In Markdown text drawn by `MarkdownView` (documents, messages, results, previews, an approval's content view) and on a knowledge page, a Markdown link `[words](target)` whose target is an absolute `http:` or `https:` address with a host, of at most 2,048 bytes, is drawn as a link element (`<a>` with `href` set to the target and `rel="noopener noreferrer"`), reachable with the keyboard. Its visible text is the words, a space and the full address in brackets: "Technology Radar FAQ (https://www.thoughtworks.com/radar/faq)". When the words are empty or are the address itself, the address is shown once. The text is drawn by text interpolation only; nothing is set as HTML. Any other target (a relative path, `javascript:`, `file:`, `data:`, `mailto:` or any other scheme) is drawn as before: its words only, or `words (target)` as text in an approval's content view, and is never an element the person can follow. A bare address in text that is not a Markdown link stays text.
+- **SM-WBL-2 Following a web link.** A click on the link, or Enter while it has focus, prevents the window's own navigation and calls `app.open_link { url }` (OrdinDesktop.md DSK-OL-1) on the local backend, which opens the address in the person's default browser. A middle click does nothing. When the command is refused, its sentence is shown with ErrorLine under the text (on a knowledge page, in the page's error line); nothing else changes.
+- **SM-WBL-3 Knowledge pages.** On a knowledge page a Markdown link kept as a page link (SM-KN-1) stays a page link; a web link is drawn as SM-WBL-1 says and is not listed under **Links on this page**; any other link stays its words only.
+
+```gherkin
+Feature: Web links in Markdown text (SM-WBL)
+
+  Scenario: Happy path — the address is shown and the link opens in the browser (SM-WBL-1, SM-WBL-2)
+    Given a knowledge page whose source cell is "[Technology Radar FAQ](https://www.thoughtworks.com/radar/faq)"
+    Then the cell shows "Technology Radar FAQ (https://www.thoughtworks.com/radar/faq)" as one link
+    When the person clicks it
+    Then app.open_link is called with that address and Ordin's window stays where it is
+
+  Scenario: Edge — the words are the address (SM-WBL-1)
+    Given the text "[https://example.com/x](https://example.com/x)"
+    Then the link shows "https://example.com/x" once
+
+  Scenario: Error — a link that is not a web address is never followable (SM-WBL-1)
+    Given the text "[notes](docs/notes.md) and [run](javascript:void0)"
+    Then "notes" and "run" are drawn as words and no link element is drawn
+
+  Scenario: Error — the browser does not open (SM-WBL-2)
+    Given app.open_link is refused with CRED_BROWSER_FAILED
+    When the person clicks a web link
+    Then the refusal's sentence is shown under the text
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-18 — Connecting LeanIX, agent permission, change cards (SM-LX-1 to SM-LX-4) (ADR-148; Approved; SM-LX-1 superseded by SM-LX-5, ADR-149)
+
+> Approved by the user 2026-12-18. derivedFromHld: 0.99.18. ADR-148; 11 §5.13a (UX-A110). Shown only in builds with `leanix`. **Amended 2026-12-22 (plan 45 FU-014 catch-up; Approved by the user 2026-12-22):** SM-LX-2 places **LeanIX access…** in the agent page's ⋯ menu only (user decision 2026-12-22); SM-LX-3 names the content label "See the changes"; SM-LX-4 names the state words; SM-LX-5 names the address placeholder's catalogue string.
+
+- **SM-LX-1** *Superseded 2026-12-18 by SM-LX-5 (ADR-149): one address field and the LeanIX sign-in window; no token field.*
+- **SM-LX-2 An agent's LeanIX permission.** In a workspace, the ⋯ menu of an agent's page (SM-AG-8) gains **LeanIX access…**, offered only while LeanIX is connected; the side tree's row menu does not offer it (user decision 2026-12-22). The item's catalogue string is `agent-leanix-access`. It opens a choice of **No access**, **Read LeanIX** and **Read and ask to change LeanIX**, and calls `leanix.set_access`. The agent's card in the workspace shows "LeanIX: read" or "LeanIX: read and ask to change" when set.
+- **SM-LX-3 Change cards.** A LeanIX change card is a standard approval card built from the request of LeanixService.md §6. It needs no new card layout. The card's content label is **See the changes** (one of the Approval Service's fixed labels), and it opens the patches as text; the card's `changes` text is at most 1,000 characters (LeanixService.md §6).
+- **SM-LX-4 Changes list.** Settings › LeanIX, once connected, shows **Recent changes** for the open workspace from `leanix.changes`, as rows of the form "Change Customer Analytics · Applied" (`settings-leanix-change-row`, `{ $what } · { $state }`). The state words come from the catalogue strings `settings-leanix-change-state-<state>` and read, in en-GB: `waiting_for_you` "Waiting for you", `applying` "Applying", `applied` "Applied", `rejected` "Rejected", `expired` "Expired", `refused` "Refused", `not_sent` "Not sent", `unknown_outcome` "Not known". A change in `refused` or `not_sent` shows its reason sentence and **Try again** (`leanix.try_again`). One in `unknown_outcome` shows "ordin can't tell whether LeanIX made this change. Check it in LeanIX before asking again." with no button.
+
+```gherkin
+Feature: LeanIX screens (SM-LX-1 to SM-LX-4)
+
+  Scenario: Edge case — access is offered only when connected
+    Given LeanIX is not connected
+    Then an agent's actions menu has no "LeanIX access…"
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-18 — Connecting LeanIX through the sign-in window (SM-LX-5) (ADR-149; Approved; amended 2026-12-21 by ADR-150, Approved 2026-12-21)
+
+> Approved by the user 2026-12-19; **amended 2026-12-21 (ADR-150; Approved by the user 2026-12-21, derivedFromHld: 0.99.21)**: the first-connect line under the Not connected state and one Gherkin scenario; the sentence about the pass no longer says it is never saved, because the sign-in window keeps it in its own storage. derivedFromHld of the rest: 0.99.19. ADR-149; 11 §5.13a (UX-A110, amended). Replaces SM-LX-1. Shown only in builds with `leanix`. SM-LX-2 to SM-LX-4 stand.
+
+- **SM-LX-5 Settings › LeanIX.** The panel reads `leanix.status` when it opens and after every `leanix.*` command it sends. It has one main action at a time.
+  - **Not connected.** One field, **LeanIX address**, with the placeholder "https://xx-1.leanix.net/AcmeWs/dashboard" (catalogue string `settings-leanix-address-placeholder`, so it follows the active locale, SA-I18N-01) and the hint "Copy the address of any LeanIX page you use in your browser." Below it: "Ordin opens LeanIX in a window so you can sign in as you do in your browser. Ordin never shows your LeanIX pass or gives it to an agent, uses LeanIX only for the tools you allow, and every change waits for your approval." The main action **Connect LeanIX** is enabled once the field is not empty, and calls `leanix.connect { address }`. There is no token field anywhere.
+  - **Before the first connect (ADR-150 decision 4).** In the Not connected state, a second line sits under the hint, so the person reads it before pressing **Connect LeanIX**: "Your organisation may email you that a new app signed in to LeanIX. That's Ordin's sign-in window." It is not shown in the Connected or Needs sign-in state. Ordin does not change the sign-in window's user agent (OrdinDesktop.md DSK-LX-2 step 10). The catalogue text follows the active locale (SA-RECON-03).
+  - **Waiting.** While `leanix.connect` or `leanix.sign_in_again` runs, the button reads "Waiting for you to sign in…" and is disabled, with the line "Sign in to LeanIX in the window that opened." The window is the desktop program's (OrdinDesktop.md DSK-LX-2).
+  - **Errors** show the registry sentence (EH-LX-1, EH-LX-2): `LEANIX_ADDRESS_INVALID` beside the address field; `LEANIX_SIGN_IN_CANCELLED`, `LEANIX_SIGN_IN_FAILED`, `LEANIX_WINDOW_UNAVAILABLE`, `LEANIX_ALREADY_CONNECTED` and `LEANIX_UNAVAILABLE` under the button. The field keeps what the person typed.
+  - **Connected.** The panel shows "Connected to <workspace>" (for example "Connected to AcmeWs") and, in smaller text, the host ("xx-1.leanix.net"), with **Disconnect…** in the panel's ⋯ menu and the **Recent changes** of SM-LX-4. Disconnect asks "Disconnect LeanIX? Agents lose the LeanIX tools until you connect again, and Ordin forgets your LeanIX sign-in on this computer." with **Disconnect** and **Cancel**, then calls `identity.sign_out` and `leanix.disconnect`, which removes the sign-in window's stored sign-in. A `LEANIX_WINDOW_UNAVAILABLE` answer shows its sentence after the panel returns to **Not connected**.
+  - **Needs sign-in** (`needs_sign_in` true). The panel shows "Your LeanIX sign-in has ended. Sign in again to carry on." and the workspace name; the main action is **Sign in again**, which calls `leanix.sign_in_again`. The sign-in window opens only when the person presses it; nothing opens it by itself.
+  - No person-facing text on the panel mentions a token, a key or a company.
+
+```gherkin
+Feature: Connecting LeanIX through the sign-in window (SM-LX-5)
+
+  Scenario: Happy path — one address field, then the workspace name
+    Given Settings › LeanIX with LeanIX not connected
+    Then the panel shows exactly one input, "LeanIX address", and the button "Connect LeanIX"
+    When the person enters "https://xx-1.leanix.net/AcmeWs/dashboard" and presses Connect LeanIX
+    Then leanix.connect is called with that address
+    And the button reads "Waiting for you to sign in…" until it answers
+    When leanix.connect answers workspace "AcmeWs" on host "xx-1.leanix.net"
+    Then the panel shows "Connected to AcmeWs"
+
+  Scenario: Happy path — before the first connect the panel tells the person about their organisation's email
+    Given Settings › LeanIX with LeanIX not connected
+    Then the panel shows "Your organisation may email you that a new app signed in to LeanIX. That's Ordin's sign-in window." under the hint of "LeanIX address"
+    And when the panel shows "Sign in again" or "Connected to AcmeWs" the line is not shown
+
+  Scenario: Edge case — the sign-in has ended
+    Given leanix.status answers needs_sign_in true for workspace "AcmeWs"
+    Then the panel shows "Your LeanIX sign-in has ended. Sign in again to carry on."
+    And the main action is "Sign in again"
+    When the person presses Sign in again
+    Then leanix.sign_in_again is called once
+
+  Scenario: Error path — a bad address is shown beside the field
+    When leanix.connect answers LEANIX_ADDRESS_INVALID
+    Then the registry sentence for LEANIX_ADDRESS_INVALID appears beside "LeanIX address"
+    And the field still holds what the person typed
+
+  Scenario: Happy path — disconnecting forgets the sign-in
+    Given LeanIX connected to "AcmeWs"
+    When the person chooses Disconnect… and confirms
+    Then identity.sign_out and then leanix.disconnect are called
+    And the panel shows the address field again
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-22 — Register view, widgets and team server screens (SM-RG-1 to SM-RG-7, SM-TSV-1 to SM-TSV-3) (ADR-151; Approved)
+
+> Approved by the user 2026-12-22. derivedFromHld: 0.99.23. ADR-151 (decision 128). UX: 11 §5.13a entries *The architecture register* and *Team server carrier*, UX-A111.
+
+- **SM-RG-1** **Register** screen, opened from **Architecture** in the workspace tree (SM-RG-11; *amended 2026-12-25: before, from the side rail*) under build switch `register`. Content: the element list widget. One main action: **Publish**, shown when a team is connected and `RegisterStatus.changes > 0`. ⋯ menu: **Pull from the team server**, **Connect to a team…**, **Declare an extra field…**, and one entry per connector that registered with the boundary. Header names the tier ("Your draft" or "Shared, revision N") with a switch between them.
+- **SM-RG-2** Twelve widgets: the eight below and the four planning widgets of SM-RG-5 (*amended 2026-12-23: thirteen, with the application portfolio of SM-RG-8; the Matrix reads the `matrix` report, SM-RG-9*). Each is a Svelte component taking a tier and showing it with the revision in its header, reading only through the Service API: **Element list** (sortable, filterable table with draft-state badges), **Element card** (core fields, extra fields, lifecycle, relations, external links, provenance per value; opens in a pane; *added 2026-12-25: each relation names the other element, read with one `register.neighbours` call of depth 1, and shows its id only when that call does not return it, as past the call's 500 relations; opening a card, from the element list or from a widget, moves the focus to it and scrolls it into view once it is drawn*), **Relation graph** (1–3 hops, filter by relation kind), **Landscape map** (capability hierarchy as nested boxes holding supporting applications, coloured by a chosen field), **Lifecycle timeline**, **Matrix** (two core types, cell = relation present or a chosen field), **Report figure** (drills down to an element list), **Change set review** (local changes before a publish or after an import, with **Keep mine**, **Take theirs** and **Edit** per conflicting field). A widget may appear in a conversation block, a report and the register screen.
+- **SM-RG-3** **Publish** opens the change set review with every change selected and a message field; the button reads **Publish N changes**. A refusal lists the conflicting items with **Pull from the team server**.
+- **SM-RG-4** Agent access: a workspace's agent settings gain **Architecture register** with the four levels, worded "No access", "Read", "Read and edit my draft", "Read, edit and ask to publish".
+- **SM-RG-5** Four planning widgets (DR-8 of the register design), each reading its report through `register.report` (RegisterService.md, *Public Interface* report table) and showing its tier and revision in its header:
+  - **Technology radar** (`radar` report): four sectors, one per `radar_quadrant` (Techniques, Tools, Platforms, Languages and frameworks), each with four rings from the centre, Adopt, Trial, Assess, Hold. Each technology component is a numbered mark with its name in the legend list beside the radar. A date field **As of** and an optional date field **Compare with** choose the two dates; with a second date each mark also carries a word, "New", "Moved in", "Moved out" or "Unchanged", never colour alone. Components with ring `none` are left off and counted under the radar ("N components have no ring").
+  - **Roadmap** (`roadmap` report): time runs left to right over a chosen range (**From** and **To** date fields; default: the current year). One lane per objective, chosen from a **Show objectives** multi-select (default all), holds its initiatives as bars from `start` to `end`; below each initiative are the elements it `changes`, each drawn with its lifecycle phases; a `replaces` relation is an arrow from the old element's `phase_out` to the new element's `phase_in`. Undated initiatives are listed under the roadmap.
+  - **Maturity assessment** (`maturity_gap` report): capabilities in their hierarchy, each with a bar for the current score, a marker for the target, the gap as a number, the assessed date, and a trend line with one point per past score. The scores are printed as "L2 Repeatable". Unassessed capabilities are listed apart under "Not assessed". An **Average per level** line shows the report's averages.
+  - **Dependency map** (`dependency_impact` report): starting from one element chosen in the element list or card ("Show dependencies" in the card's ⋯ menu), the elements it depends on (downstream, one side) and the elements that depend on it (upstream, the other side), in layers by distance, up to the report's 6 steps, with a **Steps** control 1–6. Elements are coloured by `criticality` and carry its word; an element that is a single point of failure carries the mark and word "Single point of failure". When the report returns `truncated`, the header says "Showing the nearest 2,000".
+- **SM-RG-6** The **Landscape map** gains a **Colour by** control with four choices: a field (default **Criticality**), **Number of applications** (the duplication heat map), **Number of technology components** and **Maturity gap**. A measure colours each box in five classes with equal-width breaks from 0 to the highest value shown; a legend lists each class's range, each box prints its number, and a box with no value is drawn without colour and says "Not assessed". Selecting a box opens the element list behind its number (the supporting applications, or the technology components they use).
+- **SM-RG-7** (*amended 2026-12-23: these rules also bind the application portfolio and the matrix, SM-RG-10*) Rules for the four planning widgets and the map measures, checked against 11 §4 and UX-A14: they are content in the register screen, so the screen's one main action stays **Publish** (shown only as SM-RG-1 says) and none of the four adds a button that changes the register; their date, range and **Colour by** controls choose what is shown and are fields in the widget's header, not actions; "Show dependencies" is an action of an element and so sits in the element card's ⋯ menu (UX-A14), never as a button on a row; nothing in them approves, sends or publishes; every colour, ring, marker and mark has its word in the legend and in the accessible name of its element, so no meaning rests on colour alone (11 §10); each widget draws at most the 2,000 rows its report returns.
+*(2026-12-24: the three assertions below were numbered SM-TS-1 to SM-TS-3, ids the text size amendment already uses; they are SM-TSV-1 to SM-TSV-3. Their text is unchanged.)*
+
+- **SM-TSV-1** **Share as a team workspace…** asks first "Share through: the team's repository / a team server" when any team server is connected; with none, the dialogue is today's.
+- **SM-TSV-2** A team workspace's details say "Shared through the team's repository" or "Shared through the team server *name*"; its ⋯ menu offers **Move to team server…** or **Move to repository…** to owners only.
+- **SM-TSV-3** Settings › Servers lists team servers with each team and the person's role; **Open a team workspace…** lists a team server's workspaces beside repositories.
+
+```gherkin
+Feature: Register and team screens (SM-RG, SM-TSV)
+
+  Scenario: Happy path — each widget renders a fixture register
+    Given a fixture register of 40 elements
+    Then each of the twelve widgets renders it and names its tier and revision
+
+  Scenario: Drill down from a report figure
+    When the person presses a figure of the inventory report
+    Then an element list opens filtered to that figure's elements
+
+  Scenario: Technology radar places components and marks movement
+    Given technology components in rings and quadrants on two dates, one moved from Trial to Adopt
+    When the radar is shown As of the later date, compared with the earlier
+    Then each component is in its sector and ring, the moved one is marked "Moved in", and components with ring none are counted below the radar and not drawn
+
+  Scenario: Roadmap bars, phases and replacement arrow
+    Given an initiative from 1 Feb to 30 Sep under objective O that changes OLD and NEW, and OLD replaced by NEW
+    When the roadmap is shown for the year
+    Then the initiative's bar runs from its start to its end in O's lane, OLD and NEW show their lifecycle phases, and an arrow runs from OLD's phase-out to NEW's phase-in
+
+  Scenario: Maturity assessment shows score, target, gap and trend
+    Given a capability scored L1 then L2 with target L4, and a capability never assessed
+    Then the first shows a bar at L2, a marker at L4, the gap 2, its assessed date and a trend of two points, and the second is listed under "Not assessed"
+
+  Scenario: Dependency map follows only dependency kinds and marks single points of failure
+    Given a mission-critical application that reaches a database component by one path
+    When the dependency map is shown from that application
+    Then the database component is marked "Single point of failure", elements further than 6 steps are not drawn, and elements linked only by "supports" are not drawn
+
+  Scenario Outline: Landscape map measures
+    Given capability K supported by two applications
+    When Colour by is <choice>
+    Then K's box prints <number> and is coloured in the class holding it, and the legend lists the five classes
+
+    Examples:
+      | choice                    | number |
+      | Number of applications    | 2      |
+      | Number of technology components   | the count of distinct components those applications use |
+
+  Scenario: Edge case — no team connected
+    Then the register screen shows no Publish button
+
+  Scenario: Error path — publish refused
+    When a publish is refused with two conflicts
+    Then the screen lists the two items and offers Pull from the team server
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-25 — Architecture in the workspace tree (SM-RG-11) (Approved)
+
+> Asked for by the user 2026-12-25. derivedFromHld: 0.99.28 (decision 131, UX-A113). Amends SM-RG-1: the side rail entry and the ⋯ menu's **Reports** are removed.
+
+- **SM-RG-11** Under each workspace, after **Agents**, the tree holds **Architecture**, drawn only when the backend answers every command of the Register screen. Its row opens the element list (screen key `register`); its arrow shows and hides seven rows, in this order: **Inventory**, **Landscape map**, **Application portfolio**, **Matrix**, **Technology radar**, **Roadmap**, **Maturity assessment**. Each opens its own screen (`register:inventory`, `register:landscape`, `register:portfolio`, `register:matrix`, `register:radar`, `register:roadmap`, `register:maturity`) whose tab carries the view's name. Every one of these screens has SM-RG-1's header: the tier switch, **Publish** as the one main action on SM-RG-1's conditions, and the ⋯ menu. A view screen draws its one widget and no element list; selecting a figure or a box lists its elements under the widget, with the focus moved to that list, and selecting an element opens its card on the same screen. An unknown view opens the element list. The register is the person's and is the same in every workspace: every screen says "The same register in all your workspaces." The tree row has no count and no actions menu, and nothing in the tree publishes (UX-A14). The Inventory names each figure in words ("Technology component · Active"). A component with a ring and no quadrant is listed in the radar's legend as "No quadrant" and is not drawn. When the open tabs outgrow their row, the front tab is scrolled into view.
+
+```gherkin
+Feature: Architecture in the workspace tree (SM-RG-11)
+  Scenario: Happy path — a view opens as its own screen
+    Given a workspace open in the tree and a build with the register
+    When the person opens Architecture and chooses "Technology radar"
+    Then a tab named "Technology radar" opens holding the radar alone, beside the element list's tab
+  Scenario: Edge case — the elements behind a figure
+    Given the Inventory screen
+    When the person selects the figure for applications
+    Then the applications are listed under the figures on the same screen, with the focus on the list
+```
+
+## Amendment 2026-12-26 — Architecture screens laid out again, and editing by hand (SM-RG-12 to SM-RG-15) (Approved)
+
+> Asked for by the user 2026-12-26; approved by the user 2026-12-26. derivedFromHld: 0.99.29 (decision 132, UX-A114). Amends SM-RG-5 (the dependency map is also a screen; the roadmap's **Show objectives** is a single choice, All or one, and its range starts as this year and the next), SM-RG-6 (the first choice of **Colour by** is **Number of applications**; the measures are whole numbers, so the legend names each class by the whole numbers in it and leaves out a class with none, and a box prints its number in words, "4 applications"; "Not assessed" is in the legend only when a box has no value), SM-RG-9 (**Relations** is a list of tick boxes behind one field) and SM-RG-11 (nine rows; the screen's heading). Reports: RegisterService.md RGS-RV-1 to RGS-RV-4.
+
+- **SM-RG-12 Layout.** The architecture screens fill the width of the centre. A screen's heading is its view's name (the element list's is "Architecture register"), with "The same register in all your workspaces." under it. A widget's header holds its title and tier on the left and its fields on the right in one row, each with its label above it and 36 px high; where the heading already names the view, the widget's title is kept for assistive technology only. A chart scales to its column with its legend beside it, and above it where the two do not fit at 24rem each. A chosen element's card opens in a pane at the side, 24rem wide from 62rem of centre width and 28rem from 100rem, and below the view under that; it has a **Close the card** icon. A wide table or drawing scrolls inside its own box, and the matrix and the overlap heat map keep their first row and first column in view. A view with nothing to draw says what would appear there and how to add it. The **Inventory** draws one card per kind of element in use, in the groups Business, Applications and data, and Technology, with the active count, its share of the largest count as a bar, and "N archived" when there are any; the kinds with none are named in one line. The **Landscape map** draws each capability as a box that names up to eight of its applications, each opening its card, and a capability that holds others across the whole row with those inside it. The **Technology radar** names its rings and sectors on the chart. The **Roadmap** has a month axis, a line at today, a column for the names, each phase drawn from its start to the next one's, and a replacement arrow only when both its dates are set. The **Maturity assessment** draws every bar on one L0 to L5 scale with a line for the trend. Selecting a mark, a name or a bar's name in any of them opens that element's card.
+- **SM-RG-13 Adding, changing and deleting by hand**, on "Your draft" only. **Add an element…** is a plus in the screen's header and an entry of its ⋯ menu; it starts from the kind the view shows (landscape map and maturity assessment: business capability; radar: technology component; roadmap: initiative; overlap heat map: technical stack; else application). The element card's header has **Edit** as an icon; its ⋯ menu has **Edit…**, **Add a relation…**, **Show dependencies** and **Delete…**. The form fills the centre with **Save**, the one main action, and **Cancel**; **Publish**, the ⋯ menu and the tier switch are not usable while it is open. It holds the fields of the element's own kind, the lifecycle dates and the declared extra fields; the kind cannot change once the element exists; **Part of** offers the elements of the same kind except the element and those under it. **Save** sends the whole element with the version it was read at (`base`), so a change made meanwhile is refused with its own message and what the person typed stays in the form. After a save the card of the element opens. **Add a relation…** offers only the kinds the catalogue allows for the element, worded from both sides, then the other element. A relation in the card has **Remove the relation to [name]**. **Delete…** asks first, naming the element and how many relations go with it. An element in conflict is not edited here; the change set review settles it (SM-RG-2).
+- **SM-RG-14 Families, models and two maps.** The radar's **Technology family** field shows all components or those of one technical stack; a component no application uses is drawn hollow and says "Not in use yet". The landscape map, the maturity assessment and the overlap heat map have a **Capability model** field when there is a model: All, or one top-level capability with everything that is part of it. **Dependency map** (`register:dependencies`, after the landscape map) draws the elements as boxes in columns by distance with the links between them as arrows that point at what is relied on, upstream on the left; **Start from** chooses the element, first the one most others depend on; every link is also listed in words. **Overlap heat map** (`register:overlap`, after the dependency map) shows **Technologies** (`technology_overlap`: capabilities against families, each cell its count, coloured from 1 to 4 or more, and the components of the chosen cell listed under the map) or **Applications** (`duplication`: the capabilities ranked by their applications, each named).
+- **SM-RG-15 Rows of the workspace tree** are all written the same way, in the size, weight and letter case of a document's row; no group is in capitals.
+
+```gherkin
+Feature: Architecture screens laid out again, and editing by hand (SM-RG-12 to SM-RG-15)
+  Scenario: Happy path — a capability is scored by hand
+    Given the Maturity assessment with one capability not assessed
+    When the person chooses it, chooses Edit, sets current maturity L2 and target L4 and saves
+    Then the assessment draws it at L2 with its target at L4 and its card is open
+  Scenario: Happy path — a relation from the card
+    Given the card of an application on the person's draft
+    When the person chooses Add a relation…, the kind "Supports" to a business capability, and one capability
+    Then the relation is saved from the application to that capability and listed in the card
+  Scenario: Edge case — nothing to draw
+    Given a register with no initiatives
+    When the person opens the Roadmap
+    Then it says what would appear there and how to add it
+  Scenario: Error path — the element changed meanwhile
+    Given an element open in the form and changed by an agent since
+    When the person saves
+    Then the refusal is shown and the form keeps what the person typed
+  Scenario: Edge case — the shared register
+    Given the tier switch on the shared register
+    Then no screen offers to add, change or delete an element
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-23 — Application portfolio view and matrix report (SM-RG-8 to SM-RG-10) (Approved)
+
+> Approved by the user 2026-12-24. derivedFromHld: 0.99.25 (decision 129). Amends SM-RG-2 and SM-RG-7 and changes no other assertion. Reports: RegisterService.md `portfolio` and `matrix` (amendment of 2026-12-23). UX: 11 §4 and UX-A14, as SM-RG-7.
+
+- **SM-RG-8** A fifth planning widget, **Application portfolio** (`portfolio` report), with SM-RG-5's tier and revision header. A square chart with **Business fit** on the vertical axis and **Technical fit** on the horizontal axis, each running Poor, Insufficient, Adequate, Excellent from the origin, divided into four labelled quadrants: **Invest** (top right), **Migrate** (top left), **Tolerate** (bottom right) and **Eliminate** (bottom left). Each assessed application is a numbered mark in the cell of its two fits, named in the legend list beside the chart with its quadrant word; the marks of one cell are laid side by side, never stacked over each other. A mark's shape and colour show its `criticality`, and its legend entry carries the word ("Mission critical"). A date field **As of** (default today) chooses the date. Applications with one or both fits absent are listed under the chart under "Not assessed", each with the fit it has. Selecting a mark or a list entry opens the element card. With SM-RG-2's widgets this makes thirteen.
+- **SM-RG-9** The **Matrix** widget (SM-RG-2) reads the `matrix` report instead of one `register.neighbours` call per row. Its header holds four fields: **Rows** and **Columns** (core types; default application and business capability), **Relations** (a multi-select of the kinds the catalogue allows between the two types; default all) and **Cell shows** (**Relation**, the default, or a field of the columns type). A cell joined by a relation prints its kinds in words ("Supports"), or with **Cell shows** set to a field, that field's value ("Hold"), with "No value" for an empty one; a pair with no relation is blank, and its accessible name says "Not related". When the report returns `truncated`, the header says "Showing the first 200 rows and 200 columns" or "Showing the first 2,000 cells". Selecting a cell opens the row element's card at its relations to that column element.
+- **SM-RG-10** SM-RG-7's rules apply to both widgets: they are content in the register screen, whose one main action stays **Publish**; **As of**, **Rows**, **Columns**, **Relations** and **Cell shows** are fields in the widget's header, not actions; neither widget adds a button that changes the register, approves, sends or publishes; every colour, shape and mark has its word in the legend and in its element's accessible name; each draws at most the rows its report returns.
+
+```gherkin
+Feature: Application portfolio and matrix widgets (SM-RG-8 to SM-RG-10)
+
+  Scenario: Portfolio places applications in quadrants and lists the unassessed
+    Given application A1 with business fit Excellent and technical fit Adequate, and application A2 with business fit Adequate and no technical fit
+    When the application portfolio is shown
+    Then A1 is a numbered mark in the Invest quadrant, named in the legend with the word "Invest"
+    And A2 is listed under "Not assessed" with its business fit
+
+  Scenario: Portfolio shows criticality in words
+    Given a mission-critical application in the Migrate quadrant
+    Then its mark's legend entry and accessible name say "Mission critical"
+
+  Scenario: Portfolio as of an earlier date
+    Given an application moved from Migrate to Invest on 2026-06-01
+    When As of is set to 2026-03-01
+    Then its mark is in the Migrate quadrant
+
+  Scenario: Matrix reads one report
+    When the matrix is shown with rows application and columns business capability
+    Then the widget makes one register.report call with key matrix and no register.neighbours call
+
+  Scenario: Matrix cell shows a field of the column element
+    Given application A uses Technology component T whose ring is Hold
+    When Rows is application, Columns is Technology component and Cell shows is Radar ring
+    Then the cell A × T prints "Hold" and a pair with no relation is blank, named "Not related"
+
+  Scenario: Edge case — matrix over its limit
+    Given 250 applications
+    When the matrix is shown with rows application
+    Then the header says "Showing the first 200 rows and 200 columns"
+
+  Scenario: Neither widget adds an action
+    Then the register screen's one main action is still Publish, and the portfolio and the matrix headers hold fields only
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-24 — Team server screens as built (SM-TSV-4 to SM-TSV-6) (ADR-151)
+
+> Written 2026-12-24 with the code, in the direction code to spec; **approved by the user 2026-12-24**. derivedFromHld: 0.99.24.
+
+- **SM-TSV-4 — when the choice is shown.** The "Share through" choice of SM-TSV-1 and the move of SM-TSV-2 are drawn only when the desktop's own greeting lists the group `team` and at least one connected team server has a team in which the person may share: role `owner` or `member` for sharing, role `owner` for a move. The team is chosen from a list that names each as "*team* · *server*"; with one team it is chosen already.
+- **SM-TSV-5 — who is an owner.** On a team server the owner is the team's `owner`. A repository has no owners, so **Move to team server…** is offered to a person who is `owner` of a team on the destination server, and the Team Carrier checks write access to the repository when the move runs (`TCAR_NOT_OWNER`).
+- **SM-TSV-6 — moving to a repository.** The dialogue takes the address of a repository or of a folder in it. The workspace moves to the repository's default branch; a branch named in the address is not used, as `CarrierRef` holds none.
+
+**Gaps:** None.
+
+## Amendment 2026-12-14 — Embedded pages drawn in place, links offered while typing (SM-KN-OB-1 to SM-KN-OB-7) (ADR-152; UX-A112; decision 130, revision 0.99.27; Approved)
+
+> **Status:** Approved by the user 2026-12-14 ("approve, run /breakdown"). **Mode:** greenfield. **derivedFromHld:** 0.99.27. Source: RFC 33, HLD ADR-152 and UX-A112. Follows the UX guidelines (`docs/design/ordin-desktop/11-ux-guidelines.md` §4: the Knowledge screen's one main action is unchanged; §10: keyboard and screen reader). Counterparts: KnowledgeService.md KS-OB-1 to KS-OB-6 (`PageView.embeds`, `PageLinkView.embed`, `link_targets`, `page_headings`); ServiceApi.md SVC-KOB-1. Replaces item 1's "`![[target]]` is drawn as a link (no embedding)" in the amendment *Page links* (ADR-104). Every other rule of that amendment and of SM-KN-1 stays in force.
+
+### Shared Context (additions)
+
+The generated types `EmbedView`, `EmbedState`, `LinkTarget` and `HeadingView`, and the fields `PageView.embeds` and `PageLinkView.embed`. Vocabulary (11 §2): an embedded page is "from [page]"; never "embed", "transclusion", "vault" or "wiki" on screen.
+
+### Internal Logic (additions to step 9, the Knowledge screen)
+
+- **SM-KN-OB-1 An embedded page drawn in place.** In the page body, a page link whose `embed` is true and whose paired `EmbedView` (by `link_index`) has state `shown` is drawn as a block where the link stands, not inline. The block holds:
+  - a head line `knowledge-embed-from` naming the target page, with the section after `›` when one is named, and an icon button **Open the page** (`knowledge-embed-open`, `i-open`), which opens the target as a link does (at the section when one is named);
+  - the `body_markdown`, drawn by the same Markdown reader as the page (SM-KN-1), with its own `links_out` paired in body order, and its own `embeds` drawn by this rule one level in;
+  - when `truncated`, a closing line `knowledge-embed-truncated` with **Open the page**.
+
+  The block is set apart from the page's own text by an indent and a 2 px rule at its start edge in the theme's muted line colour, and carries `role="group"` with `aria-label` from `knowledge-embed-from`. An embed link that sits inside a paragraph with other text ends the paragraph before the block and starts a new one after it.
+- **SM-KN-OB-2 An embed that is not drawn.** Every other state is drawn inline, in the muted link style of SM-KN-1, with a tooltip:
+  - `missing`: as an unresolved link, `knowledge-link-missing`;
+  - `section_missing`: `knowledge-embed-section-missing`, and activating it opens the target at the top;
+  - `repeated`: `knowledge-embed-repeated`, and activating it opens the target;
+  - `too_deep` and `too_many`: `knowledge-embed-not-shown`, and activating it opens the target.
+- **SM-KN-OB-3 Images stay as written.** An image embed (`![[diagram.png]]`) is not a page link (KS-OB-3) and is drawn as its text, as today.
+- **SM-KN-OB-4 Links offered while typing.** In **Edit**, in the page body's what-you-see editor (SM-NS-4.6), typing `[[` opens a list under the caret, anchored to it. The text typed after `[[`, up to the caret, is the query: each change sends `knowledge.link_targets { workspace_id, query }` at most once every 150 ms, and only the latest answer is drawn. Each row shows `shown`, followed by the `title` in the muted style when the two differ. With no rows, the list shows `knowledge-link-none`. Up and Down move the selection, Enter and Tab choose, Escape closes the list and keeps the typed text, and a pointer press on a row chooses it. Typing `]]`, a line break, or moving the caret outside the brackets closes the list.
+- **SM-KN-OB-5 The text a choice writes.** Choosing a row replaces `[[` and the query with `[[<stem>]]` when `shown` equals `stem`, or else `[[<stem>|<shown>]]`. This is the same form SA-KLINK-05 writes, so links typed here and links rewritten on rename look alike. The caret is left after `]]`.
+- **SM-KN-OB-6 Headings after `#`.** When the text after `[[` holds `#`, the part before the `#` must equal the `stem` of a row from the last answer; that row's page is read with `knowledge.page_headings { page_id }`, once per page while the list is open. The part after the `#` filters the headings by name key prefix. Each row shows the heading text indented by its level. Choosing one writes `[[<stem>#<heading>]]`, or `[[<stem>#<heading>|<shown>]]` when `shown` differs from `stem`. A part before `#` that names no row shows `knowledge-link-none`.
+- **SM-KN-OB-7 Accessible and local.** The list follows the ARIA combobox pattern: the editor carries `aria-expanded`, `aria-controls` and `aria-activedescendant`, the list is a `listbox` and each row an `option`. The number of rows is announced through the shell's live region with `knowledge-link-count`. The list is not drawn when the backend does not answer `knowledge.link_targets`, so a server from before this amendment keeps today's editor. An error from either command closes the list silently; the typed text is kept and nothing else changes.
+
+### Message catalogue rows (en-GB, *chosen here*; localised in the de-DE, es-ES and fr-FR catalogues in the same change)
+
+| Key | en-GB |
+|---|---|
+| `knowledge-embed-from` | From { $page } |
+| `knowledge-embed-open` | Open the page |
+| `knowledge-embed-truncated` | This part is too long to show here. Open the page to read the rest. |
+| `knowledge-embed-section-missing` | { $page } has no heading called { $section } |
+| `knowledge-embed-repeated` | { $page } is already shown above |
+| `knowledge-embed-not-shown` | { $page } isn't shown here. Open it to read it. |
+| `knowledge-link-none` | No page with that name |
+| `knowledge-link-count` | { $count } pages match |
+
+### Error Table (rows added)
+
+| Condition | Behaviour |
+|---|---|
+| `knowledge.link_targets` or `knowledge.page_headings` answers an error or times out | The list closes; the typed text stays; no message is shown |
+| The backend does not answer `knowledge.link_targets` | The list is never opened; typing `[[` works as before |
+
+### Acceptance Criteria (Gherkin)
+
+```gherkin
+Feature: SM-KN-OB — embedded pages and links while typing
+
+  Scenario: Happy path — an embedded section is drawn in place
+    Given a page whose body holds "![[Supplier rates#Review cycle]]" and whose embed has state shown
+    When the page is opened
+    Then a group labelled "From Supplier rates › Review cycle" shows the section's text with an Open the page button
+
+  Scenario: Edge case — a repeated embed is drawn as a muted link
+    Given an embed with state repeated
+    When the page is opened
+    Then it is drawn inline in the muted style with the tooltip "Supplier rates is already shown above"
+
+  Scenario: Error case — an embed of a missing page
+    Given an embed with state missing
+    When the page is opened
+    Then it is drawn as an unresolved link with "No page called Nowhere"
+
+  Scenario: Happy path — choosing a page writes the link
+    Given the person is editing a page
+    When they type "[[sup" and press Enter on the row "Supplier rates"
+    Then the text reads "[[Supplier rates]]" and the caret is after it
+
+  Scenario: Happy path — choosing an other name writes the shown text
+    When they type "[[sup" and choose the row "Supplier Kestrel" for page "Kestrel"
+    Then the text reads "[[Kestrel|Supplier Kestrel]]"
+
+  Scenario: Happy path — choosing a heading
+    When they type "[[Supplier rates#rev" and choose "Review cycle"
+    Then the text reads "[[Supplier rates#Review cycle]]"
+
+  Scenario: Edge case — Escape keeps the typed text
+    When they type "[[sup" and press Escape
+    Then the list closes and the text reads "[[sup"
+
+  Scenario: Error case — the command fails
+    Given knowledge.link_targets answers an error
+    When they type "[[sup"
+    Then no list is shown and the text reads "[[sup"
+
+  Scenario: Accessibility — no violations with the list open
+    When the list is open with three rows
+    Then the automated accessibility check reports no violations
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — Target architectures and reference patterns on the architecture screens (SM-RG-16 to SM-RG-20) (ADR-151; UX-A115; Approved)
+
+> **Status:** Approved by the user 2026-12-26. The reworded sentence of `RGS_SERVER_TOO_OLD` was approved the same day. derivedFromHld: 0.99.30 (decision 133, UX-A115). Amends SM-RG-5 (the roadmap gains a field), SM-RG-11 (two more rows) and SM-RG-13 (the relations the form offers). Data: ServiceApi.md SVC-RG-3; reports `target_gap`, `pattern_check` and `roadmap` of RegisterService.md RGS-TP-9 to RGS-TP-12.
+
+- **SM-RG-16 Two rows and their screens.** After **Maturity assessment**, the tree's **Architecture** holds **Target architectures** (`register:targets`) and **Reference patterns** (`register:patterns`). Each has the header, the tier switch, the line "The same register in all your workspaces." and the layout of SM-RG-12, and **Publish** as its one main action on SM-RG-1's conditions. Each opens as a list: a target with its name, date, state in words ("Draft", "Agreed", "Superseded") and "14 of 22 done"; a pattern with its name, its number of roles and of applications that follow it. A review date in the past reads "Review was due on 1 March 2027". Archived ones are behind **Show archived**. With none, the screen says what would appear and offers how to add it: "A target architecture says what a part of your landscape should look like by a date. Add one to see what is still to do." On "Your draft", **Add a target…** or **Add a pattern…** is a plus in the header and an entry of the ⋯ menu. Forms follow SM-RG-13: **Save** and **Cancel**, `base` sent, typed text kept on a refusal.
+- **SM-RG-17 One target.** Choosing a target opens it on the same screen, with **All targets** to go back. From the top: name, date, state, scope, objectives, its stages on a line by date, each opening its own target; the counts in words ("14 done · 5 planned · 3 not planned"); **Timing problems**, one sentence each ("CRM Classic is to be retired, but Billing still depends on it."); the lines. A line shows its outcome ("Keep", "Introduce", "Change", "Replace", "Retire"), its item, its status in words ("Done", "Planned", "Not planned") with its initiatives, and, where the report gives a reason, "No dates recorded" or "No longer in the register".
+  - The target's ⋯ menu: **Edit…**, **Add a line…**, **Mark as agreed**, **Change back to draft**, **Mark as superseded**, **Archive**, **Delete…**. Only those its state allows are shown; **Add a line…** is hidden while it is agreed.
+  - A line's ⋯ menu: **Edit…**, **Choose initiatives…** (the suggestions first, none ticked), **Mark as done…** (date and note, on a change line without a wanted level), **Add to the register…** (on a proposed element: opens the element form with its type and name; after the save the line names the new element), **Remove the line**.
+  - Below the lines, **Initiatives that serve no agreed target** lists the `unassigned` figure.
+- **SM-RG-18 One pattern.** Choosing a pattern opens its roles, each with its name, "Required" or "Optional", its approved elements and its family; then a table of the applications that follow it against the roles, each cell in words: "Met", "Not approved", "Missing", "Not used", "Exception until 31 March 2027". The first row and column stay in view. Choosing a cell shows the elements behind it, and the reason of an exception. The pattern's ⋯ menu: **Edit…**, **Add a role…**, **Add an application…**, **Archive**, **Delete…**. The ⋯ menu of a cell: **Record an exception…** (reason and end date), **Remove the exception**, and on "Missing" or "Not approved" **Add to a target…**, which offers draft targets only and opens the line form with outcome **Change**, the application, and the note "[role] of [pattern]".
+- **SM-RG-19 Roadmap and relations.** The **Roadmap** gains a field **Target**: "None" (first) or one target. With one chosen, a vertical line with its name and date marks the target and each stage inside the range, a target outside it is named in one line above the axis, and only its initiatives are drawn. The relation form offers the four catalogue rows of RegisterService.md RGS-TP-1, "Improves" worded from both sides. A test reads the relation list the screens hold and the shared catalogue and fails on any difference in rows or order.
+- **SM-RG-20 Rules.** On the shared tier no entry that adds, changes or deletes is shown. Nothing on these screens approves, sends or publishes except **Publish**. No status, result or marker rests on colour alone: each has its word on the screen and in its accessible name. Every action is reached by keyboard, and a table cell's menu by Shift+F10 or the Menu key. A conflict on a record is settled in the change set review with **Keep mine**, **Take theirs** and **Edit** (`register.resolve_planning`). `RGS_SERVER_TOO_OLD` reads "Your team's shared register needs updating before it can hold targets and patterns. Your draft is safe." Every text is in the four catalogues, and none names a company.
+
+```gherkin
+Feature: Target architectures and reference patterns on screen (SM-RG-16 to SM-RG-20)
+  Scenario: Happy path — progress of a target
+    Given a target of 22 lines with 14 met, 5 planned and 3 not planned
+    When the person opens Target architectures and chooses it
+    Then it reads "14 done · 5 planned · 3 not planned"
+  Scenario: Happy path — a gap becomes a line
+    Given an application with a missing role
+    When the person chooses Add to a target… on that cell, a draft target, and Save
+    Then the target has one new line to change that application, with the role and pattern in its note
+  Scenario: Happy path — markers on the roadmap
+    Given a target with two stages, all dated inside the roadmap's range
+    When the person chooses it in Target
+    Then three named markers are drawn, and with "None" the roadmap is drawn as before
+  Scenario: Edge case — nothing yet
+    Given a register with no target
+    When the person opens Target architectures
+    Then it says what would appear there and how to add it
+  Scenario: Edge case — a suggestion is not a choice
+    Given a line with one suggested initiative
+    When the person opens Choose initiatives…
+    Then the suggestion is listed first and is not ticked
+  Scenario: Edge case — keyboard only
+    When a person uses the keyboard alone
+    Then they can add a target, add a line, choose an initiative and record an exception
+  Scenario: Error path — an agreed target
+    Given an agreed target
+    Then Add a line… is not offered and Add to a target… does not list it
+  Scenario: Error path — an older team server
+    When a publish answers RGS_SERVER_TOO_OLD
+    Then the sentence of SM-RG-20 is shown and the draft is unchanged
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — Pictures, order, files and one place for set-up on the architecture screens (SM-RG-21 to SM-RG-30, SM-IB-1) (ADR-151; UX-A116, UX-A117; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.31 (decision 134, UX-A116, UX-A117). Amends SM-RG-1, SM-RG-11 and SM-RG-16 (the ⋯ menus), SM-RG-5 and SM-RG-12 (the maturity trend line; the roadmap), SM-RG-13 and SM-RG-16 (**Save** and **Cancel**), SM-RG-17 and SM-RG-18 (a picture first) and SM-RG-19 (row 31 in the relation form). Data: RegisterService.md RGS-TP-15 to RGS-TP-17, RGS-IO-1 to RGS-IO-6; ServiceApi.md SVC-RG-5, SVC-RG-6.
+
+- **SM-RG-21 A pattern's picture.** One pattern opens with its picture, above the roles and the table of SM-RG-18.
+  - **Blocks.** One block for each role and one named "The application". The shape tells the kind: service, a rectangle; screen, a rectangle with a title bar; data store, a drum; queue, a pipe lying down; gateway, a hexagon; sign-in, a shield; outside system, a cloud. The application is a rectangle with a double outline. A block shows its role's name, its kind in words, and "Required" or "Optional"; an optional one has a dashed outline.
+  - **Connections.** An arrow from `from` to `to`: "calls" a solid line, "sends events to" a dashed line, "stores data in" a double line, "runs on" a dotted line. Its label, or the words of its kind when it has none, stands on the line.
+  - **Layout.** A block with a `place` stands in that cell of a grid of 24 by 24. The others are placed left to right by their distance from the application along the connections, and in a last column "Not connected yet" when there is none. Two blocks never share a cell: the one without a stored place moves to the next free cell below. The same pattern always gives the same picture. A connection does not cross a block it does not join when a free path of at most two bends exists.
+  - **Show for.** A field above the picture: "The pattern" (first) or one of the applications that follow it. With an application chosen, "The application" carries its name and each block its result in words and tone: "Met", "Not approved", "Missing", "Not used", "Exception until 31 March 2027". Choosing a block then shows the elements behind it, as a cell of the table does.
+  - **Legend.** The shapes and lines in use, each with its word.
+  - **In words.** Under the picture, a closed **Connections in words** lists each connection as a sentence: "Service stores data in Customer database".
+- **SM-RG-22 Drawing a pattern.** On "Your draft", with "The pattern" shown:
+  - **Add a block…** is in the pattern's ⋯ menu and replaces **Add a role…**; it opens the role form, which gains **Kind of block**. The first field is the name.
+  - Dragging from a block's edge to another block opens the connection form with both ends filled. Dragging a block moves it to a free cell. By keyboard, a focused block's ⋯ menu has **Connect to…** and **Move**; while moving, the arrow keys move the block one cell, Enter keeps it and Escape puts it back.
+  - The connection form has **From**, **To**, **How** (the four kinds in words) and **Label**, optional. A focused or chosen connection has a ⋯ menu: **Edit…**, **Turn round**, **Remove the connection**.
+  - A block's ⋯ menu: **Edit…**, **Connect to…**, **Move**, **Remove the block**. The application's: **Connect to…**, **Move**. When a block has connections or exceptions, removing it asks first and names how many go with it.
+  - Each act is saved at once, as one record. A refused one is undone on the picture and its sentence is shown.
+  - **Tidy up** in the pattern's ⋯ menu clears every stored place.
+  - A pattern with no role shows "The application" alone and the words "Add a block for each part an application of this kind needs, then connect them."
+- **SM-RG-23 A target's picture.** One target opens with name, date, state and counts, then its picture from `target_view`, then the rest of SM-RG-17.
+  - **Show**: a switch of three, **Today**, **Target** (first) and **Both**. An item keeps its position in all three.
+  - Items are boxes in three columns, "Business", "Applications" and "Data and technology": business_capability, process, organisation, objective and initiative in the first; application, interface and platform in the second; the other types in the third. Within a column, items with a line come first and linked items are kept close.
+  - Each item with a line carries its outcome in words and tone: "Keep", "New", "Change", "Replaced", "Retired"; a replacement reads "New, replaces Billing". In **Both**, what is only in today has a dashed outline and what is only in the target a double one. Other items are quiet and read "Not part of this target". A done line also reads "Done".
+  - A link is an arrow with its kind in words on focus and hover. A taken over link is dashed and reads "Taken over from Billing".
+  - **Show what they connect to**, a tick box, ticked at first, sets `context`. When `truncated`, the picture says "Showing the first 150 items".
+  - Choosing an item that is in the register opens its card. On "Your draft", an item with a line has the line's ⋯ menu.
+  - **In words**: a closed list under the picture names each link.
+  - A target with no line shows no picture and the words and the plus of SM-RG-16.
+- **SM-RG-24 What the forms and menus also hold.** The ⋯ menu of a role in the list of roles has the entries of its block, and that of an application's row has **Remove from this pattern**. The forms of a target and a pattern have **Status**, "Active" or "Archived", so an archived one can come back. The line form offers an element, a relation, or a new item by kind and name. A roadmap whose chosen target has no dated initiative says so and names where to choose one.
+- **SM-RG-25 The roadmap shows what belongs together, and the order.**
+  - Each initiative is a framed group: its name and bar at the top, then "Changes 3 items" with an arrow that folds and unfolds them, and inside the frame the items it changes and its replacement arrows. A field **Show what each one changes**, ticked at first, folds or unfolds all. An item that several drawn initiatives change says "Also changed by [names]" in each.
+  - For each `waits_for` whose other initiative is drawn, an arrow runs from the end of that one's bar to the start of the waiting one's. With a clash of `starts_early` the arrow is dashed in the danger tone and the group says "Starts before [name] ends"; with `undated`, no arrow is drawn and it says "Waits for [name], which has no end date". One that is not drawn is named: "Waits for [name], outside these dates". Without a clash the group says "Waits for [name]".
+  - An initiative that contributes to several objectives is drawn in each lane; its arrows are drawn in the first lane that holds it, and its words in all.
+  - On "Your draft" an initiative's group has a ⋯ menu: **Edit…**, **Waits for…** and **Add what it changes…**, the last two opening the relation form with the kind filled. The relation form words row 31 from both sides: "Waits for" and "Has to end before".
+- **SM-RG-26 The maturity assessment without a trend line.** The trend line is removed. When a capability has an earlier score, the bar carries a hollow mark at the last different one, named in the legend "Earlier score", and the words after the gap read "Up from L1 Initial since 3 March 2026" or "Down from L3 Defined since 3 March 2026", the date being that of the current score's point. With one point they read "First assessed on 3 March 2026". The bar's accessible name and tooltip list every past score with its date.
+- **SM-RG-27 Settings › Architecture register.** A section `architecture-register`, local backend only, after **LeanIX**, listed when the backend answers `register.status`, `register.field_use`, `register.declare_field`, `register.remove_field` and `register.connect_team`. It has two parts.
+  - **Your team.** Without a team: "Your register is on this computer only.", then the teams of this computer's connected team servers to choose from and **Connect**. With one: "Connected to [team] on [server]." and **Change team…**, which keeps the warning of today's dialog. With no team server: "Connect a team server first.", with **Open Servers**, which opens that section.
+  - **Extra fields.** A table by kind of element: label, type of value, values, and "Used by 12 items". **Add a field…** is a plus. A row's ⋯ menu: **Edit…** (label; values may be added) and **Remove…**, which while the field is in use is shown disabled with "Used by 12 items". The form has the fields of today's dialog; the key is filled from the label and can be changed until the field is saved.
+  - **Connect to a team…** and **Declare an extra field…** leave every ⋯ menu of the architecture screens, and their dialogs are removed. **Pull from the team server** is shown in those menus only when a team is connected. The Architecture screens name no settings; the element form, when its kind has no extra field, says "You can add fields of your own in Settings › Architecture register."
+- **SM-RG-28 Export, import and delete.** In the element list's ⋯ menu, below a separator; **Import…** and **Delete…** on "Your draft" only.
+  - **Export…** opens a form with a file name, "Architecture register [date]", and the words "The file holds your whole register in readable form. Keep it as you would any document of yours." Its verb is **Export**. Afterwards: "Saved 214 items to [file]."
+  - **Import…** opens the file chooser, then a page: when the file was made; "38 new · 4 changed · 172 the same"; the new and changed items by name; and the refused ones, each with its sentence. **Also update the 4 changed items** is a tick box, unticked. The words "Nothing is deleted by an import." The verb is **Import 38 items**, counting what will be written, and is disabled at 0. Afterwards the change set review can show what came in.
+  - **Delete…** opens a page with three choices: **Chosen items** (the list with tick boxes and its filters), **Whole kinds** (each kind in use with its count, targets and patterns), and **Everything**. It shows the counts of `register.count_deletion` in words, "Deletes 12 applications and 40 relations", and offers **Export first…**. The verb is **Delete 52 items**. It then asks in a confirmation (UX-A57) with the same numbers; for **Everything** the person also types the number of items. With a team connected it adds "Your team's register does not change until you publish." When the count has changed, the page shows the new numbers and says so.
+  - When more than 2,000 changes wait, the change set review says "Publishes 2,000 of 5,312 changes. Publish again for the rest." and its button reads **Publish 2,000 changes**.
+- **SM-RG-29 Save as PDF…** is in the ⋯ menu of every architecture screen, on both tiers, and saves the view with the fields as they are chosen. On the element list it saves the **register report**. The title is the view's name, or "Architecture register"; `as_of` names the tier, the revision and the date.
+  - Drawn as drawings: landscape map, dependency map, radar, roadmap, maturity assessment, a pattern's picture and a target's; and, each with its table below, the portfolio's quadrants and the overlap heat map (*amended 2026-12-28 at the user's request*). Drawn as tables: inventory, matrix and element list. A target is its facts, the picture as shown, and its lines; a pattern its picture, roles, connections and table of applications. A matrix or overlap map with more than 11 columns is cut into tables of 11 with the row names repeated.
+  - The register report has these sections, each left out when it has nothing: Inventory, Landscape map, Applications, Technology, Roadmap, Target architectures (one section each, not archived), Reference patterns (one section each, not archived), Maturity assessment, Extra fields.
+  - The shapes come from the same layout functions the screen draws with. While it is written the screen says "Saving the PDF…"; afterwards "Saved to [file]."
+- **SM-RG-30 Rules.** SM-RG-20 holds for all of the above: no act on the shared tier except **Export…**, which exports the draft and says so, and **Save as PDF…**; words beside every shape, line and tone; every act by keyboard. A picture is a named region whose blocks and connections are reached with Tab and the arrow keys and read in the order of the words below it. It scrolls inside its own box, with **Zoom in**, **Zoom out** and **Fit** as icon buttons at its corner. A picture of 150 items and 400 links is drawn within 200 ms on the reference machine. Every text is in the four catalogues, and none names a company.
+- **SM-IB-1 Save and Cancel as icons, in the whole of ordin.** The pair that ends a form or an editor is drawn as on the knowledge page: first **Save** or **Done** with the icon `check` in the main colour, then **Cancel** with the icon `remove`. Each keeps its verb as accessible name and tooltip, and Enter and Escape work as before. While a save runs, **Save** is disabled and the form says "Saving…".
+  - On the architecture screens: the element, relation, target, line, block, connection, exception and extra field forms, where **Add** and **Declare** become **Save**.
+  - Elsewhere, today in words: `apps/desktop/ui/src/lib/views/Settings/LanguageScreen.svelte`, `apps/desktop/ui/src/lib/views/Settings/SignIns.svelte` (**Save token**), `apps/desktop/ui/src/lib/views/authoring/WorkflowScreen.svelte`, `apps/desktop/ui/src/lib/views/engineering/ProjectSettings.svelte`, `apps/desktop/ui/src/lib/views/fixed/Memory.svelte`, `apps/desktop/ui/src/lib/views/fixed/TeamPanel.svelte`, `apps/desktop/ui/src/lib/views/mail/EmailDraftView.svelte`, `apps/desktop/ui/src/lib/views/minutes/ObsPasswordField.svelte` and `apps/desktop/ui/src/lib/views/principles/PrinciplesScreen.svelte`.
+  - Unchanged: **Save** in the code editor and on a minutes page, already an icon with its own drawing; a button whose verb is not Save or Done, with the **Cancel** beside it; every confirmation; and the question asked when a screen with unsaved changes is closed.
+  - A test reads every screen's source and fails when a button named Save, Save token or Done is drawn without an icon, or when one of a pair is an icon and the other is not.
+
+```gherkin
+Feature: Pictures, order, files and set-up on the architecture screens (SM-RG-21 to SM-RG-30, SM-IB-1)
+  Scenario: Happy path — a pattern drawn from nothing
+    Given a pattern with no role
+    When the person adds a screen and a data store and connects the application to both
+    Then the picture shows three blocks of three shapes and two arrows, each with its words
+  Scenario: Happy path — an application against the picture
+    Given an application that follows the pattern and lacks the data store
+    When the person chooses it in Show for
+    Then that block reads "Missing" and the others keep their positions
+  Scenario: Happy path — today and target
+    Given a target that replaces Billing by Billing hub
+    When the person changes Show from Today to Target
+    Then Billing is no longer drawn, Billing hub is, and every other item is where it was
+  Scenario: Happy path — what belongs to an initiative
+    Given an initiative that changes three items
+    Then the roadmap draws the three inside its frame, and folding it leaves its bar and "Changes 3 items"
+  Scenario: Happy path — an import shows what it would do
+    Given a file with 38 new and 4 changed items
+    When the person opens it
+    Then nothing has been written and the button reads "Import 38 items"
+  Scenario: Happy path — a register report
+    Given a register with one target and one pattern
+    When the person chooses Save as PDF… on the element list
+    Then the PDF holds a section for each with its picture
+  Scenario: Edge case — an order that does not fit
+    Given B waits for A and starts before A ends
+    Then the arrow is dashed and B's group says "Starts before A ends"
+  Scenario: Edge case — a capability assessed once
+    Then its row reads "First assessed on 3 March 2026" and has no line and no earlier mark
+  Scenario: Edge case — keyboard only
+    When a person uses the keyboard alone
+    Then they can add a block, connect it, move it, and switch a target between Today and Target
+  Scenario: Edge case — no set-up in the views
+    Then no architecture screen's ⋯ menu names a team connection or an extra field
+  Scenario: Error path — a connection that exists
+    When the person draws a second equal connection
+    Then the sentence of RGS_PLANNING_DUPLICATE is shown and the picture is as it was
+  Scenario: Error path — a file of another kind
+    When the person opens a photo's file in Import…
+    Then the sentence of RGS_IMPORT_UNREADABLE is shown and nothing changed
+  Scenario: Error path — deleting everything by mistake
+    When the person confirms Everything without typing the number of items
+    Then the button stays disabled and nothing is deleted
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — Settings › Meeting minutes needs no workspace (SM-MIN-ST-1) (Approved)
+
+> **Status:** Approved by the user 2026-12-26 ("Meeting minutes in settings is empty"). derivedFromHld: 0.99.32 (decision 137). Amends SM-MIN-9.
+
+- **SM-MIN-ST-1** Settings › Meeting minutes reads `minutes.status` with no workspace (ServiceApi.md SVC-MIN-ST-1) and always draws its cards, also before the first workspace exists. When the read fails, the error line shows, with **Try again** when the error offers it; the section never shows its heading alone after an answer.
+
+```gherkin
+Feature: Settings › Meeting minutes needs no workspace (SM-MIN-ST-1)
+  Scenario: Happy path — a new ordin
+    Given an ordin with no workspace
+    When the person opens Settings › Meeting minutes
+    Then Speech model, Recordings and OBS are shown
+  Scenario: Error path — the status cannot be read
+    When minutes.status answers an error whose action is try_again
+    Then its sentence is shown with Try again
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — Named registers on the architecture screens (SM-RG-31 to SM-RG-37) (ADR-151; UX-A118; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.33 (decision 138, ADR-151 note of 2026-12-26 on named registers). Amends SM-RG-11, SM-RG-12 and SM-RG-16 (the line "The same register in all your workspaces." is removed), SM-RG-4, SM-RG-27 and SM-RG-28. Data: RegisterService.md RGS-NR-1 to RGS-NR-9; ServiceApi.md SVC-RG-7, SVC-RG-8.
+
+- **SM-RG-31 The register's name is always in sight.** Under the heading of every architecture screen stands the main register's name, then, when other workspaces use it, "Also used in Payments and Risk". The forms, the change set review, the import page and the delete page show the name in the same place. **Publish**, the ⋯ menu and the tier switch are the main register's.
+- **SM-RG-32 The first time.** In a workspace with no main register, every row under **Architecture** opens one page in place of its view: "Which register does this workspace use?" It offers the person's registers, each with its number of elements and the workspaces that use it, and last **A new register** with a name field, filled with the workspace's name. With one register, that one is chosen at first; with several, none; with none, only the new one is offered. The words: "Everything you add or change here goes to the register you choose. You can change this later." The verb is **Use this register**, the page's one main action. Afterwards the view that was asked for is drawn. Leaving the page stores nothing.
+- **SM-RG-33 Registers in this workspace…** is in the ⋯ menu of every architecture screen and opens a form in the centre, ending in **Save** and **Cancel** (SM-IB-1).
+  - **Main register**: a list of the person's registers and **A new register**, which shows a name field. When it is changed the form says "Changes made in this workspace will go to [name]. The agents here keep their level of access, for that register."
+  - **Also show, to read**: a tick box for each other register, at most four. With four ticked the rest are disabled, with the words "At most four". Under it: "Agents here that may read the register can read these too."
+  - With one register only: "You have no other register to show."
+- **SM-RG-34 Shown registers beside the main one.** A view draws the main register first, then each shown one in a frame of its own, in the order of the form, headed with its name, "Read only" and an arrow that folds it. The view's fields, such as **Colour by** and the dates, are for all frames; a choice that names an item of the main register, such as the roadmap's **Target**, is for the main one only.
+  - In all views but the dependency map, which starts from one chosen element and stays in that element's register. Target architectures and Reference patterns list a shown register's records in its frame, and each opens as SM-RG-17 and SM-RG-18 say, without a menu that changes it.
+  - Each frame has its own counts, legend and empty state. No count, share or colour class adds two registers.
+  - Every item of a frame has its register's name in its accessible name and its tooltip: "Billing, in Group standards". A table has a column **Register** as soon as a register is shown, and the element list's search and filters work on every frame.
+  - A shown register is drawn as it is on this computer; the tier switch does not change it. A frame is read when it is first unfolded, and frames are open at first. One that fails shows its error in its own frame, and the others are drawn.
+- **SM-RG-35 Copy to [main register]…** is in the ⋯ menu of a shown register's element card and of its pattern, and is the only entry there that writes. A confirmation (UX-A57) says "Adds a copy of Billing to Payments programme. The two are not linked: later changes to one do not reach the other." Its verb is **Copy**. Afterwards the copy is opened in the main register with the words "Copied." and, when something was left out, "Left out, because it belongs to Group standards:" with the names.
+- **SM-RG-36 Files, PDF and access.**
+  - **Export…** proposes the file name "[register name] [date]". The import page says "From the register [name]", when the file names one, and "Into [main register]". The delete page and its confirmation name the main register.
+  - **Save as PDF…** saves the frames that are unfolded. Its title is the view's name and the main register's; each shown register is a section with its name and "Read only", its tables have the column **Register**, and each drawing says its register in its words. The register report is of the main register alone.
+  - The agent access choice of SM-RG-4 says under it "For this workspace's main register, [name]. The registers shown beside it can only be read."
+- **SM-RG-37 Settings › Architecture registers**, in place of **Architecture register** (SM-RG-27): a table of all registers with name, number of elements, workspaces and team, and "Not used in any workspace" where that is so. **New register…** is a plus and the section's one main action. Choosing a register opens its **Your team** and **Extra fields**, as SM-RG-27 describes them. A row's ⋯ menu: **Rename…** and **Delete…**.
+  - **Delete…** shows the numbers of `register.contents` in words, "Deletes 214 elements, 380 relations and 6 targets and patterns", the workspaces that use or show it, and the number of changes not published. With a team it adds "Your team's register stays as it is." It offers **Export first…**. The person types the register's name to confirm, and the verb is **Delete this register**. When the numbers have changed, the page shows the new ones and says so.
+  - A team that another register is connected to is listed disabled, with "Used by [name]".
+- **SM-RG-25 (addition).** The relation form opened from an initiative's ⋯ menu brings itself into view and takes the focus; **Cancel** gives the focus back to the initiative. An entry of a ⋯ menu runs when it is chosen with the mouse: pressing it does not move the focus out of the menu, which would close it before the click. *Built 2026-12-26, after the user found that nothing happened.*
+- **Rules.** SM-RG-20 and SM-RG-30 hold for all of the above. A view with one shown register of 5,000 elements is drawn within twice the time of its limit for one. Every text is in the four catalogues, and none names a company. Open screens read `register.workspace` again after `register.set_workspace`, `register.rename` and `register.delete_register`.
+
+```gherkin
+Feature: Named registers on the architecture screens (SM-RG-31 to SM-RG-37)
+  Scenario: Happy path — the first time in a workspace
+    Given one register, "Payments programme", and a new workspace
+    When the person opens Landscape map there and presses Use this register
+    Then the landscape map of "Payments programme" is drawn with that name under its heading
+  Scenario: Edge case — leaving without choosing
+    When the person opens Architecture in a new workspace and closes the tab
+    Then no register was made, and the same question is asked the next time
+  Scenario: Happy path — another register beside it
+    Given a workspace that shows "Group standards"
+    When the element list is opened
+    Then "Billing" stands once in each frame, each row names its register, and each frame has its own count
+  Scenario: Edge case — nothing to change in a shown register
+    Given an element of "Group standards" is open
+    Then its ⋯ menu holds Copy to Payments programme… and neither Edit… nor Delete…
+  Scenario: Happy path — a copy
+    Given an element with a value the main register cannot hold
+    When the person copies it
+    Then the copy opens in the main register and the value left out is named
+  Scenario: Error path — one frame that fails
+    When the report of a shown register answers an error
+    Then its frame shows the sentence and the main register is drawn
+  Scenario: Error path — a team that is taken
+    Given "Payments programme" is connected to the team "North"
+    When the person opens Your team of another register
+    Then "North" is disabled with "Used by Payments programme"
+  Scenario: Error path — a register that changed while the person confirmed
+    When register.delete_register answers RGS_VERSION_STALE
+    Then the page shows the new numbers, says that they changed, and nothing was deleted
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-27 — Architecture principles on the architecture screens (SM-RG-38 to SM-RG-44) (ADR-151; UX-A119; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.37 (decision 139, UX-A119). Amends SM-RG-11 and SM-RG-16 (one more row), SM-RG-17 (a target's page), SM-RG-28 (deleting whole kinds), SM-RG-29 (PDF), SM-RG-50 (where an addition goes), SM-RG-52 (copying) and SM-AU-3 (one line on the workspace's principles). Data: ServiceApi.md SVC-RG-9; report `principle_check` of RegisterService.md RGS-AP-8 to RGS-AP-10. SM-RG-20 and SM-RG-30 hold for all of it.
+
+- **SM-RG-38 The row and the list.** After **Reference patterns**, the tree's **Architecture** holds **Architecture principles** (`register:principles`), with the header, tier switch, register name and layout of the other views, and **Publish** as its one main action on SM-RG-1's conditions.
+  - Under the heading: "Rules for how your architecture is built and changed. What Ordin decides for you in this workspace is set in Principles…, in the workspace's menu."
+  - The list is grouped by area in the order General, Business, Product, Application, Data, Technology, Security, Governance; an area without a principle is not drawn. A row has the code when there is one, name, statement, "Must" or "Should", state in words ("Draft", "Agreed", "Retired") and, when agreed, "3 depart · 1 accepted · 12 not assessed" or "Guidance only". Retired ones are behind **Show retired**.
+  - Two principles with the same code each read "Same code as [name]". A review date in the past reads as on a pattern.
+  - With more than 20 agreed: "You have 24 agreed principles. A set of 10 to 20 is easier to apply."
+  - With none: "An architecture principle is a rule your systems should follow. Add one to see which of them do." On "Your draft", "Add a principle to Payments programme…", with the name of the workspace's register (SM-RG-50), is a plus in the header and an entry of the ⋯ menu.
+- **SM-RG-39 The form.** Its title names the register as SM-RG-50 says. In this order: **Name**, **Statement**, **Area**, **Strength** ("Must: a departure needs an exception", "Should: a departure needs a reason"), **Why**, **What it means in practice** (a list), **How to test it**, **Applies to** (types as tick boxes, then **Only with these tags**), and under **More**: **Code**, **Sources**, **Objectives it serves**, **Patterns that put it into practice**, **Initiatives that do the work**, **Clashes with** (a principle and how to settle it), **Owner note**, **Review on**.
+  - In a new principle, choosing an area ticks that area's types until the person changes a tick; later changes of area leave the ticks. With no type ticked: "Guidance only. It will not be checked against your systems."
+  - On an agreed principle the statement, test, strength and types are shown as text with "This principle is agreed. Change it back to draft to edit its wording." **Save** and **Cancel** follow SM-IB-1; a refusal keeps what was typed and marks the field.
+- **SM-RG-40 One principle.** Choosing a principle opens it on the same screen, with **All principles** to go back. From the top: name, code, area, strength, state and "Agreed on 27 December 2026"; statement; why; what it means in practice; how to test it; its links by name; **Clashes with**, from both sides, each with its note; then **How your systems stand**.
+  - That part starts with the counts in words, then "3 of these were assessed by an agent" when there are any. It has a field **Show**: "Departures" (first when there is one), "Not assessed" or "All". Then a table: item, result, note or reason, date. When rows are cut off: "Showing the first 2,000."
+  - The words of a result: "Follows", "Not relevant", "Accepted until 31 March 2027", "Departs", "Departs, explained", "Not assessed". An ended exception adds "Exception ended on 31 March 2027". An agent's assessment adds "By an agent"; an older one "Made for an earlier wording"; a suggestion "Suggested: follows, because it meets [pattern]"; a second one "Assessed twice". Choosing a row shows both dates, "Assessed on" and "Item last changed on", and opens the element's card.
+  - A guidance-only principle has "Guidance only" in place of this part, and a draft one "The check starts when the principle is agreed."
+- **SM-RG-41 The menus,** on "Your draft".
+  - A principle: **Edit…**, **Mark as agreed**, **Change back to draft**, **Mark as retired**, **Delete…**; only those its state allows. The confirmation of **Delete…** names how many assessments and exceptions go with it.
+  - A row of the table: **Assess…** (result and note), **Confirm as follows** on a suggestion, **Confirm** on an agent's or earlier assessment, **Remove the assessment**, **Remove the second one** when assessed twice; on a must principle **Record an exception…** (reason, last day, initiative that ends it), **Edit the exception…** and **Remove the exception**; on a departure **Add to a target…**, which works as on a pattern's cell, with the note "Departs from [principle]".
+- **SM-RG-42 Where departures are also shown.** An element's card gains **Principles**: each agreed principle that applies to it with its result, departures first, and the row's menu. A target's page gains **Departures from principles**, after **Timing problems**: "Billing departs from Buy before build." The card of an initiative gains the same for the elements it changes. A part with nothing to show is not drawn. None of these writes anything.
+- **SM-RG-43 Change review, PDF, deleting and copying.** The change set review names the new records as the publish card does. **Save as PDF…** on the list gives the principles by area, and on one principle its fields and table; the register report gains the section **Architecture principles**, without retired ones, after Reference patterns. **Whole kinds** in **Delete…** offers principles with their count. The page of **Copy from another register…** (SM-RG-52) has a third list, **Architecture principles**, after **Reference patterns**, each row with its area and state; opened from the screen Architecture principles, that list is first. What was left out is listed by name, and assessments and exceptions as "12 assessments" and "1 exception".
+- **SM-RG-44 The workspace's principles.** Under its title the screen of SM-AU-3 says: "What Ordin should favour when it decides for you in this workspace. Rules for your systems are under Architecture principles." The second sentence is shown only when the backend answers the register's commands and the switch of SM-RG-45 is on.
+
+Every text is in the four catalogues. No result, state or strength is told by colour alone.
+
+```gherkin
+Feature: Architecture principles on screen (SM-RG-38 to SM-RG-44)
+  Scenario: Happy path — from a draft to a check
+    Given a draft principle that applies to applications, with a reason and a test
+    When the person chooses Mark as agreed
+    Then the page shows each application as "Not assessed"
+  Scenario: Happy path — a departure becomes work
+    Given an application that departs from a must principle, and a draft target
+    When the person chooses Add to a target… and Save
+    Then the target has a line to change that application with the note "Departs from Buy before build"
+  Scenario: Edge case — the types of an area
+    Given a new principle
+    When the person chooses Security
+    Then application, interface, data object and IT component are ticked
+    When the person unticks one and then chooses Data
+    Then the ticks stay as they are
+  Scenario: Edge case — a suggestion is not a result
+    Given a suggested application
+    Then it counts as "Not assessed" until the person chooses Confirm as follows
+  Scenario: Edge case — keyboard only
+    When a person uses the keyboard alone
+    Then they can add, agree and assess a principle and record an exception
+  Scenario: Edge case — the shared tier
+    Given the tier "Shared"
+    Then no entry that adds, changes or deletes is shown
+  Scenario: Edge case — copying from another register
+    Given a workspace that uses "Payments programme", and "Group standards" with an agreed principle that has two assessments
+    When the person opens Copy from another register… on Architecture principles, ticks it and presses Copy
+    Then "Payments programme" has it as a draft and the screen says that 2 assessments were left out
+  Scenario: Error path — agreeing without a test
+    When the person agrees a principle that applies to a type and has no test
+    Then the sentence of RGS_PRINCIPLE_INCOMPLETE is shown and the principle is still a draft
+  Scenario: Error path — departs without a note
+    When the person saves "Departs" without a note
+    Then the sentence of RGS_ASSESSMENT_NOTE is shown at the note and what was chosen is kept
+```
+
+- **Performance:** a table of 2,000 rows is drawn within 200 ms on the reference machine.
+
+**Gaps:** None.
+
+## Amendment 2026-12-27 (2) — Switching the register on and off (SM-RG-45 to SM-RG-48) (ADR-151; UX-A120)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.35 (decision 140, ADR-151 note of 2026-12-27 on the register's switch, UX-A120). Amends SM-RG-4 and SM-RG-11 (when they are drawn) and SM-RG-37 (the section). Data: ServiceApi.md SVC-RG-10.
+
+- **SM-RG-45 The switch.** The first thing in **Settings › Architecture registers** is one switch, **Use architecture registers**, over `settings.get` and `settings.change { key: "register.enabled" }`. It is saved as soon as it is changed and asks nothing first. The line under it says what is so now:
+  - On: "Architecture is shown in every workspace. Turning this off hides it and stops agents from using it. Requests to publish that are waiting are withdrawn. Your registers are kept."
+  - Off, with a register on this computer: "Architecture is hidden and agents can't use it. Your registers are kept, and are here again when you turn this on."
+  - Off, with none: "Turn this on to keep a register of your systems and how they connect. It adds Architecture to every workspace."
+  - While it is off the section shows the switch and its line alone: no table, no **New register…**, no **Your team** and no **Extra fields**. The section stays in the list of Settings.
+  - When the change is refused, the switch goes back to the stored value and the refusal's sentence stands under it.
+- **SM-RG-46 What the switch hides.** While it is off, no workspace has **Architecture** in the tree, and an agent's page does not offer the choice of SM-RG-4. The screens read the setting when the tree is drawn and again after every change of the key, so both appear and go without a restart. Until the first answer has come, neither is drawn. Every other place that is drawn only when the backend answers the register's commands also needs the switch to be on.
+- **SM-RG-47 An architecture screen that is open.** When the switch is turned off, each open architecture screen draws, in place of its content, "The architecture register is off." and one action, **Open Settings**, which opens the section of SM-RG-45. A form that was open there is closed and what was typed in it is not kept. When the switch is turned on again, the screen draws its view as when it is first opened. A tab brought back at start does the same.
+- **SM-RG-48 Texts.** Six new texts in the four catalogues; none names a company: `settings-register-switch`, `settings-register-on`, `settings-register-off`, `settings-register-off-none`, `register-off`, `register-off-settings`.
+
+| Condition | Shown |
+|---|---|
+| `settings.get` fails in Settings | The error with **Try again** in place of the switch, and nothing below it |
+| `settings.get` fails for the tree or an agent's page | Neither is drawn; both are read again after the next change |
+| `settings.change` is refused | The switch at its stored value, with the refusal's sentence under it |
+
+```gherkin
+Feature: Switching the register on and off (SM-RG-45 to SM-RG-48)
+  Scenario: Happy path — off
+    Given a register, two workspaces, and the switch on
+    When the person turns the switch off
+    Then neither workspace has Architecture in the tree, an agent's page offers no register access
+    And the section shows the switch and its line alone
+  Scenario: Happy path — on again
+    When the person turns the switch on
+    Then Architecture is in both workspaces and the table lists the register as before
+  Scenario: Edge case — a new computer
+    Given no register and the switch off
+    Then the line under the switch says what turning it on adds
+    When the person turns it on and opens Architecture
+    Then the question of SM-RG-32 is shown
+  Scenario: Edge case — a roadmap that is open
+    Given the roadmap is open in a tab
+    When the switch is turned off
+    Then the tab says that the register is off and offers Open Settings
+    When the switch is turned on
+    Then the tab draws the roadmap
+  Scenario: Error path — the setting cannot be saved
+    Given settings.change answers DSK_PREFERENCES_WRITE_FAILED
+    When the person turns the switch off
+    Then the switch is on, the sentence stands under it, and Architecture is still in the tree
+```
+
+- **Accessibility:** the switch has its words as its name, its line as its description, and its state is announced.
+- **Performance:** the tree reads the setting once for each backend, not once for each workspace.
+
+**Gaps:** None.
+
+## Amendment 2026-12-27 — One register on the architecture screens (SM-RG-49 to SM-RG-53) (ADR-151; UX-A121; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.36 (decision 141, ADR-151 note of 2026-12-27 on one register for each workspace, UX-A121). Withdraws SM-RG-34. Replaces SM-RG-33, SM-RG-35 and SM-RG-36; amends SM-RG-31 and SM-RG-37. SM-RG-32 stays in force. Data: RegisterService.md RGS-OR-1 to RGS-OR-4; ServiceApi.md SVC-RG-11.
+
+- **SM-RG-49 One register, always named.** Every architecture screen shows the workspace's one register and nothing of another. No frame, no "Read only" and no column **Register** is drawn. The words "main register" are on no screen: it is "the register".
+- **SM-RG-50 Where an addition goes.** What adds something says to which register.
+  - The plus of an architecture screen, its tooltip and its entries in the ⋯ menu read "Add an element to Payments programme…", and the same for a target and a pattern.
+  - The form's title reads "Add an element to Payments programme", and the same for a target and a pattern. A form that changes an item keeps its title and shows the register's name under it (SM-RG-31).
+  - The form has no field to choose a register.
+- **SM-RG-51 Change register…** replaces **Registers in this workspace…** in the ⋯ menu of every architecture screen. The form, in the centre, holds one list: the person's registers, each with its number of elements and the workspaces that use it, and last **A new register** with a name field. It ends in **Save** and **Cancel** (SM-IB-1). When another register is chosen the form says "Changes made in this workspace will go to [name]. The agents here keep their level of access, for that register."
+- **SM-RG-52 Copy from another register…** is in the ⋯ menu of every architecture screen, on "Your draft". It is not there while the person has one register only. It opens a page in the centre.
+  1. The page's title is "Copy to [name]", with the workspace's register. Its field **From** lists the other registers by name; with one, that one is chosen, and with several, none.
+  2. Under it stand two lists of the chosen register, each row with a tick box: **Elements**, with the search field, the types and the sorting of the element list, and **Reference patterns**. Opened from the screen Reference patterns, that list is first. A list with no rows says so.
+  3. Above the lists: "3 chosen. They become new items in Payments programme, even where it has one of the same name. Later changes to one do not reach the other." At 100 chosen the other tick boxes are disabled, with the words "At most 100 at a time".
+  4. The page's one main action is **Copy**, disabled while nothing is chosen; **Cancel** closes the page and copies nothing. Nothing is asked again, because a copy can be deleted.
+  5. Changing **From** clears what was chosen.
+  6. Afterwards the screen it was opened from is drawn again with the words "Copied 3 items to Payments programme." When something was left out it adds "Left out, because it belongs to Group standards:" and the names. The number is of the items chosen.
+  7. An error is shown on the page, and what was chosen stays chosen.
+- **SM-RG-53 Files, PDF, access and Settings.**
+  - **Export…** proposes the file name "[register name] [date]". The import page says "From the register [name]", when the file names one, and "Into [name]", with the workspace's register. The delete page and its confirmation name the register.
+  - **Save as PDF…** has as its title the view's name and the register's.
+  - The agent access choice of SM-RG-4 says under it "For this workspace's register, [name]."
+  - In Settings › Architecture registers, a register's workspaces are those that use it. Deleting one names those.
+- **Rules.** SM-RG-20 and SM-RG-30 hold for all of the above. Every text is in the four catalogues, and none names a company. Texts that only the withdrawn rules used are removed from the four catalogues.
+
+| Failure | What the person sees |
+|---|---|
+| `register.copy` answers `RGS_NOT_FOUND` | Its sentence on the page, and the lists are read again; what still exists stays chosen |
+| `register.copy` answers `RGS_REGISTER_UNKNOWN`: the register was deleted meanwhile | Its sentence, and **From** is read again with none chosen |
+| A list cannot be read | The error in the place of that list, with **Try again**; the other list can be used |
+
+```gherkin
+Feature: One register on the architecture screens (SM-RG-49 to SM-RG-53)
+  Scenario: Happy path — adding says where
+    Given a workspace that uses "Payments programme"
+    When the person presses the plus on Application portfolio
+    Then the form's title is "Add an element to Payments programme"
+  Scenario: Happy path — copying three items
+    When the person opens Copy from another register…, chooses "Group standards", ticks two elements and a pattern and presses Copy
+    Then the screen says "Copied 3 items to Payments programme." and names what was left out
+  Scenario: Edge case — one register only
+    Given a person with one register
+    Then the ⋯ menu has no Copy from another register…
+  Scenario: Edge case — another register is chosen halfway
+    Given two elements are ticked
+    When the person changes From
+    Then nothing is chosen and Copy is disabled
+  Scenario: Error path — the copy is refused
+    When register.copy answers RGS_NOT_FOUND
+    Then the page shows the sentence, nothing was copied, and the items that still exist stay ticked
+```
+
+- **Accessibility:** each tick box has the item's name as its name; the number chosen is announced when it changes; after **Copy** the focus is on the words that say what was copied.
+- **Performance:** the element list of the page has the limit of the element list screen.
+
+**Gaps:** None.
+
+## Amendment 2026-12-27 — Enlarging and saving a picture of the register (SM-RG-54 to SM-RG-56) (ADR-151; UX-A122; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.38 (decision 142, UX-A122). Source: the user's request of 2026-12-27 ("the target architecture diagram pane could allow enlargement to be able to see the full diagram and also allow to export as png or similar format (draw.io?)"). Amends SM-RG-21, SM-RG-23 and SM-RG-30. Commands: OrdinDesktop.md DSK-RG-12 and `files.save_export`. Evidence read: `PictureView.svelte`, `picture.ts`, `TargetDrawing.svelte`, `register-document.ts`.
+
+- **SM-RG-54 Enlarge.** The picture of a target and of a pattern has a fourth icon button beside **Zoom in**, **Zoom out** and **Fit**: **Enlarge**.
+  1. It shows the picture over the whole ordin window, under one row with the picture's name, the switch and choices the picture has on its screen, the three zoom buttons, the ⋯ menu of SM-RG-55 and **Close**. It opens as **Fit** draws it.
+  2. **Fit** there may go down to a scale of 0.1, so that the whole picture is seen. On its screen the smallest scale stays 0.3.
+  3. What can be done with the picture on its screen can be done here: choosing a block, its ⋯ menu, and drawing a pattern on "Your draft". An act that opens a form or an element's card closes the enlarged view first.
+  4. **Close** and Escape go back to the screen, with the same block chosen and the focus on **Enlarge**. Escape first closes an open menu.
+- **SM-RG-55 Saving a picture.** The ⋯ menu of the open target or pattern, and of its enlarged view, has **Save as PNG…** and **Save for draw.io…**, after **Save as PDF…**. Both save the whole picture as it is chosen (**Today**, **Target** or **Both**, and with or without what is around it), whatever the zoom, and change nothing in the register.
+  1. The proposed name is "[name] · [register]", with `.png` or `.drawio`. A character that a file name cannot hold becomes `-`.
+  2. **PNG:** the blocks, lines, words, headings and the explanation of the shapes, on white, in the light colours of the PDF (DSK-RG-5) whichever theme is on. It has 2 pixels for each unit of the picture; where a side would be over 8,000 pixels the scale is lowered until it is not. It is saved with `files.save_picture`.
+  3. **draw.io:** one page of uncompressed draw.io XML, saved with `files.save_export`. Each block is one shape with its title and lines as text, its form, its colour and its outline. Each connection is a line that is joined to its two shapes, with its label, its style and its arrow, so it follows a shape that is moved. Headings are text. Every word is escaped; the file holds no link, script or picture, and no id of the register.
+  4. Afterwards the words "Saved." with the file's name stand under the header, as after **Save as PDF…**. A cancelled dialog says nothing.
+- **SM-RG-56 Rules.** SM-RG-30 holds. Both are on both tiers, because they are reads. A picture with no blocks has none of the three. Every text is in the four catalogues, and none names a company.
+
+| Failure | What the person sees |
+|---|---|
+| The file cannot be written (`DSK_SAVE_COPY_FAILED`) | Its sentence under the header; the picture stays as it was |
+| The dialog cannot open (`DSK_PICKER_UNAVAILABLE`) | Its sentence, in the same place |
+| The PNG cannot be drawn, or is over the limit of DSK-RG-12 | "This picture is too large to save as PNG. Save it for draw.io or as a PDF." |
+
+```gherkin
+Feature: Enlarging and saving a picture of the register (SM-RG-54 to SM-RG-56)
+  Scenario: Happy path — the whole picture at once
+    Given a target whose picture has three columns of eleven items
+    When the person presses Enlarge
+    Then the picture fills the window and every item is in view
+    When they press Escape
+    Then the target's page is back and the focus is on Enlarge
+  Scenario: Happy path — a draw.io file that can be worked on
+    When the person chooses Save for draw.io… and a place
+    Then the file holds one shape for each item and one line for each connection
+    And each line names the two shapes it joins
+  Scenario: Edge case — a dark theme and a small zoom
+    Given the dark theme and a zoom of 30 percent
+    When the picture is saved as PNG
+    Then it is on white, at 2 pixels for each unit, and holds what is scrolled out of view
+  Scenario: Edge case — a name with characters of XML and of paths
+    Given a target "R&D <core> / phase 1"
+    Then the draw.io file is well formed and shows that name, and the proposed file name holds no "/"
+  Scenario: Error path — the disk refuses
+    When the save answers DSK_SAVE_COPY_FAILED
+    Then its sentence is shown and the picture stays
+```
+
+- **Accessibility:** the enlarged view is a dialog named after the picture; it keeps the focus inside; the blocks and lines are reached as in SM-RG-30.
+- **Performance:** 150 items and 400 connections are enlarged within 200 ms, and drawn as PNG or draw.io within 2 s.
+
+**Gaps:** None.
+
+## Amendment 2026-12-27 — New documents in the tree (SM-ND-1 to SM-ND-4) (UX-A123; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.38 (decision 143, UX-A123). Source: the user's request of 2026-12-27 ("the ability to create documents in the document item in the workspace in a similar way visual studio code can"). Amends SM-FO-1, SM-LF-1 and step 6 of SM-NS-4. Commands: ServiceApi.md SVC-ND-1; data: FileService.md FS-ND-1 to FS-ND-3. Evidence read: `TreeFolder.svelte`, `DocumentsTreeGroup.svelte`, `crates/ordin-files/src/paths.rs`.
+
+- **SM-ND-1 Where.** **New document…** stands before **New folder…** in the ⋯ and right-click menus of the Documents row, of each folder of the workspace's own folder, and of each folder and root row of an allowed place (SM-FO-1). It is also in the menu of a file there, and makes the document beside that file, and in the ⋯ menu of the Documents screen, for the folder it shows. It is drawn only when the backend answers `files.create_document`. The knowledge folder keeps **New page…** (SM-FO-9) and does not have it.
+- **SM-ND-2 The name is typed in the tree.** Choosing it unfolds the folder and draws a row at the top of its files, with a file icon and an empty text field that has the focus. On the Documents screen the row is in its list.
+  1. Enter creates the document. Leaving the field does too when a name is in it. Escape, and leaving it empty, take the row away and create nothing.
+  2. A name without an ending gets `.md`, and the row shows "Creates meeting notes.md" under the field while that is so.
+  3. While the name is sent the field cannot be changed. A refusal is drawn under the field, which keeps the name and the focus; leaving it then does not send the name again.
+- **SM-ND-3 Then it is written.** The document opens in its tab, ready to edit, and its row takes its place by name in the tree. A Markdown document opens in the editor of SM-NS-4. Every other text document opens in a plain text field on the full pane, with the same **Save**, **Cancel** and save status. **Edit** is offered for those from now on too, when the preview is `text` and not cut short; a page that Confluence or HTML rules draw keeps what it has today. A text document here is one with an ending that FS-ND-2 accepts: a Word file whose words are shown as text has no **Edit**, and neither has a file with characters that could not be read, because saving would destroy them. The line ends of the file are kept as FS-ND-4 says. A new document is empty: nothing is written into it for the person.
+- **SM-ND-4 Undoing it.** A document made by mistake is taken away with **Move to Bin…**, as any other. No question is asked before creating.
+
+| Failure | What the person sees |
+|---|---|
+| The name is taken (`FILE_MOVE_NAME_TAKEN`) | Its sentence under the field; nothing is overwritten |
+| The name cannot be used (`FILE_NAME_INVALID`) | Its sentence under the field |
+| The ending is of no text document (`FILE_NEW_KIND_UNSUPPORTED`) | Its sentence under the field |
+| The folder was deleted meanwhile, or cannot be written | The sentence under the field, and the folder is read again when the field is left |
+
+```gherkin
+Feature: New documents in the tree (SM-ND-1 to SM-ND-4)
+  Scenario: Happy path — a note
+    Given the folder "meetings" in a workspace's Documents
+    When the person chooses New document… on it, types "monday" and presses Enter
+    Then "monday.md" is in "meetings" and is open, ready to edit
+  Scenario: Happy path — another text document
+    When the person types "prices.csv"
+    Then "prices.csv" opens in the plain text field
+  Scenario: Edge case — Escape
+    Given a name is half typed
+    When the person presses Escape
+    Then no document is made and the focus is on the folder's row
+  Scenario: Error path — the name is taken
+    Given "monday.md" is there already
+    When the person types "Monday.md" and presses Enter
+    Then the field stays with its sentence, and the document that was there is unchanged
+  Scenario: Error path — a Word document
+    When the person types "offer.docx" and presses Enter
+    Then nothing is made and the sentence says where such a document is made
+```
+
+- **Accessibility:** the field's name is "Name of the new document in [folder]"; a refusal is announced; after creating, the focus is in the editor.
+- **Performance:** the field is drawn within 100 ms of the choice.
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — Show in this workspace (SM-FN-1 to SM-FN-4) (decision 145; UX-A125; Approved)
+
+> **Status:** Approved by the user 2026-12-28. derivedFromHld: 0.99.39. Replaces SM-RG-45 to SM-RG-48 and amends SM-RG-4, SM-RG-11, SM-RG-37, SM-RG-44, SM-MIN-1 and the rows Email, Telegram and Slack of the tree (when they are drawn). Data: ServiceApi.md SVC-FN-1, SVC-FN-2.
+
+- **SM-FN-1 The section.** The ⋯ menu of a workspace, which a right click opens too, ends in a section with the heading **Show in this workspace** and one tick entry (`menuitemcheckbox`) for each function the backend answers: **Architecture**, **Minutes**, **Email**, **Telegram**, **Slack**. It stands after **Principles…** and before **Archive**. Choosing an entry changes it at once and the menu stays open, so several can be changed. It is there for a team workspace too, with the line "Only on this computer".
+- **SM-FN-2 What cannot be hidden.** An entry that is on and in use is drawn ticked and cannot be changed. Its line says why: Minutes "A recording or a file is being worked on"; Email, Telegram and Slack "Connected. Disconnect it first."
+- **SM-FN-3 What a tick does.** The row of the function appears in the tree or goes, without a restart. Nothing that is stored is deleted. For Architecture, an agent's page offers the choice of SM-RG-4, and the second sentence of SM-RG-44 is shown, only in a workspace that shows it. A tab of a function that was switched off draws, in place of its content, "Architecture is not shown in this workspace." (with the function's name) and one action, **Show it**. A form that was open there is closed and what was typed is not kept.
+- **SM-FN-4 Elsewhere.** **Settings › Architecture registers** has no switch and always shows its table (SM-RG-37). A new workspace shows none of the five; its tree is Documents, Agents and the other rows it has today.
+
+| Failure | What the person sees |
+|---|---|
+| `workspaces.functions` fails | The section holds the error with **Try again**; the five rows are not drawn |
+| `workspaces.set_function` is refused | The tick at its stored value, with the refusal's sentence under it |
+
+```gherkin
+Feature: Show in this workspace (SM-FN-1 to SM-FN-4)
+  Scenario: Happy path — minutes in one workspace
+    Given two workspaces that show none of the five
+    When the person ticks Minutes in the menu of the first
+    Then Minutes is in the tree of the first only, and the menu is still open
+  Scenario: Edge case — an open architecture screen
+    Given an architecture screen is open
+    When Architecture is unticked in its workspace
+    Then the screen says that it is not shown, and Show it brings the view back
+  Scenario: Error path — a mailbox is connected
+    Given Email is on and a mailbox is linked
+    Then its entry is ticked, cannot be changed, and says to disconnect it first
+```
+
+- **Accessibility:** the heading names the group of ticks; arrow keys move, Space and Enter change, Escape closes; a reason is part of the entry's description.
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — The architecture screens after the smoke test (SM-RG-57 to SM-RG-61) (decision 144; UX-A124; Approved)
+
+> **Status:** Approved by the user 2026-12-28. derivedFromHld: 0.99.39. Amends SM-RG-1, SM-RG-11 ("no actions menu"), SM-RG-13, SM-RG-16, SM-RG-28, SM-RG-29, SM-RG-38, SM-RG-39, SM-RG-50 to SM-RG-52 and SM-RG-55. SM-RG-20 and SM-RG-30 hold for all of it.
+
+- **SM-RG-57 One menu for the register.** **Architecture** in the tree has a ⋯ menu, which a right click opens too. The element list, which its row opens, has the same menu in its header. In this order, each only where it is offered today: **Add an element to [register]…**; **Publish…**, **Pull from the team server**; **Import…**, **Export…**, **Copy from another register…**; **Save the register report as PDF…**; **Change register…**; **Delete…**. An entry chosen in the tree opens the element list and does it there. In a workspace with no register the menu has one entry, **Choose a register…**, which opens the page of SM-RG-32. The menu works on "Your draft". While a form or a page is open on the element list, an entry chosen in the tree does nothing there but say "Save or cancel what is open here first.", so nothing half typed is lost.
+- **SM-RG-58 What a view keeps.** The header of a view has its heading, the register's name, the tier switch and a ⋯ menu with what is about this view: **Add a target…**, **Add a pattern…** or **Add a principle…** on those three, also as the plus; **Save as PDF…**; and **Save as PNG…** and **Save for draw.io…** where a picture is open. The other views have no plus. **Publish** is the main action of the element list only. The notices of a newer revision and of conflicts stay on every view, with their buttons.
+- **SM-RG-59 Patterns as PDF.** On the list of patterns, **Save as PDF…** writes the list and then each pattern that is shown in full, as SM-RG-29 describes an open one: picture, roles, connections and table of applications. The ⋯ of the picture and the enlarged view have **Save as PDF…** before **Save as PNG…**, for a pattern and for a target.
+- **SM-RG-60 The list of principles** stands under up to three headings with their number: **Agreed**, **Drafts** and, behind **Show retired**, **Retired**. A heading with none is not drawn. This replaces the grouping by area.
+  - A field **Order** in the header has "Must first" (at first) and "Should first". Within one strength the order is by area as SM-RG-38 names them, then by name.
+  - A row has the code, the name, the strength as a filled label, the area as a plain label, the statement, and for an agreed one how the items stand. **Must** has the tone of danger and **Should** the tone of waiting, each with its word. Drafts have a dashed edge at the left and the word "Draft".
+  - The PDF of the list has the same headings and order, with the area as a column. The register report follows it, without retired ones.
+- **SM-RG-61 Objectives of a principle.** **Objectives it serves** stands in the form after **Applies to**, no longer under **More**. It offers the objectives of the register and ticks any number up to 20. Under it: "Objectives are items in your register. To make a new one, choose Add an element… in the ⋯ menu of Architecture, with the type Objective." With none in the register the field reads "There are no objectives in this register yet." with the same line. The form does not make objectives. The field can be changed on an agreed principle, as today.
+
+| Failure | What the person sees |
+|---|---|
+| An entry of the tree's menu fails | The sentence on the element list that the entry opened |
+| A pattern cannot be read while the PDF of the list is made | The refusal's sentence; no file is written |
+| The objectives cannot be read | The error with **Try again** in place of the list; the form can still be saved, and keeps the objectives it had |
+
+```gherkin
+Feature: The architecture screens after the smoke test (SM-RG-57 to SM-RG-61)
+  Scenario: Happy path — adding from the tree
+    When the person chooses Add an element… in the menu of Architecture
+    Then the element list opens with the form, and its title names the register
+  Scenario: Happy path — every pattern in one file
+    Given two patterns with a picture each
+    When the person chooses Save as PDF… on the list of patterns
+    Then the file has the list, both patterns and both pictures
+  Scenario: Edge case — the order
+    Given two agreed principles, one Must and one Should, and a draft
+    When the person chooses Should first
+    Then the Should principle is first under Agreed and the draft stands under Drafts
+  Scenario: Edge case — no objective
+    Given a register without an objective
+    When the form of a principle opens
+    Then it says that there are none yet and how one is made
+  Scenario: Error path — a view on the shared revision
+    Given the radar shows the shared revision
+    Then its menu has Save as PDF… and no entry that changes the register
+```
+
+- **Accessibility:** strength and state are never told by colour alone; each heading is reached as a heading.
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — Icon buttons throughout; Agents and Dashboards hidden (SM-IB-2, SM-FN-5) (decisions 146, 147; UX-A126, UX-A127)
+
+> **Status:** Built at the user's request of 2026-12-28; for the user's approval with the test app. derivedFromHld: 0.99.40. SM-IB-2 amends the "Unchanged" point of SM-IB-1. SM-FN-5 amends SM-FN-1, SM-FN-3 and SM-FN-4.
+
+- **SM-IB-2 Icon buttons throughout.** Every form and small dialog that ends in keeping what was typed closes with the tick and the cross of SM-IB-1, whatever its verb: Add, Create, Rename, Move, Copy. The verb is the accessible name and the tooltip.
+  - **Close**, **Copy**, **Remove**, **Rename** and a **Cancel** that stands alone are icon buttons too, each with its verb, and on a row with the row's name, as accessible name and tooltip.
+  - In words stay a button, with the **Cancel** beside it, that deletes or confirms, that sends, shares or moves work to others, that starts a task, or that leads to a next step; and the one main action of a screen.
+  - A test reads every screen's source and fails when a **Cancel** in words stands in a file that is not on the list of these exceptions.
+- **SM-FN-5 Agents and Dashboards.** The section **Show in this workspace** lists **Agents**, **Architecture**, **Dashboards**, **Minutes**, **Email**, **Telegram**, **Slack** and **Knowledge**. Agents, Dashboards and Knowledge are ticked in a new workspace, and are drawn while the answer is awaited or cannot be read. Unticking takes the row away; its open screens draw the words and **Show it** of SM-FN-3. Nothing is deleted and no agent is stopped. Under an unticked **Knowledge** stands "Ordin still remembers, and still uses what is in it."
+
+| Failure | What the person sees |
+|---|---|
+| `workspaces.functions` fails | Agents, Dashboards and Knowledge are drawn; the section holds the error with **Try again** |
+
+```gherkin
+Feature: Icon buttons throughout (SM-IB-2), Agents and Dashboards hidden (SM-FN-5)
+  Scenario: Happy path — agents hidden in one workspace
+    When the person unticks Agents in the menu of Payments
+    Then Payments has no Agents row and Loans still has one
+  Scenario: Edge case — a dialog that deletes
+    When the person removes a page
+    Then Remove and Cancel are drawn in words
+  Scenario: Error path — the functions cannot be read
+    Given workspaces.functions fails
+    Then the Agents, Dashboards and Knowledge rows are drawn
+```
+
+- **Accessibility:** every icon button has its verb as accessible name and tooltip.
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — Knowledge holds the wiki and the memory (SM-KG-1, SM-KG-2) (decision 148; UX-A128; Approved)
+
+> **Status:** Approved by the user 2026-12-28. derivedFromHld: 0.99.40 (decision 148). Amends SM-KT-1 (the row and its label), SM-MRC-1 (where the Memory row stands) and SM-TW-7 (Knowledge, one row, is last). Every other rule of the pages' tree, of dragging and of both screens stays.
+
+- **SM-KG-1 One row, two inside.** A workspace has the row **Knowledge** (`tree-knowledge`), last in its tree, drawn when the backend answers `knowledge.list` or `memory.get`. It unfolds to **Wiki** (`tree-wiki`), the row of SM-KT-1 with its pages, folders and ⋯ menu, and **Memory** (`tree-memory`), the row of SM-MRC-1; each only when the backend answers it. Knowledge has no screen: choosing it, its arrow, and Right/Left on it fold and unfold it. A key that a row inside has answered does not fold it. It starts folded, and how it was left is kept between starts.
+- **SM-KG-2 A page may be out of date.** While a page of this workspace has the state `may_be_out_of_date`, the Knowledge row has a mark with the accessible name and tooltip "A page may be out of date", folded or not. It is read with `knowledge.list`, filter `state:out-of-date`, when the row is drawn and on each change of the workspace. A failed read leaves the mark as it was.
+- **SM-KG-3 Names.** The screen of the pages is titled **Wiki**. **Add to knowledge** reads **Add to the wiki**, **Open Knowledge** reads **Open Wiki**, and the dialog of a new page **New wiki page**. The words "knowledge page" in other sentences stay. The names of commands, tools and folders do not change.
+
+| Failure | What the person sees |
+|---|---|
+| `knowledge.list` fails for the mark | No mark; the Wiki row says why when it is unfolded |
+
+```gherkin
+Feature: Knowledge holds the wiki and the memory (SM-KG-1 to SM-KG-3)
+  Scenario: Happy path — one row, two inside
+    When the person chooses Knowledge
+    Then Wiki and Memory stand under it, and still do after a restart
+  Scenario: Happy path — a page grew old
+    Given a page that may be out of date
+    Then the folded Knowledge row says so
+  Scenario: Edge case — the arrow keys inside
+    When Left folds the Wiki row
+    Then Knowledge stays unfolded
+  Scenario: Error path — the pages cannot be read
+    Given knowledge.list fails
+    Then the Knowledge row is drawn without a mark
+```
+
+- **Accessibility:** the mark has words; the arrow has "Show Wiki and Memory" or "Hide Wiki and Memory".
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — The two overlap maps are drawn alike (SM-RG-62) (ADR-151)
+
+> **Status:** Built at the user's request of 2026-12-28; for the user's approval with the test app. derivedFromHld: 0.99.40. Amends SM-RG-14: **Applications** reads `landscape` with `colour_by = application_count` in place of `duplication`, which stays for agents.
+
+- **SM-RG-62 Technologies and Applications alike.** Both have the **Capability model** field, a sentence that says what a number is, the key of the four colours, and the capabilities in the order of the hierarchy, each with at least one item behind it, also when that is only one. **Applications** has the columns **Number**, a cell coloured as in **Technologies**, and **Applications**, which names them. The PDF has the same rows, sentence and colours, with the table below.
+
+| Failure | What the person sees |
+|---|---|
+| `register.report` fails | The refusal's sentence, as today |
+| No capability has an application | "Nothing to compare yet. This map needs capabilities and the applications that support them." and how to add the links |
+
+```gherkin
+Feature: The two overlap maps are drawn alike (SM-RG-62)
+  Scenario: Happy path — the two maps
+    When the person changes Show from Technologies to Applications
+    Then the field, the sentence and the key stay in their places
+  Scenario: Edge case — a capability with one application
+    Given Procurement is supported by one application
+    Then it is listed with 1, in the colour of no overlap
+  Scenario: Error path — nothing to compare
+    Given no capability has an application
+    Then the map says what it needs
+```
+
+- **Accessibility:** the count is written in its cell; colour is never alone.
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — The register shared with a team, without a server (SM-RG-63 to SM-RG-68) (ADR-151; UX-A129; approved by the user 2026-12-28)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. derivedFromHld: 0.99.41 (decision 149, UX-A129). Replaces **Your team** of SM-RG-27 and SM-RG-37, the words "the team server" of SM-RG-1, SM-RG-3 and SM-RG-57, and "revision N" of SM-RG-1. SM-TSV-1 to SM-TSV-6 are deprecated and drawn only in a build that lists the group `team`. Follows 11 §4 and UX-A14: one main action, acts in the ⋯ menu. Data: ServiceApi.md SVC-RG-13.
+
+### Screens
+
+- **SM-RG-63 Sharing in Settings › Architecture registers.** A register's page has **Sharing with your team** in place of **Your team**.
+  1. *Not shared:* "This register is on this computer only." and **Share with your team…**.
+  2. That opens a form in the place of the section, with the field **Where your team keeps it**, and under it "The address of a repository on GitHub or GitLab. Ordin keeps the register in the folder architecture-register at the top of it. One repository holds one shared register, and everyone who can open the repository can read it." (*amended 2026-12-28; user decision: "the register share should only accept the repo address too"*). The address of a folder is refused by **Look** with the sentence of `RGS_SHARED_ADDRESS`. The repositories of the team workspaces that use this register are offered under the field; choosing one fills it.
+  3. **Look** reads the place. The form then says one of:
+     - "acme/architecture holds no register yet. Yours will be there when you publish."
+     - "This place holds the register Payments programme, with 214 items. You will get them. Your own 12 items stay, for you to publish."
+     - "This place holds the register Payments programme, with 214 items. You can read it and not change it."
+     - "Your register Group standards already uses this place." and no way to go on.
+  4. **Offer it to people who open [workspace]** is a tick for each team workspace that uses this register and that the person can change. It is set at first.
+  5. The one main action is **Connect**, disabled until the place was looked at and again when the field changes; **Cancel** leaves everything as it was. While Ordin works, the form says "Getting the register. The first time can take a few minutes."
+  6. *Shared:* "Shared in acme/architecture › architecture-register." and "As of 28 December, 14:05." or "Not published yet." With read access: "You can read it and not change it." A ⋯ menu has **Change the place…** and **Stop sharing…**.
+  7. **Stop sharing…** asks "Stop sharing Payments programme? It stays on this computer with all its items. Your team's register stays as it is.", with the verb **Stop sharing**.
+  8. The table of registers has the label of the place in its column **Team**.
+- **SM-RG-64 The words for getting and publishing.** The ⋯ menu entry is **Get your team's changes**; **Publish…** stays. Both are there only when the register is shared, and **Publish…** and the button **Publish** only with write access. The tier switch reads "Your draft" and "Shared, as of 28 December, 14:05", and so do the headers of the widgets and the PDF. No screen shows a state number.
+- **SM-RG-65 News from the team.** An architecture screen calls `register.check_shared` when it is opened and every 5 minutes while it is the front tab and the window is not hidden. With `newer`: "Your team has published changes." and **Get them**. Nothing is taken in unasked. With `trouble` a line gives its sentence and **Try again**; the draft can be used meanwhile. With `confirming`: "Ordin is finding out whether your last changes arrived."
+- **SM-RG-66 A publish that is refused.** The review stays open and has the newest shared content.
+  1. Items in conflict: "2 items were changed by your team since you last got them. Nothing was published." with their names, each opening its card with **Keep mine**, **Take theirs** and **Edit**. For a deletion **Take theirs** reads "Remove it here too".
+  2. Problems: "Nothing was published, because of these items:" with each name and its sentence. Choosing one opens it.
+  3. **Publish** is there again when the conflicts are settled.
+  4. An item that replaces a file Ordin could not read has a line "The shared copy cannot be read. Yours takes its place."
+- **SM-RG-67 Shared items that could not be read.** With `left_out` above 0 a line under the header says "3 shared items could not be read." and opens a list with the name, or the path when no name is known, and the sentence of its code. Below: "Their last good version is kept where there is one. To replace one, change the item here and publish it, or ask the person who changed the file."
+- **SM-RG-68 The offer in a team workspace.**
+  1. The preview of **Open a team workspace…** has, among what the workspace holds, "Architecture register: Payments programme". It asks nothing there.
+  2. While `register_offered` is true, the team panel has a line, where it also offers folders (SM-TW-SY-5): "Your team shares an architecture register here: Payments programme." with **Use it** and **Not now**. **Use it** calls `team_knowledge.accept_register`; **Architecture** is then in the tree and its element list opens. **Not now** calls `team_knowledge.decline_register`. The register can be chosen later in **Change register…**, where it stands under "Shared in this workspace".
+  3. When the workspace has another register: "This workspace uses My architecture. It will use Payments programme instead. My architecture stays, in Settings."
+  4. The workspace can be used whether or not the line is answered.
+- **Rules.** A build without the group `team` has no word about a team server in the register's settings, in Settings › Servers, or in the dialogs for sharing, opening and moving a workspace. The register's texts use none of "branch", "commit", "push", "pull", "merge", "rebase", "clone", "fetch" or "revision" in English, nor their usual translations in the other three catalogues, and none names a company. Every text is in the four catalogues; texts that only the replaced rules used are removed when the team server is.
+
+| Failure | What the person sees |
+|---|---|
+| **Look** fails | The sentence under the field; what was typed stays. For `RGS_SHARED_SIGN_IN` also **Sign in**, which opens the sign-in of that host |
+| **Connect** or **Use it** fails | The sentence; the register or the workspace is as it was, and the act can be tried again |
+| **Get your team's changes** fails | The sentence on the line of SM-RG-65 |
+| **Publish** fails with `RGS_SHARED_BUSY`, `RGS_SHARED_UNREACHABLE` or `RGS_SHARED_UNKNOWN` | The sentence in the review, with **Publish** to try again; what was chosen stays chosen |
+| **Publish** fails with `RGS_SHARED_REFUSED` or `RGS_SHARED_READ_ONLY` | The sentence in the review; the draft is kept |
+
+```gherkin
+Feature: The register shared with a team, without a server (SM-RG-63 to SM-RG-68)
+  Scenario: Happy path — connecting to an empty place
+    When the person gives the address and presses Look and Connect
+    Then the page says where the register is shared and that it is not published yet
+  Scenario: Happy path — using the team's register
+    Given a team workspace that names the register Payments programme
+    When the person opens it and chooses Use it
+    Then Architecture is in the tree and its list has the shared elements
+  Scenario: Edge case — not now
+    When the person chooses Not now
+    Then the line is gone, the workspace works and Change register… lists the register
+  Scenario: Edge case — news while a screen is open
+    Given a colleague publishes
+    Then within 5 minutes the open screen says so, and nothing in the draft has changed
+  Scenario: Edge case — the words
+    Then no text of the register in the four catalogues has a word of the list above
+  Scenario: Edge case — a default build
+    Then the settings, Settings › Servers and the dialogs for sharing, opening and moving offer no team server
+  Scenario: Error path — a conflict
+    Given the same element was changed by a colleague
+    When the person publishes
+    Then the review names it and nothing was published
+  Scenario: Error path — the address of a folder
+    When the person gives "https://github.com/acme/architecture/tree/main/docs" and presses Look
+    Then the sentence of RGS_SHARED_ADDRESS stands under the field and Connect is disabled
+  Scenario: Error path — no access
+    When Look answers RGS_SHARED_NO_ACCESS
+    Then its sentence stands under the field and Connect is disabled
+```
+
+- **Accessibility:** news, refusals and results are announced as status messages; the list of left-out items is a table with headers; no state is told by colour alone; after **Connect** the focus is on the section's heading.
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — Principles easier to find (SM-RG-69, SM-RG-70) (ADR-151)
+
+> **Status:** Both changes decided by the user 2026-12-28 ("yes, keep principles separate and make both changes") after the smoke test; their wording and look are for the user's approval with the test app. derivedFromHld: 0.99.40 (decisions 139 and 144). A principle stays a record of its own and does not become a type of element: it applies to whole types, is agreed, and elements are assessed against it. SM-RG-69 amends SM-RG-57, and SM-RG-70 adds to SM-RG-42.
+
+- **SM-RG-69 Add a principle in the register's menu.** After **Add an element to [register]…**, in the same group and also only on "Your draft", the menu of SM-RG-57 has **Add a principle to [register]…**. In the tree and in the header of the element list it opens **Architecture principles** with the form of SM-RG-39 for a new principle. While a form is open there it only says "Save or cancel what is open here first."
+- **SM-RG-70 What serves an objective.** The card of an objective has the part **Principles that serve it**: each principle, agreed or draft, that names the objective under **Objectives it serves**, with its strength and its state. The agreed ones come first, in the order of SM-RG-60. Retired ones are left out. With none, the part is not drawn. It has no menu and writes nothing. On the shared tier the part is left out when principles cannot be read, as in SM-RG-42; on the draft the failure is said with **Try again**.
+
+```gherkin
+Feature: Principles easier to find (SM-RG-69, SM-RG-70)
+  Scenario: Happy path — adding from the tree
+    When the person chooses Add a principle to Mine… in the menu of Architecture
+    Then Architecture principles opens with an empty form
+  Scenario: Happy path — an objective's card
+    Given one agreed, one draft and one retired principle that serve Spend less
+    When the card of Spend less is opened
+    Then it lists the agreed one and then the draft one, each with its strength and state
+  Scenario: Edge case — a form is open
+    Given a principle is half written
+    When the entry is chosen in the tree
+    Then the form stays as it is and the screen says to save or cancel first
+  Scenario: Edge case — the shared register
+    Then the menu does not have the entry
+  Scenario: Edge case — another type
+    Then the card of an application has no such part
+  Scenario: Error path — principles cannot be read
+    Then the card of an objective says so on the draft and can try again
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — Improvements, tickets and My agents; "crew" leaves the screens (SM-GR-1 to SM-GR-7, SM-WD-1) (ADR-153; UX-A130, UX-A131; extends SM-SI-1)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. **derivedFromHld:** 0.99.42 (ADR-153, decision 150). Counterparts: SVC-GR-1. All texts in en-GB, de-DE, es-ES and fr-FR. Icon buttons, menus and one main action follow SM-IB and UX §4.
+
+- **SM-GR-1 Settings › Self improvement.** The list shows problems by agent, each with its cause in words, the skill where known, "3 times in 20 runs", and its state (*watching for more*, *suggested*, *being changed*, *two changes did not help*). A gap opens to its cause, which the person may change in place. At the top: "Ordin notices a problem when its own check finds one, or when you correct, undo or repeat something. It does not notice a wrong result that nobody mentions." While the gate is closed: "For now Ordin only notes causes. It does not suggest changes yet." **Keep records for** is 30–730 days (*corrects SM-SI-1*).
+- **SM-GR-2 The suggestion card.** In this order: what changes; what it could affect (agents and workflows by name); "What it may do and read stays the same."; why, with the counts, how serious, and what it saves; "Some of this work read pages from outside" when true. For a regrouping: what goes from where to where, the job of each agent in one sentence beside the agents it resembles, and the workflows, each with a choice where AB-GR-7 leaves one. Main action **Prepare the change**; in ⋯: **Edit**, **Try it here** (as SM-SI-1), **Not now**.
+- **SM-GR-3 The finished change.** Results of the test examples before and after, side by side, with failed fixed expectations in words. An opinion is labelled "from a model". For *My agents*: **Use it**. For a shared repository: **Show the ticket…**
+- **SM-GR-4 The ticket sheet.** The whole text, read-only but for **Edit**; who can read it, in the sentence of AB-TK-4; similar open tickets with "Is it the same as one of these?"; main action **Send**; with write permission also the tick "Accept it straight away". **Not now** sends nothing and keeps the draft.
+- **SM-GR-5 A repository's page.** A section **Tickets**: number, age of the oldest, and each with its state; "Nobody looks after this repository" when AB-TK-7 says so. Someone who may change the repository has **Accept**, then **Prepare the change**; declining is done on GitHub, opened by **Open on GitHub**. A ticket of the person's own shows its state, a decline with its reason, and after 30 days the two choices.
+- **SM-GR-6 My agents.** A section **Changes**: date, title and reason, with **Undo** in ⋯; when it cannot be undone, the reason is shown in its place.
+- **SM-GR-7 Agents put away.** On the workspace's agent page, a closed section "Put away (<n>)" with **Bring back**. An agent whose update was held says "Kept the version that works. The new one failed: <example>."
+- **SM-WD-1 Words.** Every value of a message in the catalogues whose en-GB text held "crew" is rewritten by UX-A131: *A crew of agents* → "Plan"; *Crew finished* → "Work finished"; *Crew progress* → "Progress"; *Crew: { $purpose }* → "Work: { $purpose }"; *This crew has already finished.* → "This work has already finished."; the others by the same rule: the work, the plan or the agents, never a new noun for the group. Message keys stay. In de-DE, es-ES and fr-FR the values of the same keys are rewritten; "equipo" and "équipe" stay where they mean a team workspace. `docs/features/` follows, and `crews.md` becomes `agents-together.md` with its links. A test reads every catalogue and `docs/features/`: no value holds the words "crew" or "brain" or their translations for those keys, and none of those keys holds "equipo" or "équipe". Comments and keys are not read. **Stop** ends all agents' work as before.
+
+```gherkin
+Feature: Improvements, tickets and words (SM-GR, SM-WD-1)
+  Scenario: Happy path — the order of the card
+    Then the change comes first and the permissions sentence before the reasons
+  Scenario: Edge case — a public repository
+    Then the sheet says that anyone on the internet can read the ticket
+  Scenario: Edge case — Not now
+    Then no request has left the computer and the draft is there when the card is opened again
+  Scenario: Error path — a change that cannot be undone
+    Then the reason names the later change and there is no Undo
+  Scenario: Edge case — a declined ticket
+    Then its reason is on the ticket's row
+  Scenario: Happy path — no crew
+    Then no shown text in the four languages holds the word, and Stop ends every agent's run
+  Scenario: Edge case — keyboard only
+    Then the card, the sheet and the list of changes can be used with the keyboard alone
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-30 — Architecture without set-up (SM-RG-71 to SM-RG-73) (ADR-151; UX-A132)
+
+> **Status:** Decided by the user 2026-12-30 ("yes, build all four improvements") after the smoke test; wording and details are for the user's approval with the test app. derivedFromHld: 0.99.43 (decision 151, UX-A132). Amends SM-RG-32, SM-RG-49, SM-RG-50, SM-RG-57, SM-RG-64 and SM-RG-69. Data: RegisterService.md RGS-FR-1, RGS-FR-2; OrdinDesktop.md DSK-RG-17.
+
+- **SM-RG-71 Ready at once.** Showing **Architecture** makes the workspace's register, so its screens open on an empty list. The question of SM-RG-32 stays for a workspace that has none all the same: its register was deleted, or its team offers one, which is then chosen at first. An open question gives way within 5 seconds once Ordin has made the register.
+- **SM-RG-72 Words.** What is about the one architecture of the workspace does not say "register": the heading is **Architecture**, and the entries and titles are **Add an element…**, **Add a target…**, **Add a pattern…** and **Add a principle…**, without a name. The name of the register stays under the heading. "Register" is said where one is chosen, copied from, renamed, shared by its address or deleted. "Main register" is said nowhere.
+- **SM-RG-73 Shared in the team workspace's repository.** In a team workspace whose repository the person may write, and whose team shares no architecture, while this one is on this computer only:
+  1. The element list has the line "Only on this computer. Your team cannot see it." with **Share with your team…**, and the menu of SM-RG-57 has the same entry, before **Publish…**.
+  2. It opens a page that names the repository. No address is asked. The place is looked at when the page opens; what it holds, or why it cannot be used, is said as in SM-RG-63. **Share** is the one main action. It connects the register and offers it in the workspace.
+  3. Afterwards, when there are changes to publish, the review of **Publish…** is open. Nothing is sent before the person publishes.
+  4. Elsewhere the form in Settings with an address stays (SM-RG-63).
+
+```gherkin
+Feature: Architecture without set-up (SM-RG-71 to SM-RG-73)
+  Scenario: Happy path — shared without an address
+    Given a team workspace with 3 items that are on this computer only
+    When the person chooses Share with your team… and Share
+    Then the register is connected to the workspace's repository, and the review shows the 3 items
+    And nothing was sent
+  Scenario: Edge cases — not a team workspace, only reading, the team has one already
+    Then neither the line nor the entry is there
+  Scenario: Edge case — the team offers one
+    When the question of SM-RG-32 is shown
+    Then the team's register is chosen
+  Scenario: Error path — the place is used by another register
+    Then the page says which, and Share is disabled
+  Scenario: Error path — the repository cannot be reached
+    Then the page says so with Try again
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-30 — Shared with the workspace (SM-RG-74) (ADR-151; UX-A133)
+
+> **Status:** Decided by the user 2026-12-30 ("yes, share it automatically and keep Publish") after the smoke test; wording and details are for the user's approval with the test app. derivedFromHld: 0.99.44 (decision 152, UX-A133). Amends SM-RG-73 and SM-TW-2. Data: OrdinDesktop.md DSK-RG-18.
+
+- **SM-RG-74**
+  1. While `register_waits` is true, the line of SM-RG-73 says "Only on this computer for now. Ordin is connecting it to your team's repository.", without a button, and no menu has **Share with your team…**.
+  2. **Share with your team…** (SM-RG-73) stays where Ordin does not share by itself. When other workspaces use the register too, its page names them and says that the team will see everything in it.
+  3. Once it is shared, the element list says how many changes the team can't see yet, with **Publish…** beside it, while there are any and the review is not open.
+  4. The window that shares a workspace through a repository says that its architecture is included and that the team sees what is published; or that it is not included, because another workspace uses it too. It says nothing when the workspace shows no architecture.
+
+```gherkin
+Feature: Shared with the workspace (SM-RG-74)
+  Scenario: Happy path — Ordin shares it
+    Given register_waits is true
+    Then the line has no button and the menu no Share with your team…
+  Scenario: Happy path — what the team cannot see
+    Given a shared register with 3 changes
+    Then the element list says "3 changes your team can't see yet." with Publish…
+  Scenario: Edge case — another workspace uses it too
+    Then the page of Share with your team… names it
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-30 — No Publish where Ordin keeps it in step (SM-RG-75) (ADR-151; UX-A134)
+
+> **Status:** Decided by the user 2026-12-30 ("the sync should be seamless in the same way as the sync of the rest of the workspace items"), which replaces "keep Publish" for team workspaces; wording and details are for the user's approval with the test app. derivedFromHld: 0.99.45 (decision 153, UX-A134). Amends SM-RG-64 and SM-RG-73, and replaces SM-RG-74 item 3 for a register in step. Data: OrdinDesktop.md DSK-RG-19.
+
+- **SM-RG-75** While `shared.in_step` is true:
+  1. No menu, button or line has **Publish…** or **Get your team's changes**.
+  2. The element list says "3 changes are on their way to your team." while there are any. When `held` is above 0 it says "2 changes could not go to your team." with **See which**, which opens the review. While there are conflicts, the line of the conflicts stands there instead.
+  3. When the look at the shared place finds newer items, they are taken at once, without a line.
+  4. The page that deletes items says that they are deleted for the team too.
+  5. The page of **Share with your team…** says that the architecture is kept in step like the rest of the workspace, and **Share** leads back to the element list.
+  6. The window that shares a workspace names the architecture among what is shared, without a word about publishing.
+
+```gherkin
+Feature: No Publish where Ordin keeps it in step (SM-RG-75)
+  Scenario: Happy path — a change is on its way
+    Given a register in step with 1 change
+    Then the list says so, and nothing offers Publish or Get your team's changes
+  Scenario: Edge case — the team has newer items
+    Then they are taken without a press
+  Scenario: Error path — changes that cannot go
+    Then the list counts them, with See which
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-30 — Import from LeanIX (SM-CI-1 to SM-CI-7) (ADR-154; UX-A135)
+
+> **Status:** Approved by the user 2026-12-30. **derivedFromHld:** 0.99.46 (ADR-154, decision 154). Amends SM-RG-57 (one entry). Data: ServiceApi.md SVC-CI-1; RegisterService.md RGS-CI-2 to RGS-CI-9. SM-RG-20 and SM-RG-30 hold. Shown only in builds that answer `register.leanix_choices`.
+
+- **SM-CI-1 The entry.** In the register's menu (SM-RG-57), **Import from LeanIX…** follows **Import…**, on "Your draft" only. It opens a page in the centre of the element list, with the register's name under the heading as SM-RG-31 says. The page has one main action at a time and **Cancel**. Leaving it before the import writes nothing.
+- **SM-CI-2 What to bring in.** "Copies items from your LeanIX workspace AcmeWs into Payments programme. Nothing in LeanIX is changed." Then the eleven types as tick boxes, ticked as `register.leanix_choices` says, and **Read LeanIX**, disabled with none ticked. LeanIX not connected, or its sign-in ended: the page says so in the sentence of the code and its main action is **Open Settings**, which opens **Settings › LeanIX**; coming back, the page reads the choices again.
+- **SM-CI-3 While reading.** "Reading applications: 500 of 1,200", from `register.leanix_progress` every second, spoken by a screen reader at each new type only, and **Stop**. After a stop, or a failure with its sentence, the page is that of SM-CI-2 with the same ticks. Closing the tab stops the read.
+- **SM-CI-4 The preview.** "38 new · 4 changed · 2,410 the same". Below, each part only when it has something, in this order:
+  1. **Different in both.** "You and LeanIX both changed these. Yours stays unless you choose LeanIX's." Each row has the item, the field, **Yours** and **LeanIX's** with both values, and the choice between them, set to **Yours**. **Use LeanIX's for all** and **Keep all mine** stand in the part's ⋯ menu.
+  2. **No longer in LeanIX.** "These stay in your register unless you tick them." Items and links, each with a tick box, unticked, and **Delete all of these too** as a tick box of its own. "An item can also be missing because you may not see it in LeanIX."
+  3. **Deleted here earlier.** "You deleted these, so they stay away unless you tick them." As above, with **Bring all of these back**.
+  4. **New and changed**, by name, folded.
+  5. **Not brought in.** One line for each entry of `not_brought` and one for each reason of `refused` with its number, folded: "Contract: 12 items. Your register has no such type." Entries of `relation_has_no_place` share one line: "Links of 9 other kinds, which your register does not have." With `same_name` above 0: "7 new items have the same name as an item you already have. They are added beside it."
+  A part whose list stops at 500 says "The first 500 of 1,204." and its choice for all covers every one.
+- **SM-CI-5 Importing.** The verb is **Import 42 items**, counting new, changed, chosen, deleted and brought back; it is **Done** at 0. When something is ticked under point 2, a confirmation (UX-A57) names the number: "Deletes 3 items and 12 links from your draft." With a shared register the page adds "Your team's register does not change until you publish.", or, while `shared.in_step` is true (SM-RG-75), "These changes then go to your team like the rest of the workspace." before the person imports. Afterwards: "Imported 42 items. You kept your own value in 3 places." `RGS_IMPORT_STALE` shows its sentence with **Read LeanIX** as the main action and the same types.
+- **SM-CI-6 On an item.** The element card on "Your draft" has, after its fields, "From LeanIX, read 30 December 2026." and, for each entry of `differs`, "LeanIX has another description:" with the value, folded when it is longer than three lines. It has no button; the item is changed with **Edit…**. On the shared tier the part is not drawn.
+- **SM-CI-7 Rules.** Every act can be done by keyboard, both values of a difference are read with the words **Yours** and **LeanIX's**, and nothing rests on colour alone. Values are shown as text, never as formatted content or a link. Every text is in the four catalogues, and none names a company.
+
+| Condition | Shown |
+|---|---|
+| `LEANIX_NOT_CONNECTED`, `LEANIX_SIGN_IN_NEEDED` | the sentence and **Open Settings** |
+| any other `LEANIX_` or `LXI_` code | the sentence above the choices, and **Read LeanIX** |
+| `LXI_STOPPED` | the choices, without a message |
+| `RGS_IMPORT_STALE` | the sentence and **Read LeanIX** |
+
+```gherkin
+Feature: Import from LeanIX (SM-CI-1 to SM-CI-7)
+  Scenario: Happy path — a first import
+    Given LeanIX is connected and the register is empty
+    When the person chooses Import from LeanIX, Read LeanIX and Import
+    Then the element list shows the items and the page says how many came in
+  Scenario: Happy path — both changed a description
+    Then both values are shown, Yours is chosen, and after the import the card names LeanIX's value
+  Scenario: Edge case — nothing new
+    Then the page says how many are the same and its main action is Done
+  Scenario: Edge case — the page is left at the preview
+    Then register.leanix_apply was never sent
+  Scenario: Edge case — an item is gone from LeanIX
+    Then it is unticked, and it is there after the import
+  Scenario: Edge case — the shared register
+    Then the menu does not have the entry
+  Scenario: Edge case — keyboard only
+    Then types, choices, ticks, Stop and Import can be used with the keyboard alone
+  Scenario: Edge case — a register kept in step
+    Then the page says before Import that the changes go to the team
+  Scenario: Error path — the sign-in has ended
+    Then the page says so and its main action is Open Settings
+  Scenario: Error path — the register changed since
+    Then the page says so and Read LeanIX reads the same types again
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-30 — The library lists the agent builder (SM-AL-9) (Approved 2026-12-30)
+
+> **Status:** Approved by the user 2026-12-30. Source: user decision 2026-12-30 ("add from the library"), decision 155. **Mode:** greenfield. **derivedFromHld:** 0.99.47. Amends SM-AL-6. Counterpart: PackageCatalogue.md PKG-AB-2.
+
+- **SM-AL-9 The agent builder is listed (amends SM-AL-6).** The library leaves out Ordin (`urn:ordin:default:workspaces:coordinator` in the bundled catalogue) in every build. It leaves out the bundled agent builder (`urn:ordin:default:workspaces:agent-builder`) only when the backend does not answer `authoring.descriptions`, the same test the Interviews section uses (SM-AG-9). When it is listed, its row, its preview and **Add it** are those of any agent (SM-AL-1 to SM-AL-3). No new text.
+
+| Condition | Shown |
+|---|---|
+| The backend answers `authoring.descriptions` | the agent builder's row |
+| It does not | no row for the agent builder |
+| The agent builder is already in the workspace | `library-already-added`, no action (SM-AL-2) |
+
+```gherkin
+Feature: The library lists the agent builder (SM-AL-9)
+  Scenario: Happy path — a build with authoring
+    Given the search answers Ordin, the agent builder and the document agent
+    Then the agent builder and the document agent are listed and Ordin is not
+  Scenario: Edge case — a build without authoring
+    Then only the document agent is listed
+  Scenario: Error path — already in the workspace
+    Given agents.preview_add answers PKG_ALREADY_ADDED for the agent builder
+    Then library-already-added is shown and there is no Add it
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-30 (2) — A message that is too long is said to be, and Clear empties the message box (SM-MB-2, SM-CF-2) (Approved 2026-12-30)
+
+> **Status:** Approved by the user 2026-12-30 ("raise the message limit and fix clear too"). Source: decision 156. **Mode:** greenfield. **derivedFromHld:** 0.99.48. Amends SM-MB-1 and SM-CF-1. Counterparts: ServiceApi.md SVC-MSG-1, OrdinHost.md OH-ANS-4.
+
+*Found by reading the log:* Clear worked six times, each on a conversation with no messages, and started an empty conversation each time. What stayed on the screen was the unsent text in the message box.
+
+- **SM-MB-2 A message that is too long.** The message box takes text of any length and cuts nothing. While the text, without the spaces at its ends, is over 16,384 characters (Unicode scalar values, as SVC-MSG-1 counts), `conv-message-too-long` is shown under the box with the count, and **Send** and its keys do nothing until it is shorter.
+- **SM-CF-2 Clear empties the message box too.** What **Clear** does depends on what there is to clear. The conversation counts as having something when it has an item or an approval card, a message is on its way, Ordin is working, an agent holds it, or it has not been read yet.
+
+| Conversation | Message box | Clear |
+|---|---|---|
+| has something | any | asks with `confirm-clear-title` and `confirm-clear-body`; on **Clear** sends `ordin.start_fresh` as SM-CF-1 says and, when that answers `ok`, empties the box |
+| has nothing | has text | asks with `confirm-clear-box-title` and `confirm-clear-box-body`; on **Clear** empties the box, removes the error line and sends nothing |
+| has nothing | empty | the button is off; the **Clear** action of *Search or go to…* only puts the focus in the box |
+
+When `ordin.start_fresh` answers an error, the typed text stays.
+
+| Message id | Text |
+|---|---|
+| `conv-message-too-long` | This message has { $count } characters. The most is { $max }. Shorten it, or send it in parts. |
+| `confirm-clear-body` | Ordin forgets what was said here and starts a new conversation. This one stays readable in Earlier conversations. Summarise instead keeps this conversation going. What you typed in the message box is removed. |
+| `confirm-clear-box-title` | Clear what you typed? |
+| `confirm-clear-box-body` | There are no messages here to clear. What you typed in the message box is removed. |
+
+```gherkin
+Feature: A message that is too long (SM-MB-2)
+  Scenario: Error path — the text is over 16,384 characters
+    Then nothing is cut, the count is shown and Send is off until it is shorter
+
+Feature: Clear empties the message box too (SM-CF-2)
+  Scenario: Happy path — messages and typed text
+    Then Clear starts a new conversation and the box is empty
+  Scenario: Edge case — typed text only
+    Then Clear empties the box and ordin.start_fresh is not sent
+  Scenario: Edge case — nothing to clear
+    Then Clear is off
+  Scenario: Error path — Clear is refused
+    Then the typed text stays
+  Scenario: Error path — the conversation could not be read
+    Then Clear still sends ordin.start_fresh
+```
+
+**Gaps:** None.

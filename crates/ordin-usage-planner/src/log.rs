@@ -102,3 +102,25 @@ pub(crate) fn journal_failed(code: &str, kind: &str) {
         "usage_journal_failed"
     );
 }
+
+/// UP-OR-4: Ordin's own session got its fixed level.
+// spec: ordin-desktop/components/UsagePlanner#UP-OR-4
+pub(crate) fn ordin_level(harness: &str, model_level: &str) {
+    tracing::info!(
+        target: TARGET,
+        component = UsagePlanner::MODULE,
+        harness,
+        model_level,
+        "usage_ordin_level"
+    );
+}
+
+/// UP-OR-4: Ordin's own session could not have its level.
+pub(crate) fn ordin_level_refused(code: &str) {
+    tracing::warn!(
+        target: TARGET,
+        component = UsagePlanner::MODULE,
+        code,
+        "usage_ordin_level_refused"
+    );
+}

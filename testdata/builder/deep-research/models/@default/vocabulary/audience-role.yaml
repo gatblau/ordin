@@ -1,0 +1,33 @@
+apiVersion: ai.enterprise/v1
+kind: vocabulary
+metadata:
+  id: urn:ordin:default:vocabulary:audience-role
+  name: Audience role vocabulary
+  version: 1.0.0
+  owner: gatblau
+axis: audience-role
+terms:
+  - code: developer
+    description: Software engineers.
+    label: Developer
+  - code: product-owner
+    description: Product owners and product managers.
+    label: Product owner
+  - code: architect
+    description: Solution and enterprise architects.
+    label: Architect
+  - code: compliance
+    description: Compliance and regulatory roles.
+    label: Compliance
+  - code: finance
+    description: "Finance and FP&A roles."
+    label: Finance
+  - code: ops
+    description: Operations and SRE.
+    label: Ops
+  - code: risk
+    description: Risk roles.
+    label: Risk
+  - code: brand-tech
+    description: Brand-technology roles.
+    label: Brand tech

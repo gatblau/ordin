@@ -2,7 +2,8 @@
 //! the scripted `CopilotPort` and doubles of the sibling services.
 
 mod acceptance;
+mod ask;
 mod conversation;
 mod error_table;
-mod support;
+pub(crate) mod support;
 mod units;

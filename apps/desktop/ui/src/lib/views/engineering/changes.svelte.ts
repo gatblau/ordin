@@ -1,17 +1,18 @@
-// Changes waiting: the coding tasks of a project and the entries of their change sets, accepted or
-// rejected one by one (no approval card: the engineer is the approver, ADR-021). The commit is made in the
-// Commit pane (SM-CP-8). Editor and review traffic is never journalled.
+// Changes waiting: the coding runs of a project, each on its own branch, with Undo this change per
+// file, Merge into <base> and Discard (ADR-136; no approval card: the person is the approver, ADR-021).
+// The commit is made in the Commit pane (SM-CP-8). Editor and review traffic is never journalled.
 //
 // spec: ordin-desktop/components/ScreensModule#SM-SF-2
+// spec: ordin-desktop/components/ScreensModule#SM-FBR-3
+// spec: ordin-desktop/components/ScreensModule#SM-FBR-4
 import type {
-  DecisionOutcome,
-  EntryDecision,
-  EntryOverlap,
+  MergeOutcome,
   ReviewTask,
   ServiceError,
   StatusEntry,
   WorkflowBranch,
 } from '../../service-api/types.gen';
+import { gitStateChanged } from '../../shell/code-tree.svelte';
 import { Announcer, type Handle } from '../fixed/util';
 
 export class ChangesController {
@@ -20,8 +21,8 @@ export class ChangesController {
   loaded = $state(false);
   error = $state.raw<ServiceError | null>(null);
   busy = $state(false);
-  /** The refusal or conflict of the last decision, by entry id. */
-  conflicts = $state.raw<Record<string, { agents: string; yours: string }>>({});
+  /** SM-FBR-4: the files a Merge stopped on, by task id. */
+  conflicts = $state.raw<Record<string, string[]>>({});
   readonly announcer = new Announcer();
   readonly #handle: Handle;
   readonly projectId: string;
@@ -58,15 +59,15 @@ export class ChangesController {
     }
   }
 
-  /** SM-CG-7.4: an entry's overlap, if another run also changes its file. */
-  overlapOf(review: ReviewTask, entry: string): EntryOverlap | null {
-    return review.overlaps?.find((o) => o.entry_id === entry) ?? null;
+  /** The runs in review or merging; a waiting or working run is drawn in the run strip. */
+  get reviews(): ReviewTask[] {
+    return this.tasks.filter((r) => r.task.state === 'ready_for_review' || r.task.state === 'merging');
   }
 
-  /** The request of another run's coding task: the other open change sets are this project's own
-   *  review list (PRJ-MR-1), so the request is read there; its id stands in while it is not. */
-  requestOf(task: string): string {
-    return this.tasks.find((r) => r.task.id === task)?.task.request ?? task;
+  /** SM-FBR-4: the run that holds the repository while another is reviewed, if any. */
+  get runningRequest(): string | null {
+    const running = this.tasks.find((r) => r.task.state === 'working');
+    return running ? (running.task.request.split('\n')[0] ?? '') : null;
   }
 
   async #branchCall(branch: WorkflowBranch, run: () => Promise<{ kind: 'ok' } | { kind: 'error'; error: ServiceError }>): Promise<boolean> {
@@ -114,33 +115,51 @@ export class ChangesController {
     return done;
   }
 
-  async decide(entry: string, decision: EntryDecision): Promise<DecisionOutcome | null> {
+  async #taskCall<T>(run: () => Promise<{ kind: 'ok'; result: T } | { kind: 'error'; error: ServiceError }>): Promise<T | null> {
     if (this.busy) return null;
     this.busy = true;
-    const out = await this.#handle.call('projects.decide_entry', { decision, entry });
+    const out = await run();
     this.busy = false;
     if (out.kind === 'error') {
       this.error = out.error;
       return null;
     }
     this.error = null;
-    if (out.result.kind === 'conflict') {
-      this.conflicts = { ...this.conflicts, [entry]: { agents: out.result.agents, yours: out.result.yours } };
-    } else {
-      const { [entry]: _gone, ...rest } = this.conflicts;
-      this.conflicts = rest;
-      await this.load();
-    }
     return out.result;
   }
 
-  /** Keep one of several attempts at a request; the others are set aside by the Project Service. */
-  async keepAttempt(task: string): Promise<boolean> {
-    const out = await this.#handle.call('projects.keep_attempt', { task });
-    if (out.kind === 'error') {
-      this.error = out.error;
-      return false;
+  /** SM-FBR-4 **Undo this change**: the file goes back to the base's version on the run's branch. */
+  async undo(task: string, path: string): Promise<boolean> {
+    const done = await this.#taskCall(() => this.#handle.call('projects.undo_change', { task, path }));
+    if (done === null) return false;
+    gitStateChanged();
+    await this.load();
+    this.announcer.say(path);
+    return true;
+  }
+
+  /** SM-FBR-4 **Merge into <base>**: a conflict keeps the run with the files to resolve. */
+  async merge(task: string): Promise<MergeOutcome | null> {
+    const out = await this.#taskCall(() => this.#handle.call('projects.merge_run', { task }));
+    if (out === null) return null;
+    if (out.kind === 'conflict') {
+      this.conflicts = { ...this.conflicts, [task]: out.files };
+    } else {
+      const { [task]: _gone, ...rest } = this.conflicts;
+      this.conflicts = rest;
     }
+    gitStateChanged();
+    await this.load();
+    return out;
+  }
+
+  /** SM-FBR-4 **Discard**, after the confirmation. */
+  async discard(task: string): Promise<boolean> {
+    const done = await this.#taskCall(() => this.#handle.call('projects.discard_run', { task }));
+    if (done === null) return false;
+    const { [task]: _gone, ...rest } = this.conflicts;
+    this.conflicts = rest;
+    gitStateChanged();
     await this.load();
     return true;
   }

@@ -300,6 +300,8 @@ settings-repos-remove = Entfernen…
 settings-repos-remove-title = { $name } entfernen?
 settings-repos-remove-body = ordin liest dieses Agent-Repository nicht mehr. Sie können es später wieder hinzufügen.
 settings-repos-remove-verb = Entfernen
+# CAT-MY-1: the person's own agent repository on this computer.
+catalogue-my-agents = Meine Agenten
 settings-repos-add = Agent-Repository hinzufügen…
 settings-repos-add-address = Die Webadresse des Agent-Repositorys
 settings-repos-add-look = Nachschlagen
@@ -421,8 +423,8 @@ signin-gitlab-save = Token speichern
 signin-github-paste-token = Ein persönliches GitHub-Zugriffstoken einfügen
 signin-github-token-why = Diese Kopie von ordin verbindet sich mit GitHub über ein Token, das Sie selbst erstellen. Sie benötigen dafür keine Genehmigung.
 signin-github-token-step-1 = Öffnen Sie auf GitHub die Einstellungen, dann Entwicklereinstellungen, dann Persönliche Zugriffstoken, und wählen Sie Fine-grained tokens.
-signin-github-token-step-2 = Erzeugen Sie ein neues Token. Wählen Sie unter Repository-Zugriff die Repositories, die ordin nutzen darf: Ihre Agentenbibliothek und die Repositories mit Ihren Dokumenten.
-signin-github-token-step-3 = Setzen Sie unter Repository-Berechtigungen Contents auf Read and write und Pull requests auf Read and write, damit ordin Ihre Dokumente und Agenten lesen und veröffentlichen und Prüfungen Ihrer Entwürfe verfolgen kann. Erzeugen Sie dann das Token und fügen Sie es hier ein.
+signin-github-token-step-2 = Erzeugen Sie ein neues Token. Wählen Sie unter Repository-Zugriff die Repositories, die ordin nutzen darf: Ihre Agentenbibliothek, die Repositories mit Ihren Dokumenten und die gemeinsamen Arbeitsbereiche Ihres Teams.
+signin-github-token-step-3 = Setzen Sie unter Repository-Berechtigungen diese beiden auf Read and write: Contents und Pull requests. ordin braucht beide, um Ihre Dokumente und Agenten zu lesen und zu veröffentlichen und Prüfungen Ihrer Entwürfe zu verfolgen. Erzeugen Sie dann das Token und fügen Sie es hier ein.
 signin-github-open-token-page = GitHubs Token-Seite öffnen
 signin-github-token-hint = ordin prüft das Token bei GitHub, bevor es im Schlüsselbund dieses Computers gespeichert wird.
 signin-github-token-empty = Fügen Sie zuerst ein Token ein.
@@ -722,3 +724,44 @@ settings-agents-effort-max = Höchste
 # SM-FE-1.2 (Änderung 2026-02-12; von der Nutzerin bzw. dem Nutzer genehmigt).
 settings-memory-group-forget = Vergessen
 settings-memory-forget-all = Alles in jedem Arbeitsbereich vergessen…
+
+# SM-AU-1, SM-AU-11, SM-AU-14 (amendments 2026-02-26 and 2026-12-13; Approved by the user).
+settings-autonomy = Eigenständige Entscheidungen
+settings-autonomy-switch = Ordin Fragen von Agenten anhand der Grundsätze eines Arbeitsbereichs entscheiden lassen
+settings-autonomy-never = Ordin entscheidet nie über Genehmigungen, Aktionen, die Personen außerhalb Ihrer E-Mail-Domain erreichen, oder Fragen, die Ihnen ein Workflow stellt.
+
+# Einstellungen › LeanIX (SM-LX-4, SM-LX-5).
+settings-section-leanix = LeanIX
+settings-section-architecture-register = Architekturregister
+settings-leanix-address = LeanIX-Adresse
+settings-leanix-address-placeholder = https://xx-1.leanix.net/AcmeWs/dashboard
+settings-leanix-address-hint = Kopieren Sie die Adresse einer beliebigen LeanIX-Seite, die Sie im Browser verwenden.
+settings-leanix-first-connect = Ihre Organisation schickt Ihnen vielleicht eine E-Mail, dass sich eine neue App bei LeanIX angemeldet hat. Das ist das Anmeldefenster von Ordin.
+settings-leanix-intro = Ordin öffnet LeanIX in einem Fenster, damit Sie sich wie im Browser anmelden können. Ordin zeigt Ihren LeanIX-Zugang nie an und gibt ihn keinem Agenten, nutzt LeanIX nur für die Werkzeuge, die Sie erlauben, und jede Änderung wartet auf Ihre Zustimmung.
+settings-leanix-connect = LeanIX verbinden
+settings-leanix-waiting = Warten auf Ihre Anmeldung…
+settings-leanix-waiting-line = Melden Sie sich im geöffneten Fenster bei LeanIX an.
+settings-leanix-connected = Verbunden mit { $workspace }
+settings-leanix-sign-in-ended = Ihre LeanIX-Anmeldung ist abgelaufen. Melden Sie sich erneut an, um weiterzumachen.
+settings-leanix-sign-in-again = Erneut anmelden
+settings-leanix-disconnect = Trennen…
+settings-leanix-disconnect-title = LeanIX trennen?
+settings-leanix-disconnect-body = Agenten verlieren die LeanIX-Werkzeuge, bis Sie wieder verbinden, und Ordin vergisst Ihre LeanIX-Anmeldung auf diesem Computer.
+settings-leanix-disconnect-verb = Trennen
+settings-leanix-recent-changes = Letzte Änderungen
+settings-leanix-no-changes = Noch keine Änderungen.
+settings-leanix-change-row = { $what } · { $state }
+settings-leanix-change-kind-create-fact-sheet = { $name } anlegen
+settings-leanix-change-kind-change-fact-sheet = { $name } ändern
+settings-leanix-change-kind-copy-report = { $name } kopieren
+settings-leanix-change-state-waiting-for-you = Wartet auf Sie
+settings-leanix-change-state-applying = Wird ausgeführt
+settings-leanix-change-state-applied = Ausgeführt
+settings-leanix-change-state-rejected = Abgelehnt
+settings-leanix-change-state-expired = Abgelaufen
+settings-leanix-change-state-refused = Nicht angenommen
+settings-leanix-change-state-not-sent = Nicht gesendet
+settings-leanix-change-state-unknown-outcome = Unbekannt
+settings-leanix-change-refused = LeanIX hat diese Änderung nicht angenommen.
+settings-leanix-change-unknown = ordin kann nicht feststellen, ob LeanIX diese Änderung ausgeführt hat. Prüfen Sie es in LeanIX, bevor Sie erneut fragen.
+settings-leanix-try-again = Erneut versuchen

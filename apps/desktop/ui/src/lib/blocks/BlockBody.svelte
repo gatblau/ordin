@@ -6,6 +6,7 @@
   import AgentProposal from './kinds/AgentProposal.svelte';
   import Changes from './kinds/Changes.svelte';
   import Chart from './kinds/Chart.svelte';
+  import Choice from './kinds/Choice.svelte';
   import CrewPlan from './kinds/CrewPlan.svelte';
   import Document from './kinds/Document.svelte';
   import Documents from './kinds/Documents.svelte';
@@ -76,6 +77,9 @@
   <AgentProposal {backend} {workspaceId} {blockId} {block} />
 {:else if block.kind === 'agent_library'}
   <AgentLibrary {backend} {workspaceId} {blockId} {block} />
+{:else if block.kind === 'choice'}
+  <!-- SM-AU-5: a decision Ordin made, drawn as a note. -->
+  <Choice {backend} {workspaceId} {blockId} {block} />
 {:else if block.kind === 'crew_plan'}
   <CrewPlan {backend} {workspaceId} {blockId} {block} />
 {:else if block.kind === 'memory'}

@@ -1,16 +1,14 @@
-//! C9 — Service Layer: the transport-agnostic per-operation orchestration core of `recall` (ADR-016).
+//! C9 — Service Layer: the transport-agnostic per-operation orchestration core of `memory` (ADR-016).
 //!
-//! This module owns the security-critical chain that previously lived inside the C8 axum handlers
-//! (the `EdgePipeline`): authenticate (C3) → authorise the operation class → per-`(subject, op-class)`
-//! rate limiting → write idempotency (writes only) → invoke the owning component (C6 recall, C2 async
-//! write, C1 fact read / retire / hard delete) → append-only audit. It knows nothing of HTTP, MCP,
-//! headers, JSON wire framing, or status codes: it consumes a verified-from-token [`ScopeContext`]
-//! (never a request-supplied scope) and the transport-neutral request/response types, and returns a
-//! typed [`CallResult`] or a typed [`AppError`]. Both edges (C8 HTTP, the MCP edge) are thin adapters
-//! over it, so there is exactly one definition of auth/scope/rate/idempotency/audit (SA-SVC-01).
+//! This module owns the security-critical chain of every call: authenticate (C3, through the host's
+//! `CallerAuthenticator`) → authorise the operation class → per-`(subject, op-class)` rate limiting →
+//! write idempotency (writes only) → invoke the owning component (C6 recall, C2 async write, C1 fact
+//! read / retire / hard delete) → append-only audit. It knows nothing of HTTP, MCP, headers, JSON wire
+//! framing, or status codes: it consumes a verified [`ScopeContext`] (never a request-supplied scope)
+//! and the transport-neutral request/response types, and returns a typed [`CallResult`] or a typed
+//! [`AppError`]. The host's tool layer is a thin adapter over it (SA-SVC-01).
 //!
-//! Correlation-id minting stays at the edge — each transport assigns one and passes it in via
-//! [`CallContext`]; everything downstream of it is transport-neutral.
+//! Correlation-id minting stays with the caller, which passes it in via [`CallContext`].
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
@@ -102,8 +100,7 @@ pub struct Service {
     /// The storage port: facts, audit, idempotency records and the work queue.
     storage: Arc<dyn StoragePort>,
     engine: Arc<RetrievalEngine>,
-    /// The caller authenticator: the OIDC `Authenticator` at the standalone edges, or whatever the
-    /// embedding host registers.
+    /// The caller authenticator the embedding host registers.
     auth: Arc<dyn CallerAuthenticator>,
     rate: RateLimiter,
     /// The write pipeline whose public step functions `import_facts` runs (ordin change M-7 b).
@@ -232,7 +229,6 @@ impl Service {
             .begin(&cx, "capabilities", Op::Read, OpClass::Read)
             .await?;
 
-        let openapi_url = format!("http://{}/openapi.json", self.config.http_addr);
         let caps = Capabilities {
             service: "memory".to_string(),
             version: env!("CARGO_PKG_VERSION").to_string(),
@@ -251,17 +247,8 @@ impl Service {
                 // ADR-022: a read for any client.
                 "fact_conflicts".into(),
             ],
-            openapi: openapi_url,
         };
         self.finish_success(pipe, caps).await
-    }
-
-    /// `GET /openapi.json` (HTTP) — runs the read chain (authenticate → authorise → rate-limit →
-    /// audit) under the logical operation "openapi" and returns an empty payload; the edge renders the
-    /// hand-built OpenAPI document itself (it is not a transport-neutral payload). Read class.
-    pub async fn openapi(&self, cx: CallContext<'_>) -> Result<CallResult<()>, CallError> {
-        let pipe = self.begin(&cx, "openapi", Op::Read, OpClass::Read).await?;
-        self.finish_success(pipe, ()).await
     }
 
     /// `POST /v1/recall` (HTTP) — read. Validates the request range/class, delegates to C6.
@@ -2525,7 +2512,7 @@ impl ExportCursor {
 #[cfg(test)]
 mod tests {
     //! Supportive unit tests: the chain orchestration is exercised through the public methods with no
-    //! axum or HTTP type in scope. The BDD suite is the behaviour-preservation gate.
+    //! HTTP type in scope.
 
     use super::*;
 

@@ -10,6 +10,7 @@ mod check_defaults;
 mod clone;
 mod commit_paths;
 mod error_table;
+mod feature_branch;
 mod helper_health;
 // The host tests drive `gh` and `glab` stand-ins that are shell scripts, so they run on Unix only.
 #[cfg(unix)]
@@ -17,7 +18,6 @@ mod hosts;
 mod languages;
 mod remotes;
 mod rust_toolchain;
-mod several_runs;
 #[cfg(unix)]
 mod standin;
 mod tools;

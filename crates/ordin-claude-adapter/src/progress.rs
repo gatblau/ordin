@@ -28,18 +28,91 @@ fn server_line(server: &str) -> Option<&'static str> {
         "work" | "ordin" => None,
         "code" => Some("Looked at the code"),
         "telegram" => Some("Worked with Telegram"),
+        "documents" => Some("Looked at the documents"),
+        "knowledge" => Some("Looked at the knowledge pages"),
         s if s.starts_with("craft_") => Some("Worked on a file in an ArtCraft app"),
         _ => Some("Used a tool"),
     }
 }
 
+/// CLA-NOW-6: the agent builder's tools, served by Ordin's `authoring` server: a line for the call
+/// that starts and one for the finished call, never the tool's name. An `authoring` tool not in
+/// this table has the last row's lines.
+// spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-NOW-6
+fn authoring_lines(tool: &str) -> (&'static str, &'static str) {
+    match tool {
+        "interview_start" => ("Starting the interview…", "Started the interview"),
+        "interview_state" => ("Reading the interview…", "Read the interview"),
+        "interview_record" => ("Noting your answer…", "Noted your answer"),
+        "interview_confirm" => ("Confirming a section…", "Confirmed a section"),
+        "interview_add_document" => (
+            "Adding your document to the interview…",
+            "Added your document to the interview",
+        ),
+        "interview_refused" => (
+            "Noting what you'd rather not answer…",
+            "Noted what you'd rather not answer",
+        ),
+        "interview_list" => (
+            "Looking at the saved interviews…",
+            "Looked at the saved interviews",
+        ),
+        "description_get" => ("Reading the description…", "Read the description"),
+        "cold_review_start" => (
+            "Asking for a fresh review of the description…",
+            "Asked for a fresh review of the description",
+        ),
+        "builder_run_start" => ("Starting the build…", "Started the build"),
+        "builder_submit_parts" => ("Saving the agent's parts…", "Saved the agent's parts"),
+        "builder_run_state" => (
+            "Checking how the build is going…",
+            "Checked how the build is going",
+        ),
+        "review_get_drafts" => ("Reading the parts to review…", "Read the parts to review"),
+        "review_submit_verdicts" => ("Recording the review…", "Recorded the review"),
+        _ => ("Working on the agent…", "Worked on the agent"),
+    }
+}
+
+/// The `authoring` server's tool named by `mcp__authoring__<tool>`.
+fn authoring_tool(tool: &str) -> Option<&str> {
+    tool.strip_prefix("mcp__authoring__")
+}
+
+/// The server of `mcp__<server>__<tool>` when it is one of Ordin's own servers.
+fn ordin_server(tool: &str) -> Option<&str> {
+    let server = tool.strip_prefix("mcp__")?.split_once("__")?.0;
+    matches!(
+        server,
+        "sandbox"
+            | "memory"
+            | "mail"
+            | "work"
+            | "ordin"
+            | "code"
+            | "telegram"
+            | "documents"
+            | "knowledge"
+    )
+    .then_some(server)
+    .or_else(|| server.starts_with("craft_").then_some(server))
+}
+
 /// The line for one finished tool call; `None` where the table gives no line.
 pub(crate) fn plain_line(tool: &str, origin: &ToolOrigin, succeeded: bool) -> Option<String> {
-    let line = match origin {
+    // spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-NOW-6
+    let authoring = authoring_tool(tool).map(|name| authoring_lines(name).1);
+    let line = authoring.or_else(|| match origin {
         ToolOrigin::BuiltIn => built_in_line(tool),
         ToolOrigin::OrdinMcpFront { server } => server_line(server),
-        ToolOrigin::PackageMcpServer { .. } => Some("Used one of the agent's own tools"),
-    }?;
+        // spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-NOW-7
+        // Ordin's own servers can reach here labelled as a package's (the hook names every MCP
+        // server a package's, HR-ORIG-1), so they are known by name first.
+        ToolOrigin::PackageMcpServer { .. } => match ordin_server(tool) {
+            Some(server) => server_line(server),
+            None => Some("Used one of the agent's own tools"),
+        },
+    })?;
     Some(if succeeded {
         line.to_owned()
     } else {
@@ -70,6 +143,23 @@ pub(crate) fn start_line(tool: &str, file_path: Option<&str>) -> Option<String> 
         "Glob" | "Grep" => "Searching files…".to_owned(),
         "Bash" => "Running a command…".to_owned(),
         "Task" | "Agent" => "Asking a helper…".to_owned(),
+        // CLA-NOW-4: ordin's own servers that do work the person would want to see.
+        // spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-NOW-4
+        "mcp__documents__read_document" => named("Reading")?,
+        t if t.starts_with("mcp__memory__") => "Checking what it remembers…".to_owned(),
+        t if t.starts_with("mcp__sandbox__") => "Running code in the sandbox…".to_owned(),
+        t if t.starts_with("mcp__code__") => "Looking at the code…".to_owned(),
+        // CLA-NOW-5: Ordin's own reading, searching and planning.
+        // spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-NOW-5
+        "mcp__knowledge__knowledge_read_page" => "Reading a knowledge page…".to_owned(),
+        "mcp__knowledge__knowledge_search_pages" => "Searching the knowledge pages…".to_owned(),
+        t if t.starts_with("mcp__knowledge__") => "Looking at the knowledge pages…".to_owned(),
+        t if t.starts_with("mcp__documents__") => "Looking at the documents…".to_owned(),
+        "mcp__work__plan" => "Planning the work…".to_owned(),
+        // spec: ordin-desktop/components/ClaudeLocalAdapter#CLA-NOW-6
+        t if authoring_tool(t).is_some() => authoring_lines(authoring_tool(t).unwrap_or_default())
+            .0
+            .to_owned(),
         _ => return None,
     };
     // CLA-NOW-3: within `RunProgress.line`'s 160 characters.

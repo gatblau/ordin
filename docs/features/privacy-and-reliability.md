@@ -2,12 +2,12 @@
 
 **Your data stays on the machine that runs ordin, and a restart loses nothing and repeats nothing.**
 
-Category: [Trust and safety](README.md#trust-and-safety) · Status: Built, not yet released
+Category: [Trust and safety](README.md#trust-and-safety) · Status: In ordin 0.2.1
 
 ## What you get
 
 - ordin never asks for, reads or stores your AI account's password or key. Each AI engine signs you in its own way.
-- Memory and history stay on your computer or your own server. Nothing runs in a vendor's cloud apart from the AI model itself.
+- Memory and history stay on your computer. What you share with a team goes to your team's repository. Nothing runs in a vendor's cloud apart from the services you connect and the AI model itself.
 - A full history of runs, approvals and results that survives a restart.
 
 ## How it works

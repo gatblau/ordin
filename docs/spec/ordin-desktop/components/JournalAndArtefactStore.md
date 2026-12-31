@@ -1,8 +1,8 @@
 # SPEC: Journal and Artefact Store
 
-> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (Phase 1 build corrections: the stored report types are `ReportSection`, `ReportTableColumn`, `ReportKeyFigure` and `ReportFigureChange`, as 2C part 1; approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended January 2026 (`artefact(id)`, JRNL-REC-1; Draft, awaiting the user's approval)
+> **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (Phase 1 build corrections: the stored report types are `ReportSection`, `ReportTableColumn`, `ReportKeyFigure` and `ReportFigureChange`, as 2C part 1; approved by the user January 2026) · amended 2026-01-10 (as-built readings) · amended January 2026 (`artefact(id)`, JRNL-REC-1; Draft, awaiting the user's approval) · amended 2026-12-09 (user decision: a step may go from next straight to done, `mark_step`; Approved by the user 2026-12-09)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.92.0
+> **derivedFromHld:** 0.99.2
 > **Crate:** `ordin-journal` · **Build phase:** 1 · **Programs:** D P A
 > **Dependencies:** Shared types
 
@@ -1095,7 +1095,7 @@ Rollback consideration: migrations are forward-only. A broken release is undone 
 
 1. `state_plan`: 3–7 steps (`RSTEP_PLAN_SIZE_OUT_OF_RANGE`), each line 1–80 characters (`RSTEP_LINE_TOO_LONG`); the run must not have ended according to `journal_runs` (`RSTEP_IMMUTABLE`); `plan_version` = highest existing + 1, or 1; at most 20 plan versions per run (LW-35) → `RSTEP_PLAN_VERSION_GAP` beyond 20 *(code reused; chosen here)*. This is the one code for a 21st version: the MCP Front maps it to its own reply and does not raise a second code for the same rule. Insert one row per step with `position` 1…n, `mark = next`, `marks_set = [{next, now}]`, `events_seen = []`.
 2. In the same transaction, append the event `plan_changed` with `{"run_id", "plan_version", "steps"}` through step 4 (so the screens and the chat see it).
-3. `mark_step`: on the highest plan version of the run; position must exist (`JRNL_PLAN_NOT_FOUND`); run not ended (`RSTEP_IMMUTABLE`). Allowed transitions: `next → now`, `now → done`, `next → skipped`, `now → skipped`; anything else → `RSTEP_IMMUTABLE`. At most one step of a plan is `now`: marking a second step `now` while another is `now` is refused with `RSTEP_IMMUTABLE`, so the caller marks the earlier step `done` or `skipped` first. Append to `marks_set`, then append the event `step_marked` with `position` as u8.
+3. `mark_step`: on the highest plan version of the run; position must exist (`JRNL_PLAN_NOT_FOUND`); run not ended (`RSTEP_IMMUTABLE`). Allowed transitions: `next → now`, `now → done`, `next → done`, `next → skipped`, `now → skipped`; anything else (from `done` or `skipped`) → `RSTEP_IMMUTABLE`. *`next → done` added 2026-12-09 (user decision: a step that finished before it was marked now is still done).* At most one step of a plan is `now`: marking a second step `now` while another is `now` is refused with `RSTEP_IMMUTABLE`, so the caller marks the earlier step `done` or `skipped` first. Append to `marks_set`, then append the event `step_marked` with `position` as u8.
 
 ### 14. Retention and pruning (A-08, UX-A58)
 
@@ -1603,6 +1603,18 @@ Feature: Journal and Artefact Store
     When step 1 is marked now and an event with run_id R is appended with seq 77
     Then step 1's events_seen contains 77
 
+  Scenario: A step goes straight from next to done
+    Given run R has a stated plan of 4 steps and step 1 is now
+    When mark_step is called for step 3 with done
+    Then step 3's mark is done
+    And an event "step_marked" is appended with position 3
+    And step 1 is still now
+
+  Scenario: A done step cannot be marked again
+    Given step 2 of run R is done
+    When mark_step is called for step 2 with now
+    Then it fails with RSTEP_IMMUTABLE
+
   Scenario: A plan of an ended run cannot change
     Given run R's last run_state_changed event has state completed
     When mark_step is called for run R
@@ -2009,3 +2021,122 @@ The scenario runs on SQLite and on PostgreSQL (`crates/ordin-journal/tests/hoste
 ### Gaps
 
 None.
+
+## Amendment 2026-12-11 — Reading a run's progress so far (JA-PG-1) (plan 38 Phase 2; ScreensModule.md SM-PG-6; Approved by the user 2026-12-11)
+
+> Evidence read: `crates/ordin-journal/src/sql/sqlite_v1.sql:20` and `postgres_v1.sql:10` (`journal_events_run ON journal_events (run_id, seq) WHERE run_id IS NOT NULL`); `crates/ordin-journal/src/journal.rs:288` (`append_event`), `:504` (`events_since`); `crates/ordin-journal/src/plans.rs:218` (`current_plan`); `crates/ordin-session-supervisor/src/run.rs:702-713` (the supervisor journals each `RunEvent::Progress` as `run_progress`).
+
+- **JA-PG-1** `Journal` gains `pub async fn progress_of(&self, run_id: RunId, limit: u32) -> Result<Vec<JournalEvent>, JournalError>`. It returns the newest `limit` events of kind `run_progress` whose `run_id` is `run_id`, oldest first, read through the existing index `journal_events_run`. `limit` is clamped to 1..=200, which is `PROGRESS_LINES_KEPT` in the window store. A run with no progress gives an empty list. A store failure is `JournalError::Unavailable`, as for `events_since`. No schema change.
+
+```gherkin
+Feature: Reading a run's progress so far (JA-PG-1)
+
+  Scenario: Happy path — the newest lines, oldest first
+    Given run R has 250 run_progress events
+    When progress_of(R, 200) is called
+    Then it returns R's newest 200 run_progress events in seq order
+
+  Scenario: Edge case — no progress yet
+    Given run R has no run_progress events
+    When progress_of(R, 200) is called
+    Then it returns an empty list
+
+  Scenario: Error — the store is unavailable
+    Given the journal's store cannot be read
+    When progress_of(R, 200) is called
+    Then it fails with JournalError::Unavailable
+```
+
+## Amendment 2026-12-12 — A dashboard got from the team (JA-TD-1 to JA-TD-3) (ADR-141 revision 0.99.2; TeamKnowledgeService.md TW-SY-16 to TW-SY-19; Approved)
+
+> **Status:** Approved by the user 2026-12-12 ("option 3, amend the design and spec"). **derivedFromHld:** 0.99.2. Source: ADR-141 as amended in revision 0.99.2 (decision 105): a team workspace's dashboards travel in the team folder with what makes them and their newest report, a colleague sees the numbers with their sources and who refreshed them, and the one sync card says the numbers are shared.
+
+- **JA-TD-1 The team report.** New, in `ordin_journal`:
+  `pub struct TeamReport { pub title: String, pub as_of: Timestamp, pub parts: Vec<ReportSection>, pub refreshed_by: String }` (`title` and `parts` within `Report`'s limits; `refreshed_by` 1–39 characters, a GitHub login). A report made on this computer converts to it with `refreshed_by` supplied by the caller. Every write of this amendment appends `dashboard_changed { workspace_id, dashboard_id }`.
+- **JA-TD-2 Keeping a dashboard got from the team.** `pub async fn keep_team_dashboard(&self, workspace_id, dashboard: Option<DashboardId>, name, made_by: DashboardSource, inputs: Vec<InputUsed>, report: Option<TeamReport>) -> Result<Dashboard, JournalError>`. `None` → a new `dashboards` row with `refresh_runs` empty and `kept_at = now`; `Some(id)` → its name, `made_by` and `inputs` replaced (not found → `JRNL_NOT_FOUND`). A name used by another dashboard of the workspace → the name with " (2)", " (3)" and so on appended, cut to 80 characters. `report`: `Some` → upserted into `team_dashboard_reports`; `None` → that row deleted. Also `pub async fn team_dashboard_report(&self, id: DashboardId) -> Result<Option<TeamReport>, JournalError>`. `remove_dashboard` also deletes the row (cascade).
+- **JA-TD-3 The newest report of a dashboard.** The report a dashboard shows and exports is the newer, by `as_of`, of the report of the last of its `refresh_runs` that has one and its team report. ScreensModule.md SM-DB-4 and OrdinDesktop.md DSK-DBX-1 read it this way (SM-TW-SY-9, DSK-TW-SY-5).
+
+### Data Model (additive migration)
+
+Module `journal`, step 6 after step 5, SQLite (`sqlite_v6.sql`) and PostgreSQL (`postgres_v6.sql`, the same columns with `uuid`, `timestamptz` and `jsonb`):
+
+```sql
+CREATE TABLE team_dashboard_reports (
+    dashboard_id  TEXT PRIMARY KEY REFERENCES dashboards(id) ON DELETE CASCADE,
+    title         TEXT NOT NULL,
+    as_of         TEXT NOT NULL,
+    parts         TEXT NOT NULL,          -- JSON, Vec<ReportSection>
+    refreshed_by  TEXT NOT NULL CHECK (length(refreshed_by) BETWEEN 1 AND 39),
+    got_at        TEXT NOT NULL
+);
+```
+
+Rollback (sql-safety): one new table; nothing dropped or rebuilt; forward-only with the pre-migration backup (SA-XC-07).
+
+### Error Table
+
+No new code: a missing dashboard is `JRNL_NOT_FOUND`, a store failure the existing store code.
+
+### Acceptance Criteria (Gherkin, added)
+
+```gherkin
+Feature: Journal — a dashboard got from the team
+
+  Scenario: Happy path — the team report is newer than this computer's (JA-TD-3)
+    Given dashboard D's last refresh here is as of 14:05 and its team report as of 15:20
+    Then D's newest report is the team report
+
+  Scenario: Edge case — a got name already used here (JA-TD-2)
+    Given the workspace holds a dashboard "Supplier spend" of its own
+    When keep_team_dashboard is called with None and "Supplier spend"
+    Then a new dashboard "Supplier spend (2)" is kept
+```
+
+### Gaps
+
+None.
+
+## Amendment 2026-12-18 — A decision lane on the same file (JA-DL-1) (user decision 2026-12-18; RulesEngine.md RE-DL-1; Approved 2026-12-18)
+
+- **JA-DL-1** On a SQLite datastore held in a file, `Journal::start` opens a second pool of 2 connections on the same file with the same connection options (WAL mode, busy timeout 5 s), the decision lane, and `decision_datastore()` returns it. `record_tool_request`, `decide_tool_request`, `finish_tool_request` and `tool_request` run on the lane, under a lock of the lane's own rather than the Journal's write lock; SQLite's file lock and busy timeout order their writes against the shared pool's. No other module uses the lane except the Rules Engine (RE-DL-1). A PostgreSQL datastore, an in-memory database, or a lane that fails to open (logged `journal.decision_lane.shared`) leaves `decision_datastore()` answering the shared datastore. `shutdown` closes the lane's connections.
+
+```gherkin
+Scenario: JA-DL-1 a tool request is recorded while the shared pool is exhausted
+  Given a Journal on a SQLite file
+  And other work holds every connection of the shared pool
+  When the Rules Engine records and decides a tool request
+  Then both writes finish without waiting for a shared connection
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-18 — The LeanIX change external action (JR-LX-1) (ADR-148; Approved)
+
+> Approved by the user 2026-12-18. derivedFromHld: 0.99.18. ADR-148.
+
+- **JR-LX-1** `ExternalActionKind` gains `LeanixChange` (stored `leanix_change`). Migration v7, SQLite and Postgres:
+  - **SQLite** rebuilds `external_actions` with the kind list widened by `'leanix_change'`, following migration v5, which added `handover_written` the same way: create the new table, copy every row, drop the old one, rename, and recreate the indexes, all in one transaction.
+  - **Postgres** drops the kind `CHECK` constraint and adds it again with the widened list.
+
+  The migration only widens a closed list, so it is an adding migration under the Migrations policy. Rollback is not needed for existing rows, because every one of them still satisfies the narrower list. `unsettled_external_actions` and start-up recovery (step 9) treat `leanix_change` like `telegram_post`: an action left `sent` at start becomes `unknown_outcome`, and is never sent again.
+
+```gherkin
+Feature: LeanIX change external action (JR-LX-1)
+
+  Scenario: Happy path — a leanix_change action is begun and confirmed
+    When begin_external_action is called with kind leanix_change
+    And confirm_external_action is called with its key
+    Then the action is confirmed
+
+  Scenario: Edge case — the v7 migration keeps every earlier row
+    Given a journal at v6 holding 3 external actions of kinds telegram_post, handover_written and email_send
+    When the v7 migration runs
+    Then the 3 rows are unchanged
+
+  Scenario: Error path — an unsettled action becomes an unknown outcome at start
+    Given external action "k3" of kind leanix_change was begun and never confirmed
+    When the journal starts
+    Then "k3" is unknown_outcome
+```
+
+**Gaps:** None.

@@ -26,12 +26,75 @@ pub const MINUTES_FILE: &str = "minutes.gen.ts";
 /// The prefix of the rows the `minutes` switch adds (SVC-MIN-3).
 const MINUTES_PREFIX: &str = "minutes.";
 
+/// The `authoring` build's schema: the agent builder's rows and the types only they reach.
+pub const AUTHORING_SCHEMA_FILE: &str = "authoring.schema.gen.json";
+/// The `authoring` build's TypeScript: those types, `AuthoringCommands` and `AUTHORING_IPC_NAMES`.
+pub const AUTHORING_FILE: &str = "authoring.gen.ts";
+
+/// The `register` build's schema: its thirty-eight rows and the types only they reach (SVC-RG-1).
+pub const REGISTER_SCHEMA_FILE: &str = "register.schema.gen.json";
+/// The `register` build's TypeScript: those types, `RegisterCommands` and `REGISTER_IPC_NAMES`.
+pub const REGISTER_FILE: &str = "register.gen.ts";
+
+/// The `team-workspace` build's schema: the rows of the remote team modules and the types only they
+/// reach (SVC-TS-1).
+pub const TEAM_SERVER_SCHEMA_FILE: &str = "team-server.schema.gen.json";
+/// The `team-workspace` build's TypeScript: those types, `TeamServerCommands` and
+/// `TEAM_SERVER_IPC_NAMES`.
+pub const TEAM_SERVER_FILE: &str = "team-server.gen.ts";
+
+/// The rows of `team_knowledge` that only a build with `register` has: a team's register is taken up or
+/// declined there (SVC-RG-13).
+const REGISTER_TEAM_ROWS: &[&str] = &[
+    "team_knowledge.accept_register",
+    "team_knowledge.decline_register",
+];
+
+/// The modules the `team-workspace` switch adds.
+const TEAM_SERVER_MODULES: &[&str] = &["team.", "team_sync.", "team_memory.", "register_shared."];
+/// Its rows of `team_knowledge`, whose others are in every catalogue.
+const TEAM_KNOWLEDGE_ROWS: &[&str] = &[
+    "team_knowledge.sources",
+    "team_knowledge.add_source",
+    "team_knowledge.remove_source",
+    "team_knowledge.set_nightly_check",
+];
+
+/// The rows the `authoring` switch adds (ServiceApi.md SVC-AB-1, SVC-AB-2). The other `authoring.*`
+/// rows are in every catalogue, so the switch's rows are named one by one.
+const AUTHORING_ROWS: &[&str] = &[
+    "authoring.descriptions",
+    "authoring.description",
+    "authoring.builder_runs",
+    "authoring.builder_run",
+    "authoring.waive",
+    "authoring.accept_proposal",
+    "authoring.save_description",
+    "authoring.add_to_my_agents",
+    "authoring.show_run_folder",
+    "ordin.return_to_ordin",
+    "ordin.held_conversation",
+];
+
 /// The generated files, as `(file name, content)`: the three of a build without the switch and, in a
 /// build with `minutes`, the two minutes files. A minutes build writes the same three files a build
 /// without the switch writes, so `check` passes in both (FU-015).
 // spec: ordin-desktop/components/ServiceApi#SVC-MIN-3
 pub fn generate() -> Vec<(&'static str, String)> {
     let (base, minutes) = split_minutes(json_schemas());
+    // spec: ordin-desktop/components/ServiceApi#SVC-AB-1
+    let (base, authoring) = split_rows(base, |n| AUTHORING_ROWS.contains(&n));
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-1
+    let (base, register) = split_rows(base, |n| {
+        n.starts_with("register.") || REGISTER_TEAM_ROWS.contains(&n)
+    });
+    // spec: ordin-desktop/components/ServiceApi#SVC-TS-1
+    let (base, team_server) = split_rows(base, |n| {
+        TEAM_SERVER_MODULES
+            .iter()
+            .any(|module| n.starts_with(module))
+            || TEAM_KNOWLEDGE_ROWS.contains(&n)
+    });
     let mut files = vec![
         (SCHEMA_FILE, pretty(&base)),
         (TYPES_FILE, types_file(&base)),
@@ -41,7 +104,70 @@ pub fn generate() -> Vec<(&'static str, String)> {
         files.push((MINUTES_SCHEMA_FILE, pretty(&minutes)));
         files.push((MINUTES_FILE, minutes_file(&minutes, &base)));
     }
+    if cfg!(feature = "authoring") {
+        files.push((AUTHORING_SCHEMA_FILE, pretty(&authoring)));
+        files.push((
+            AUTHORING_FILE,
+            switch_file(
+                &authoring,
+                &base,
+                "// The rows and types of a build with the `authoring` switch only (SVC-AB-1).\n",
+                ("AuthoringCommands", "AUTHORING_IPC_NAMES"),
+            ),
+        ));
+    }
+    if cfg!(feature = "register") {
+        files.push((REGISTER_SCHEMA_FILE, pretty(&register)));
+        files.push((
+            REGISTER_FILE,
+            switch_file(
+                &register,
+                &base,
+                "// The rows and types of a build with the `register` switch only (SVC-RG-1).\n",
+                ("RegisterCommands", "REGISTER_IPC_NAMES"),
+            ) + &default_types(),
+        ));
+    }
+    if cfg!(feature = "team-workspace") {
+        files.push((TEAM_SERVER_SCHEMA_FILE, pretty(&team_server)));
+        files.push((
+            TEAM_SERVER_FILE,
+            switch_file(
+                &team_server,
+                &base,
+                "// The rows and types of a build with the `team-workspace` switch only (SVC-TS-1).\n",
+                ("TeamServerCommands", "TEAM_SERVER_IPC_NAMES"),
+            ),
+        ));
+    }
     files
+}
+
+/// The types offered for a new principle of each area, so the screens hold no copy of their own.
+// spec: ordin-desktop/components/ServiceApi#SVC-RG-9
+#[cfg(feature = "register")]
+fn default_types() -> String {
+    use ordin_types::domain::register::planning::PrincipleArea;
+    let json = |value: Value| value.to_string();
+    let mut out = String::from(
+        "\nexport const PRINCIPLE_DEFAULT_TYPES: Readonly<Record<PrincipleArea, readonly CoreType[]>> = {\n",
+    );
+    for area in PrincipleArea::ALL {
+        let types: Vec<String> = area
+            .default_types()
+            .iter()
+            .map(|t| json(serde_json::json!(t)))
+            .collect();
+        let area = json(serde_json::json!(area));
+        out.push_str(&format!("  {area}: [{}],\n", types.join(", ")));
+    }
+    out.push_str("};\n");
+    out
+}
+
+#[cfg(not(feature = "register"))]
+fn default_types() -> String {
+    String::new()
 }
 
 fn pretty(schema: &Value) -> String {
@@ -87,17 +213,20 @@ fn reached(roots: &[&Value], defs: &Map<String, Value>) -> BTreeSet<String> {
 /// Splits the document into the one a build without the switch writes, and the minutes rows with the
 /// `$defs` only they reach. A type a minutes row shares with any other row, event or block stays in
 /// the first.
-fn split_minutes(mut schema: Value) -> (Value, Value) {
+fn split_minutes(schema: Value) -> (Value, Value) {
+    split_rows(schema, |n| n.starts_with(MINUTES_PREFIX))
+}
+
+/// Splits off the rows whose name `own` accepts, with the `$defs` only they reach.
+fn split_rows(mut schema: Value, own: impl Fn(&str) -> bool) -> (Value, Value) {
     let commands = schema
         .get_mut("x-ordin-commands")
         .and_then(Value::as_array_mut)
         .map(std::mem::take)
         .unwrap_or_default();
-    let (minutes_rows, base_rows): (Vec<Value>, Vec<Value>) = commands.into_iter().partition(|c| {
-        c.get("name")
-            .and_then(Value::as_str)
-            .is_some_and(|n| n.starts_with(MINUTES_PREFIX))
-    });
+    let (minutes_rows, base_rows): (Vec<Value>, Vec<Value>) = commands
+        .into_iter()
+        .partition(|c| c.get("name").and_then(Value::as_str).is_some_and(&own));
     let defs = schema
         .get_mut("$defs")
         .and_then(Value::as_object_mut)
@@ -452,16 +581,27 @@ fn commands_file(schema: &Value) -> String {
 /// `minutes.gen.ts`: the types only the minutes rows reach, `MinutesCommands` and `MINUTES_IPC_NAMES`.
 /// The types they share with the rest come from `./types.gen` (FU-015).
 fn minutes_file(minutes: &Value, base: &Value) -> String {
-    let own = exported_names(minutes);
+    switch_file(
+        minutes,
+        base,
+        "// The rows and types of a build with the `minutes` switch only (SVC-MIN-3).\n",
+        ("MinutesCommands", "MINUTES_IPC_NAMES"),
+    )
+}
+
+/// The TypeScript of one build switch's rows: the types only they reach, the command map and the
+/// IPC names. The types they share with the rest come from `./types.gen`.
+fn switch_file(switch: &Value, base: &Value, comment: &str, map: (&str, &str)) -> String {
+    let own = exported_names(switch);
     let shared = exported_names(base);
     let all: BTreeSet<String> = own.union(&shared).cloned().collect();
-    let (rows, ipc, mentioned) = command_rows(minutes, &all);
+    let (rows, ipc, mentioned) = command_rows(switch, &all);
     let mut imports: BTreeSet<String> = mentioned.difference(&own).cloned().collect();
-    let body = types_body(minutes);
+    let body = types_body(switch);
     names_in(&body, &shared, &mut imports);
     imports.retain(|name| !own.contains(name));
     let mut out = String::from(HEADER);
-    out.push_str("// The rows and types of a build with the `minutes` switch only (SVC-MIN-3).\n");
+    out.push_str(comment);
     if !imports.is_empty() {
         out.push_str("\nimport type {\n");
         for name in &imports {
@@ -471,13 +611,7 @@ fn minutes_file(minutes: &Value, base: &Value) -> String {
     }
     out.push_str(&body);
     out.push('\n');
-    push_map(
-        &mut out,
-        "MinutesCommands",
-        "MINUTES_IPC_NAMES",
-        &rows,
-        &ipc,
-    );
+    push_map(&mut out, map.0, map.1, &rows, &ipc);
     out
 }
 
@@ -701,6 +835,7 @@ mod tests {
     fn a_build_writes_the_minutes_files_only_with_the_switch() {
         let names: Vec<&str> = generate().into_iter().map(|(n, _)| n).collect();
         assert_eq!(names.contains(&MINUTES_FILE), cfg!(feature = "minutes"));
+        assert_eq!(names.contains(&AUTHORING_FILE), cfg!(feature = "authoring"));
         assert!(names.starts_with(&[SCHEMA_FILE, TYPES_FILE, COMMANDS_FILE]));
     }
 

@@ -24,8 +24,8 @@ use sandboxd::policy::PolicyEngine;
 use sandboxd::runtime::{Limits, SandboxRuntime};
 use sandboxd::session::SessionManager;
 use sandboxd::types::{
-    AuditEntry, CapabilityHandle, ClientIdentity, InteractionRequired, Params, Principal,
-    ResolvedCapability, UntrustedMcpResult, UntrustedPart, UntrustedResponse,
+    AuditEntry, CapabilityHandle, ClientIdentity, GuestKind, InteractionRequired, Params,
+    Principal, ResolvedCapability, UntrustedMcpResult, UntrustedPart, UntrustedResponse,
 };
 use serde_json::{json, Value};
 use tokio::sync::mpsc::UnboundedSender;
@@ -184,6 +184,18 @@ impl CapabilityMinter for OrdinMinter {
         client_label: &str,
         caps: &[ResolvedCapability],
     ) -> Vec<CapabilityHandle> {
+        self.mint_caps_for(principal, run_id, client_label, GuestKind::Python, caps)
+    }
+
+    /// As `mint_caps`; the guest kind reaches the audit entries of the delegated handles.
+    fn mint_caps_for(
+        &self,
+        principal: &Principal,
+        run_id: &str,
+        client_label: &str,
+        guest: GuestKind,
+        caps: &[ResolvedCapability],
+    ) -> Vec<CapabilityHandle> {
         let mut handles = Vec::with_capacity(caps.len());
         for cap in caps {
             if cap.id == RESERVED_CAPABILITY {
@@ -204,10 +216,11 @@ impl CapabilityMinter for OrdinMinter {
                     expires_at,
                 });
             } else {
-                handles.extend(self.inner.mint_caps(
+                handles.extend(self.inner.mint_caps_for(
                     principal,
                     run_id,
                     client_label,
+                    guest,
                     std::slice::from_ref(cap),
                 ));
             }
@@ -246,6 +259,20 @@ impl BrokerCall for OrdinBroker {
         } else {
             self.inner.call_tool_boxed(cap_id, tool, arguments)
         }
+    }
+
+    /// The shell guest's `curl` (`sandboxd` ADR-044): straight to the `IdentityBroker`.
+    fn call_enveloped_boxed<'a>(
+        &'a self,
+        cap_id: &'a [u8; 16],
+        verb: &'a str,
+        path: &'a str,
+        params: &'a Params,
+        headers: &'a Params,
+        body: &'a [u8],
+    ) -> Pin<Box<dyn Future<Output = Result<UntrustedResponse, BrokerError>> + Send + 'a>> {
+        self.inner
+            .call_enveloped_boxed(cap_id, verb, path, params, headers, body)
     }
 }
 
@@ -350,9 +377,7 @@ impl ModuleRoute {
             .await
         {
             Ok(result) if !result.is_error => {
-                let value = result
-                    .structured
-                    .unwrap_or_else(|| json!({"text": result.text}));
+                let value = script_value(result.text, result.structured);
                 let mut body = serde_json::to_vec(&value).unwrap_or_default();
                 let truncated = body.len() > MAX_RESPONSE_BYTES;
                 body.truncate(MAX_RESPONSE_BYTES);
@@ -434,6 +459,8 @@ pub(crate) struct BuildParts<'a> {
     pub module: Arc<ModuleRoute>,
     pub guest: &'static [u8],
     pub guest_digest: &'static str,
+    /// The shell guest, when offered (SBX-SAVE-4).
+    pub shell_guest: Option<(&'static [u8], &'static str)>,
 }
 
 /// Builds one agent's controller (D.3–D.8).
@@ -500,13 +527,26 @@ pub(crate) async fn build(parts: BuildParts<'_>) -> Result<AgentController, Refu
     // agent controller until `sandboxd` shares one compiled guest.
     let guest = parts.guest;
     let guest_digest = parts.guest_digest;
+    // The shell guest compiles beside the Python one, on its own blocking thread (SBX-SAVE-4).
+    let shell = parts.shell_guest.map(|(bytes, digest)| {
+        let broker = ordin_broker.clone();
+        tokio::task::spawn_blocking(move || SandboxRuntime::new(digest, bytes, broker))
+    });
     let runtime =
         tokio::task::spawn_blocking(move || SandboxRuntime::new(guest_digest, guest, ordin_broker))
             .await
             .map_err(|_| Refusal::internal())?
             .map_err(|_| Refusal::guest_start_failed())?;
+    let shell_runtime = match shell {
+        Some(task) => Some(
+            task.await
+                .map_err(|_| Refusal::internal())?
+                .map_err(|_| Refusal::guest_start_failed())?,
+        ),
+        None => None,
+    };
 
-    let controller = SandboxController::new(
+    let mut controller = SandboxController::new(
         policy,
         Arc::new(OrdinInteractor {
             runs: parts.runs,
@@ -527,6 +567,9 @@ pub(crate) async fn build(parts: BuildParts<'_>) -> Result<AgentController, Refu
             max_output_bytes: MAX_RESPONSE_BYTES,
         },
     );
+    if let Some(shell) = shell_runtime {
+        controller = controller.with_shell_runtime(Arc::new(shell));
+    }
     Ok(AgentController {
         controller,
         creds,
@@ -575,6 +618,7 @@ mod tests {
             request_bytes: 1,
             response_bytes: 2,
             duration_ms: 3,
+            guest_kind: GuestKind::Python,
         };
         let e = broker_call_entry(&entry, WorkspaceId::new());
         assert_eq!(e.run_id, Some(run));
@@ -591,5 +635,61 @@ mod tests {
             .await
             .is_err());
         assert!(p.call_tool_boxed(&[0; 16], "t", &json!({})).await.is_err());
+    }
+}
+
+/// What a script receives from a tool that answered: the structured object with its readable
+/// text as `"text"`, so a part like a document's `{ characters, from, next }` does not hide the
+/// words. The MCP Front has already put the structured JSON after the text (MCP-WIRE-TEXT); that
+/// copy is taken off again here.
+// spec: ordin-desktop/components/Sandbox#SBX-RESULT-TEXT
+fn script_value(text: String, structured: Option<serde_json::Value>) -> serde_json::Value {
+    let Some(mut value) = structured else {
+        return json!({ "text": text });
+    };
+    let compact = value.to_string();
+    if text == compact {
+        return value;
+    }
+    let words = text
+        .strip_suffix(&compact)
+        .and_then(|t| t.strip_suffix("\n\n"))
+        .map(str::to_owned)
+        .unwrap_or(text);
+    match value.as_object_mut() {
+        Some(map) if !map.contains_key("text") => {
+            map.insert("text".to_owned(), json!(words));
+            value
+        }
+        _ => json!({ "text": words, "structured": value }),
+    }
+}
+
+#[cfg(test)]
+mod script_value_tests {
+    use super::script_value;
+    use serde_json::json;
+
+    // spec: ordin-desktop/components/Sandbox#SBX-RESULT-TEXT
+    #[test]
+    fn a_script_gets_the_words_beside_the_structured_part() {
+        let part = json!({"characters": 5, "from": 0, "next": null});
+        let folded = format!("hello\n\n{part}");
+        assert_eq!(
+            script_value(folded, Some(part.clone())),
+            json!({"characters": 5, "from": 0, "next": null, "text": "hello"})
+        );
+        assert_eq!(script_value(part.to_string(), Some(part.clone())), part);
+        assert_eq!(script_value("hi".into(), None), json!({"text": "hi"}));
+        let list = json!([1, 2]);
+        assert_eq!(
+            script_value("two".into(), Some(list.clone())),
+            json!({"text": "two", "structured": list})
+        );
+        let has_text = json!({"text": "own"});
+        assert_eq!(
+            script_value("words".into(), Some(has_text.clone())),
+            json!({"text": "words", "structured": has_text})
+        );
     }
 }

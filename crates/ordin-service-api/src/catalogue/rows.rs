@@ -20,8 +20,10 @@ service_catalogue! {
     files save_copy files_save_copy => ::ordin_service_api::commands::SaveCopy => ::ordin_service_api::commands::SavedCopy, Local, Change, WaitsForPerson;
     files save_export files_save_export => ::ordin_service_api::commands::FilesSaveExportInput => ::ordin_service_api::commands::SavedCopy, Local, Change, WaitsForPerson;
     files save_exports files_save_exports => ::ordin_service_api::commands::FilesSaveExportsInput => ::ordin_service_api::commands::SavedExports, Local, Change, WaitsForPerson;
+    files save_picture files_save_picture => ::ordin_service_api::commands::FilesSavePictureInput => ::ordin_service_api::commands::SavedCopy, Local, Change, WaitsForPerson;
     app open_slack_link app_open_slack_link => ::ordin_service_api::commands::AppOpenSlackLinkInput => ::ordin_service_api::Done, Local, Read, Interactive;
     app open_web_page app_open_web_page => ::ordin_service_api::commands::OpenWebPage => ::ordin_service_api::Done, Local, Change, Interactive;
+    app open_link app_open_link => ::ordin_service_api::commands::AppOpenLinkInput => ::ordin_service_api::Done, Local, Change, Interactive;
     app ssh_keys app_ssh_keys => ::ordin_service_api::Done => ::ordin_service_api::commands::SshKeysView, Local, Read, Interactive;
     app create_ssh_key app_create_ssh_key => ::ordin_service_api::Done => ::ordin_service_api::commands::SshKeysView, Local, Change, Interactive;
     app choose_ssh_key app_choose_ssh_key => ::ordin_service_api::commands::ChooseSshKey => ::ordin_service_api::commands::SshKeysView, Local, Change, Interactive;
@@ -67,6 +69,16 @@ service_catalogue! {
     workspaces restore_group workspaces_restore_group => ::ordin_service_api::commands::workspaces::WorkspacesRestoreGroupInput => ::ordin_service_api::commands::workspaces::GroupEntry, Local, Change, Interactive;
     workspaces code_settings workspaces_code_settings => ::ordin_service_api::commands::workspaces::WorkspacesCodeSettingsInput => Vec<::ordin_service_api::commands::workspaces::RepositoryCodeSetting>, Local, Read, Interactive;
     workspaces set_workflow_commit workspaces_set_workflow_commit => ::ordin_service_api::commands::workspaces::WorkspacesSetWorkflowCommitInput => ::ordin_service_api::commands::workspaces::RepositoryCodeSetting, Local, Change, Interactive;
+    // spec: ordin-desktop/components/ServiceApi#SVC-AU-1
+    workspaces principles workspaces_principles => ::ordin_service_api::commands::workspaces::WorkspacesPrinciplesInput => ::ordin_service_api::commands::workspaces::WorkspacePrinciplesView, Local, Read, Interactive;
+    // spec: ordin-desktop/components/ServiceApi#SVC-AU-1
+    workspaces set_principles workspaces_set_principles => ::ordin_service_api::commands::workspaces::WorkspacesSetPrinciplesInput => ::ordin_service_api::commands::workspaces::WorkspacePrinciplesView, Local, Change, Interactive;
+    // spec: ordin-desktop/components/ServiceApi#SVC-AU-1
+    workspaces set_autonomy workspaces_set_autonomy => ::ordin_service_api::commands::workspaces::WorkspacesSetAutonomyInput => ::ordin_service_api::commands::workspaces::WorkspacePrinciplesView, Local, Change, Interactive;
+    // spec: ordin-desktop/components/ServiceApi#SVC-FN-1
+    workspaces functions workspaces_functions => ::ordin_service_api::commands::workspaces::WorkspacesFunctionsInput => Vec<::ordin_service_api::commands::workspaces::FunctionView>, Local, Read, Interactive;
+    // spec: ordin-desktop/components/ServiceApi#SVC-FN-2
+    workspaces set_function workspaces_set_function => ::ordin_service_api::commands::workspaces::WorkspacesSetFunctionInput => ::ordin_service_api::commands::workspaces::FunctionView, Local, Change, Interactive;
     workspaces link_progress workspaces_link_progress => ::ordin_service_api::commands::workspaces::WorkspacesLinkProgressInput => ::ordin_service_api::commands::workspaces::LinkProgress, Any, Read, Interactive;
     workspaces set_grant workspaces_set_grant => ::ordin_service_api::commands::workspaces::WorkspacesSetGrantInput => Option<::ordin_service_api::commands::workspaces::FolderGrant>, Any, Change, Interactive;
     workspaces grants workspaces_grants => ::ordin_service_api::commands::workspaces::WorkspacesGrantsInput => Vec<::ordin_service_api::commands::workspaces::FolderGrant>, Any, Read, Interactive;
@@ -104,6 +116,7 @@ service_catalogue! {
     files download files_download => ::ordin_service_api::commands::files::FilesDownloadInput => ::ordin_service_api::commands::files::FilesDownloadResult, Any, Read, Transfer;
     files move files_move => ::ordin_service_api::commands::files::FilesMoveInput => ::ordin_service_api::commands::files::Moved, Local, Change, Interactive;
     files create_folder files_create_folder => ::ordin_service_api::commands::files::FilesCreateFolderInput => ::ordin_service_api::commands::files::FileEntry, Local, Change, Interactive;
+    files create_document files_create_document => ::ordin_service_api::commands::files::FilesCreateDocumentInput => ::ordin_service_api::commands::files::FileEntry, Local, Change, Interactive;
     files rename files_rename => ::ordin_service_api::commands::files::FilesRenameInput => ::ordin_service_api::commands::files::Moved, Local, Change, Interactive;
     files move_folder_to_bin files_move_folder_to_bin => ::ordin_service_api::commands::files::FilesMoveFolderToBinInput => ::ordin_service_api::commands::files::FolderBinTicket, Local, Change, Interactive;
     files restore_folder_from_bin files_restore_folder_from_bin => ::ordin_service_api::commands::files::FilesRestoreFolderFromBinInput => ::ordin_service_api::commands::files::FileEntry, Local, Change, Interactive;
@@ -130,6 +143,14 @@ service_catalogue! {
     confluence replace_token confluence_replace_token => ::ordin_service_api::commands::confluence::ConfluenceReplaceTokenInput => ::ordin_service_api::commands::confluence::ConfluenceUser, Local, Change, Interactive;
     jira connect_token jira_connect_token => ::ordin_service_api::commands::jira::JiraConnectTokenInput => ::ordin_service_api::commands::jira::JiraUser, Local, Change, Interactive;
     jira find_issues jira_find_issues => ::ordin_service_api::commands::jira::JiraFindIssuesInput => Vec<::ordin_service_api::commands::jira::JiraIssueSummary>, Local, Read, Interactive;
+    leanix status leanix_status => ::ordin_service_api::Done => ::ordin_service_api::commands::leanix::LeanixStatus, Local, Read, Interactive;
+    leanix connect leanix_connect => ::ordin_service_api::commands::leanix::LeanixConnectInput => ::ordin_service_api::commands::leanix::LeanixWorkspace, Local, Change, WaitsForPerson;
+    leanix sign_in_again leanix_sign_in_again => ::ordin_service_api::Done => ::ordin_service_api::commands::leanix::LeanixWorkspace, Local, Change, WaitsForPerson;
+    leanix disconnect leanix_disconnect => ::ordin_service_api::Done => ::ordin_service_api::Done, Local, Change, Interactive;
+    leanix set_access leanix_set_access => ::ordin_service_api::commands::leanix::LeanixSetAccessInput => ::ordin_service_api::Done, Local, Change, Interactive;
+    leanix access leanix_access => ::ordin_service_api::commands::leanix::LeanixAccessInput => Vec<::ordin_service_api::commands::leanix::LeanixGrant>, Local, Read, Interactive;
+    leanix changes leanix_changes => ::ordin_service_api::commands::leanix::LeanixChangesInput => ::ordin_service_api::ordin_types::Page<::ordin_service_api::commands::leanix::LeanixChangeOut>, Local, Read, Interactive;
+    leanix try_again leanix_try_again => ::ordin_service_api::commands::leanix::LeanixTryAgainInput => ::ordin_service_api::commands::leanix::LeanixTryAgainResult, Local, Change, Interactive;
     sharepoint find sharepoint_find => ::ordin_service_api::commands::sharepoint::SharepointFindInput => Vec<::ordin_service_api::commands::sharepoint::SharePointLocation>, Any, Read, Interactive;
     sharepoint list sharepoint_list => ::ordin_service_api::commands::sharepoint::SharepointListInput => ::ordin_service_api::ordin_types::Page<::ordin_service_api::commands::sharepoint::SharePointItem>, Any, Read, Interactive;
     ordin send_message ordin_send_message => ::ordin_service_api::commands::ordin::OrdinSendMessageInput => ::ordin_service_api::commands::ordin::OrdinSendMessageResult, Any, Change, Interactive;
@@ -161,6 +182,7 @@ service_catalogue! {
     crews continue crews_continue => ::ordin_service_api::commands::crews::CrewsContinueInput => ::ordin_service_api::Done, Any, Change, Interactive;
     crews start crews_start => ::ordin_service_api::commands::crews::CrewsStartInput => ::ordin_service_api::commands::crews::CrewsStartResult, Any, Change, Interactive;
     crews charter crews_charter => ::ordin_service_api::commands::crews::CrewsCharterInput => ::ordin_service_api::commands::crews::CrewsCharterResult, Any, Read, Interactive;
+    crews choose_differently crews_choose_differently => ::ordin_service_api::commands::crews::CrewsChooseDifferentlyInput => ::ordin_service_api::commands::crews::CrewsChooseDifferentlyResult, Local, Change, Interactive;
     crews discard_plan crews_discard_plan => ::ordin_service_api::commands::crews::CrewsDiscardPlanInput => ::ordin_service_api::Done, Any, Change, Interactive;
     dashboards refresh dashboards_refresh => ::ordin_service_api::commands::dashboards::DashboardsRefreshInput => ::ordin_service_api::commands::dashboards::DashboardRefreshStarted, Any, Change, Interactive;
     workflows list workflows_list => ::ordin_service_api::commands::workflows::WorkflowsListInput => ::ordin_service_api::ordin_types::Page<::ordin_service_api::commands::workflows::WorkflowSummary>, Any, Read, Interactive;
@@ -196,6 +218,7 @@ service_catalogue! {
     reports list reports_list => ::ordin_service_api::commands::reports::ReportsListInput => ::ordin_service_api::ordin_types::Page<::ordin_service_api::commands::reports::ReportSummary>, Any, Read, Interactive;
     dashboards list dashboards_list => ::ordin_service_api::commands::dashboards::DashboardsListInput => ::ordin_service_api::ordin_types::Page<::ordin_service_api::commands::dashboards::Dashboard>, Any, Read, Interactive;
     dashboards keep dashboards_keep => ::ordin_service_api::commands::dashboards::NewDashboard => ::ordin_service_api::commands::dashboards::Dashboard, Any, Change, Interactive;
+    dashboards newest_report dashboards_newest_report => ::ordin_service_api::commands::dashboards::DashboardsNewestReportInput => ::ordin_service_api::commands::dashboards::DashboardNewestReport, Any, Read, Interactive;
     dashboards remove dashboards_remove => ::ordin_service_api::commands::dashboards::DashboardsRemoveInput => ::ordin_service_api::Done, Any, Change, Interactive;
     dashboards export dashboards_export => ::ordin_service_api::commands::dashboards::DashboardsExportInput => ::ordin_service_api::commands::SavedCopy, Local, Change, WaitsForPerson;
     dashboards add_to_presentation dashboards_add_to_presentation => ::ordin_service_api::commands::dashboards::DashboardsAddToPresentationInput => ::ordin_service_api::commands::dashboards::PresentationUpdated, Local, Change, WaitsForPerson;
@@ -380,7 +403,9 @@ service_catalogue! {
     projects save_file projects_save_file => ::ordin_service_api::commands::projects::ProjectsSaveFileInput => ::ordin_service_api::commands::projects::FileVersionId, Local, Change, Interactive;
     projects review projects_review => ::ordin_service_api::commands::projects::ProjectsReviewInput => Vec<::ordin_service_api::commands::projects::ReviewTask>, Local, Read, Interactive;
     projects decide_entry projects_decide_entry => ::ordin_service_api::commands::projects::ProjectsDecideEntryInput => ::ordin_service_api::commands::projects::DecisionOutcome, Local, Change, Interactive;
-    projects keep_attempt projects_keep_attempt => ::ordin_service_api::commands::projects::ProjectsKeepAttemptInput => ::ordin_service_api::Done, Local, Change, Interactive;
+    projects undo_change projects_undo_change => ::ordin_service_api::commands::projects::ProjectsUndoChangeInput => ::ordin_service_api::commands::projects::CodingTask, Local, Change, Interactive;
+    projects merge_run projects_merge_run => ::ordin_service_api::commands::projects::ProjectsMergeRunInput => ::ordin_service_api::commands::projects::MergeOutcome, Local, Change, Interactive;
+    projects discard_run projects_discard_run => ::ordin_service_api::commands::projects::ProjectsDiscardRunInput => ::ordin_service_api::commands::projects::CodingTask, Local, Change, Interactive;
     projects run_check projects_run_check => ::ordin_service_api::commands::projects::ProjectsRunCheckInput => ::ordin_service_api::commands::projects::ProjectCheckResult, Local, Change, Interactive;
     projects git_host_settings projects_git_host_settings => ::ordin_service_api::commands::projects::ProjectsGitHostSettingsInput => Vec<::ordin_service_api::commands::projects::GithubOperationSetting>, Local, Read, Interactive;
     projects set_git_host_approval projects_set_git_host_approval => ::ordin_service_api::commands::projects::ProjectsSetGitHostApprovalInput => ::ordin_service_api::commands::projects::GithubOperationSetting, Local, Change, Interactive;
@@ -466,6 +491,7 @@ service_catalogue! {
     team_knowledge share_workspace team_knowledge_share_workspace => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeShareWorkspaceInput => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeStatus, Local, Change, Interactive;
     team_knowledge workspace_open_preview team_knowledge_workspace_open_preview => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeWorkspaceOpenPreviewInput => ::ordin_service_api::commands::team_knowledge::TeamWorkspaceOpenPreview, Local, Read, Interactive;
     team_knowledge open_workspace team_knowledge_open_workspace => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeOpenWorkspaceInput => ::ordin_service_api::commands::team_knowledge::TeamWorkspaceOpened, Local, Change, Interactive;
+    team_knowledge start_workspace team_knowledge_start_workspace => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeStartWorkspaceInput => ::ordin_service_api::commands::team_knowledge::TeamWorkspaceOpened, Local, Change, Interactive;
     team_knowledge pending_grants team_knowledge_pending_grants => ::ordin_service_api::commands::team_knowledge::TeamKnowledgePendingGrantsInput => Vec<::ordin_service_api::commands::team_knowledge::TeamPendingGrantView>, Local, Read, Interactive;
     team_knowledge allow_grant team_knowledge_allow_grant => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeAllowGrantInput => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeStatus, Local, Change, Interactive;
     team_knowledge decline_grant team_knowledge_decline_grant => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeDeclineGrantInput => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeStatus, Local, Change, Interactive;
@@ -474,6 +500,19 @@ service_catalogue! {
     team_knowledge results_choices team_knowledge_results_choices => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeResultsChoicesInput => ::ordin_service_api::commands::team_knowledge::TeamResultsChoices, Local, Read, Interactive;
     team_knowledge set_results_place team_knowledge_set_results_place => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeSetResultsPlaceInput => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeStatus, Local, Change, Interactive;
     team_knowledge leave_workspace team_knowledge_leave_workspace => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeLeaveWorkspaceInput => ::ordin_service_api::Done, Local, Change, Interactive;
+    // A team workspace stays in step by itself (ADR-141): Local, never over the Remote API.
+    // spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-1
+    team_knowledge sync_now team_knowledge_sync_now => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeSyncNowInput => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeStatus, Local, Change, Interactive;
+    team_knowledge pause_sync team_knowledge_pause_sync => ::ordin_service_api::commands::team_knowledge::TeamKnowledgePauseSyncInput => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeStatus, Local, Change, Interactive;
+    team_knowledge resume_sync team_knowledge_resume_sync => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeResumeSyncInput => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeStatus, Local, Change, Interactive;
+    team_knowledge keep_in_step team_knowledge_keep_in_step => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeKeepInStepInput => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeStatus, Local, Change, Interactive;
+    team_knowledge copy_folder team_knowledge_copy_folder => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeCopyFolderInput => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeStatus, Local, Change, Interactive;
+    // spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-9
+    team_knowledge minutes_shared team_knowledge_minutes_shared => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeMinutesSharedInput => ::ordin_service_api::commands::team_knowledge::TeamMinutesShared, Local, Read, Interactive;
+    team_knowledge share_minutes team_knowledge_share_minutes => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeShareMinutesInput => ::ordin_service_api::Done, Local, Change, Interactive;
+    // spec: ordin-desktop/components/ServiceApi#SVC-KOB-1
+    knowledge link_targets knowledge_link_targets => ::ordin_service_api::commands::knowledge::KnowledgeLinkTargetsInput => ::ordin_service_api::commands::knowledge::KnowledgeLinkTargetsResult, Any, Read, Interactive;
+    knowledge page_headings knowledge_page_headings => ::ordin_service_api::commands::knowledge::KnowledgePageHeadingsInput => ::ordin_service_api::commands::knowledge::KnowledgePageHeadingsResult, Any, Read, Interactive;
     knowledge list_read_pages knowledge_list_read_pages => ::ordin_service_api::commands::knowledge::KnowledgeListReadPagesInput => ::ordin_service_api::commands::knowledge::KnowledgeListReadPagesResult, Any, Read, Interactive;
     memory things memory_things => ::ordin_service_api::commands::memory::MemoryThingsInput => ::ordin_service_api::commands::memory::ThingPage, Any, Read, Interactive;
     memory thing memory_thing => ::ordin_service_api::commands::memory::MemoryThingInput => ::ordin_service_api::commands::memory::ThingDetail, Any, Read, Interactive;
@@ -515,31 +554,182 @@ service_catalogue! {
     };
 }
 
+/// Appends the rows of the remote team modules to `$extra` when the crate is built with the
+/// `team-workspace` switch (SVC-TS-1).
+#[cfg(not(feature = "team-workspace"))]
+macro_rules! with_team_server {
+    ($d:tt; $($extra:tt)*) => {
+        catalogue_rows! { $d; $($extra)* }
+    };
+}
+
+// *Remote* in SVC-TS-1 is `Any`: served over the Remote API, by the one backend that has the groups.
+// spec: ordin-desktop/components/ServiceApi#SVC-TS-1
+#[cfg(feature = "team-workspace")]
+macro_rules! with_team_server {
+    ($d:tt; $($extra:tt)*) => {
+        catalogue_rows! {
+            $d;
+            $($extra)*
+            team carrier team_carrier => ::ordin_service_api::commands::team_server::TeamCarrierInput => ::ordin_service_api::commands::team_server::TeamCarrierRef, Local, Read, Interactive;
+            team move team_move => ::ordin_service_api::commands::team_server::TeamMoveInput => ::ordin_service_api::commands::team_server::TeamMoved, Local, Change, Transfer;
+            team open_from_server team_open_from_server => ::ordin_service_api::commands::team_server::TeamOpenFromServerInput => ::ordin_service_api::commands::workspaces::Workspace, Local, Change, Interactive;
+            team mine team_mine => ::ordin_service_api::Done => Vec<::ordin_service_api::commands::team_server::TeamMine>, Any, Read, Interactive;
+            team members team_members => ::ordin_service_api::commands::team_server::TeamIdInput => Vec<::ordin_service_api::commands::team_server::TeamMember>, Any, Read, Interactive;
+            team invite team_invite => ::ordin_service_api::commands::team_server::TeamInviteInput => ::ordin_service_api::commands::team_server::TeamInvited, Any, Change, Interactive;
+            team set_role team_set_role => ::ordin_service_api::commands::team_server::TeamSetRoleInput => ::ordin_service_api::Done, Any, Change, Interactive;
+            team remove team_remove => ::ordin_service_api::commands::team_server::TeamRemoveInput => ::ordin_service_api::Done, Any, Change, Interactive;
+            team activity team_activity => ::ordin_service_api::commands::team_server::TeamActivityInput => ::ordin_service_api::ordin_types::Page<::ordin_service_api::commands::team_server::TeamActivityRow>, Any, Read, Interactive;
+            team_sync publish team_sync_publish => ::ordin_service_api::commands::team_server::TeamSyncPublishInput => ::ordin_service_api::commands::team_server::TeamSyncPublished, Any, Change, Transfer;
+            team_sync pull team_sync_pull => ::ordin_service_api::commands::team_server::TeamSyncPullInput => ::ordin_service_api::commands::team_server::TeamPullPage, Any, Read, Transfer;
+            team_sync put_file team_sync_put_file => ::ordin_service_api::commands::team_server::TeamSyncPutFileInput => ::ordin_service_api::Done, Any, Change, Transfer;
+            team_sync get_file team_sync_get_file => ::ordin_service_api::commands::team_server::TeamSyncGetFileInput => ::ordin_service_api::commands::team_server::TeamSyncFile, Any, Read, Transfer;
+            team_sync workspaces team_sync_workspaces => ::ordin_service_api::commands::team_server::TeamIdInput => Vec<::ordin_service_api::commands::team_server::TeamSyncWorkspace>, Any, Read, Interactive;
+            team_sync mark_moved team_sync_mark_moved => ::ordin_service_api::commands::team_server::TeamSyncMarkMovedInput => ::ordin_service_api::Done, Any, Change, Interactive;
+            team_memory search team_memory_search => ::ordin_service_api::commands::team_server::TeamMemorySearchInput => Vec<::ordin_service_api::commands::team_server::TeamFact>, Any, Read, Interactive;
+            register_shared publish register_shared_publish => ::ordin_service_api::commands::team_server::RegisterSharedPublishInput => ::ordin_service_api::commands::team_server::RegisterSharedPublished, Any, Change, Transfer;
+            register_shared pull register_shared_pull => ::ordin_service_api::commands::team_server::RegisterSharedPullInput => ::ordin_service_api::commands::team_server::RegisterSharedPage, Any, Read, Transfer;
+            register_shared pull_planning register_shared_pull_planning => ::ordin_service_api::commands::team_server::RegisterSharedPullPlanningInput => ::ordin_service_api::commands::team_server::RegisterSharedPage, Any, Read, Transfer;
+            register_shared read register_shared_read => ::ordin_service_api::commands::team_server::RegisterSharedReadInput => ::ordin_service_api::commands::team_server::RegisterSharedAnswer, Any, Read, Interactive;
+            team_knowledge sources team_knowledge_sources => ::ordin_service_api::commands::team_server::TeamIdInput => Vec<::ordin_service_api::commands::team_server::KnowledgeSource>, Any, Read, Interactive;
+            team_knowledge add_source team_knowledge_add_source => ::ordin_service_api::commands::team_server::TeamKnowledgeAddSourceInput => ::ordin_service_api::commands::team_server::KnowledgeSource, Any, Change, Interactive;
+            team_knowledge remove_source team_knowledge_remove_source => ::ordin_service_api::commands::team_server::TeamKnowledgeRemoveSourceInput => ::ordin_service_api::Done, Any, Change, Interactive;
+            team_knowledge set_nightly_check team_knowledge_set_nightly_check => ::ordin_service_api::commands::team_server::TeamKnowledgeNightlyInput => ::ordin_service_api::Done, Any, Change, Interactive;
+        }
+    };
+}
+
+/// Appends the `register` rows to `$extra` when the crate is built with that switch (SVC-RG-1).
+#[cfg(not(feature = "register"))]
+macro_rules! with_register {
+    ($d:tt; $($extra:tt)*) => {
+        with_team_server! { $d; $($extra)* }
+    };
+}
+
+// spec: ordin-desktop/components/ServiceApi#SVC-RG-1
+#[cfg(feature = "register")]
+macro_rules! with_register {
+    ($d:tt; $($extra:tt)*) => {
+        with_team_server! {
+            $d;
+            $($extra)*
+            register status register_status => ::ordin_service_api::commands::register::RegisterAtInput => ::ordin_service_api::commands::register::RegisterStatus, Local, Read, Interactive;
+            register search register_search => ::ordin_service_api::commands::register::SearchInput => ::ordin_service_api::commands::register::ElementPage, Local, Read, Interactive;
+            register get register_get => ::ordin_service_api::commands::register::RegisterItemInput => ::ordin_service_api::commands::register::ElementDetail, Local, Read, Interactive;
+            register neighbours register_neighbours => ::ordin_service_api::commands::register::NeighboursRequest => ::ordin_service_api::commands::register::NeighboursAnswer, Local, Read, Interactive;
+            register history register_history => ::ordin_service_api::commands::register::HistoryInput => ::ordin_service_api::commands::register::HistoryAnswer, Local, Read, Interactive;
+            register report register_report => ::ordin_service_api::commands::register::ReportRequest => ::ordin_service_api::commands::register::ReportAnswer, Local, Read, Interactive;
+            register declarations register_declarations => ::ordin_service_api::commands::register::RegisterAtInput => Vec<::ordin_service_api::commands::register::ExtraFieldDecl>, Local, Read, Interactive;
+            register upsert_element register_upsert_element => ::ordin_service_api::commands::register::UpsertElementInput => ::ordin_service_api::commands::register::ElementOut, Local, Change, Interactive;
+            register upsert_relation register_upsert_relation => ::ordin_service_api::commands::register::UpsertRelationInput => ::ordin_service_api::commands::register::RelationOut, Local, Change, Interactive;
+            register delete register_delete => ::ordin_service_api::commands::register::RegisterIdInput => ::ordin_service_api::Done, Local, Change, Interactive;
+            register declare_field register_declare_field => ::ordin_service_api::commands::register::DeclareFieldInput => ::ordin_service_api::Done, Local, Change, Interactive;
+            register resolve register_resolve => ::ordin_service_api::commands::register::ResolveInput => ::ordin_service_api::commands::register::ElementOut, Local, Change, Interactive;
+            register connect_team register_connect_team => ::ordin_service_api::commands::register::ConnectTeamInput => ::ordin_service_api::commands::register::RegisterStatus, Local, Change, Interactive;
+            register publish register_publish => ::ordin_service_api::commands::register::PublishRequest => ::ordin_service_api::commands::register::PublishOutcome, Local, Change, WaitsForPerson;
+            register pull register_pull => ::ordin_service_api::commands::register::RegisterAtInput => ::ordin_service_api::commands::register::PullOutcome, Local, Change, WaitsForPerson;
+            register set_access register_set_access => ::ordin_service_api::commands::register::SetAccessInput => ::ordin_service_api::Done, Local, Change, Interactive;
+            register access register_access => ::ordin_service_api::commands::register::AccessInput => ::ordin_service_api::commands::register::AgentAccess, Local, Read, Interactive;
+            register confirm_deletion register_confirm_deletion => ::ordin_service_api::commands::register::ConfirmDeletionInput => ::ordin_service_api::Done, Local, Change, Interactive;
+            register list_planning register_list_planning => ::ordin_service_api::commands::register::ListPlanningInput => ::ordin_service_api::commands::register::PlanningPage, Local, Read, Interactive;
+            register get_planning register_get_planning => ::ordin_service_api::commands::register::RegisterItemInput => ::ordin_service_api::commands::register::PlanningDetail, Local, Read, Interactive;
+            register upsert_planning register_upsert_planning => ::ordin_service_api::commands::register::UpsertPlanningInput => ::ordin_service_api::commands::register::PlanningOut, Local, Change, Interactive;
+            register resolve_planning register_resolve_planning => ::ordin_service_api::commands::register::ResolveInput => ::ordin_service_api::commands::register::PlanningOut, Local, Change, Interactive;
+            register export register_export => ::ordin_service_api::commands::register::RegisterExportInput => ::ordin_service_api::commands::register::RegisterExported, Local, Change, WaitsForPerson;
+            register read_import register_read_import => ::ordin_service_api::commands::register::RegisterAtInput => ::ordin_service_api::commands::register::ImportPreview, Local, Change, WaitsForPerson;
+            register apply_import register_apply_import => ::ordin_service_api::commands::register::ApplyImportInput => ::ordin_service_api::commands::register::ImportDone, Local, Change, WaitsForPerson;
+            register leanix_choices register_leanix_choices => ::ordin_service_api::commands::register::RegisterAtInput => ::ordin_service_api::commands::register::LeanixChoices, Local, Read, Interactive;
+            register leanix_read register_leanix_read => ::ordin_service_api::commands::register::LeanixReadInput => ::ordin_service_api::commands::register::LeanixPreview, Local, Change, WaitsForPerson;
+            register leanix_progress register_leanix_progress => ::ordin_service_api::Done => Option<::ordin_service_api::commands::register::LeanixProgress>, Local, Read, Interactive;
+            register leanix_stop register_leanix_stop => ::ordin_service_api::Done => ::ordin_service_api::Done, Local, Change, Interactive;
+            register leanix_apply register_leanix_apply => ::ordin_service_api::commands::register::LeanixApplyInput => ::ordin_service_api::commands::register::ConnectorDone, Local, Change, WaitsForPerson;
+            register count_deletion register_count_deletion => ::ordin_service_api::commands::register::CountDeletionInput => ::ordin_service_api::commands::register::DeleteCount, Local, Read, Interactive;
+            register delete_many register_delete_many => ::ordin_service_api::commands::register::DeleteManyInput => ::ordin_service_api::commands::register::DeleteCount, Local, Change, WaitsForPerson;
+            register field_use register_field_use => ::ordin_service_api::commands::register::RegisterAtInput => Vec<::ordin_service_api::commands::register::FieldUse>, Local, Read, Interactive;
+            register remove_field register_remove_field => ::ordin_service_api::commands::register::RemoveFieldInput => ::ordin_service_api::Done, Local, Change, Interactive;
+            register save_pdf register_save_pdf => ::ordin_service_api::commands::register::SavePdfInput => ::ordin_service_api::commands::SavedCopy, Local, Change, WaitsForPerson;
+            register list register_list => ::ordin_service_api::Done => Vec<::ordin_service_api::commands::register::RegisterSummary>, Local, Read, Interactive;
+            register create register_create => ::ordin_service_api::commands::register::RegisterCreateInput => ::ordin_service_api::commands::register::RegisterSummary, Local, Change, Interactive;
+            register rename register_rename => ::ordin_service_api::commands::register::RegisterRenameInput => ::ordin_service_api::commands::register::RegisterSummary, Local, Change, Interactive;
+            register contents register_contents => ::ordin_service_api::commands::register::RegisterContentsInput => ::ordin_service_api::commands::register::RegisterContents, Local, Read, Interactive;
+            register delete_register register_delete_register => ::ordin_service_api::commands::register::DeleteRegisterInput => ::ordin_service_api::Done, Local, Change, WaitsForPerson;
+            register workspace register_workspace => ::ordin_service_api::commands::register::WorkspaceRegistersInput => ::ordin_service_api::commands::register::WorkspaceRegisters, Local, Read, Interactive;
+            register set_workspace register_set_workspace => ::ordin_service_api::commands::register::SetWorkspaceRegistersInput => ::ordin_service_api::commands::register::WorkspaceRegisters, Local, Change, Interactive;
+            register copy register_copy => ::ordin_service_api::commands::register::CopyInput => ::ordin_service_api::commands::register::Copied, Local, Change, Interactive;
+            register look_at_folder register_look_at_folder => ::ordin_service_api::commands::register::LookAtFolderInput => ::ordin_service_api::commands::register::FolderLook, Local, Read, WaitsForPerson;
+            register connect_folder register_connect_folder => ::ordin_service_api::commands::register::ConnectFolderInput => ::ordin_service_api::commands::register::RegisterStatus, Local, Change, WaitsForPerson;
+            register stop_sharing register_stop_sharing => ::ordin_service_api::commands::register::RegisterAtInput => ::ordin_service_api::commands::register::RegisterStatus, Local, Change, WaitsForPerson;
+            register check_shared register_check_shared => ::ordin_service_api::commands::register::RegisterAtInput => ::ordin_service_api::commands::register::RegisterStatus, Local, Read, WaitsForPerson;
+            register left_out register_left_out => ::ordin_service_api::commands::register::RegisterAtInput => Vec<::ordin_service_api::commands::register::LeftOutItem>, Local, Read, Interactive;
+            register open_shared register_open_shared => ::ordin_service_api::commands::register::OpenSharedInput => ::ordin_service_api::commands::register::RegisterSummary, Local, Change, WaitsForPerson;
+            team_knowledge accept_register team_knowledge_accept_register => ::ordin_service_api::commands::register::TeamRegisterInput => ::ordin_service_api::commands::register::RegisterSummary, Local, Change, WaitsForPerson;
+            team_knowledge decline_register team_knowledge_decline_register => ::ordin_service_api::commands::register::TeamRegisterInput => ::ordin_service_api::commands::team_knowledge::TeamKnowledgeStatus, Local, Change, Interactive;
+        }
+    };
+}
+
+/// Appends the `minutes` rows to `$extra` when the crate is built with that switch (SVC-MIN-1).
 #[cfg(not(feature = "minutes"))]
-catalogue_rows! { $; }
+macro_rules! with_minutes {
+    ($d:tt; $($extra:tt)*) => {
+        with_register! { $d; $($extra)* }
+    };
+}
 
 // spec: ordin-desktop/components/ServiceApi#SVC-MIN-1
 #[cfg(feature = "minutes")]
-catalogue_rows! {
+macro_rules! with_minutes {
+    ($d:tt; $($extra:tt)*) => {
+        with_register! {
+            $d;
+            $($extra)*
+            minutes status minutes_status => ::ordin_service_api::commands::minutes::MinutesStatusInput => ::ordin_service_api::commands::minutes::MinutesStatus, Local, Read, Interactive;
+            minutes list minutes_list => ::ordin_service_api::commands::minutes::MinutesListInput => ::ordin_service_api::ordin_types::Page<::ordin_service_api::commands::minutes::MinutesSummary>, Local, Read, Interactive;
+            minutes get minutes_get => ::ordin_service_api::commands::minutes::MinutesIdInput => ::ordin_service_api::commands::minutes::Minutes, Local, Read, Interactive;
+            minutes transcript minutes_transcript => ::ordin_service_api::commands::minutes::MinutesIdInput => ::ordin_service_api::commands::minutes::Transcript, Local, Read, Interactive;
+            minutes save_edit minutes_save_edit => ::ordin_service_api::commands::minutes::MinutesSaveEditInput => ::ordin_service_api::commands::minutes::Minutes, Local, Change, Interactive;
+            minutes remove minutes_remove => ::ordin_service_api::commands::minutes::MinutesIdInput => ::ordin_service_api::Done, Local, Change, Interactive;
+            minutes import minutes_import => ::ordin_service_api::commands::minutes::MinutesWorkspaceInput => ::ordin_service_api::commands::minutes::MinutesJob, Local, Change, WaitsForPerson;
+            minutes jobs minutes_jobs => ::ordin_service_api::commands::minutes::MinutesWorkspaceInput => Vec<::ordin_service_api::commands::minutes::MinutesJob>, Local, Read, Interactive;
+            minutes cancel_job minutes_cancel_job => ::ordin_service_api::commands::minutes::MinutesJobInput => ::ordin_service_api::commands::minutes::MinutesJob, Local, Change, Interactive;
+            minutes retry minutes_retry => ::ordin_service_api::commands::minutes::MinutesJobInput => ::ordin_service_api::commands::minutes::MinutesJob, Local, Change, Interactive;
+            minutes give_model_consent minutes_give_model_consent => ::ordin_service_api::Done => ::ordin_service_api::Done, Local, Change, Interactive;
+            minutes remove_model minutes_remove_model => ::ordin_service_api::Done => ::ordin_service_api::Done, Local, Change, Interactive;
+            minutes accept_notice minutes_accept_notice => ::ordin_service_api::Done => ::ordin_service_api::Done, Local, Change, Interactive;
+            minutes change_settings minutes_change_settings => ::ordin_service_api::commands::minutes::MinutesSettingsChange => ::ordin_service_api::commands::minutes::MinutesStatus, Local, Change, Interactive;
+            minutes record minutes_record => ::ordin_service_api::commands::minutes::MinutesWorkspaceInput => ::ordin_service_api::commands::minutes::RecordingView, Local, Change, Interactive;
+            minutes stop minutes_stop => ::ordin_service_api::commands::minutes::MinutesStopInput => ::ordin_service_api::commands::minutes::MinutesJob, Local, Change, Interactive;
+            minutes open_obs minutes_open_obs => ::ordin_service_api::Done => ::ordin_service_api::Done, Local, Change, Interactive;
+            minutes save_obs_password minutes_save_obs_password => ::ordin_service_api::commands::minutes::ObsPasswordInput => ::ordin_service_api::Done, Local, Change, Interactive;
+            minutes delete_recording minutes_delete_recording => ::ordin_service_api::commands::minutes::MinutesIdInput => ::ordin_service_api::commands::minutes::Minutes, Local, Change, Interactive;
+            minutes export minutes_export => ::ordin_service_api::commands::minutes::MinutesExportInput => ::ordin_service_api::commands::SavedCopy, Local, Change, WaitsForPerson;
+        }
+    };
+}
+
+#[cfg(not(feature = "authoring"))]
+with_minutes! { $; }
+
+// The agent builder's rows and the return to Ordin (SVC-AB-1, SVC-AB-2), only with `authoring`.
+// spec: ordin-desktop/components/ServiceApi#SVC-AB-1
+// spec: ordin-desktop/components/ServiceApi#SVC-AB-2
+// spec: ordin-desktop/components/ServiceApi#SVC-AB-5
+// spec: ordin-desktop/components/ServiceApi#SVC-AB-7
+// spec: ordin-desktop/components/ServiceApi#SVC-AB-8
+// spec: ordin-desktop/components/ServiceApi#SVC-AB-10
+#[cfg(feature = "authoring")]
+with_minutes! {
     $;
-    minutes status minutes_status => ::ordin_service_api::commands::minutes::MinutesWorkspaceInput => ::ordin_service_api::commands::minutes::MinutesStatus, Local, Read, Interactive;
-    minutes list minutes_list => ::ordin_service_api::commands::minutes::MinutesListInput => ::ordin_service_api::ordin_types::Page<::ordin_service_api::commands::minutes::MinutesSummary>, Local, Read, Interactive;
-    minutes get minutes_get => ::ordin_service_api::commands::minutes::MinutesIdInput => ::ordin_service_api::commands::minutes::Minutes, Local, Read, Interactive;
-    minutes transcript minutes_transcript => ::ordin_service_api::commands::minutes::MinutesIdInput => ::ordin_service_api::commands::minutes::Transcript, Local, Read, Interactive;
-    minutes save_edit minutes_save_edit => ::ordin_service_api::commands::minutes::MinutesSaveEditInput => ::ordin_service_api::commands::minutes::Minutes, Local, Change, Interactive;
-    minutes remove minutes_remove => ::ordin_service_api::commands::minutes::MinutesIdInput => ::ordin_service_api::Done, Local, Change, Interactive;
-    minutes import minutes_import => ::ordin_service_api::commands::minutes::MinutesWorkspaceInput => ::ordin_service_api::commands::minutes::MinutesJob, Local, Change, WaitsForPerson;
-    minutes jobs minutes_jobs => ::ordin_service_api::commands::minutes::MinutesWorkspaceInput => Vec<::ordin_service_api::commands::minutes::MinutesJob>, Local, Read, Interactive;
-    minutes cancel_job minutes_cancel_job => ::ordin_service_api::commands::minutes::MinutesJobInput => ::ordin_service_api::commands::minutes::MinutesJob, Local, Change, Interactive;
-    minutes retry minutes_retry => ::ordin_service_api::commands::minutes::MinutesJobInput => ::ordin_service_api::commands::minutes::MinutesJob, Local, Change, Interactive;
-    minutes give_model_consent minutes_give_model_consent => ::ordin_service_api::Done => ::ordin_service_api::Done, Local, Change, Interactive;
-    minutes remove_model minutes_remove_model => ::ordin_service_api::Done => ::ordin_service_api::Done, Local, Change, Interactive;
-    minutes accept_notice minutes_accept_notice => ::ordin_service_api::Done => ::ordin_service_api::Done, Local, Change, Interactive;
-    minutes change_settings minutes_change_settings => ::ordin_service_api::commands::minutes::MinutesSettingsChange => ::ordin_service_api::commands::minutes::MinutesStatus, Local, Change, Interactive;
-    minutes record minutes_record => ::ordin_service_api::commands::minutes::MinutesWorkspaceInput => ::ordin_service_api::commands::minutes::RecordingView, Local, Change, Interactive;
-    minutes stop minutes_stop => ::ordin_service_api::commands::minutes::MinutesStopInput => ::ordin_service_api::commands::minutes::MinutesJob, Local, Change, Interactive;
-    minutes open_obs minutes_open_obs => ::ordin_service_api::Done => ::ordin_service_api::Done, Local, Change, Interactive;
-    minutes save_obs_password minutes_save_obs_password => ::ordin_service_api::commands::minutes::ObsPasswordInput => ::ordin_service_api::Done, Local, Change, Interactive;
-    minutes delete_recording minutes_delete_recording => ::ordin_service_api::commands::minutes::MinutesIdInput => ::ordin_service_api::commands::minutes::Minutes, Local, Change, Interactive;
-    minutes export minutes_export => ::ordin_service_api::commands::minutes::MinutesExportInput => ::ordin_service_api::commands::SavedCopy, Local, Change, WaitsForPerson;
+    authoring descriptions authoring_descriptions => ::ordin_service_api::commands::builder::AuthoringWorkspace => Vec<::ordin_service_api::commands::builder::DescriptionSummary>, Any, Read, Interactive;
+    authoring description authoring_description => ::ordin_service_api::commands::builder::DescriptionId => ::ordin_service_api::commands::builder::DescriptionView, Any, Read, Interactive;
+    authoring builder_runs authoring_builder_runs => ::ordin_service_api::commands::builder::AuthoringWorkspace => Vec<::ordin_service_api::commands::builder::BuilderRunSummary>, Any, Read, Interactive;
+    authoring builder_run authoring_builder_run => ::ordin_service_api::commands::builder::BuilderRunId => ::ordin_service_api::commands::builder::BuilderRunView, Any, Read, Interactive;
+    authoring waive authoring_waive => ::ordin_service_api::commands::builder::WaiveInput => ::ordin_service_api::commands::builder::BuilderRunView, Any, Change, Interactive;
+    authoring accept_proposal authoring_accept_proposal => ::ordin_service_api::commands::builder::AcceptProposalInput => ::ordin_service_api::commands::builder::BuilderRunView, Any, Change, Interactive;
+    authoring save_description authoring_save_description => ::ordin_service_api::commands::builder::SaveDescriptionInput => ::ordin_service_api::commands::SavedCopy, Local, Change, WaitsForPerson;
+    authoring add_to_my_agents authoring_add_to_my_agents => ::ordin_service_api::commands::builder::AddToMyAgentsInput => ::ordin_service_api::commands::builder::AddedAgent, Local, Change, Interactive;
+    authoring show_run_folder authoring_show_run_folder => ::ordin_service_api::commands::builder::ShowRunFolderInput => ::ordin_service_api::Done, Local, Change, Interactive;
+    ordin return_to_ordin ordin_return_to_ordin => ::ordin_service_api::commands::builder::OrdinReturnToOrdinInput => ::ordin_service_api::Done, Any, Change, Interactive;
+    ordin held_conversation ordin_held_conversation => ::ordin_service_api::commands::builder::OrdinHeldConversationInput => ::ordin_service_api::commands::builder::HeldConversationView, Any, Read, Interactive;
 }

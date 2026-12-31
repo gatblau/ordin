@@ -954,3 +954,296 @@ None.
     When plain_form is called
     Then the path is returned unchanged
 ```
+
+## Amendment 2026-12-22 — Register and team server types (ST-TS-1) (ADR-151; Approved)
+
+> Approved by the user 2026-12-22. The Team Knowledge Server parts were approved 2026-12-24, when G-TKN-1 closed. derivedFromHld: 0.99.23. ADR-151 (decision 128).
+
+- **ST-TS-1** `ordin-types` gains: `uuid_id!(RegisterItemId, RegisterChangeId, TeamId, TeamItemId, TeamChangeSetId, TeamInvitationId, KnowledgeSourceId, ProposedDeletionId)`; `SharedRevision(i64)`, `TeamRevision(i64)`; `TeamRole { Owner, Member, Reader }`, `TeamFunction { Workspace, Memory, Knowledge, Register }`; `ServerProfileKind` gains `Team`; the register model types `CoreType`, `ElementStatus`, `LifecyclePhaseName`, `LifecyclePhase`, `Criticality`, `RadarRing`, `RadarQuadrant`, `MaturityLevel`, `FitLevel`, `PortfolioQuadrant` (the planning-view core fields; `Element` gains `criticality`, `radar_ring`, `radar_quadrant`, `radar_note`, `maturity_current`, `maturity_target`, `maturity_assessed_on`, `maturity_note`, `business_fit`, `technical_fit`, `fit_assessed_on`, `fit_note`, `start` and `end`; `FitLevel`, `PortfolioQuadrant` and the four fit fields added by the amendment of 2026-12-23), `ExtraFieldKind`, `ExtraFieldDecl`, `FieldKey`, `ExtraValue`, `DraftState`, `Provenance`, `ConnectorName`, `Tier`, `Element`, `Relation`, `RelationKind`, `ExternalLink`, `ItemMeta` and the constants `RELATION_CATALOGUE` (26 rows, RegisterService.md *Shared Context*) and `DEPENDENCY_KINDS`, with the fields, limits and serde names of RegisterService.md *Shared Context*; the wire types `RegisterChangeSet`, `RegisterChange`, `TeamChangeSet`, `TeamChange`, `TeamFileRef`, `TeamPullPage`, `TeamPulledItem` of TeamServer.md and RegisterRuntime.md. All are `snake_case` on the wire and generated into the screens' TypeScript types. Used by: Register Service, Register Runtime, Team Server, Team Carrier, Team Knowledge Server, Server Connector, Service API, Screens.
+
+```gherkin
+Feature: Shared types (ST-TS-1)
+
+  Scenario: Happy path — ServerProfileKind round-trips team
+    Then "team" deserialises to ServerProfileKind::Team and back
+
+  Scenario: Edge case — an unknown core type
+    Then "service" fails to deserialise as CoreType
+
+  Scenario: Error path — a FieldKey with a capital letter
+    Then FieldKey "Hosting" is refused
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — Planning records, and four rows of the relation catalogue (ST-TP-1, ST-TP-2) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.30 (decision 133, ADR-151 note of 2026-12-26 on targets and patterns). Owner of the rules: RegisterService.md RGS-TP-1 to RGS-TP-14.
+
+- **ST-TP-1 Planning records.** `ordin_types::domain::register` gains the types below. A **planning record** is a register item that is not an element, a relation or a field declaration. Each has a `RegisterItemId`. Text limits are in characters. `provenance` is `local` or `shared`, never a connector.
+
+```rust
+#[serde(rename_all = "snake_case")]
+pub enum PlanningKind { Target, TargetLine, Pattern, PatternRole, PatternFollowing, PatternException }
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum PlanningRecord { Target(Target), TargetLine(TargetLine), Pattern(Pattern), PatternRole(PatternRole),
+    PatternFollowing(PatternFollowing), PatternException(PatternException) }
+
+#[serde(rename_all = "snake_case")] pub enum TargetState { Draft, Agreed, Superseded }          // default Draft
+#[serde(rename_all = "snake_case")] pub enum Outcome { Keep, Introduce, Change, Replace, Retire }
+#[serde(rename_all = "snake_case")] pub enum RoleExpects { ItComponent, Application }
+
+pub struct Target { pub id: RegisterItemId, pub name: String /* 1–200 */, pub description: String /* ≤ 20,000 */,
+    pub scope: String /* ≤ 2,000 */, pub date: chrono::NaiveDate, pub state: TargetState, pub status: ElementStatus,
+    pub objectives: Vec<RegisterItemId> /* ≤ 20 */, pub leads_to: Option<RegisterItemId>,
+    pub owner_note: Option<String> /* ≤ 500 */, pub review_on: Option<chrono::NaiveDate>, pub provenance: Provenance }
+pub struct ProposedElement { pub core_type: CoreType, pub name: String /* 1–200 */ }
+pub struct LineDone { pub on: chrono::NaiveDate, pub note: String /* 1–2,000 */ }
+pub struct TargetLine { pub id: RegisterItemId, pub target: RegisterItemId, pub outcome: Outcome,
+    pub item: Option<RegisterItemId>, pub proposed: Option<ProposedElement>,            // exactly one of the two
+    pub item_name: String /* ≤ 500; written by the service */,
+    pub replacement: Option<RegisterItemId>, pub proposed_replacement: Option<ProposedElement>, // replace only, exactly one
+    pub wanted_maturity: Option<MaturityLevel>, pub done: Option<LineDone>,             // change only
+    pub initiatives: Vec<RegisterItemId> /* ≤ 20, confirmed by a person */, pub note: Option<String> /* ≤ 2,000 */,
+    pub provenance: Provenance }
+pub struct Pattern { pub id: RegisterItemId, pub name: String /* 1–200 */, pub description: String /* ≤ 20,000 */,
+    pub status: ElementStatus, pub owner_note: Option<String> /* ≤ 500 */, pub review_on: Option<chrono::NaiveDate>,
+    pub provenance: Provenance }
+pub struct PatternRole { pub id: RegisterItemId, pub pattern: RegisterItemId, pub name: String /* 1–120 */,
+    pub description: String /* ≤ 2,000 */, pub required: bool, pub expects: RoleExpects,
+    pub approved: Vec<RegisterItemId> /* ≤ 50 */, pub family: Option<RegisterItemId>, pub provenance: Provenance }
+pub struct PatternFollowing { pub id: RegisterItemId, pub pattern: RegisterItemId, pub application: RegisterItemId,
+    pub provenance: Provenance }
+pub struct PatternException { pub id: RegisterItemId, pub following: RegisterItemId, pub role: RegisterItemId,
+    pub reason: String /* 1–2,000 */, pub ends_on: chrono::NaiveDate, pub provenance: Provenance }
+```
+
+  `RegisterChange` gains `UpsertPlanning { record: PlanningRecord, base: Option<SharedRevision> }`, wire `op` = `upsert_planning`. The existing `Delete` also deletes a planning record. `ReportKey` gains `TargetGap` and `PatternCheck`. The field checks of RegisterService.md RGS-TP-3 to RGS-TP-5 live beside the element checks, so both tiers run the same code.
+- **ST-TP-2 Relation catalogue.** `RELATION_CATALOGUE` gains rows 27 to 30, after the 26 rows, which keep their order: `improves` objective → business_capability; `changes` initiative → interface; `changes` initiative → data_object; `changes` initiative → platform. All are many to many and may carry a validity period. `DEPENDENCY_KINDS` is unchanged.
+
+```gherkin
+Feature: Planning records and catalogue rows (ST-TP-1, ST-TP-2)
+  Scenario: Happy path — each kind of planning record round-trips
+    Given one record of each of the six kinds with every field set
+    When it is written as JSON and read back
+    Then it equals the original and its "kind" is the snake_case name
+  Scenario: Edge case — the first 26 rows keep their order
+    Then rows 1 to 26 of RELATION_CATALOGUE are unchanged and rows 27 to 30 are the four of ST-TP-2
+  Scenario: Error path — an unknown outcome
+    Then "upgrade" fails to deserialise as Outcome
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — Pattern connections, blocks and the order of initiatives (ST-TP-3, ST-TP-4) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.31 (decision 134, ADR-151 note of 2026-12-26 on pictures, files and order). Owner of the rules: RegisterService.md RGS-TP-15 to RGS-TP-18.
+
+- **ST-TP-3 Connections and blocks.** `PlanningKind` gains `PatternLink` and `PlanningRecord` gains `PatternLink(PatternLink)`, wire `kind` = `pattern_link`. `Pattern` gains `application_place: Option<Place>`; `PatternRole` gains `block: Block` and `place: Option<Place>`. A stored or received role without `block` reads as `service`, and one without `place` as none. `ReportKey` gains `TargetView`.
+
+```rust
+#[serde(rename_all = "snake_case")] pub enum Block { Service, Screen, DataStore, Queue, Gateway, SignIn, Outside }   // default Service
+#[serde(rename_all = "snake_case")] pub enum LinkKind { Calls, SendsEvents, StoresIn, RunsOn }
+pub struct Place { pub column: u8 /* 0–23 */, pub row: u8 /* 0–23 */ }          // a cell of the picture's grid
+pub struct PatternLink { pub id: RegisterItemId, pub pattern: RegisterItemId,
+    pub from: Option<RegisterItemId>, pub to: Option<RegisterItemId>,            // a role; None = the application itself
+    pub link: LinkKind, pub label: Option<String> /* 1–80 */, pub provenance: Provenance }
+```
+
+- **ST-TP-4 Relation catalogue.** `RELATION_CATALOGUE` gains row 31 after the 30 rows, which keep their order: `waits_for` initiative → initiative. It is many to many, may carry a validity period and never runs from an element to itself. `DEPENDENCY_KINDS` is unchanged.
+
+```gherkin
+Feature: Pattern connections and catalogue row 31 (ST-TP-3, ST-TP-4)
+  Scenario: Happy path — a connection round-trips
+    Given a pattern_link from the application to a role, with a label
+    When it is written as JSON and read back
+    Then it equals the original, with from null and link "stores_in"
+  Scenario: Edge case — a role written before this amendment
+    Given the JSON of a role without block and place
+    Then it reads with block service and no place
+  Scenario: Error path — an unknown block
+    Then "mainframe" fails to deserialise as Block
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-26 — Naming a register (ST-RG-1) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-26. derivedFromHld: 0.99.33 (decision 138, ADR-151 note of 2026-12-26 on named registers). Owner of the rules: RegisterService.md RGS-NR-1 to RGS-NR-9.
+
+- **ST-RG-1 Which register.** `RegisterId` is a UUID, version 7, written as the other ids are. `RegisterAt` says which register a request is for:
+
+```rust
+pub struct RegisterId(pub Uuid);
+#[serde(tag = "in", rename_all = "snake_case")]
+pub enum RegisterAt {
+    Main { workspace_id: WorkspaceId },                          // the workspace's main register
+    Shown { workspace_id: WorkspaceId, register: RegisterId },   // one the workspace shows; reads only
+    Named { register: RegisterId },                              // from Settings, with no workspace
+}
+```
+
+  No type sent to or received from a team server holds a `RegisterId`: a team knows one register, its own.
+
+```gherkin
+Feature: Naming a register (ST-RG-1)
+  Scenario: Happy path — a main register
+    When {"in":"main","workspace_id":"0194a000-0000-7000-8000-0000000000aa"} is read
+    Then it is RegisterAt::Main for that workspace
+  Scenario: Edge case — a register without a workspace
+    When {"in":"named","register":"0194a000-0000-7000-8000-0000000000bb"} is read
+    Then it is RegisterAt::Named
+  Scenario: Error path — a shown register that is not named
+    Then {"in":"shown","workspace_id":"0194a000-0000-7000-8000-0000000000aa"} fails to deserialise
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-27 — A workspace reaches one register (ST-RG-2) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.36 (decision 141, ADR-151 note of 2026-12-27 on one register for each workspace, UX-A121). Amends ST-RG-1. Owner of the rules: RegisterService.md RGS-OR-1 to RGS-OR-5.
+
+- **ST-RG-2 Two ways to say which register.** `RegisterAt` loses the variant `Shown`. `RegisterId` and the rest of ST-RG-1 are unchanged.
+
+```rust
+#[serde(tag = "in", rename_all = "snake_case")]
+pub enum RegisterAt {
+    Main { workspace_id: WorkspaceId },   // the workspace's register
+    Named { register: RegisterId },       // any register by its id: from Settings, and to choose what to copy
+}
+```
+
+```gherkin
+Feature: A workspace reaches one register (ST-RG-2)
+  Scenario: Happy path — the workspace's register
+    When {"in":"main","workspace_id":"0194a000-0000-7000-8000-0000000000aa"} is read
+    Then it is RegisterAt::Main for that workspace
+  Scenario: Edge case — a register to copy from
+    When {"in":"named","register":"0194a000-0000-7000-8000-0000000000bb"} is read
+    Then it is RegisterAt::Named
+  Scenario: Error path — the variant that is gone
+    Then {"in":"shown","workspace_id":"0194a000-0000-7000-8000-0000000000aa","register":"0194a000-0000-7000-8000-0000000000bb"} fails to deserialise
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-27 — Architecture principles (ST-AP-1, ST-AP-2) (ADR-151; Approved)
+
+> **Status:** Approved by the user 2026-12-27. derivedFromHld: 0.99.37 (decision 139, ADR-151 note of 2026-12-27 on architecture principles). Owner of the rules: RegisterService.md RGS-AP-1 to RGS-AP-12.
+
+- **ST-AP-1 Three more kinds of planning record.** `PlanningKind` gains `Principle`, `PrincipleAssessment` and `PrincipleException`, and `PlanningRecord` a variant for each, wire `kind` = `principle`, `principle_assessment` and `principle_exception`. Text limits are in characters. `provenance` is `local` or `shared`.
+
+```rust
+#[serde(rename_all = "snake_case")]
+pub enum PrincipleArea { General, Business, Product, Application, Data, Technology, Security, Governance }  // default General
+#[serde(rename_all = "snake_case")] pub enum Strength { Must, Should }                                     // default Must
+#[serde(rename_all = "snake_case")] pub enum PrincipleState { Draft, Agreed, Retired }                     // default Draft
+#[serde(rename_all = "snake_case")] pub enum Assessed { Follows, Departs, NotRelevant }
+#[serde(rename_all = "snake_case")] pub enum MadeBy { Person, Agent }
+
+pub struct AppliesTo { pub types: Vec<CoreType> /* ≤ 12, no repeat; empty = guidance only */,
+    pub tags: Vec<String> /* ≤ 30, each 1–40, no repeat; empty unless types is set */ }
+pub struct Clash { pub principle: RegisterItemId, pub note: String /* 1–2,000 */ }
+pub struct Principle { pub id: RegisterItemId, pub name: String /* 1–200 */, pub statement: String /* 1–500 */,
+    pub area: PrincipleArea, pub strength: Strength, pub code: Option<String> /* 1–20 */,
+    pub rationale: Option<String> /* 1–5,000 */, pub implications: Vec<String> /* ≤ 20, each 1–500 */,
+    pub test: Option<String> /* 1–2,000 */, pub applies_to: AppliesTo,
+    pub sources: Vec<String> /* ≤ 20, each 1–500 */, pub owner_note: Option<String> /* ≤ 500 */,
+    pub review_on: Option<chrono::NaiveDate>, pub state: PrincipleState,
+    pub agreed_at: Option<Timestamp> /* written by the service; set whenever state is agreed */,
+    pub objectives: Vec<RegisterItemId> /* ≤ 20 */, pub patterns: Vec<RegisterItemId> /* ≤ 20 */,
+    pub initiatives: Vec<RegisterItemId> /* ≤ 20, confirmed by a person */, pub clashes: Vec<Clash> /* ≤ 20, one for each principle */,
+    pub provenance: Provenance }
+pub struct PrincipleAssessment { pub id: RegisterItemId, pub principle: RegisterItemId, pub element: RegisterItemId,
+    pub element_name: String /* ≤ 200; written by the service */, pub result: Assessed,
+    pub note: Option<String> /* 1–2,000; needed unless result is follows */,
+    pub made_at: Timestamp, pub made_by: MadeBy /* both written by the service */, pub provenance: Provenance }
+pub struct PrincipleException { pub id: RegisterItemId, pub principle: RegisterItemId, pub element: RegisterItemId,
+    pub element_name: String /* ≤ 200; written by the service */, pub reason: String /* 1–2,000 */,
+    pub ends_on: chrono::NaiveDate /* the last day it applies */, pub initiative: Option<RegisterItemId>, pub provenance: Provenance }
+```
+
+  `PrincipleArea` has a function `default_types`, the one place that holds the types offered for an area:
+
+| Area | Types |
+|---|---|
+| `general` | `application`, `platform` |
+| `business` | `business_capability`, `process` |
+| `product` | `application`, `platform` |
+| `application` | `application`, `interface` |
+| `data` | `data_object`, `interface` |
+| `technology` | `it_component`, `technical_stack` |
+| `security` | `application`, `interface`, `data_object`, `it_component` |
+| `governance` | `initiative` |
+
+- **ST-AP-2 Report and relations.** `ReportKey` gains `PrincipleCheck`, wire `principle_check`. `RELATION_CATALOGUE` and `DEPENDENCY_KINDS` are unchanged: a principle is joined to an element by an assessment or an exception only.
+
+```gherkin
+Feature: Architecture principles (ST-AP-1, ST-AP-2)
+  Scenario: Happy path — each new kind round-trips
+    Given one principle, one assessment and one exception with every field set
+    When each is written as JSON and read back
+    Then it equals the original and its "kind" is the snake_case name
+  Scenario: Edge case — defaults
+    Given the JSON of a principle with only id, name, statement and provenance
+    Then it reads with area general, strength must, state draft, no types and empty lists
+  Scenario: Error path — an unknown area
+    Then "integration" fails to deserialise as PrincipleArea
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-28 — A register shared through a repository (ST-RG-3) (ADR-151; approved by the user 2026-12-28)
+
+> **Status:** Drafted 2026-12-28; approved by the user 2026-12-28. derivedFromHld: 0.99.41 (decision 149, ADR-151 note of 2026-12-28 on sharing through a repository). Counterparts: RegisterService.md RGS-GS-1 to RGS-GS-17; ServiceApi.md SVC-RG-13; TeamKnowledgeService.md TW-RG-3. Used by: Register Service, Team Knowledge Service, Service API, the desktop program, Screens.
+
+- **ST-RG-3 Places and what came of a publish.** In `ordin-types`, beside `RegisterChange`:
+
+```rust
+#[serde(rename_all = "snake_case")]
+pub struct FolderPlace {
+    pub host: String,        // 1–255 bytes, lower case
+    pub repository: String,  // 1–255 bytes, "owner/name"; compared without regard to case
+    pub branch: String,      // 1–255 bytes
+    pub folder: String,      // 1–1,024 bytes, "/" between parts; no empty part, ".", ".." or control character
+}
+#[serde(rename_all = "snake_case")] pub enum SharedAccess { ReadWrite, ReadOnly }
+#[serde(rename_all = "snake_case")]
+pub struct SharedPlace {
+    pub place: FolderPlace,
+    pub label: String,               // "acme/architecture › architecture-register"
+    pub access: SharedAccess,        // as last asked
+    pub as_of: Option<Timestamp>,    // the last pull or publish that succeeded
+    pub newer: bool,                 // others published after as_of
+    pub left_out: u32,
+    pub confirming: bool,            // it is not yet known whether the last publish arrived
+    pub trouble: Option<String>,     // the code of the last look or pull that failed
+    pub in_step: bool,               // the program sends and gets by itself (RGS-GS-18; 2026-12-30, 0.99.45)
+    pub held: u32,                   // the changes it could not send
+}
+#[serde(rename_all = "snake_case")]
+pub struct PublishProblem { pub id: RegisterItemId, pub name: String /* ≤ 200 */, pub code: String }
+#[serde(rename_all = "snake_case")]
+pub struct LeftOutItem { pub path: String /* ≤ 200, cut in the middle */, pub name: Option<String> /* from the last good version */, pub code: String }
+```
+
+  `SharedRevision` is unchanged. For a register shared through a repository it is one computer's own count (RegisterService.md, *State number*).
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| A `folder` with an empty part, `.`, `..` or a control character | fails to deserialise | `SVC_INPUT_INVALID` where it came from a command | as the Service API |
+| An unknown `access` | fails to deserialise | as above | as above |
+
+```gherkin
+Feature: Places of a shared register (ST-RG-3)
+  Scenario: Happy path — a status round-trips
+    Given a SharedPlace with every field set
+    Then it is written as JSON and read back equal
+  Scenario: Edge case — a status from before
+    Given the JSON of a RegisterStatus without "shared"
+    Then it reads with shared none
+  Scenario: Error path — a folder that leaves the repository
+    Then "a/../b" fails to deserialise as the folder of a FolderPlace
+```
+
+**Gaps:** None.

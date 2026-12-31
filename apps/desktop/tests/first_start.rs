@@ -171,8 +171,10 @@ impl Drop for TempDir {
 fn hook_beside_the_program(exe_dir: &Path) {
     let exe = std::env::current_exe().expect("this test's path");
     let profile_dir = exe
-        .parent()
-        .and_then(Path::parent)
+        .ancestors()
+        // Cargo keeps tests under `build` since 1.101 and under `deps` before.
+        .skip_while(|d| !d.ends_with("build") && !d.ends_with("deps"))
+        .nth(1)
         .expect("target/<profile>")
         .to_path_buf();
     let target_dir = profile_dir.parent().expect("the target folder");
@@ -264,6 +266,8 @@ async fn a_first_start_installs_the_agents_the_release_ships_and_logs_no_warning
         folder_revealer: None,
         updater: None,
         shell: None,
+        #[cfg(feature = "leanix")]
+        leanix_window: None,
     };
 
     let core = Core::start(inputs).await.expect("the core starts");
@@ -286,7 +290,7 @@ async fn a_first_start_installs_the_agents_the_release_ships_and_logs_no_warning
     let agents = ordin_desktop::bundled::bundled_agents();
     if agents.contains(&BundledAgent::AgentMaker) {
         assert!(
-            catalogue_holds(&catalogue_dir, "advisor"),
+            catalogue_holds(&catalogue_dir, "agent-builder"),
             "a build with the authoring switch needs the agent maker in its bundled catalogue"
         );
     }

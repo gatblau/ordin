@@ -588,3 +588,13 @@ Feature: Format Plug-ins — a task's title and inputs (ADR-119)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-15 — The placement of imported working modes and tool bindings (ADR-142; Approved)
+
+> **Status:** Approved, 2026-12-15. **Mode:** code-evidence. **derivedFromHld:** 0.99.15. Amends *Internal Logic* 5's sentence on parts the Agent Model cannot place. Counterpart: AgentModel.md AM-FC-1.
+
+The Agent Model now gives OperatingMode and ToolBinding a file convention (AgentModel.md AM-FC-1), so an import renders every part it creates with `render_part`, and the plug-in no longer places those two kinds itself. The files are unchanged: an OperatingMode is `<slug>.md` under `models/@<publisher>/rules/<categories>/`, front matter then body, and a ToolBinding is `<slug>.yaml` under `models/@<publisher>/tool-bindings/<categories>/`, the manifest alone. A changed part of a kind that still has no convention is refused with `FMT_PART_INVALID` carrying `AM_NO_FILE_CONVENTION`, as before.
+
+### Gaps
+
+None.

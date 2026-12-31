@@ -468,6 +468,11 @@ impl Journal {
     }
 
     // ---- tool requests (02:674)
+    //
+    // JA-DL-1: tool-request rows are written and read on the decision lane, under the lane's own
+    // lock, so a decision never queues behind the shared pool or the Journal's other writers;
+    // SQLite's own lock (busy timeout 5 s) orders the lane's writes against theirs.
+    // spec: ordin-desktop/components/JournalAndArtefactStore#JA-DL-1
 
     /// The Journal mints the `ToolRequestId`; there is no insert-or-replace.
     pub async fn record_tool_request(
@@ -489,9 +494,9 @@ impl Journal {
             state: ToolRequestState::Requested,
             requested_at: self.now(),
         };
-        let _writer = self.inner.write_lock.lock().await;
+        let _writer = self.inner.lane_lock.lock().await;
         db::execute(
-            &self.inner.store,
+            &self.inner.lane,
             "INSERT INTO tool_requests (id, run_id, tool, arguments_digest, state, requested_at) \
              VALUES ($1{uuid}, $2{uuid}, $3, $4, 'requested', $5{ts})",
             &[
@@ -513,7 +518,7 @@ impl Journal {
         deciding_rule: &str,
         approval_id: Option<ApprovalId>,
     ) -> Result<ToolRequest, JournalError> {
-        let _writer = self.inner.write_lock.lock().await;
+        let _writer = self.inner.lane_lock.lock().await;
         let mut request = self.tool_request(id).await?.ok_or(JournalError::NotFound)?;
         match request.state {
             ToolRequestState::Requested => {}
@@ -529,7 +534,7 @@ impl Journal {
             return Err(JournalError::invalid("TREQ_APPROVAL_MISMATCH"));
         }
         db::execute(
-            &self.inner.store,
+            &self.inner.lane,
             "UPDATE tool_requests SET decision = $1, deciding_rule = $2, approval_id = $3{uuid}, \
              state = 'decided' WHERE id = $4{uuid}",
             &[
@@ -552,7 +557,7 @@ impl Journal {
         id: ToolRequestId,
         executed: bool,
     ) -> Result<ToolRequest, JournalError> {
-        let _writer = self.inner.write_lock.lock().await;
+        let _writer = self.inner.lane_lock.lock().await;
         let mut request = self.tool_request(id).await?.ok_or(JournalError::NotFound)?;
         match request.state {
             ToolRequestState::Decided => {}
@@ -567,7 +572,7 @@ impl Journal {
             ToolRequestState::Refused
         };
         db::execute(
-            &self.inner.store,
+            &self.inner.lane,
             "UPDATE tool_requests SET state = $1 WHERE id = $2{uuid}",
             &[
                 Arg::Text(codec::name_of(&state)?),
@@ -584,7 +589,7 @@ impl Journal {
         id: ToolRequestId,
     ) -> Result<Option<ToolRequest>, JournalError> {
         db::fetch_optional(
-            &self.inner.store,
+            &self.inner.lane,
             &format!("SELECT {TOOL_REQUEST_COLUMNS} FROM tool_requests WHERE id = $1{{uuid}}"),
             &[Arg::Text(id.to_string())],
         )

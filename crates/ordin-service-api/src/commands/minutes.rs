@@ -19,7 +19,17 @@ pub use ordin_types::wire::minutes::{
 /// The largest minutes body `minutes.save_edit` accepts, in bytes of UTF-8 (1 MiB).
 const BODY_MAX_BYTES: usize = 1024 * 1024;
 
-/// `minutes.status`, `minutes.import`, `minutes.jobs`, `minutes.record`.
+/// `minutes.status`: everything it answers belongs to the computer; a given workspace is checked first.
+// spec: ordin-desktop/components/ServiceApi#SVC-MIN-ST-1
+// spec: ordin-desktop/phase-2c-shared-types-wire#WIRE-MIN-6
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct MinutesStatusInput {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workspace_id: Option<WorkspaceId>,
+}
+
+/// `minutes.import`, `minutes.jobs`, `minutes.record`.
 // spec: ordin-desktop/phase-2c-shared-types-wire#WIRE-MIN-6
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
@@ -93,6 +103,12 @@ impl std::fmt::Debug for ObsPasswordInput {
         f.debug_struct("ObsPasswordInput")
             .field("password", &"***")
             .finish()
+    }
+}
+
+impl CommandInput for MinutesStatusInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        Ok(())
     }
 }
 

@@ -1,0 +1,5802 @@
+{
+  "$defs": {
+    "AccessInput": {
+      "additionalProperties": false,
+      "description": "`register.access`.",
+      "properties": {
+        "agent_instance_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "agent_instance_id"
+      ],
+      "type": "object"
+    },
+    "AccessLevel": {
+      "enum": [
+        "read",
+        "read_and_edit",
+        "read_edit_and_ask_to_publish"
+      ],
+      "type": "string"
+    },
+    "AgentAccess": {
+      "additionalProperties": false,
+      "description": "The answer of `register.access`; `level` null is no access.",
+      "properties": {
+        "level": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AccessLevel"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "AppliesTo2": {
+      "additionalProperties": false,
+      "description": "The elements a principle is about: those of its types that carry one of its tags, when it has any.",
+      "properties": {
+        "tags": {
+          "default": [],
+          "description": "At most 30 of 1–40 characters, none twice; empty unless `types` is set.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "types": {
+          "default": [],
+          "description": "At most 12, none twice; empty = guidance only.",
+          "items": {
+            "$ref": "#/$defs/CoreType"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "ApplyImportInput": {
+      "additionalProperties": false,
+      "description": "`register.apply_import`; without `update`, only what is not here is imported.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
+        "import_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "update": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "at",
+        "import_id",
+        "update"
+      ],
+      "type": "object"
+    },
+    "Assessed": {
+      "description": "How one element stands against one principle.",
+      "enum": [
+        "follows",
+        "departs",
+        "not_relevant"
+      ],
+      "type": "string"
+    },
+    "Block2": {
+      "description": "What a role's block stands for, which gives the block its shape in the pattern's picture.",
+      "enum": [
+        "service",
+        "screen",
+        "data_store",
+        "queue",
+        "gateway",
+        "sign_in",
+        "outside"
+      ],
+      "type": "string"
+    },
+    "BoxForm": {
+      "enum": [
+        "square",
+        "rounded",
+        "drum",
+        "pipe",
+        "hexagon",
+        "shield",
+        "cloud"
+      ],
+      "type": "string"
+    },
+    "Choice": {
+      "oneOf": [
+        {
+          "properties": {
+            "choice": {
+              "const": "keep_mine",
+              "type": "string"
+            }
+          },
+          "required": [
+            "choice"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "choice": {
+              "const": "take_theirs",
+              "type": "string"
+            }
+          },
+          "required": [
+            "choice"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "choice": {
+              "const": "edit",
+              "type": "string"
+            },
+            "value": true
+          },
+          "required": [
+            "choice",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Clash": {
+      "additionalProperties": false,
+      "description": "Another principle this one pulls against, and how to choose between them.",
+      "properties": {
+        "note": {
+          "description": "1–2,000 characters.",
+          "type": "string"
+        },
+        "principle": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "principle",
+        "note"
+      ],
+      "type": "object"
+    },
+    "ClashedBy": {
+      "description": "Another principle that clashes with the one that was read, with its note.",
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "note"
+      ],
+      "type": "object"
+    },
+    "ConfirmDeletionInput": {
+      "additionalProperties": false,
+      "description": "`register.confirm_deletion`.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
+        "confirm": {
+          "type": "boolean"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "id",
+        "confirm"
+      ],
+      "type": "object"
+    },
+    "ConflictOut": {
+      "description": "The other side of an item in conflict, with the fields `register.resolve` needs a choice for.",
+      "properties": {
+        "fields": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "theirs": {
+          "description": "Null when the item was deleted there; the one field is then `deleted`."
+        },
+        "theirs_revision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SharedRevision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "theirs",
+        "fields"
+      ],
+      "type": "object"
+    },
+    "ConnectFolderInput": {
+      "additionalProperties": false,
+      "description": "`register.connect_folder`.",
+      "properties": {
+        "address": {
+          "type": "string"
+        },
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
+        "offer_in": {
+          "description": "The team workspaces that name the register, so that a colleague is offered it; 0–50.",
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "at",
+        "address",
+        "offer_in"
+      ],
+      "type": "object"
+    },
+    "ConnectTeamInput": {
+      "additionalProperties": false,
+      "description": "`register.connect_team`.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
+        "backend": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "team_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "backend",
+        "team_id"
+      ],
+      "type": "object"
+    },
+    "ConnectorDone": {
+      "properties": {
+        "added": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "brought_back": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "changed": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "deleted": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "kept": {
+          "description": "Conflicts in which the value here stayed.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "added",
+        "changed",
+        "kept",
+        "deleted",
+        "brought_back"
+      ],
+      "type": "object"
+    },
+    "ConnectorName": {
+      "description": "`^[a-z][a-z0-9-]{0,31}$`.",
+      "type": "string"
+    },
+    "ConnectorPicks": {
+      "additionalProperties": false,
+      "description": "What the person chose in a preview.",
+      "properties": {
+        "bring_back": {
+          "$ref": "#/$defs/PickedItems"
+        },
+        "delete_gone": {
+          "$ref": "#/$defs/PickedItems"
+        },
+        "take_theirs": {
+          "$ref": "#/$defs/PickedFields",
+          "description": "The conflicts in which the other tool's value is taken."
+        }
+      },
+      "required": [
+        "take_theirs",
+        "delete_gone",
+        "bring_back"
+      ],
+      "type": "object"
+    },
+    "ConnectorPreview": {
+      "description": "What importing from another tool would do. Each list holds the first 500.",
+      "properties": {
+        "added": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "changed": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "conflicts": {
+          "items": {
+            "$ref": "#/$defs/FieldConflict"
+          },
+          "type": "array"
+        },
+        "conflicts_total": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "connector": {
+          "$ref": "#/$defs/ConnectorName"
+        },
+        "deleted_here": {
+          "items": {
+            "$ref": "#/$defs/LinkedItem"
+          },
+          "type": "array"
+        },
+        "deleted_here_total": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "gone": {
+          "description": "Elements first.",
+          "items": {
+            "$ref": "#/$defs/LinkedItem"
+          },
+          "type": "array"
+        },
+        "gone_elements": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "gone_relations": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "import_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "read_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "refused": {
+          "items": {
+            "$ref": "#/$defs/ConnectorRefusal"
+          },
+          "type": "array"
+        },
+        "refused_total": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rows": {
+          "description": "Added or changed, by kind then name.",
+          "items": {
+            "$ref": "#/$defs/ImportRowOut"
+          },
+          "type": "array"
+        },
+        "same": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "same_name": {
+          "description": "Added elements with the type and name of an element that is here already.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "scope": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "import_id",
+        "connector",
+        "scope",
+        "read_at",
+        "added",
+        "changed",
+        "same",
+        "rows",
+        "conflicts",
+        "conflicts_total",
+        "gone",
+        "gone_elements",
+        "gone_relations",
+        "deleted_here",
+        "deleted_here_total",
+        "refused",
+        "refused_total",
+        "same_name"
+      ],
+      "type": "object"
+    },
+    "ConnectorRefusal": {
+      "properties": {
+        "external_id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "reason": {
+          "description": "An `RGS_` code.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "external_id",
+        "name",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "Copied": {
+      "description": "The copies in the order asked for, the number of items written, and what was left out.",
+      "properties": {
+        "ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "items": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "left_out": {
+          "items": {
+            "$ref": "#/$defs/LeftOut"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "ids",
+        "items",
+        "left_out"
+      ],
+      "type": "object"
+    },
+    "CopyInput": {
+      "additionalProperties": false,
+      "description": "`register.copy`: from any other register into the workspace's own.",
+      "properties": {
+        "from": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "what": {
+          "description": "1–100 items.",
+          "items": {
+            "$ref": "#/$defs/CopyWhat"
+          },
+          "type": "array"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "from",
+        "what"
+      ],
+      "type": "object"
+    },
+    "CopyWhat": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "element": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          "required": [
+            "element"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "pattern": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          "required": [
+            "pattern"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "principle": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          "required": [
+            "principle"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CoreType": {
+      "description": "The twelve core types of a register element.",
+      "enum": [
+        "application",
+        "it_component",
+        "business_capability",
+        "process",
+        "organisation",
+        "data_object",
+        "interface",
+        "provider",
+        "technical_stack",
+        "initiative",
+        "objective",
+        "platform"
+      ],
+      "type": "string"
+    },
+    "CountDeletionInput": {
+      "additionalProperties": false,
+      "description": "`register.count_deletion`.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
+        "what": {
+          "$ref": "#/$defs/DeleteWhat"
+        }
+      },
+      "required": [
+        "at",
+        "what"
+      ],
+      "type": "object"
+    },
+    "Criticality": {
+      "enum": [
+        "none",
+        "low",
+        "medium",
+        "high",
+        "mission_critical"
+      ],
+      "type": "string"
+    },
+    "DeclareFieldInput": {
+      "additionalProperties": false,
+      "description": "`register.declare_field`: label 1–80 characters; 1–50 values for an enum, none otherwise.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
+        "field": {
+          "$ref": "#/$defs/ExtraFieldDecl"
+        }
+      },
+      "required": [
+        "at",
+        "field"
+      ],
+      "type": "object"
+    },
+    "DeleteCount": {
+      "properties": {
+        "elements": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "fields": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "planning": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "relations": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "elements",
+        "relations",
+        "planning",
+        "fields"
+      ],
+      "type": "object"
+    },
+    "DeleteManyInput": {
+      "additionalProperties": false,
+      "description": "`register.delete_many`: `expect` is what the person was shown.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
+        "expect": {
+          "$ref": "#/$defs/DeleteCount"
+        },
+        "what": {
+          "$ref": "#/$defs/DeleteWhat"
+        }
+      },
+      "required": [
+        "at",
+        "what",
+        "expect"
+      ],
+      "type": "object"
+    },
+    "DeleteRegisterInput": {
+      "additionalProperties": false,
+      "description": "`register.delete_register`: `expect` is what the person was shown.",
+      "properties": {
+        "expect": {
+          "$ref": "#/$defs/RegisterContents"
+        },
+        "register": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "register",
+        "expect"
+      ],
+      "type": "object"
+    },
+    "DeleteWhat": {
+      "oneOf": [
+        {
+          "description": "1–2,000 ids.",
+          "properties": {
+            "ids": {
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "scope": {
+              "const": "items",
+              "type": "string"
+            }
+          },
+          "required": [
+            "scope",
+            "ids"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "patterns": {
+              "type": "boolean"
+            },
+            "principles": {
+              "type": "boolean"
+            },
+            "scope": {
+              "const": "kinds",
+              "type": "string"
+            },
+            "targets": {
+              "type": "boolean"
+            },
+            "types": {
+              "items": {
+                "$ref": "#/$defs/CoreType"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "scope",
+            "types",
+            "targets",
+            "patterns",
+            "principles"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "scope": {
+              "const": "everything",
+              "type": "string"
+            }
+          },
+          "required": [
+            "scope"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "DocPart": {
+      "oneOf": [
+        {
+          "properties": {
+            "part": {
+              "const": "text",
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "part",
+            "text"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "columns": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "part": {
+              "const": "table",
+              "type": "string"
+            },
+            "rows": {
+              "items": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "part",
+            "columns",
+            "rows"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "height": {
+              "format": "float",
+              "type": "number"
+            },
+            "part": {
+              "const": "drawing",
+              "type": "string"
+            },
+            "says": {
+              "description": "The drawing in words.",
+              "type": "string"
+            },
+            "shapes": {
+              "items": {
+                "$ref": "#/$defs/DocShape"
+              },
+              "type": "array"
+            },
+            "width": {
+              "format": "float",
+              "type": "number"
+            }
+          },
+          "required": [
+            "part",
+            "width",
+            "height",
+            "shapes",
+            "says"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "DocSection": {
+      "additionalProperties": false,
+      "properties": {
+        "heading": {
+          "type": "string"
+        },
+        "parts": {
+          "items": {
+            "$ref": "#/$defs/DocPart"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "heading",
+        "parts"
+      ],
+      "type": "object"
+    },
+    "DocShape": {
+      "oneOf": [
+        {
+          "properties": {
+            "dashed": {
+              "type": "boolean"
+            },
+            "form": {
+              "$ref": "#/$defs/BoxForm"
+            },
+            "height": {
+              "format": "float",
+              "type": "number"
+            },
+            "lines": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "shape": {
+              "const": "box",
+              "type": "string"
+            },
+            "tone": {
+              "$ref": "#/$defs/Tone"
+            },
+            "width": {
+              "format": "float",
+              "type": "number"
+            },
+            "x": {
+              "format": "float",
+              "type": "number"
+            },
+            "y": {
+              "format": "float",
+              "type": "number"
+            }
+          },
+          "required": [
+            "shape",
+            "x",
+            "y",
+            "width",
+            "height",
+            "form",
+            "tone",
+            "dashed",
+            "lines"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "arrow": {
+              "type": "boolean"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "points": {
+              "items": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "format": "float",
+                    "type": "number"
+                  },
+                  {
+                    "format": "float",
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "shape": {
+              "const": "line",
+              "type": "string"
+            },
+            "style": {
+              "$ref": "#/$defs/LineStyle"
+            },
+            "tone": {
+              "$ref": "#/$defs/Tone"
+            }
+          },
+          "required": [
+            "shape",
+            "points",
+            "style",
+            "arrow",
+            "tone"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "bold": {
+              "type": "boolean"
+            },
+            "shape": {
+              "const": "words",
+              "type": "string"
+            },
+            "size": {
+              "format": "float",
+              "type": "number"
+            },
+            "text": {
+              "type": "string"
+            },
+            "x": {
+              "format": "float",
+              "type": "number"
+            },
+            "y": {
+              "format": "float",
+              "type": "number"
+            }
+          },
+          "required": [
+            "shape",
+            "x",
+            "y",
+            "size",
+            "bold",
+            "text"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "DraftState": {
+      "enum": [
+        "new",
+        "clean",
+        "edited",
+        "deleted",
+        "conflicting"
+      ],
+      "type": "string"
+    },
+    "Element": {
+      "description": "A register element. The planning-view fields are absent on the types that do not have them.",
+      "properties": {
+        "business_fit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FitLevel"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "core_type": {
+          "$ref": "#/$defs/CoreType"
+        },
+        "criticality": {
+          "$ref": "#/$defs/Criticality",
+          "default": "none"
+        },
+        "description": {
+          "default": "",
+          "description": "At most 20,000 characters.",
+          "type": "string"
+        },
+        "end": {
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "external_links": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ExternalLink"
+          },
+          "type": "array"
+        },
+        "extra": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ExtraValue"
+          },
+          "default": {},
+          "type": "object"
+        },
+        "fit_assessed_on": {
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fit_note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "lifecycle": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/LifecyclePhase"
+          },
+          "type": "array"
+        },
+        "maturity_assessed_on": {
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "maturity_current": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MaturityLevel"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "maturity_note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "maturity_target": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MaturityLevel"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "description": "1–200 characters.",
+          "type": "string"
+        },
+        "owner_note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "parent": {
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance",
+          "default": {
+            "source": "local"
+          }
+        },
+        "radar_note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "radar_quadrant": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RadarQuadrant"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "radar_ring": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RadarRing"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "start": {
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/ElementStatus"
+        },
+        "subtype": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tags": {
+          "default": [],
+          "description": "At most 30, each 1–40 characters.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "technical_fit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FitLevel"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "core_type",
+        "name",
+        "status"
+      ],
+      "type": "object"
+    },
+    "ElementDetail": {
+      "properties": {
+        "conflict": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConflictOut"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The other side, on an element in conflict."
+        },
+        "element": {
+          "$ref": "#/$defs/ElementOut"
+        },
+        "relations": {
+          "items": {
+            "$ref": "#/$defs/RelationOut"
+          },
+          "type": "array"
+        },
+        "sources": {
+          "description": "The other tools the element comes from; always empty on the shared tier.",
+          "items": {
+            "$ref": "#/$defs/SourceOut"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "element",
+        "relations"
+      ],
+      "type": "object"
+    },
+    "ElementOut": {
+      "properties": {
+        "element": {
+          "$ref": "#/$defs/Element"
+        },
+        "meta": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ItemMeta"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "revision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SharedRevision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tier": {
+          "$ref": "#/$defs/Tier"
+        }
+      },
+      "required": [
+        "element",
+        "tier"
+      ],
+      "type": "object"
+    },
+    "ElementPage": {
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/ElementOut"
+          },
+          "type": "array"
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "type": "object"
+    },
+    "ElementStatus": {
+      "enum": [
+        "active",
+        "archived"
+      ],
+      "type": "string"
+    },
+    "ExternalLink": {
+      "properties": {
+        "connector": {
+          "$ref": "#/$defs/ConnectorName"
+        },
+        "exchanged_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "external_id": {
+          "description": "1–200 characters.",
+          "type": "string"
+        },
+        "external_revision": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scope": {
+          "description": "1–200 characters.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "connector",
+        "scope",
+        "external_id",
+        "exchanged_at"
+      ],
+      "type": "object"
+    },
+    "ExtraFieldDecl": {
+      "properties": {
+        "core_type": {
+          "$ref": "#/$defs/CoreType"
+        },
+        "enum_values": {
+          "default": [],
+          "description": "1–50 entries when `kind` is `enum`, else empty.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "kind": {
+          "$ref": "#/$defs/ExtraFieldKind"
+        },
+        "label": {
+          "description": "1–80 characters.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "core_type",
+        "key",
+        "kind",
+        "label"
+      ],
+      "type": "object"
+    },
+    "ExtraFieldKind": {
+      "enum": [
+        "string",
+        "enum",
+        "number",
+        "date",
+        "boolean"
+      ],
+      "type": "string"
+    },
+    "ExtraValue": {
+      "oneOf": [
+        {
+          "description": "At most 2,000 characters.",
+          "properties": {
+            "kind": {
+              "const": "string",
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "enum",
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Finite.",
+          "properties": {
+            "kind": {
+              "const": "number",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "date",
+              "type": "string"
+            },
+            "value": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "boolean",
+              "type": "string"
+            },
+            "value": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "FieldChoice": {
+      "additionalProperties": false,
+      "properties": {
+        "choice": {
+          "$ref": "#/$defs/Choice"
+        },
+        "field": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "choice"
+      ],
+      "type": "object"
+    },
+    "FieldConflict": {
+      "description": "A field that was changed here and in the other tool. The values of `parent` are the parents' names.",
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "mine": true,
+        "name": {
+          "type": "string"
+        },
+        "theirs": true
+      },
+      "required": [
+        "id",
+        "name",
+        "field",
+        "mine",
+        "theirs"
+      ],
+      "type": "object"
+    },
+    "FieldKey": {
+      "description": "`^[a-z][a-z0-9_]{0,39}$`.",
+      "type": "string"
+    },
+    "FieldUse": {
+      "description": "A declared extra field with the number of elements that hold a value for it.",
+      "properties": {
+        "decl": {
+          "$ref": "#/$defs/ExtraFieldDecl"
+        },
+        "elements": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "decl",
+        "elements"
+      ],
+      "type": "object"
+    },
+    "Figure": {
+      "properties": {
+        "drill_down": {
+          "$ref": "#/$defs/SearchRequest"
+        },
+        "key": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "value": true
+      },
+      "required": [
+        "key",
+        "label",
+        "value",
+        "drill_down"
+      ],
+      "type": "object"
+    },
+    "Filter": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "op": {
+          "$ref": "#/$defs/FilterOp"
+        },
+        "value": true
+      },
+      "required": [
+        "field",
+        "op",
+        "value"
+      ],
+      "type": "object"
+    },
+    "FilterOp": {
+      "enum": [
+        "equals",
+        "one_of",
+        "contains",
+        "before",
+        "after"
+      ],
+      "type": "string"
+    },
+    "FitLevel": {
+      "description": "How well an application fits, for the business or technically; ordered lowest to highest. There is\nno default: an absent fit means *not assessed* and is never read as poor.",
+      "enum": [
+        "poor",
+        "insufficient",
+        "adequate",
+        "excellent"
+      ],
+      "type": "string"
+    },
+    "FolderHolds": {
+      "properties": {
+        "items": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "shared_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "shared_id",
+        "name",
+        "items"
+      ],
+      "type": "object"
+    },
+    "FolderLook": {
+      "description": "What is at an address, before anything is connected.",
+      "properties": {
+        "access": {
+          "$ref": "#/$defs/SharedAccess"
+        },
+        "holds": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FolderHolds"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The register that is there; null when the folder holds none."
+        },
+        "label": {
+          "description": "\"acme/architecture › architecture-register\".",
+          "type": "string"
+        },
+        "place": {
+          "$ref": "#/$defs/FolderPlace"
+        },
+        "used_by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RegisterSummary"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The register of this computer that has the place."
+        }
+      },
+      "required": [
+        "place",
+        "label",
+        "access"
+      ],
+      "type": "object"
+    },
+    "HistoryAnswer": {
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "tier": {
+          "$ref": "#/$defs/Tier"
+        },
+        "versions": {
+          "items": {
+            "$ref": "#/$defs/HistoryVersion"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "tier",
+        "id",
+        "versions"
+      ],
+      "type": "object"
+    },
+    "HistoryInput": {
+      "additionalProperties": false,
+      "description": "`register.history`.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
+        "from": {
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "tier": {
+          "$ref": "#/$defs/Tier"
+        },
+        "to": {
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "at",
+        "tier",
+        "id"
+      ],
+      "type": "object"
+    },
+    "HistoryVersion": {
+      "properties": {
+        "body": true,
+        "recorded_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "recorded_to": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "version": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "body",
+        "recorded_at"
+      ],
+      "type": "object"
+    },
+    "ImportChange": {
+      "enum": [
+        "added",
+        "changed"
+      ],
+      "type": "string"
+    },
+    "ImportDone": {
+      "properties": {
+        "added": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "changed": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "added",
+        "changed"
+      ],
+      "type": "object"
+    },
+    "ImportPreview": {
+      "description": "What importing a register file would do.",
+      "properties": {
+        "added": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "changed": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "import_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "made_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "refused": {
+          "description": "The first 500.",
+          "items": {
+            "$ref": "#/$defs/ImportRefusal"
+          },
+          "type": "array"
+        },
+        "refused_total": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "register_name": {
+          "description": "The register the file was made of; none in a file made before registers had names.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rows": {
+          "description": "The first 500 added or changed, by kind then name.",
+          "items": {
+            "$ref": "#/$defs/ImportRowOut"
+          },
+          "type": "array"
+        },
+        "same": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "import_id",
+        "made_at",
+        "added",
+        "changed",
+        "same",
+        "rows",
+        "refused",
+        "refused_total"
+      ],
+      "type": "object"
+    },
+    "ImportRefusal": {
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "reason": {
+          "description": "An `RGS_` code.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "ImportRowOut": {
+      "properties": {
+        "change": {
+          "$ref": "#/$defs/ImportChange"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "item_kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "item_kind",
+        "name",
+        "change"
+      ],
+      "type": "object"
+    },
+    "ItemMeta": {
+      "properties": {
+        "base_revision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SharedRevision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "$ref": "#/$defs/DraftState"
+        },
+        "version": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "state",
+        "version"
+      ],
+      "type": "object"
+    },
+    "LeanixApplyInput": {
+      "additionalProperties": false,
+      "description": "`register.leanix_apply`.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
+        "import_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "picks": {
+          "$ref": "#/$defs/ConnectorPicks"
+        }
+      },
+      "required": [
+        "at",
+        "import_id",
+        "picks"
+      ],
+      "type": "object"
+    },
+    "LeanixChoices": {
+      "properties": {
+        "needs_sign_in": {
+          "type": "boolean"
+        },
+        "types": {
+          "items": {
+            "$ref": "#/$defs/TypeChoice"
+          },
+          "type": "array"
+        },
+        "workspace": {
+          "description": "The LeanIX workspace's name; null when LeanIX is not connected.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "needs_sign_in",
+        "types"
+      ],
+      "type": "object"
+    },
+    "LeanixPreview": {
+      "properties": {
+        "not_brought": {
+          "description": "At most 100.",
+          "items": {
+            "$ref": "#/$defs/NotBrought"
+          },
+          "type": "array"
+        },
+        "preview": {
+          "$ref": "#/$defs/ConnectorPreview"
+        }
+      },
+      "required": [
+        "preview",
+        "not_brought"
+      ],
+      "type": "object"
+    },
+    "LeanixProgress": {
+      "properties": {
+        "core_type": {
+          "$ref": "#/$defs/CoreType"
+        },
+        "read": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "total": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "core_type",
+        "read",
+        "total"
+      ],
+      "type": "object"
+    },
+    "LeanixReadInput": {
+      "additionalProperties": false,
+      "description": "`register.leanix_read`.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
+        "types": {
+          "description": "At most 12.",
+          "items": {
+            "$ref": "#/$defs/CoreType"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "at",
+        "types"
+      ],
+      "type": "object"
+    },
+    "LeftOut": {
+      "description": "Something that belongs to the other register.",
+      "properties": {
+        "on": {
+          "description": "The name of the item it was left out of.",
+          "type": "string"
+        },
+        "what": {
+          "$ref": "#/$defs/LeftOutWhat"
+        }
+      },
+      "required": [
+        "on",
+        "what"
+      ],
+      "type": "object"
+    },
+    "LeftOutItem": {
+      "description": "A file of the shared folder that was not taken in, and why.",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "description": "From the last good version.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "description": "At most 200 characters, cut in the middle.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "code"
+      ],
+      "type": "object"
+    },
+    "LeftOutWhat": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "field": {
+              "properties": {
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "label"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "field"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "approved": {
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "approved"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "family": {
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "family"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "parent": {
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "parent"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "objective": {
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "objective"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "pattern": {
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "pattern"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "initiative": {
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "initiative"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "clash": {
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "clash"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "assessments": {
+              "properties": {
+                "count": {
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "count"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "assessments"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "exceptions": {
+              "properties": {
+                "count": {
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "count"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "exceptions"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "LifecyclePhase": {
+      "properties": {
+        "phase": {
+          "$ref": "#/$defs/LifecyclePhaseName"
+        },
+        "start": {
+          "format": "date",
+          "type": "string"
+        }
+      },
+      "required": [
+        "phase",
+        "start"
+      ],
+      "type": "object"
+    },
+    "LifecyclePhaseName": {
+      "enum": [
+        "plan",
+        "phase_in",
+        "active",
+        "phase_out",
+        "end_of_life"
+      ],
+      "type": "string"
+    },
+    "LineDone": {
+      "additionalProperties": false,
+      "description": "A person's word that a change is done.",
+      "properties": {
+        "note": {
+          "description": "1–2,000 characters.",
+          "type": "string"
+        },
+        "on": {
+          "format": "date",
+          "type": "string"
+        }
+      },
+      "required": [
+        "on",
+        "note"
+      ],
+      "type": "object"
+    },
+    "LineStyle": {
+      "enum": [
+        "solid",
+        "dashed",
+        "dotted",
+        "double"
+      ],
+      "type": "string"
+    },
+    "LinkKind": {
+      "description": "How one block of a pattern is joined to another.",
+      "enum": [
+        "calls",
+        "sends_events",
+        "stores_in",
+        "runs_on"
+      ],
+      "type": "string"
+    },
+    "LinkedItem": {
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "item_kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "item_kind",
+        "name"
+      ],
+      "type": "object"
+    },
+    "ListPlanningInput": {
+      "additionalProperties": false,
+      "description": "`register.list_planning`: `limit` 0 (the default page) to 200.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
+        "cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/PlanningKind"
+        },
+        "limit": {
+          "default": 0,
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "parent": {
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "states": {
+          "description": "The local states listed, a deletion not yet published among them; absent lists what is live.",
+          "items": {
+            "$ref": "#/$defs/DraftState"
+          },
+          "type": "array"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ElementStatus"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tier": {
+          "$ref": "#/$defs/Tier"
+        }
+      },
+      "required": [
+        "at",
+        "tier",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "LookAtFolderInput": {
+      "additionalProperties": false,
+      "description": "`register.look_at_folder`.",
+      "properties": {
+        "address": {
+          "description": "The address of a repository.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "address"
+      ],
+      "type": "object"
+    },
+    "MadeBy": {
+      "enum": [
+        "person",
+        "agent"
+      ],
+      "type": "string"
+    },
+    "MaturityLevel": {
+      "description": "L0 Absent, L1 Initial, L2 Repeatable, L3 Defined, L4 Managed, L5 Optimising; wire `\"L0\"`..`\"L5\"`.",
+      "enum": [
+        "L0",
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5"
+      ],
+      "type": "string"
+    },
+    "NeighboursAnswer": {
+      "properties": {
+        "elements": {
+          "items": {
+            "$ref": "#/$defs/ElementOut"
+          },
+          "type": "array"
+        },
+        "relations": {
+          "items": {
+            "$ref": "#/$defs/RelationOut"
+          },
+          "type": "array"
+        },
+        "revision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SharedRevision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tier": {
+          "$ref": "#/$defs/Tier"
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "tier",
+        "relations",
+        "elements",
+        "truncated"
+      ],
+      "type": "object"
+    },
+    "NeighboursRequest": {
+      "additionalProperties": false,
+      "description": "`register.neighbours`.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
+        "depth": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "direction": {
+          "$ref": "#/$defs/RelationDirection"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "kinds": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/RelationKind"
+          },
+          "type": "array"
+        },
+        "tier": {
+          "$ref": "#/$defs/Tier"
+        }
+      },
+      "required": [
+        "at",
+        "tier",
+        "id",
+        "direction",
+        "depth"
+      ],
+      "type": "object"
+    },
+    "NotBrought": {
+      "properties": {
+        "count": {
+          "description": "0 means that it was not counted.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "name": {
+          "description": "A type, a relation or a field as LeanIX names it.",
+          "type": "string"
+        },
+        "why": {
+          "$ref": "#/$defs/NotBroughtWhy"
+        }
+      },
+      "required": [
+        "why",
+        "name",
+        "count"
+      ],
+      "type": "object"
+    },
+    "NotBroughtWhy": {
+      "enum": [
+        "type_not_in_leanix",
+        "type_has_no_place",
+        "relation_has_no_place",
+        "parent_has_no_place",
+        "other_end_not_here",
+        "value_unknown",
+        "shortened"
+      ],
+      "type": "string"
+    },
+    "OpenSharedInput": {
+      "additionalProperties": false,
+      "description": "`register.open_shared`.",
+      "properties": {
+        "address": {
+          "type": "string"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "address"
+      ],
+      "type": "object"
+    },
+    "Outcome": {
+      "enum": [
+        "keep",
+        "introduce",
+        "change",
+        "replace",
+        "retire"
+      ],
+      "type": "string"
+    },
+    "Pattern": {
+      "description": "A reusable description of how a kind of application is built.",
+      "properties": {
+        "application_place": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Place2"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where the block of the application itself stands; none = laid out by itself."
+        },
+        "description": {
+          "default": "",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "name": {
+          "description": "1–200 characters.",
+          "type": "string"
+        },
+        "owner_note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance",
+          "default": {
+            "source": "local"
+          }
+        },
+        "review_on": {
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/ElementStatus"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "status"
+      ],
+      "type": "object"
+    },
+    "PatternException": {
+      "description": "Why one application does not meet one role, and until when that is accepted.",
+      "properties": {
+        "ends_on": {
+          "description": "The last day the exception applies.",
+          "format": "date",
+          "type": "string"
+        },
+        "following": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance",
+          "default": {
+            "source": "local"
+          }
+        },
+        "reason": {
+          "description": "1–2,000 characters.",
+          "type": "string"
+        },
+        "role": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "following",
+        "role",
+        "reason",
+        "ends_on"
+      ],
+      "type": "object"
+    },
+    "PatternFollowing": {
+      "description": "A person's statement that an application follows a pattern.",
+      "properties": {
+        "application": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "pattern": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance",
+          "default": {
+            "source": "local"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "pattern",
+        "application"
+      ],
+      "type": "object"
+    },
+    "PatternLink": {
+      "description": "A connection between two blocks of a pattern. An end that is absent is the application itself.",
+      "properties": {
+        "from": {
+          "default": null,
+          "description": "A role of the pattern.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "label": {
+          "description": "1–80 characters.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "link": {
+          "$ref": "#/$defs/LinkKind"
+        },
+        "pattern": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance",
+          "default": {
+            "source": "local"
+          }
+        },
+        "to": {
+          "default": null,
+          "description": "A role of the pattern.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "pattern",
+        "link"
+      ],
+      "type": "object"
+    },
+    "PatternRole": {
+      "description": "One part a pattern asks for.",
+      "properties": {
+        "approved": {
+          "default": [],
+          "description": "At most 50.",
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "block": {
+          "$ref": "#/$defs/Block2",
+          "default": "service"
+        },
+        "description": {
+          "default": "",
+          "type": "string"
+        },
+        "expects": {
+          "$ref": "#/$defs/RoleExpects"
+        },
+        "family": {
+          "description": "The technical stack or platform whose members count as candidates.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "name": {
+          "description": "1–120 characters.",
+          "type": "string"
+        },
+        "pattern": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "place": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Place2"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where the block stands in the picture; none = laid out by itself."
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance",
+          "default": {
+            "source": "local"
+          }
+        },
+        "required": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "pattern",
+        "name",
+        "required",
+        "expects"
+      ],
+      "type": "object"
+    },
+    "PickedFields": {
+      "oneOf": [
+        {
+          "enum": [
+            "none",
+            "all"
+          ],
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "1–500: the item and the field.",
+          "properties": {
+            "these": {
+              "items": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ],
+                "type": "array"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "these"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "PickedItems": {
+      "oneOf": [
+        {
+          "enum": [
+            "none",
+            "all"
+          ],
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "1–500.",
+          "properties": {
+            "these": {
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "these"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Place2": {
+      "additionalProperties": false,
+      "description": "A cell of the picture's grid, each number 0 to 23.",
+      "properties": {
+        "column": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "row": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "column",
+        "row"
+      ],
+      "type": "object"
+    },
+    "PlanningDetail": {
+      "properties": {
+        "children": {
+          "description": "A target's lines, a pattern's roles, followings and their exceptions, or a principle's exceptions.",
+          "items": {
+            "$ref": "#/$defs/PlanningOut"
+          },
+          "type": "array"
+        },
+        "clashed_by": {
+          "description": "The principles that name this one in their clashes, by name; empty for every other record.",
+          "items": {
+            "$ref": "#/$defs/ClashedBy"
+          },
+          "type": "array"
+        },
+        "conflict": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConflictOut"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The other side, on a record in conflict."
+        },
+        "names": {
+          "items": {
+            "$ref": "#/$defs/PlanningName"
+          },
+          "type": "array"
+        },
+        "record": {
+          "$ref": "#/$defs/PlanningOut"
+        }
+      },
+      "required": [
+        "record",
+        "children",
+        "names",
+        "clashed_by"
+      ],
+      "type": "object"
+    },
+    "PlanningKind": {
+      "enum": [
+        "target",
+        "target_line",
+        "pattern",
+        "pattern_role",
+        "pattern_following",
+        "pattern_exception",
+        "pattern_link",
+        "principle",
+        "principle_assessment",
+        "principle_exception"
+      ],
+      "type": "string"
+    },
+    "PlanningName": {
+      "description": "What an item that a planning record names is called.",
+      "properties": {
+        "core_type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CoreType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null for a relation and for a planning record."
+        },
+        "gone": {
+          "description": "True when the item is deleted.",
+          "type": "boolean"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "planning_kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlanningKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Set when the item is a planning record."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "gone"
+      ],
+      "type": "object"
+    },
+    "PlanningOut": {
+      "properties": {
+        "meta": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ItemMeta"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "record": {
+          "$ref": "#/$defs/PlanningRecord"
+        },
+        "revision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SharedRevision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tier": {
+          "$ref": "#/$defs/Tier"
+        }
+      },
+      "required": [
+        "record",
+        "tier"
+      ],
+      "type": "object"
+    },
+    "PlanningPage": {
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/PlanningOut"
+          },
+          "type": "array"
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "type": "object"
+    },
+    "PlanningRecord": {
+      "description": "A register item that is not an element, a relation or a field declaration.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Target",
+          "properties": {
+            "kind": {
+              "const": "target",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/$defs/TargetLine",
+          "properties": {
+            "kind": {
+              "const": "target_line",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/$defs/Pattern",
+          "properties": {
+            "kind": {
+              "const": "pattern",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/$defs/PatternRole",
+          "properties": {
+            "kind": {
+              "const": "pattern_role",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/$defs/PatternFollowing",
+          "properties": {
+            "kind": {
+              "const": "pattern_following",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/$defs/PatternException",
+          "properties": {
+            "kind": {
+              "const": "pattern_exception",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/$defs/PatternLink",
+          "properties": {
+            "kind": {
+              "const": "pattern_link",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/$defs/Principle",
+          "properties": {
+            "kind": {
+              "const": "principle",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/$defs/PrincipleAssessment",
+          "properties": {
+            "kind": {
+              "const": "principle_assessment",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/$defs/PrincipleException",
+          "properties": {
+            "kind": {
+              "const": "principle_exception",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Principle": {
+      "description": "A rule for how the architecture is built and changed.",
+      "properties": {
+        "agreed_at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Written by the service; set whenever the state is agreed."
+        },
+        "applies_to": {
+          "$ref": "#/$defs/AppliesTo2",
+          "default": {
+            "tags": [],
+            "types": []
+          }
+        },
+        "area": {
+          "$ref": "#/$defs/PrincipleArea",
+          "default": "general"
+        },
+        "clashes": {
+          "default": [],
+          "description": "At most 20, one for each principle.",
+          "items": {
+            "$ref": "#/$defs/Clash"
+          },
+          "type": "array"
+        },
+        "code": {
+          "description": "1–20 characters.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "implications": {
+          "default": [],
+          "description": "At most 20 of 1–500 characters.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "initiatives": {
+          "default": [],
+          "description": "At most 20, each confirmed by a person.",
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "name": {
+          "description": "1–200 characters.",
+          "type": "string"
+        },
+        "objectives": {
+          "default": [],
+          "description": "At most 20.",
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "owner_note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "patterns": {
+          "default": [],
+          "description": "At most 20.",
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance",
+          "default": {
+            "source": "local"
+          }
+        },
+        "rationale": {
+          "description": "1–5,000 characters.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "review_on": {
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sources": {
+          "default": [],
+          "description": "At most 20 of 1–500 characters.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "state": {
+          "$ref": "#/$defs/PrincipleState",
+          "default": "draft"
+        },
+        "statement": {
+          "description": "1–500 characters.",
+          "type": "string"
+        },
+        "strength": {
+          "$ref": "#/$defs/Strength",
+          "default": "must"
+        },
+        "test": {
+          "description": "1–2,000 characters.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "statement"
+      ],
+      "type": "object"
+    },
+    "PrincipleArea": {
+      "description": "The part of the architecture a principle is about.",
+      "enum": [
+        "general",
+        "business",
+        "product",
+        "application",
+        "data",
+        "technology",
+        "security",
+        "governance"
+      ],
+      "type": "string"
+    },
+    "PrincipleAssessment": {
+      "description": "How one element stands against one principle, and who said so.",
+      "properties": {
+        "element": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "element_name": {
+          "default": "",
+          "description": "The element's name when the record was last written, kept for when the element is gone.",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "made_at": {
+          "$ref": "#/$defs/Timestamp",
+          "description": "Written by the service, as `made_by` is."
+        },
+        "made_by": {
+          "$ref": "#/$defs/MadeBy"
+        },
+        "note": {
+          "description": "1–2,000 characters.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "principle": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance",
+          "default": {
+            "source": "local"
+          }
+        },
+        "result": {
+          "$ref": "#/$defs/Assessed"
+        }
+      },
+      "required": [
+        "id",
+        "principle",
+        "element",
+        "result",
+        "made_at",
+        "made_by"
+      ],
+      "type": "object"
+    },
+    "PrincipleException": {
+      "description": "Why one element may depart from one principle, and until when.",
+      "properties": {
+        "element": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "element_name": {
+          "default": "",
+          "description": "The element's name when the record was last written, kept for when the element is gone.",
+          "type": "string"
+        },
+        "ends_on": {
+          "description": "The last day the exception applies.",
+          "format": "date",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "initiative": {
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "principle": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance",
+          "default": {
+            "source": "local"
+          }
+        },
+        "reason": {
+          "description": "1–2,000 characters.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "principle",
+        "element",
+        "reason",
+        "ends_on"
+      ],
+      "type": "object"
+    },
+    "PrincipleState": {
+      "enum": [
+        "draft",
+        "agreed",
+        "retired"
+      ],
+      "type": "string"
+    },
+    "ProposedElement": {
+      "additionalProperties": false,
+      "description": "An element that is not in the register yet, by type and name.",
+      "properties": {
+        "core_type": {
+          "$ref": "#/$defs/CoreType"
+        },
+        "name": {
+          "description": "1–200 characters.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "core_type",
+        "name"
+      ],
+      "type": "object"
+    },
+    "Provenance": {
+      "oneOf": [
+        {
+          "properties": {
+            "source": {
+              "const": "local",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "source": {
+              "const": "shared",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "name": {
+              "$ref": "#/$defs/ConnectorName"
+            },
+            "source": {
+              "const": "connector",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "name"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "PublishOutcome": {
+      "oneOf": [
+        {
+          "properties": {
+            "items": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "outcome": {
+              "const": "published",
+              "type": "string"
+            },
+            "revision": {
+              "$ref": "#/$defs/SharedRevision"
+            }
+          },
+          "required": [
+            "outcome",
+            "revision",
+            "items"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "approval_id": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "outcome": {
+              "const": "awaiting_approval",
+              "type": "string"
+            }
+          },
+          "required": [
+            "outcome",
+            "approval_id"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "conflicts": {
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "outcome": {
+              "const": "refused",
+              "type": "string"
+            },
+            "problems": {
+              "default": [],
+              "description": "The chosen items that break a rule against the newest shared register.",
+              "items": {
+                "$ref": "#/$defs/PublishProblem"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "outcome",
+            "conflicts"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "PublishProblem": {
+      "description": "A chosen item that a publish refused, and why.",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "name": {
+          "description": "At most 200 characters.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "code"
+      ],
+      "type": "object"
+    },
+    "PublishRequest": {
+      "additionalProperties": false,
+      "description": "`register.publish`: `items` absent publishes every local change; message 1–500 characters.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
+        "items": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "message"
+      ],
+      "type": "object"
+    },
+    "PullOutcome": {
+      "properties": {
+        "left_out": {
+          "default": 0,
+          "description": "Items of the shared register that could not be taken.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "new_conflicts": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "revision": {
+          "$ref": "#/$defs/SharedRevision"
+        },
+        "updated": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "updated",
+        "new_conflicts",
+        "revision"
+      ],
+      "type": "object"
+    },
+    "RadarQuadrant": {
+      "enum": [
+        "none",
+        "techniques",
+        "tools",
+        "platforms",
+        "languages_and_frameworks"
+      ],
+      "type": "string"
+    },
+    "RadarRing": {
+      "enum": [
+        "none",
+        "adopt",
+        "trial",
+        "assess",
+        "hold"
+      ],
+      "type": "string"
+    },
+    "RegisterAt": {
+      "description": "Which of the person's registers a request is for. No type that crosses to a team server holds one.",
+      "oneOf": [
+        {
+          "description": "The workspace's register.",
+          "properties": {
+            "in": {
+              "const": "main",
+              "type": "string"
+            },
+            "workspace_id": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          "required": [
+            "in",
+            "workspace_id"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Any register by its id: from Settings, and to choose what to copy.",
+          "properties": {
+            "in": {
+              "const": "named",
+              "type": "string"
+            },
+            "register": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          "required": [
+            "in",
+            "register"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RegisterAtInput": {
+      "additionalProperties": false,
+      "description": "`register.status`, `declarations`, `pull`, `read_import`, `leanix_choices`, `field_use`, `stop_sharing`, `check_shared`\nand `left_out`: which register, and no more.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        }
+      },
+      "required": [
+        "at"
+      ],
+      "type": "object"
+    },
+    "RegisterContents": {
+      "description": "What deleting a register would delete, and who uses it.",
+      "properties": {
+        "elements": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "fields": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "main_of": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "planning": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "relations": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unpublished": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "elements",
+        "relations",
+        "planning",
+        "fields",
+        "unpublished",
+        "main_of"
+      ],
+      "type": "object"
+    },
+    "RegisterContentsInput": {
+      "additionalProperties": false,
+      "description": "`register.contents`.",
+      "properties": {
+        "register": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "register"
+      ],
+      "type": "object"
+    },
+    "RegisterCreateInput": {
+      "additionalProperties": false,
+      "description": "`register.create`: the name's rules are the service's (`RGS_CORE_FIELD_VALUE`).",
+      "properties": {
+        "main_of": {
+          "description": "The workspace whose main register it becomes.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "RegisterDocument": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of": {
+          "type": "string"
+        },
+        "sections": {
+          "items": {
+            "$ref": "#/$defs/DocSection"
+          },
+          "type": "array"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "as_of",
+        "sections"
+      ],
+      "type": "object"
+    },
+    "RegisterExportInput": {
+      "additionalProperties": false,
+      "description": "`register.export`: `file_name` as in `files.save_export`, without its ending.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
+        "file_name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "file_name"
+      ],
+      "type": "object"
+    },
+    "RegisterExported": {
+      "properties": {
+        "items": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "saved_path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "saved_path",
+        "items"
+      ],
+      "type": "object"
+    },
+    "RegisterIdInput": {
+      "additionalProperties": false,
+      "description": "`register.delete`.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "id"
+      ],
+      "type": "object"
+    },
+    "RegisterItemInput": {
+      "additionalProperties": false,
+      "description": "`register.get`.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "tier": {
+          "$ref": "#/$defs/Tier"
+        }
+      },
+      "required": [
+        "at",
+        "tier",
+        "id"
+      ],
+      "type": "object"
+    },
+    "RegisterName": {
+      "description": "A register's id and name.",
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "RegisterRenameInput": {
+      "additionalProperties": false,
+      "description": "`register.rename`.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "register": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "register",
+        "name"
+      ],
+      "type": "object"
+    },
+    "RegisterStatus": {
+      "properties": {
+        "changes": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "conflicts": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "last_pull": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "newer_revision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SharedRevision"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A revision another desktop published after the last pull."
+        },
+        "shared": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SharedPlace"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The folder of a repository it is shared through."
+        },
+        "shared_revision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SharedRevision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "team": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "string"
+            },
+            {
+              "format": "uuid",
+              "type": "string"
+            }
+          ],
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "changes",
+        "conflicts"
+      ],
+      "type": "object"
+    },
+    "RegisterSummary": {
+      "description": "One of the person's registers.",
+      "properties": {
+        "elements": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "main_of": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        },
+        "shared": {
+          "description": "Where it is shared, as \"acme/architecture › architecture-register\".",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "team": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "format": "uuid",
+              "type": "string"
+            }
+          ],
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "elements",
+        "main_of"
+      ],
+      "type": "object"
+    },
+    "Relation": {
+      "properties": {
+        "description": {
+          "default": "",
+          "description": "At most 2,000 characters.",
+          "type": "string"
+        },
+        "extra": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ExtraValue"
+          },
+          "default": {},
+          "type": "object"
+        },
+        "from": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/RelationKind"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance",
+          "default": {
+            "source": "local"
+          }
+        },
+        "to": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "valid_from": {
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "valid_to": {
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "from",
+        "to"
+      ],
+      "type": "object"
+    },
+    "RelationDirection": {
+      "description": "Named `RelationDirection` in the schema: the base types already hold a `Direction` (text direction).",
+      "enum": [
+        "out",
+        "in",
+        "both"
+      ],
+      "type": "string"
+    },
+    "RelationKind": {
+      "description": "A key of [`RELATION_CATALOGUE`].",
+      "type": "string"
+    },
+    "RelationOut": {
+      "properties": {
+        "conflict": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConflictOut"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The other side, on a relation in conflict."
+        },
+        "meta": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ItemMeta"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "relation": {
+          "$ref": "#/$defs/Relation"
+        },
+        "revision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SharedRevision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tier": {
+          "$ref": "#/$defs/Tier"
+        }
+      },
+      "required": [
+        "relation",
+        "tier"
+      ],
+      "type": "object"
+    },
+    "RemoveFieldInput": {
+      "additionalProperties": false,
+      "description": "`register.remove_field`.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
+        "core_type": {
+          "$ref": "#/$defs/CoreType"
+        },
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        }
+      },
+      "required": [
+        "at",
+        "core_type",
+        "key"
+      ],
+      "type": "object"
+    },
+    "ReportAnswer": {
+      "properties": {
+        "figures": {
+          "items": {
+            "$ref": "#/$defs/Figure"
+          },
+          "type": "array"
+        },
+        "revision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SharedRevision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tier": {
+          "$ref": "#/$defs/Tier"
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "tier",
+        "figures",
+        "truncated"
+      ],
+      "type": "object"
+    },
+    "ReportKey": {
+      "enum": [
+        "inventory",
+        "completeness",
+        "landscape",
+        "changes",
+        "lifecycle_horizon",
+        "radar",
+        "roadmap",
+        "maturity_gap",
+        "dependency_impact",
+        "duplication",
+        "technology_overlap",
+        "portfolio",
+        "matrix",
+        "target_gap",
+        "pattern_check",
+        "target_view",
+        "principle_check"
+      ],
+      "type": "string"
+    },
+    "ReportRequest": {
+      "additionalProperties": false,
+      "description": "`register.report`.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
+        "key": {
+          "$ref": "#/$defs/ReportKey"
+        },
+        "params": {
+          "additionalProperties": true,
+          "default": {},
+          "type": "object"
+        },
+        "tier": {
+          "$ref": "#/$defs/Tier"
+        }
+      },
+      "required": [
+        "at",
+        "tier",
+        "key"
+      ],
+      "type": "object"
+    },
+    "ResolveInput": {
+      "additionalProperties": false,
+      "description": "`register.resolve`.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
+        "choices": {
+          "items": {
+            "$ref": "#/$defs/FieldChoice"
+          },
+          "type": "array"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "id",
+        "choices"
+      ],
+      "type": "object"
+    },
+    "RoleExpects": {
+      "enum": [
+        "it_component",
+        "application"
+      ],
+      "type": "string"
+    },
+    "SavePdfInput": {
+      "additionalProperties": false,
+      "description": "`register.save_pdf`: the document as the screen draws it, in the person's language.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
+        "document": {
+          "$ref": "#/$defs/RegisterDocument"
+        },
+        "file_name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "file_name",
+        "document"
+      ],
+      "type": "object"
+    },
+    "SearchInput": {
+      "additionalProperties": false,
+      "description": "`register.search`.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
+        "cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "filters": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Filter"
+          },
+          "type": "array"
+        },
+        "limit": {
+          "default": 0,
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "phase": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LifecyclePhaseName"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "states": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/DraftState"
+          },
+          "type": "array"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ElementStatus"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tag": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tier": {
+          "$ref": "#/$defs/Tier"
+        },
+        "types": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/CoreType"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "at",
+        "tier"
+      ],
+      "type": "object"
+    },
+    "SearchRequest": {
+      "additionalProperties": false,
+      "description": "The search behind a figure of a report; the screen adds the register it was read from.",
+      "properties": {
+        "cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "filters": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Filter"
+          },
+          "type": "array"
+        },
+        "limit": {
+          "default": 0,
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "phase": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LifecyclePhaseName"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "states": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/DraftState"
+          },
+          "type": "array"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ElementStatus"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tag": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tier": {
+          "$ref": "#/$defs/Tier"
+        },
+        "types": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/CoreType"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "tier"
+      ],
+      "type": "object"
+    },
+    "SetAccessInput": {
+      "additionalProperties": false,
+      "description": "`register.set_access`: `level` null removes the agent's access.",
+      "properties": {
+        "agent_instance_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "level": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AccessLevel"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "agent_instance_id"
+      ],
+      "type": "object"
+    },
+    "SetWorkspaceRegistersInput": {
+      "additionalProperties": false,
+      "description": "`register.set_workspace`.",
+      "properties": {
+        "main": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "main"
+      ],
+      "type": "object"
+    },
+    "SharedAccess": {
+      "description": "What the person may do in the repository.",
+      "enum": [
+        "read_write",
+        "read_only"
+      ],
+      "type": "string"
+    },
+    "SharedPlace": {
+      "description": "Where a register is shared, and how current this computer's copy of it is.",
+      "properties": {
+        "access": {
+          "$ref": "#/$defs/SharedAccess",
+          "description": "As last asked."
+        },
+        "as_of": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The last pull or publish that succeeded."
+        },
+        "confirming": {
+          "description": "It is not yet known whether the last publish arrived.",
+          "type": "boolean"
+        },
+        "held": {
+          "default": 0,
+          "description": "The changes it could not send, which wait for the person.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "in_step": {
+          "default": false,
+          "description": "Ordin sends the changes made here and gets the others' by itself.",
+          "type": "boolean"
+        },
+        "label": {
+          "description": "\"acme/architecture › architecture-register\".",
+          "type": "string"
+        },
+        "left_out": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "newer": {
+          "description": "Others published after `as_of`.",
+          "type": "boolean"
+        },
+        "place": {
+          "$ref": "#/$defs/FolderPlace"
+        },
+        "trouble": {
+          "description": "The code of the last look or pull that failed.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "place",
+        "label",
+        "access",
+        "newer",
+        "left_out",
+        "confirming"
+      ],
+      "type": "object"
+    },
+    "SharedRevision": {
+      "description": "A shared register revision: at least 1; 0 is never issued.",
+      "format": "int64",
+      "type": "integer"
+    },
+    "SourceDifference": {
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "theirs": {
+          "description": "The other tool's value, null when it is empty there; for `parent` the parent's name."
+        }
+      },
+      "required": [
+        "field",
+        "theirs"
+      ],
+      "type": "object"
+    },
+    "SourceOut": {
+      "description": "Another tool an element was imported from.",
+      "properties": {
+        "connector": {
+          "$ref": "#/$defs/ConnectorName"
+        },
+        "differs": {
+          "description": "The fields whose value there, at the last import, is not the value here.",
+          "items": {
+            "$ref": "#/$defs/SourceDifference"
+          },
+          "type": "array"
+        },
+        "read_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "scope": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "connector",
+        "scope",
+        "read_at",
+        "differs"
+      ],
+      "type": "object"
+    },
+    "Strength": {
+      "enum": [
+        "must",
+        "should"
+      ],
+      "type": "string"
+    },
+    "Target": {
+      "description": "What a named part of the landscape should look like by a date.",
+      "properties": {
+        "date": {
+          "format": "date",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "leads_to": {
+          "description": "The later target this one is an intermediate stage of.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "1–200 characters.",
+          "type": "string"
+        },
+        "objectives": {
+          "default": [],
+          "description": "At most 20.",
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "owner_note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance",
+          "default": {
+            "source": "local"
+          }
+        },
+        "review_on": {
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scope": {
+          "default": "",
+          "description": "At most 2,000 characters.",
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/TargetState",
+          "default": "draft"
+        },
+        "status": {
+          "$ref": "#/$defs/ElementStatus"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "date",
+        "status"
+      ],
+      "type": "object"
+    },
+    "TargetLine": {
+      "description": "One item of a target and what should become of it.",
+      "properties": {
+        "done": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LineDone"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "initiatives": {
+          "default": [],
+          "description": "At most 20, each confirmed by a person.",
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "item": {
+          "description": "An element or a relation; exactly one of `item` and `proposed` is set.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "item_name": {
+          "default": "",
+          "description": "The item's name when the line was last written, kept for when the item is gone.",
+          "type": "string"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "outcome": {
+          "$ref": "#/$defs/Outcome"
+        },
+        "proposed": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProposedElement"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "proposed_replacement": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProposedElement"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance",
+          "default": {
+            "source": "local"
+          }
+        },
+        "replacement": {
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "target": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "wanted_maturity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MaturityLevel"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "target",
+        "outcome"
+      ],
+      "type": "object"
+    },
+    "TargetState": {
+      "enum": [
+        "draft",
+        "agreed",
+        "superseded"
+      ],
+      "type": "string"
+    },
+    "TeamRegisterInput": {
+      "additionalProperties": false,
+      "description": "`team_knowledge.accept_register` and `team_knowledge.decline_register`.",
+      "properties": {
+        "ws": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ws"
+      ],
+      "type": "object"
+    },
+    "Tier": {
+      "enum": [
+        "local",
+        "shared"
+      ],
+      "type": "string"
+    },
+    "Tone": {
+      "enum": [
+        "plain",
+        "main",
+        "good",
+        "waiting",
+        "danger",
+        "quiet"
+      ],
+      "type": "string"
+    },
+    "TypeChoice": {
+      "properties": {
+        "chosen": {
+          "type": "boolean"
+        },
+        "core_type": {
+          "$ref": "#/$defs/CoreType"
+        }
+      },
+      "required": [
+        "core_type",
+        "chosen"
+      ],
+      "type": "object"
+    },
+    "UpsertElementInput": {
+      "additionalProperties": false,
+      "description": "`register.upsert_element`: the element's fields with `id` absent to create (RegisterService.md\nSPEC-GAP-4 in `crates/ordin-register`).",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
+        "base": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "element": {
+          "additionalProperties": true,
+          "type": "object"
+        }
+      },
+      "required": [
+        "at",
+        "element"
+      ],
+      "type": "object"
+    },
+    "UpsertPlanningInput": {
+      "additionalProperties": false,
+      "description": "`register.upsert_planning`: the record's fields with its `kind`, `id` absent to create. There is no\nfield for who asks: the person does.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
+        "base": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "record": {
+          "additionalProperties": true,
+          "type": "object"
+        }
+      },
+      "required": [
+        "at",
+        "record"
+      ],
+      "type": "object"
+    },
+    "UpsertRelationInput": {
+      "additionalProperties": false,
+      "description": "`register.upsert_relation`.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/RegisterAt"
+        },
+        "base": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "relation": {
+          "additionalProperties": true,
+          "type": "object"
+        }
+      },
+      "required": [
+        "at",
+        "relation"
+      ],
+      "type": "object"
+    },
+    "WorkspaceRegisters": {
+      "description": "The register a workspace uses; `main` null is a workspace that has not chosen.",
+      "properties": {
+        "main": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RegisterName"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "WorkspaceRegistersInput": {
+      "additionalProperties": false,
+      "description": "`register.workspace`.",
+      "properties": {
+        "workspace_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "x-ordin-commands": [
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/RegisterAtInput"
+      },
+      "ipc_name": "register_status",
+      "name": "register.status",
+      "rest_path": "/v1/register/status",
+      "result": {
+        "$ref": "#/$defs/RegisterStatus"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/SearchInput"
+      },
+      "ipc_name": "register_search",
+      "name": "register.search",
+      "rest_path": "/v1/register/search",
+      "result": {
+        "$ref": "#/$defs/ElementPage"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/RegisterItemInput"
+      },
+      "ipc_name": "register_get",
+      "name": "register.get",
+      "rest_path": "/v1/register/get",
+      "result": {
+        "$ref": "#/$defs/ElementDetail"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/NeighboursRequest"
+      },
+      "ipc_name": "register_neighbours",
+      "name": "register.neighbours",
+      "rest_path": "/v1/register/neighbours",
+      "result": {
+        "$ref": "#/$defs/NeighboursAnswer"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/HistoryInput"
+      },
+      "ipc_name": "register_history",
+      "name": "register.history",
+      "rest_path": "/v1/register/history",
+      "result": {
+        "$ref": "#/$defs/HistoryAnswer"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/ReportRequest"
+      },
+      "ipc_name": "register_report",
+      "name": "register.report",
+      "rest_path": "/v1/register/report",
+      "result": {
+        "$ref": "#/$defs/ReportAnswer"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/RegisterAtInput"
+      },
+      "ipc_name": "register_declarations",
+      "name": "register.declarations",
+      "rest_path": "/v1/register/declarations",
+      "result": {
+        "items": {
+          "$ref": "#/$defs/ExtraFieldDecl"
+        },
+        "type": "array"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/UpsertElementInput"
+      },
+      "ipc_name": "register_upsert_element",
+      "name": "register.upsert_element",
+      "rest_path": "/v1/register/upsert_element",
+      "result": {
+        "$ref": "#/$defs/ElementOut"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/UpsertRelationInput"
+      },
+      "ipc_name": "register_upsert_relation",
+      "name": "register.upsert_relation",
+      "rest_path": "/v1/register/upsert_relation",
+      "result": {
+        "$ref": "#/$defs/RelationOut"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/RegisterIdInput"
+      },
+      "ipc_name": "register_delete",
+      "name": "register.delete",
+      "rest_path": "/v1/register/delete",
+      "result": {
+        "$ref": "#/$defs/Done"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/DeclareFieldInput"
+      },
+      "ipc_name": "register_declare_field",
+      "name": "register.declare_field",
+      "rest_path": "/v1/register/declare_field",
+      "result": {
+        "$ref": "#/$defs/Done"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/ResolveInput"
+      },
+      "ipc_name": "register_resolve",
+      "name": "register.resolve",
+      "rest_path": "/v1/register/resolve",
+      "result": {
+        "$ref": "#/$defs/ElementOut"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/ConnectTeamInput"
+      },
+      "ipc_name": "register_connect_team",
+      "name": "register.connect_team",
+      "rest_path": "/v1/register/connect_team",
+      "result": {
+        "$ref": "#/$defs/RegisterStatus"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/PublishRequest"
+      },
+      "ipc_name": "register_publish",
+      "name": "register.publish",
+      "rest_path": "/v1/register/publish",
+      "result": {
+        "$ref": "#/$defs/PublishOutcome"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/RegisterAtInput"
+      },
+      "ipc_name": "register_pull",
+      "name": "register.pull",
+      "rest_path": "/v1/register/pull",
+      "result": {
+        "$ref": "#/$defs/PullOutcome"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/SetAccessInput"
+      },
+      "ipc_name": "register_set_access",
+      "name": "register.set_access",
+      "rest_path": "/v1/register/set_access",
+      "result": {
+        "$ref": "#/$defs/Done"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/AccessInput"
+      },
+      "ipc_name": "register_access",
+      "name": "register.access",
+      "rest_path": "/v1/register/access",
+      "result": {
+        "$ref": "#/$defs/AgentAccess"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/ConfirmDeletionInput"
+      },
+      "ipc_name": "register_confirm_deletion",
+      "name": "register.confirm_deletion",
+      "rest_path": "/v1/register/confirm_deletion",
+      "result": {
+        "$ref": "#/$defs/Done"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/ListPlanningInput"
+      },
+      "ipc_name": "register_list_planning",
+      "name": "register.list_planning",
+      "rest_path": "/v1/register/list_planning",
+      "result": {
+        "$ref": "#/$defs/PlanningPage"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/RegisterItemInput"
+      },
+      "ipc_name": "register_get_planning",
+      "name": "register.get_planning",
+      "rest_path": "/v1/register/get_planning",
+      "result": {
+        "$ref": "#/$defs/PlanningDetail"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/UpsertPlanningInput"
+      },
+      "ipc_name": "register_upsert_planning",
+      "name": "register.upsert_planning",
+      "rest_path": "/v1/register/upsert_planning",
+      "result": {
+        "$ref": "#/$defs/PlanningOut"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/ResolveInput"
+      },
+      "ipc_name": "register_resolve_planning",
+      "name": "register.resolve_planning",
+      "rest_path": "/v1/register/resolve_planning",
+      "result": {
+        "$ref": "#/$defs/PlanningOut"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/RegisterExportInput"
+      },
+      "ipc_name": "register_export",
+      "name": "register.export",
+      "rest_path": "/v1/register/export",
+      "result": {
+        "$ref": "#/$defs/RegisterExported"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/RegisterAtInput"
+      },
+      "ipc_name": "register_read_import",
+      "name": "register.read_import",
+      "rest_path": "/v1/register/read_import",
+      "result": {
+        "$ref": "#/$defs/ImportPreview"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/ApplyImportInput"
+      },
+      "ipc_name": "register_apply_import",
+      "name": "register.apply_import",
+      "rest_path": "/v1/register/apply_import",
+      "result": {
+        "$ref": "#/$defs/ImportDone"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/RegisterAtInput"
+      },
+      "ipc_name": "register_leanix_choices",
+      "name": "register.leanix_choices",
+      "rest_path": "/v1/register/leanix_choices",
+      "result": {
+        "$ref": "#/$defs/LeanixChoices"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/LeanixReadInput"
+      },
+      "ipc_name": "register_leanix_read",
+      "name": "register.leanix_read",
+      "rest_path": "/v1/register/leanix_read",
+      "result": {
+        "$ref": "#/$defs/LeanixPreview"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/Done"
+      },
+      "ipc_name": "register_leanix_progress",
+      "name": "register.leanix_progress",
+      "rest_path": "/v1/register/leanix_progress",
+      "result": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/LeanixProgress"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/Done"
+      },
+      "ipc_name": "register_leanix_stop",
+      "name": "register.leanix_stop",
+      "rest_path": "/v1/register/leanix_stop",
+      "result": {
+        "$ref": "#/$defs/Done"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/LeanixApplyInput"
+      },
+      "ipc_name": "register_leanix_apply",
+      "name": "register.leanix_apply",
+      "rest_path": "/v1/register/leanix_apply",
+      "result": {
+        "$ref": "#/$defs/ConnectorDone"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/CountDeletionInput"
+      },
+      "ipc_name": "register_count_deletion",
+      "name": "register.count_deletion",
+      "rest_path": "/v1/register/count_deletion",
+      "result": {
+        "$ref": "#/$defs/DeleteCount"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/DeleteManyInput"
+      },
+      "ipc_name": "register_delete_many",
+      "name": "register.delete_many",
+      "rest_path": "/v1/register/delete_many",
+      "result": {
+        "$ref": "#/$defs/DeleteCount"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/RegisterAtInput"
+      },
+      "ipc_name": "register_field_use",
+      "name": "register.field_use",
+      "rest_path": "/v1/register/field_use",
+      "result": {
+        "items": {
+          "$ref": "#/$defs/FieldUse"
+        },
+        "type": "array"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/RemoveFieldInput"
+      },
+      "ipc_name": "register_remove_field",
+      "name": "register.remove_field",
+      "rest_path": "/v1/register/remove_field",
+      "result": {
+        "$ref": "#/$defs/Done"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/SavePdfInput"
+      },
+      "ipc_name": "register_save_pdf",
+      "name": "register.save_pdf",
+      "rest_path": "/v1/register/save_pdf",
+      "result": {
+        "$ref": "#/$defs/SavedCopy"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/Done"
+      },
+      "ipc_name": "register_list",
+      "name": "register.list",
+      "rest_path": "/v1/register/list",
+      "result": {
+        "items": {
+          "$ref": "#/$defs/RegisterSummary"
+        },
+        "type": "array"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/RegisterCreateInput"
+      },
+      "ipc_name": "register_create",
+      "name": "register.create",
+      "rest_path": "/v1/register/create",
+      "result": {
+        "$ref": "#/$defs/RegisterSummary"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/RegisterRenameInput"
+      },
+      "ipc_name": "register_rename",
+      "name": "register.rename",
+      "rest_path": "/v1/register/rename",
+      "result": {
+        "$ref": "#/$defs/RegisterSummary"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/RegisterContentsInput"
+      },
+      "ipc_name": "register_contents",
+      "name": "register.contents",
+      "rest_path": "/v1/register/contents",
+      "result": {
+        "$ref": "#/$defs/RegisterContents"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/DeleteRegisterInput"
+      },
+      "ipc_name": "register_delete_register",
+      "name": "register.delete_register",
+      "rest_path": "/v1/register/delete_register",
+      "result": {
+        "$ref": "#/$defs/Done"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/WorkspaceRegistersInput"
+      },
+      "ipc_name": "register_workspace",
+      "name": "register.workspace",
+      "rest_path": "/v1/register/workspace",
+      "result": {
+        "$ref": "#/$defs/WorkspaceRegisters"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/SetWorkspaceRegistersInput"
+      },
+      "ipc_name": "register_set_workspace",
+      "name": "register.set_workspace",
+      "rest_path": "/v1/register/set_workspace",
+      "result": {
+        "$ref": "#/$defs/WorkspaceRegisters"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/CopyInput"
+      },
+      "ipc_name": "register_copy",
+      "name": "register.copy",
+      "rest_path": "/v1/register/copy",
+      "result": {
+        "$ref": "#/$defs/Copied"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/LookAtFolderInput"
+      },
+      "ipc_name": "register_look_at_folder",
+      "name": "register.look_at_folder",
+      "rest_path": "/v1/register/look_at_folder",
+      "result": {
+        "$ref": "#/$defs/FolderLook"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/ConnectFolderInput"
+      },
+      "ipc_name": "register_connect_folder",
+      "name": "register.connect_folder",
+      "rest_path": "/v1/register/connect_folder",
+      "result": {
+        "$ref": "#/$defs/RegisterStatus"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/RegisterAtInput"
+      },
+      "ipc_name": "register_stop_sharing",
+      "name": "register.stop_sharing",
+      "rest_path": "/v1/register/stop_sharing",
+      "result": {
+        "$ref": "#/$defs/RegisterStatus"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/RegisterAtInput"
+      },
+      "ipc_name": "register_check_shared",
+      "name": "register.check_shared",
+      "rest_path": "/v1/register/check_shared",
+      "result": {
+        "$ref": "#/$defs/RegisterStatus"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "read",
+      "input": {
+        "$ref": "#/$defs/RegisterAtInput"
+      },
+      "ipc_name": "register_left_out",
+      "name": "register.left_out",
+      "rest_path": "/v1/register/left_out",
+      "result": {
+        "items": {
+          "$ref": "#/$defs/LeftOutItem"
+        },
+        "type": "array"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/OpenSharedInput"
+      },
+      "ipc_name": "register_open_shared",
+      "name": "register.open_shared",
+      "rest_path": "/v1/register/open_shared",
+      "result": {
+        "$ref": "#/$defs/RegisterSummary"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/TeamRegisterInput"
+      },
+      "ipc_name": "team_knowledge_accept_register",
+      "name": "team_knowledge.accept_register",
+      "rest_path": "/v1/team_knowledge/accept_register",
+      "result": {
+        "$ref": "#/$defs/RegisterSummary"
+      },
+      "scope": "local"
+    },
+    {
+      "effect": "change",
+      "input": {
+        "$ref": "#/$defs/TeamRegisterInput"
+      },
+      "ipc_name": "team_knowledge_decline_register",
+      "name": "team_knowledge.decline_register",
+      "rest_path": "/v1/team_knowledge/decline_register",
+      "result": {
+        "$ref": "#/$defs/TeamKnowledgeStatus"
+      },
+      "scope": "local"
+    }
+  ]
+}

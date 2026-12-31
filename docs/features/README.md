@@ -4,15 +4,14 @@ Each feature has its own short card. Cards are grouped by category below.
 
 **Status** on each card says how far the feature has got:
 
-- **Designed**: described in the [design](../design/ordin-desktop/) and the [clickable prototype](../design/ordin-desktop/user-interface.html). Not built yet.
-- **Working code**: code exists in this repository.
-- **Built, not yet released**: the feature is built for the first release of the desktop app and passes its tests in this repository. No release has been published, so you cannot install it yet. A note after the status names any part of the card that comes later.
+- **In ordin 0.2.1**: in the app you can [download](https://github.com/gatblau/ordin-releases/releases) for macOS (Apple silicon) and Windows. A note after the status names what it needs, or any part of the card that isn't in this version.
+- **Designed**: described in the [design](../design/ordin-desktop/) and the [clickable prototype](../design/ordin-desktop/user-interface.html). Not in ordin 0.2.1, though parts may already be built in this repository.
 
 ## Everyday use
 
 | Feature | In one line |
 |---|---|
-| [Talking to Ordin](conversation.md) | One conversation per piece of work, typed or dictated. |
+| [Talking to Ordin](conversation.md) | One conversation per piece of work, typed in your own words. |
 | [Workspaces](workspaces.md) | A named home for one piece of work. |
 | [Home and search](home-and-search.md) | What needs you, across every workspace, and one search box. |
 | [Meeting minutes](meeting-minutes.md) | Minutes from a recorded meeting or a file, made on your computer. |
@@ -34,7 +33,9 @@ Each feature has its own short card. Cards are grouped by category below.
 |---|---|
 | [Memory](memory.md) | Every agent remembers facts, the things they are about and the links between them; you can see, correct and forget all of it. |
 | [Knowledge pages](knowledge-pages.md) | Explanations with their sources, per workspace. |
-| [Team knowledge](team-knowledge.md) | Share what a workspace learned, through a repository folder. |
+| [Team knowledge](team-knowledge.md) | Share a whole workspace with your team, through a repository. |
+| [Architecture register](architecture-register.md) | Your applications, technology and capabilities, and how they depend on each other. |
+| [LeanIX](leanix.md) | Fill the register from LeanIX, and let agents read it. |
 | [Open Knowledge Format](open-knowledge-format.md) | Your knowledge pages are plain files in an open format any tool can read. |
 | [Knowledge agents](knowledge-agents.md) | One front door for your team's questions, backed by agents that read the wider organisation's knowledge. |
 | [Self improvement](self-improvement.md) | Ordin learns what works, and suggests better ways of working for you to approve. |
@@ -54,7 +55,7 @@ Each feature has its own short card. Cards are grouped by category below.
 |---|---|
 | [Crews](crews.md) | Several agents on one goal, within fixed limits. |
 | [Agent library](agent-library.md) | Find and add ready-made agents in one click. |
-| [Agent maker](agent-maker.md) | When no agent fits, make one in plain words. |
+| [Agent builder](agent-maker.md) | When no agent fits, make one in plain words. |
 | [Agent repositories](agent-repositories.md) | Git as the agent registry, and the tools to curate it. |
 
 ## Teamwork
@@ -98,7 +99,7 @@ Each feature has its own short card. Cards are grouped by category below.
 
 | Feature | In one line |
 |---|---|
-| [AI engines](ai-engines.md) | Claude first, then GitHub Copilot. Change engine without losing your work. |
+| [AI engines](ai-engines.md) | Claude Code or GitHub Copilot. Change engine without losing your work. |
 | [Branding, languages and accessibility](branding-and-languages.md) | Your brand, your language, accessible by design. |
 
 ## Writing a feature card
@@ -110,7 +111,7 @@ Every card follows the same shape, so a reader knows where to look. Keep each ca
 
 **<One sentence: what it does for you.>**
 
-Category: [<Category>](README.md#<category>) · Status: Designed | Working code
+Category: [<Category>](README.md#<category>) · Status: In ordin 0.2.1 | Designed
 
 ## What you get
 - 3 to 5 short bullets, in plain words.

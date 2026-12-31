@@ -514,7 +514,7 @@ impl Stack {
                 http: reqwest::Client::new(),
                 browser: None,
             },
-            store.sqlite().cloned(),
+            store.sqlite().cloned().map(Into::into),
         )
         .await
         .expect("identity over a file");

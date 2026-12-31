@@ -73,7 +73,7 @@ describe("A document's ⋯ menu in the tree (SM-RL-4)", () => {
   it('Happy path — the menu holds Ask, Add to knowledge, Add to memory, Open in its app, Show in folder and Move to Bin…, in that order', async () => {
     const { target } = await draw();
     await openMenu(target, 'Quarterly plan.pdf');
-    expect(items()).toEqual(['Ask Ordin about this', 'Add to knowledge', 'Add to memory', 'Open in its app', 'Show in folder', 'Move to Bin…']);
+    expect(items()).toEqual(['Ask Ordin about this', 'Add to the wiki', 'Add to memory', 'Open in its app', 'Show in folder', 'Move to Bin…']);
   });
 
   it('a right-click on the row opens the same menu and stops the browser menu', async () => {
@@ -102,7 +102,7 @@ describe("A document's ⋯ menu in the tree (SM-RL-4)", () => {
 
   // spec: ordin-desktop/components/ScreensModule#SM-RL-7
   it.each([
-    ['Add to knowledge', 'Write a knowledge page from “Quarterly plan.pdf”.', 'add_to_knowledge'],
+    ['Add to the wiki', 'Write a knowledge page from “Quarterly plan.pdf”.', 'add_to_knowledge'],
     ['Add to memory', 'Add the facts in “Quarterly plan.pdf” to memory.', 'add_to_memory'],
   ])('%s asks Ordin in the conversation with the file attached and brings the conversation into view', async (label, words, menu) => {
     const { app, target, transport } = await draw();
@@ -148,8 +148,8 @@ describe("A folder's ⋯ menu in the tree (SM-RL-4)", () => {
   it('holds Add to knowledge and Show in folder, and Add to knowledge asks Ordin with the folder attached', async () => {
     const { target, transport } = await draw();
     await openMenu(target, 'Contracts');
-    expect(items()).toEqual(['Add to knowledge', 'Show in folder']);
-    await pick('Add to knowledge');
+    expect(items()).toEqual(['Add to the wiki', 'Show in folder']);
+    await pick('Add to the wiki');
     const sent = transport.sentOf('ordin.send_message').map((s) => s.input) as { text: string; attachments: unknown[] }[];
     expect(clean(sent[0]?.text)).toBe('Write a knowledge page from “Contracts”.');
     expect(sent[0]?.attachments).toEqual([{ kind: 'place_file', place_id: PLACE, relative_path: 'Contracts' }]);

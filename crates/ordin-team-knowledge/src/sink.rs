@@ -6,7 +6,9 @@ use std::sync::Weak;
 use async_trait::async_trait;
 use ordin_journal::{EventSink, JournalEvent};
 use ordin_types::wire::events::EventKind;
-use ordin_types::RunId;
+use ordin_types::{PlaceId, RunId, WorkspaceId};
+
+use crate::team_sync::SyncEvent;
 
 use crate::service::TeamKnowledgeService;
 
@@ -47,6 +49,36 @@ pub(crate) fn ended_run(event: &JournalEvent) -> Option<RunId> {
         .and_then(|v| RunId::parse(v).ok())
 }
 
+/// The change a `place_changed` or `knowledge_pages_changed` event names (SA-TEAM-SY-04).
+// spec: ordin-desktop/components/TeamKnowledgeService#SA-TEAM-SY-04
+pub(crate) fn sync_event(event: &JournalEvent) -> Option<SyncEvent> {
+    // The Journal's own event (JA-TD-1), not a Service API event kind.
+    // spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-16
+    if event.kind == "dashboard_changed" {
+        return event
+            .data
+            .get("workspace_id")
+            .and_then(|v| v.as_str())
+            .and_then(|v| WorkspaceId::parse(v).ok())
+            .map(SyncEvent::Dashboard);
+    }
+    match EventKind::parse(&event.kind)? {
+        EventKind::PlaceChanged => event
+            .data
+            .get("place_id")
+            .and_then(|v| v.as_str())
+            .and_then(|v| PlaceId::parse(v).ok())
+            .map(SyncEvent::Place),
+        EventKind::KnowledgePagesChanged => event
+            .data
+            .get("workspace_id")
+            .and_then(|v| v.as_str())
+            .and_then(|v| WorkspaceId::parse(v).ok())
+            .map(SyncEvent::Pages),
+        _ => None,
+    }
+}
+
 #[async_trait]
 impl EventSink for RunSink {
     fn name(&self) -> &'static str {
@@ -54,7 +86,17 @@ impl EventSink for RunSink {
     }
 
     async fn deliver(&self, event: &JournalEvent) {
-        let (Some(service), Some(run)) = (self.service.upgrade(), ended_run(event)) else {
+        let Some(service) = self.service.upgrade() else {
+            return;
+        };
+        // SA-TEAM-SY-04: a changed place or page list is a change of its team workspace.
+        if let Some(change) = sync_event(event) {
+            if service.changes_tx.try_send(change).is_err() {
+                tracing::warn!(target: "ordin::team_knowledge", seq = event.seq, "team.change_queue_full");
+            }
+            return;
+        }
+        let Some(run) = ended_run(event) else {
             return;
         };
         if service.runs_tx.try_send(run).is_err() {

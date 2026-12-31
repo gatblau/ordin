@@ -12,12 +12,15 @@
   import About from './About.svelte';
   import AgentRepositories from './AgentRepositories.svelte';
   import AgentsSettings from './AgentsSettings.svelte';
+  import ArchitectureRegister from './ArchitectureRegister.svelte';
+  import AutonomousDecisions from './AutonomousDecisions.svelte';
   import CodeSection from './CodeSection.svelte';
   import Dictation from './Dictation.svelte';
   import Display from './Display.svelte';
   import Email from './Email.svelte';
   import History from './History.svelte';
   import Jira from './Jira.svelte';
+  import Leanix from './Leanix.svelte';
   import KnowledgeAgents from './KnowledgeAgents.svelte';
   import MeetingMinutes from './MeetingMinutes.svelte';
   import MemorySettings from './MemorySettings.svelte';
@@ -74,6 +77,8 @@
       {#if current.id === 'sign-ins'}<SignIns backend={local} />
       {:else if current.id === 'slack'}<Slack backend={local} />
       {:else if current.id === 'jira'}<Jira backend={local} />
+      {:else if current.id === 'leanix'}<Leanix backend={local} />
+      {:else if current.id === 'architecture-register'}<ArchitectureRegister backend={local} onservers={() => (chosen = 'servers')} onsignin={() => (chosen = 'sign-ins')} />
       {:else if current.id === 'servers'}<Servers backend={local} />
       {:else if current.id === 'language'}<Language backend={local} />
       {:else if current.id === 'history'}<History backend={local} />
@@ -93,6 +98,7 @@
         <!-- Settings only, in three groups; the facts stay on the memory page (SM-NS-1.9, amended January
              2026; user decision; Approved by the user January 2026). -->
         <MemorySettings backend={local} prefs={app.prefs} />
+      {:else if current.id === 'autonomous-decisions'}<AutonomousDecisions backend={local} />
       {:else if current.id === 'diagnostics'}<Diagnostics backend={local} workspaceId={null} instance={null} />
       {:else if current.id === 'about'}<About backend={local} />
       {:else}

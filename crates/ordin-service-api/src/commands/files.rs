@@ -287,6 +287,18 @@ pub struct FilesCreateFolderInput {
     pub name: String,
 }
 
+/// `files.create_document` (ServiceApi.md SVC-ND-1): one empty text document in `folder`, which is ""
+/// for the place's root.
+// spec: ordin-desktop/components/ServiceApi#SVC-ND-1
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct FilesCreateDocumentInput {
+    pub workspace_id: WorkspaceId,
+    pub place_id: PlaceId,
+    pub folder: String,
+    pub name: String,
+}
+
 /// `files.rename` (ServiceApi.md SVC-FO-2): a file or folder takes a new name in its folder.
 // spec: ordin-desktop/components/ServiceApi#SVC-FO-2
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -484,6 +496,13 @@ const FOLDER_NAME_MAX_BYTES: usize = 1024;
 impl CommandInput for FilesCreateFolderInput {
     fn check(&mut self) -> Result<(), InputRejection> {
         place_path(&self.parent, 0, "/parent")?;
+        rules::bytes(&self.name, 0, FOLDER_NAME_MAX_BYTES, "/name")
+    }
+}
+
+impl CommandInput for FilesCreateDocumentInput {
+    fn check(&mut self) -> Result<(), InputRejection> {
+        place_path(&self.folder, 0, "/folder")?;
         rules::bytes(&self.name, 0, FOLDER_NAME_MAX_BYTES, "/name")
     }
 }

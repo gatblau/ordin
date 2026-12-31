@@ -251,6 +251,16 @@ pub fn render_page(title: &str, markdown: &str, format: KnowledgeExportFormat) -
     }
 }
 
+/// A register document as a PDF (DSK-RG-5); `part_of` words the part of a drawing cut over pages.
+// spec: ordin-desktop/components/OrdinDesktop#DSK-RG-5
+#[cfg(feature = "register")]
+pub fn render_register(
+    document: &ordin_service_api::commands::register::RegisterDocument,
+    part_of: &dyn Fn(usize, usize) -> String,
+) -> Vec<u8> {
+    pdf::register::write(document, part_of)
+}
+
 /// The file name the save dialog proposes for a knowledge page: its title, made safe as
 /// [`safe_stem`] makes a dashboard's name, "Page" when nothing is left.
 pub fn page_file_name(title: &str, format: KnowledgeExportFormat) -> String {
@@ -267,7 +277,7 @@ pub fn safe_stem(name: &str) -> String {
     stem_or(name, "Dashboard")
 }
 
-fn stem_or(name: &str, fallback: &str) -> String {
+pub(crate) fn stem_or(name: &str, fallback: &str) -> String {
     let cleaned: String = name
         .chars()
         .map(|c| {

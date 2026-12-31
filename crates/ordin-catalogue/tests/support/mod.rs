@@ -336,6 +336,9 @@ impl GithubAccess for StubGithub {
     async fn close(&self, _h: &str, _r: &str, _n: u64) -> Result<(), GithubError> {
         unused()
     }
+    async fn delete_branch(&self, _h: &str, _r: &str, _b: &str) -> Result<(), GithubError> {
+        unused()
+    }
     async fn reviewers(
         &self,
         _h: &str,
@@ -482,7 +485,7 @@ pub async fn profile_service(
     .expect("the cached profile row");
     OrganisationProfileService::start(
         ProfileMode::Read {
-            pool: pool.clone(),
+            pool: pool.clone().into(),
             data_root: dir.to_path_buf(),
             http: reqwest::Client::new(),
             build_defaults: InstallerSettings {

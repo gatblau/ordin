@@ -54,12 +54,7 @@ pub(crate) struct RealClient(pub(crate) Arc<KnowledgeQueryClient>);
 #[async_trait]
 impl WiderClient for RealClient {
     async fn connection_names(&self, workspace_id: WorkspaceId) -> Vec<String> {
-        self.0
-            .connections_of(workspace_id)
-            .await
-            .into_iter()
-            .map(|c| c.name)
-            .collect()
+        self.0.asked_names(workspace_id).await
     }
 
     async fn contents_names(&self, workspace_id: WorkspaceId) -> Vec<String> {
@@ -475,7 +470,8 @@ impl Inner {
         // SA-MKA-02 once more over what the cut left.
         suppress_deprecated(facts, !kept_outside.is_empty());
 
-        let pending = !batch.unanswered.is_empty() && !batch.final_batch;
+        // A source that answered may still send more, so the last batch alone says there is none.
+        let pending = !batch.final_batch;
         let status = WiderStatus {
             asked: true,
             reason: WiderReason::Asked,

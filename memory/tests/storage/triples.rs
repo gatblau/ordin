@@ -147,7 +147,6 @@ pub async fn a_triples_parts_are_stored_and_found_by_one_lookup(h: Harness) {
     let text = crate::service_suite::column_values(
         &h,
         "SELECT content_text FROM mem_fact WHERE id = 'fact:f'",
-        "USE NS acme DB memory; SELECT content_text AS v FROM fact WHERE id = fact:f",
     )
     .await;
     assert_eq!(text, vec!["Kestrel account Manager Tom Reid".to_string()]);
@@ -188,7 +187,6 @@ pub async fn a_conflict_is_recorded_and_read(h: Harness) {
     let pairs = crate::service_suite::column_values(
         &h,
         "SELECT fact_a || '|' || fact_b FROM mem_fact_conflict",
-        "USE NS acme DB memory; SELECT string::concat(fact_a, '|', fact_b) AS v FROM fact_conflict",
     )
     .await;
     assert_eq!(pairs, vec!["fact:f1|fact:f2".to_string()]);
@@ -576,12 +574,8 @@ pub async fn erasures_take_the_conflict_rows(h: Harness) {
     let proof = s.erase_scope(T, "ws:W").await.unwrap();
     assert!(!proof.removed.contains_key("fact_conflict"));
     assert!(!proof.removed.contains_key("mem_fact_conflict"));
-    let left = crate::service_suite::column_values(
-        &h,
-        "SELECT fact_a FROM mem_fact_conflict",
-        "USE NS acme DB memory; SELECT fact_a AS v FROM fact_conflict",
-    )
-    .await;
+    let left =
+        crate::service_suite::column_values(&h, "SELECT fact_a FROM mem_fact_conflict").await;
     assert!(left.is_empty(), "{left:?}");
 
     // erase_entity: the facts it deletes take their rows.

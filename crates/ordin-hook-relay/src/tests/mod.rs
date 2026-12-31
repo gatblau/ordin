@@ -387,6 +387,8 @@ pub(crate) struct ScriptedSupervisor {
     pub live: Mutex<HashSet<RunId>>,
     pub resumes: Mutex<Vec<(RunId, ResumeDecision)>>,
     pub fail_resume: AtomicBool,
+    /// SUP-SA-3: the run's end is refused while true (a sub-agent still works).
+    pub end_refused: AtomicBool,
 }
 
 impl ScriptedSupervisor {
@@ -395,6 +397,7 @@ impl ScriptedSupervisor {
             live: Mutex::new(HashSet::new()),
             resumes: Mutex::new(vec![]),
             fail_resume: AtomicBool::new(false),
+            end_refused: AtomicBool::new(false),
         })
     }
 }
@@ -415,6 +418,10 @@ impl SupervisorPort for ScriptedSupervisor {
         }
         self.resumes.lock().unwrap().push((run_id, decision));
         Ok(())
+    }
+
+    async fn end_allowed(&self, _run_id: RunId) -> bool {
+        !self.end_refused.load(Ordering::SeqCst)
     }
 }
 

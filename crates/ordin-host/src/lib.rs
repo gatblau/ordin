@@ -13,11 +13,14 @@
 //! decides when to summarise on the turn count alone (SA-CLOSE-07).
 #![forbid(unsafe_code)]
 
+mod agent_results;
 mod authoring;
 mod closed;
 mod conversation;
 mod coordinator;
 mod crews;
+mod decision_guidelines;
+mod direct;
 mod error;
 mod host;
 mod ids;
@@ -36,7 +39,9 @@ mod ports;
 mod seed;
 mod send_back;
 mod store;
+mod sub_agents;
 mod subject;
+mod task_autonomy;
 mod task_form;
 #[cfg(any(test, feature = "testkit"))]
 pub mod testkit;

@@ -286,6 +286,8 @@ pub struct FakeCatalogue {
     pub withdrawn: Mutex<Vec<WithdrawnListEntry>>,
     pub withdrawn_error: Mutex<bool>,
     pub draft_error: Mutex<Option<(&'static str, bool)>>,
+    /// The agents' files `resolve_profile` finds, by identifier.
+    pub profiles: Mutex<HashMap<String, SourcedPart>>,
     pub tx: broadcast::Sender<CatalogueNotice>,
     pub log: Log,
 }
@@ -308,6 +310,7 @@ impl FakeCatalogue {
             withdrawn: Mutex::new(Vec::new()),
             withdrawn_error: Mutex::new(false),
             draft_error: Mutex::new(None),
+            profiles: Mutex::new(HashMap::new()),
             tx,
             log,
         })
@@ -412,6 +415,48 @@ impl CataloguePort for FakeCatalogue {
         }
         Ok(lock(&self.withdrawn).clone())
     }
+    async fn resolve_profile(
+        &self,
+        _: &SourceScope,
+        identifier: &str,
+        _: Option<&str>,
+    ) -> Result<Resolution, PartSourceError> {
+        Ok(match lock(&self.profiles).get(identifier) {
+            Some(found) => Resolution::Found(found.clone()),
+            None => Resolution::NotFound,
+        })
+    }
+}
+
+/// An agent's file as the Catalogue Service holds it, with `extra` added to `metadata` and
+/// `body` after it.
+pub fn sourced_profile(
+    repo: AgentRepositoryId,
+    identifier: &str,
+    name: &str,
+    metadata_extra: &str,
+    body: &str,
+) -> SourcedPart {
+    let text = format!(
+        "apiVersion: ai.enterprise/v1\nkind: workspace-profile\nmetadata:\n  id: {identifier}\n  name: {name}\n  version: 1.0.0\n{metadata_extra}{body}"
+    );
+    let manifest = ordin_resolver::model::parse_manifest("workspace-profile.yaml", text.as_bytes())
+        .expect("the manifest parses")
+        .expect("a manifest");
+    SourcedPart {
+        part: part(
+            PartId::new(),
+            repo,
+            PartKind::WorkspaceProfile,
+            identifier,
+            name,
+            "1.0.0",
+        ),
+        repository: RepositoryRef::Repository(repo),
+        repository_label: REPO_LABEL.to_owned(),
+        repository_display_name: "Acme agents".to_owned(),
+        manifest,
+    }
 }
 
 // ---- the Resolver and Compiler ----
@@ -508,7 +553,7 @@ impl ResolverPort for FakeResolver {
         lock(&self.log).push("resolver.build".to_owned());
         if self
             .build_failures
-            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
             .is_ok()
         {
             return Err(ResolveError::StoreWriteFailed { retryable: true });
@@ -736,7 +781,7 @@ impl InstallersPort for FakeInstallers {
         self.note("install", request);
         if self
             .install_failures
-            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
             .is_ok()
         {
             return Err(InstallError::WriteFailed { retryable: true });
@@ -920,6 +965,11 @@ pub fn model_of(id: AgentInstanceId, may_do: &MayDo) -> PackageModel {
         plugin_name: None,
         needs_person_present: false,
         memory: None,
+        directory_description: String::new(),
+        use_cases: Vec::new(),
+        conversation: Default::default(),
+        web_reading: false,
+        web_search: false,
         parts: Vec::new(),
         inspected_at: Timestamp::now(),
     }

@@ -1,0 +1,17 @@
+apiVersion: ai.enterprise/v1
+kind: evaluation
+metadata:
+  id: urn:ordin:deep-research:evaluations:research
+  name: Evaluation
+  version: 1.0.0
+  owner: deep-research
+  description: How to tell a piece of research is done well.
+  status: draft
+checks:
+  - Every claim has a numbered source.
+  - Disagreements between sources are shown.
+  - No unsupported statement is presented as fact.
+  - A person can read it in one sitting.
+  - The research is coherent and builds on a story.
+  - The outcome is clear.
+  - The length and source count stay within the Research limits rule.

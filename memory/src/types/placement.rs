@@ -91,7 +91,7 @@ impl fmt::Display for MemoryProfile {
     }
 }
 
-/// Where a logical tenant's data physically lives: a SurrealDB namespace and database.
+/// Where a logical tenant's data physically lives: the tenant key its rows are stored under.
 ///
 /// `ScopeContext.tenant` answers *who the caller belongs to*. `Placement` answers *where their data
 /// is*. Those are the same string in the collective profile and need not be in the individual one;

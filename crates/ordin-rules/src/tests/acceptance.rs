@@ -227,6 +227,23 @@ async fn folder_grant_a_write_to_a_place_granted_for_reading_is_denied() {
     assert_eq!(verdict(&outcome), "deny");
     assert_eq!(outcome.decision.rule.source, RuleSource::AppFolderPolicy);
     assert_eq!(rule(&outcome), "app.folder_grant");
+    // RE-RO-FOLDER: the agent is told it may read but not change, and what to ask.
+    assert_eq!(reason(&outcome), crate::engine::READ_ONLY_REASON);
+    let elsewhere = f
+        .engine
+        .decide_tool_call(
+            &r.builtin(
+                "Write",
+                json!({"file_path": abs!("/Users/asha/Documents/Elsewhere/q3.xlsx")}),
+            ),
+            &CallContext::default(),
+        )
+        .await;
+    assert_eq!(verdict(&elsewhere), "deny");
+    assert_eq!(
+        reason(&elsewhere),
+        "the path is outside the places this agent may use"
+    );
 }
 
 #[tokio::test]
@@ -660,6 +677,30 @@ async fn shell_for_a_document_only_agent() {
         assert_eq!(rule(&outcome), "app.shell");
         assert_eq!(outcome.decision.rule.source, RuleSource::AppShellPolicy);
     }
+}
+
+// Scenario: The document agent tries bash (RE-RUN-1)
+// spec: ordin-desktop/components/RulesEngine#RE-RUN-1
+#[tokio::test]
+async fn a_refused_command_points_to_the_sandbox() {
+    let f = fixture().await;
+    let r = running(&f, analyst(&f), None).await;
+    let outcome = f
+        .engine
+        .decide_tool_call(
+            &r.builtin("Bash", json!({ "command": "python3 chart.py" })),
+            &CallContext::default(),
+        )
+        .await;
+    assert_eq!(verdict(&outcome), "deny");
+    assert_eq!(rule(&outcome), "app.shell");
+    let reason = reason(&outcome);
+    assert!(reason.contains("python_sandbox"), "{reason}");
+    assert!(reason.contains("saveTo"), "{reason}");
+    assert!(
+        reason.contains("shell_sandbox"),
+        "the full form names both tools: {reason}"
+    );
 }
 
 #[tokio::test]
@@ -1825,4 +1866,139 @@ async fn a_read_only_agent_folder_inside_the_data_root_refuses_writes() {
         ),
         "a write is refused"
     );
+}
+
+// Scenario: RE-TR-1 an agent reads its own saved tool answer
+// spec: ordin-desktop/components/RulesEngine#RE-TR-1
+#[tokio::test]
+async fn an_agent_reads_its_own_saved_tool_answer() {
+    let f = fixture().await;
+    let r = running(&f, analyst(&f), None).await;
+    let key = |name: &str| -> String {
+        f.folder(name)
+            .to_string_lossy()
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+            .collect()
+    };
+    let saved = |name: &str| {
+        std::path::Path::new(abs!("/Users/asha/.claude/projects"))
+            .join(key(name))
+            .join("s1")
+            .join("tool-results")
+            .join("toolu_1.json")
+            .to_string_lossy()
+            .into_owned()
+    };
+    let decide = |tool: &'static str, path: String| {
+        let call = r.builtin(tool, json!({ "file_path": path }));
+        let engine = &f.engine;
+        async move {
+            engine
+                .decide_tool_call(&call, &CallContext::default())
+                .await
+        }
+    };
+    assert_eq!(verdict(&decide("Read", saved("analyst-1")).await), "allow");
+    for (tool, path) in [("Write", saved("analyst-1")), ("Read", saved("engineer-1"))] {
+        let outcome = decide(tool, path).await;
+        assert_eq!(verdict(&outcome), "deny");
+    }
+    assert!(!crate::engine::own_tool_result(
+        std::path::Path::new(abs!("/Users/asha/.claude/projects/x/s1/notes/a.json")),
+        &f.folder("analyst-1"),
+    ));
+}
+
+// Scenario: RE-DL-1 a decision is made while other work holds every shared connection
+// spec: ordin-desktop/components/RulesEngine#RE-DL-1
+#[tokio::test]
+async fn re_dl_1_a_decision_is_made_while_other_work_holds_every_shared_connection() {
+    let f = fixture().await;
+    let set = analyst(&f);
+    let folder = set.agent_folder.clone();
+    let r = running(&f, set, None).await;
+    // Every connection of the shared pool is taken, as a burst of screen commands takes them.
+    let mut held = Vec::new();
+    for _ in 0..f.pool().options().get_max_connections() {
+        held.push(f.pool().acquire().await.expect("a shared connection"));
+    }
+    assert!(
+        tokio::time::timeout(Duration::from_millis(200), f.pool().acquire())
+            .await
+            .is_err(),
+        "the shared pool is exhausted"
+    );
+    let notes = folder.join("notes.md").display().to_string();
+    let decided = tokio::time::timeout(
+        Duration::from_millis(1_500),
+        f.engine.decide_tool_call(
+            &r.builtin("Read", json!({ "file_path": notes })),
+            &CallContext::default(),
+        ),
+    )
+    .await
+    .expect("the decision does not wait for the shared pool");
+    assert_eq!(verdict(&decided), "allow");
+    let request = f
+        .journal
+        .tool_request(decided.tool_request_id)
+        .await
+        .unwrap()
+        .expect("the ToolRequest is journalled on the decision lane");
+    assert_eq!(request.state, ToolRequestState::Decided);
+    drop(held);
+}
+
+// Scenario: AS-DL-1 an ask makes its card while other work holds every shared connection
+// spec: ordin-desktop/components/ApprovalService#AS-DL-1
+#[tokio::test]
+async fn as_dl_1_an_ask_makes_its_card_while_other_work_holds_every_shared_connection() {
+    let f = fixture().await;
+    let mut set = analyst(&f);
+    set.declaration = Some(Declaration {
+        format_version: 1,
+        approval_required: vec!["email_send".to_owned()],
+        ..Declaration::default()
+    });
+    set.approval_list = vec!["email_send".to_owned()];
+    set.tools = vec![tool("email_send", &["to"])];
+    let r = running(&f, set, None).await;
+    let mut held = Vec::new();
+    for _ in 0..f.pool().options().get_max_connections() {
+        held.push(f.pool().acquire().await.expect("a shared connection"));
+    }
+    let call = r.call(
+        "email_send",
+        ToolOrigin::PackageMcpServer {
+            server: "mailer".to_owned(),
+        },
+        json!({ "to": "a@acme.co.uk" }),
+    );
+    let outcome = tokio::time::timeout(
+        Duration::from_millis(1_500),
+        f.engine.decide_tool_call(&call, &CallContext::default()),
+    )
+    .await
+    .expect("the ask does not wait for the shared pool");
+    assert_eq!(verdict(&outcome), "ask");
+    let approval = outcome.approval_id.expect("a card was made");
+    let record = f
+        .approvals
+        .get_for_decision(approval)
+        .await
+        .expect("the card is stored");
+    assert_eq!(record.state, ApprovalState::Pending);
+    drop(held);
+    // The card's event follows once the shared connections are free.
+    let mut sent = false;
+    for _ in 0..50 {
+        let events = f.journal.events_since(0, 10_000).await.unwrap();
+        if events.iter().any(|e| e.kind == "approval_requested") {
+            sent = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert!(sent, "approval_requested is sent");
 }

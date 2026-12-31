@@ -3,15 +3,12 @@
 //!
 //! Every component above this module — the Service, the write pipeline, the maintenance worker, the
 //! lease reaper and the retrieval engine — holds an `Arc<dyn StoragePort>` and names no storage
-//! engine. The SurrealDB implementation lives in [`surreal`] (feature `surreal`); no module outside it
-//! names a SurrealDB type. The SQLite and PostgreSQL implementation lives in [`sql`] (feature `sql`).
+//! engine. The SQLite and PostgreSQL implementation lives in [`sql`] (feature `sql`), the only one.
 
 pub(crate) mod fusion;
 pub(crate) mod graph;
 #[cfg(feature = "sql")]
 pub mod sql;
-#[cfg(feature = "surreal")]
-pub mod surreal;
 
 use std::collections::{BTreeMap, HashSet};
 

@@ -27,6 +27,12 @@ pub(crate) fn unfilled(code: &str) -> ServiceError {
         action: None,
         reference: None,
         held_by_run: None,
+        can_start: None,
+        oldest: None,
+        moved_to: None,
+        sha256: None,
+        conflicts: None,
+        items: None,
     }
 }
 
@@ -239,12 +245,32 @@ pub const PERSON_ONLY_COMMANDS: &[&str] = &[
     "runs.start_task",
     // spec: ordin-desktop/components/ServiceApi#SVC-TW-2
     "team_knowledge.open_workspace",
+    // spec: ordin-desktop/components/ServiceApi#SVC-TW-ER-1
+    "team_knowledge.start_workspace",
     "team_knowledge.allow_grant",
     "team_knowledge.decline_grant",
+    // spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-3
+    "team_knowledge.resume_sync",
+    "team_knowledge.keep_in_step",
+    "team_knowledge.copy_folder",
+    // spec: ordin-desktop/components/ServiceApi#SVC-TW-SY-9
+    "team_knowledge.share_minutes",
+    // spec: ordin-desktop/components/ServiceApi#SVC-TS-1
+    #[cfg(feature = "team-workspace")]
+    "team.move",
+    #[cfg(feature = "team-workspace")]
+    "team.open_from_server",
+    // spec: ordin-desktop/components/ServiceApi#SVC-AU-PO-1
+    "workspaces.set_principles",
+    "workspaces.set_autonomy",
+    // spec: ordin-desktop/components/ServiceApi#SVC-FN-2
+    "workspaces.set_function",
     // spec: ordin-desktop/components/ServiceApi#SVC-LOG-1
     "diagnostics.clear_logs",
     // spec: ordin-desktop/components/ServiceApi#SVC-WEB-1
     "app.open_web_page",
+    // spec: ordin-desktop/components/OrdinDesktop#DSK-OL-1
+    "app.open_link",
     // spec: ordin-desktop/components/ServiceApi#SVC-SSH-1
     "app.create_ssh_key",
     "app.choose_ssh_key",
@@ -289,6 +315,53 @@ pub const PERSON_ONLY_COMMANDS: &[&str] = &[
     "minutes.delete_recording",
     #[cfg(feature = "minutes")]
     "minutes.remove_model",
+    // spec: ordin-desktop/components/ServiceApi#SVC-AB-2
+    #[cfg(feature = "authoring")]
+    "ordin.return_to_ordin",
+    // AuthoringService.md AB-18: only the person waives, and only the person accepts a proposal.
+    #[cfg(feature = "authoring")]
+    "authoring.waive",
+    #[cfg(feature = "authoring")]
+    "authoring.accept_proposal",
+    // spec: ordin-desktop/components/ServiceApi#SVC-AB-8
+    // The builder never installs (AB-R-51): the person presses Add to my agents.
+    #[cfg(feature = "authoring")]
+    "authoring.add_to_my_agents",
+    // spec: ordin-desktop/components/ServiceApi#SVC-LX-3
+    "leanix.connect",
+    "leanix.sign_in_again",
+    "leanix.disconnect",
+    "leanix.set_access",
+    "leanix.try_again",
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-13
+    // Three of them only read; the person's sign-in is used, so no agent sends them either.
+    #[cfg(feature = "register")]
+    "register.look_at_folder",
+    #[cfg(feature = "register")]
+    "register.connect_folder",
+    #[cfg(feature = "register")]
+    "register.stop_sharing",
+    #[cfg(feature = "register")]
+    "register.check_shared",
+    #[cfg(feature = "register")]
+    "register.left_out",
+    #[cfg(feature = "register")]
+    "register.open_shared",
+    // spec: ordin-desktop/components/ServiceApi#SVC-CI-1
+    #[cfg(feature = "register")]
+    "register.leanix_choices",
+    #[cfg(feature = "register")]
+    "register.leanix_read",
+    #[cfg(feature = "register")]
+    "register.leanix_progress",
+    #[cfg(feature = "register")]
+    "register.leanix_stop",
+    #[cfg(feature = "register")]
+    "register.leanix_apply",
+    #[cfg(feature = "register")]
+    "team_knowledge.accept_register",
+    #[cfg(feature = "register")]
+    "team_knowledge.decline_register",
 ];
 
 /// The command groups (`CommandMeta.module` names) every build of a program answers (ADR-114, *Command
@@ -350,4 +423,13 @@ pub const GROUPS_BY_SWITCH: &[(&str, &str)] = &[
     ("knowledge-agents", "knowledge_agents"),
     // spec: ordin-desktop/components/ServiceApi#SVC-MIN-3
     ("minutes", "minutes"),
+    // spec: ordin-desktop/components/ServiceApi#SVC-LX-1
+    ("leanix", "leanix"),
+    // spec: ordin-desktop/components/ServiceApi#SVC-RG-1
+    ("register", "register"),
+    // spec: ordin-desktop/components/ServiceApi#SVC-TS-1
+    ("team-workspace", "team"),
+    ("team-workspace", "team_sync"),
+    ("team-workspace", "team_memory"),
+    ("team-workspace", "register_shared"),
 ];

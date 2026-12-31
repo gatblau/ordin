@@ -19,6 +19,11 @@
   //
   // spec: ordin-desktop/components/ScreensModule#SM-TM-2
   // spec: ordin-desktop/components/ScreensModule#SM-MK-1
+  //
+  // A file changed on disk (a coding run writing it) is read again: taken when there are no unsaved edits,
+  // otherwise the edits stay and a line offers Reload and Keep mine (SM-FBR-2).
+  //
+  // spec: ordin-desktop/components/ScreensModule#SM-FBR-2
   import type * as Monaco from 'monaco-editor';
   import { onDestroy, onMount, untrack } from 'svelte';
 
@@ -41,6 +46,9 @@
   import { isMakefile, makeTargets } from './makefile-targets';
   import { openTerminal, runInTerminal } from './terminal-run.svelte';
   import { editedFiles, gitStateChanged, revealInCode } from '../../shell/code-tree.svelte';
+  import { changedHere } from '../../shell/folders.svelte';
+  import ChangedOnDiskLine from './ChangedOnDiskLine.svelte';
+  import { folderOfPath, onDiskText } from './disk-change';
 
   let { backend, workspaceId, instance }: ScreenProps = $props();
 
@@ -94,6 +102,49 @@
     else editedFiles.delete(key);
     return () => editedFiles.delete(key);
   });
+
+  // SM-FBR-2: the text on disk when it differs from the unsaved edits; the line is drawn while it is set.
+  let onDisk = $state<string | null>(null);
+  let viewRef: Monaco.editor.IStandaloneCodeEditor | null = null;
+  // svelte-ignore state_referenced_locally
+  let seenDisk = placeId === null ? 0 : (backend.placeChanges.get(placeId)?.rev ?? 0);
+  $effect(() => {
+    if (placeId === null || path === '') return;
+    const change = backend.placeChanges.get(placeId);
+    if (change === undefined || change.rev === seenDisk) return;
+    seenDisk = change.rev;
+    if (changedHere(change.folders, folderOfPath(path))) void untrack(() => readDisk(placeId));
+  });
+
+  /** Reads the file again after a change on disk (SM-FBR-2). */
+  async function readDisk(place: string): Promise<void> {
+    const preview = await handle.call('files.preview', { path, place_id: place });
+    if (preview.kind !== 'ok') return;
+    const read = editorText(preview.result);
+    if (read === null || setText === null) return;
+    const answer = onDiskText(read.text, saved, dirty);
+    if (answer === 'same') {
+      onDisk = null;
+    } else if (answer === 'reload') {
+      takeDisk(read.text);
+    } else {
+      onDisk = read.text;
+    }
+  }
+
+  /** Takes the text on disk, the caret kept on its line; the hash of the last save no longer holds. */
+  function takeDisk(text: string): void {
+    const line = viewRef?.getPosition()?.lineNumber ?? null;
+    saved = text;
+    hash = null;
+    setText?.(text);
+    dirty = false;
+    onDisk = null;
+    if (line !== null && modelRef !== null) {
+      const at = Math.min(line, modelRef.getLineCount());
+      viewRef?.setPosition({ lineNumber: at, column: 1 });
+    }
+  }
 
   onMount(() => {
     if (idesOffered) void ides.load();
@@ -222,6 +273,7 @@
     if (host === null) return;
     const model = monaco.editor.createModel(text, languageFor(path, monaco.languages.getLanguages()));
     const view = monaco.editor.create(host, { model, automaticLayout: true, readOnly: truncated, ariaLabel: lastSegment(path), links: false });
+    viewRef = view;
     setText = (next) => model.setValue(next);
     getText = () => model.getValue();
     monacoRef = monaco;
@@ -357,6 +409,11 @@
   <!-- spec: ordin-desktop/components/ScreensModule#SM-MK-3
   -->
   <MakefileTargets {targets} {dirty} onrun={runTarget} />
+  <!-- spec: ordin-desktop/components/ScreensModule#SM-FBR-2
+  -->
+  {#if onDisk !== null}
+    <ChangedOnDiskLine onreload={() => { if (onDisk !== null) takeDisk(onDisk); }} onkeep={() => (onDisk = null)} />
+  {/if}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   {#if editorFailed}<p class="server-line" role="alert" data-testid="editor-failed">{t('engineering-editor-failed')}</p>{/if}
   <div class="editor-host" bind:this={host} {onkeydown}></div>

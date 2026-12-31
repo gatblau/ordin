@@ -349,60 +349,107 @@ async fn edge_the_branch_moves_after_the_card() {
     );
 }
 
-// Scenario: Edge — review required
+// Scenario: Happy path — a share is pushed to the branch (TW-SY-25)
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-25
 #[tokio::test]
-async fn edge_review_required() {
+async fn a_share_goes_straight_to_the_branch_even_when_review_is_required() {
     let rig = Rig::new().await;
     *rig.repos.review_required.lock().unwrap() = true;
+    let e = entity("Kestrel");
+    rig.memory.add_entity(e.clone());
+    rig.memory.add(fact("Direct.", &e.id));
+    rig.on().await;
+    let p = rig.share().await.unwrap();
+    assert_eq!(p.review_branch, None, "no review branch is ever made");
+    assert_eq!(p.branch, "main");
+}
+
+/// A share left `waiting_review` by an earlier ordin, with review request 7.
+async fn leftover_review(rig: &Rig) -> (ordin_push::TeamShareProposal, String) {
     let e = entity("Kestrel");
     rig.memory.add_entity(e.clone());
     let f = rig.memory.add(fact("Reviewed.", &e.id));
     rig.on().await;
     let p = rig.share().await.unwrap();
-    assert!(p
-        .review_branch
-        .as_deref()
-        .is_some_and(|b| b.starts_with("ordin/team-knowledge/") && b.len() == 29));
-    push_to_host(
-        &p.clone_path,
-        &p.commit,
-        &rig.host,
-        p.review_branch.as_deref().unwrap(),
-    );
-    let pr = PullRequestRef {
-        number: 7,
-        url: "https://github.com/acme/supplier-team/pull/7".into(),
-        state: PullRequestState::Open,
-    };
     rig.service
         .on_notice(PushNotice::TeamShareSent {
             share_id: p.share_id,
             commit: p.commit.clone(),
-            pull_request: Some(pr.clone()),
+            pull_request: Some(PullRequestRef {
+                number: 7,
+                url: "https://github.com/acme/supplier-team/pull/7".into(),
+                state: PullRequestState::Open,
+            }),
         })
         .await;
-    let status = rig.status().await;
-    assert_eq!(status.waiting_for_review.map(|r| r.number), Some(7));
+    assert_eq!(
+        rig.status().await.waiting_for_review.map(|r| r.number),
+        Some(7)
+    );
+    (p, format!("facts/{}.json", f.id))
+}
+
+async fn share_state(rig: &Rig, id: ordin_types::TeamShareId) -> String {
     let pool = rig.journal.datastore().sqlite().unwrap().clone();
-    let path = format!("facts/{}.json", f.id);
-    let recorded: i64 =
-        sqlx::query_scalar("SELECT count(*) FROM team_knowledge_items WHERE path = ?1")
-            .bind(&path)
-            .fetch_one(&pool)
-            .await
-            .unwrap();
-    assert_eq!(recorded, 0, "not shared until the branch holds it");
-    // The request is merged: the branch holds the planned blobs.
+    sqlx::query_scalar("SELECT state FROM team_knowledge_shares WHERE id = ?1")
+        .bind(id.to_string())
+        .fetch_one(&pool)
+        .await
+        .unwrap()
+}
+
+// Scenario: Edge case — a leftover review is released and cleaned up (TW-SY-26)
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-26
+#[tokio::test]
+async fn a_leftover_review_is_released_closed_and_its_branch_deleted() {
+    let rig = Rig::new().await;
+    let (p, _) = leftover_review(&rig).await;
+    rig.check().await.unwrap();
+    assert_eq!(share_state(&rig, p.share_id).await, "rejected");
+    assert!(rig.status().await.waiting_for_review.is_none());
+    assert_eq!(
+        *rig.repos.cleanup.lock().unwrap(),
+        vec![
+            "close:7".to_owned(),
+            "delete:ordin/team-knowledge/abcdef12".to_owned()
+        ]
+    );
+}
+
+// Scenario: Edge case — a leftover review already merged settles without sharing again (TW-SY-26)
+// spec: ordin-desktop/components/TeamKnowledgeService#TW-SY-26
+#[tokio::test]
+async fn a_leftover_review_already_merged_settles_as_done() {
+    let rig = Rig::new().await;
+    let (p, path) = leftover_review(&rig).await;
+    // Merged on the host, its branch already deleted: the branch holds the planned blobs.
     push_to_host(&p.clone_path, &p.commit, &rig.host, "main");
     rig.check().await.unwrap();
+    assert_eq!(share_state(&rig, p.share_id).await, "done");
+    let pool = rig.journal.datastore().sqlite().unwrap().clone();
     let recorded: i64 =
         sqlx::query_scalar("SELECT count(*) FROM team_knowledge_items WHERE path = ?1")
             .bind(&path)
             .fetch_one(&pool)
             .await
             .unwrap();
-    assert_eq!(recorded, 1);
+    assert_eq!(recorded, 1, "settled from the branch, not shared again");
     assert!(rig.status().await.waiting_for_review.is_none());
+    // Cleanup is tried; on the host both calls answer "not found", which is only logged.
+    assert_eq!(rig.repos.cleanup.lock().unwrap().len(), 2);
+}
+
+// A branch ordin did not name is never deleted (TW-SY-26 step 2).
+#[tokio::test]
+async fn a_leftover_review_from_another_branch_keeps_that_branch() {
+    let rig = Rig::new().await;
+    *rig.repos.review_head.lock().unwrap() = "feature/rates".into();
+    let (_, _) = leftover_review(&rig).await;
+    rig.check().await.unwrap();
+    assert_eq!(
+        *rig.repos.cleanup.lock().unwrap(),
+        vec!["close:7".to_owned()]
+    );
 }
 
 // Scenario: Error — read-only access

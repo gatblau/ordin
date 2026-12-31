@@ -1,8 +1,8 @@
 //! C2 — Durable Work Queue, backend-neutral part: the lease reaper and the round-robin claim helper.
 //!
 //! The queue itself is a seam of the storage port (`WorkQueue`, `QueueMaintenance` on
-//! `crate::types::ports::StoragePort`); the SurrealDB implementation is
-//! `crate::store::surreal::StoreWorkQueue`. Nothing here names a storage engine: the reaper drives
+//! `crate::types::ports::StoragePort`), implemented by the SQL storage in `crate::store::sql`.
+//! Nothing here names a storage engine: the reaper drives
 //! `QueueMaintenance::reap_expired_leases` on whichever storage it is given.
 
 use std::sync::Arc;

@@ -1,7 +1,7 @@
 //! Unit tests for the C4 Write Pipeline pure cores: filter, normalise, scoring, the imperative-pattern
 //! detector, the write-gate trust bands, PII redaction, and idempotent fact-id derivation. These
 //! exercise the pure / deterministic step functions in isolation; the full claim->persist flow is
-//! covered by the BDD integration suite (`tests/features/write_pipeline.feature`).
+//! covered by the service cases of `tests/storage_conformance.rs` and by ordin's Memory Service tests.
 
 use super::*;
 use async_trait::async_trait;
@@ -1453,25 +1453,8 @@ impl crate::types::ports::RerankClient for UniformRerank {
 
 /// A `Config` built in Rust (no environment read), sized for these tests.
 fn test_config() -> Config {
-    use crate::config::{LogLevel, QueueBackend, Secret, StoreBackend};
-    let unbound: std::net::SocketAddr = "127.0.0.1:0".parse().expect("addr");
+    use crate::config::{LogLevel, QueueBackend, Secret};
     Config {
-        http_addr: unbound,
-        mcp_http_addr: unbound,
-        mcp_path: "/mcp".into(),
-        store_path: String::new(),
-        store_remote_url: None,
-        store_remote_user: None,
-        store_remote_pass: None,
-        store_backend: StoreBackend::SurrealKv,
-        oidc_issuer: String::new(),
-        oidc_audience: String::new(),
-        oidc_subject_claim: "sub".into(),
-        oidc_teams_claim: "groups".into(),
-        oidc_tenant_claim: "tenant".into(),
-        oidc_client_claim: "azp".into(),
-        oidc_authority_claim: "memory_fact_authority".into(),
-        jwks_refresh_secs: 3600,
         embed_url: String::new(),
         embed_api_key: Secret::new(String::new()),
         embed_dim: DIM,
@@ -1522,8 +1505,8 @@ fn test_config() -> Config {
 }
 
 /// M-1: every holder of the storage port — `Service`, `WritePipeline`, `MaintenanceWorker`,
-/// `LeaseReaper` and `RetrievalEngine` — is built from one `Arc<dyn StoragePort>` that is not the
-/// SurrealDB store, and each drives it.
+/// `LeaseReaper` and `RetrievalEngine` — is built from one `Arc<dyn StoragePort>` test double, and
+/// each drives it.
 #[tokio::test]
 async fn every_holder_accepts_any_storage_port() {
     let storage: Arc<dyn StoragePort> = Arc::new(NoopStore);

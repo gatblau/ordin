@@ -20,6 +20,7 @@ pub const ALL_CODES: &[&str] = &[
     "AREPO_NAME_INVALID",
     "AREPO_REMOVE_NOT_OWN",
     "AREPO_SIGNED_MERGES_MISMATCH",
+    "CAT_AGENT_TOO_LARGE",
     "CAT_BRANCH_EXISTS",
     "CAT_CHECK_FAILED",
     "CAT_CHECK_UNAVAILABLE",
@@ -27,11 +28,14 @@ pub const ALL_CODES: &[&str] = &[
     "CAT_FORMAT_CHANGED",
     "CAT_FORMAT_UNKNOWN",
     "CAT_LIFECYCLE_UNKNOWN",
+    "CAT_LOCAL_AGENT_INVALID",
+    "CAT_LOCAL_WRITE_FAILED",
     "CAT_MERGE_UNSIGNED",
     "CAT_NAME_INVALID",
     "CAT_NO_READ_ACCESS",
     "CAT_NO_REVIEW_RIGHT",
     "CAT_PART_UNKNOWN",
+    "CAT_PART_UNREADABLE",
     "CAT_PROBE_EXPIRED",
     "CAT_PROFILE_KEY_RESERVED",
     "CAT_QUERY_INVALID",
@@ -99,6 +103,11 @@ impl CatalogueError {
     /// A permanent error with no repair action.
     pub(crate) fn permanent(code: &'static str, detail: impl Into<String>) -> Self {
         Self::new(code, false, None, detail)
+    }
+
+    /// A retryable error with the repair action Try again.
+    pub(crate) fn retryable(code: &'static str, detail: impl Into<String>) -> Self {
+        Self::new(code, true, Some(RepairAction::TryAgain), detail)
     }
 
     pub(crate) fn name_invalid(detail: impl Into<String>) -> Self {

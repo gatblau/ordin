@@ -2,7 +2,7 @@
 
 > **Spec set:** `ordin-desktop` · **Phase:** 3 — Component spec · **Status:** Approved (user, January 2026; Phase 6 passed) · amended January 2026 (ADR-107; promoted to Approved by the user January 2026) · amended 2026-01-10 (SA-RECON-06 the person's own input, SA-RECON-08 the adopted run's limit; approved by the user on 2026-01-10) · amended January 2026 (`--model` from `StartRun.model` when `SessionSetup.model` is `None`, CLA-REC-1; Approved by the user 2026-01-10) · amended January 2026 (the start request's attachments passed to `session_setup`, CLA-REC-2; Approved by the user 2026-01-10) · amended January 2026 (folder paths in their plain form on Windows; Approved by the user 2026-01-29) · amended January 2026 (Ordin's conversation stays open between turns, CLA-CONV-1..6; Approved by the user 2026-01-29) · amended January 2026 (an answer of up to 16,384 characters, CLA-ANS-1; Approved by the user 2026-01-29) · amended January 2026 (the folder of `claude_path` on the child's `PATH`, CLA-PATH-1; user decision) · amended 2026-02-26 (ADR-128, autonomous decisions; Approved by the user 2026-02-26)
 > **Mode:** greenfield
-> **derivedFromHld:** 0.92.0
+> **derivedFromHld:** 0.99.6
 > **Crate:** `ordin-claude-adapter` · **Build phase:** 5 · **Programs:** D P A
 > **Dependencies:** Runtime Adapter interface, MCP Front, Hook Relay, Rules Engine
 
@@ -410,7 +410,7 @@ The adapter calls only `begin_run`. `BeforeToolCall` decisions arrive through th
 
 - Flags, from `claude --help` of Claude Code 2.1.316 (re-read January 2026; first read on 2.1.304, January 2026; every flag below keeps the meaning given here): `-p`, `--input-format stream-json`, `--output-format stream-json`, `--verbose`, `--restricted` (removes Bash, PowerShell, the other code-running tools and WebFetch unless `--tools` names them; ignores user, project and local settings files; `--settings` still applies; confines file tools to the working directories; refuses `bypassPermissions`), `--strict-mcp-config`, `--mcp-config`, `--settings`, `--permission-prompts none` (anything that would prompt is denied), `--session-id <uuid>`, `--resume <session id>`, `--tools`, `--disallowedTools`, `--model`, `--effort` (`low`, `medium`, `high`, `xhigh`, `max`), `--fallback-model`, `--plugin-dir`, `--append-system-prompt[-file]` (the `-file` form is named only in the help text of `--bare`; it was run on 2.1.316 and honoured), `--bare` (never used). Built-in tool names visible there: `Bash`, `Edit`, `Read`, `WebFetch`, `PowerShell`; `Write` from 10 C-26. Run on 2.1.316: `--tools TodoWrite` gives no tool; the init event and `--tools` name `Task`, and the hook payload and the model request name the same tool `Agent`.
 - `claude auth status --json` fields `loggedIn` (bool), `authMethod`, `apiProvider`, `projectsDirectory` (observed January 2026 on 2.1.304 and January 2026 on 2.1.316, which exits 1 with the same JSON when signed out; 09 ADR-044); `claude auth login` completes with no terminal (10 C-25).
-- `claude --version` prints `2.1.316 (Claude Code)`.
+- `claude --version` prints `2.1.323 (Claude Code)` (the harness job's pinned version since December 2026; earlier observations on this page were made on 2.1.316).
 - Streamed-JSON stdin: one line per person's turn, `{"type":"user","message":{"role":"user","content":"<text>"}}`; stdout events `system`/`init` per turn, `assistant`, `user` (tool result), `rate_limit_event`, one `result` per turn; `--resume <session id>` continues in a new process (08:81; 10 C-19).
 - Under `--restricted` nothing is read from the agent folder; the Claude Code Installer writes `instructions.md` (passed with `--append-system-prompt-file`) and `plugin/` (passed with `--plugin-dir`); commands are then named `<agent>:<command>` (02:513, 02:457; 10 C-61; R-94).
 - `--tools` with an empty value, run on 2.1.316 under `--restricted --strict-mcp-config`: the init event's `tools` is `[]` and the model request carries no tool; a call of `Read` is answered `Error: No such tool available: Read. Read is disabled for this session, in subagents as well as here.` Without the flag the session has the default set, so the empty value is kept on the command line and the flag is never dropped (`crates/ordin-claude-adapter/tests/harness.rs`). The empty value removes built-in tools only; MCP tools stay and are held by the hook.
@@ -1259,6 +1259,7 @@ Internal Logic step 3 stands: `RunEnd.artefacts` stays empty, here and in the Co
 - **CLA-NOW-1 A line when a call starts.** For each `tool_use` block of an `assistant` stream line, the adapter emits `Progress` with a start line and `count.done` = the tool calls finished so far in the run (unchanged by this line): `Write`, `Edit`, `MultiEdit` with a string `input.file_path` → "Writing <name>…"; `Read` with a string `input.file_path` → "Reading <name>…"; `Glob`, `Grep` → "Searching files…"; `Bash` → "Running a command…"; `Task` or `Agent` → "Asking a helper…"; any other tool, `TodoWrite`, and an MCP tool (`mcp__…`) → no line. `<name>` is the last component of the path only, never the folder. The `ToolUsed` line of the finished call follows as before.
 - **CLA-NOW-2 A line from what the agent writes.** For each `text` block of an `assistant` stream line, the adapter takes its first line that is not blank, removes leading Markdown markers (`#`, `>`, `-`, `*`, `+`, a numbered-list `1.`) and surrounding `*`, `_` and `` ` ``, and trims spaces. If anything is left, it is cut to 120 characters (the 120th replaced by "…" when cut) and emitted as `Progress` with `count.done` as in CLA-NOW-1. A `thinking` block gives no line.
 - **CLA-NOW-3 Limits.** Every line from CLA-NOW-1 and CLA-NOW-2 is within `RunProgress.line`'s 1–160 characters; a line identical to the run's previous progress line is not emitted again. No line is emitted while the run is paused. Lines are never logged with their text; `claude.progress.line` is not added.
+- **CLA-NOW-4 Lines for ordin's own servers.** *(Amended 2026-12-12, user decision: "show what ordin is doing at every step" — before this, the line named only Ordin's own tools, so most of its work, such as reading a document, showed nothing.)* CLA-NOW-1's table gains: `mcp__documents__read_document` → "Reading <file name>…" (the file named in the call's `path`, its last component only; no line without one); a tool of the `memory` server → "Checking what it remembers…"; of the `sandbox` server → "Running code in the sandbox…"; of the `code` server → "Looking at the code…". These lines show in every run, helpers' and Ordin's (OrdinHost.md OH-WK-3).
 
 ```gherkin
 Feature: Progress lines while a call runs and while the agent writes (CLA-NOW-1 to CLA-NOW-3)
@@ -1386,3 +1387,54 @@ Feature: An unreadable sign-in check (CLA-AUTH-1, CLA-AUTH-2)
 ### Gaps
 
 None.
+
+## Amendment 2026-12-13 — Lines for Ordin's reading, searching and planning (CLA-NOW-5) (decision 109; Approved)
+
+> **Status:** Approved by the user 2026-12-13 ("yes to both, fix them now"). Source: HLD revision 0.99.6, decision 109. **derivedFromHld:** 0.99.6.
+
+- **CLA-NOW-5 More start lines.** CLA-NOW-1's table gains: `mcp__knowledge__knowledge_read_page` → "Reading a knowledge page…"; `mcp__knowledge__knowledge_search_pages` → "Searching the knowledge pages…"; any other tool of the `knowledge` server → "Looking at the knowledge pages…"; a tool of the `documents` server other than `read_document` → "Looking at the documents…"; `mcp__work__plan` → "Planning the work…" (before this it gave no line). The lines show in every run, helpers' and Ordin's (OrdinHost.md OH-WK-3). A call the Rules Engine then denies still shows its start line (plan 41 FU-030, deferred).
+
+
+## Amendment 2026-12-16 — An agent's conversation run stays open between turns (CLA-DC-1) (ADR-142; user decision 2026-12-16; Approved 2026-12-16)
+
+- **CLA-DC-1 (amends CLA-CONV-1 to CLA-CONV-6).** A run is a conversation when `caller` is `Ordin`, or when `StartRun.conversation` is true (RuntimeAdapterInterface.md RA-DC-1), and in either case it is not a single call. CLA-CONV-1 to CLA-CONV-6 apply to both alike. *(Found on macOS, 2026-12-16: the agent builder held the conversation, asked its first question, and its turn ended; the adapter ended the run as Completed because only Ordin's own run was a conversation, so the conversation returned to Ordin, which asked the same question again.)*
+
+## Amendment 2026-12-16 — Web reading for an agent that declares it (CLA-WR-1) (ADR-144; Approved 2026-12-16)
+
+- **CLA-WR-1 (amends the built-in tool list and C-79's reading).** `SessionSetup` gains `web_reading: bool` (default `false`). When it is true and the session is not the agent profile, `WebFetch` is added to `--tools` after `Bash`; a Rules Engine tool subset still narrows the list. `--restricted` removes `WebFetch` unless `--tools` names it, so every other session stays without it. `WebSearch` and every other web tool stay off.
+
+```gherkin
+Feature: WebFetch on the tool list (CLA-WR-1)
+  Scenario: Happy path — declared
+    Given a session set up with web_reading true
+    Then --tools names WebFetch
+  Scenario: Edge — not declared
+    Given a session set up with web_reading false
+    Then --tools does not name WebFetch
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-16 — Web search for an agent that declares it (CLA-WS-1) (ADR-146; Approved by the user 2026-12-16)
+
+- **CLA-WS-1 (amends CLA-WR-1).** `SessionSetup` gains `web_search: bool` (default `false`). When it is true and the session is not the agent profile, `WebSearch` is added to `--tools` after `WebFetch` (or after `Bash` when web reading is off); a Rules Engine tool subset still narrows the list. Every other web tool stays off.
+
+```gherkin
+Feature: WebSearch on the tool list (CLA-WS-1)
+  Scenario: Happy path — declared
+    Given a session set up with web_search true
+    Then --tools names WebSearch
+  Scenario: Edge — not declared
+    Given a session set up with web_search false
+    Then --tools does not name WebSearch
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-17 — Lines for the agent builder's tools (CLA-NOW-6) (user decision 2026-12-17: "Used one of the agent's own tools" "does not say what Ordin is actually doing"; Approved 2026-12-17)
+
+- **CLA-NOW-6 The agent builder's tools.** A tool of Ordin's `authoring` server (`mcp__authoring__<tool>`, AuthoringService.md) has its own start line (CLA-NOW-1's table) and its own finished line (the `ToolUsed` line, which before this read "Used one of the agent's own tools" for each of them), whatever origin the call is classified with; a failed call adds " (it didn't work)" as before. Start / finished lines: `interview_start` → "Starting the interview…" / "Started the interview"; `interview_state` → "Reading the interview…" / "Read the interview"; `interview_record` → "Noting your answer…" / "Noted your answer"; `interview_confirm` → "Confirming a section…" / "Confirmed a section"; `interview_add_document` → "Adding your document to the interview…" / "Added your document to the interview"; `interview_refused` → "Noting what you'd rather not answer…" / "Noted what you'd rather not answer"; `interview_list` → "Looking at the saved interviews…" / "Looked at the saved interviews"; `description_get` → "Reading the description…" / "Read the description"; `cold_review_start` → "Asking for a fresh review of the description…" / "Asked for a fresh review of the description"; `builder_run_start` → "Starting the build…" / "Started the build"; `builder_submit_parts` → "Saving the agent's parts…" / "Saved the agent's parts"; `builder_run_state` → "Checking how the build is going…" / "Checked how the build is going"; `review_get_drafts` → "Reading the parts to review…" / "Read the parts to review"; `review_submit_verdicts` → "Recording the review…" / "Recorded the review"; any other tool of the server → "Working on the agent…" / "Worked on the agent". No line names a tool.
+
+## Amendment 2026-12-17 — Ordin's own servers keep their lines (CLA-NOW-7) (user decision 2026-12-17: "I can still see: Doing: Used one of the agent's own tools"; Approved 2026-12-17)
+
+- **CLA-NOW-7 Ordin's servers known by name.** The hook names every MCP server a package's (HookRelay.md HR-ORIG-1), so a call to one of Ordin's own servers (`sandbox`, `memory`, `mail`, `work`, `ordin`, `code`, `telegram`, `documents`, `knowledge`, `craft_<app>`) can arrive classified as a package server's. Its finished line is then the one CLA-NOW-1 gives that server, not "Used one of the agent's own tools": `work` and `ordin` give no line; `documents` → "Looked at the documents"; `knowledge` → "Looked at the knowledge pages". "Used one of the agent's own tools" is left for a server the agent's package brings.

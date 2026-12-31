@@ -1,0 +1,36 @@
+--- a/src/common.rs
++++ b/src/common.rs
+@@ -399,6 +399,11 @@
+         token_type_ids: to_array(type_ids)?,
+     })
+ }
++
++/// ordin patch: the automatic device policy every session is built with. `PreferCPU` never
++/// registers an execution provider by itself, so only the providers passed in are used.
++pub const DEVICE_POLICY: ort::session::builder::AutoDevicePolicy =
++    ort::session::builder::AutoDevicePolicy::PreferCPU;
+ 
+ pub(crate) fn init_session_builder(
+     environment: Option<Environment>,
+@@ -431,7 +436,10 @@
+         })?,
+     };
+ 
++    // ordin patch: never let ONNX Runtime choose a device by itself (ort defaults to MaxEfficiency).
+     let mut builder = ort::session::Session::builder(&environment)?
++        .with_auto_device(DEVICE_POLICY)
++        .map_err(builder_error)?
+         .with_execution_providers(execution_providers)
+         .map_err(builder_error)?
+         .with_optimization_level(GraphOptimizationLevel::Level3)
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -86,7 +86,7 @@
+ 
+ pub use ort::ep::ExecutionProviderDispatch;
+ 
+-pub use crate::common::{get_cache_dir, Embedding, Error, Result, SparseEmbedding, TokenizerFiles};
++pub use crate::common::{get_cache_dir, DEVICE_POLICY, Embedding, Error, Result, SparseEmbedding, TokenizerFiles};
+ pub use crate::models::{
+     model_info::ModelInfo, model_info::RerankerModelInfo, quantization::QuantizationMode,
+ };

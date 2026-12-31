@@ -1,0 +1,24 @@
+{
+  "errors": [
+    {
+      "extensions": {},
+      "locations": [
+        {
+          "column": 40,
+          "line": 1
+        }
+      ],
+      "message": "Validation error (WrongType@[createFactSheet]) : argument 'input.type' with value 'StringValue{value='Application'}' is not a valid 'FactSheetType' - Expected an AST type of 'EnumValue' but it was a 'StringValue'"
+    },
+    {
+      "extensions": {},
+      "locations": [
+        {
+          "column": 98,
+          "line": 1
+        }
+      ],
+      "message": "Validation error (UnknownArgument@[createFactSheet]) : Unknown field argument 'ordinProbeUnknownArgument'"
+    }
+  ]
+}
