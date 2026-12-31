@@ -50,10 +50,11 @@ ci:
 	$(MAKE) desktop-build-inputs
 	cargo clippy --workspace -- -D warnings
 	# The same with the minutes switch on: whisper.cpp needs CMake and Clang (plan 07 Phase 9, FU-007).
-	cargo clippy --workspace --features ordin-desktop/minutes -- -D warnings
+	# And the agent builder, which every release build has (PB-SA-1).
+	cargo clippy --workspace --features ordin-desktop/minutes,ordin-desktop/authoring -- -D warnings
 	# The desktop's tests with its default switches, the register and the team server among them (OrdinDesktop.md
 	# DSK-RG-6), then a desktop with none; and the server program's team profile (OrdinServer.md SRV-TS-1).
-	cargo clippy -p ordin-desktop -p ordin-server-connector --tests -- -D warnings
+	cargo clippy -p ordin-desktop -p ordin-server-connector --features ordin-desktop/authoring --tests -- -D warnings
 	cargo clippy -p ordin-desktop --no-default-features -- -D warnings
 	# And with the team server, until it is removed (DSK-RG-16).
 	cargo clippy -p ordin-desktop --features team-memory --tests -- -D warnings
@@ -84,7 +85,7 @@ ui-contract-check:
 ## apps/desktop/tests/fixtures/first-start-expected.txt (plan 04, safety net C). The check-secrets switch keeps
 ## secrets in an encrypted file, so the Sandbox starts with no keychain (OrdinDesktop.md DSK-CHK-3).
 first-start-check:
-	cargo test -p ordin-desktop --features check-secrets --test first_start -- --ignored --nocapture
+	cargo test -p ordin-desktop --features check-secrets,authoring --test first_start -- --ignored --nocapture
 
 .PHONY: journeys-windows
 ## Build COMMIT (default HEAD) on the Windows build machine with the test-only journeys switch and run
@@ -155,9 +156,9 @@ doc-date-check:
 ## Run the workspace tests. Local only: CI does not run them.
 test:
 	cargo test --workspace
-	# The crates the minutes switch changes, built with it on (plan 07 Phase 9).
-	cargo test -p ordin-desktop -p ordin-host -p ordin-service-api -p ordin-dictation -p ordin-minutes -p ordin-obs --features ordin-desktop/minutes
-	# The agent builder offered as an agent to add, as test-feed builds have it (PKG-AB-2).
+	# The crates the minutes and agent builder switches change, with both on, as every release build has them (PB-SA-1).
+	cargo test -p ordin-desktop -p ordin-host -p ordin-service-api -p ordin-dictation -p ordin-minutes -p ordin-obs --features ordin-desktop/minutes,ordin-desktop/authoring
+	# The agent builder offered as an agent to add, as release builds have it (PKG-AB-2).
 	cargo test -p ordin-package-catalogue --features authoring
 	# A desktop with no switch on (DSK-RG-6), and the server program's team profile (SRV-TS-1). The register and the
 	# team server are in the workspace run above: they are on by default. Eight tests at a time: each starts the whole

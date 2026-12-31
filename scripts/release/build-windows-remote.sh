@@ -99,7 +99,7 @@ export TAURI_SIGNING_PRIVATE_KEY_PASSWORD
 export TAURI_SIGNING_PRIVATE_KEY=\$HOME/.ordin-release-key
 export RELEASE_GATE_REMOTE='$GATE_REMOTE'
 export RELEASE_GATE='$GATE'
-# PB-SA-1: release-build adds the authoring switch for the test feed and never for the real one.
+# PB-SA-1: release-build adds the authoring switch for both feeds.
 export RELEASE_CHANNEL='$CHANNEL'
 cd '$REPO'
 git checkout -q -f '$COMMIT'

@@ -1698,7 +1698,7 @@ None. G-SY-1 is closed (CatalogueService.md CAT-TA-1 to CAT-TA-5).
 
 > **Status:** Approved by the user 2026-12-15 ("apply recommendations"). **derivedFromHld:** 0.99.16. Amends PB-REL-6 and PB-REL-28.
 
-- **PB-SA-1 The switch by feed.** `scripts/release/build.sh` and `scripts/release/build-windows-remote.sh` add `--features authoring` when `RELEASE_CHANNEL=test`, and never when it is `real`. `scripts/journeys-windows.sh` builds with `authoring` by default (`AUTHORING=0` leaves it out), so the journeys record covers what the test feed ships.
+- **PB-SA-1 The switch by feed.** `scripts/release/build.sh` and `scripts/release/build-windows-remote.sh` add `--features authoring` for both feeds (*amended 2026-12-31, decision 158; before, for the test feed only*). `scripts/journeys-windows.sh` builds with `authoring` by default (`AUTHORING=0` leaves it out), so the journeys record covers what a release ships, and `make check` runs clippy, the tests and the first start with the switch on.
 - **PB-SA-2 Steps, in order.** Each step's gate is its crates' build, tests and clippy; the full gate and the Windows journeys run once, after step 6.
   1. AgentModel.md AM-SA-1 to AM-SA-4 (`ordin-agent-model`).
   2. Checker.md CHK-SA-1 (`ordin-checker`); CatalogueService.md CAT-SA-1 (`ordin-catalogue`).

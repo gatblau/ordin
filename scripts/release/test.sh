@@ -294,6 +294,12 @@ grep -qx 'DMG_HOLDS=ordin.app ' "$SHIM_LOG" && ok "the disk image holds ordin.ap
 grep -q 'hdiutil create -volname Open ordin -srcfolder' "$SHIM_LOG" && ok "the disk image is named Open ordin" || bad "the disk image is named Open ordin"
 grep -Eq 'cargo tauri build --config .* --bundles app( --features authoring)?$' "$SHIM_LOG" && ok "on macOS Tauri builds the app only" || bad "on macOS Tauri builds the app only"
 [ ! -e "$T/out/latest.json" ] && ok "PUBLISH=0 published nothing" || bad "PUBLISH=0 published nothing"
+# --- the agent builder is in the builds for both feeds (PB-SA-1)
+grep -q 'cargo tauri build .* --features authoring$' "$SHIM_LOG" && ok "a build for the test feed has the agent builder" || bad "a build for the test feed has the agent builder"
+rm -rf "$T/out" "$T/bundle"
+run release.sh VERSION=1.2.3 PUBLISH=0 RELEASE_CHANNEL=real "${KEYENV[@]}" "${ALLOW[@]}"
+expect_pass "a build for the real feed passes"
+grep -q 'cargo tauri build .* --features authoring$' "$SHIM_LOG" && ok "a build for the real feed has the agent builder" || bad "a build for the real feed has the agent builder"
 rm -rf "$T/out" "$T/bundle"
 run release.sh VERSION=1.2.3 PUBLISH=0 SHIM_HDIUTIL_FAIL=1 "${KEYENV[@]}" "${ALLOW[@]}"
 expect_fail "a failing hdiutil stops the build" "hdiutil could not make the disk image"

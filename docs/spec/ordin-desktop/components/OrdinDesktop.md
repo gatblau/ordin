@@ -3954,7 +3954,7 @@ None.
 > **Status:** Approved by the user 2026-12-15 ("apply recommendations"). **derivedFromHld:** 0.99.16. Amends DSK-REC-24a. Counterparts: PackageCatalogue.md PKG-SA-6; phase-5-playbook.md PB-SA-1.
 
 - **DSK-SA-1** `bundled_agents()` is `[Ordin]`, plus `AgentMaker` with the `authoring` switch; `BuilderReviewer` is no longer in it. The authoring row gives the host no reviewer instance.
-- **DSK-SA-2** A build for the test feed has the `authoring` switch on; a build for the real feed has it off (phase-5-playbook.md PB-SA-1).
+- **DSK-SA-2** *(amended 2026-12-31, decision 158)* Every release build, for the test feed and for the real feed, has the `authoring` switch on (phase-5-playbook.md PB-SA-1). A build without the switch can't open saved data written by a build with it: the Journal answers `JRNL_SCHEMA_NEWER` for the module `authoring`.
 
 **Gaps:** None.
 
@@ -4146,7 +4146,7 @@ Feature: LeanIX wiring (DSK-LX-1)
 - **DSK-LX-2** With Cargo feature `leanix`, the desktop program implements `ordin_leanix::SignInWindow` and passes it to `LeanixAdapter::new` in `LeanixAdapterDeps.window` (DSK-LX-1 step 1 now builds the adapter with Identity, this window and the shared HTTP client). The implementation:
   1. Makes at most one window, label `leanix-sign-in`, with `WebviewWindowBuilder` as the main window is made (Internal Logic step 6), pointed at the `page_url` the adapter passes. Title "Sign in to LeanIX", 900 × 720, centred on the main window. No Tauri command and no `ordin` IPC is offered to this window: the window's label is in no capability file, so the LeanIX page can call nothing in ordin (on Windows the web view refuses Tauri IPC from the remote LeanIX page in any case, which is why step 3 reports by navigation).
   2. **Storage kept apart.** The window is built with its own web-view profile, `profile_identifier` set to a fixed 16-byte value of ordin's, so its storage is separate from the main window's. The storage survives a restart of ordin, so the passes of §5 can be read again (ADR-150 decision 2). The storage is removed with `AppHandle::remove_profile` (step 8).
-  3. **How the window reads the pass (macOS WKWebView and Windows WebView2, the same method).** The window adds an initialisation script to the page (`initialization_script`). The script reads the pass from the `authorization: Bearer` header of the page's own `fetch` and XHR requests, and reads both stored passes from the page's `localStorage` under the keys `lxAccessToken:<workspace>` (the pass; claims `exp`, `instanceUrl`, `iss`, `jti`, `lxTokenType`, `principal`, `region`, `sub`; life 3,600 s) and `lxRefreshToken:<workspace>` (the renewal pass; claims `exp`, `iss`, `jti`, `lxTokenType`; life 1,209,600 s straight after sign-in and 86,400 s after each renewal), where `<workspace>` is the workspace name of the address. The script reports what it read by navigating the window to a reserved address on a host ending in `.invalid` (G-DSK-LX-2), with the values in the fragment. The window's `on_navigation` handler reads the fragment and cancels the navigation, so the page never leaves LeanIX and no request is made. The values are not logged.
+  3. **How the window reads the pass (macOS WKWebView and Windows WebView2, the same method).** The window adds an initialisation script to the page (`initialization_script`). The script reads the pass from the `authorization: Bearer` header of the page's own `fetch` and XHR requests, and reads both stored passes from the page's `localStorage` under the keys `lxAccessToken:<workspace>` (the pass; claims `exp`, `instanceUrl`, `iss`, `jti`, `lxTokenType`, `principal`, `region`, `sub`; life 3,600 s) and `lxRefreshToken:<workspace>` (the renewal pass; claims `exp`, `iss`, `jti`, `lxTokenType`; life 1,209,600 s straight after sign-in and 86,400 s after each renewal), where `<workspace>` is the workspace name of the address. *(Amended 2026-12-31 by DSK-LX-4: the name comes from the page.)* The script reports what it read by navigating the window to a reserved address on a host ending in `.invalid` (G-DSK-LX-2), with the values in the fragment. The window's `on_navigation` handler reads the fragment and cancels the navigation, so the page never leaves LeanIX and no request is made. The values are not logged.
   4. `sign_in`: shows and focuses the window; answers `CapturedPasses` when both the pass and the renewal pass have been read from the loaded page, then closes the window; answers `ClosedByPerson` when the person closes it, `TimedOut` after the timeout (and closes it), `Unavailable` when the window cannot be made or the page does not load.
   5. `read_stored`: loads the page in the window with it never shown (made hidden, or kept hidden when it exists) and answers the two passes the page has stored, read as in step 3. It answers `TimedOut` after the timeout and `Unavailable` as above, and also `Unavailable` when the page holds no stored passes (the storage was removed or the page signed itself out). It never shows or focuses the window, whatever the page does, organisation sign-in pages included. It does not reload to renew: a reload does not renew the pass.
   6. `store_passes`: with the window hidden, runs a script in the page that writes the pass under `lxAccessToken:<workspace>` and the renewal pass under `lxRefreshToken:<workspace>` in the page's `localStorage`, the two keys of step 3. It answers `Ok(())` once the script has read both entries back unchanged; a window that cannot be made or a script that cannot run → `Unavailable`; the timeout → `TimedOut`. The values are never logged and the script is built by the program with the values escaped as JSON string literals, never by joining text.
@@ -4680,7 +4680,7 @@ Feature: Joining LeanIX and the register (DSK-CI-1)
 
 > **Status:** Approved by the user 2026-12-30. Source: user decision 2026-12-30 ("add from the library"), decision 155. **Mode:** greenfield. **derivedFromHld:** 0.99.47. Extends DSK-SA-1 and DSK-SA-2. Counterparts: PackageCatalogue.md PKG-AB-2; AuthoringService.md AB-19b.
 
-- **DSK-SA-3 One switch.** The program's `authoring` switch also turns on `ordin-package-catalogue/authoring`, so the agent builder is offered exactly in the builds that hold its tools. `follow_builders` follows the Package Catalogue's notices beside the workspaces' openings (AB-19b). DSK-SA-2 stands: a build for the test feed has the switch on, one for the real feed has it off.
+- **DSK-SA-3 One switch.** The program's `authoring` switch also turns on `ordin-package-catalogue/authoring`, so the agent builder is offered exactly in the builds that hold its tools. `follow_builders` follows the Package Catalogue's notices beside the workspaces' openings (AB-19b). DSK-SA-2 says which builds have the switch on.
 
 | Condition | Handling |
 |---|---|
@@ -4692,6 +4692,41 @@ Feature: One switch for the agent builder (DSK-SA-3)
     Then the agent builder can be added and its tools are served
   Scenario: Edge case — a build without authoring
     Then adding the agent builder is refused with PKG_AGENT_NOT_OFFERED
+```
+
+**Gaps:** None.
+
+## Amendment 2026-12-31 — The sign-in window finds the workspace in the page (DSK-LX-4) (Approved 2026-12-31)
+
+> **Status:** Approved by the user 2026-12-31 ("can you ensure that this does not happen again?", and the request to bring the documentation up to date before the release). Source: a sign-in on a Mac ended with ordin still waiting, because the address in the browser held no workspace name. **Mode:** code-evidence. **derivedFromHld:** 0.99.50. Amends DSK-LX-2 steps 3 to 5. Counterparts: LeanixAdapter.md LXA-WS-1 to LXA-WS-4; phase-1-analysis.md SA-LX-1, SA-LX-9.
+
+- **DSK-LX-4 The page names the workspace.**
+  1. The script of DSK-LX-2 step 3 collects the passes of every workspace the page's `localStorage` holds, by the two keys `lxAccessToken:<workspace>` and `lxRefreshToken:<workspace>`. It does not take the name from the address.
+  2. It reports the passes of the workspace the address names, compared without case. When the address names none, or the page holds none for that name, it reports the workspace whose pass the page itself sends in its `authorization: Bearer` header.
+  3. The report carries the workspace's name as the page writes it, beside the two passes; `CapturedPasses.workspace` holds it.
+  4. `sign_in` passes over a pass that has ended, so **Sign in again** waits for the new one.
+  5. When the page has sent a pass for 20 seconds (`UNREAD_AFTER_MS`) and holds no passes the script can read, the window closes and `sign_in` answers `WindowError::Unreadable`.
+  6. The script makes no report while a page is loading, because WebKit stops loading a page that is sent to the reserved address before it has loaded: the first report waits for the load event, at most 10 seconds (`LOAD_WAIT_MS`).
+
+| Condition | Handling |
+|---|---|
+| The page is signed in and its passes can't be read for 20 s | the window closes; `WindowError::Unreadable`, which the adapter turns into `LEANIX_SIGN_IN_FAILED` |
+
+```gherkin
+Feature: The sign-in window finds the workspace in the page (DSK-LX-4)
+  Scenario: Happy path — an address without a workspace name
+    Given the adapter calls sign_in with "https://xx-1.leanix.net/"
+    And after the sign-in the page holds "lxAccessToken:AcmeWs" and "lxRefreshToken:AcmeWs" and sends that pass
+    Then the passes are answered with workspace "AcmeWs" and the window is closed
+  Scenario: Edge case — the page keeps passes of two workspaces
+    Given the address names neither
+    Then the passes of the workspace whose pass the page sends are answered
+  Scenario: Edge case — an ended pass is still in the page
+    When Sign in again opens the window
+    Then the ended pass is not answered and the window waits for a new one
+  Scenario: Error path — the page keeps its passes in a way ordin can't read
+    Given the page has sent a pass for 20 seconds
+    Then the window closes and sign_in answers Unreadable
 ```
 
 **Gaps:** None.

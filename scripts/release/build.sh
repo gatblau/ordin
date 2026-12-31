@@ -125,14 +125,13 @@ export ORDIN_MEMORY_MODELS_MANIFEST="$MODELS_MANIFEST"
 github_app_env
 microsoft_app_env
 
-# PB-SA-1, DSK-SA-2: a build for the test feed has the agent builder (the `authoring` switch); a
-# build for the real feed never has it.
+# PB-SA-1, DSK-SA-2: every release build, for the test feed and for the real one, has the agent builder
+# (the `authoring` switch), so both open the same saved data.
 # spec: ordin-desktop/phase-5-playbook#PB-SA-1
 # spec: ordin-desktop/components/OrdinDesktop#DSK-SA-2
 CHANNEL="${RELEASE_CHANNEL:-test}"
 case "$CHANNEL" in
-  test) FEATURES=(--features authoring) ;;
-  real) FEATURES=() ;;
+  test|real) FEATURES=(--features authoring) ;;
   *) die "RELEASE_CHANNEL must be test or real" ;;
 esac
 

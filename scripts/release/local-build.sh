@@ -6,7 +6,7 @@
 #   AGENTS=commit    (default) the bundled agents at RELEASE_BUNDLED_AGENTS_COMMIT, as a release copies them
 #   AGENTS=worktree  the bundled agents' working folder as it is now, committed or not
 #   AGENTS=none      no bundled agents
-#   AUTHORING=1      the agent builder (`authoring` switch), as test-feed builds have it.
+#   AUTHORING=1      the agent builder (`authoring` switch), as release builds have it.
 #   JOURNEYS=1       the test-only `journeys` switch (OrdinDesktop.md DSK-JRN-1): WebView2's debugging port and
 #                    the dialogs' answer file, for Playwright on Windows. Never give it to anyone.
 set -euo pipefail
@@ -54,7 +54,7 @@ if [ "${MINUTES:-}" = 1 ]; then
   FEATURES+=(--features minutes)
   note "meeting minutes switch on"
 fi
-# AUTHORING=1 adds the agent builder, as a build for the test feed has it (phase-5-playbook.md PB-SA-1).
+# AUTHORING=1 adds the agent builder, as a release build has it (phase-5-playbook.md PB-SA-1).
 if [ "${AUTHORING:-}" = 1 ]; then
   FEATURES+=(--features authoring)
   note "agent builder switch on"

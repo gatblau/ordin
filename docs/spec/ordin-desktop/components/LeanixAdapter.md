@@ -349,7 +349,7 @@ and returns `FactSheet { id: "6a1f…-c3", name: "Customer Analytics", fs_type: 
    - A timeout after sending, a dropped connection after sending, 500, 502, 503, 504, any other status, or a 200 body that does not parse → `UnknownOutcome`. A 500 is never read as a refusal, even though a malformed bookmark body answers 500 (fixture `rest-bookmark-post-malformed.json`): the adapter only sends bodies `serde_json` serialised, and a 500 does not prove nothing was saved.
 6. **Log** `leanix.request` at `debug` with `op` (the constant operation name: `workspace_check`, `data_model`, `fact_sheet`, `fact_sheets`, `check_create_fact_sheet`, `check_update_fact_sheet`, `create_fact_sheet`, `update_fact_sheet`, `bookmarks`, `bookmark`, `create_bookmark`), `status`, `attempt`, `duration_ms`, `host`. Never a header, a body, the pass, a name or a value.
 
-### 2. `LeanixAddress::parse(page_address)`
+### 2. `LeanixAddress::parse(page_address)` (*replaced by `LeanixSite::parse`, LXA-WS-1, 2026-12-31*)
 
 1. Trim white space. Empty or over `ADDRESS_BYTES` → `LEANIX_ADDRESS_INVALID`.
 2. Parse with `url::Url::parse`; a failure → `LEANIX_ADDRESS_INVALID`.
@@ -357,7 +357,7 @@ and returns `FactSheet { id: "6a1f…-c3", name: "Customer Analytics", fs_type: 
 4. The first non-empty path segment, percent-decoded, must match `WORKSPACE_NAME`; none → `LEANIX_ADDRESS_INVALID`. Later segments, the query and the fragment are ignored.
 5. Return `LeanixAddress { host, workspace }`. No network call and no window happens in this step, so a refused address never opens a window.
 
-### 3. `connect(page_address)`
+### 3. `connect(page_address)` (*amended by LXA-WS-2, 2026-12-31*)
 
 1. §2. Then `identity.leanix_access()`: an active credential with another host or workspace → `LEANIX_ALREADY_CONNECTED`, with no window opened. The same address → continue (a fresh sign-in of the same workspace).
 2. `window.sign_in(address.page_url(), SIGN_IN_TIMEOUT)`: `ClosedByPerson` → `LEANIX_SIGN_IN_CANCELLED`; `TimedOut` → `LEANIX_SIGN_IN_FAILED`; `Unavailable` → `LEANIX_WINDOW_UNAVAILABLE`.
@@ -683,3 +683,40 @@ Feature: LeanIX Adapter
 None open. *G-LX-1 (the values and the required headers of the renewal request) closed 2026-12-21 by Playbook §7.22 step 2a: `client_id=local`, `grant_type=refresh_token`, `workspace` = the workspace name; only `Content-Type` is required. Recorded in §5 step 2 and `RENEWAL_FIELDS`.*
 
 How the desktop program's window reads and writes the passes is settled in OrdinDesktop.md DSK-LX-2 (G-DSK-LX-1, closed). The response shapes the vendor does not document are assumptions SA-LX-1 to SA-LX-12, checked by the recorded fixtures or by §7.22 steps 1 and 2a.
+
+## Amendment 2026-12-31 — The workspace comes from the signed-in page (LXA-WS-1 to LXA-WS-4) (Approved 2026-12-31)
+
+> **Status:** Approved by the user 2026-12-31 ("can you ensure that this does not happen again?", and the request to bring the documentation up to date before the release). Source: the address in a person's browser held only the host, so the workspace name could not be taken from it and the sign-in never ended. **Mode:** code-evidence. **derivedFromHld:** 0.99.50. Amends the Public Interface, §2, §3, §4, §5 step 1 and the Error Table. Counterparts: OrdinDesktop.md DSK-LX-4; phase-1-analysis.md SA-LX-1, SA-LX-9. The rest of this file stays in force.
+
+- **LXA-WS-1 The address gives the host, and at most a hint.** `LeanixSite { host: String, workspace_hint: Option<String> }` with `LeanixSite::parse(page_address: &str) -> Result<LeanixSite, LeanixError>` replaces `LeanixAddress::parse`. The checks of §2 on length, scheme, user name, port and host stand. The first path segment that is not empty, percent-decoded, is the hint when it matches `WORKSPACE_NAME`; otherwise the hint is `None` and the address is still accepted. `LeanixSite::page_url()` is `https://{host}/{hint}/`, or `https://{host}/` without a hint. `LeanixAddress { host, workspace }` stays, for a workspace that is known, with `page_url`, `api_base` and `renewal_url`.
+- **LXA-WS-2 Connecting.**
+  1. A kept credential with another host, or with a workspace that differs from the hint (compared without case), → `LEANIX_ALREADY_CONNECTED`, with no window opened.
+  2. After the sign-in, the workspace is `CapturedPasses.workspace`. A name that does not match `WORKSPACE_NAME` → `LEANIX_SIGN_IN_FAILED`.
+  3. When a credential is kept, the page's workspace must be the kept one, compared without case, and the kept spelling stays; another → `LEANIX_ALREADY_CONNECTED`, and nothing is kept. `sign_in_again` follows the same rule.
+  4. Then §3 steps 3 to 6 follow, with the workspace of this step.
+- **LXA-WS-3 Types of the window.** `CapturedPasses` gains `pub workspace: String`, the name as LeanIX writes it; `Debug` shows it and redacts both passes. `WindowError` gains `Unreadable`: the person is signed in, and the page keeps its passes in a way ordin can't read. `sign_in` answering `Unreadable` → `LEANIX_SIGN_IN_FAILED`; `read_stored` answering it → the refusal of §5 step 7 with reason `unreadable`.
+- **LXA-WS-4 Stored passes belong to the workspace.** Passes that `read_stored` answers for another workspace than the kept one are not used: the refusal of §5 step 7.
+
+| Condition | Code | Retryable | Result |
+|---|---|---|---|
+| The person signed in to another workspace than the kept one | `LEANIX_ALREADY_CONNECTED` | no | `LeanixError`; the kept connection stays |
+| The page's workspace name is not a `WORKSPACE_NAME`, or its passes can't be read | `LEANIX_SIGN_IN_FAILED` | no | `LeanixError`; nothing kept |
+
+```gherkin
+Feature: The workspace comes from the signed-in page (LXA-WS-1 to LXA-WS-4)
+  Scenario: Happy path — an address with only the host
+    When connect is called with "https://xx-1.leanix.net" and the page names "AcmeWs"
+    Then the address kept is host "xx-1.leanix.net" and workspace "AcmeWs"
+  Scenario: Edge case — the first path segment is not the workspace
+    When the address holds another word there and the page names "AcmeWs"
+    Then workspace "AcmeWs" is kept
+  Scenario: Error path — signing in again to another workspace
+    Given "AcmeWs" is connected
+    When Sign in again ends in a page that names "OtherWs"
+    Then the answer is LEANIX_ALREADY_CONNECTED and "AcmeWs" stays connected
+  Scenario: Error path — passes ordin can't read
+    When the window answers Unreadable
+    Then connect answers LEANIX_SIGN_IN_FAILED and nothing is kept
+```
+
+**Gaps:** None.
