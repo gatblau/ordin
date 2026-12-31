@@ -36,6 +36,7 @@ pub trait SignInWindow: Send + Sync + 'static {
 }
 
 /// The pass (without the "Bearer " prefix) and the renewal pass the page keeps.
+// spec: ordin-desktop/components/LeanixAdapter#LXA-WS-3
 pub struct CapturedPasses {
     /// The workspace the page keeps them for, as LeanIX writes its name.
     pub workspace: String,
@@ -61,6 +62,7 @@ pub enum WindowError {
     TimedOut,
     /// The window could not be made or loaded, or the page held no stored passes.
     Unavailable,
+    // spec: ordin-desktop/components/LeanixAdapter#LXA-WS-3
     /// The person is signed in, but the page keeps its passes in a way ordin can't read.
     Unreadable,
 }

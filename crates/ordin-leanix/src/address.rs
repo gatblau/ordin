@@ -27,6 +27,7 @@ pub struct LeanixSite {
 impl LeanixSite {
     /// Internal Logic §2. No network call and no window.
     // spec: ordin-desktop/components/LeanixAdapter#SA-LX-1
+    // spec: ordin-desktop/components/LeanixAdapter#LXA-WS-1
     pub fn parse(page_address: &str) -> Result<LeanixSite, LeanixError> {
         let trimmed = page_address.trim();
         if trimmed.is_empty() || trimmed.len() > ADDRESS_BYTES {
