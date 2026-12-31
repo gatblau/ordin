@@ -1,5 +1,7 @@
 # Running a team server in containers
 
+> **Deprecated: the team server is to be removed.** Teams now share through a Git repository, with no server. The ordin desktop app you download does not offer **Connect to a server**; you need a desktop app built from this repository with the team server switched on. See [the team server](../docs/team-server.md).
+
 A [team server](../docs/team-server.md) holds what a team shares: its workspaces, its remembered facts and its architecture register. This folder has two ways to run one:
 
 - **Docker Compose**, to try it on one computer. Start here.

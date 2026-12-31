@@ -2,7 +2,7 @@
 
 **Record a meeting, or start from a recording or transcript you already have, and get minutes you can edit, export and talk to Ordin about.**
 
-Category: [Everyday use](README.md#everyday-use) · Status: Built, not yet released
+Category: [Everyday use](README.md#everyday-use) · Status: In ordin 0.2.1
 
 ## What you get
 
@@ -18,6 +18,7 @@ Category: [Everyday use](README.md#everyday-use) · Status: Built, not yet relea
 
 ## You stay in charge
 
+- In a [team workspace](team-knowledge.md), a meeting's minutes stay with you until you choose **Share with the team** for that meeting.
 - Every time you record, Ordin first reminds you to tell everyone in the meeting.
 - Speech is turned into text on your computer. The recording never leaves it.
 - Before the first minutes are written, Ordin asks once: only the text of the meeting goes to the AI service your agents already use.

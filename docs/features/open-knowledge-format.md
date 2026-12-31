@@ -2,13 +2,13 @@
 
 **Your knowledge pages are plain Markdown files in an open format, so other tools can read them and ordin can read theirs.**
 
-Category: [Context](README.md#context) · Status: Designed
+Category: [Context](README.md#context) · Status: In ordin 0.2.1 for your own pages. Reading other teams' folders isn't in it
 
 ## What you get
 
 - Every knowledge page ordin writes is a Markdown file with a short header, in the Open Knowledge Format 0.2. ordin writes and reads this format.
 - Any tool that reads the format can read your pages. You can keep them in Git and leave with them at any time.
-- ordin reads other teams' folders and glossaries in the same format with no conversion.
+- *Planned:* ordin reads other teams' folders and glossaries in the same format with no conversion.
 - Each page shows its type (Explanation, How-to, Decision, Reference or Glossary) and a one-sentence description.
 - Each page shows whether a person has checked it. Pages a person checked rank above the rest when ordin looks for an answer.
 
@@ -16,7 +16,7 @@ Category: [Context](README.md#context) · Status: Designed
 
 1. ordin writes a page with its type, description, tags, sources and who wrote it.
 2. When you write or edit a page, or accept an update to it, ordin records you as having checked it, using your Git host login, never your email address.
-3. ordin keeps an `index.md` and a `log.md` in the knowledge folder and in a team folder. They list the pages and the changes, and are never treated as pages.
+3. An `index.md` or `log.md` in a folder is never treated as a page.
 4. When ordin reads a folder it did not write, each file becomes a page you can open, and its links and sources are kept.
 
 ## You stay in charge

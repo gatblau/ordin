@@ -2,13 +2,13 @@
 
 **Link SharePoint documents where they live. Agents change them, and changes go back only after you approve.**
 
-Category: [Documents](README.md#documents) · Status: Built, not yet released. Handovers on a SharePoint folder, and the ordin server, come later
+Category: [Documents](README.md#documents) · Status: In ordin 0.2.1. Handovers on a SharePoint folder aren't in it
 
 ## What you get
 
 - SharePoint documents, typically Word and PowerPoint, linked into a workspace.
 - Word, PDF and slides copies in SharePoint that follow a [Markdown original](markdown.md).
-- A SharePoint folder can carry a [handover](handovers.md) to the next person.
+- *Planned:* a SharePoint folder can carry a [handover](handovers.md) to the next person.
 
 ## How it works
 
@@ -23,7 +23,7 @@ Category: [Documents](README.md#documents) · Status: Built, not yet released. H
 
 ## Good to know
 
-- On the [ordin server](own-server.md), SharePoint is not offered where your company blocks the sign-in method a server uses.
+- On the [ordin server](own-server.md), SharePoint is not offered where your organisation blocks the sign-in method a server uses.
 
 ## See also
 

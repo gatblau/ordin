@@ -2,7 +2,9 @@
 
 **One small server a team runs for itself, holding everything the team shares: its workspace, its memory, its knowledge and its architecture register.**
 
-Status: Designed. The shared workspace, memory and register can be switched on now. Team knowledge (sections 8 to 10) stays switched off until its front-door trust check is redone against per-document access.
+> **Deprecated: the team server is to be removed.** A team now shares its workspaces, memory and architecture register through a Git repository, with no server: see [Team knowledge](features/team-knowledge.md) and [Architecture register](features/architecture-register.md). The ordin desktop app you download does not offer the team server. This page is kept to describe the code that is still in the repository.
+
+Status: Deprecated. Its code can still be built from this repository. Nothing new is added. Team knowledge (sections 8 to 10) is switched off.
 
 ---
 

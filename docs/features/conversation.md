@@ -2,11 +2,11 @@
 
 **One conversation per piece of work. You say what you need, and Ordin gets the right agents to do it.**
 
-Category: [Everyday use](README.md#everyday-use) · Status: Built, not yet released. Dictation comes later
+Category: [Everyday use](README.md#everyday-use) · Status: In ordin 0.2.1. Dictation isn't in it
 
 ## What you get
 
-- One conversation per workspace, typed or dictated.
+- One conversation per workspace, typed. Dictation isn't in ordin 0.2.1.
 - Ordin picks the agent for the job, or forms a small team of agents, and keeps them on track.
 - Replies are short and plain, with a recommendation when you need to decide something.
 - Progress reads plainly: what is happening now and "step 2 of 4", never an invented percentage.
@@ -26,7 +26,7 @@ Category: [Everyday use](README.md#everyday-use) · Status: Built, not yet relea
 ## Good to know
 
 - Screens are put together for the step you are on, so there is no menu of features to learn.
-- Dictation is processed on your computer, and works where the operating system provides it (macOS 26 and later).
+- Ordin can decide routine questions for you, guided by a workspace's principles. You can turn this off.
 
 ## See also
 

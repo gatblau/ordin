@@ -2,11 +2,11 @@
 
 **Find and add ready-made agents from agent repositories in Git, in one click.**
 
-Category: [Agents](README.md#agents) · Status: Designed
+Category: [Agents](README.md#agents) · Status: In ordin 0.2.1
 
 ## What you get
 
-- Browse and search agents across every agent repository your company names or you add.
+- Browse and search agents across every agent repository your organisation names or you add.
 - See which repository each agent comes from.
 - See what any agent is made of: its parts grouped by kind, in plain words, each one readable.
 - Agents built for coding tools work here too, with no rewrite.
@@ -15,7 +15,7 @@ Category: [Agents](README.md#agents) · Status: Designed
 
 1. Ordin looks in your library for an agent that fits a request.
 2. If one fits, you add it with **Add it**.
-3. If none fits, Ordin says what the library covers and offers the [agent maker](agent-maker.md).
+3. If none fits, Ordin says what the library covers and offers the [agent builder](agent-maker.md).
 
 ## You stay in charge
 
@@ -29,4 +29,4 @@ Category: [Agents](README.md#agents) · Status: Designed
 
 ## See also
 
-[Agent maker](agent-maker.md) · [Agent repositories](agent-repositories.md)
+[Agent builder](agent-maker.md) · [Agent repositories](agent-repositories.md)

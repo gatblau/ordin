@@ -2,7 +2,7 @@
 
 **Agents change files of many kinds through the ArtCraft apps. You open them in your own apps with one click.**
 
-Category: [Documents](README.md#documents) · Status: Designed
+Category: [Documents](README.md#documents) · Status: In ordin 0.2.1. The apps agents use to change files come only where your shared settings list them
 
 ## What you get
 
@@ -15,7 +15,7 @@ Category: [Documents](README.md#documents) · Status: Designed
 
 1. Ask for a change to a file.
 2. The agent works through the matching ArtCraft app.
-3. ordin installs and updates the apps itself. You never install one.
+3. ordin installs and updates the apps your shared settings list. You never install one.
 
 ## Good to know
 

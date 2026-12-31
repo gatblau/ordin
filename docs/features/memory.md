@@ -2,7 +2,7 @@
 
 **Every agent in ordin remembers through one memory — facts, the things they are about and the links between them — and you can see, correct and forget all of it.**
 
-Category: [Context](README.md#context) · Status: Built, not yet released. Working code in [`memory/`](../../memory/) and in the desktop's Memory Service, with things and links; the speed measurements on the reference laptop are still to be run
+Category: [Context](README.md#context) · Status: In ordin 0.2.1
 
 ## What you get
 
@@ -25,13 +25,14 @@ Category: [Context](README.md#context) · Status: Built, not yet released. Worki
 - You can correct or forget any fact or link, forget everything about a thing (you see how many facts and links first), and say two things are the same.
 - A fact that has not been used for a long while is marked "Fading"; **Keep** stops it fading.
 - Under an answer, **What Ordin used** shows the facts and links it relied on. A run's progress shows what was remembered during it, and by which agent.
-- Nothing changes in memory without your choice, and memory stays on the machine that runs ordin: your computer or your own server.
+- Nothing changes in memory without your choice, and memory stays on your computer, unless you share a workspace with your team.
 
 ## Good to know
 
+- ordin asks once before it downloads what memory needs.
 - Memory belongs to one person. To share what a team learned, use [team knowledge](team-knowledge.md); links travel with the facts that state them.
 - Forgetting a fact also forgets any summary made from it; ordin tells you before it does.
-- A [hosted agent](hosted-agent.md) keeps memory by channel, and a direct chat is never written to another channel's memory. Its owners can see each channel's memory; people in a channel can ask what an answer used.
+- A [hosted agent](hosted-agent.md), not yet available, keeps memory by channel, and a direct chat is never written to another channel's memory. Its owners can see each channel's memory; people in a channel can ask what an answer used.
 
 ## See also
 

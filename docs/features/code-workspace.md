@@ -2,31 +2,32 @@
 
 **Agents work on code next to the documents it relates to, under the same rules and approvals.**
 
-Category: [Code](README.md#code) · Status: Designed
+Category: [Code](README.md#code) · Status: In ordin 0.2.1 for Go, Rust and TypeScript. Other languages open with highlighting only
 
 ## What you get
 
-- Code from GitHub or GitLab in the workspace tree, opening in a full-screen code editor.
-- Syntax highlighting for every language the editor knows. Language servers add completion and error checking, with Go, Rust, Java and TypeScript first.
-- Change review: accept or reject each change an agent proposes, with the new problems each change brings.
-- One click to open the code in IntelliJ IDEA or VS Code. ordin notices the edits you make there.
+- Code from a repository on your computer or from GitHub, shown in a **Code** group in the workspace tree.
+- A code editor with highlighting, completion and error checking for Go, Rust and TypeScript.
+- **Changes waiting**: what your agents changed, the check command for the language, then commit and push when you say so.
 - A terminal of your own, which agents can't use.
+- One click to open the code in your own editor, such as IntelliJ IDEA or VS Code.
 
 ## How it works
 
-1. Link a code repository to a workspace.
-2. Each coding task gets its own copy of the code on its own branch.
-3. Several agents work at once, or try the same task while you keep the best attempt.
+1. Link a repository on this computer, or paste a GitHub address and ordin downloads it.
+2. Ask for a change. A coding run works on its own branch.
+3. Undo files, merge or discard the result in **Changes waiting**. Tasks you start with **New coding task…** each work on their own copy, up to three at once.
 
 ## You stay in charge
 
-- Every change goes through change review.
-- You choose which kinds of GitHub action need your approval.
+- You see the changes before you commit them. Pushing always asks you.
+- Workflows may commit to their own branch only if you turn that on for a repository.
+- Code checking runs a project's own build scripts, so ordin asks before turning it on.
 
 ## Good to know
 
 - ordin is not a full IDE: no debugger, notebooks or refactoring tools. It works beside yours.
-- Technical detail appears only in a workspace that links code.
+- You install the language helpers (gopls, rust-analyzer, typescript-language-server), or **Settings › Code** installs a missing one with your own toolchain.
 
 ## See also
 
