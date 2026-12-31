@@ -7,7 +7,8 @@
 //!
 //! G-DSK-LX-2, chosen here: the page reports by navigating to `https://leanix-sign-in.ordin.invalid/`
 //! with a fragment in form encoding. `k` names the report: `passes` (with `a`, the pass, and `r`, the
-//! renewal pass) and `stored` (with `ok=1` or `ok=0`, the result of writing the passes back).
+//! renewal pass), `stored` (with `ok=1` or `ok=0`, the result of writing the passes back) and `unread`
+//! (with `a` and `r`, each 0 or 1: only one of the two passes could be read; it carries no value).
 //!
 //! The page reports nothing else, and nothing while it loads: WebKit stops loading a page that asks
 //! for another address, even when the window cancels that navigation, and it drops the page's own
@@ -52,6 +53,8 @@ pub enum Report {
     Passes { pass: String, renewal_pass: String },
     /// The result of the script of step 6.
     Stored { ok: bool },
+    /// The signed-in page holds pass entries, but not both passes could be read from them.
+    Unread { pass: bool, renewal_pass: bool },
     /// The window went to a host other than LeanIX's (the organisation's sign-in).
     LeftLeanix,
     /// The window was closed (by the person, or by ordin).
@@ -64,6 +67,7 @@ impl std::fmt::Debug for Report {
             Report::Loaded => f.write_str("Loaded"),
             Report::Passes { .. } => f.write_str("Passes([redacted])"),
             Report::Stored { ok } => write!(f, "Stored({ok})"),
+            Report::Unread { pass, renewal_pass } => write!(f, "Unread({pass}, {renewal_pass})"),
             Report::LeftLeanix => f.write_str("LeftLeanix"),
             Report::Closed => f.write_str("Closed"),
         }
@@ -131,6 +135,10 @@ pub fn report_of(url: &Url) -> Option<Option<Report>> {
         Some("stored") => Some(Report::Stored {
             ok: field("ok").as_deref() == Some("1"),
         }),
+        Some("unread") => Some(Report::Unread {
+            pass: field("a").as_deref() == Some("1"),
+            renewal_pass: field("r").as_deref() == Some("1"),
+        }),
         Some("passes") => match (field("a"), field("r")) {
             (Some(pass), Some(renewal_pass)) if is_jwt(&pass) && is_jwt(&renewal_pass) => {
                 Some(Report::Passes { pass, renewal_pass })
@@ -197,13 +205,27 @@ const INIT_SCRIPT: &str = r#"
   window.addEventListener('load', function () { setTimeout(pump, 0); });
   setTimeout(function () { waited = true; pump(); }, __LOAD_WAIT__);
   var JWT = /^eyJ[\w-]+\.[\w-]+\.[\w-]+$/;
-  var header = null, last = '';
+  var INSIDE = /eyJ[\w-]+\.[\w-]+\.[\w-]+/;
+  var header = null, last = '', entries = false, told = false;
+  // The page may wrap a pass (in quotes, or in an object), and names the entry after the workspace as
+  // LeanIX writes it, which can differ in capitals from the address the person typed.
   function stored(name) {
-    try { var v = localStorage.getItem(name + ':' + WS); return v && JWT.test(v) ? v : null; } catch (e) { return null; }
+    try {
+      var want = (name + ':' + WS).toLowerCase();
+      for (var i = 0; i < localStorage.length; i++) {
+        var key = localStorage.key(i);
+        if (key.toLowerCase() !== want) continue;
+        entries = true;
+        var m = INSIDE.exec(localStorage.getItem(key) || '');
+        if (m) return m[0];
+      }
+    } catch (e) {}
+    return null;
   }
+  var missing = '';
   function check() {
     var a = stored('lxAccessToken') || header, r = stored('lxRefreshToken');
-    if (!a || !r) return false;
+    if (!a || !r) { missing = (a ? 'a=1' : 'a=0') + (r ? '&r=1' : '&r=0'); return false; }
     if (a + ' ' + r !== last) {
       last = a + ' ' + r;
       window.__ordinLeanixSend('k=passes&a=' + encodeURIComponent(a) + '&r=' + encodeURIComponent(r));
@@ -232,6 +254,9 @@ const INIT_SCRIPT: &str = r#"
   };
   check();
   setInterval(check, 1000);
+  setInterval(function () {
+    if (!told && !check() && (entries || header)) { told = true; window.__ordinLeanixSend('k=unread&' + missing); }
+  }, 15000);
 })();
 "#;
 
@@ -251,9 +276,23 @@ const STORE_SCRIPT: &str = r#"
   var ok = false;
   try {
     if (location.hostname === HOST) {
-      localStorage.setItem('lxAccessToken:' + WS, A);
-      localStorage.setItem('lxRefreshToken:' + WS, R);
-      ok = localStorage.getItem('lxAccessToken:' + WS) === A && localStorage.getItem('lxRefreshToken:' + WS) === R;
+      // Under the entry the page already has, in the form the page gave it.
+      var put = function (name, value) {
+        var key = name + ':' + WS, text = value;
+        for (var i = 0; i < localStorage.length; i++) {
+          var k = localStorage.key(i);
+          if (k.toLowerCase() !== key.toLowerCase()) continue;
+          var old = localStorage.getItem(k) || '';
+          key = k;
+          if (/eyJ[\w-]+\.[\w-]+\.[\w-]+/.test(old)) {
+            text = old.replace(/eyJ[\w-]+\.[\w-]+\.[\w-]+/, function () { return value; });
+          }
+          break;
+        }
+        localStorage.setItem(key, text);
+        return localStorage.getItem(key) === text;
+      };
+      ok = put('lxAccessToken', A) && put('lxRefreshToken', R);
     }
   } catch (e) { ok = false; }
   var text = 'k=stored&ok=' + (ok ? '1' : '0');
@@ -373,6 +412,12 @@ impl<H: WebHost> SignInWindow for LeanixSignInWindow<H> {
                         return Ok(passes(pass, renewal_pass))
                     }
                     Some(Report::Closed) | None => return Err(WindowError::ClosedByPerson),
+                    Some(Report::Unread { pass, renewal_pass }) => tracing::warn!(
+                        component = "desktop",
+                        pass,
+                        renewal_pass,
+                        "leanix_window_passes_unread"
+                    ),
                     Some(_) => {}
                 }
             }

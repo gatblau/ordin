@@ -269,6 +269,13 @@ fn a_report_to_the_reserved_address_is_read_and_cancelled() {
         report_of(&Url::parse("http://leanix-sign-in.ordin.invalid/#k=loaded").expect("url"))
             .is_none()
     );
+    assert!(matches!(
+        report_of(&Url::parse(&format!("https://{SIGNAL_HOST}/#k=unread&a=1&r=0")).expect("url")),
+        Some(Some(Report::Unread {
+            pass: true,
+            renewal_pass: false
+        }))
+    ));
     // A malformed report on the reserved host is still cancelled, and carries nothing.
     let bad = Url::parse(&format!("https://{SIGNAL_HOST}/#k=passes&a=nope&r=nope")).expect("url");
     assert!(matches!(report_of(&bad), Some(None)));
@@ -284,7 +291,9 @@ fn the_initialisation_script_reads_the_two_keys_of_the_workspace_and_reports_to_
     let script = init_script("xx-1.leanix.net", "AcmeWs");
     assert!(script.contains(r#"var HOST = "xx-1.leanix.net", WS = "AcmeWs""#));
     assert!(script.contains("'lxAccessToken'") && script.contains("'lxRefreshToken'"));
-    assert!(script.contains("name + ':' + WS"));
+    assert!(script.contains("(name + ':' + WS).toLowerCase()"));
+    // A pass inside quotes or an object is found too.
+    assert!(script.contains("INSIDE.exec(localStorage.getItem(key)"));
     assert!(script.contains(&format!("https://{SIGNAL_HOST}/#")));
     assert!(
         script.contains("authorization"),
@@ -308,7 +317,11 @@ fn the_initialisation_script_reads_the_two_keys_of_the_workspace_and_reports_to_
 #[test]
 fn the_page_reports_nothing_while_it_loads_and_nothing_without_passes() {
     let script = init_script("xx-1.leanix.net", "AcmeWs");
-    assert_eq!(script.matches("__ordinLeanixSend('").count(), 1);
+    assert_eq!(script.matches("__ordinLeanixSend('").count(), 2);
+    // The second is sent only when the page already holds a pass, so never while the person signs in.
+    assert!(
+        script.contains("(entries || header)) { told = true; window.__ordinLeanixSend('k=unread&'")
+    );
     assert!(script.contains("__ordinLeanixSend('k=passes&a='"));
     assert!(script.contains("!(waited || document.readyState === 'complete')) return;"));
     // That the page has loaded comes from the web view.
@@ -412,7 +425,7 @@ fn the_store_script_carries_the_values_as_json_literals_never_joined_text() {
     assert_eq!(literal_after(&script, "A"), hostile);
     assert_eq!(literal_after(&script, "R"), RENEWAL);
     assert!(!script.contains(r#""x"; alert(1)"#));
-    assert!(script.contains("'lxAccessToken:' + WS") && script.contains("'lxRefreshToken:' + WS"));
+    assert!(script.contains("put('lxAccessToken', A) && put('lxRefreshToken', R)"));
     for placeholder in [
         "__HOST__",
         "__WS__",
