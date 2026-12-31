@@ -242,29 +242,11 @@ impl CatalogueService {
 
     /// Fetches the branch once, without ingesting (a commit missing from the clone, §L4).
     async fn refetch(&self, row: &RepoRow) {
-        let github = std::sync::Arc::clone(&self.inner.deps.github);
-        let handle = tokio::runtime::Handle::current();
-        let (host, repository, branch) = (
-            row.host.clone(),
-            row.repository.clone(),
-            row.protected_branch.clone(),
-        );
+        let url = git::remote_url(&row.host, &row.repository);
         let path = PathBuf::from(&row.clone_path);
-        let _ = tokio::task::spawn_blocking(move || {
-            let credentials = || {
-                handle
-                    .block_on(github.git_credentials(&host))
-                    .map(|c| (c.username, c.token.expose().to_owned()))
-                    .map_err(crate::repos::credential_failure)
-            };
-            git::fetch_branch(
-                &path,
-                &git::remote_url(&host, &repository),
-                &branch,
-                &credentials,
-            )
-        })
-        .await;
+        let _ = self
+            .fetch_head(path, url, &row.host, &row.protected_branch)
+            .await;
     }
 
     async fn resolution(&self, hit: Hit) -> Result<Resolution, PartSourceError> {

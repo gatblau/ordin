@@ -1863,3 +1863,29 @@ Feature: My agents, part by part (CAT-GR)
 ```
 
 **Gaps:** None.
+
+## Amendment 2026-12-31 — A host that sends nothing (CAT-FT-1; amends §B2, §C2, §K1, §L4 and CAT-TA-2) (Draft)
+
+> **Status:** Draft 2026-12-31, for approval by the user. Source: plan 57, FU-005. Evidence read: `crates/ordin-catalogue/src/git.rs` (`fetch_branch`), `crates/ordin-catalogue/src/repos.rs`, `crates/ordin-projects/src/lib.rs` (`GIT_NETWORK_TIMEOUT`), libgit2 1.9 (`streams/socket.c`, `transports/winhttp.c`).
+
+*Found by reading:* no fetch of this service had a time limit. libgit2 waits for a host without end; its own limits are process-wide, need an `unsafe` call, and are not read by its Windows HTTPS transport. A host that took the connection and then sent nothing held the fetch loop, and every repository after it, until the connection ended.
+
+- **CAT-FT-1 The silence limit.** Every fetch or clone of this service runs on a blocking thread and is given up once nothing has arrived for `CatalogueConfig.silence_limit`; the desktop program passes `GIT_NETWORK_TIMEOUT` (120 s, ProjectService.md *Configuration*). What has arrived is read from the `transfer_progress` callback; the wait also covers the connection and the credentials callback. There is no limit on the whole download: one that keeps arriving is waited for, and once every object has arrived the limit no longer applies. Giving up is `FetchResult::Unreachable` with `CAT_UNREACHABLE`, as for any host that cannot be reached: the repository's row and clone stay as they were, the interval grows by §C6, and the next tick tries again. The callback then answers `false`, so the abandoned download ends as soon as the host sends anything, or when the connection ends.
+
+| Condition | Error | Code | Behaviour |
+|---|---|---|---|
+| The host sends nothing for `silence_limit` | `Err(retryable)` | `CAT_UNREACHABLE` | as an unreachable repository |
+
+```gherkin
+Feature: Catalogue Service — a host that sends nothing (CAT-FT-1)
+  Scenario: Error path — the connection is taken and nothing follows
+    Given a team source on a host that takes the connection and sends nothing
+    When it is fetched
+    Then the fetch ends after the silence limit with CAT_UNREACHABLE
+  Scenario: Edge case — a slow download
+    Given a download that lasts longer than the silence limit and keeps arriving
+    When it runs
+    Then it is not given up
+```
+
+**Gaps:** None.

@@ -23,6 +23,7 @@
 //! - **C-92**: every uncertain host reply is read as [`BranchReviewStatus::CannotTell`].
 #![forbid(unsafe_code)]
 
+mod arrivals;
 mod checks;
 mod clone;
 mod editor;
@@ -59,6 +60,7 @@ mod tests;
 
 use std::time::Duration;
 
+pub use arrivals::{unless_silent, Arrivals};
 pub use error::{GithubError, ProjectError, ALL_CODES};
 pub use ordin_rules::CommandOrigin;
 pub use ordin_types::domain::{

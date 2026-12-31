@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use ordin_agent_model::{RepositoryRef, SourceScope, BUNDLED_REPOSITORY_ID};
 use ordin_format_plugins::FormatId;
 use ordin_organisation_profile::{AgentCatalogueSection, AgentRepositoryEntry, RepositoryFormat};
-use ordin_projects::{GithubError, RepoPermission};
+use ordin_projects::{unless_silent, Arrivals, GithubError, RepoPermission};
 use ordin_types::domain::agents::{
     AgentFormat, AgentRepository, AgentRepositoryState, PartKind, RepositorySource,
 };
@@ -560,10 +560,6 @@ impl CatalogueService {
             };
             return self.read_head(row, head).await;
         }
-        let github = Arc::clone(&self.inner.deps.github);
-        let handle = tokio::runtime::Handle::current();
-        let (host, branch) = (row.host.clone(), row.protected_branch.clone());
-        let path = PathBuf::from(&row.clone_path);
         // SPEC-GAP-7: CAT-TA-2 fetches a team source from its Git host. A workspace a team server
         // carries has none: its agents are read from this computer's copy of it.
         let mirror = match (&row.team_folder, self.inner.team_mirrors.get()) {
@@ -582,35 +578,60 @@ impl CatalogueService {
             Some(lock) => Some(lock.lock().await),
             None => None,
         };
-        let fetched = tokio::task::spawn_blocking(move || {
-            let credentials = || {
-                handle
-                    .block_on(github.git_credentials(&host))
-                    .map(|c| (c.username, c.token.expose().to_owned()))
-                    .map_err(credential_failure)
-            };
-            git::fetch_branch(&path, &url, &branch, &credentials)
-        })
-        .await;
+        let path = PathBuf::from(&row.clone_path);
+        let fetched = self
+            .fetch_head(path, url, &row.host, &row.protected_branch)
+            .await;
         let head = match fetched {
-            Ok(Ok(head)) => head,
-            Ok(Err(GitFailure::SignIn)) => {
+            Ok(head) => head,
+            Err(GitFailure::SignIn) => {
                 return FetchRun {
                     result: FetchResult::SignInNeeded,
                     commit: None,
                     code: Some("CAT_SIGN_IN_NEEDED"),
                 }
             }
-            Ok(Err(GitFailure::Unreachable(_))) => {
+            Err(GitFailure::Unreachable(_)) => {
                 return FetchRun {
                     result: FetchResult::Unreachable,
                     commit: None,
                     code: Some("CAT_UNREACHABLE"),
                 }
             }
-            Ok(Err(GitFailure::Other(_))) | Err(_) => return refused("CAT_FETCH_FAILED"),
+            Err(GitFailure::Other(_)) => return refused("CAT_FETCH_FAILED"),
         };
         self.read_head(row, head).await
+    }
+
+    /// Fetches one branch into the clone at `path` and answers its head. A host that sends nothing for
+    /// the limit is unreachable; a slow download that keeps arriving is waited for.
+    // spec: ordin-desktop/components/CatalogueService#CAT-FT-1
+    pub(crate) async fn fetch_head(
+        &self,
+        path: PathBuf,
+        url: String,
+        host: &str,
+        branch: &str,
+    ) -> Result<String, GitFailure> {
+        let github = Arc::clone(&self.inner.deps.github);
+        let handle = tokio::runtime::Handle::current();
+        let (host, branch) = (host.to_owned(), branch.to_owned());
+        let limit = self.inner.config.silence_limit;
+        let fetched = unless_silent(limit, Arrivals::default(), move |arrivals| {
+            let credentials = || {
+                handle
+                    .block_on(github.git_credentials(&host))
+                    .map(|c| (c.username, c.token.expose().to_owned()))
+                    .map_err(credential_failure)
+            };
+            git::fetch_branch(&path, &url, &branch, &arrivals, &credentials)
+        })
+        .await;
+        match fetched {
+            Ok(Some(head)) => head,
+            Ok(None) => Err(GitFailure::Unreachable("the host sent nothing".to_owned())),
+            Err(e) => Err(GitFailure::Other(e.to_string())),
+        }
     }
 
     /// §C3–§C5: the head a fetch found, checked and ingested.
@@ -934,34 +955,22 @@ impl CatalogueService {
             git::create_private_folder(parent)
                 .map_err(|e| CatalogueError::fetch_failed(e.to_string()))?;
         }
-        let handle = tokio::runtime::Handle::current();
-        let (github2, host2, repo2, branch2, path2) = (
-            Arc::clone(github),
-            host.clone(),
-            repository.clone(),
-            branch.clone(),
-            path.clone(),
-        );
-        let fetched = tokio::task::spawn_blocking(move || {
-            let credentials = || {
-                handle
-                    .block_on(github2.git_credentials(&host2))
-                    .map(|c| (c.username, c.token.expose().to_owned()))
-                    .map_err(credential_failure)
-            };
-            let head = git::fetch_branch(
-                &path2,
-                &git::remote_url(&host2, &repo2),
-                &branch2,
-                &credentials,
-            )?;
-            git::read_commit_tree(&path2, &head).map_err(|e| match e {
-                git::TreeFailure::TooLarge => GitFailure::Other("tree too large".to_owned()),
-                git::TreeFailure::Other(m) => GitFailure::Other(m),
-            })
-        })
-        .await
-        .map_err(|e| CatalogueError::fetch_failed(e.to_string()))?;
+        let url = git::remote_url(&host, &repository);
+        let fetched = match self.fetch_head(path.clone(), url, &host, &branch).await {
+            Ok(head) => {
+                let from = path.clone();
+                tokio::task::spawn_blocking(move || git::read_commit_tree(&from, &head))
+                    .await
+                    .map_err(|e| CatalogueError::fetch_failed(e.to_string()))?
+                    .map_err(|e| match e {
+                        git::TreeFailure::TooLarge => {
+                            GitFailure::Other("tree too large".to_owned())
+                        }
+                        git::TreeFailure::Other(m) => GitFailure::Other(m),
+                    })
+            }
+            Err(failure) => Err(failure),
+        };
         let cleanup = |path: &PathBuf| {
             let _ = std::fs::remove_dir_all(path);
         };

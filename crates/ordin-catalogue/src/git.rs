@@ -48,6 +48,7 @@ pub(crate) fn fetch_branch(
     path: &Path,
     url: &str,
     branch: &str,
+    arrivals: &ordin_projects::Arrivals,
     credentials: &CredentialFn<'_>,
 ) -> Result<String, GitFailure> {
     let other = |e: git2::Error| GitFailure::Other(e.message().to_owned());
@@ -92,6 +93,7 @@ pub(crate) fn fetch_branch(
             });
         }
     }
+    callbacks.transfer_progress(|stats| arrivals.note(&stats));
     let mut options = FetchOptions::new();
     options.remote_callbacks(callbacks);
     let refspec = format!("+refs/heads/{branch}:refs/remotes/origin/{branch}");
