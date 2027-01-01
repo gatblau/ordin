@@ -13,6 +13,7 @@ use std::future::Future;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
+use std::sync::atomic::{AtomicU16, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -134,12 +135,23 @@ pub fn settings(address: IpAddr, port: u16) -> ListenSettings {
 }
 
 /// A loopback port nothing listens on at the time of the call.
+///
+/// Each call in a test program gives another port, below the range the operating system hands out by
+/// itself (from 32768 on Linux, 49152 on Windows and macOS). A port a test has closed is therefore
+/// not taken by another test or by a database container starting next to it.
 pub fn free_port() -> u16 {
-    std::net::TcpListener::bind("127.0.0.1:0")
-        .expect("bind")
-        .local_addr()
-        .expect("addr")
-        .port()
+    const FIRST: u16 = 20_000;
+    const COUNT: u16 = 12_000;
+    static NEXT: AtomicU16 = AtomicU16::new(0);
+    let start = (std::process::id() % u32::from(COUNT)) as u16;
+    for _ in 0..COUNT {
+        let step = NEXT.fetch_add(1, Ordering::Relaxed) % COUNT;
+        let port = FIRST + (start + step) % COUNT;
+        if std::net::TcpListener::bind((loopback(), port)).is_ok() {
+            return port;
+        }
+    }
+    panic!("no free port");
 }
 
 pub fn loopback() -> IpAddr {
