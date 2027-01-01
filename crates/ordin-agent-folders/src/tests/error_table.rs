@@ -262,7 +262,22 @@ async fn datastore_busy_or_locked() {
     let error = fx.afm.create(instance(10)).await.unwrap_err();
     assert_eq!(error, AfmError::DatastoreFailed { retryable: true });
     check(&error, "AFM_DATASTORE_FAILED", true);
+    assert!(
+        !fx.root
+            .join("agents")
+            .join(instance(10).to_string())
+            .exists(),
+        "the folders it made are removed"
+    );
+
+    // The disk work is done before the lock is asked for: one that fails is told at once, while the
+    // other writer still holds the database (FileService.md FS-WR-5).
+    let blocked = instance(12);
+    std::fs::write(fx.root.join("agents").join(blocked.to_string()), b"x").unwrap();
+    let error = fx.afm.create(blocked).await.unwrap_err();
+    assert_eq!(error, AfmError::IoFailed { retryable: true });
     sqlx::query("ROLLBACK").execute(&mut *holder).await.unwrap();
+    fx.afm.create(instance(10)).await.unwrap();
 }
 
 // Row: other datastore failure.

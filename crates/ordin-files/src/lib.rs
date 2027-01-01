@@ -105,6 +105,12 @@ pub const MACOS_SF_DATALESS: u32 = 0x4000_0000;
 pub const WINDOWS_RECALL_ON_DATA_ACCESS: u32 = 0x0040_0000;
 /// 500 ms per path.
 pub const WATCH_DEBOUNCE: Duration = Duration::from_millis(500);
+/// FS-WR-2: the first pause before a change that could not be recorded is tried again.
+pub const WATCH_RETRY_FIRST: Duration = Duration::from_secs(1);
+/// FS-WR-2: the longest pause between two tries.
+pub const WATCH_RETRY_LONGEST: Duration = Duration::from_secs(30);
+/// FS-WR-3: further tries before the paths are left to the next start's rescan.
+pub const WATCH_RETRY_TRIES: u32 = 20;
 /// One line in the search dialog.
 pub const SNIPPET_CHARS: usize = 160;
 /// WR-FileTree `MAX_FILE_BYTES`.

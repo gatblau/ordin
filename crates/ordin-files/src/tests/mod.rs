@@ -14,5 +14,6 @@ mod moving;
 mod moving_entry;
 mod run_undo;
 mod support;
+mod watch_retry;
 mod workfolder;
 mod written;

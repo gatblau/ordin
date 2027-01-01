@@ -235,55 +235,41 @@ impl AgentFolderManager {
         else {
             return Err(AfmError::RootUnwritable);
         };
-        let mut tx = Tx::begin(&self.store)
-            .await
-            .map_err(failed("begin_create"))?;
-        let existing = tx
-            .fetch_optional(
-                "SELECT state FROM agent_folders WHERE agent_instance_id = $1{uuid}",
-                &[Arg::text(id)],
-            )
-            .await
-            .map_err(failed("select_state"))?;
-        if let Some(row) = existing {
-            match row.text(0).map_err(failed("select_state"))?.as_str() {
-                "removed" => {
-                    tx.execute(
-                        "DELETE FROM agent_folders WHERE agent_instance_id = $1{uuid}",
-                        &[Arg::text(id)],
-                    )
-                    .await
-                    .map_err(failed("delete_removed"))?;
-                }
-                _ => return Err(AfmError::FolderExists { id }),
-            }
-        }
-        tx.execute(
-            "INSERT INTO agent_folders (agent_instance_id, folder_path, meta_path, state, created_at) \
-             VALUES ($1{uuid}, $2, $3, 'created', $4{ts})",
-            &[
-                Arg::text(id),
-                Arg::text(folder_text),
-                Arg::text(meta_text),
-                Arg::text(created_at.to_wire()),
-            ],
+        let existing = db::fetch_optional(
+            &self.store,
+            "SELECT state FROM agent_folders WHERE agent_instance_id = $1{uuid}",
+            &[Arg::text(id)],
         )
         .await
-        .map_err(failed("insert_agent_folder"))?;
-        // An I/O failure drops `tx` (rolling the row back) and removes what was created.
-        let created = {
+        .map_err(failed("select_state"))?;
+        if let Some(row) = existing {
+            if row.text(0).map_err(failed("select_state"))? != "removed" {
+                return Err(AfmError::FolderExists { id });
+            }
+        }
+        // The folders come before the transaction, so a slow disk keeps no other writer waiting.
+        // spec: ordin-desktop/components/FileService#FS-WR-5
+        let made = {
             let (instance_dir, folder, meta) =
                 (instance_dir.clone(), folder_path.clone(), meta_path.clone());
             tokio::task::spawn_blocking(move || create_dirs(&instance_dir, &folder, &meta))
                 .await
                 .map_err(|_| AfmError::io())?
-        };
-        if let Err(failure) = created {
-            return Err(match failure {
-                CreateFailure::NotEmpty => AfmError::FolderExists { id },
-                CreateFailure::Io => AfmError::io(),
-            });
         }
+        .map_err(|failure| match failure {
+            CreateFailure::NotEmpty => AfmError::FolderExists { id },
+            CreateFailure::Io => AfmError::io(),
+        })?;
+        let tx = match self
+            .insert_created(id, folder_text, meta_text, created_at)
+            .await
+        {
+            Ok(tx) => tx,
+            Err(error) => {
+                let _ = tokio::task::spawn_blocking(move || remove_made(&made)).await;
+                return Err(error);
+            }
+        };
         tx.commit().await.map_err(failed("commit_create"))?;
         self.record(
             "agent_folder_created",
@@ -327,6 +313,38 @@ impl AgentFolderManager {
             self.lock_wait,
         )
         .await
+    }
+
+    /// Step 3's row, in a transaction still to be committed; a row in state `removed` is replaced.
+    async fn insert_created(
+        &self,
+        id: AgentInstanceId,
+        folder: &str,
+        meta: &str,
+        created_at: Timestamp,
+    ) -> Result<Tx, AfmError> {
+        let mut tx = Tx::begin(&self.store)
+            .await
+            .map_err(failed("begin_create"))?;
+        tx.execute(
+            "DELETE FROM agent_folders WHERE agent_instance_id = $1{uuid} AND state = 'removed'",
+            &[Arg::text(id)],
+        )
+        .await
+        .map_err(failed("delete_removed"))?;
+        tx.execute(
+            "INSERT INTO agent_folders (agent_instance_id, folder_path, meta_path, state, created_at) \
+             VALUES ($1{uuid}, $2, $3, 'created', $4{ts})",
+            &[
+                Arg::text(id),
+                Arg::text(folder),
+                Arg::text(meta),
+                Arg::text(created_at.to_wire()),
+            ],
+        )
+        .await
+        .map_err(failed("insert_agent_folder"))?;
+        Ok(tx)
     }
 
     /// Step 5. Deletes the agent folder and its meta folder; refused while any lease is held.
@@ -440,8 +458,12 @@ enum CreateFailure {
 }
 
 /// Step 3's directories (mode `0700`). `folder/` must be empty or absent. On a failure the
-/// directories this call made are removed again.
-fn create_dirs(instance_dir: &Path, folder: &Path, meta: &Path) -> Result<(), CreateFailure> {
+/// directories this call made are removed again; on success they are returned, outermost first.
+fn create_dirs(
+    instance_dir: &Path,
+    folder: &Path,
+    meta: &Path,
+) -> Result<Vec<PathBuf>, CreateFailure> {
     match std::fs::symlink_metadata(folder) {
         Ok(found) => {
             let empty = found.file_type().is_dir()
@@ -456,7 +478,7 @@ fn create_dirs(instance_dir: &Path, folder: &Path, meta: &Path) -> Result<(), Cr
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
         Err(_) => return Err(CreateFailure::Io),
     }
-    let mut made: Vec<&Path> = Vec::new();
+    let mut made: Vec<PathBuf> = Vec::new();
     let result = [instance_dir, folder, meta]
         .into_iter()
         .try_for_each(|dir| {
@@ -464,14 +486,19 @@ fn create_dirs(instance_dir: &Path, folder: &Path, meta: &Path) -> Result<(), Cr
                 return Ok(());
             }
             make_private_dir_all(dir)?;
-            made.push(dir);
+            made.push(dir.to_path_buf());
             Ok::<(), std::io::Error>(())
         });
     if result.is_err() {
-        for dir in made.into_iter().rev() {
-            let _ = remove_tree(dir);
-        }
+        remove_made(&made);
         return Err(CreateFailure::Io);
     }
-    Ok(())
+    Ok(made)
+}
+
+/// Removes the directories a failed `create` made, innermost first.
+fn remove_made(made: &[PathBuf]) {
+    for dir in made.iter().rev() {
+        let _ = remove_tree(dir);
+    }
 }

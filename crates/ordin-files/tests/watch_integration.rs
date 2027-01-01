@@ -298,3 +298,47 @@ async fn a_folder_removed_is_reported() {
     );
     s.service.shutdown().await;
 }
+
+/// FS-WR-1: another writer holds the database past its 5 s limit while files change; once it is
+/// free the changes are recorded and told, with no restart.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_change_made_while_the_database_is_locked_is_recorded_when_it_is_free() {
+    let s = stack().await;
+    let (place, root, mut changes) = watched(&s, &[("rates.md", b"ten")]).await;
+    let pool = s.store.sqlite().expect("SQLite");
+    let mut holder = pool.acquire().await.unwrap();
+    sqlx::query("BEGIN IMMEDIATE")
+        .execute(&mut *holder)
+        .await
+        .unwrap();
+    std::fs::write(root.join("rates.md"), b"eleven").unwrap();
+    std::fs::create_dir(root.join("new")).unwrap();
+    std::fs::write(root.join("new/plan.md"), b"kestrel").unwrap();
+    // The debounce, the 5 s limit, and time for the first try to have failed.
+    let while_locked = gather(&mut changes, Duration::from_secs(8)).await;
+    assert!(while_locked.is_empty(), "{while_locked:?}");
+    sqlx::query("ROLLBACK").execute(&mut *holder).await.unwrap();
+    drop(holder);
+
+    let mut seen = Vec::new();
+    let until = tokio::time::Instant::now() + Duration::from_secs(20);
+    while seen.len() < 3 {
+        let change = tokio::time::timeout_at(until, changes.recv())
+            .await
+            .unwrap_or_else(|_| panic!("only {seen:?} came"))
+            .unwrap();
+        seen.push((change.path, change.change));
+    }
+    seen.sort_by(|a, b| a.0.cmp(&b.0));
+    assert_eq!(
+        seen,
+        [
+            ("new/".to_owned(), PlaceChangeKind::Created),
+            ("new/plan.md".to_owned(), PlaceChangeKind::Created),
+            ("rates.md".to_owned(), PlaceChangeKind::Modified),
+        ]
+    );
+    let found = s.service.search(&[place.id], "kestrel", 5).await.unwrap();
+    assert_eq!(found.hits.len(), 1);
+    s.service.shutdown().await;
+}

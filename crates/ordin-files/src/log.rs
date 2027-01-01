@@ -88,6 +88,28 @@ pub(crate) fn watch_failed(place_id: PlaceId, error_class: &'static str) {
     );
 }
 
+/// FS-WR-1: a change that could not be recorded at first is recorded now.
+// spec: ordin-desktop/components/FileService#FS-WR-1
+pub(crate) fn watch_recovered(place_id: PlaceId, tries: u32) {
+    tracing::info!(
+        component = COMPONENT,
+        place_id = place_id.to_string().as_str(),
+        tries,
+        "watch_recovered"
+    );
+}
+
+/// FS-WR-3: the changes are left to the next start's rescan.
+// spec: ordin-desktop/components/FileService#FS-WR-3
+pub(crate) fn watch_given_up(place_id: PlaceId, tries: u32) {
+    tracing::warn!(
+        component = COMPONENT,
+        place_id = place_id.to_string().as_str(),
+        tries,
+        "watch_given_up"
+    );
+}
+
 pub(crate) fn file_version_written(
     place_id: PlaceId,
     version: u32,

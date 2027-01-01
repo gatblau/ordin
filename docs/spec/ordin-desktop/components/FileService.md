@@ -305,6 +305,8 @@ impl AgentFolderManager {
 | `INDEX_TEXT_BYTES` | first 1 MiB of extracted text per file | *assumed here*: bounds the index at 100,000 files |
 | `INDEX_MAX_SOURCE_BYTES` | files above 50 MiB are indexed by name only | *assumed here* |
 | `WATCH_DEBOUNCE` | 500 ms per path | *assumed here* |
+| `WATCH_RETRY_FIRST`, `WATCH_RETRY_LONGEST` | 1 s, doubling to at most 30 s, between two tries to record a change | *chosen here* (FS-WR-2) |
+| `WATCH_RETRY_TRIES` | 20 more tries, about 8 minutes of pauses | *chosen here* (FS-WR-3) |
 | `SNIPPET_CHARS` | 160 characters around the first match | *assumed here*; one line in the search dialog |
 | `WF_MAX_FILE_BYTES` | 10,485,760 bytes | 07 *Scale* (agent profile) |
 | `WF_MAX_PATH_CHARS` | 1,024 | |
@@ -2406,5 +2408,44 @@ Feature: A new document (FS-ND-1 to FS-ND-4)
 
 - **Security:** the path is confined to its place as in step 4.1; the log holds the place's id and no name.
 - **Performance:** under 100 ms at p95 in a place of 10,000 files.
+
+**Gaps:** None.
+
+## Amendment 2027-01-01 — A folder change that could not be recorded is tried again (FS-WR-1 to FS-WR-5) (Approved)
+
+> **Status:** Approved by the user 2027-01-01 ("yes, fix the missed folder changes"). Amends Internal Logic 5.2. Counterpart: AgentFolderManager.md *Internal Logic* 3. Evidence read: `crates/ordin-files/src/watch.rs` (`flush_ready`, `process_batch`), `index.rs` (`index_changed_file`, `rescan_covering`); `crates/ordin-journal/src/datastore.rs` (`SQLITE_BUSY_TIMEOUT`); `crates/ordin-agent-folders/src/manager.rs` (`create`).
+
+Before this amendment a change whose record failed, for example because another writer held the database for longer than its 5 s limit, was logged and then unknown until the next start's rescan.
+
+- **FS-WR-1 Kept and tried again.** When a batch of ready paths of a place fails with `FILE_DATASTORE_UNAVAILABLE`, its paths are kept and recorded later. Any other failure is logged as `watch_failed` and not tried again.
+- **FS-WR-2 When.** The first new try is after `WATCH_RETRY_FIRST`; each pause is twice the one before, up to `WATCH_RETRY_LONGEST`. Paths of the same place that become ready meanwhile join the kept ones, so the two halves of a rename stay in one batch; they start the count of tries again and do not change the pause. Other places do not wait for it. `shutdown` makes one last try at once.
+- **FS-WR-3 The limit.** After `WATCH_RETRY_TRIES` further tries the paths are dropped. The next start's rescan (step 5.3) finds the change.
+- **FS-WR-4 A batch that failed part way.** A new try looks at the disk again and records only what is not recorded. A folder the failed try had already put in the index is still walked as new, so the files in it are found. A folder's own change (FS-FO-9) is sent once. A file that cannot be read, or has just gone, is left out and does not stop the other paths of its batch, as in step 5.3.
+- **FS-WR-5 No disk work inside the lock.** The Agent Folder Manager makes an agent's folders before it opens its transaction. It was the one write that kept the database locked while it waited for the disk as an agent was added.
+
+Log events, with no path: `watch_failed` (warn) at the first failure of a batch and not at each try, `watch_recovered {place_id, tries}` (info) when a later try succeeds, `watch_given_up {place_id, tries}` (warn) at the limit.
+
+| Condition | Status | Code | Response Body |
+|---|---|---|---|
+| The database is busy or cannot be reached while a change is recorded | tried again | `FILE_DATASTORE_UNAVAILABLE` | — (logged; nobody is waiting for an answer) |
+
+Example: another writer holds the database from 10:00:00 to 10:00:07. "rates.md" is saved at 10:00:01. The first try fails at about 10:00:06, the next starts at about 10:00:07, and the change is sent to subscribers then.
+
+```gherkin
+Feature: A folder change that could not be recorded (FS-WR-1 to FS-WR-5)
+  Scenario: Happy path — the database is free again
+    Given another writer holds the database for longer than its 5 s limit
+    When a file is saved in a watched folder, and the other writer then ends
+    Then the change is recorded and sent without a restart
+  Scenario: Edge case — a new folder is recorded and one of its files is not
+    When the batch is tried again
+    Then every file of the folder is in the index, each Created is sent once, and the folder's own Created is sent once
+  Scenario: Error path — the database stays unreachable
+    When WATCH_RETRY_TRIES further tries have failed
+    Then the paths are dropped and watch_given_up is logged once
+```
+
+- **Performance:** at most one try per place and pause; the kept paths are held in memory once each.
+- **Security:** nothing new is stored or shown; the log holds the place's id and a count.
 
 **Gaps:** None.
