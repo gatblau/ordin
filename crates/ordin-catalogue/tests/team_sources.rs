@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use ordin_catalogue::{
-    AddRepositoryInput, AgentRepositoryRef, ProbeRepositoryInput, TeamAgentSource,
+    AddRepositoryInput, AgentRepositoryRef, FetchResult, ProbeRepositoryInput, TeamAgentSource,
 };
 use ordin_journal::{ApplyMode, Datastore, DatastoreConfig, MigrationRegistry, MIGRATIONS};
 use ordin_types::domain::agents::{AgentFormat, AgentRepositoryState, PartKind, RepositorySource};
@@ -691,4 +691,37 @@ async fn a_server_carried_workspaces_agents_are_read_from_its_local_copy() {
 
 fn tempfile_dir() -> PathBuf {
     std::env::temp_dir().join(format!("ordin-cat-mirror-{}", uuid::Uuid::now_v7()))
+}
+
+// A host that takes the connection and then sends nothing.
+// spec: ordin-desktop/components/CatalogueService#CAT-FT-1
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_silent_host_is_given_up() {
+    let env = Env::new(&[]).await;
+    let silent = std::net::TcpListener::bind("127.0.0.1:0").expect("a silent host");
+    let at = format!(
+        "http://{}/agents.git",
+        silent.local_addr().expect("address")
+    );
+    env.service
+        .install_team_mirrors(std::sync::Arc::new(OneMirror {
+            host: "github.com".into(),
+            at: at.into(),
+        }));
+    // The source is kept, not yet read; its next fetch says why.
+    let repo = env
+        .service
+        .add_team_source(source("acme", "legal", "k"))
+        .await
+        .expect("the team source");
+    assert_eq!(repo.state, AgentRepositoryState::Named);
+    let started = std::time::Instant::now();
+    let outcomes = env.service.fetch_now(Some(repo.id)).await.expect("a fetch");
+    let spent = started.elapsed();
+    assert_eq!(outcomes[0].result, FetchResult::Unreachable);
+    assert!(
+        spent >= SILENCE_LIMIT && spent < SILENCE_LIMIT * 3,
+        "{spent:?}"
+    );
 }

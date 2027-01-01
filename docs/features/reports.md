@@ -2,7 +2,7 @@
 
 **Agents show data as tables, charts and key figures, and every number shows where it came from.**
 
-Category: [Automation](README.md#automation) · Status: In ordin 0.2.1
+Category: [Automation](README.md#automation) · Status: In ordin 0.2.2
 
 ## What you get
 

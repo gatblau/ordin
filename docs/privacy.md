@@ -12,7 +12,7 @@ ordin keeps its working data in one folder on your computer (on macOS,
 
 ## What ordin sends
 
-- **No telemetry.** ordin 0.2.1 sends no usage data of its own, exports no metrics and sends no
+- **No telemetry.** ordin 0.2.2 sends no usage data of its own, exports no metrics and sends no
   traces (design assumption A-10).
 - **Update check.** To look for a new version, ordin asks the update feed address it was built with for a
   small description of the latest version.
@@ -32,7 +32,7 @@ ordin keeps its working data in one folder on your computer (on macOS,
 - A shared [architecture register](features/architecture-register.md) goes to the repository you choose.
 - When you [connect LeanIX](features/leanix.md), you sign in in a window ordin opens. That window keeps the
   sign-in on your computer until you disconnect.
-- Email isn't part of ordin 0.2.1.
+- Email isn't part of ordin 0.2.2.
 
 ## Still to write
 

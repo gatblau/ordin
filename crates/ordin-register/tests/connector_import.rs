@@ -6,8 +6,8 @@ use std::time::{Duration, Instant};
 
 use ordin_mcp_front::{ServerName, ToolKey};
 use ordin_register::{
-    ConnectorBatch, ConnectorDone, ConnectorPicks, ConnectorPreview, ElementDetail, ElementOut,
-    Pick, Register, RegisterError, SearchRequest,
+    ConnectorBatch, ConnectorDone, ConnectorPicks, ConnectorPreview, DeleteWhat, ElementDetail,
+    ElementOut, Pick, Register, RegisterError, SearchRequest,
 };
 use ordin_types::domain::register::rules::linked_id;
 use ordin_types::domain::register::{ConnectorName, DraftState, Provenance, Tier};
@@ -539,6 +539,13 @@ async fn gone_at_the_source() {
     };
     let preview = read(&rig.service, left()).await;
     assert_eq!((preview.gone_elements, preview.gone_relations), (1, 1));
+    // The two relations of the element, which go with it.
+    assert_eq!(preview.gone_with, 2);
+    let what = DeleteWhat::Items {
+        ids: vec![id("a1")],
+    };
+    let count = rig.service.count_deletion(what).await.unwrap();
+    assert_eq!((count.elements, count.relations), (1, 2));
     let names: Vec<&str> = preview.gone.iter().map(|g| g.name.as_str()).collect();
     assert_eq!(names, ["Billing", "Ledger uses Queue"]);
     // Nothing goes unless it is named, and it is listed again.

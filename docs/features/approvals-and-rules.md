@@ -2,7 +2,7 @@
 
 **Every action that reaches other people or can't be undone waits for you. Rules are enforced by fixed code, not by an AI model.**
 
-Category: [Trust and safety](README.md#trust-and-safety) · Status: In ordin 0.2.1
+Category: [Trust and safety](README.md#trust-and-safety) · Status: In ordin 0.2.2
 
 ## What you get
 

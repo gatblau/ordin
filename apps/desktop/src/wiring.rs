@@ -1367,6 +1367,7 @@ impl ModuleRunner {
                 root: self.data_root().join("catalogue"),
                 bundled_catalogue: self.inputs.bundled_catalogue.clone(),
                 ordin_version: env!("CARGO_PKG_VERSION").to_owned(),
+                silence_limit: ordin_projects::GIT_NETWORK_TIMEOUT,
             },
         );
         self.modules.catalogue = Some(Arc::new(catalogue));

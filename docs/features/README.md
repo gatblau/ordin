@@ -4,8 +4,8 @@ Each feature has its own short card. Cards are grouped by category below.
 
 **Status** on each card says how far the feature has got:
 
-- **In ordin 0.2.1**: in the app you can [download](https://github.com/gatblau/ordin-releases/releases) for macOS (Apple silicon) and Windows. A note after the status names what it needs, or any part of the card that isn't in this version.
-- **Designed**: described in the [design](../design/ordin-desktop/) and the [clickable prototype](../design/ordin-desktop/user-interface.html). Not in ordin 0.2.1, though parts may already be built in this repository.
+- **In ordin 0.2.2**: in the app you can [download](https://github.com/gatblau/ordin-releases/releases) for macOS (Apple silicon) and Windows. A note after the status names what it needs, or any part of the card that isn't in this version.
+- **Designed**: described in the [design](../design/ordin-desktop/) and the [clickable prototype](../design/ordin-desktop/user-interface.html). Not in ordin 0.2.2, though parts may already be built in this repository.
 
 ## Everyday use
 
@@ -111,7 +111,7 @@ Every card follows the same shape, so a reader knows where to look. Keep each ca
 
 **<One sentence: what it does for you.>**
 
-Category: [<Category>](README.md#<category>) · Status: In ordin 0.2.1 | Designed
+Category: [<Category>](README.md#<category>) · Status: In ordin 0.2.2 | Designed
 
 ## What you get
 - 3 to 5 short bullets, in plain words.

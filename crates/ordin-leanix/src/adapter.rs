@@ -82,6 +82,7 @@ impl LeanixAdapter {
     /// Checks the address, opens the sign-in window, checks the pass with one read and keeps the
     /// address through Identity (Internal Logic §3). The pass is never logged, echoed or returned.
     // spec: ordin-desktop/components/LeanixAdapter#SA-LX-9
+    // spec: ordin-desktop/components/LeanixAdapter#LXA-WS-2
     pub async fn connect(&self, page_address: &str) -> Result<LeanixWorkspace, LeanixError> {
         let site = LeanixSite::parse(page_address)?;
         let kept = self
@@ -162,6 +163,7 @@ impl LeanixAdapter {
 
     /// §3 steps 2 to 6, for `connect` and `sign_in_again`.
     /// The workspace is the one the page names; with `kept`, it must be that one.
+    // spec: ordin-desktop/components/LeanixAdapter#LXA-WS-2
     async fn sign_in_at(
         &self,
         page: &url::Url,
@@ -332,6 +334,7 @@ impl LeanixAdapter {
             }
         };
         let exp = jwt::exp_of(passes.pass.expose_secret());
+        // spec: ordin-desktop/components/LeanixAdapter#LXA-WS-4
         // The page may hold passes for another workspace too; they are never used for this one.
         let ours = passes.workspace.eq_ignore_ascii_case(&address.workspace);
         let (Some(expires_at), true) = (

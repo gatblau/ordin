@@ -2,7 +2,7 @@
 
 **Markdown reads as a formatted page, and can be the original of copies published elsewhere.**
 
-Category: [Documents](README.md#documents) · Status: In ordin 0.2.1
+Category: [Documents](README.md#documents) · Status: In ordin 0.2.2
 
 ## What you get
 

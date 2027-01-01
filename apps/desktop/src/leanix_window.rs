@@ -201,6 +201,7 @@ pub fn init_script(host: &str, workspace: &str) -> String {
         .replace("__UNREAD_AFTER__", &UNREAD_AFTER_MS.to_string())
 }
 
+// spec: ordin-desktop/components/OrdinDesktop#DSK-LX-4
 const INIT_SCRIPT: &str = r#"
 (function () {
   var HOST = __HOST__, WS = __WS__, SIG = __SIG__;

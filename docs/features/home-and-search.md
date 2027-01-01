@@ -2,7 +2,7 @@
 
 **See what needs you across all your workspaces, and find anything from one search box.**
 
-Category: [Everyday use](README.md#everyday-use) · Status: In ordin 0.2.1
+Category: [Everyday use](README.md#everyday-use) · Status: In ordin 0.2.2
 
 ## What you get
 

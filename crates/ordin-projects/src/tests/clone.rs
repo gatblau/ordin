@@ -347,6 +347,38 @@ async fn a_cancelled_clone_leaves_nothing() {
     f.service.cancel_clone(id).unwrap();
 }
 
+// A host that takes the connection and then sends nothing: libgit2 calls no callback, so only the limit
+// ends the clone. A clone the person stopped meanwhile is a stopped one, not a failed one.
+// spec: ordin-desktop/components/ProjectService#PRJ-CL-5
+#[tokio::test]
+async fn a_clone_from_a_silent_host_ends() {
+    for cancelled in [false, true] {
+        let f = fixture().await;
+        let h = hub(&f);
+        let silent = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        {
+            let mut tunables = lock(&f.service.tunables);
+            tunables.local_remote = Some(format!(
+                "http://{}/portal.git",
+                silent.local_addr().unwrap()
+            ));
+            tunables.network_timeout = Duration::from_millis(600);
+        }
+        let id = f.service.start_clone(ADDRESS, "main", None).await.unwrap();
+        if cancelled {
+            f.service.cancel_clone(id).unwrap();
+        }
+        let progress = ended(&f, id).await;
+        if cancelled {
+            assert_eq!(progress.state, CloneState::Cancelled);
+        } else {
+            assert_eq!(progress.state, CloneState::Failed);
+            assert_eq!(progress.error.unwrap().code(), "PROJ_REMOTE_UNREACHABLE");
+        }
+        assert!(leftovers(&h.parent).is_empty());
+    }
+}
+
 // spec: ordin-desktop/components/ProjectService#PRJ-CL-6
 #[tokio::test]
 async fn an_unknown_clone_is_unknown() {

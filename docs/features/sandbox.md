@@ -2,7 +2,7 @@
 
 **Code that agents write runs locked away from your files and the network, and your passwords never reach it.**
 
-Category: [Trust and safety](README.md#trust-and-safety) · Status: In ordin 0.2.1 for Python and shell scripts. JavaScript isn't in it
+Category: [Trust and safety](README.md#trust-and-safety) · Status: In ordin 0.2.2 for Python and shell scripts. JavaScript isn't in it
 
 ## What you get
 

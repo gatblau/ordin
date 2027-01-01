@@ -86,7 +86,10 @@ STATUS=$?
 # Whatever the result (and even when Playwright was cut short before its own teardown), ordin does not
 # stay running on the Windows machine: a running ordin.exe locks the file the next release build writes.
 # taskkill answers non-zero when nothing runs; that is the wanted state, so its status is not the run's.
-win_bash "taskkill //F //IM ordin.exe >/dev/null 2>&1; exit 0" || note "journeys: could not reach the Windows machine to stop ordin.exe"
+# The journeys start it through two scheduled tasks set for 23:59 (journeys/support/ordin.ts, runInDesktop). They
+# are deleted too, or Windows starts ordin again that night.
+win_bash "taskkill //F //IM ordin.exe >/dev/null 2>&1
+for task in ordin-journeys ordin-journeys-box; do schtasks //delete //tn \$task //f >/dev/null 2>&1; done; exit 0" || note "journeys: could not reach the Windows machine to stop ordin.exe"
 set -e
 
 rm -rf "$OUT" && mkdir -p "$OUT"

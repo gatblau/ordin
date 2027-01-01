@@ -2,7 +2,7 @@
 
 **Your knowledge pages are plain Markdown files in an open format, so other tools can read them and ordin can read theirs.**
 
-Category: [Context](README.md#context) · Status: In ordin 0.2.1 for your own pages. Reading other teams' folders isn't in it
+Category: [Context](README.md#context) · Status: In ordin 0.2.2 for your own pages. Reading other teams' folders isn't in it
 
 ## What you get
 

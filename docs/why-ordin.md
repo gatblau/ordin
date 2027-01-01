@@ -14,7 +14,7 @@ Agents do the work, you stay in charge, and no technical skills are needed.</p>
 
 The ideas behind **ordin**, where it fits beside the tools you already use, and an example of it at work. For the feature list, see [Features](features/README.md).
 
-> This page describes the whole design. **ordin 0.2.1** is the desktop app for macOS and Windows. It does not yet include email, Slack, Telegram, handovers, a server, hosted agents or knowledge agents.
+> This page describes the whole design. **ordin 0.2.2** is the desktop app for macOS and Windows. It does not yet include email, Slack, Telegram, handovers, a server, hosted agents or knowledge agents.
 
 ## The ideas behind ordin
 
@@ -87,7 +87,7 @@ Most work moves through several people. In **ordin**, what one person finishes i
 
 ## An example
 
-This shows **ordin** as designed. Email, handovers and the server are not in 0.2.1.
+This shows **ordin** as designed. Email, handovers and the server are not in 0.2.2.
 
 The quarterly supplier rate review. The new rates arrive as a spreadsheet in SharePoint and in suppliers' emails. The rates table lives in a Markdown document in GitHub, with a Confluence page and a Word copy published from it. The billing code holds the same rates, and each supplier needs a reply.
 

@@ -2,7 +2,7 @@
 
 **Read Confluence pages, give them to agents, and publish your documents as pages.**
 
-Category: [Documents](README.md#documents) · Status: In ordin 0.2.1
+Category: [Documents](README.md#documents) · Status: In ordin 0.2.2
 
 ## What you get
 

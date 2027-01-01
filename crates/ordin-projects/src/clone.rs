@@ -14,6 +14,7 @@ use git2::{
 };
 use ordin_types::domain::CredentialKind;
 
+use crate::arrivals::Arrivals;
 use crate::error::ProjectError;
 use crate::service::{lock, ProjectService};
 use crate::types::{CloneId, CloneProgress, CloneRemovalFacts, CloneState, RemoteBranches};
@@ -29,8 +30,6 @@ pub(crate) struct Clones {
 struct Entry {
     target: PathBuf,
     cancel: Arc<AtomicBool>,
-    /// Set with `cancel` when nothing arrived for `GIT_NETWORK_TIMEOUT`: a failure, not a stop.
-    stalled: AtomicBool,
     progress: Mutex<CloneProgress>,
     ended: Mutex<Option<Instant>>,
 }
@@ -397,7 +396,6 @@ impl ProjectService {
         let entry = Arc::new(Entry {
             target: target.clone(),
             cancel: Arc::new(AtomicBool::new(false)),
-            stalled: AtomicBool::new(false),
             progress: Mutex::new(CloneProgress {
                 state: CloneState::Running,
                 received_objects: 0,
@@ -483,20 +481,7 @@ impl ProjectService {
                 if partial.exists() && std::fs::remove_dir_all(&partial).is_err() {
                     crate::log::clone_cleanup_failed(id);
                 }
-                if entry.stalled.load(Ordering::SeqCst) {
-                    crate::log::clone_ended(
-                        id,
-                        "failed",
-                        Some("PROJ_REMOTE_UNREACHABLE"),
-                        objects,
-                        elapsed_ms,
-                    );
-                    entry.end(
-                        CloneState::Failed,
-                        None,
-                        Some(ProjectError::RemoteUnreachable),
-                    );
-                } else if entry.cancel.load(Ordering::SeqCst) {
+                if entry.cancel.load(Ordering::SeqCst) {
                     crate::log::clone_ended(id, "cancelled", None, objects, elapsed_ms);
                     entry.end(CloneState::Cancelled, None, None);
                 } else {
@@ -536,21 +521,27 @@ impl ProjectService {
                 partial.to_path_buf(),
                 token.clone(),
             );
-            // PRJ-CL-5: `GIT_NETWORK_TIMEOUT` with nothing received stops the attempt. libgit2's own read
-            // timeout is process-wide and `unsafe`, so the stall is watched from here instead.
-            let watchdog = tokio::spawn(watch_stall(entry.clone(), limit));
-            let result = crate::git::blocking(move || {
-                Ok(clone_once(
+            // PRJ-CL-5: `GIT_NETWORK_TIMEOUT` with nothing received ends the attempt, also when the host
+            // never sends a byte and the progress callback is never called.
+            let result = crate::unless_silent(limit, Arrivals::default(), move |arrivals| {
+                clone_once(
                     &step_route,
                     offered.as_deref(),
                     &entry_for,
+                    &arrivals,
                     &branch,
                     &origin,
                     &partial_for,
-                ))
+                )
             })
-            .await?;
-            watchdog.abort();
+            .await
+            .map_err(|e| {
+                crate::log::git_task_failed(e.is_panic());
+                ProjectError::GitFailed
+            })?;
+            let Some(result) = result else {
+                return Err(ProjectError::RemoteUnreachable);
+            };
             match result {
                 Ok(()) => return Ok(()),
                 Err(Failure::NeedsToken) if token.is_none() => {
@@ -770,6 +761,7 @@ fn clone_once(
     route: &Route,
     token: Option<&str>,
     entry: &Entry,
+    arrivals: &Arrivals,
     branch: &str,
     origin: &str,
     partial: &Path,
@@ -782,7 +774,7 @@ fn clone_once(
         progress.received_objects = stats.received_objects() as u64;
         progress.total_objects = stats.total_objects() as u64;
         progress.received_bytes = stats.received_bytes() as u64;
-        !cancel.load(Ordering::SeqCst)
+        arrivals.note(&stats) && !cancel.load(Ordering::SeqCst)
     });
     let mut options = FetchOptions::new();
     options.remote_callbacks(remote_callbacks);
@@ -800,28 +792,6 @@ fn clone_once(
     repo.remote_set_url("origin", origin)
         .map_err(|_| Failure::Error(ProjectError::GitFailed))?;
     Ok(())
-}
-
-/// Stops a clone through its progress callback once nothing has arrived for `limit`.
-async fn watch_stall(entry: Arc<Entry>, limit: Duration) {
-    let step = (limit / 4).max(Duration::from_millis(10));
-    let mut last = (u64::MAX, u64::MAX);
-    let mut since = Instant::now();
-    loop {
-        tokio::time::sleep(step).await;
-        let now = {
-            let progress = lock(&entry.progress);
-            (progress.received_objects, progress.received_bytes)
-        };
-        if now != last {
-            last = now;
-            since = Instant::now();
-        } else if since.elapsed() >= limit {
-            entry.stalled.store(true, Ordering::SeqCst);
-            entry.cancel.store(true, Ordering::SeqCst);
-            return;
-        }
-    }
 }
 
 impl Clones {

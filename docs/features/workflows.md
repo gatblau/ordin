@@ -2,7 +2,7 @@
 
 **Save a job's steps as a workflow, and it runs the same way next time.**
 
-Category: [Automation](README.md#automation) · Status: In ordin 0.2.1. Starting workflows from messages, files or events isn't in it
+Category: [Automation](README.md#automation) · Status: In ordin 0.2.2. Starting workflows from messages, files or events isn't in it
 
 ## What you get
 

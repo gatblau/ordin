@@ -2,7 +2,7 @@
 
 **When no agent fits, the agent builder makes one with you, in plain words.**
 
-Category: [Agents](README.md#agents) · Status: In ordin 0.2.1
+Category: [Agents](README.md#agents) · Status: In ordin 0.2.2
 
 ## What you get
 

@@ -1,7 +1,7 @@
 //! Watching places (FileService.md Internal Logic 1.3, 5.1, 5.2, 5a): one `notify` watcher per
 //! place root, a per-path debounce, and the start-up rescan.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -22,12 +22,56 @@ use crate::paths::{is_listing_path, is_temp_name, relative_to};
 use crate::service::{lock, FileService};
 use crate::types::{PlaceChange, PlaceChangeKind};
 use crate::versions::blocking;
-use crate::{MAX_FOLDER_DEPTH, WATCH_DEBOUNCE};
+use crate::{
+    MAX_FOLDER_DEPTH, WATCH_DEBOUNCE, WATCH_RETRY_FIRST, WATCH_RETRY_LONGEST, WATCH_RETRY_TRIES,
+};
 
 /// One path a watcher reported, relative to its place.
 pub(crate) struct WatchEvent {
     place_id: PlaceId,
     rel: String,
+}
+
+/// One place's paths that are ready to be recorded, or wait for a new try (FS-WR-1, FS-WR-2).
+#[derive(Default)]
+pub(crate) struct Kept {
+    pub(crate) paths: BTreeSet<String>,
+    seen: Seen,
+    /// Failures since the batch began; they set the pause.
+    pub(crate) failed: u32,
+    /// Tries since a path last joined; they set the limit.
+    pub(crate) tries: u32,
+    /// When to try again; `None` for a batch that was never tried.
+    pub(crate) next: Option<Instant>,
+}
+
+/// What the failed tries of a batch did before they stopped (FS-WR-4).
+#[derive(Default)]
+pub(crate) struct Seen {
+    /// Folders found new: their own row may be written while their files are not.
+    new_folders: BTreeSet<String>,
+    /// Folders already announced, and as what.
+    told: HashMap<String, Told>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Told {
+    Gone,
+    There,
+}
+
+impl Seen {
+    /// Notes that `folder` is announced as `what`; false when it already was.
+    fn tell(&mut self, folder: &str, what: Told) -> bool {
+        self.told.insert(folder.to_owned(), what) != Some(what)
+    }
+}
+
+/// The pause after the failure that follows `failed` earlier ones.
+pub(crate) fn retry_pause(failed: u32) -> Duration {
+    WATCH_RETRY_FIRST
+        .saturating_mul(2u32.saturating_pow(failed))
+        .min(WATCH_RETRY_LONGEST)
 }
 
 /// The watchers, the event pump and the background tasks of one service.
@@ -166,7 +210,7 @@ impl FileService {
             if service.settle_left_over(&left).await.is_err() {
                 tracing::warn!(component = crate::log::COMPONENT, "files.claims_left_open");
             }
-            let mut failed = std::collections::BTreeSet::new();
+            let mut failed = BTreeSet::new();
             for id in ids {
                 if let Err(error) = service.rescan_place(id).await {
                     log::watch_failed(id, error_class(&error));
@@ -236,6 +280,7 @@ impl FileService {
         mut stop: watch::Receiver<bool>,
     ) {
         let mut pending: HashMap<(PlaceId, String), Instant> = HashMap::new();
+        let mut kept: HashMap<PlaceId, Kept> = HashMap::new();
         let mut tick = tokio::time::interval(Duration::from_millis(100));
         loop {
             tokio::select! {
@@ -243,46 +288,103 @@ impl FileService {
                     pending.insert((event.place_id, event.rel), Instant::now());
                 }
                 _ = tick.tick() => {
-                    self.flush_ready(&mut pending, false).await;
+                    self.flush_ready(&mut pending, &mut kept, false).await;
                 }
                 _ = stop.changed() => {
                     while let Ok(event) = rx.try_recv() {
                         pending.insert((event.place_id, event.rel), Instant::now());
                     }
-                    self.flush_ready(&mut pending, true).await;
+                    self.flush_ready(&mut pending, &mut kept, true).await;
                     break;
                 }
             }
         }
     }
 
-    async fn flush_ready(&self, pending: &mut HashMap<(PlaceId, String), Instant>, force: bool) {
+    /// Records the paths whose debounce has run out, and the kept ones whose pause has. `force`
+    /// takes them all, once, and keeps nothing (shutdown).
+    // spec: ordin-desktop/components/FileService#FS-WR-1
+    // spec: ordin-desktop/components/FileService#FS-WR-2
+    pub(crate) async fn flush_ready(
+        &self,
+        pending: &mut HashMap<(PlaceId, String), Instant>,
+        kept: &mut HashMap<PlaceId, Kept>,
+        force: bool,
+    ) {
         let ready: Vec<(PlaceId, String)> = pending
             .iter()
             .filter(|(_, at)| force || at.elapsed() >= WATCH_DEBOUNCE)
             .map(|(key, _)| key.clone())
             .collect();
-        let mut by_place: HashMap<PlaceId, Vec<String>> = HashMap::new();
         for key in ready {
             pending.remove(&key);
-            by_place.entry(key.0).or_default().push(key.1);
+            // Ordin's own folder changes are dropped now: a later try would be past their window.
+            if self.is_quiet(key.0, &key.1) {
+                continue;
+            }
+            let batch = kept.entry(key.0).or_default();
+            batch.paths.insert(key.1);
+            batch.tries = 0;
         }
-        for (place_id, mut paths) in by_place {
-            paths.sort();
-            if let Err(error) = self.process_batch(place_id, paths).await {
-                log::watch_failed(place_id, error_class(&error));
+        let due: Vec<PlaceId> = kept
+            .iter()
+            .filter(|(_, batch)| force || batch.next.is_none_or(|next| next <= Instant::now()))
+            .map(|(place_id, _)| *place_id)
+            .collect();
+        for place_id in due {
+            let Some(mut batch) = kept.remove(&place_id) else {
+                continue;
+            };
+            let paths = batch.paths.iter().cloned().collect();
+            match self.record_batch(place_id, paths, &mut batch.seen).await {
+                Ok(()) => {
+                    if batch.failed > 0 {
+                        log::watch_recovered(place_id, batch.failed);
+                    }
+                }
+                Err(error) => {
+                    if batch.failed == 0 {
+                        log::watch_failed(place_id, error_class(&error));
+                    }
+                    if force || !matches!(error, FileError::DatastoreUnavailable) {
+                        continue;
+                    }
+                    // spec: ordin-desktop/components/FileService#FS-WR-3
+                    if batch.tries >= WATCH_RETRY_TRIES {
+                        log::watch_given_up(place_id, batch.failed);
+                        continue;
+                    }
+                    batch.next = Some(Instant::now() + retry_pause(batch.failed));
+                    batch.tries += 1;
+                    batch.failed = batch.failed.saturating_add(1);
+                    kept.insert(place_id, batch);
+                }
             }
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) async fn process_batch(
+        &self,
+        place_id: PlaceId,
+        paths: Vec<String>,
+    ) -> Result<(), FileError> {
+        self.record_batch(place_id, paths, &mut Seen::default())
+            .await
     }
 
     /// Internal Logic 5.2: stat each path; gone, new or changed. A vanished and an appeared file
     /// with the same bytes are a rename (5a). A vanished and an appeared folder in one batch whose
     /// files match by their path below the folder are a folder rename (FS-FO-9): each file follows
     /// as `Renamed`, and the folder itself is announced once, with `path` ending in `/`.
-    pub(crate) async fn process_batch(
+    ///
+    /// `seen` is what earlier tries of the same batch did before they failed; empty at the first.
+    // spec: ordin-desktop/components/FileService#FS-WR-4
+    pub(crate) async fn record_batch(
         &self,
         place_id: PlaceId,
         paths: Vec<String>,
+        seen: &mut Seen,
     ) -> Result<(), FileError> {
         let place = self.place_row(place_id).await?;
         let mut removed: Vec<(String, crate::index::IndexRow)> = Vec::new();
@@ -341,11 +443,22 @@ impl FileService {
                 }
                 Some((true, _, _, mtime)) => {
                     let folder = format!("{rel}/");
-                    if self.index_row(place_id, &folder).await?.is_none() {
+                    let again = seen.new_folders.contains(&rel);
+                    if again || self.index_row(place_id, &folder).await?.is_none() {
+                        seen.new_folders.insert(rel.clone());
                         self.index_folder(place_id, &rel, mtime).await?;
-                        for file in self.scan_new_folder(&place, &rel).await? {
-                            if !created.contains(&file) {
-                                created.push(file);
+                        for (file, size, mtime) in self.scan_new_folder(&place, &rel).await? {
+                            // An earlier try may have recorded some of the files.
+                            let known = if again {
+                                self.index_row(place_id, &file).await?
+                            } else {
+                                None
+                            };
+                            match known {
+                                Some(row) if row.size == size && row.mtime_ns == mtime => {}
+                                Some(_) => modified.push(file),
+                                None if created.contains(&file) => {}
+                                None => created.push(file),
                             }
                         }
                         appeared.push(rel);
@@ -430,24 +543,33 @@ impl FileService {
         // The folders themselves, once each.
         for gone in &vanished {
             match folder_renames.iter().find(|(from, _)| from == gone) {
-                Some((from, to)) => self.emit(folder_change(
-                    place_id,
-                    to,
-                    PlaceChangeKind::Renamed {
-                        from: format!("{from}/"),
-                    },
-                    false,
-                )),
-                None => self.emit(folder_change(
-                    place_id,
-                    gone,
-                    PlaceChangeKind::Removed,
-                    false,
-                )),
+                Some((from, to)) => {
+                    let gone_is_new = seen.tell(from, Told::Gone);
+                    if seen.tell(to, Told::There) || gone_is_new {
+                        self.emit(folder_change(
+                            place_id,
+                            to,
+                            PlaceChangeKind::Renamed {
+                                from: format!("{from}/"),
+                            },
+                            false,
+                        ));
+                    }
+                }
+                None => {
+                    if seen.tell(gone, Told::Gone) {
+                        self.emit(folder_change(
+                            place_id,
+                            gone,
+                            PlaceChangeKind::Removed,
+                            false,
+                        ));
+                    }
+                }
             }
         }
         for came in &appeared {
-            if !folder_renames.iter().any(|(_, to)| to == came) {
+            if !folder_renames.iter().any(|(_, to)| to == came) && seen.tell(came, Told::There) {
                 self.emit(folder_change(
                     place_id,
                     came,
@@ -481,18 +603,31 @@ impl FileService {
             if renamed_to.contains(&rel) {
                 continue;
             }
-            let abs = place.root.join(rel);
-            if let Some(change) = self.index_changed_file(&place, rel, &abs, true).await? {
+            if let Some(change) = self.record_file(&place, rel, true).await? {
                 self.emit(change);
             }
         }
         for rel in &modified {
-            let abs = place.root.join(rel);
-            if let Some(change) = self.index_changed_file(&place, rel, &abs, false).await? {
+            if let Some(change) = self.record_file(&place, rel, false).await? {
                 self.emit(change);
             }
         }
         Ok(())
+    }
+
+    /// `index_changed_file` for one path of a batch. A file that cannot be read or has just gone is
+    /// left out, as in a rescan, so the other paths of its batch are still recorded.
+    async fn record_file(
+        &self,
+        place: &crate::service::PlaceRow,
+        rel: &str,
+        is_new: bool,
+    ) -> Result<Option<PlaceChange>, FileError> {
+        let abs = place.root.join(rel);
+        match self.index_changed_file(place, rel, &abs, is_new).await {
+            Err(FileError::NotFound) => Ok(None),
+            other => other,
+        }
     }
 
     /// The index rows of the files under a folder (`prefix` ends with `/`).
@@ -538,8 +673,7 @@ impl FileService {
                 // Both histories stay where they are.
                 log::file_move_history_kept(place.id);
                 self.remove_index_path(place.id, from).await?;
-                let abs = place.root.join(to);
-                let _ = self.index_changed_file(place, to, &abs, true).await?;
+                let _ = self.record_file(place, to, true).await?;
             }
         }
         let latest = self.latest(place.id, to).await?;
@@ -558,12 +692,12 @@ impl FileService {
     }
 
     /// Folders inside a folder that appeared whole (moved in, unpacked) are indexed; its files
-    /// are returned, to be paired with vanished ones or indexed as new.
+    /// are returned with their size and time, to be paired with vanished ones or indexed as new.
     async fn scan_new_folder(
         &self,
         place: &crate::service::PlaceRow,
         rel: &str,
-    ) -> Result<Vec<String>, FileError> {
+    ) -> Result<Vec<(String, i64, i64)>, FileError> {
         let root = place.root.join(rel);
         let stop = self.stopping.clone();
         let (walked, _) = blocking(move || crate::index::walk(&root, None, &stop)).await?;
@@ -573,7 +707,7 @@ impl FileService {
             if entry.is_folder {
                 self.index_folder(place.id, &inner, entry.mtime_ns).await?;
             } else {
-                files.push(inner);
+                files.push((inner, entry.size, entry.mtime_ns));
             }
         }
         Ok(files)

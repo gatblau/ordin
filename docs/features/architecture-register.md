@@ -2,7 +2,7 @@
 
 **One place for your applications, technology and business capabilities, and how they depend on each other.**
 
-Category: [Context](README.md#context) · Status: In ordin 0.2.1
+Category: [Context](README.md#context) · Status: In ordin 0.2.2
 
 ## What you get
 

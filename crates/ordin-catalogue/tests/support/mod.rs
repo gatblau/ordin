@@ -505,6 +505,9 @@ pub async fn profile_service(
 
 // ---- the whole environment ----
 
+/// Long enough for a fetch from a folder on a busy machine.
+pub const SILENCE_LIMIT: std::time::Duration = std::time::Duration::from_secs(5);
+
 pub struct Env {
     pub dir: TempDir,
     pub store: Datastore,
@@ -603,6 +606,7 @@ impl Env {
                 root: dir.0.join("catalogue"),
                 bundled_catalogue: bundled.clone(),
                 ordin_version: "0.1.0-test".to_owned(),
+                silence_limit: SILENCE_LIMIT,
             },
         );
         let source: Arc<dyn ordin_agent_model::PartSource> = Arc::new(service.clone());
@@ -648,6 +652,7 @@ impl Env {
                 root: self.dir.0.join("catalogue"),
                 bundled_catalogue: self.bundled.clone(),
                 ordin_version: "0.1.0-test".to_owned(),
+                silence_limit: SILENCE_LIMIT,
             },
         )
     }

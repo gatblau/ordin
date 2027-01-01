@@ -23,6 +23,8 @@ pub struct CatalogueConfig {
     pub bundled_catalogue: std::path::PathBuf,
     /// The ordin version, recorded as the bundled catalogue's commit value.
     pub ordin_version: String,
+    /// How long a fetch waits for a host that sends nothing (CAT-FT-1).
+    pub silence_limit: std::time::Duration,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

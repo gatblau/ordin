@@ -2,7 +2,7 @@
 
 **Agents change files of many kinds through the ArtCraft apps. You open them in your own apps with one click.**
 
-Category: [Documents](README.md#documents) · Status: In ordin 0.2.1. The apps agents use to change files come only where your shared settings list them
+Category: [Documents](README.md#documents) · Status: In ordin 0.2.2. The apps agents use to change files come only where your shared settings list them
 
 ## What you get
 

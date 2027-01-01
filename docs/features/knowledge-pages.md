@@ -2,7 +2,7 @@
 
 **Each workspace keeps pages of explanations, with their sources, written by Ordin when work finishes.**
 
-Category: [Context](README.md#context) · Status: In ordin 0.2.1
+Category: [Context](README.md#context) · Status: In ordin 0.2.2
 
 ## What you get
 

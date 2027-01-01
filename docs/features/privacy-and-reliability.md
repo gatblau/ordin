@@ -2,7 +2,7 @@
 
 **Your data stays on the machine that runs ordin, and a restart loses nothing and repeats nothing.**
 
-Category: [Trust and safety](README.md#trust-and-safety) · Status: In ordin 0.2.1
+Category: [Trust and safety](README.md#trust-and-safety) · Status: In ordin 0.2.2
 
 ## What you get
 
