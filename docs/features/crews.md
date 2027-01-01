@@ -2,7 +2,7 @@
 
 **Several agents work on one goal, with Ordin as coordinator and limits that ordin enforces.**
 
-Category: [Agents](README.md#agents) · Status: In ordin 0.2.1
+Category: [Agents](README.md#agents) · Status: In ordin 0.2.2
 
 ## What you get
 

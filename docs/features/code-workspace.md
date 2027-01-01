@@ -2,7 +2,7 @@
 
 **Agents work on code next to the documents it relates to, under the same rules and approvals.**
 
-Category: [Code](README.md#code) · Status: In ordin 0.2.1 for Go, Rust and TypeScript. Other languages open with highlighting only
+Category: [Code](README.md#code) · Status: In ordin 0.2.2 for Go, Rust and TypeScript. Other languages open with highlighting only
 
 ## What you get
 

@@ -2,7 +2,7 @@
 
 **ordin runs on top of the AI engine you choose: Claude Code or GitHub Copilot.**
 
-Category: [Open and adaptable](README.md#open-and-adaptable) · Status: In ordin 0.2.1, with Claude Code or GitHub Copilot
+Category: [Open and adaptable](README.md#open-and-adaptable) · Status: In ordin 0.2.2, with Claude Code or GitHub Copilot
 
 ## What you get
 

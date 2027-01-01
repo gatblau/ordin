@@ -2,7 +2,7 @@
 
 **Where you work with ordin day to day, on your own computer.**
 
-Category: [Where it runs](README.md#where-it-runs) · Status: In ordin 0.2.1, for macOS (Apple silicon) and Windows. Your own ordin servers and hosted agents aren't in it
+Category: [Where it runs](README.md#where-it-runs) · Status: In ordin 0.2.2, for macOS (Apple silicon) and Windows. Your own ordin servers and hosted agents aren't in it
 
 ## What you get
 

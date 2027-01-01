@@ -12,7 +12,7 @@ Agents do the work, you stay in charge, and no technical skills are needed.</p>
 
 # An agentic knowledge fabric for a large organisation
 
-> **What you can use today.** This paper describes a design. ordin 0.2.1 has the personal memory, the
+> **What you can use today.** This paper describes a design. ordin 0.2.2 has the personal memory, the
 > knowledge pages and sharing a workspace with your team through a repository. Knowledge agents, front doors
 > and reading other teams' folders are not in it.
 

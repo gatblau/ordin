@@ -2,7 +2,7 @@
 
 **Find and add ready-made agents from agent repositories in Git, in one click.**
 
-Category: [Agents](README.md#agents) · Status: In ordin 0.2.1
+Category: [Agents](README.md#agents) · Status: In ordin 0.2.2
 
 ## What you get
 

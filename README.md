@@ -18,7 +18,7 @@ Today it runs on your desktop, on macOS and Windows. The design also covers a se
 
 ## Get ordin
 
-The current version is **0.2.1**, for macOS (Apple silicon) and Windows (x86_64).
+The current version is **0.2.2**, for macOS (Apple silicon) and Windows (x86_64).
 
 1. Install [Claude Code](https://docs.anthropic.com/en/docs/claude-code) or the GitHub Copilot command-line tool, and sign in to it. ordin doesn't include them.
 2. Download ordin from the [releases page](https://github.com/gatblau/ordin-releases/releases) and install it in your own user account. No administrator is needed.
@@ -56,7 +56,7 @@ Each feature has a one-page card. See the [full list](docs/features/README.md).
 
 ## Status
 
-**ordin 0.2.1** is out. Each [feature card](docs/features/README.md) says whether the feature is **In ordin 0.2.1** or still only **Designed**. Not in this version: email, Slack, Telegram, handovers, dictation, your own ordin server, hosted agents, knowledge agents, self improvement and reading other teams' knowledge.
+**ordin 0.2.2** is out. Each [feature card](docs/features/README.md) says whether the feature is **In ordin 0.2.2** or still only **Designed**. Not in this version: email, Slack, Telegram, handovers, dictation, your own ordin server, hosted agents, knowledge agents, self improvement and reading other teams' knowledge.
 
 ## Try the prototype
 

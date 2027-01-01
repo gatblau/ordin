@@ -2,7 +2,7 @@
 
 **Link SharePoint documents where they live. Agents change them, and changes go back only after you approve.**
 
-Category: [Documents](README.md#documents) · Status: In ordin 0.2.1. Handovers on a SharePoint folder aren't in it
+Category: [Documents](README.md#documents) · Status: In ordin 0.2.2. Handovers on a SharePoint folder aren't in it
 
 ## What you get
 

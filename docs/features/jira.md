@@ -2,7 +2,7 @@
 
 **Keep the tickets you work on in your workspace. Later, hand work over on a ticket.**
 
-Category: [Teamwork](README.md#teamwork) · Status: In ordin 0.2.1 for linking tickets. Handovers on a ticket aren't in it
+Category: [Teamwork](README.md#teamwork) · Status: In ordin 0.2.2 for linking tickets. Handovers on a ticket aren't in it
 
 ## What you get
 

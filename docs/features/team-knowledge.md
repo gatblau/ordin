@@ -2,7 +2,7 @@
 
 **Share a whole workspace with your team through a GitHub or GitLab repository, and it stays in step by itself.**
 
-Category: [Context](README.md#context) · Status: In ordin 0.2.1. Reading other teams' folders isn't in it
+Category: [Context](README.md#context) · Status: In ordin 0.2.2. Reading other teams' folders isn't in it
 
 ## What you get
 

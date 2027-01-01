@@ -2,7 +2,7 @@
 
 **Git repositories are where documents, code, workflows, agents and team knowledge are shared.**
 
-Category: [Documents](README.md#documents) · Status: In ordin 0.2.1. Handovers aren't in it
+Category: [Documents](README.md#documents) · Status: In ordin 0.2.2. Handovers aren't in it
 
 ## What you get
 

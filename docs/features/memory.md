@@ -2,7 +2,7 @@
 
 **Every agent in ordin remembers through one memory — facts, the things they are about and the links between them — and you can see, correct and forget all of it.**
 
-Category: [Context](README.md#context) · Status: In ordin 0.2.1
+Category: [Context](README.md#context) · Status: In ordin 0.2.2
 
 ## What you get
 

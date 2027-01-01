@@ -2,11 +2,11 @@
 
 **One conversation per piece of work. You say what you need, and Ordin gets the right agents to do it.**
 
-Category: [Everyday use](README.md#everyday-use) · Status: In ordin 0.2.1. Dictation isn't in it
+Category: [Everyday use](README.md#everyday-use) · Status: In ordin 0.2.2. Dictation isn't in it
 
 ## What you get
 
-- One conversation per workspace, typed. Dictation isn't in ordin 0.2.1.
+- One conversation per workspace, typed. Dictation isn't in ordin 0.2.2.
 - Ordin picks the agent for the job, or forms a small team of agents, and keeps them on track.
 - Replies are short and plain, with a recommendation when you need to decide something.
 - Progress reads plainly: what is happening now and "step 2 of 4", never an invented percentage.

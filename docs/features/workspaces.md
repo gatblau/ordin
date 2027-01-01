@@ -2,7 +2,7 @@
 
 **A workspace is a named home for one piece of work, such as "Q3 supplier review".**
 
-Category: [Everyday use](README.md#everyday-use) · Status: In ordin 0.2.1. Handovers aren't in it
+Category: [Everyday use](README.md#everyday-use) · Status: In ordin 0.2.2. Handovers aren't in it
 
 ## What you get
 

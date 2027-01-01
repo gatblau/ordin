@@ -2,7 +2,7 @@
 
 **Record a meeting, or start from a recording or transcript you already have, and get minutes you can edit, export and talk to Ordin about.**
 
-Category: [Everyday use](README.md#everyday-use) · Status: In ordin 0.2.1
+Category: [Everyday use](README.md#everyday-use) · Status: In ordin 0.2.2
 
 ## What you get
 

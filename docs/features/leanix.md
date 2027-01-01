@@ -2,7 +2,7 @@
 
 **Connect your LeanIX workspace, fill your architecture register from it, and let agents read it.**
 
-Category: [Context](README.md#context) · Status: In ordin 0.2.1
+Category: [Context](README.md#context) · Status: In ordin 0.2.2
 
 ## What you get
 
