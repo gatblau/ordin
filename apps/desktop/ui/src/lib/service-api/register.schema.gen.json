@@ -424,6 +424,12 @@
           "minimum": 0,
           "type": "integer"
         },
+        "gone_with": {
+          "description": "The relations that go with the gone elements and are not in `gone`.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
         "import_id": {
           "format": "uuid",
           "type": "string"
@@ -478,6 +484,7 @@
         "gone",
         "gone_elements",
         "gone_relations",
+        "gone_with",
         "deleted_here",
         "deleted_here_total",
         "refused",

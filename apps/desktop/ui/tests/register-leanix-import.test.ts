@@ -26,7 +26,7 @@ const TYPES = ['application', 'business_capability', 'it_component', 'interface'
 const choices = (over: Record<string, unknown> = {}) => ok({ workspace: 'AcmeWs', needs_sign_in: false, types: TYPES.map((core_type, n) => ({ core_type, chosen: n < 4 })), ...over });
 const EMPTY = {
   import_id: id(700), connector: 'leanix', scope: 'xx-1.leanix.net/AcmeWs', read_at: '2026-12-30T10:00:00Z', added: 0, changed: 0, same: 0, rows: [], conflicts: [], conflicts_total: 0,
-  gone: [], gone_elements: 0, gone_relations: 0, deleted_here: [], deleted_here_total: 0, refused: [], refused_total: 0, same_name: 0,
+  gone: [], gone_elements: 0, gone_relations: 0, gone_with: 0, deleted_here: [], deleted_here_total: 0, refused: [], refused_total: 0, same_name: 0,
 };
 const read = (preview: Record<string, unknown>, not_brought: unknown[] = []) => ok({ preview: { ...EMPTY, ...preview }, not_brought });
 const FIRST = read({ added: 2, rows: [{ id: id(701), item_kind: 'element', name: 'Billing', change: 'added' }, { id: id(702), item_kind: 'element', name: 'Portal', change: 'added' }] });
@@ -249,8 +249,9 @@ describe('Import from LeanIX (SM-CI-1 to SM-CI-7)', () => {
   it('what is gone from LeanIX, or was deleted here, stays as it is unless it is ticked', async () => {
     const gone = [{ id: id(711), item_kind: 'element', name: 'Old CRM' }, { id: id(712), item_kind: 'relation', name: 'Old CRM → Sales' }];
     const tr = transport((t) => {
-      t.on('register.leanix_read', read({ added: 1, gone, gone_elements: 3, gone_relations: 12, deleted_here: [{ id: id(713), item_kind: 'element', name: 'Fax' }], deleted_here_total: 1 }));
+      t.on('register.leanix_read', read({ added: 1, gone, gone_elements: 3, gone_relations: 12, gone_with: 5, deleted_here: [{ id: id(713), item_kind: 'element', name: 'Fax' }], deleted_here_total: 1 }));
       t.on('register.leanix_apply', err('RGS_BUSY', 'Try again.'));
+      t.on('register.count_deletion', ok({ elements: 1, relations: 4, planning: 0, fields: 0 }));
     });
     const { target } = await toPreview(tr);
     expect(Array.from(part(target, 'gone')!.querySelectorAll('.ticks li')).map((l) => words(l.textContent))).toEqual(['Old CRM', 'Link: Old CRM → Sales']);
@@ -261,17 +262,19 @@ describe('Import from LeanIX (SM-CI-1 to SM-CI-7)', () => {
     // Ticked: the number is named before anything is deleted.
     await click(box(target, 'gone', id(711)));
     await click(box(target, 'deleted', id(713)));
-    await press('Import 3 items', target);
+    // The register counts the links of the item, which go with it.
+    await press('Import 7 items', target);
+    expect(tr.sentOf('register.count_deletion').at(-1)?.input).toMatchObject({ what: { scope: 'items', ids: [id(711)] } });
     const dialog = (): string => words(document.querySelector('[role="dialog"], [role="alertdialog"]')?.textContent);
-    expect(dialog()).toContain('Deletes 1 item from your draft.');
+    expect(dialog()).toContain('Deletes 1 item and 4 links from your draft.');
     expect(applied(tr)).toHaveLength(1);
     await press('Cancel', document.querySelector('[role="dialog"], [role="alertdialog"]')!);
     expect(applied(tr)).toHaveLength(1);
     await click(box(target, 'gone-all'));
     expect(box(target, 'gone', id(712)).checked).toBe(true);
-    await press('Import 17 items', target);
-    expect(dialog()).toContain('Deletes 3 items and 12 links from your draft.');
-    await press('Import 17 items', document.querySelector('[role="dialog"], [role="alertdialog"]')!);
+    await press('Import 22 items', target);
+    expect(dialog()).toContain('Deletes 3 items and 17 links from your draft.');
+    await press('Import 22 items', document.querySelector('[role="dialog"], [role="alertdialog"]')!);
     expect(applied(tr).at(-1)).toMatchObject({ picks: picks({ delete_gone: 'all', bring_back: { these: [id(713)] } }) });
   });
 

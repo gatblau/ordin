@@ -1864,9 +1864,9 @@ Feature: My agents, part by part (CAT-GR)
 
 **Gaps:** None.
 
-## Amendment 2026-12-31 — A host that sends nothing (CAT-FT-1; amends §B2, §C2, §K1, §L4 and CAT-TA-2) (Draft)
+## Amendment 2026-12-31 — A host that sends nothing (CAT-FT-1; amends §B2, §C2, §K1, §L4 and CAT-TA-2) (Approved 2027-01-01)
 
-> **Status:** Draft 2026-12-31, for approval by the user. Source: plan 57, FU-005. Evidence read: `crates/ordin-catalogue/src/git.rs` (`fetch_branch`), `crates/ordin-catalogue/src/repos.rs`, `crates/ordin-projects/src/lib.rs` (`GIT_NETWORK_TIMEOUT`), libgit2 1.9 (`streams/socket.c`, `transports/winhttp.c`).
+> **Status:** Approved by the user 2027-01-01 ("approve the 2 minute rule"). Source: plan 57, FU-005. Evidence read: `crates/ordin-catalogue/src/git.rs` (`fetch_branch`), `crates/ordin-catalogue/src/repos.rs`, `crates/ordin-projects/src/lib.rs` (`GIT_NETWORK_TIMEOUT`), libgit2 1.9 (`streams/socket.c`, `transports/winhttp.c`).
 
 *Found by reading:* no fetch of this service had a time limit. libgit2 waits for a host without end; its own limits are process-wide, need an `unsafe` call, and are not read by its Windows HTTPS transport. A host that took the connection and then sent nothing held the fetch loop, and every repository after it, until the connection ended.
 

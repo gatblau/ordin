@@ -132,6 +132,8 @@ export interface ConnectorPreview {
   gone: LinkedItem[];
   gone_elements: number;
   gone_relations: number;
+  /** The relations that go with the gone elements and are not in `gone`. */
+  gone_with: number;
   import_id: string;
   read_at: Timestamp;
   refused: ConnectorRefusal[];

@@ -56,6 +56,9 @@ export class LeanixImportModel {
   readonly gone = new Ticks();
   readonly back = new Ticks();
   applying = $state(false);
+  /** The links that go with the ticked items, beside those that are listed; `null` while they are counted. */
+  along = $state<number | null>(0);
+  #counts = 0;
   /** The person ticked a type, or read: the ticks are then theirs. */
   #touched = false;
   #handle: BackendHandle;
@@ -137,14 +140,31 @@ export class LeanixImportModel {
     this.theirs.clear();
     this.theirs.all = on;
   }
-  /** What is deleted here too: items and links. */
+  /** Counts the links that go with what is ticked as gone. The register knows them, the list does not. */
+  // spec: ordin-desktop/components/RegisterService#RGS-CI-7
+  async countLinks(): Promise<void> {
+    const mine = ++this.#counts;
+    const preview = this.read?.preview;
+    const ticked = this.gone.all ? [] : (preview?.gone ?? []).filter((g) => this.gone.has(g.id));
+    if (!ticked.some((g) => !isLink(g))) {
+      this.along = this.gone.all ? (preview?.gone_with ?? 0) : 0;
+      return;
+    }
+    this.along = null;
+    const got = outcome(await this.#at.call('register.count_deletion', { what: { scope: 'items', ids: ticked.map((g) => g.id) } }));
+    if (mine !== this.#counts) return;
+    this.error = got.error;
+    if (got.value !== null) this.along = got.value.relations - ticked.filter(isLink).length;
+  }
+  /** What is deleted here too: items and links, with the links that go with an item. */
   get leaving(): { items: number; links: number } {
     const preview = this.read?.preview;
     if (preview === undefined) return { items: 0, links: 0 };
-    if (this.gone.all) return { items: preview.gone_elements, links: preview.gone_relations };
+    const along = this.along ?? 0;
+    if (this.gone.all) return { items: preview.gone_elements, links: preview.gone_relations + along };
     const ticked = preview.gone.filter((g) => this.gone.has(g.id));
     const links = ticked.filter(isLink).length;
-    return { items: ticked.length - links, links };
+    return { items: ticked.length - links, links: links + along };
   }
   /** The items the import changes: an item whose difference is settled is not counted twice. */
   // spec: ordin-desktop/components/ScreensModule#SM-CI-5
@@ -160,7 +180,7 @@ export class LeanixImportModel {
   /** Imports what is shown; the words that say what came in, or `null` when it was refused. */
   async apply(): Promise<string | null> {
     const preview = this.read?.preview;
-    if (preview === undefined || this.applying) return null;
+    if (preview === undefined || this.applying || this.along === null) return null;
     this.applying = true;
     const fields = preview.conflicts.filter((c) => this.theirs.has(conflictKey(c))).map((c): [string, string] => [c.id, c.field]);
     const picks: ConnectorPicks = {

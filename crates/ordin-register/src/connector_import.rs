@@ -317,6 +317,7 @@ struct Worked {
     rows: Vec<ImportRowOut>,
     conflicts: Vec<FieldConflict>,
     gone: Vec<LinkedItem>,
+    gone_with: usize,
     deleted_here: Vec<LinkedItem>,
     refused: Vec<ConnectorRefusal>,
     same_name: usize,
@@ -870,6 +871,7 @@ impl<'a> Work<'a> {
             rows: Vec::new(),
             conflicts: Vec::new(),
             gone: Vec::new(),
+            gone_with: 0,
             deleted_here: Vec::new(),
             refused: Vec::new(),
             same_name: 0,
@@ -1010,6 +1012,12 @@ impl<'a> Work<'a> {
         out.refused
             .sort_by(|a, b| (&a.name, &a.external_id).cmp(&(&b.name, &b.external_id)));
 
+        // spec: ordin-desktop/components/RegisterService#RGS-CI-7
+        let all: HashSet<&RegisterItemId> = gone.iter().collect();
+        let relations = before.relations.values();
+        out.gone_with = relations
+            .filter(|r| !all.contains(&r.id) && (all.contains(&r.from) || all.contains(&r.to)))
+            .count();
         out.gone = gone
             .iter()
             .map(|id| LinkedItem {
@@ -1217,6 +1225,7 @@ impl Register {
             conflicts: first(worked.conflicts),
             gone_elements: count(gone_elements),
             gone_relations: count(worked.gone.len() - gone_elements),
+            gone_with: count(worked.gone_with),
             gone: first(worked.gone),
             deleted_here_total: count(worked.deleted_here.len()),
             deleted_here: first(worked.deleted_here),

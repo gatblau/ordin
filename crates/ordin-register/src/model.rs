@@ -241,6 +241,8 @@ pub struct ConnectorPreview {
     pub gone: Vec<LinkedItem>,
     pub gone_elements: u32,
     pub gone_relations: u32,
+    /// The relations that go with the gone elements and are not in `gone`.
+    pub gone_with: u32,
     pub deleted_here: Vec<LinkedItem>,
     pub deleted_here_total: u32,
     pub refused: Vec<ConnectorRefusal>,

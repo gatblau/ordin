@@ -50,6 +50,9 @@
     void tick().then(() => heading?.focus());
   });
 
+  // What is deleted is counted again with each tick, so the number is known before the person is asked.
+  $effect(() => void model.countLinks());
+
   const preview = $derived(model.phase === 'preview' ? (model.read?.preview ?? null) : null);
   /** The page's own button does what the refusal asks for, so the line has none. */
   const refusal = $derived(model.error === null || model.barred !== null ? null : { code: model.error.code, message: model.error.message });
@@ -116,7 +119,7 @@
       <!-- Nothing would change, so there is nothing to cancel. -->
       <SaveButtons verb={t('register-leanix-done')} onsave={press} blocked={model.applying} />
     {:else if preview !== null}
-      <button type="button" data-default="true" disabled={model.applying} onclick={press}>{t('register-import-verb', { count: model.count })}</button>
+      <button type="button" data-default="true" disabled={model.applying || model.along === null} onclick={press}>{t('register-import-verb', { count: model.count })}</button>
     {:else if model.barred !== null}
       <button type="button" data-default="true" onclick={onsettings}>{t('register-leanix-settings')}</button>
     {:else}
